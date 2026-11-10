@@ -28,6 +28,7 @@ fn invalid<T>(msg: impl Into<String>) -> Result<T> {
 // ---------------------------------------------------------------------------------------------
 // What the UI sends
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Subject {
@@ -55,6 +56,7 @@ impl Subject {
     }
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Op {
@@ -68,6 +70,7 @@ pub enum Op {
 }
 
 /// A filter value. JSON `true`/`false`, a number, a string, or a list of those.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Value {
@@ -77,6 +80,7 @@ pub enum Value {
     List(Vec<Value>),
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Filter {
     /// A column key from the catalogue (`ca`, `club`, ...), `attr.<name>`, `pos.<POSITION>` or
@@ -86,6 +90,7 @@ pub struct Filter {
     pub value: Value,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Sort {
     pub field: String,
@@ -93,6 +98,7 @@ pub struct Sort {
     pub desc: bool,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Query {
     /// All of these must hold (AND).
@@ -115,6 +121,7 @@ impl Default for Query {
 // ---------------------------------------------------------------------------------------------
 // What the UI gets
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Page<T> {
     pub rows: Vec<T>,
@@ -122,6 +129,7 @@ pub struct Page<T> {
     pub total: i64,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PlayerRow {
     pub uid: u32,
@@ -147,6 +155,7 @@ pub struct PlayerRow {
     pub expires: Option<String>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct StaffRow {
     pub uid: u32,
@@ -166,6 +175,7 @@ pub struct StaffRow {
     pub expires: Option<String>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ClubRow {
     pub uid: u32,
@@ -178,6 +188,7 @@ pub struct ClubRow {
     pub first_team_avg_ca: Option<f64>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FieldKind {
@@ -188,6 +199,7 @@ pub enum FieldKind {
     Date,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FieldDef {
     pub key: String,

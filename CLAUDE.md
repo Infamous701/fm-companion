@@ -25,12 +25,15 @@ staff and clubs. Windows first, Mac later.
 - Classes are recognised by MSVC RTTI type name (`class_names` in the layout), with the class
   offset as a cross-check. MSVC RTTI and FM string conventions live in the layout's `abi` block.
 - Milestone 2 (desktop app) is under way. Done: the in-game date is read (`layout.clock`, stored in
-  `scan.game_date`), and `fm-store` has migrations (schema version 4) and the whole read side:
-  filtered, sorted, paged player/staff/club lists, profiles, shortlist, saved filters, settings and
-  verification marks. Filters are built in Rust from a whitelist, never from UI SQL.
-  Next: the Tauri + React app (`app/`), starting with the verification view. Plan:
+  `scan.game_date`); `fm-store` has migrations (schema version 4) and the whole read side
+  (filtered, sorted, paged player/staff/club lists, profiles, shortlist, saved filters, settings and
+  verification marks; filters are built in Rust from a whitelist, never from UI SQL); and the app
+  scaffold (`app/`: Tauri 2 shell `app/src-tauri` = crate `fm-app`, React + TypeScript + Vite UI)
+  showing a summary of the database. Next: the verification view (step 3 of the plan):
   `%USERPROFILE%\.claude\plans\read-claude-md-and-docs-design-md-valiant-grove.md`.
-- Not created yet: `fm-input` (milestone 5) and `app/`.
+- The UI's types are generated from the Rust types: `app/src/bindings.ts` (ts-rs). After changing a
+  type in `fm-store` or `fm-app`, run `UPDATE_BINDINGS=1 cargo test -p fm-app --test bindings`.
+- Not created yet: `fm-input` (milestone 5).
 
 ## Stack
 
@@ -72,6 +75,13 @@ cargo run --release -p fm-cli -- players --name "..."   # decode and print playe
 cargo run --release -p fm-cli -- probe --uid <n>        # dump an object's memory to find fields
 cargo run --release -p fm-cli -- db --uid <n>           # read the database back; --sql for read-only queries
 cargo test -p fm-store --release --test size -- --ignored --nocapture   # full-size write benchmark
+cargo test -p fm-store --release --test real_db -- --ignored --nocapture # read-side timings on fm-companion.db
+
+# the app (from app/; the database is fm-companion.db in the repo root, or FM_DB)
+npm install                      # once
+npm run tauri dev                # opens the window with hot reload
+npm test                         # front-end unit tests;  npm run build  type-checks and builds
+UPDATE_BINDINGS=1 cargo test -p fm-app --test bindings                  # regenerate app/src/bindings.ts
 ```
 
 Cargo is in `%USERPROFILE%\.cargo\bin`. Use release builds against the game: debug builds scan about

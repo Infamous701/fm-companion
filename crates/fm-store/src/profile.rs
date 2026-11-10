@@ -9,6 +9,7 @@ use crate::query::{
 use crate::user::VerificationMark;
 use crate::{Result, Store, SCHEMA_VERSION};
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ScanInfo {
     pub scan_id: i64,
@@ -26,6 +27,7 @@ pub struct ScanInfo {
     pub my_club: Option<String>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DbSummary {
     pub schema_version: i64,
@@ -43,12 +45,14 @@ pub struct DbSummary {
     pub age_is_approximate: bool,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct NamedValue {
     pub name: String,
     pub value: i64,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ContractView {
     pub club: Option<String>,
@@ -66,6 +70,7 @@ pub struct ContractView {
     pub release_clause_set: bool,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PersonView {
     pub uid: u32,
@@ -87,6 +92,7 @@ pub struct PersonView {
     pub verification: Option<VerificationMark>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PlayerProfile {
     pub person: PersonView,
@@ -108,6 +114,7 @@ pub struct PlayerProfile {
     pub attributes: Vec<NamedValue>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct StaffProfile {
     pub person: PersonView,
@@ -120,6 +127,7 @@ pub struct StaffProfile {
     pub attributes: Vec<NamedValue>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct TeamView {
     pub team_id: i64,
@@ -128,6 +136,7 @@ pub struct TeamView {
     pub division: Option<String>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ClubProfile {
     pub club: ClubRow,

@@ -13,6 +13,7 @@ fn invalid<T>(msg: impl Into<String>) -> Result<T> {
 
 // ---- verification marks
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum VerificationResult {
@@ -29,6 +30,7 @@ impl VerificationResult {
     }
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct VerificationMark {
     pub result: String,
@@ -39,6 +41,7 @@ pub struct VerificationMark {
     pub layout_id: String,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct VerificationEntry {
     pub uid: u32,
@@ -47,6 +50,7 @@ pub struct VerificationEntry {
     pub mark: VerificationMark,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct VerificationCounts {
     pub matches: i64,
@@ -55,6 +59,7 @@ pub struct VerificationCounts {
 
 // ---- shortlist and presets
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ShortlistEntry {
     pub uid: u32,
@@ -67,6 +72,7 @@ pub struct ShortlistEntry {
 }
 
 /// A saved filter set: what the filter builder holds.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PresetDef {
     #[serde(default)]
@@ -75,6 +81,7 @@ pub struct PresetDef {
     pub sort: Option<Sort>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Preset {
     pub id: i64,
