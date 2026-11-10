@@ -353,6 +353,12 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
     for (_, sql) in &indexes {
         tx.execute(sql, [])?;
     }
+    // Each club's first-team size and strength, from the contracts just loaded (it needs the
+    // contract indexes rebuilt above).
+    tx.execute_batch(crate::CLUB_FIRST_TEAM_SQL)?;
+    // Fresh statistics, so queries pick the index that fits the filter (sampled: a full ANALYZE
+    // of 20 million attribute rows would take far longer than it saves).
+    tx.execute_batch("PRAGMA analysis_limit = 1000; ANALYZE;")?;
 
     // "Open in FM" jumps straight to a name only when no one else has it (case-insensitive).
     tx.execute(

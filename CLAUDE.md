@@ -24,7 +24,13 @@ staff and clubs. Windows first, Mac later.
   view in milestone 2. Until then, scan history is provisional (delete `fm-companion.db` after it).
 - Classes are recognised by MSVC RTTI type name (`class_names` in the layout), with the class
   offset as a cross-check. MSVC RTTI and FM string conventions live in the layout's `abi` block.
-- Not created yet: `fm-input` and `app/` (milestones 2 and 5).
+- Milestone 2 (desktop app) is under way. Done: the in-game date is read (`layout.clock`, stored in
+  `scan.game_date`), and `fm-store` has migrations (schema version 4) and the whole read side:
+  filtered, sorted, paged player/staff/club lists, profiles, shortlist, saved filters, settings and
+  verification marks. Filters are built in Rust from a whitelist, never from UI SQL.
+  Next: the Tauri + React app (`app/`), starting with the verification view. Plan:
+  `%USERPROFILE%\.claude\plans\read-claude-md-and-docs-design-md-valiant-grove.md`.
+- Not created yet: `fm-input` (milestone 5) and `app/`.
 
 ## Stack
 

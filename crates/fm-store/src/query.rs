@@ -1,0 +1,917 @@
+//! Lists with stacked filters, built from a structured [`Query`] (never from SQL text).
+//!
+//! Every field name is looked up in a whitelist (a fixed column table, plus attribute, position
+//! and personality names checked against the database); every value is bound as a parameter. A
+//! filter that names an unknown field, uses an operator the field's kind does not support, or
+//! carries a value of the wrong shape is rejected with [`StoreError::Invalid`] before any SQL runs.
+//!
+//! NULL never matches a comparison: a player with no contract matches no `club` filter, not even
+//! `club != 'X'`. A filter on a Boolean field is exact (no contract counts as `false`).
+
+use rusqlite::types::Value as Sql;
+use rusqlite::{params_from_iter, Connection, Row};
+use serde::{Deserialize, Serialize};
+
+use crate::{Result, Store, StoreError};
+
+pub const MAX_LIMIT: u32 = 500;
+const MAX_IN_LIST: usize = 100;
+
+fn default_limit() -> u32 {
+    50
+}
+
+fn invalid<T>(msg: impl Into<String>) -> Result<T> {
+    Err(StoreError::Invalid(msg.into()))
+}
+
+// ---------------------------------------------------------------------------------------------
+// What the UI sends
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Subject {
+    Player,
+    Staff,
+    Club,
+}
+
+impl Subject {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Subject::Player => "player",
+            Subject::Staff => "staff",
+            Subject::Club => "club",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Subject> {
+        match s {
+            "player" => Some(Subject::Player),
+            "staff" => Some(Subject::Staff),
+            "club" => Some(Subject::Club),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Op {
+    Eq,
+    Ne,
+    Gte,
+    Lte,
+    Between,
+    In,
+    Contains,
+}
+
+/// A filter value. JSON `true`/`false`, a number, a string, or a list of those.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Value {
+    Bool(bool),
+    Num(f64),
+    Text(String),
+    List(Vec<Value>),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Filter {
+    /// A column key from the catalogue (`ca`, `club`, ...), `attr.<name>`, `pos.<POSITION>` or
+    /// `personality.<name>`.
+    pub field: String,
+    pub op: Op,
+    pub value: Value,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Sort {
+    pub field: String,
+    #[serde(default)]
+    pub desc: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Query {
+    /// All of these must hold (AND).
+    #[serde(default)]
+    pub filters: Vec<Filter>,
+    #[serde(default)]
+    pub sort: Option<Sort>,
+    #[serde(default)]
+    pub offset: u32,
+    #[serde(default = "default_limit")]
+    pub limit: u32,
+}
+
+impl Default for Query {
+    fn default() -> Self {
+        Query { filters: Vec::new(), sort: None, offset: 0, limit: default_limit() }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// What the UI gets
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Page<T> {
+    pub rows: Vec<T>,
+    /// Rows matching the filters, ignoring offset and limit.
+    pub total: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PlayerRow {
+    pub uid: u32,
+    pub name: String,
+    /// `player` or `player_staff`.
+    pub kind: String,
+    pub age: Option<i64>,
+    pub is_female: bool,
+    pub nation: Option<String>,
+    pub nation_code: Option<String>,
+    pub club: Option<String>,
+    pub club_uid: Option<u32>,
+    pub division: Option<String>,
+    pub team_type: Option<i64>,
+    pub best_position: Option<String>,
+    pub ca: i64,
+    pub pa: i64,
+    /// Whole pounds; `None` when not set or not for sale.
+    pub value: Option<i64>,
+    pub not_for_sale: bool,
+    /// Whole pounds.
+    pub wage: Option<i64>,
+    pub expires: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct StaffRow {
+    pub uid: u32,
+    pub name: String,
+    pub age: Option<i64>,
+    pub is_female: bool,
+    pub nation: Option<String>,
+    pub nation_code: Option<String>,
+    pub club: Option<String>,
+    pub club_uid: Option<u32>,
+    pub division: Option<String>,
+    pub ca: i64,
+    pub pa: i64,
+    pub preferred_job: Option<i64>,
+    pub job_type: Option<i64>,
+    pub wage: Option<i64>,
+    pub expires: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ClubRow {
+    pub uid: u32,
+    pub name: String,
+    pub short_name: Option<String>,
+    pub division: Option<String>,
+    pub reputation: Option<i64>,
+    /// People with a first-team contract.
+    pub first_team_players: i64,
+    pub first_team_avg_ca: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FieldKind {
+    Number,
+    Text,
+    Bool,
+    /// ISO `yyyy-mm-dd`.
+    Date,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FieldDef {
+    pub key: String,
+    pub label: String,
+    pub group: String,
+    pub kind: FieldKind,
+}
+
+// ---------------------------------------------------------------------------------------------
+// The whitelist
+
+struct Col {
+    key: &'static str,
+    label: &'static str,
+    group: &'static str,
+    kind: FieldKind,
+    /// A fixed SQL expression over the subject's aliases; `{age}` is replaced by the age expression.
+    expr: &'static str,
+    /// Never NULL, so sorting needs no NULLS-LAST wrapper and can use an index.
+    not_null: bool,
+    /// A column of the person's contract that is NULL for people with no contract, so a filter on
+    /// it can be answered as "is in the set of contracts matching", starting from the small side
+    /// (the club, the division) instead of from every player.
+    contract_side: bool,
+}
+
+const fn col(key: &'static str, label: &'static str, group: &'static str, kind: FieldKind, expr: &'static str) -> Col {
+    Col { key, label, group, kind, expr, not_null: false, contract_side: false }
+}
+
+/// A column that is never NULL (see [`Col::not_null`]).
+const fn coln(key: &'static str, label: &'static str, group: &'static str, kind: FieldKind, expr: &'static str) -> Col {
+    Col { key, label, group, kind, expr, not_null: true, contract_side: false }
+}
+
+/// A contract column (see [`Col::contract_side`]).
+const fn colc(key: &'static str, label: &'static str, group: &'static str, kind: FieldKind, expr: &'static str) -> Col {
+    Col { key, label, group, kind, expr, not_null: false, contract_side: true }
+}
+
+
+use FieldKind::{Bool, Date, Number, Text};
+
+const PLAYER_COLS: &[Col] = &[
+    coln("name", "Name", "Identity", Text, "pe.display_name COLLATE NOCASE"),
+    col("age", "Age", "Identity", Number, "{age}"),
+    coln("female", "Female", "Identity", Bool, "pe.is_female"),
+    col("nation", "Nation", "Identity", Text, "n.name"),
+    col("nation_code", "Nation code", "Identity", Text, "n.short_name"),
+    col("height", "Height (cm)", "Identity", Number, "pl.height_cm"),
+    coln("kind", "Kind (player, player_staff)", "Identity", Text, "pe.kind"),
+    coln("ca", "Current ability", "Ability", Number, "pl.current_ability"),
+    coln("pa", "Potential ability", "Ability", Number, "pl.potential_ability"),
+    col("home_reputation", "Home reputation", "Ability", Number, "pl.home_reputation"),
+    col("current_reputation", "Current reputation", "Ability", Number, "pl.current_reputation"),
+    col("world_reputation", "World reputation", "Ability", Number, "pl.world_reputation"),
+    col("best_position", "Best position", "Ability", Text, "pl.best_position"),
+    col("left_foot", "Left foot", "Ability", Number, "pl.left_foot"),
+    col("right_foot", "Right foot", "Ability", Number, "pl.right_foot"),
+    col("morale", "Morale (unverified)", "Condition", Number, "pl.morale"),
+    col("has_contract", "Has a contract", "Contract", Bool, "(co.person_uid IS NOT NULL)"),
+    colc("club", "Club", "Contract", Text, "cl.name"),
+    colc("club_uid", "Club id (internal)", "Contract", Number, "co.club_uid"),
+    colc("division", "Division", "Contract", Text, "comp.name"),
+    colc("team_type", "Team type (0 first team)", "Contract", Number, "t.team_type"),
+    col("value", "Value, pounds (unverified)", "Contract", Number, "pl.value"),
+    col("not_for_sale", "Not for sale", "Contract", Bool, "IFNULL(co.not_for_sale, 0)"),
+    colc("wage", "Weekly wage, pounds", "Contract", Number, "co.weekly_wage"),
+    colc("expires", "Contract expires", "Contract", Date, "co.expires_on"),
+    colc("squad_number", "Squad number", "Contract", Number, "co.squad_number"),
+    col("transfer_listed", "Transfer listed", "Contract", Bool, "IFNULL(co.transfer_listed, 0)"),
+    col("listed_by_request", "Listed by request", "Contract", Bool, "IFNULL(co.listed_by_request, 0)"),
+    col("release_clause", "Release clause set", "Contract", Bool, "IFNULL(co.release_clause_set, 0)"),
+];
+
+const STAFF_COLS: &[Col] = &[
+    coln("name", "Name", "Identity", Text, "pe.display_name COLLATE NOCASE"),
+    col("age", "Age", "Identity", Number, "{age}"),
+    coln("female", "Female", "Identity", Bool, "pe.is_female"),
+    col("nation", "Nation", "Identity", Text, "n.name"),
+    col("nation_code", "Nation code", "Identity", Text, "n.short_name"),
+    coln("ca", "Current ability", "Ability", Number, "st.current_ability"),
+    coln("pa", "Potential ability", "Ability", Number, "st.potential_ability"),
+    col("home_reputation", "Home reputation", "Ability", Number, "st.home_reputation"),
+    col("current_reputation", "Current reputation", "Ability", Number, "st.current_reputation"),
+    col("world_reputation", "World reputation", "Ability", Number, "st.world_reputation"),
+    col("preferred_job", "Preferred job (index)", "Job", Number, "st.preferred_job"),
+    colc("job_type", "Contract job type", "Job", Number, "co.job_type"),
+    col("has_contract", "Has a contract", "Contract", Bool, "(co.person_uid IS NOT NULL)"),
+    colc("club", "Club", "Contract", Text, "cl.name"),
+    colc("club_uid", "Club id (internal)", "Contract", Number, "co.club_uid"),
+    colc("division", "Division", "Contract", Text, "comp.name"),
+    colc("wage", "Weekly wage, pounds", "Contract", Number, "co.weekly_wage"),
+    colc("expires", "Contract expires", "Contract", Date, "co.expires_on"),
+];
+
+const CLUB_COLS: &[Col] = &[
+    coln("club_uid", "Club id (internal)", "Club", Number, "c.club_uid"),
+    coln("name", "Name", "Club", Text, "c.name COLLATE NOCASE"),
+    col("short_name", "Short name", "Club", Text, "c.short_name"),
+    col("division", "Division", "Club", Text, "comp.name"),
+    col("reputation", "Reputation", "Club", Number, "ft.reputation"),
+    coln("first_team_players", "First-team players", "Squad", Number, "c.first_team_players"),
+    col("first_team_avg_ca", "First-team average CA", "Squad", Number, "c.first_team_avg_ca"),
+];
+
+pub(crate) const PERSONALITY: [&str; 8] = [
+    "adaptability",
+    "ambition",
+    "loyalty",
+    "pressure",
+    "professionalism",
+    "sportsmanship",
+    "temperament",
+    "controversy",
+];
+
+/// One join of a list's FROM clause. A count query leaves out the joins its filters do not touch
+/// (SQLite does not, and six lookups per player over 218,000 players is over a second).
+struct Join {
+    alias: &'static str,
+    sql: &'static str,
+    /// Joins this one's clause refers to, which must come first when it is used.
+    needs: &'static [&'static str],
+}
+
+const PERSON_JOINS: &[Join] = &[
+    Join { alias: "pe", sql: "JOIN person pe ON pe.person_uid = {base}.person_uid", needs: &[] },
+    Join { alias: "n", sql: "LEFT JOIN nation n ON n.nation_uid = pe.nation_uid", needs: &["pe"] },
+    Join { alias: "co", sql: "LEFT JOIN contract co ON co.person_uid = {base}.person_uid", needs: &[] },
+    Join { alias: "cl", sql: "LEFT JOIN club cl ON cl.club_uid = co.club_uid", needs: &["co"] },
+    Join { alias: "t", sql: "LEFT JOIN team t ON t.team_id = co.team_id", needs: &["co"] },
+    Join {
+        alias: "comp",
+        sql: "LEFT JOIN competition comp ON comp.competition_uid = t.competition_uid",
+        needs: &["t"],
+    },
+];
+
+const CLUB_JOINS: &[Join] = &[
+    // The first team is the club's lowest-numbered type-0 team (a club can have more than one).
+    Join {
+        alias: "ft",
+        sql: "LEFT JOIN team ft ON ft.team_id = (SELECT MIN(team_id) FROM team WHERE club_uid = c.club_uid AND team_type = 0)",
+        needs: &[],
+    },
+    Join {
+        alias: "comp",
+        sql: "LEFT JOIN competition comp ON comp.competition_uid = ft.competition_uid",
+        needs: &["ft"],
+    },
+];
+
+/// Everything that differs between the three kinds of list.
+struct Spec {
+    subject: Subject,
+    cols: &'static [Col],
+    /// The table the list is of, with its alias: `player pl`, `staff st`, `club c`.
+    base: &'static str,
+    joins: &'static [Join],
+    /// The expression for the subject's unique id (for a stable sort and attribute joins).
+    uid: &'static str,
+    /// Where the columns of a row come from.
+    select: &'static str,
+    /// Attribute table for the subject (`None` for clubs), and the `attribute.applies_to` value.
+    attributes: Option<(&'static str, &'static str)>,
+    positions: bool,
+    personality: bool,
+    default_sort: &'static str,
+}
+
+const PLAYER_SPEC: Spec = Spec {
+    subject: Subject::Player,
+    cols: PLAYER_COLS,
+    base: "player pl",
+    joins: PERSON_JOINS,
+    uid: "pl.person_uid",
+    select: "pe.person_uid, pe.display_name, pe.kind, {age}, pe.is_female, n.name, n.short_name,
+             cl.name, co.club_uid, comp.name, t.team_type, pl.best_position, pl.current_ability,
+             pl.potential_ability, pl.value, IFNULL(co.not_for_sale, 0), co.weekly_wage, co.expires_on",
+    attributes: Some(("player_attribute", "player")),
+    positions: true,
+    personality: true,
+    default_sort: "pl.current_ability",
+};
+
+const STAFF_SPEC: Spec = Spec {
+    subject: Subject::Staff,
+    cols: STAFF_COLS,
+    base: "staff st",
+    joins: PERSON_JOINS,
+    uid: "st.person_uid",
+    select: "pe.person_uid, pe.display_name, {age}, pe.is_female, n.name, n.short_name, cl.name,
+             co.club_uid, comp.name, st.current_ability, st.potential_ability, st.preferred_job,
+             co.job_type, co.weekly_wage, co.expires_on",
+    attributes: Some(("staff_attribute", "staff")),
+    positions: false,
+    personality: true,
+    default_sort: "st.current_ability",
+};
+
+const CLUB_SPEC: Spec = Spec {
+    subject: Subject::Club,
+    cols: CLUB_COLS,
+    base: "club c",
+    joins: CLUB_JOINS,
+    uid: "c.club_uid",
+    select: "c.club_uid, c.name, c.short_name, comp.name, ft.reputation, c.first_team_players, c.first_team_avg_ca",
+    attributes: None,
+    positions: false,
+    personality: false,
+    default_sort: "c.name COLLATE NOCASE",
+};
+
+fn spec(subject: Subject) -> &'static Spec {
+    match subject {
+        Subject::Player => &PLAYER_SPEC,
+        Subject::Staff => &STAFF_SPEC,
+        Subject::Club => &CLUB_SPEC,
+    }
+}
+
+/// Does `expr` use the table alias `alias` (as `alias.column`, not as the end of another name)?
+fn uses_alias(expr: &str, alias: &str) -> bool {
+    let pat = format!("{alias}.");
+    expr.match_indices(&pat)
+        .any(|(i, _)| !expr[..i].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_'))
+}
+
+/// `FROM <base> <joins>`. With `only`, just the joins that any of those expressions use (and the
+/// joins those need); without, every join.
+fn from_clause(sp: &Spec, only: Option<&[String]>) -> String {
+    let base_alias = sp.base.split_whitespace().last().unwrap_or("");
+    let mut wanted: Vec<&str> = match only {
+        None => sp.joins.iter().map(|j| j.alias).collect(),
+        Some(exprs) => sp.joins.iter().filter(|j| exprs.iter().any(|e| uses_alias(e, j.alias))).map(|j| j.alias).collect(),
+    };
+    // Add what the wanted joins need, last to first so chains (comp -> t -> co) are followed.
+    for j in sp.joins.iter().rev() {
+        if wanted.contains(&j.alias) {
+            for n in j.needs {
+                if !wanted.contains(n) {
+                    wanted.push(n);
+                }
+            }
+        }
+    }
+    let mut sql = format!("FROM {}", sp.base);
+    for j in sp.joins.iter().filter(|j| wanted.contains(&j.alias)) {
+        sql.push(' ');
+        sql.push_str(&j.sql.replace("{base}", base_alias));
+    }
+    sql
+}
+
+// ---------------------------------------------------------------------------------------------
+// Building the SQL
+
+/// `yyyy-mm-dd` with digits where digits belong. The only text ever put into SQL besides the fixed
+/// tables above, so it is validated hard.
+fn is_iso_date(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 10
+        && b.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() })
+}
+
+/// The age in whole years at `today` (exact: the year difference, minus one before the birthday).
+fn age_expr(today: &str) -> String {
+    format!(
+        "CAST(strftime('%Y', '{today}') - strftime('%Y', pe.birth_date)
+              - (strftime('%m-%d', '{today}') < strftime('%m-%d', pe.birth_date)) AS INTEGER)"
+    )
+}
+
+pub(crate) fn expand(sql: &str, today: &str) -> String {
+    if sql.contains("{age}") {
+        sql.replace("{age}", &age_expr(today))
+    } else {
+        sql.to_string()
+    }
+}
+
+fn to_sql(v: &Value, what: &str) -> Result<Sql> {
+    match v {
+        Value::Num(f) if f.is_finite() => {
+            Ok(if f.fract() == 0.0 && f.abs() < 9.0e15 { Sql::Integer(*f as i64) } else { Sql::Real(*f) })
+        }
+        Value::Num(_) => invalid(format!("{what}: not a finite number")),
+        Value::Text(s) => Ok(Sql::Text(s.clone())),
+        Value::Bool(b) => Ok(Sql::Integer(i64::from(*b))),
+        Value::List(_) => invalid(format!("{what}: a list is not allowed here")),
+    }
+}
+
+fn list_of<'a>(v: &'a Value, what: &str) -> Result<&'a [Value]> {
+    match v {
+        Value::List(l) if !l.is_empty() && l.len() <= MAX_IN_LIST => Ok(l),
+        Value::List(_) => invalid(format!("{what}: the list must have 1 to {MAX_IN_LIST} entries")),
+        _ => invalid(format!("{what}: a list is needed")),
+    }
+}
+
+fn escape_like(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
+}
+
+/// One condition over `expr` (a trusted SQL expression), its values pushed onto `params`.
+fn condition(field: &str, expr: &str, kind: FieldKind, f: &Filter, params: &mut Vec<Sql>) -> Result<String> {
+    let what = format!("filter on '{field}'");
+    let one = |v: &Value, params: &mut Vec<Sql>| -> Result<()> {
+        let p = to_sql(v, &what)?;
+        match (kind, &p) {
+            (Number, Sql::Integer(_) | Sql::Real(_)) => {}
+            (Text, Sql::Text(_)) => {}
+            (Bool, Sql::Integer(0 | 1)) => {}
+            (Date, Sql::Text(s)) if is_iso_date(s) => {}
+            (Bool, _) => return invalid(format!("{what}: needs true or false")),
+            (Date, _) => return invalid(format!("{what}: needs a date like 2030-06-21")),
+            (Number, _) => return invalid(format!("{what}: needs a number")),
+            (Text, _) => return invalid(format!("{what}: needs text")),
+        }
+        params.push(p);
+        Ok(())
+    };
+
+    match (kind, f.op) {
+        (Number | Date | Bool, Op::Eq) | (Text, Op::Eq) => {
+            one(&f.value, params)?;
+            Ok(if kind == Text { format!("{expr} = ? COLLATE NOCASE") } else { format!("{expr} = ?") })
+        }
+        (_, Op::Ne) => {
+            one(&f.value, params)?;
+            Ok(if kind == Text { format!("{expr} <> ? COLLATE NOCASE") } else { format!("{expr} <> ?") })
+        }
+        (Number | Date, Op::Gte) => {
+            one(&f.value, params)?;
+            Ok(format!("{expr} >= ?"))
+        }
+        (Number | Date, Op::Lte) => {
+            one(&f.value, params)?;
+            Ok(format!("{expr} <= ?"))
+        }
+        (Number | Date, Op::Between) => {
+            let l = list_of(&f.value, &what)?;
+            let [lo, hi] = l else { return invalid(format!("{what}: between needs exactly two values")) };
+            one(lo, params)?;
+            one(hi, params)?;
+            Ok(format!("{expr} BETWEEN ? AND ?"))
+        }
+        (Number | Text, Op::In) => {
+            let l = list_of(&f.value, &what)?;
+            for v in l {
+                one(v, params)?;
+            }
+            let marks = vec!["?"; l.len()].join(", ");
+            Ok(if kind == Text { format!("{expr} COLLATE NOCASE IN ({marks})") } else { format!("{expr} IN ({marks})") })
+        }
+        (Text, Op::Contains) => {
+            let Value::Text(s) = &f.value else { return invalid(format!("{what}: contains needs text")) };
+            params.push(Sql::Text(format!("%{}%", escape_like(s))));
+            Ok(format!("{expr} LIKE ? ESCAPE '\\'"))
+        }
+        (k, op) => invalid(format!("{what}: {op:?} is not supported for {k:?} fields")),
+    }
+}
+
+/// A SQL statement under construction.
+struct Built {
+    /// Extra joins for attribute and position filters (and sorts).
+    joins: Vec<String>,
+    join_params: Vec<Sql>,
+    wheres: Vec<String>,
+    where_params: Vec<Sql>,
+    /// The expressions the WHERE conditions use, to know which of the list's joins a count needs.
+    exprs: Vec<String>,
+}
+
+impl Built {
+    fn new() -> Built {
+        Built {
+            joins: Vec::new(),
+            join_params: Vec::new(),
+            wheres: Vec::new(),
+            where_params: Vec::new(),
+            exprs: Vec::new(),
+        }
+    }
+
+    fn where_sql(&self) -> String {
+        if self.wheres.is_empty() {
+            String::new()
+        } else {
+            format!("WHERE {}", self.wheres.join(" AND "))
+        }
+    }
+}
+
+/// What a field key refers to.
+enum Target {
+    /// A fixed column.
+    Column(&'static Col),
+    /// A row of an attribute / position table: `(join clause, value expression)` once aliased.
+    Joined { table: &'static str, key_column: &'static str, key: Sql, value_column: &'static str },
+    /// A personality column of `person`.
+    Personality(&'static str),
+}
+
+fn lookup(conn: &Connection, sp: &Spec, field: &str) -> Result<Target> {
+    if let Some(name) = field.strip_prefix("attr.") {
+        let Some((table, applies_to)) = sp.attributes else {
+            return invalid(format!("'{field}': this list has no attributes"));
+        };
+        let id: Option<i64> = conn
+            .query_row(
+                "SELECT attribute_id FROM attribute WHERE applies_to = ?1 AND name = ?2",
+                [applies_to, name],
+                |r| r.get(0),
+            )
+            .ok();
+        return match id {
+            Some(id) => Ok(Target::Joined { table, key_column: "attribute_id", key: Sql::Integer(id), value_column: "value" }),
+            None => invalid(format!("unknown attribute '{name}'")),
+        };
+    }
+    if let Some(pos) = field.strip_prefix("pos.") {
+        if !sp.positions {
+            return invalid(format!("'{field}': this list has no positions"));
+        }
+        let known: bool = conn
+            .query_row("SELECT 1 FROM player_position WHERE position = ?1 LIMIT 1", [pos], |_| Ok(true))
+            .unwrap_or(false);
+        return if known {
+            Ok(Target::Joined {
+                table: "player_position",
+                key_column: "position",
+                key: Sql::Text(pos.to_string()),
+                value_column: "rating",
+            })
+        } else {
+            invalid(format!("unknown position '{pos}'"))
+        };
+    }
+    if let Some(name) = field.strip_prefix("personality.") {
+        if !sp.personality {
+            return invalid(format!("'{field}': this list has no personality"));
+        }
+        return PERSONALITY
+            .iter()
+            .find(|p| **p == name)
+            .map(|p| Target::Personality(p))
+            .ok_or_else(|| StoreError::Invalid(format!("unknown personality '{name}'")));
+    }
+    sp.cols
+        .iter()
+        .find(|c| c.key == field)
+        .map(Target::Column)
+        .ok_or_else(|| StoreError::Invalid(format!("unknown field '{field}'")))
+}
+
+/// Adds every filter of `q` to `b`.
+fn apply_filters(conn: &Connection, sp: &Spec, today: &str, q: &Query, b: &mut Built) -> Result<()> {
+    let mut alias = 0;
+    for f in &q.filters {
+        match lookup(conn, sp, &f.field)? {
+            Target::Column(c) => {
+                let expr = expand(c.expr, today);
+                let cond = condition(&f.field, &expr, c.kind, f, &mut b.where_params)?;
+                if c.contract_side {
+                    // "is in the set of contracts that match": the database starts from the club or
+                    // division and finds the few people, instead of checking every player.
+                    b.wheres.push(format!(
+                        "{uid} IN (SELECT co.person_uid FROM contract co
+                                   LEFT JOIN club cl ON cl.club_uid = co.club_uid
+                                   LEFT JOIN team t ON t.team_id = co.team_id
+                                   LEFT JOIN competition comp ON comp.competition_uid = t.competition_uid
+                                   WHERE {cond})",
+                        uid = sp.uid
+                    ));
+                } else {
+                    b.exprs.push(expr);
+                    b.wheres.push(cond);
+                }
+            }
+            Target::Personality(p) => {
+                let expr = format!("pe.{p}");
+                let cond = condition(&f.field, &expr, Number, f, &mut b.where_params)?;
+                b.exprs.push(expr);
+                b.wheres.push(cond);
+            }
+            Target::Joined { table, key_column, key, value_column } => {
+                alias += 1;
+                let a = format!("j{alias}");
+                b.joins.push(format!(
+                    "JOIN {table} {a} ON {a}.person_uid = {uid} AND {a}.{key_column} = ?",
+                    uid = sp.uid
+                ));
+                b.join_params.push(key);
+                let cond = condition(&f.field, &format!("{a}.{value_column}"), Number, f, &mut b.where_params)?;
+                b.wheres.push(cond);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The `ORDER BY` for a list. NULLs always sort last. Ties are broken by id in the same direction,
+/// so a sort on an indexed column can be answered from the index without sorting every row.
+///
+/// Sorting by an attribute or position joins that table (inner), so a person who has no such row
+/// is not listed; the game gives every player every attribute and position.
+fn order_by(conn: &Connection, sp: &Spec, today: &str, sort: Option<&Sort>, b: &mut Built) -> Result<String> {
+    // (expression, can it be NULL, descending?)
+    let (expr, nullable, desc) = match sort {
+        None => (sp.default_sort.to_string(), false, sp.subject != Subject::Club),
+        Some(s) => match lookup(conn, sp, &s.field)? {
+            Target::Column(c) => (expand(c.expr, today), !c.not_null, s.desc),
+            Target::Personality(p) => (format!("pe.{p}"), true, s.desc),
+            Target::Joined { table, key_column, key, value_column } => {
+                b.joins.push(format!(
+                    "JOIN {table} jsort ON jsort.person_uid = {uid} AND jsort.{key_column} = ?",
+                    uid = sp.uid
+                ));
+                b.join_params.push(key);
+                (format!("jsort.{value_column}"), false, s.desc)
+            }
+        },
+    };
+    let uid = sp.uid;
+    Ok(if desc {
+        // NULL is the smallest value in SQLite, so a descending sort already puts NULLs last.
+        format!("ORDER BY {expr} DESC, {uid} DESC")
+    } else if nullable {
+        format!("ORDER BY ({expr}) IS NULL, ({expr}) ASC, {uid} ASC")
+    } else {
+        format!("ORDER BY {expr} ASC, {uid} ASC")
+    })
+}
+
+impl Store {
+    /// The date ages are computed at: the latest scan's in-game date, else the real date of the
+    /// latest scan (then `approximate` is true), else today's.
+    pub fn reference_date(&self) -> Result<(String, bool)> {
+        let row: Option<(Option<String>, Option<String>)> = self
+            .conn
+            .query_row("SELECT game_date, date(scanned_at) FROM scan ORDER BY scan_id DESC LIMIT 1", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .ok();
+        let valid = |s: &Option<String>| s.as_deref().filter(|d| is_iso_date(d)).map(String::from);
+        match row {
+            Some((game, _)) if valid(&game).is_some() => Ok((valid(&game).unwrap(), false)),
+            Some((_, real)) if valid(&real).is_some() => Ok((valid(&real).unwrap(), true)),
+            _ => Ok((self.conn.query_row("SELECT date('now')", [], |r| r.get(0))?, true)),
+        }
+    }
+
+    fn page<T>(&self, subject: Subject, q: &Query, map: impl Fn(&Row) -> rusqlite::Result<T>) -> Result<Page<T>> {
+        if q.limit == 0 || q.limit > MAX_LIMIT {
+            return invalid(format!("limit must be 1 to {MAX_LIMIT}"));
+        }
+        let sp = spec(subject);
+        let (today, _) = self.reference_date()?;
+
+        let mut b = Built::new();
+        apply_filters(&self.conn, sp, &today, q, &mut b)?;
+
+        // The count needs only the joins the filters use.
+        let count_sql = format!(
+            "SELECT COUNT(*) {} {} {}",
+            from_clause(sp, Some(&b.exprs)),
+            b.joins.join(" "),
+            b.where_sql()
+        );
+        let count_params: Vec<Sql> = b.join_params.iter().chain(&b.where_params).cloned().collect();
+        let total: i64 = self.conn.query_row(&count_sql, params_from_iter(count_params), |r| r.get(0))?;
+
+        let order = order_by(&self.conn, sp, &today, q.sort.as_ref(), &mut b)?;
+        let sql = format!(
+            "SELECT {} {} {} {} {order} LIMIT {} OFFSET {}",
+            expand(sp.select, &today),
+            from_clause(sp, None),
+            b.joins.join(" "),
+            b.where_sql(),
+            q.limit,
+            q.offset
+        );
+        let params: Vec<Sql> = b.join_params.iter().chain(&b.where_params).cloned().collect();
+        let mut st = self.conn.prepare(&sql)?;
+        let rows = st.query_map(params_from_iter(params), map)?.collect::<rusqlite::Result<Vec<T>>>()?;
+        Ok(Page { rows, total })
+    }
+
+    pub fn list_players(&self, q: &Query) -> Result<Page<PlayerRow>> {
+        self.page(Subject::Player, q, |r| {
+            Ok(PlayerRow {
+                uid: r.get(0)?,
+                name: r.get(1)?,
+                kind: r.get(2)?,
+                age: r.get(3)?,
+                is_female: r.get(4)?,
+                nation: r.get(5)?,
+                nation_code: r.get(6)?,
+                club: r.get(7)?,
+                club_uid: r.get(8)?,
+                division: r.get(9)?,
+                team_type: r.get(10)?,
+                best_position: r.get(11)?,
+                ca: r.get(12)?,
+                pa: r.get(13)?,
+                value: r.get(14)?,
+                not_for_sale: r.get(15)?,
+                wage: r.get(16)?,
+                expires: r.get(17)?,
+            })
+        })
+    }
+
+    pub fn list_staff(&self, q: &Query) -> Result<Page<StaffRow>> {
+        self.page(Subject::Staff, q, |r| {
+            Ok(StaffRow {
+                uid: r.get(0)?,
+                name: r.get(1)?,
+                age: r.get(2)?,
+                is_female: r.get(3)?,
+                nation: r.get(4)?,
+                nation_code: r.get(5)?,
+                club: r.get(6)?,
+                club_uid: r.get(7)?,
+                division: r.get(8)?,
+                ca: r.get(9)?,
+                pa: r.get(10)?,
+                preferred_job: r.get(11)?,
+                job_type: r.get(12)?,
+                wage: r.get(13)?,
+                expires: r.get(14)?,
+            })
+        })
+    }
+
+    pub fn list_clubs(&self, q: &Query) -> Result<Page<ClubRow>> {
+        self.page(Subject::Club, q, |r| {
+            Ok(ClubRow {
+                uid: r.get(0)?,
+                name: r.get(1)?,
+                short_name: r.get(2)?,
+                division: r.get(3)?,
+                reputation: r.get(4)?,
+                first_team_players: r.get(5)?,
+                first_team_avg_ca: r.get(6)?,
+            })
+        })
+    }
+
+    /// Every field a filter or sort can use for `subject`: the fixed columns, then the attributes,
+    /// positions and personality values the database knows.
+    pub fn field_catalogue(&self, subject: Subject) -> Result<Vec<FieldDef>> {
+        let sp = spec(subject);
+        let mut out: Vec<FieldDef> = sp
+            .cols
+            .iter()
+            .map(|c| FieldDef { key: c.key.into(), label: c.label.into(), group: c.group.into(), kind: c.kind })
+            .collect();
+        if let Some((_, applies_to)) = sp.attributes {
+            let mut st = self
+                .conn
+                .prepare("SELECT name FROM attribute WHERE applies_to = ?1 ORDER BY attribute_id")?;
+            for name in st.query_map([applies_to], |r| r.get::<_, String>(0))? {
+                let name = name?;
+                out.push(FieldDef {
+                    key: format!("attr.{name}"),
+                    label: name.replace('_', " "),
+                    group: "Attributes".into(),
+                    kind: Number,
+                });
+            }
+        }
+        if sp.positions {
+            // Every player has the same positions, so one player's list is the list (reading the
+            // distinct values of the whole table would scan millions of rows).
+            let mut st = self.conn.prepare(
+                "SELECT position FROM player_position
+                 WHERE person_uid = (SELECT MIN(person_uid) FROM player) ORDER BY position",
+            )?;
+            for pos in st.query_map([], |r| r.get::<_, String>(0))? {
+                let pos = pos?;
+                out.push(FieldDef { key: format!("pos.{pos}"), label: pos, group: "Positions".into(), kind: Number });
+            }
+        }
+        if sp.personality {
+            for p in PERSONALITY {
+                out.push(FieldDef {
+                    key: format!("personality.{p}"),
+                    label: format!("{p} (hidden)"),
+                    group: "Personality".into(),
+                    kind: Number,
+                });
+            }
+        }
+        Ok(out)
+    }
+
+    /// Distinct values of a text field starting with `prefix` (case-insensitive), for pickers.
+    /// Read from the small table that holds the values (clubs, nations, competitions) rather than
+    /// through the whole list query; only the fields below are allowed.
+    pub fn suggest(&self, subject: Subject, field: &str, prefix: &str, limit: u32) -> Result<Vec<String>> {
+        let (table, column) = match (subject, field) {
+            (Subject::Club, "name") | (_, "club") => ("club", "name"),
+            (Subject::Club, "short_name") => ("club", "short_name"),
+            (_, "nation") => ("nation", "name"),
+            (_, "nation_code") => ("nation", "short_name"),
+            (_, "division") => ("competition", "name"),
+            (Subject::Player | Subject::Staff, "name") => ("person", "display_name"),
+            (Subject::Player, "best_position") => ("player", "best_position"),
+            _ => return invalid(format!("'{field}' is not a text field with suggestions")),
+        };
+        let sql = format!(
+            "SELECT DISTINCT {column} AS v FROM {table}
+             WHERE {column} LIKE ?1 ESCAPE '\\' ORDER BY v COLLATE NOCASE LIMIT {n}",
+            n = limit.clamp(1, 100)
+        );
+        let mut st = self.conn.prepare(&sql)?;
+        let rows = st
+            .query_map([format!("{}%", escape_like(prefix))], |r| r.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+}

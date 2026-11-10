@@ -1,0 +1,408 @@
+//! Single-record reads: the database summary and profiles of a player, a member of staff or a club.
+
+use rusqlite::{params, OptionalExtension};
+use serde::Serialize;
+
+use crate::query::{
+    expand, ClubRow, Filter, Op, PlayerRow, Query, Sort, StaffRow, Value, PERSONALITY,
+};
+use crate::user::VerificationMark;
+use crate::{Result, Store, SCHEMA_VERSION};
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ScanInfo {
+    pub scan_id: i64,
+    pub save_id: i64,
+    pub manager_name: String,
+    pub game: String,
+    pub game_version: String,
+    pub layout_id: String,
+    /// `false`: no layout matched the game version exactly.
+    pub layout_verified: bool,
+    /// The in-game date at the scan, if it was read.
+    pub game_date: Option<String>,
+    pub scanned_at: String,
+    pub duration_ms: Option<i64>,
+    pub my_club: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DbSummary {
+    pub schema_version: i64,
+    pub latest_scan: Option<ScanInfo>,
+    pub scans: i64,
+    pub history_rows: i64,
+    pub people: i64,
+    pub players: i64,
+    pub staff: i64,
+    pub clubs: i64,
+    pub teams: i64,
+    /// The date ages are computed at.
+    pub reference_date: String,
+    /// `true` when the in-game date was not read and the scan's real date is used instead.
+    pub age_is_approximate: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct NamedValue {
+    pub name: String,
+    pub value: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ContractView {
+    pub club: Option<String>,
+    pub club_uid: Option<u32>,
+    pub team_type: Option<i64>,
+    pub division: Option<String>,
+    /// Whole pounds.
+    pub wage: Option<i64>,
+    pub expires: Option<String>,
+    pub squad_number: Option<i64>,
+    pub job_type: Option<i64>,
+    pub transfer_listed: bool,
+    pub listed_by_request: bool,
+    pub not_for_sale: bool,
+    pub release_clause_set: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PersonView {
+    pub uid: u32,
+    pub name: String,
+    pub first_name: Option<String>,
+    pub last_name: Option<String>,
+    pub common_name: Option<String>,
+    pub kind: String,
+    pub birth_date: Option<String>,
+    pub age: Option<i64>,
+    pub is_female: bool,
+    pub nation: Option<String>,
+    pub nation_code: Option<String>,
+    /// `false`: someone else has the same display name.
+    pub name_is_unique: bool,
+    /// The eight hidden personality values, in the game's order; empty when not read.
+    pub personality: Vec<NamedValue>,
+    pub contract: Option<ContractView>,
+    pub verification: Option<VerificationMark>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PlayerProfile {
+    pub person: PersonView,
+    pub ca: i64,
+    pub pa: i64,
+    pub home_reputation: Option<i64>,
+    pub current_reputation: Option<i64>,
+    pub world_reputation: Option<i64>,
+    pub height_cm: Option<i64>,
+    pub left_foot: Option<i64>,
+    pub right_foot: Option<i64>,
+    pub morale: Option<i64>,
+    /// Whole pounds.
+    pub value: Option<i64>,
+    pub best_position: Option<String>,
+    /// Highest rating first.
+    pub positions: Vec<NamedValue>,
+    /// In the order the layout lists them (the game's memory order).
+    pub attributes: Vec<NamedValue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct StaffProfile {
+    pub person: PersonView,
+    pub ca: i64,
+    pub pa: i64,
+    pub home_reputation: Option<i64>,
+    pub current_reputation: Option<i64>,
+    pub world_reputation: Option<i64>,
+    pub preferred_job: Option<i64>,
+    pub attributes: Vec<NamedValue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TeamView {
+    pub team_id: i64,
+    pub team_type: i64,
+    pub reputation: Option<i64>,
+    pub division: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ClubProfile {
+    pub club: ClubRow,
+    pub teams: Vec<TeamView>,
+    /// Everyone with a contract at the club (any team), best first, at most `SQUAD_LIMIT`.
+    pub players: Vec<PlayerRow>,
+    pub players_total: i64,
+    pub staff: Vec<StaffRow>,
+    pub staff_total: i64,
+}
+
+const SQUAD_LIMIT: u32 = 100;
+
+impl Store {
+    pub fn summary(&self) -> Result<DbSummary> {
+        let c = &self.conn;
+        let count = |sql: &str| -> Result<i64> { Ok(c.query_row(sql, [], |r| r.get(0))?) };
+        let latest_scan = c
+            .query_row(
+                "SELECT s.scan_id, s.save_id, v.manager_name, s.game, s.game_version, s.layout_id,
+                        s.layout_verified, s.game_date, s.scanned_at, s.duration_ms,
+                        (SELECT name FROM club WHERE club_uid = s.my_club_uid)
+                 FROM scan s JOIN save v ON v.save_id = s.save_id
+                 WHERE s.status = 'complete' ORDER BY s.scan_id DESC LIMIT 1",
+                [],
+                |r| {
+                    Ok(ScanInfo {
+                        scan_id: r.get(0)?,
+                        save_id: r.get(1)?,
+                        manager_name: r.get(2)?,
+                        game: r.get(3)?,
+                        game_version: r.get(4)?,
+                        layout_id: r.get(5)?,
+                        layout_verified: r.get(6)?,
+                        game_date: r.get(7)?,
+                        scanned_at: r.get(8)?,
+                        duration_ms: r.get(9)?,
+                        my_club: r.get(10)?,
+                    })
+                },
+            )
+            .optional()?;
+        let (reference_date, age_is_approximate) = self.reference_date()?;
+        Ok(DbSummary {
+            schema_version: SCHEMA_VERSION,
+            latest_scan,
+            scans: count("SELECT COUNT(*) FROM scan WHERE status = 'complete'")?,
+            history_rows: count("SELECT COUNT(*) FROM person_snapshot")?,
+            people: count("SELECT COUNT(*) FROM person")?,
+            players: count("SELECT COUNT(*) FROM player")?,
+            staff: count("SELECT COUNT(*) FROM staff")?,
+            clubs: count("SELECT COUNT(*) FROM club")?,
+            teams: count("SELECT COUNT(*) FROM team")?,
+            reference_date,
+            age_is_approximate,
+        })
+    }
+
+    /// What every person has: identity, personality, contract, and the user's verification mark.
+    fn person_view(&self, uid: u32) -> Result<Option<PersonView>> {
+        let (today, _) = self.reference_date()?;
+        let sql = format!(
+            "SELECT pe.display_name, pe.first_name, pe.last_name, pe.common_name, pe.kind, pe.birth_date,
+                    pe.is_female, pe.name_is_unique, {{age}}, n.name, n.short_name,
+                    pe.adaptability, pe.ambition, pe.loyalty, pe.pressure, pe.professionalism,
+                    pe.sportsmanship, pe.temperament, pe.controversy
+             FROM person pe LEFT JOIN nation n ON n.nation_uid = pe.nation_uid
+             WHERE pe.person_uid = ?1"
+        );
+        let mut person = self
+            .conn
+            .query_row(&expand(&sql, &today), params![uid], |r| {
+                let personality = PERSONALITY
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, name)| {
+                        r.get::<_, Option<i64>>(11 + i)
+                            .ok()
+                            .flatten()
+                            .map(|value| NamedValue { name: (*name).into(), value })
+                    })
+                    .collect::<Vec<_>>();
+                Ok(PersonView {
+                    uid,
+                    name: r.get(0)?,
+                    first_name: r.get(1)?,
+                    last_name: r.get(2)?,
+                    common_name: r.get(3)?,
+                    kind: r.get(4)?,
+                    birth_date: r.get(5)?,
+                    age: r.get(8)?,
+                    is_female: r.get(6)?,
+                    nation: r.get(9)?,
+                    nation_code: r.get(10)?,
+                    name_is_unique: r.get(7)?,
+                    personality: if personality.len() == PERSONALITY.len() { personality } else { Vec::new() },
+                    contract: None,
+                    verification: None,
+                })
+            })
+            .optional()?;
+        let Some(p) = person.as_mut() else { return Ok(None) };
+        p.contract = self
+            .conn
+            .query_row(
+                "SELECT cl.name, co.club_uid, t.team_type, comp.name, co.weekly_wage, co.expires_on,
+                        co.squad_number, co.job_type, co.transfer_listed, co.listed_by_request,
+                        co.not_for_sale, co.release_clause_set
+                 FROM contract co
+                 LEFT JOIN club cl ON cl.club_uid = co.club_uid
+                 LEFT JOIN team t ON t.team_id = co.team_id
+                 LEFT JOIN competition comp ON comp.competition_uid = t.competition_uid
+                 WHERE co.person_uid = ?1",
+                params![uid],
+                |r| {
+                    Ok(ContractView {
+                        club: r.get(0)?,
+                        club_uid: r.get(1)?,
+                        team_type: r.get(2)?,
+                        division: r.get(3)?,
+                        wage: r.get(4)?,
+                        expires: r.get(5)?,
+                        squad_number: r.get(6)?,
+                        job_type: r.get(7)?,
+                        transfer_listed: r.get(8)?,
+                        listed_by_request: r.get(9)?,
+                        not_for_sale: r.get(10)?,
+                        release_clause_set: r.get(11)?,
+                    })
+                },
+            )
+            .optional()?;
+        p.verification = self.verification_get(uid)?;
+        Ok(person)
+    }
+
+    fn named_values(&self, sql: &str, uid: u32) -> Result<Vec<NamedValue>> {
+        let mut st = self.conn.prepare(sql)?;
+        let rows = st
+            .query_map(params![uid], |r| Ok(NamedValue { name: r.get(0)?, value: r.get(1)? }))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
+    pub fn player_profile(&self, uid: u32) -> Result<Option<PlayerProfile>> {
+        let Some(person) = self.person_view(uid)? else { return Ok(None) };
+        let row = self
+            .conn
+            .query_row(
+                "SELECT current_ability, potential_ability, home_reputation, current_reputation,
+                        world_reputation, height_cm, left_foot, right_foot, morale, value, best_position
+                 FROM player WHERE person_uid = ?1",
+                params![uid],
+                |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, i64>(1)?,
+                        r.get::<_, Option<i64>>(2)?,
+                        r.get::<_, Option<i64>>(3)?,
+                        r.get::<_, Option<i64>>(4)?,
+                        r.get::<_, Option<i64>>(5)?,
+                        r.get::<_, Option<i64>>(6)?,
+                        r.get::<_, Option<i64>>(7)?,
+                        r.get::<_, Option<i64>>(8)?,
+                        r.get::<_, Option<i64>>(9)?,
+                        r.get::<_, Option<String>>(10)?,
+                    ))
+                },
+            )
+            .optional()?;
+        let Some((ca, pa, home, current, world, height, left, right, morale, value, best)) = row else {
+            return Ok(None); // a person, but not a player
+        };
+        Ok(Some(PlayerProfile {
+            person,
+            ca,
+            pa,
+            home_reputation: home,
+            current_reputation: current,
+            world_reputation: world,
+            height_cm: height,
+            left_foot: left,
+            right_foot: right,
+            morale,
+            value,
+            best_position: best,
+            positions: self.named_values(
+                "SELECT position, rating FROM player_position WHERE person_uid = ?1 ORDER BY rating DESC, position",
+                uid,
+            )?,
+            attributes: self.named_values(
+                "SELECT a.name, pa.value FROM player_attribute pa
+                 JOIN attribute a ON a.attribute_id = pa.attribute_id
+                 WHERE pa.person_uid = ?1 ORDER BY a.attribute_id",
+                uid,
+            )?,
+        }))
+    }
+
+    pub fn staff_profile(&self, uid: u32) -> Result<Option<StaffProfile>> {
+        let Some(person) = self.person_view(uid)? else { return Ok(None) };
+        let row = self
+            .conn
+            .query_row(
+                "SELECT current_ability, potential_ability, home_reputation, current_reputation,
+                        world_reputation, preferred_job
+                 FROM staff WHERE person_uid = ?1",
+                params![uid],
+                |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, i64>(1)?,
+                        r.get::<_, Option<i64>>(2)?,
+                        r.get::<_, Option<i64>>(3)?,
+                        r.get::<_, Option<i64>>(4)?,
+                        r.get::<_, Option<i64>>(5)?,
+                    ))
+                },
+            )
+            .optional()?;
+        let Some((ca, pa, home, current, world, job)) = row else { return Ok(None) };
+        Ok(Some(StaffProfile {
+            person,
+            ca,
+            pa,
+            home_reputation: home,
+            current_reputation: current,
+            world_reputation: world,
+            preferred_job: job,
+            attributes: self.named_values(
+                "SELECT a.name, sa.value FROM staff_attribute sa
+                 JOIN attribute a ON a.attribute_id = sa.attribute_id
+                 WHERE sa.person_uid = ?1 ORDER BY a.attribute_id",
+                uid,
+            )?,
+        }))
+    }
+
+    pub fn club_profile(&self, club_uid: u32) -> Result<Option<ClubProfile>> {
+        let uid_is_club = || Filter {
+            field: "club_uid".into(),
+            op: Op::Eq,
+            value: Value::Num(f64::from(club_uid)),
+        };
+        // The club itself, through the club list so it carries the same derived numbers.
+        let club = self.list_clubs(&Query { filters: vec![uid_is_club()], sort: None, offset: 0, limit: 1 })?;
+        let Some(club) = club.rows.into_iter().next() else { return Ok(None) };
+
+        let by_uid = Query {
+            filters: vec![uid_is_club()],
+            sort: Some(Sort { field: "ca".into(), desc: true }),
+            offset: 0,
+            limit: SQUAD_LIMIT,
+        };
+
+        let mut st = self.conn.prepare(
+            "SELECT t.team_id, t.team_type, t.reputation, comp.name
+             FROM team t LEFT JOIN competition comp ON comp.competition_uid = t.competition_uid
+             WHERE t.club_uid = ?1 ORDER BY t.team_type, t.team_id",
+        )?;
+        let teams = st
+            .query_map(params![club_uid], |r| {
+                Ok(TeamView { team_id: r.get(0)?, team_type: r.get(1)?, reputation: r.get(2)?, division: r.get(3)? })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+
+        let players = self.list_players(&by_uid)?;
+        let staff = self.list_staff(&by_uid)?;
+        Ok(Some(ClubProfile {
+            club,
+            teams,
+            players: players.rows,
+            players_total: players.total,
+            staff: staff.rows,
+            staff_total: staff.total,
+        }))
+    }
+}

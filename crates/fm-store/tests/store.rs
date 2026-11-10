@@ -35,9 +35,9 @@ fn a_newer_schema_is_refused() {
     let db = TempDb::new("newer");
     {
         let s = Store::open(&db.0).unwrap();
-        s.connection().execute("UPDATE schema_version SET version = 2", []).unwrap();
+        s.connection().execute("UPDATE schema_version SET version = 5", []).unwrap();
     }
-    assert!(matches!(Store::open(&db.0), Err(StoreError::NewerSchema { found: 2, supported: 1 })));
+    assert!(matches!(Store::open(&db.0), Err(StoreError::NewerSchema { found: 5, supported: 4 })));
 }
 
 #[test]

@@ -1,0 +1,710 @@
+mod common;
+
+use common::{count, player, sample, staff, TempDb};
+use fm_store::{
+    Contract, Filter, Op, PersonKind, PresetDef, Query, ScanData, Sort, Store, StoreError, Subject, Value,
+    VerificationResult,
+};
+
+// ---- helpers
+
+fn num(n: i64) -> Value {
+    Value::Num(n as f64)
+}
+fn txt(s: &str) -> Value {
+    Value::Text(s.into())
+}
+fn list(v: Vec<Value>) -> Value {
+    Value::List(v)
+}
+fn f(field: &str, op: Op, value: Value) -> Filter {
+    Filter { field: field.into(), op, value }
+}
+fn q(filters: Vec<Filter>) -> Query {
+    Query { filters, ..Query::default() }
+}
+fn sorted(filters: Vec<Filter>, field: &str, desc: bool) -> Query {
+    Query { filters, sort: Some(Sort { field: field.into(), desc }), ..Query::default() }
+}
+
+/// Hand-checkable data. In-game date 2030-06-21.
+///
+/// | uid | name            | born       | age | nation  | club (team)             | CA  | pace | ST  | wage |
+/// | 1   | Erling Haaland  | 2000-07-21 | 29  | Norway  | Manchester City (1st)   | 194 | 19   | 20  | 5000 |
+/// | 2   | Kylian Mbappé   | 1998-12-20 | 31  | France  | Real Madrid C.F. (1st)  | 196 | 20   | 20  | 9000 |
+/// | 3   | John Smith      | 2012-06-21 | 18  | France  | none                    | 60  | 10   | 5   | -    |
+/// | 4   | john smith      | 2012-06-22 | 17  | Norway  | Manchester City (res.)  | 50  | 12   | 3   | 300  |
+/// | 5   | Olivia Smith    | 2004-08-05 | 25  | Norway  | Manchester City (1st)   | 120 | 15   | 16  | 700  |
+/// | 20  | Player Coach    | 2000-07-21 | 29  | none    | none (player_staff)     | 90  | 19   | 20  | -    |
+///
+/// Staff: 10 James Sharman (34, Manchester City 1st, job type 14, CA 180, coaching 10),
+///        11 Francesco Mazzocchetti (48, Real Madrid 1st, job type 16, CA 47, coaching 3).
+/// Manchester City's first team plays in the Premier League; no other team has a division.
+fn data() -> ScanData {
+    let mut d = sample();
+    d.game_date = Some("2030-06-21".into());
+
+    let mut haaland = player(1, "Erling Haaland", Some(786), Some(0x1000), 194, 195);
+    haaland.birth_date = Some("2000-07-21".into());
+    {
+        let p = haaland.player.as_mut().unwrap();
+        p.attributes = vec![19, 20];
+        p.positions = vec![0, 20];
+    }
+    haaland.contract = Some(Contract {
+        team_key: Some(0x1000),
+        weekly_wage: Some(5000),
+        expires_on: Some("2031-06-30".into()),
+        transfer_listed: true,
+        ..Contract::default()
+    });
+
+    let mut mbappe = player(2, "Kylian Mbappé", Some(769), Some(0x2000), 196, 197);
+    mbappe.birth_date = Some("1998-12-20".into());
+    {
+        let p = mbappe.player.as_mut().unwrap();
+        p.attributes = vec![20, 19];
+        p.positions = vec![0, 20];
+        p.value = Some(2_000_000);
+    }
+    mbappe.contract.as_mut().unwrap().weekly_wage = Some(9000);
+    mbappe.contract.as_mut().unwrap().expires_on = Some("2032-06-30".into());
+
+    let mut john = player(3, "John Smith", Some(769), None, 60, 80);
+    john.birth_date = Some("2012-06-21".into());
+    {
+        let p = john.player.as_mut().unwrap();
+        p.attributes = vec![10, 8];
+        p.positions = vec![0, 5];
+        p.best_position = Some("MC".into());
+    }
+
+    let mut little = player(4, "john smith", Some(786), Some(0x1001), 50, 70);
+    little.birth_date = Some("2012-06-22".into());
+    little.is_female = true;
+    {
+        let p = little.player.as_mut().unwrap();
+        p.attributes = vec![12, 9];
+        p.positions = vec![0, 3];
+    }
+    little.contract.as_mut().unwrap().weekly_wage = Some(300);
+
+    let mut olivia = player(5, "Olivia Smith", Some(786), Some(0x1000), 120, 130);
+    olivia.birth_date = Some("2004-08-05".into());
+    olivia.is_female = true;
+    {
+        let p = olivia.player.as_mut().unwrap();
+        p.attributes = vec![15, 15];
+        p.positions = vec![0, 16];
+        p.value = None;
+    }
+    olivia.contract.as_mut().unwrap().weekly_wage = Some(700);
+    olivia.contract.as_mut().unwrap().not_for_sale = true;
+
+    let mut coach = player(20, "Player Coach", None, None, 90, 100);
+    coach.kind = PersonKind::PlayerStaff;
+    coach.birth_date = Some("2000-07-21".into());
+    coach.player.as_mut().unwrap().attributes = vec![19, 14];
+    coach.player.as_mut().unwrap().positions = vec![0, 20];
+
+    let sharman = staff(10, "James Sharman", Some(0x1000), 180);
+    let mut mazz = staff(11, "Francesco Mazzocchetti", Some(0x2000), 47);
+    mazz.birth_date = Some("1982-04-24".into());
+    mazz.staff.as_mut().unwrap().attributes = vec![3];
+    mazz.contract.as_mut().unwrap().job_type = Some(16);
+
+    d.people = vec![haaland, mbappe, john, little, olivia, coach, sharman, mazz];
+    d
+}
+
+fn store() -> Store {
+    let mut s = Store::open_in_memory().unwrap();
+    s.write_scan(&data()).unwrap();
+    s
+}
+
+fn names(p: &fm_store::Page<fm_store::PlayerRow>) -> Vec<&str> {
+    p.rows.iter().map(|r| r.name.as_str()).collect()
+}
+
+fn invalid(r: Result<impl std::fmt::Debug, StoreError>) -> String {
+    match r {
+        Err(StoreError::Invalid(m)) => m,
+        other => panic!("expected a rejected query, got {other:?}"),
+    }
+}
+
+// ---- migrations
+
+#[test]
+fn a_version_1_database_is_upgraded_in_place() {
+    let db = TempDb::new("migrate");
+    {
+        // A database exactly as milestone 1 left it: schema.sql only, with some user data.
+        let c = rusqlite::Connection::open(&db.0).unwrap();
+        c.execute_batch(fm_store::SCHEMA_SQL).unwrap();
+        c.execute_batch(
+            "INSERT INTO save (manager_name) VALUES ('G Infamous');
+             INSERT INTO setting (key, value) VALUES ('currency', 'EUR');",
+        )
+        .unwrap();
+        let v: i64 = c.query_row("SELECT version FROM schema_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(v, 1);
+    }
+    let s = Store::open(&db.0).unwrap();
+    assert_eq!(count(&s, "SELECT version FROM schema_version"), fm_store::SCHEMA_VERSION);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM schema_version"), 1);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'verification'"), 1);
+    // nothing that was there is gone
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM save"), 1);
+    assert_eq!(s.setting_get("currency").unwrap().as_deref(), Some("EUR"));
+    // opening again does not migrate twice
+    drop(s);
+    let s = Store::open(&db.0).unwrap();
+    assert_eq!(count(&s, "SELECT version FROM schema_version"), fm_store::SCHEMA_VERSION);
+}
+
+#[test]
+fn upgrading_a_database_that_holds_a_scan_fills_the_club_first_team_columns() {
+    let db = TempDb::new("migrate-clubs");
+    let before: Vec<(String, i64, Option<f64>)>;
+    {
+        let mut s = Store::open(&db.0).unwrap();
+        s.write_scan(&data()).unwrap();
+        before = s
+            .list_clubs(&Query::default())
+            .unwrap()
+            .rows
+            .into_iter()
+            .map(|c| (c.name, c.first_team_players, c.first_team_avg_ca))
+            .collect();
+        assert_eq!(before[0], ("Manchester City".to_string(), 2, Some(157.0)));
+        // Put the file back as version 3 left it: no such columns.
+        let c = s.connection();
+        c.execute_batch(
+            "ALTER TABLE club DROP COLUMN first_team_players;
+             ALTER TABLE club DROP COLUMN first_team_avg_ca;
+             UPDATE schema_version SET version = 3;",
+        )
+        .unwrap();
+    }
+    let s = Store::open(&db.0).unwrap();
+    assert_eq!(count(&s, "SELECT version FROM schema_version"), fm_store::SCHEMA_VERSION);
+    let after: Vec<(String, i64, Option<f64>)> = s
+        .list_clubs(&Query::default())
+        .unwrap()
+        .rows
+        .into_iter()
+        .map(|c| (c.name, c.first_team_players, c.first_team_avg_ca))
+        .collect();
+    assert_eq!(after, before, "the upgrade computed what a scan computes");
+}
+
+// ---- player lists
+
+#[test]
+fn an_unfiltered_list_is_best_first_with_a_total() {
+    let s = store();
+    let p = s.list_players(&Query::default()).unwrap();
+    assert_eq!(p.total, 6);
+    assert_eq!(
+        names(&p),
+        vec!["Kylian Mbappé", "Erling Haaland", "Olivia Smith", "Player Coach", "John Smith", "john smith"]
+    );
+    let h = &p.rows[1];
+    assert_eq!((h.uid, h.age, h.ca, h.pa), (1, Some(29), 194, 195));
+    assert_eq!(h.nation.as_deref(), Some("Norway"));
+    assert_eq!(h.nation_code.as_deref(), Some("NOR"));
+    assert_eq!((h.club.as_deref(), h.club_uid, h.division.as_deref()), (Some("Manchester City"), Some(100), Some("Premier League")));
+    assert_eq!((h.team_type, h.wage, h.expires.as_deref()), (Some(0), Some(5000), Some("2031-06-30")));
+    assert!(!h.is_female && !h.not_for_sale);
+    // a player with no contract and no nation has nothing from either
+    let c = p.rows.iter().find(|r| r.uid == 20).unwrap();
+    assert_eq!((c.kind.as_str(), c.club.as_deref(), c.nation.as_deref(), c.wage), ("player_staff", None, None, None));
+}
+
+#[test]
+fn ages_are_exact_around_a_birthday() {
+    let s = store();
+    let age = |uid: u32| s.list_players(&q(vec![f("name", Op::Eq, txt("x"))])).map(|_| ()).ok().and(
+        s.list_players(&Query::default()).unwrap().rows.iter().find(|r| r.uid == uid).unwrap().age,
+    );
+    assert_eq!(age(3), Some(18), "turns 18 today");
+    assert_eq!(age(4), Some(17), "turns 18 tomorrow");
+    assert_eq!(age(2), Some(31));
+    assert_eq!(age(5), Some(25));
+    let got = s.list_players(&q(vec![f("age", Op::Between, list(vec![num(18), num(29)]))])).unwrap();
+    assert_eq!(names(&got), vec!["Erling Haaland", "Olivia Smith", "Player Coach", "John Smith"]);
+    assert_eq!(s.list_players(&q(vec![f("age", Op::Lte, num(17))])).unwrap().total, 1);
+}
+
+#[test]
+fn number_filters() {
+    let s = store();
+    let t = |fl: Filter| s.list_players(&q(vec![fl])).unwrap().total;
+    assert_eq!(t(f("ca", Op::Gte, num(120))), 3);
+    assert_eq!(t(f("ca", Op::Lte, num(60))), 2);
+    assert_eq!(t(f("ca", Op::Eq, num(194))), 1);
+    assert_eq!(t(f("ca", Op::Ne, num(194))), 5);
+    assert_eq!(t(f("ca", Op::Between, list(vec![num(60), num(120)]))), 3);
+    assert_eq!(t(f("ca", Op::In, list(vec![num(50), num(196), num(1)]))), 2);
+    // a fractional bound compares as a real number
+    assert_eq!(t(f("ca", Op::Gte, Value::Num(194.5))), 1);
+    // a column that is NULL for some rows: players without a contract have no wage
+    assert_eq!(t(f("wage", Op::Gte, num(0))), 4);
+    assert_eq!(t(f("wage", Op::Lte, num(700))), 2);
+}
+
+#[test]
+fn text_filters_ignore_case_and_null_never_matches() {
+    let s = store();
+    let t = |fl: Filter| s.list_players(&q(vec![fl])).unwrap();
+    assert_eq!(names(&t(f("club", Op::Eq, txt("manchester city")))), vec!["Erling Haaland", "Olivia Smith", "john smith"]);
+    assert_eq!(names(&t(f("club", Op::Contains, txt("MADRID")))), vec!["Kylian Mbappé"]);
+    // five players are French or Norwegian; the one with no nation matches neither
+    assert_eq!(t(f("nation", Op::In, list(vec![txt("france"), txt("NORWAY")]))).total, 5);
+    assert_eq!(names(&t(f("division", Op::Eq, txt("Premier League")))), vec!["Erling Haaland", "Olivia Smith"]);
+    // != does not match rows where the value is NULL (no contract)
+    assert_eq!(names(&t(f("club", Op::Ne, txt("Real Madrid C.F.")))), vec!["Erling Haaland", "Olivia Smith", "john smith"]);
+    assert_eq!(names(&t(f("name", Op::Contains, txt("smith")))), vec!["Olivia Smith", "John Smith", "john smith"]);
+    assert_eq!(t(f("kind", Op::Eq, txt("player_staff"))).total, 1);
+}
+
+#[test]
+fn boolean_and_date_filters() {
+    let s = store();
+    let t = |fl: Filter| s.list_players(&q(vec![fl])).unwrap();
+    assert_eq!(names(&t(f("female", Op::Eq, Value::Bool(true)))), vec!["Olivia Smith", "john smith"]);
+    assert_eq!(t(f("female", Op::Eq, num(0))).total, 4);
+    // "has a contract" is exact: no contract is false, not NULL
+    assert_eq!(t(f("has_contract", Op::Eq, Value::Bool(false))).total, 2);
+    assert_eq!(names(&t(f("not_for_sale", Op::Eq, Value::Bool(true)))), vec!["Olivia Smith"]);
+    assert_eq!(t(f("not_for_sale", Op::Eq, Value::Bool(false))).total, 5);
+    assert_eq!(names(&t(f("transfer_listed", Op::Eq, Value::Bool(true)))), vec!["Erling Haaland"]);
+    // dates compare as ISO text
+    assert_eq!(names(&t(f("expires", Op::Lte, txt("2031-12-31")))), vec!["Erling Haaland", "Olivia Smith", "john smith"]);
+    assert_eq!(names(&t(f("expires", Op::Gte, txt("2032-01-01")))), vec!["Kylian Mbappé"]);
+    assert_eq!(t(f("expires", Op::Between, list(vec![txt("2031-01-01"), txt("2032-12-31")]))).total, 4);
+}
+
+#[test]
+fn attribute_position_and_personality_filters() {
+    let s = store();
+    let t = |fs: Vec<Filter>| s.list_players(&q(fs)).unwrap();
+    assert_eq!(names(&t(vec![f("attr.pace", Op::Gte, num(15))])), vec!["Kylian Mbappé", "Erling Haaland", "Olivia Smith", "Player Coach"]);
+    // stacked: each filter narrows
+    assert_eq!(
+        names(&t(vec![f("attr.pace", Op::Gte, num(15)), f("attr.finishing", Op::Gte, num(16))])),
+        vec!["Kylian Mbappé", "Erling Haaland"]
+    );
+    assert_eq!(names(&t(vec![f("attr.pace", Op::Gte, num(15)), f("attr.pace", Op::Lte, num(19))])).len(), 3);
+    assert_eq!(names(&t(vec![f("pos.ST", Op::Gte, num(16))])), vec!["Kylian Mbappé", "Erling Haaland", "Olivia Smith", "Player Coach"]);
+    assert_eq!(t(vec![f("pos.GK", Op::Gte, num(1))]).total, 0);
+    // a mix of a column, an attribute and a position
+    let mixed = t(vec![f("ca", Op::Gte, num(100)), f("attr.pace", Op::Gte, num(15)), f("pos.ST", Op::Eq, num(16))]);
+    assert_eq!(names(&mixed), vec!["Olivia Smith"]);
+    // personality: everyone in the data has adaptability 16
+    assert_eq!(t(vec![f("personality.adaptability", Op::Eq, num(16))]).total, 6);
+    assert_eq!(t(vec![f("personality.adaptability", Op::Gte, num(17))]).total, 0);
+}
+
+#[test]
+fn sorting_and_paging() {
+    let s = store();
+    let by = |field: &str, desc: bool| s.list_players(&sorted(vec![], field, desc)).unwrap();
+    // Haaland and Player Coach tie at pace 19; ties break by id in the direction of the sort
+    assert_eq!(names(&by("attr.pace", true))[..3], ["Kylian Mbappé", "Player Coach", "Erling Haaland"]);
+    assert_eq!(by("name", false).rows[0].name, "Erling Haaland");
+    assert_eq!(by("age", false).rows[0].name, "john smith");
+    // three players tie at ST 20; ties are broken by id (here descending), so the sort is stable
+    assert_eq!(by("pos.ST", true).rows.iter().map(|r| r.uid).collect::<Vec<_>>()[..3], [20, 2, 1]);
+    assert_eq!(by("pos.ST", false).rows.iter().map(|r| r.uid).collect::<Vec<_>>()[3..], [1, 2, 20]);
+    // NULLs sort last whichever way the sort goes: two players have no wage
+    let wage_desc = by("wage", true);
+    assert_eq!(&names(&wage_desc)[..4], ["Kylian Mbappé", "Erling Haaland", "Olivia Smith", "john smith"]);
+    assert_eq!(wage_desc.rows[4].wage, None);
+    let wage_asc = by("wage", false);
+    assert_eq!(&names(&wage_asc)[..4], ["john smith", "Olivia Smith", "Erling Haaland", "Kylian Mbappé"]);
+    assert_eq!(wage_asc.rows[5].wage, None);
+    // sorting by an attribute does not drop rows that lack it
+    assert_eq!(s.list_players(&sorted(vec![f("ca", Op::Gte, num(0))], "personality.ambition", false)).unwrap().total, 6);
+
+    // paging: total ignores offset and limit
+    let page = |offset, limit| s.list_players(&Query { offset, limit, ..Query::default() }).unwrap();
+    let p2 = page(2, 2);
+    assert_eq!((p2.total, names(&p2)), (6, vec!["Olivia Smith", "Player Coach"]));
+    assert_eq!(page(5, 10).rows.len(), 1);
+    assert_eq!(page(6, 10).rows.len(), 0);
+}
+
+#[test]
+fn bad_queries_are_rejected_before_any_sql_runs() {
+    let s = store();
+    let bad = |fl: Filter| invalid(s.list_players(&q(vec![fl])));
+    assert!(bad(f("nope", Op::Eq, num(1))).contains("unknown field"));
+    assert!(bad(f("attr.nope", Op::Gte, num(1))).contains("unknown attribute"));
+    assert!(bad(f("pos.XX", Op::Gte, num(1))).contains("unknown position"));
+    assert!(bad(f("personality.nope", Op::Gte, num(1))).contains("unknown personality"));
+    assert!(bad(f("ca", Op::Contains, txt("1"))).contains("not supported"));
+    assert!(bad(f("club", Op::Gte, txt("A"))).contains("not supported"));
+    assert!(bad(f("female", Op::Gte, num(1))).contains("not supported"));
+    assert!(bad(f("ca", Op::Gte, txt("high"))).contains("needs a number"));
+    assert!(bad(f("club", Op::Eq, num(5))).contains("needs text"));
+    assert!(bad(f("female", Op::Eq, num(2))).contains("true or false"));
+    assert!(bad(f("expires", Op::Gte, txt("soon"))).contains("date"));
+    assert!(bad(f("expires", Op::Gte, txt("2030-06-21'; DROP TABLE person; --"))).contains("date"));
+    assert!(bad(f("ca", Op::Between, list(vec![num(1), num(2), num(3)]))).contains("exactly two"));
+    assert!(bad(f("ca", Op::Between, num(5))).contains("list"));
+    assert!(bad(f("ca", Op::In, list(vec![]))).contains("1 to"));
+    assert!(bad(f("ca", Op::In, list((0..101).map(num).collect()))).contains("1 to"));
+    assert!(bad(f("ca", Op::Eq, list(vec![num(1)]))).contains("list is not allowed"));
+    assert!(bad(f("ca", Op::Gte, Value::Num(f64::NAN))).contains("finite"));
+    // a field name is never SQL
+    assert!(bad(f("ca; DROP TABLE person", Op::Eq, num(1))).contains("unknown field"));
+    assert!(bad(f("attr.pace' OR '1'='1", Op::Eq, num(1))).contains("unknown attribute"));
+    // sort fields go through the same whitelist
+    assert!(invalid(s.list_players(&sorted(vec![], "ca; DROP TABLE person", false))).contains("unknown field"));
+    // limits
+    assert!(invalid(s.list_players(&Query { limit: 0, ..Query::default() })).contains("limit"));
+    assert!(invalid(s.list_players(&Query { limit: 501, ..Query::default() })).contains("limit"));
+    // lists without attributes or positions say so
+    assert!(invalid(s.list_clubs(&q(vec![f("attr.pace", Op::Gte, num(1))]))).contains("no attributes"));
+    assert!(invalid(s.list_staff(&q(vec![f("pos.ST", Op::Gte, num(1))]))).contains("no positions"));
+    // nothing was damaged by any of it
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM person"), 8);
+}
+
+#[test]
+fn values_are_bound_not_pasted_and_like_is_escaped() {
+    let s = store();
+    // SQL-looking text in a value is just text: it matches nothing and breaks nothing
+    let none = s.list_players(&q(vec![f("club", Op::Eq, txt("x' OR '1'='1"))])).unwrap();
+    assert_eq!(none.total, 0);
+    let none = s.list_players(&q(vec![f("name", Op::Contains, txt("'; DROP TABLE person; --"))])).unwrap();
+    assert_eq!(none.total, 0);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM person"), 8);
+    // % and _ are literal inside contains, not wildcards
+    assert_eq!(s.list_players(&q(vec![f("name", Op::Contains, txt("%"))])).unwrap().total, 0);
+    assert_eq!(s.list_players(&q(vec![f("name", Op::Contains, txt("_"))])).unwrap().total, 0);
+    assert_eq!(s.list_players(&q(vec![f("name", Op::Contains, txt("Smith"))])).unwrap().total, 3);
+}
+
+// ---- staff and club lists
+
+#[test]
+fn staff_lists() {
+    let s = store();
+    let t = |fs: Vec<Filter>| s.list_staff(&q(fs)).unwrap();
+    let all = t(vec![]);
+    assert_eq!(all.total, 2);
+    assert_eq!(all.rows.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), vec!["James Sharman", "Francesco Mazzocchetti"]);
+    let sh = &all.rows[0];
+    assert_eq!((sh.uid, sh.age, sh.ca, sh.job_type, sh.preferred_job), (10, Some(34), 180, Some(14), Some(4)));
+    assert_eq!((sh.club.as_deref(), sh.division.as_deref()), (Some("Manchester City"), Some("Premier League")));
+    assert_eq!(t(vec![f("job_type", Op::Eq, num(14))]).total, 1);
+    assert_eq!(t(vec![f("attr.coaching_attacking", Op::Gte, num(5))]).rows[0].name, "James Sharman");
+    assert_eq!(t(vec![f("attr.coaching_attacking", Op::Lte, num(5))]).rows[0].name, "Francesco Mazzocchetti");
+    assert_eq!(t(vec![f("age", Op::Gte, num(40))]).rows[0].name, "Francesco Mazzocchetti");
+    assert_eq!(t(vec![f("club", Op::Contains, txt("real"))]).total, 1);
+    assert_eq!(t(vec![f("preferred_job", Op::Eq, num(4)), f("ca", Op::Gte, num(100))]).total, 1);
+    assert!(invalid(s.list_staff(&q(vec![f("attr.pace", Op::Gte, num(1))]))).contains("unknown attribute"));
+    assert!(invalid(s.list_staff(&q(vec![f("value", Op::Gte, num(1))]))).contains("unknown field"));
+}
+
+#[test]
+fn club_lists() {
+    let s = store();
+    let all = s.list_clubs(&Query::default()).unwrap();
+    assert_eq!(all.total, 2);
+    let c = &all.rows[0]; // by name
+    assert_eq!((c.name.as_str(), c.uid, c.short_name.as_deref()), ("Manchester City", 100, Some("Man City")));
+    assert_eq!((c.division.as_deref(), c.reputation), (Some("Premier League"), Some(9277)));
+    // first-team players: Haaland and Olivia (the reserve player and staff are not counted)
+    assert_eq!((c.first_team_players, c.first_team_avg_ca), (2, Some(157.0)));
+    let r = &all.rows[1];
+    assert_eq!((r.name.as_str(), r.first_team_players, r.first_team_avg_ca, r.division.as_deref()), ("Real Madrid C.F.", 1, Some(196.0), None));
+
+    let one = |fl: Filter| s.list_clubs(&q(vec![fl])).unwrap();
+    assert_eq!(one(f("division", Op::Eq, txt("premier league"))).rows[0].uid, 100);
+    assert_eq!(one(f("first_team_players", Op::Gte, num(2))).total, 1);
+    assert_eq!(one(f("first_team_avg_ca", Op::Gte, num(190))).rows[0].uid, 101);
+    assert_eq!(one(f("name", Op::Contains, txt("madrid"))).total, 1);
+    assert_eq!(s.list_clubs(&sorted(vec![], "reputation", true)).unwrap().rows[0].uid, 101);
+}
+
+#[test]
+fn a_club_with_two_first_teams_is_listed_once() {
+    let mut d = data();
+    d.teams.push(fm_store::Team { key: 0x1002, club_uid: 100, team_type: 0, reputation: Some(1), competition_uid: None });
+    let mut s = Store::open_in_memory().unwrap();
+    s.write_scan(&d).unwrap();
+    assert_eq!(s.list_clubs(&Query::default()).unwrap().total, 2);
+}
+
+// ---- catalogue and pickers
+
+#[test]
+fn the_catalogue_lists_every_usable_field() {
+    let s = store();
+    let keys = |subject| -> Vec<String> { s.field_catalogue(subject).unwrap().into_iter().map(|d| d.key).collect() };
+    let players = keys(Subject::Player);
+    for k in ["ca", "age", "club", "attr.pace", "attr.finishing", "pos.GK", "pos.ST", "personality.ambition"] {
+        assert!(players.contains(&k.to_string()), "{k}");
+    }
+    // attributes come in the order the layout lists them
+    let pace = players.iter().position(|k| k == "attr.pace").unwrap();
+    assert_eq!(players[pace + 1], "attr.finishing");
+    let staff = keys(Subject::Staff);
+    assert!(staff.contains(&"attr.coaching_attacking".to_string()));
+    assert!(!staff.contains(&"attr.pace".to_string()) && !staff.iter().any(|k| k.starts_with("pos.")));
+    let clubs = keys(Subject::Club);
+    assert!(clubs.contains(&"first_team_avg_ca".to_string()) && !clubs.iter().any(|k| k.starts_with("attr.")));
+
+    // every key the catalogue lists is accepted by the query builder
+    for subject in [Subject::Player, Subject::Staff, Subject::Club] {
+        for def in s.field_catalogue(subject).unwrap() {
+            let fl = match def.kind {
+                fm_store::FieldKind::Number => f(&def.key, Op::Gte, num(0)),
+                fm_store::FieldKind::Text => f(&def.key, Op::Contains, txt("a")),
+                fm_store::FieldKind::Bool => f(&def.key, Op::Eq, Value::Bool(true)),
+                fm_store::FieldKind::Date => f(&def.key, Op::Gte, txt("2000-01-01")),
+            };
+            let r = match subject {
+                Subject::Player => s.list_players(&q(vec![fl])).map(|_| ()),
+                Subject::Staff => s.list_staff(&q(vec![fl])).map(|_| ()),
+                Subject::Club => s.list_clubs(&q(vec![fl])).map(|_| ()),
+            };
+            assert!(r.is_ok(), "{} {:?}: {r:?}", def.key, subject);
+            // and sorting by it works
+            let sort = Query { sort: Some(Sort { field: def.key.clone(), desc: false }), ..Query::default() };
+            let r = match subject {
+                Subject::Player => s.list_players(&sort).map(|_| ()),
+                Subject::Staff => s.list_staff(&sort).map(|_| ()),
+                Subject::Club => s.list_clubs(&sort).map(|_| ()),
+            };
+            assert!(r.is_ok(), "sort by {}: {r:?}", def.key);
+        }
+    }
+}
+
+#[test]
+fn suggestions_for_pickers() {
+    let s = store();
+    assert_eq!(s.suggest(Subject::Player, "club", "man", 10).unwrap(), vec!["Manchester City"]);
+    assert_eq!(s.suggest(Subject::Player, "nation", "", 10).unwrap(), vec!["France", "Norway"]);
+    assert_eq!(s.suggest(Subject::Player, "nation", "n", 10).unwrap(), vec!["Norway"]);
+    assert_eq!(s.suggest(Subject::Club, "division", "p", 10).unwrap(), vec!["Premier League"]);
+    assert_eq!(s.suggest(Subject::Player, "club", "%", 10).unwrap(), Vec::<String>::new(), "% is literal");
+    assert!(invalid(s.suggest(Subject::Player, "ca", "1", 10)).contains("not a text field"));
+    assert!(invalid(s.suggest(Subject::Player, "name; DROP TABLE person", "", 10)).contains("not a text field"));
+}
+
+// ---- reference date
+
+#[test]
+fn ages_use_the_in_game_date_or_say_they_are_approximate() {
+    let mut s = Store::open_in_memory().unwrap();
+    let (today, approx) = s.reference_date().unwrap();
+    assert!(approx && today.len() == 10, "no scan yet: today's date, approximate");
+
+    s.write_scan(&data()).unwrap();
+    assert_eq!(s.reference_date().unwrap(), ("2030-06-21".to_string(), false));
+    assert!(!s.summary().unwrap().age_is_approximate);
+
+    let mut no_date = data();
+    no_date.game_date = None;
+    s.write_scan(&no_date).unwrap();
+    let (date, approx) = s.reference_date().unwrap();
+    assert!(approx);
+    let real_today: String = s.connection().query_row("SELECT date('now')", [], |r| r.get(0)).unwrap();
+    assert_eq!(date, real_today);
+    assert!(s.summary().unwrap().age_is_approximate);
+}
+
+// ---- profiles and summary
+
+#[test]
+fn profiles() {
+    let s = store();
+    let p = s.player_profile(1).unwrap().unwrap();
+    assert_eq!((p.person.name.as_str(), p.person.age, p.person.kind.as_str()), ("Erling Haaland", Some(29), "player"));
+    assert_eq!(p.person.birth_date.as_deref(), Some("2000-07-21"));
+    assert_eq!((p.person.nation.as_deref(), p.person.nation_code.as_deref()), (Some("Norway"), Some("NOR")));
+    assert!(p.person.name_is_unique && !p.person.is_female);
+    assert_eq!((p.ca, p.pa, p.height_cm, p.best_position.as_deref()), (194, 195, Some(185), Some("ST")));
+    assert_eq!(p.value, Some(1_000_000));
+    let c = p.person.contract.as_ref().unwrap();
+    assert_eq!((c.club.as_deref(), c.division.as_deref(), c.wage, c.transfer_listed), (Some("Manchester City"), Some("Premier League"), Some(5000), true));
+    // attributes in the layout's order; positions best first
+    assert_eq!(p.attributes.iter().map(|a| (a.name.as_str(), a.value)).collect::<Vec<_>>(), vec![("pace", 19), ("finishing", 20)]);
+    assert_eq!(p.positions.iter().map(|a| (a.name.as_str(), a.value)).collect::<Vec<_>>(), vec![("ST", 20), ("GK", 0)]);
+    assert_eq!(p.person.personality.len(), 8);
+    assert_eq!((p.person.personality[0].name.as_str(), p.person.personality[0].value), ("adaptability", 16));
+    assert_eq!(p.person.personality[7].name, "controversy");
+    assert_eq!(p.person.verification, None);
+
+    // names shared by two people are flagged
+    assert!(!s.player_profile(3).unwrap().unwrap().person.name_is_unique);
+    // a person with no contract
+    assert_eq!(s.player_profile(3).unwrap().unwrap().person.contract, None);
+
+    let st = s.staff_profile(10).unwrap().unwrap();
+    assert_eq!((st.person.name.as_str(), st.person.age, st.ca, st.preferred_job), ("James Sharman", Some(34), 180, Some(4)));
+    assert_eq!(st.attributes.iter().map(|a| (a.name.as_str(), a.value)).collect::<Vec<_>>(), vec![("coaching_attacking", 10)]);
+    assert_eq!(st.person.contract.unwrap().job_type, Some(14));
+    assert_eq!(st.person.personality.len(), 0, "staff in this data have no personality");
+
+    // the wrong kind, and nobody
+    assert!(s.player_profile(10).unwrap().is_none());
+    assert!(s.staff_profile(1).unwrap().is_none());
+    assert!(s.player_profile(999).unwrap().is_none());
+    assert!(s.staff_profile(999).unwrap().is_none());
+}
+
+#[test]
+fn club_profiles() {
+    let s = store();
+    let c = s.club_profile(100).unwrap().unwrap();
+    assert_eq!((c.club.name.as_str(), c.club.first_team_players), ("Manchester City", 2));
+    assert_eq!(c.teams.iter().map(|t| (t.team_type, t.division.as_deref())).collect::<Vec<_>>(), vec![(0, Some("Premier League")), (3, None)]);
+    // everyone with a contract at the club, best first (first team and reserves)
+    assert_eq!((c.players_total, c.players.iter().map(|p| p.name.as_str()).collect::<Vec<_>>()), (3, vec!["Erling Haaland", "Olivia Smith", "john smith"]));
+    assert_eq!((c.staff_total, c.staff[0].name.as_str()), (1, "James Sharman"));
+    assert!(s.club_profile(999).unwrap().is_none());
+}
+
+#[test]
+fn the_summary() {
+    let s = store();
+    let m = s.summary().unwrap();
+    assert_eq!(m.schema_version, fm_store::SCHEMA_VERSION);
+    assert_eq!((m.people, m.players, m.staff, m.clubs, m.teams, m.scans), (8, 6, 2, 2, 3, 1));
+    assert_eq!(m.history_rows, 8);
+    let scan = m.latest_scan.unwrap();
+    assert_eq!((scan.manager_name.as_str(), scan.game.as_str(), scan.layout_id.as_str()), ("G Infamous", "FM27", "fm27-27.0"));
+    assert_eq!((scan.game_date.as_deref(), scan.my_club.as_deref(), scan.layout_verified), (Some("2030-06-21"), Some("Manchester City"), true));
+    assert_eq!((m.reference_date.as_str(), m.age_is_approximate), ("2030-06-21", false));
+
+    let empty = Store::open_in_memory().unwrap().summary().unwrap();
+    assert_eq!((empty.latest_scan, empty.players, empty.scans), (None, 0, 0));
+}
+
+// ---- user data
+
+#[test]
+fn the_shortlist_is_per_save_and_survives_rescans() {
+    let mut s = Store::open_in_memory().unwrap();
+    assert!(invalid(s.shortlist_add(1, None)).contains("no scan"), "nothing to attach it to yet");
+    s.write_scan(&data()).unwrap();
+
+    s.shortlist_add(2, Some("watch")).unwrap();
+    s.shortlist_add(5, None).unwrap();
+    s.shortlist_add(2, Some("watch closely")).unwrap(); // adding again updates the note
+    assert!(invalid(s.shortlist_add(999, None)).contains("nobody"));
+    let l = s.shortlist().unwrap();
+    assert_eq!(l.len(), 2);
+    let m = l.iter().find(|e| e.uid == 2).unwrap();
+    assert_eq!((m.name.as_deref(), m.club.as_deref(), m.note.as_deref()), (Some("Kylian Mbappé"), Some("Real Madrid C.F."), Some("watch closely")));
+    assert_eq!(s.shortlisted(&[1, 2, 3, 5]).unwrap(), vec![2, 5]);
+
+    // a rescan replaces people but not the shortlist; someone who left the game shows without a name
+    let mut next = data();
+    next.people.retain(|p| p.uid != 5);
+    s.write_scan(&next).unwrap();
+    let l = s.shortlist().unwrap();
+    assert_eq!(l.len(), 2);
+    assert_eq!(l.iter().find(|e| e.uid == 5).unwrap().name, None);
+    assert_eq!(l.iter().find(|e| e.uid == 2).unwrap().name.as_deref(), Some("Kylian Mbappé"));
+
+    assert!(s.shortlist_remove(5).unwrap());
+    assert!(!s.shortlist_remove(5).unwrap());
+    assert_eq!(s.shortlist().unwrap().len(), 1);
+
+    // another save has its own shortlist
+    let mut other = data();
+    other.manager_name = "Someone Else".into();
+    s.write_scan(&other).unwrap();
+    assert_eq!(s.shortlist().unwrap().len(), 0);
+}
+
+#[test]
+fn presets_round_trip_and_must_be_runnable() {
+    let s = store();
+    let def = PresetDef {
+        filters: vec![f("attr.pace", Op::Gte, num(15)), f("club", Op::Eq, txt("Manchester City"))],
+        sort: Some(Sort { field: "ca".into(), desc: true }),
+    };
+    let id = s.preset_save("Fast City players", Subject::Player, &def).unwrap();
+    s.preset_save("Cheap staff", Subject::Staff, &PresetDef { filters: vec![f("wage", Op::Lte, num(100))], sort: None }).unwrap();
+    assert_eq!(s.presets(None).unwrap().len(), 2);
+    let players = s.presets(Some(Subject::Player)).unwrap();
+    assert_eq!(players.len(), 1);
+    assert_eq!((players[0].id, players[0].name.as_str(), &players[0].def), (id, "Fast City players", &def));
+
+    // a loaded preset runs as the query it was saved from
+    let q = Query { filters: players[0].def.filters.clone(), sort: players[0].def.sort.clone(), ..Query::default() };
+    assert_eq!(names(&s.list_players(&q).unwrap()), vec!["Erling Haaland", "Olivia Smith"]);
+
+    // saving under the same name replaces it
+    let id2 = s.preset_save("fast city players", Subject::Player, &PresetDef { filters: vec![], sort: None }).unwrap();
+    assert_eq!(s.presets(None).unwrap().len(), 3, "names are case-sensitive keys; this is a new preset");
+    s.preset_save("Fast City players", Subject::Player, &PresetDef { filters: vec![], sort: None }).unwrap();
+    assert_eq!(s.presets(Some(Subject::Player)).unwrap().iter().find(|p| p.id == id).unwrap().def.filters.len(), 0);
+
+    // an unrunnable definition is refused and not saved
+    let before = s.presets(None).unwrap().len();
+    let bad = PresetDef { filters: vec![f("nope", Op::Eq, num(1))], sort: None };
+    assert!(invalid(s.preset_save("Broken", Subject::Player, &bad)).contains("unknown field"));
+    assert!(invalid(s.preset_save("  ", Subject::Player, &def)).contains("name"));
+    assert_eq!(s.presets(None).unwrap().len(), before);
+
+    assert!(s.preset_delete(id2).unwrap());
+    assert!(!s.preset_delete(id2).unwrap());
+}
+
+#[test]
+fn settings() {
+    let s = store();
+    assert_eq!(s.setting_get("currency").unwrap(), None);
+    s.setting_set("currency", "EUR").unwrap();
+    s.setting_set("rate.EUR", "1.13").unwrap();
+    s.setting_set("currency", "USD").unwrap();
+    assert_eq!(s.setting_get("currency").unwrap().as_deref(), Some("USD"));
+    assert_eq!(s.setting_get("rate.EUR").unwrap().as_deref(), Some("1.13"));
+    assert!(invalid(s.setting_set(" ", "x")).contains("key"));
+}
+
+#[test]
+fn verification_marks() {
+    let mut s = Store::open_in_memory().unwrap();
+    assert!(invalid(s.verification_set(1, VerificationResult::Match, None)).contains("no scan"));
+    let scan = s.write_scan(&data()).unwrap();
+
+    s.verification_set(1, VerificationResult::Match, None).unwrap();
+    s.verification_set(2, VerificationResult::Mismatch, Some("height shows 179")).unwrap();
+    assert!(invalid(s.verification_set(999, VerificationResult::Match, None)).contains("nobody"));
+    let c = s.verification_counts().unwrap();
+    assert_eq!((c.matches, c.mismatches), (1, 1));
+
+    // the mark is on the profile, with the scan and layout it was checked in
+    let m = s.player_profile(2).unwrap().unwrap().person.verification.unwrap();
+    assert_eq!((m.result.as_str(), m.note.as_deref(), m.scan_id, m.layout_id.as_str()), ("mismatch", Some("height shows 179"), scan.scan_id, "fm27-27.0"));
+    assert_eq!(s.verifications().unwrap().len(), 2);
+    assert_eq!(s.verifications().unwrap().iter().find(|e| e.uid == 1).unwrap().name.as_deref(), Some("Erling Haaland"));
+
+    // marking again replaces the mark
+    s.verification_set(2, VerificationResult::Match, None).unwrap();
+    let c = s.verification_counts().unwrap();
+    assert_eq!((c.matches, c.mismatches), (2, 0));
+    assert_eq!(s.player_profile(2).unwrap().unwrap().person.verification.unwrap().note, None);
+
+    // marks survive a rescan and still say which scan they were made in
+    let next = s.write_scan(&data()).unwrap();
+    assert_ne!(next.scan_id, scan.scan_id);
+    assert_eq!(s.verification_counts().unwrap().matches, 2);
+    assert_eq!(s.player_profile(1).unwrap().unwrap().person.verification.unwrap().scan_id, scan.scan_id);
+
+    assert!(s.verification_clear(1).unwrap());
+    assert!(!s.verification_clear(1).unwrap());
+    assert_eq!(s.verification_counts().unwrap().matches, 1);
+}

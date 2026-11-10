@@ -48,7 +48,7 @@ fm-companion/
       features/clubs/
       features/squad/          Best XI, squad analysis, recommendations
       lib/models/              Scoring and valuation models (pure TypeScript)
-      lib/query/               Filter definitions translated to SQL
+      lib/query/               Filter definitions the UI builds (fm-store turns them into SQL)
   layouts/
     fm26-26.3.json           One file per game version
     fm27-27.0.json
@@ -173,6 +173,12 @@ The choices that matter:
 - **`name_is_unique` is computed at scan time.** "Open in FM" uses it to decide between an automatic jump and an assisted search.
 - **Money is whole pounds**, as the game stores it. Currency conversion happens in the UI.
 - **Views give the UI flat rows.** `v_player` and `v_club` join the tables once, so the filter builder only adds `WHERE` clauses.
+
+The UI never sends SQL. It sends a structured `Query` (a list of `{field, op, value}` filters, a sort, a page), and `fm-store` builds the SQL: every field name is checked against a whitelist (a fixed column table, or an attribute, position or personality name the database knows), every value is bound as a parameter, and a filter with an unsupported operator or a value of the wrong shape is rejected before anything runs. NULL never matches a comparison. Ages are computed at the latest scan's in-game date.
+
+Three details keep a 340,000-person database fast (measured on the real file, in `crates/fm-store/tests/real_db.rs`): a count query joins only the tables its filters use; filters on contract columns (club, division, wage) are answered as "is in the set of matching contracts", starting from the small side; and each scan ends by collecting statistics and computing each club's first-team size and strength.
+
+Schema changes after version 1 are migrations in `db/migrations/`, applied in order when a database is opened (2 adds the verification table, 3 two indexes, 4 the club first-team columns). Opening an older file upgrades it in place; a newer file is refused.
 
 A filter from the UI becomes a query like this:
 

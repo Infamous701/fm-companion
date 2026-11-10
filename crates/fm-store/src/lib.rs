@@ -7,6 +7,9 @@
 //!   leaves the database exactly as it was.
 
 mod data;
+mod profile;
+mod query;
+mod user;
 mod write;
 
 use std::path::Path;
@@ -17,10 +20,45 @@ pub use data::{
     Club, Competition, Contract, Nation, Person, PersonKind, PlayerPart, ScanData, ScanSummary, StaffPart,
     Team,
 };
+pub use profile::{
+    ClubProfile, ContractView, DbSummary, NamedValue, PersonView, PlayerProfile, ScanInfo, StaffProfile,
+    TeamView,
+};
+pub use query::{
+    ClubRow, FieldDef, FieldKind, Filter, Op, Page, PlayerRow, Query, Sort, StaffRow, Subject, Value,
+    MAX_LIMIT,
+};
+pub use user::{
+    Preset, PresetDef, ShortlistEntry, VerificationCounts, VerificationEntry, VerificationMark,
+    VerificationResult,
+};
 
-/// The schema this build creates and understands.
+/// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");
-pub const SCHEMA_VERSION: i64 = 1;
+/// The schema version this build understands.
+pub const SCHEMA_VERSION: i64 = 4;
+
+/// Migrations in order: `(version it upgrades to, SQL)`. Each runs in its own transaction and
+/// sets `schema_version` itself. An existing database is upgraded in place on open.
+const MIGRATIONS: &[(i64, &str)] = &[
+    (2, include_str!("../../../db/migrations/002_verification.sql")),
+    (3, include_str!("../../../db/migrations/003_indexes.sql")),
+    (4, include_str!("../../../db/migrations/004_club_first_team.sql")),
+];
+
+/// Fills `club.first_team_players` and `club.first_team_avg_ca` from the contracts. A scan runs it
+/// after the people are loaded and the indexes rebuilt; the store runs it once when it upgrades a
+/// database to version 4.
+pub(crate) const CLUB_FIRST_TEAM_SQL: &str = "
+UPDATE club SET
+  first_team_players = (SELECT COUNT(*) FROM contract co
+                        JOIN player pl ON pl.person_uid = co.person_uid
+                        JOIN team t ON t.team_id = co.team_id AND t.team_type = 0
+                        WHERE co.club_uid = club.club_uid),
+  first_team_avg_ca  = (SELECT AVG(pl.current_ability) FROM contract co
+                        JOIN player pl ON pl.person_uid = co.person_uid
+                        JOIN team t ON t.team_id = co.team_id AND t.team_type = 0
+                        WHERE co.club_uid = club.club_uid)";
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -86,13 +124,41 @@ impl Store {
         if version > SCHEMA_VERSION {
             return Err(StoreError::NewerSchema { found: version, supported: SCHEMA_VERSION });
         }
+        // Upgrade an older database in place, one migration (and one transaction) at a time.
+        for (to, sql) in MIGRATIONS.iter().filter(|(to, _)| *to > version) {
+            let tx = conn.unchecked_transaction()?;
+            tx.execute_batch(sql)?;
+            if *to == 4 {
+                // The new club columns are derived from the contracts of a scan already stored.
+                tx.execute_batch(CLUB_FIRST_TEAM_SQL)?;
+            }
+            let now: i64 = tx.query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))?;
+            if now != *to {
+                return Err(StoreError::Invalid(format!("migration to version {to} left the schema at {now}")));
+            }
+            tx.commit()?;
+        }
+        let version: i64 = conn.query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))?;
         if version < SCHEMA_VERSION {
             return Err(StoreError::OlderSchema(version));
+        }
+
+        // A database written before statistics were collected gets them once, on first open.
+        let has_stats: bool = conn
+            .query_row("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_stat1'", [], |_| Ok(true))
+            .optional()?
+            .unwrap_or(false);
+        let has_data: bool = conn
+            .query_row("SELECT 1 FROM scan LIMIT 1", [], |_| Ok(true))
+            .optional()?
+            .unwrap_or(false);
+        if has_data && !has_stats {
+            conn.execute_batch("PRAGMA analysis_limit = 1000; ANALYZE;")?;
         }
         Ok(Store { conn })
     }
 
-    /// Read access for queries (the UI, tests and checks).
+    /// The connection, for the modules of this crate and for tests and checks.
     pub fn connection(&self) -> &Connection {
         &self.conn
     }
