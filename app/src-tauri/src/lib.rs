@@ -7,7 +7,11 @@ mod applog;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use fm_store::{DbSummary, Store};
+use fm_layout::LayoutSet;
+use fm_store::{
+    DbSummary, PersonHit, PlayerProfile, StaffProfile, Store, VerificationCounts, VerificationEntry,
+    VerificationResult,
+};
 use serde::Serialize;
 use tauri::Manager;
 use ts_rs::TS;
@@ -15,6 +19,7 @@ use ts_rs::TS;
 pub use applog::AppLog;
 
 pub const DB_FILE: &str = "fm-companion.db";
+pub const LAYOUTS_DIR: &str = "layouts";
 /// How many folders above the working directory are searched for an existing database.
 const SEARCH_UP: usize = 6;
 
@@ -22,6 +27,8 @@ const SEARCH_UP: usize = 6;
 pub struct AppState {
     pub db_path: PathBuf,
     pub log: AppLog,
+    /// The folder of layout files, if one was found.
+    pub layouts_dir: Option<PathBuf>,
     /// The open database, or why it could not be opened (shown to the user, never a crash).
     pub store: Mutex<Result<Store, String>>,
 }
@@ -43,6 +50,61 @@ pub fn find_db(env: Option<&str>, start: &Path, fallback: &Path) -> PathBuf {
         dir = d.parent();
     }
     fallback.join(DB_FILE)
+}
+
+/// Where the layout files are: `FM_LAYOUTS` if set; else a `layouts` folder holding `.json` files in
+/// the working directory or one of its parents.
+pub fn find_layouts(env: Option<&str>, start: &Path) -> Option<PathBuf> {
+    if let Some(p) = env.filter(|p| !p.trim().is_empty()) {
+        return Some(PathBuf::from(p));
+    }
+    let mut dir = Some(start);
+    for _ in 0..=SEARCH_UP {
+        let d = dir?;
+        let candidate = d.join(LAYOUTS_DIR);
+        let has_json = std::fs::read_dir(&candidate)
+            .map(|rd| rd.flatten().any(|e| e.path().extension().is_some_and(|x| x == "json")))
+            .unwrap_or(false);
+        if has_json {
+            return Some(candidate);
+        }
+        dir = d.parent();
+    }
+    None
+}
+
+/// Which fields of the layout the latest scan was read with are still unverified.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+pub struct LayoutStatus {
+    /// The layout the latest scan used; `None` if there is no scan.
+    pub layout_id: Option<String>,
+    pub layouts_dir: Option<String>,
+    /// `section.field` or `section.field.key` of everything still unverified.
+    pub unverified: Vec<String>,
+    /// Why `unverified` could not be worked out (no layouts folder, unknown layout id, a broken file).
+    pub problem: Option<String>,
+}
+
+pub fn layout_status(store: &Store, layouts: Option<&Path>) -> Result<LayoutStatus, String> {
+    let summary = store.summary().map_err(|e| e.to_string())?;
+    let Some(scan) = summary.latest_scan else { return Ok(LayoutStatus::default()) };
+    let mut status = LayoutStatus {
+        layout_id: Some(scan.layout_id.clone()),
+        layouts_dir: layouts.map(|p| p.display().to_string()),
+        ..LayoutStatus::default()
+    };
+    let Some(dir) = layouts else {
+        status.problem = Some("the layouts folder was not found, so unverified fields cannot be marked".into());
+        return Ok(status);
+    };
+    match LayoutSet::load_dir(dir) {
+        Err(e) => status.problem = Some(format!("cannot read the layouts: {e}")),
+        Ok(set) => match set.get(&scan.layout_id) {
+            None => status.problem = Some(format!("layout '{}' is not in {}", scan.layout_id, dir.display())),
+            Some(layout) => status.unverified = layout.unverified_fields(),
+        },
+    }
+    Ok(status)
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -80,9 +142,68 @@ fn with_store<T>(state: &tauri::State<AppState>, f: impl FnOnce(&Store) -> Resul
     }
 }
 
+fn db<T>(r: fm_store::Result<T>) -> Result<T, String> {
+    r.map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn summary(state: tauri::State<AppState>) -> Result<AppSummary, String> {
     with_store(&state, |store| app_summary(store, &state.db_path, state.log.path()))
+}
+
+#[tauri::command]
+fn layout_status_cmd(state: tauri::State<AppState>) -> Result<LayoutStatus, String> {
+    with_store(&state, |store| layout_status(store, state.layouts_dir.as_deref()))
+}
+
+#[tauri::command]
+fn search_people(state: tauri::State<AppState>, text: String) -> Result<Vec<PersonHit>, String> {
+    with_store(&state, |s| db(s.search_people(&text, fm_store::MAX_HITS)))
+}
+
+#[tauri::command]
+fn player_profile(state: tauri::State<AppState>, uid: u32) -> Result<Option<PlayerProfile>, String> {
+    with_store(&state, |s| db(s.player_profile(uid)))
+}
+
+#[tauri::command]
+fn staff_profile(state: tauri::State<AppState>, uid: u32) -> Result<Option<StaffProfile>, String> {
+    with_store(&state, |s| db(s.staff_profile(uid)))
+}
+
+#[tauri::command]
+fn verification_set(
+    state: tauri::State<AppState>,
+    uid: u32,
+    result: VerificationResult,
+    note: Option<String>,
+) -> Result<(), String> {
+    with_store(&state, |s| db(s.verification_set(uid, result, note.as_deref().filter(|n| !n.trim().is_empty()))))
+}
+
+#[tauri::command]
+fn verification_clear(state: tauri::State<AppState>, uid: u32) -> Result<bool, String> {
+    with_store(&state, |s| db(s.verification_clear(uid)))
+}
+
+#[tauri::command]
+fn verification_counts(state: tauri::State<AppState>) -> Result<VerificationCounts, String> {
+    with_store(&state, |s| db(s.verification_counts()))
+}
+
+#[tauri::command]
+fn verifications(state: tauri::State<AppState>) -> Result<Vec<VerificationEntry>, String> {
+    with_store(&state, |s| db(s.verifications()))
+}
+
+#[tauri::command]
+fn setting_get(state: tauri::State<AppState>, key: String) -> Result<Option<String>, String> {
+    with_store(&state, |s| db(s.setting_get(&key)))
+}
+
+#[tauri::command]
+fn setting_set(state: tauri::State<AppState>, key: String, value: String) -> Result<(), String> {
+    with_store(&state, |s| db(s.setting_set(&key, &value)))
 }
 
 pub fn run() {
@@ -107,10 +228,24 @@ pub fn run() {
                     Err(e) => format!("NOT opened: {e}"),
                 }
             ));
-            app.manage(AppState { db_path, log, store: Mutex::new(store) });
+            let layouts_dir = find_layouts(std::env::var("FM_LAYOUTS").ok().as_deref(), &cwd);
+            log.line(&format!("layouts: {}", layouts_dir.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "NOT found".into())));
+            app.manage(AppState { db_path, log, layouts_dir, store: Mutex::new(store) });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![summary])
+        .invoke_handler(tauri::generate_handler![
+            summary,
+            layout_status_cmd,
+            search_people,
+            player_profile,
+            staff_profile,
+            verification_set,
+            verification_clear,
+            verification_counts,
+            verifications,
+            setting_get,
+            setting_set
+        ])
         .build(tauri::generate_context!())
         .expect("error while building the FM Companion app");
 
@@ -173,6 +308,79 @@ mod tests {
         let fallback = root.join("data");
         assert_eq!(find_db(None, &root, &fallback), fallback.join(DB_FILE));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The real layout files of this repository.
+    fn repo_layouts() -> PathBuf {
+        PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../layouts"))
+    }
+
+    #[test]
+    fn the_layouts_folder_is_found_by_walking_up_and_needs_json_files() {
+        let root = temp_dir("layouts");
+        let deep = root.join("a").join("b");
+        std::fs::create_dir_all(&deep).unwrap();
+        // an empty `layouts` folder (or one without .json) does not count
+        std::fs::create_dir_all(root.join("a").join(LAYOUTS_DIR)).unwrap();
+        std::fs::write(root.join("a").join(LAYOUTS_DIR).join("notes.txt"), b"x").unwrap();
+        assert_eq!(find_layouts(None, &deep), None);
+        std::fs::create_dir_all(root.join(LAYOUTS_DIR)).unwrap();
+        std::fs::write(root.join(LAYOUTS_DIR).join("a.json"), b"{}").unwrap();
+        assert_eq!(find_layouts(None, &deep), Some(root.join(LAYOUTS_DIR)));
+        assert_eq!(find_layouts(Some("X:\\mine"), &deep), Some(PathBuf::from("X:\\mine")));
+        let _ = std::fs::remove_dir_all(&root);
+        // and from this crate, the repository's own folder is found
+        assert!(find_layouts(None, Path::new(env!("CARGO_MANIFEST_DIR"))).is_some());
+    }
+
+    fn store_with_scan(layout_id: &str) -> Store {
+        let mut s = Store::open_in_memory().unwrap();
+        s.write_scan(&fm_store::ScanData {
+            manager_name: "G Infamous".into(),
+            game: "FM27".into(),
+            game_version: "27.0.0.0".into(),
+            layout_id: layout_id.into(),
+            layout_verified: true,
+            ..fm_store::ScanData::default()
+        })
+        .unwrap();
+        s
+    }
+
+    #[test]
+    fn unverified_fields_come_from_the_layout_the_scan_used() {
+        let layouts = repo_layouts();
+        // no scan yet: nothing to say
+        let empty = Store::open_in_memory().unwrap();
+        assert_eq!(layout_status(&empty, Some(&layouts)).unwrap(), LayoutStatus::default());
+
+        let s = store_with_scan("fm27-27.0");
+        let st = layout_status(&s, Some(&layouts)).unwrap();
+        assert_eq!((st.layout_id.as_deref(), st.problem), (Some("fm27-27.0"), None));
+        assert!(st.unverified.contains(&"staff.attributes.gk_handling".to_string()));
+        assert!(st.unverified.contains(&"player.morale".to_string()));
+        assert!(st.unverified.contains(&"person.personality.ambition".to_string()));
+        // what was checked against the game is not listed
+        assert!(!st.unverified.contains(&"staff.attributes.coaching_attacking".to_string()));
+        assert!(!st.unverified.contains(&"person.personality.adaptability".to_string()));
+
+        // an older layout lists more: it was never checked
+        let s26 = store_with_scan("fm26-26.3");
+        assert!(layout_status(&s26, Some(&layouts)).unwrap().unverified.contains(&"staff.attributes".to_string()));
+    }
+
+    #[test]
+    fn a_layout_that_cannot_be_looked_up_is_a_problem_not_an_empty_list() {
+        let layouts = repo_layouts();
+        let s = store_with_scan("fm99-99.9");
+        let st = layout_status(&s, Some(&layouts)).unwrap();
+        assert!(st.unverified.is_empty());
+        assert!(st.problem.unwrap().contains("fm99-99.9"));
+
+        let s = store_with_scan("fm27-27.0");
+        assert!(layout_status(&s, None).unwrap().problem.unwrap().contains("not found"));
+        let missing = PathBuf::from("Z:\\no\\such\\layouts");
+        assert!(layout_status(&s, Some(&missing)).unwrap().problem.unwrap().contains("cannot read"));
     }
 
     #[test]

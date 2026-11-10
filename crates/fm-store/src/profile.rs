@@ -150,6 +150,25 @@ pub struct ClubProfile {
 
 const SQUAD_LIMIT: u32 = 100;
 
+/// One match of [`Store::search_people`].
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PersonHit {
+    pub uid: u32,
+    pub name: String,
+    /// `player`, `player_staff` or `staff`.
+    pub kind: String,
+    pub age: Option<i64>,
+    pub is_female: bool,
+    pub club: Option<String>,
+    pub ca: i64,
+    /// The user's verification mark (`match` or `mismatch`), if there is one.
+    pub verification: Option<String>,
+}
+
+/// The most hits one search returns.
+pub const MAX_HITS: u32 = 50;
+
 impl Store {
     pub fn summary(&self) -> Result<DbSummary> {
         let c = &self.conn;
@@ -193,6 +212,50 @@ impl Store {
             reference_date,
             age_is_approximate,
         })
+    }
+
+    /// Finds people by their id (the number FM shows on a profile) or by part of their name,
+    /// players and staff alike. An id match comes first, then the best by ability. A name needs at
+    /// least two characters.
+    pub fn search_people(&self, text: &str, limit: u32) -> Result<Vec<PersonHit>> {
+        let text = text.trim();
+        let uid: i64 = text.parse::<u32>().map(i64::from).unwrap_or(-1);
+        if uid < 0 && text.chars().count() < 2 {
+            return Ok(Vec::new());
+        }
+        let (today, _) = self.reference_date()?;
+        let sql = expand(
+            "SELECT pe.person_uid, pe.display_name, pe.kind, {age}, pe.is_female, cl.name,
+                    COALESCE(pl.current_ability, st.current_ability, 0), v.result
+             FROM person pe
+             LEFT JOIN player pl ON pl.person_uid = pe.person_uid
+             LEFT JOIN staff st ON st.person_uid = pe.person_uid
+             LEFT JOIN contract co ON co.person_uid = pe.person_uid
+             LEFT JOIN club cl ON cl.club_uid = co.club_uid
+             LEFT JOIN verification v ON v.person_uid = pe.person_uid
+             WHERE pe.person_uid = ?1 OR pe.display_name LIKE ?2 ESCAPE '\\'
+             ORDER BY (pe.person_uid = ?1) DESC, COALESCE(pl.current_ability, st.current_ability, 0) DESC,
+                      pe.person_uid
+             LIMIT ?3",
+            &today,
+        );
+        let pattern = format!("%{}%", text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
+        let mut st = self.conn.prepare(&sql)?;
+        let rows = st
+            .query_map(params![uid, pattern, limit.clamp(1, MAX_HITS)], |r| {
+                Ok(PersonHit {
+                    uid: r.get(0)?,
+                    name: r.get(1)?,
+                    kind: r.get(2)?,
+                    age: r.get(3)?,
+                    is_female: r.get(4)?,
+                    club: r.get(5)?,
+                    ca: r.get(6)?,
+                    verification: r.get(7)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
     }
 
     /// What every person has: identity, personality, contract, and the user's verification mark.

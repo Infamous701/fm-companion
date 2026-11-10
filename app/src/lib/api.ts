@@ -2,7 +2,16 @@
 // bindings.ts, which is generated from the Rust types (cargo test -p fm-app --test bindings).
 
 import { invoke } from "@tauri-apps/api/core";
-import type { AppSummary } from "./../bindings";
+import type {
+  AppSummary,
+  LayoutStatus,
+  PersonHit,
+  PlayerProfile,
+  StaffProfile,
+  VerificationCounts,
+  VerificationEntry,
+  VerificationResult,
+} from "../bindings";
 
 /** A command failed: the message is already written for the user. */
 export class ApiError extends Error {}
@@ -17,4 +26,18 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 
 export const api = {
   summary: () => call<AppSummary>("summary"),
+  layoutStatus: () => call<LayoutStatus>("layout_status_cmd"),
+
+  searchPeople: (text: string) => call<PersonHit[]>("search_people", { text }),
+  playerProfile: (uid: number) => call<PlayerProfile | null>("player_profile", { uid }),
+  staffProfile: (uid: number) => call<StaffProfile | null>("staff_profile", { uid }),
+
+  verificationSet: (uid: number, result: VerificationResult, note: string | null) =>
+    call<void>("verification_set", { uid, result, note }),
+  verificationClear: (uid: number) => call<boolean>("verification_clear", { uid }),
+  verificationCounts: () => call<VerificationCounts>("verification_counts"),
+  verifications: () => call<VerificationEntry[]>("verifications"),
+
+  settingGet: (key: string) => call<string | null>("setting_get", { key }),
+  settingSet: (key: string, value: string) => call<void>("setting_set", { key, value }),
 };

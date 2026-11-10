@@ -60,9 +60,40 @@ The layout files carry the same status field by field (`verified`, `unverified_k
 - 482 club-class objects fail the shape check (no teams or no plausible name).
 - 99,003 players store a value of 0 (mostly low ability); what FM shows for them is not checked.
 
+## Verify-screen results so far (2026-11-10)
+
+Five people checked: one match, four marked mismatch. Read from the `verification` table.
+
+- **Kylian Mbappé** (85139014): stored wage £576,610/wk, value £201,971,520. Other tools show wage €671,232 and
+  value €188M. The wage ratio is 1.164, which fits a EUR/GBP rate rather than a wrong field (the app default is
+  1.13). Value at 1.164 is about 0.80 of the stored value: unexplained with one point. FM shows only a range.
+- **Aitana Bonmatí** (2000168051) and **Dan Carter** (2000273970): "wage and value don't match other tools"; no
+  figures recorded yet. Bonmatí has no value stored (the game's "not set" marker).
+- **Matthew Jenkins** (2000486775, staff): FM says Assistant Manager for both contract job and preferred job.
+  Stored contract code 20 and preferred index 1, which pair up across 1,706 staff, so the data is consistent;
+  only the name was missing on screen. The app now names code 20 / index 1 (Assistant Manager) and 14 / 4 (Scout).
+
+Follow-up, same day. The game's value moves as the save plays on, so the database (scan 5, 09:03 UTC) was stale:
+
+| Player | In FM | Other tool | Scan 5 (stored) | Live game, fresh scan |
+| --- | --- | --- | --- | --- |
+| Mbappé | €169M to €237M | €187.4M | £201,971,520 | £161,577,216 (= €187.4M at 1.16) |
+| Carter | €4k to €90k | €47k | £40,849 | £40,753 (= €47.3k at 1.16) |
+| Bonmatí | Not for sale | €85.6M to €177.7M | no value (not for sale) | no value |
+
+So `guide_value` (offset 0x234) is read correctly, and the other tools use about 1.16 EUR per GBP (the app
+default is now 1.15). Wage: £576,610 x 1.164 = the other tool's €671,232. Value stays "Consistent" because FM
+itself only shows ranges; it now agrees with an independent tool to within rounding. The three "mismatches" are
+a stale scan and a currency rate, not decoding errors. Rescan before comparing values with another source.
+
 ## Still to do
 
-- Milestone 1's formal 20-player spot-check of the stored data, in the verification view of the milestone 2 UI.
+- Milestone 1's formal 20-person spot-check of the stored data, with the app's Verify screen
+  (`cd app; npm run tauri dev`, then the Verify tab): look each person up by name or by the ID FM shows,
+  open the same person in FM, and press Matches or Doesn't match. Marks are stored in the database
+  (`verification` table) with the scan and layout they were made in; the screen counts them toward 20.
+  Fields still unverified (value, morale, hidden attributes, seven of eight personality values) are badged
+  on screen from the layout, so they are not mistaken for checked ones.
 - Until then, scan history (`person_snapshot`) is provisional. Delete `fm-companion.db` once the check is done.
 
 ## After a game patch

@@ -11,6 +11,30 @@ log_path: string,
  */
 db_size_mb: number, summary: DbSummary, };
 
+export type LayoutStatus = { 
+/**
+ * The layout the latest scan used; `None` if there is no scan.
+ */
+layout_id: string | null, layouts_dir: string | null, 
+/**
+ * `section.field` or `section.field.key` of everything still unverified.
+ */
+unverified: Array<string>, 
+/**
+ * Why `unverified` could not be worked out (no layouts folder, unknown layout id, a broken file).
+ */
+problem: string | null, };
+
+export type PersonHit = { uid: number, name: string, 
+/**
+ * `player`, `player_staff` or `staff`.
+ */
+kind: string, age: number | null, is_female: boolean, club: string | null, ca: number, 
+/**
+ * The user's verification mark (`match` or `mismatch`), if there is one.
+ */
+verification: string | null, };
+
 export type DbSummary = { schema_version: number, latest_scan: ScanInfo | null, scans: number, history_rows: number, people: number, players: number, staff: number, clubs: number, teams: number, 
 /**
  * The date ages are computed at.

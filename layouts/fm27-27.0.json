@@ -21,6 +21,11 @@
     "team": "0x0"
   },
   "person": {
+    "personality": {
+      "verified": true,
+      "_note": "Adaptability (the first byte) matches FM27's staff profile for James Sharman (uid 28123158, 16). The other seven are hidden in the game and unchecked.",
+      "unverified_keys": ["ambition", "controversy", "loyalty", "pressure", "professionalism", "sportsmanship", "temperament"]
+    },
     "job_preferences": {
       "verified": true,
       "_note": "Pointer and 15-byte table confirmed on 2026-11-10: the highest entry matches the role of every staff member checked (James Sharman, a Scout, peaks at index 4) and matches the contract job type for 100% of physios, fitness, set piece and goalkeeping coaches. What each index means is only partly mapped."

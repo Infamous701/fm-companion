@@ -574,6 +574,40 @@ fn club_profiles() {
 }
 
 #[test]
+fn searching_for_people() {
+    let s = store();
+    let hits = |text: &str| s.search_people(text, 50).unwrap();
+    let names = |h: &[fm_store::PersonHit]| h.iter().map(|p| p.name.clone()).collect::<Vec<_>>();
+
+    // by name: players and staff, best ability first
+    assert_eq!(names(&hits("smith")), vec!["Olivia Smith", "John Smith", "john smith"]);
+    assert_eq!(names(&hits("SHARMAN")), vec!["James Sharman"]);
+    // "an" is in Kylian, Haaland, Sharman and Francesco; best ability first, players and staff mixed
+    assert_eq!(names(&hits("an")), vec!["Kylian Mbappé", "Erling Haaland", "James Sharman", "Francesco Mazzocchetti"]);
+
+    // by the id FM shows on a profile; an id match comes first
+    let by_id = hits("10");
+    assert_eq!((by_id[0].uid, by_id[0].name.as_str(), by_id[0].kind.as_str()), (10, "James Sharman", "staff"));
+    assert_eq!(hits("2")[0].uid, 2, "the id match is first even though 2 is also a short name text");
+    assert_eq!(hits("999").len(), 0);
+
+    // what a result row carries
+    let h = &hits("haaland")[0];
+    assert_eq!((h.uid, h.age, h.club.as_deref(), h.ca, h.is_female, h.verification.as_deref()), (1, Some(29), Some("Manchester City"), 194, false, None));
+    let w = hits("olivia");
+    assert!(w[0].is_female);
+
+    // too short, empty, and wildcard characters are literal
+    assert!(hits("").is_empty() && hits("a").is_empty() && hits("  ").is_empty());
+    assert!(hits("%%").is_empty() && hits("__").is_empty());
+    assert_eq!(s.search_people("smith", 2).unwrap().len(), 2, "the limit applies");
+
+    // the user's mark shows in the result
+    s.verification_set(1, VerificationResult::Match, None).unwrap();
+    assert_eq!(hits("haaland")[0].verification.as_deref(), Some("match"));
+}
+
+#[test]
 fn the_summary() {
     let s = store();
     let m = s.summary().unwrap();

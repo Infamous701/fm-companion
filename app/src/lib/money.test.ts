@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import {
+  abbreviate,
+  DEFAULT_MONEY,
+  formatMoney,
+  formatPounds,
+  moneyFromSettings,
+  parseRate,
+  type MoneySetting,
+} from "./money";
+
+const eur: MoneySetting = { currency: "EUR", rates: { GBP: 1, EUR: 1.13, USD: 1.32 } };
+const gbp: MoneySetting = { ...eur, currency: "GBP" };
+const usd: MoneySetting = { ...eur, currency: "USD" };
+
+describe("money", () => {
+  it("abbreviates the way FM does", () => {
+    expect(abbreviate(0)).toBe("0");
+    expect(abbreviate(950)).toBe("950");
+    expect(abbreviate(1_700)).toBe("1.7K");
+    expect(abbreviate(2_000)).toBe("2K");
+    expect(abbreviate(12_400)).toBe("12K");
+    expect(abbreviate(350_000)).toBe("350K");
+    expect(abbreviate(1_600_000)).toBe("1.6M");
+    expect(abbreviate(169_000_000)).toBe("169M");
+    expect(abbreviate(2_400_000_000)).toBe("2.4B");
+  });
+
+  it("converts stored pounds at the chosen rate", () => {
+    // the figures from the game checks: a stored 1,500 shows as about 1.7K euros
+    expect(formatMoney(1500, eur)).toBe("€1.7K");
+    expect(formatMoney(945, eur)).toBe("€1.1K");
+    expect(formatMoney(945, gbp)).toBe("£945");
+    expect(formatMoney(945, usd)).toBe("$1.2K");
+    expect(formatMoney(161_577_216, eur)).toBe("€183M");
+    expect(formatMoney(0, eur)).toBe("€0");
+  });
+
+  it("shows the stored amount exactly", () => {
+    expect(formatPounds(1500)).toBe("£1,500");
+    expect(formatPounds(576_610)).toBe("£576,610");
+  });
+
+  it("accepts only sensible rates", () => {
+    expect(parseRate("1.13")).toBe(1.13);
+    expect(parseRate(" 1,2 ")).toBe(1.2);
+    for (const bad of ["", "abc", "0", "-1", "Infinity", "NaN", "1000", "1.2.3"]) {
+      expect(parseRate(bad), bad).toBeNull();
+    }
+  });
+
+  it("reads the stored settings, with defaults for anything missing or broken", () => {
+    expect(moneyFromSettings(() => null)).toEqual(DEFAULT_MONEY);
+    const s = moneyFromSettings((k) => ({ currency: "USD", "rate.USD": "1.4", "rate.EUR": "nope" })[k]);
+    expect(s.currency).toBe("USD");
+    expect(s.rates).toEqual({ GBP: 1, EUR: 1.15, USD: 1.4 });
+    expect(moneyFromSettings((k) => (k === "currency" ? "YEN" : null)).currency).toBe(DEFAULT_MONEY.currency);
+  });
+});

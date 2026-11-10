@@ -29,8 +29,15 @@ staff and clubs. Windows first, Mac later.
   (filtered, sorted, paged player/staff/club lists, profiles, shortlist, saved filters, settings and
   verification marks; filters are built in Rust from a whitelist, never from UI SQL); and the app
   scaffold (`app/`: Tauri 2 shell `app/src-tauri` = crate `fm-app`, React + TypeScript + Vite UI)
-  showing a summary of the database. Next: the verification view (step 3 of the plan):
+  showing a summary of the database, and the Verify view (search by name or ID, FM-style profiles with
+  unverified fields badged, match/mismatch marks stored in the database, "n of 20 checked"). The user
+  still has to do the 20-person check against FM with it; that closes milestone 1. Next: step 4 of the
+  plan (player list with stacked filters):
   `%USERPROFILE%\.claude\plans\read-claude-md-and-docs-design-md-valiant-grove.md`.
+- The app writes `app.log` (start, window close, exit, panics) to `%APPDATA%\dev.fmcompanion.app\`.
+  Env overrides: `FM_DB`, `FM_LAYOUTS`. A UI can be driven and screenshotted without touching the mouse
+  by launching the built exe with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333` and
+  connecting over the DevTools protocol (use a copy of the database, since the Verify buttons write).
 - The UI's types are generated from the Rust types: `app/src/bindings.ts` (ts-rs). After changing a
   type in `fm-store` or `fm-app`, run `UPDATE_BINDINGS=1 cargo test -p fm-app --test bindings`.
 - Not created yet: `fm-input` (milestone 5).

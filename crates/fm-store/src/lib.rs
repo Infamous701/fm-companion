@@ -21,8 +21,8 @@ pub use data::{
     Team,
 };
 pub use profile::{
-    ClubProfile, ContractView, DbSummary, NamedValue, PersonView, PlayerProfile, ScanInfo, StaffProfile,
-    TeamView,
+    ClubProfile, ContractView, DbSummary, NamedValue, PersonHit, PersonView, PlayerProfile, ScanInfo,
+    StaffProfile, TeamView, MAX_HITS,
 };
 pub use query::{
     ClubRow, FieldDef, FieldKind, Filter, Op, Page, PlayerRow, Query, Sort, StaffRow, Subject, Value,

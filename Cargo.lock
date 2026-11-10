@@ -891,6 +891,7 @@ dependencies = [
 name = "fm-app"
 version = "0.1.0"
 dependencies = [
+ "fm-layout",
  "fm-store",
  "serde",
  "serde_json",
