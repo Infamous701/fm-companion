@@ -1,0 +1,13 @@
+[package]
+name = "fm-sync"
+description = "Reads the running game and writes the database: the scan pipeline shared by the CLI and the app."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow = "1"
+fm-layout = { path = "../fm-layout" }
+fm-memory = { path = "../fm-memory" }
+fm-scan = { path = "../fm-scan" }
+fm-store = { path = "../fm-store" }

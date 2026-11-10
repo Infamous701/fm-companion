@@ -3,6 +3,7 @@
 //! there; this crate only moves data between it and the UI.
 
 mod applog;
+mod sync;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -13,10 +14,11 @@ use fm_store::{
     VerificationResult,
 };
 use serde::Serialize;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use ts_rs::TS;
 
 pub use applog::AppLog;
+pub use sync::{FinishKind, ScanFinished, ScanState, ScanStatus};
 
 pub const DB_FILE: &str = "fm-companion.db";
 pub const LAYOUTS_DIR: &str = "layouts";
@@ -31,6 +33,8 @@ pub struct AppState {
     pub layouts_dir: Option<PathBuf>,
     /// The open database, or why it could not be opened (shown to the user, never a crash).
     pub store: Mutex<Result<Store, String>>,
+    /// The state of the scan that reads the game into the database.
+    pub scan: ScanState,
 }
 
 /// Where the database is: `FM_DB` if set; else an existing `fm-companion.db` in the working
@@ -206,6 +210,54 @@ fn setting_set(state: tauri::State<AppState>, key: String, value: String) -> Res
     with_store(&state, |s| db(s.setting_set(&key, &value)))
 }
 
+/// Starts a scan of the game on a background thread. `false` if one is already running.
+pub fn start_scan(app: &tauri::AppHandle) -> bool {
+    let state = app.state::<AppState>();
+    if !state.scan.begin() {
+        return false;
+    }
+    let emit = {
+        let app = app.clone();
+        move |s: &ScanStatus| {
+            let _ = app.emit(sync::STATUS_EVENT, s);
+        }
+    };
+    let Some(layouts) = state.layouts_dir.clone() else {
+        let done = sync::finished(Err(anyhow::anyhow!("the layouts folder was not found")), vec![]);
+        state.log.line(&format!("scan finished: {:?}: {}", done.kind, done.message));
+        state.scan.end(done);
+        emit(&state.scan.snapshot());
+        return false;
+    };
+    let save = state.store.lock().ok().and_then(|g| g.as_ref().ok().and_then(|s| s.setting_get(sync::SAVE_SETTING).ok().flatten()));
+    let opts = sync::options(layouts, state.db_path.clone(), save);
+    state.log.line(&format!("scan: starting (database {})", opts.db.display()));
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        let state = handle.state::<AppState>();
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            sync::run(&state.scan, &opts, &emit, &|l| state.log.line(l))
+        }));
+        if outcome.is_err() {
+            // the panic hook has logged it; do not leave the window waiting for a scan that is gone
+            state.scan.end(sync::finished(Err(anyhow::anyhow!("the scan stopped unexpectedly (see app.log)")), vec![]));
+            emit(&state.scan.snapshot());
+        }
+    });
+    true
+}
+
+#[tauri::command]
+fn scan_status(state: tauri::State<AppState>) -> ScanStatus {
+    state.scan.snapshot()
+}
+
+/// Starts a scan; `false` if one is already running.
+#[tauri::command]
+fn scan_start(app: tauri::AppHandle) -> bool {
+    start_scan(&app)
+}
+
 pub fn run() {
     let app = tauri::Builder::default()
         .setup(|app| {
@@ -230,7 +282,9 @@ pub fn run() {
             ));
             let layouts_dir = find_layouts(std::env::var("FM_LAYOUTS").ok().as_deref(), &cwd);
             log.line(&format!("layouts: {}", layouts_dir.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "NOT found".into())));
-            app.manage(AppState { db_path, log, layouts_dir, store: Mutex::new(store) });
+            app.manage(AppState { db_path, log, layouts_dir, store: Mutex::new(store), scan: ScanState::default() });
+            // The data should be the game's current data whenever the app opens: scan now if FM is running.
+            start_scan(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -244,7 +298,9 @@ pub fn run() {
             verification_counts,
             verifications,
             setting_get,
-            setting_set
+            setting_set,
+            scan_status,
+            scan_start
         ])
         .build(tauri::generate_context!())
         .expect("error while building the FM Companion app");

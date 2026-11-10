@@ -20,7 +20,7 @@ type Shown =
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function Verify() {
-  const { layout } = useApp();
+  const { layout, dataVersion } = useApp();
   const [text, setText] = useState("");
   const query = useDebounced(text.trim(), 250);
   const [hits, setHits] = useState<PersonHit[] | null>(null);
@@ -47,7 +47,7 @@ export function Verify() {
     return () => {
       cancelled = true;
     };
-  }, [query, nonce]);
+  }, [query, nonce, dataVersion]);
 
   // the person being shown
   useEffect(() => {
@@ -64,7 +64,7 @@ export function Verify() {
     return () => {
       cancelled = true;
     };
-  }, [selected, nonce]);
+  }, [selected, nonce, dataVersion]);
 
   // what has been checked so far
   useEffect(() => {
@@ -80,7 +80,7 @@ export function Verify() {
     return () => {
       cancelled = true;
     };
-  }, [nonce]);
+  }, [nonce, dataVersion]);
 
   const act = useCallback(async (f: () => Promise<unknown>) => {
     setBusy(true);

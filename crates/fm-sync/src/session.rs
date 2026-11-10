@@ -29,17 +29,34 @@ pub fn module_file_version(_path: &Path) -> Result<String> {
     anyhow::bail!("file versions are only read on Windows for now")
 }
 
+/// The game is running but the module that holds the save is not loaded (no save is open yet).
+#[derive(Debug)]
+pub struct ModuleNotLoaded {
+    pub process: String,
+    pub module: String,
+    pub loaded: usize,
+}
+
+impl std::fmt::Display for ModuleNotLoaded {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} is not loaded in {} (is a save loaded? {} modules are present)",
+            self.module, self.process, self.loaded
+        )
+    }
+}
+
+impl std::error::Error for ModuleNotLoaded {}
+
 pub fn find_module(mem: &dyn ProcessMemory, process: &str, name: &str) -> Result<Module> {
     let modules = mem.modules().context("listing modules")?;
     modules
         .iter()
         .find(|m| m.name.eq_ignore_ascii_case(name))
         .cloned()
-        .with_context(|| {
-            format!(
-                "{name} is not loaded in {process} (is a save loaded? {} modules are present)",
-                modules.len()
-            )
+        .ok_or_else(|| {
+            anyhow::Error::new(ModuleNotLoaded { process: process.to_string(), module: name.to_string(), loaded: modules.len() })
         })
 }
 

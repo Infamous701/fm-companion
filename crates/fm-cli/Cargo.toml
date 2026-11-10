@@ -12,4 +12,5 @@ fm-layout = { path = "../fm-layout" }
 fm-memory = { path = "../fm-memory" }
 fm-scan = { path = "../fm-scan" }
 fm-store = { path = "../fm-store" }
+fm-sync = { path = "../fm-sync" }
 rusqlite = "0.37"

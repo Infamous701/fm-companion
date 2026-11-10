@@ -6,7 +6,7 @@
 //! 64-bit integers are exported as `number`: ts-rs would say `bigint`, but every value that reaches
 //! the UI fits in 53 bits and travels as a JSON number.
 
-use fm_app_lib::{AppSummary, LayoutStatus};
+use fm_app_lib::{AppSummary, FinishKind, LayoutStatus, ScanFinished, ScanStatus};
 use fm_store::*;
 use ts_rs::TS;
 
@@ -17,6 +17,9 @@ fn generate() -> String {
         // the command results
         AppSummary::decl(),
         LayoutStatus::decl(),
+        ScanStatus::decl(),
+        ScanFinished::decl(),
+        FinishKind::decl(),
         PersonHit::decl(),
         DbSummary::decl(),
         ScanInfo::decl(),

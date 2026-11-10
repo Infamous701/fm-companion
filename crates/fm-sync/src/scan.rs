@@ -1,0 +1,505 @@
+//! The scan: read the whole save from the running game and write it to the database (build
+//! step 9, shared with the app in step 7). Reads the game only; writes only the database, in one
+//! transaction.
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use anyhow::{bail, Context, Result};
+use fm_layout::Layout;
+use fm_scan::{classify, collect, collect_candidates, read_clock, Collected, ContractInfo, StaffRecord};
+use fm_store::{
+    Club, Competition, Contract, Nation, Person, PersonKind, PlayerPart, ScanData, ScanSummary, StaffPart, Store,
+    Team,
+};
+
+use crate::session::Session;
+
+pub const DEFAULT_PROCESS: &str = "fm.exe";
+pub const DEFAULT_MODULE: &str = "game_plugin.dll";
+pub const DEFAULT_MAX_FAILED_PERCENT: f64 = 1.0;
+
+const CHUNK_BYTES: usize = 1 << 20;
+/// The schema's personality columns, in order.
+const PERSONALITY: [&str; 8] = [
+    "adaptability",
+    "ambition",
+    "loyalty",
+    "pressure",
+    "professionalism",
+    "sportsmanship",
+    "temperament",
+    "controversy",
+];
+
+/// What to scan and where to write it.
+#[derive(Debug, Clone)]
+pub struct ScanOptions {
+    /// Name of the game's process.
+    pub process: String,
+    /// Name of the game module.
+    pub module: String,
+    /// Directory holding the layout files.
+    pub layouts: PathBuf,
+    /// Database file to write (created if missing).
+    pub db: PathBuf,
+    /// Name of your manager, which identifies the save. Needed when the game holds more than one
+    /// human manager with a job.
+    pub save: Option<String>,
+    /// Abort, writing nothing, if more than this percentage of people cannot be read.
+    pub max_failed_percent: f64,
+}
+
+impl ScanOptions {
+    pub fn new(layouts: impl Into<PathBuf>, db: impl Into<PathBuf>) -> ScanOptions {
+        ScanOptions {
+            process: DEFAULT_PROCESS.into(),
+            module: DEFAULT_MODULE.into(),
+            layouts: layouts.into(),
+            db: db.into(),
+            save: None,
+            max_failed_percent: DEFAULT_MAX_FAILED_PERCENT,
+        }
+    }
+}
+
+/// The phases of a scan, in order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stage {
+    Attaching,
+    Finding,
+    Reading,
+    Writing,
+}
+
+impl Stage {
+    /// A short phrase for a progress display.
+    pub fn label(self) -> &'static str {
+        match self {
+            Stage::Attaching => "Connecting to the game",
+            Stage::Finding => "Finding game objects",
+            Stage::Reading => "Reading players, staff and clubs",
+            Stage::Writing => "Saving to the database",
+        }
+    }
+}
+
+/// What a running scan reports.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Progress {
+    /// A new phase has started.
+    Stage(Stage),
+    /// A line of detail (already labelled, for the command line and for logs).
+    Line(String),
+    /// Something that did not stop the scan but needs attention.
+    Warning(String),
+}
+
+/// What a completed scan did.
+#[derive(Debug, Clone)]
+pub struct ScanOutcome {
+    pub summary: ScanSummary,
+    pub manager: String,
+    pub club: Option<String>,
+    /// The in-game date, if it could be read.
+    pub game_date: Option<String>,
+    pub game_version: String,
+    pub layout_id: String,
+    /// The layout matched the game version exactly (otherwise it is the nearest, unverified).
+    pub layout_exact: bool,
+    pub duration_ms: i64,
+}
+
+fn secs(t: Instant) -> String {
+    format!("{:.1}s", t.elapsed().as_secs_f64())
+}
+
+/// Scans the running game into the database. `progress` is called as the scan advances. Nothing is
+/// written unless the whole scan succeeds.
+pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Result<ScanOutcome> {
+    let total = Instant::now();
+    progress(Progress::Stage(Stage::Attaching));
+    let s = Session::open(&opts.process, &opts.module, &opts.layouts)?;
+    let selection = s.selection()?;
+    let layout = selection.layout();
+    progress(Progress::Line(format!(
+        "attached     {} (pid {}), {} {}, layout {}{}",
+        opts.process,
+        s.pid,
+        s.module.name,
+        s.version,
+        layout.id,
+        if selection.is_exact() { "" } else { " NEAREST, UNVERIFIED" }
+    )));
+
+    progress(Progress::Stage(Stage::Finding));
+    let t = Instant::now();
+    let regions = s.data_regions()?;
+    let range = s.module.base..s.module.base + s.module.size;
+    let cands = collect_candidates(s.mem.as_ref(), &regions, range.clone(), CHUNK_BYTES);
+    let classes = classify(s.mem.as_ref(), layout, &range, &cands)?.classes;
+    progress(Progress::Line(format!("find         {} objects in {} classes  [{}]", cands.total(), classes.len(), secs(t))));
+
+    let clock = read_clock(s.mem.as_ref(), layout, &cands, &classes)?;
+    progress(Progress::Line(match clock.current_iso() {
+        Some(d) => format!(
+            "date         {d} in game{}",
+            clock.start.and_then(|s| s.iso()).map(|s| format!(" (save started {s})")).unwrap_or_default()
+        ),
+        None => "date         unknown (not stored)".to_string(),
+    }));
+    for p in &clock.problems {
+        progress(Progress::Warning(p.to_string()));
+    }
+
+    progress(Progress::Stage(Stage::Reading));
+    let t = Instant::now();
+    let c = collect(s.mem.as_ref(), layout, range, &cands, &classes)?;
+    let r = &c.report;
+    progress(Progress::Line(format!(
+        "read         {} players, {} staff, {} clubs, {} teams, {} competitions, {} nations  [{}]",
+        c.players.len(),
+        c.staff.len(),
+        c.clubs.len(),
+        c.teams.len(),
+        c.competitions.len(),
+        c.nations.len(),
+        secs(t)
+    )));
+    progress(Progress::Line(format!(
+        "dropped      {} unreadable people, {} staff already listed as players, {} contracts unreadable",
+        r.decode_failed, r.duplicate_people, r.contract_failed
+    )));
+    progress(Progress::Line(format!(
+        "             clubs: {} of {} club objects kept ({} not club-shaped, {} without id, {} duplicate ids)",
+        r.clubs_kept, r.club_objects, r.clubs_not_shaped, r.clubs_without_uid, r.duplicate_club_uids
+    )));
+    progress(Progress::Line(format!(
+        "             teams: {} from clubs, {} added from contracts, {} unreadable; {} contracts not placed at a club",
+        r.teams_from_clubs, r.teams_from_contracts, r.teams_unreadable, r.contracts_unlinked
+    )));
+    progress(Progress::Line(format!(
+        "             {} competitions and {} nations without a name",
+        r.competitions_without_name, r.nations_without_name
+    )));
+
+    let found = r.players_found + r.staff_found;
+    let failed_percent = 100.0 * r.decode_failed as f64 / found.max(1) as f64;
+    if failed_percent > opts.max_failed_percent {
+        bail!(
+            "{:.2}% of people could not be read (limit {}%); nothing was written. Try again, perhaps with the game paused.",
+            failed_percent,
+            opts.max_failed_percent
+        );
+    }
+
+    let (manager, my_club, warning) = choose_save(&c.staff, opts.save.as_deref())?;
+    if let Some(w) = warning {
+        progress(Progress::Warning(w));
+    }
+    let club_name = my_club.and_then(|u| c.clubs.iter().find(|k| k.uid == u)).map(|k| k.name.clone());
+    progress(Progress::Line(format!(
+        "save         {manager}{}",
+        club_name.as_ref().map(|n| format!(" ({n})")).unwrap_or_default()
+    )));
+
+    let mut data = to_scan_data(&c, layout, &s.version, selection.is_exact(), &manager, my_club)?;
+    data.game_date = clock.current_iso();
+    data.duration_ms = Some(total.elapsed().as_millis() as i64);
+
+    progress(Progress::Stage(Stage::Writing));
+    let t = Instant::now();
+    let mut store = Store::open(&opts.db).with_context(|| format!("opening {}", opts.db.display()))?;
+    let sum = store.write_scan(&data).with_context(|| format!("writing to {}", opts.db.display()))?;
+    progress(Progress::Line(format!(
+        "write        scan {} of save {}: {} people ({} players, {} staff), {} clubs, {} teams; {} history rows{}  [{}]",
+        sum.scan_id,
+        sum.save_id,
+        sum.people,
+        sum.players,
+        sum.staff,
+        sum.clubs,
+        sum.teams,
+        sum.snapshots_written,
+        if sum.snapshots_rewound > 0 {
+            format!(", {} later rows removed (rewound save)", sum.snapshots_rewound)
+        } else {
+            String::new()
+        },
+        secs(t)
+    )));
+    drop(store);
+    progress(Progress::Line(format!("database     {} ({:.0} MB)", opts.db.display(), db_mb(&opts.db))));
+    progress(Progress::Line(format!("total        {}", secs(total))));
+
+    Ok(ScanOutcome {
+        summary: sum,
+        manager,
+        club: club_name,
+        game_date: data.game_date.clone(),
+        game_version: s.version.clone(),
+        layout_id: layout.id.clone(),
+        layout_exact: selection.is_exact(),
+        duration_ms: total.elapsed().as_millis() as i64,
+    })
+}
+
+/// Size of the database file and its write-ahead log, in MB.
+pub fn db_mb(path: &Path) -> f64 {
+    ["", "-wal"]
+        .iter()
+        .filter_map(|s| std::fs::metadata(format!("{}{s}", path.display())).ok())
+        .map(|m| m.len() as f64 / 1_048_576.0)
+        .sum()
+}
+
+/// The save's manager name and their club, and a warning if `wanted` is not among the managers.
+/// With `wanted`, that name; otherwise the single human manager who has a job.
+fn choose_save(
+    staff: &[(StaffRecord, Option<ContractInfo>)],
+    wanted: Option<&str>,
+) -> Result<(String, Option<u32>, Option<String>)> {
+    let managers: Vec<&(StaffRecord, Option<ContractInfo>)> =
+        staff.iter().filter(|(s, _)| s.kind == "human_manager").collect();
+    let club = |m: &(StaffRecord, Option<ContractInfo>)| m.1.as_ref().and_then(|c| c.club_uid);
+    let names = || managers.iter().map(|(s, _)| format!("\"{}\"", s.name)).collect::<Vec<_>>().join(", ");
+
+    if let Some(name) = wanted {
+        let found = managers.iter().find(|(s, _)| s.name == name);
+        let warning = found.is_none().then(|| {
+            format!(
+                "no human manager is called \"{name}\" (found {}); the scan is saved under that name without a club",
+                names()
+            )
+        });
+        return Ok((name.to_string(), found.and_then(|m| club(m)), warning));
+    }
+    let employed: Vec<&&(StaffRecord, Option<ContractInfo>)> =
+        managers.iter().filter(|m| club(m).is_some()).collect();
+    match employed.as_slice() {
+        [one] => Ok((one.0.name.clone(), club(one), None)),
+        _ => bail!(
+            "cannot tell which save this is: the human managers are {} and {} of them have a club. Choose the save by your manager's name (--save \"<name>\" on the command line, or in the app's settings)",
+            if managers.is_empty() { "none".to_string() } else { names() },
+            employed.len()
+        ),
+    }
+}
+
+/// The highest position rating; the first in the layout's order on a tie. `None` if all are zero.
+fn best_position(positions: &[(String, u8)]) -> Option<String> {
+    let best = positions.iter().map(|(_, v)| *v).max().filter(|&v| v > 0)?;
+    positions.iter().find(|(_, v)| *v == best).map(|(k, _)| k.clone())
+}
+
+/// The eight personality values in the schema's order, if all are present.
+fn personality(list: &[(String, u8)]) -> Option<[u8; 8]> {
+    let mut out = [0u8; 8];
+    for (slot, name) in out.iter_mut().zip(PERSONALITY) {
+        *slot = list.iter().find(|(k, _)| k == name)?.1;
+    }
+    Some(out)
+}
+
+/// The names of a list, checked to be the same (and in the same order) for everyone.
+fn keys<'a, I>(what: &str, lists: I) -> Result<Vec<String>>
+where
+    I: IntoIterator<Item = Vec<&'a str>>,
+{
+    let mut first: Option<Vec<&str>> = None;
+    for names in lists {
+        match &first {
+            None => first = Some(names),
+            Some(f) if *f == names => {}
+            Some(_) => bail!("{what} differ between people; the layout or the decoder is inconsistent"),
+        }
+    }
+    Ok(first.unwrap_or_default().into_iter().map(String::from).collect())
+}
+
+fn contract(c: &ContractInfo) -> Contract {
+    let flag = |name: &str| c.flags.iter().any(|f| f == name);
+    Contract {
+        team_key: c.team,
+        club_uid: c.club_uid,
+        job_type: Some(c.job_type),
+        weekly_wage: Some(c.weekly_wage),
+        expires_on: c.expires.and_then(|d| d.iso()),
+        squad_number: c.squad_number,
+        transfer_listed: flag("transfer_listed"),
+        listed_by_request: flag("listed_by_request"),
+        not_for_sale: flag("not_for_sale"),
+        release_clause_set: flag("release_clause_set"),
+    }
+}
+
+fn to_scan_data(
+    c: &Collected,
+    layout: &Layout,
+    version: &str,
+    layout_verified: bool,
+    manager: &str,
+    my_club: Option<u32>,
+) -> Result<ScanData> {
+    let player_attribute_keys = keys(
+        "player attribute names",
+        c.players.iter().map(|(p, _)| p.attributes.iter().map(|a| a.name.as_str()).collect()),
+    )?;
+    let position_keys = keys(
+        "position names",
+        c.players.iter().map(|(p, _)| p.positions.iter().map(|(k, _)| k.as_str()).collect()),
+    )?;
+    let staff_attribute_keys = keys(
+        "staff attribute names",
+        c.staff.iter().map(|(s, _)| s.attributes.iter().map(|a| a.name.as_str()).collect()),
+    )?;
+
+    let mut people = Vec::with_capacity(c.players.len() + c.staff.len());
+    for (p, con) in &c.players {
+        let attr = |name: &str| p.attributes.iter().find(|a| a.name == name).map(|a| a.value);
+        people.push(Person {
+            uid: p.uid,
+            kind: if p.kind == "player_staff" { PersonKind::PlayerStaff } else { PersonKind::Player },
+            first_name: p.names.first.clone(),
+            last_name: p.names.last.clone(),
+            common_name: p.names.common.clone(),
+            display_name: p.name.clone(),
+            birth_date: p.birth.and_then(|b| b.iso()),
+            is_female: p.is_female,
+            nation_uid: p.nation_uid,
+            personality: personality(&p.personality),
+            contract: con.as_ref().map(|c| {
+                let mut c = contract(c);
+                // FM27 marks "Not For Sale" in the value, not in the contract's flag bit.
+                c.not_for_sale |= p.not_for_sale;
+                c
+            }),
+            player: Some(PlayerPart {
+                current_ability: p.ca,
+                potential_ability: p.pa,
+                home_reputation: Some(p.home_reputation),
+                current_reputation: Some(p.current_reputation),
+                world_reputation: Some(p.world_reputation),
+                height_cm: p.height_cm,
+                left_foot: attr("left_foot"),
+                right_foot: attr("right_foot"),
+                morale: p.morale,
+                value: p.guide_value,
+                value_is_estimate: false,
+                best_position: best_position(&p.positions),
+                positions: p.positions.iter().map(|(_, v)| *v).collect(),
+                attributes: p.attributes.iter().map(|a| a.value).collect(),
+            }),
+            staff: None,
+        });
+    }
+    for (s, con) in &c.staff {
+        people.push(Person {
+            uid: s.uid,
+            kind: PersonKind::Staff,
+            first_name: s.names.first.clone(),
+            last_name: s.names.last.clone(),
+            common_name: s.names.common.clone(),
+            display_name: s.name.clone(),
+            birth_date: s.birth.and_then(|b| b.iso()),
+            is_female: s.is_female,
+            nation_uid: s.nation_uid,
+            personality: personality(&s.personality),
+            contract: con.as_ref().map(contract),
+            player: None,
+            staff: Some(StaffPart {
+                current_ability: s.ca,
+                potential_ability: s.pa,
+                home_reputation: Some(s.home_reputation),
+                current_reputation: Some(s.current_reputation),
+                world_reputation: Some(s.world_reputation),
+                preferred_job: s.preferred_job,
+                attributes: s.attributes.iter().map(|a| a.value).collect(),
+            }),
+        });
+    }
+
+    // Sanity: every person's id is unique (collect guarantees it; the database would refuse).
+    let mut seen = HashSet::new();
+    if let Some(p) = people.iter().find(|p| !seen.insert(p.uid)) {
+        bail!("person {} appears twice", p.uid);
+    }
+
+    Ok(ScanData {
+        manager_name: manager.to_string(),
+        game: layout.game.clone(),
+        game_version: version.to_string(),
+        layout_id: layout.id.clone(),
+        layout_verified,
+        game_date: None,
+        duration_ms: None,
+        my_club_uid: my_club,
+        player_attribute_keys,
+        position_keys,
+        staff_attribute_keys,
+        nations: c
+            .nations
+            .iter()
+            .map(|n| Nation { uid: n.uid, name: n.name.clone(), short_name: n.code.clone(), is_eu: None })
+            .collect(),
+        competitions: c
+            .competitions
+            .iter()
+            .map(|k| Competition { uid: k.uid, name: k.name.clone(), short_name: k.short_name.clone(), nation_uid: None })
+            .collect(),
+        clubs: c
+            .clubs
+            .iter()
+            .map(|k| Club { uid: k.uid, name: k.name.clone(), short_name: k.short_name.clone(), nation_uid: None })
+            .collect(),
+        teams: c
+            .teams
+            .iter()
+            .map(|t| Team {
+                key: t.address,
+                club_uid: t.club_uid,
+                team_type: t.team_type,
+                reputation: t.reputation,
+                competition_uid: t.competition_uid,
+            })
+            .collect(),
+        people,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn list(pairs: &[(&str, u8)]) -> Vec<(String, u8)> {
+        pairs.iter().map(|(k, v)| (k.to_string(), *v)).collect()
+    }
+
+    #[test]
+    fn best_position_is_the_highest_first_on_ties() {
+        assert_eq!(best_position(&list(&[("GK", 1), ("DC", 20), ("ST", 20)])).as_deref(), Some("DC"));
+        assert_eq!(best_position(&list(&[("GK", 1), ("ST", 15)])).as_deref(), Some("ST"));
+        assert_eq!(best_position(&list(&[("GK", 0), ("ST", 0)])), None);
+        assert_eq!(best_position(&[]), None);
+    }
+
+    #[test]
+    fn personality_follows_the_schema_order_by_name() {
+        let mut l = list(&[
+            ("controversy", 6), ("adaptability", 16), ("ambition", 11), ("loyalty", 10),
+            ("pressure", 12), ("professionalism", 12), ("sportsmanship", 11), ("temperament", 18),
+        ]);
+        assert_eq!(personality(&l), Some([16, 11, 10, 12, 12, 11, 18, 6]));
+        l.retain(|(k, _)| k != "loyalty");
+        assert_eq!(personality(&l), None);
+    }
+
+    #[test]
+    fn keys_must_match_for_everyone() {
+        let same = keys("x", vec![vec!["a", "b"], vec!["a", "b"]]).unwrap();
+        assert_eq!(same, vec!["a", "b"]);
+        assert!(keys("x", vec![vec!["a", "b"], vec!["b", "a"]]).is_err());
+        assert!(keys("x", Vec::<Vec<&str>>::new()).unwrap().is_empty());
+    }
+}

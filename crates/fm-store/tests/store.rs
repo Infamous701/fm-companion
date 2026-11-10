@@ -319,3 +319,15 @@ fn malformed_scans_are_rejected_before_writing() {
         assert_eq!(count(&s, "SELECT COUNT(*) FROM scan"), 0, "{name}");
     }
 }
+
+#[test]
+fn a_scan_leaves_no_large_write_ahead_log_behind() {
+    let db = TempDb::new("wal");
+    let mut s = Store::open(&db.0).unwrap();
+    s.write_scan(&sample()).unwrap();
+    let wal = format!("{}-wal", db.0.display());
+    let len = std::fs::metadata(&wal).map(|m| m.len()).unwrap_or(0);
+    assert_eq!(len, 0, "the log should have been folded back into the database file");
+    // and the data is all there
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM person"), 6);
+}

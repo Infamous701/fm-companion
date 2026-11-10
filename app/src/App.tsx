@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ScanBar } from "./components/ScanBar";
 import { AppProvider, useApp } from "./lib/context";
 import { CURRENCIES, CURRENCY_CODES, isCurrency, parseRate } from "./lib/money";
 import { Summary } from "./views/Summary";
@@ -32,6 +33,7 @@ function Shell() {
           <CurrencyPicker />
         </div>
       </header>
+      <ScanBar />
       <main className="page">
         {view === "summary" && <Summary />}
         {view === "verify" && <Verify />}

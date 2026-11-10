@@ -469,3 +469,48 @@ progress {
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   gap: 0 28px;
 }
+
+/* The line under the header: the connection to the game. */
+.scanbar {
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.scanbar.ok {
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+}
+
+.scanbar.info {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+
+.scanbar.problem {
+  background: var(--bad-bg);
+  color: var(--bad-fg);
+}
+
+.scanbar-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 6px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.scanbar-text {
+  flex: 1 1 320px;
+}
+
+.scanbar .muted {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.scanbar-progress {
+  width: 180px;
+  height: 8px;
+}

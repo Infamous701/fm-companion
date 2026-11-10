@@ -165,6 +165,11 @@ impl Store {
 
     /// Writes one complete scan in a single transaction. On any error nothing is written.
     pub fn write_scan(&mut self, data: &ScanData) -> Result<ScanSummary> {
-        write::write_scan(&mut self.conn, data)
+        let summary = write::write_scan(&mut self.conn, data)?;
+        // A scan is one large commit, so the write-ahead log grows as big as the data written. Fold it
+        // back into the database file now so it does not sit on disk (best effort: a reader that is
+        // open right now only delays this to a later checkpoint).
+        let _ = self.conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+        Ok(summary)
     }
 }

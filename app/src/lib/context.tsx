@@ -1,7 +1,8 @@
 // What every screen needs: the money setting and which fields are still unverified.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { LayoutStatus } from "../bindings";
+import { listen } from "@tauri-apps/api/event";
+import type { LayoutStatus, ScanStatus } from "../bindings";
 import { api } from "./api";
 import { CURRENCY_CODES, DEFAULT_MONEY, moneyFromSettings, type MoneySetting } from "./money";
 import { Unverified } from "./unverified";
@@ -11,6 +12,12 @@ interface AppContextValue {
   setMoney: (m: MoneySetting) => void;
   unverified: Unverified;
   layout: LayoutStatus | null;
+  /** What the scan of the game is doing, and how the last one ended. */
+  scan: ScanStatus | null;
+  /** Starts a scan of the game now (the app also scans when it opens). */
+  rescan: () => void;
+  /** Goes up whenever a scan has stored new data, so screens read it again. */
+  dataVersion: number;
 }
 
 const AppContext = createContext<AppContextValue>({
@@ -18,6 +25,9 @@ const AppContext = createContext<AppContextValue>({
   setMoney: () => {},
   unverified: new Unverified([]),
   layout: null,
+  scan: null,
+  rescan: () => {},
+  dataVersion: 0,
 });
 
 export function useApp(): AppContextValue {
@@ -27,6 +37,8 @@ export function useApp(): AppContextValue {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [money, setMoneyState] = useState<MoneySetting>(DEFAULT_MONEY);
   const [layout, setLayout] = useState<LayoutStatus | null>(null);
+  const [scan, setScan] = useState<ScanStatus | null>(null);
+  const [dataVersion, setDataVersion] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -51,6 +63,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // The scan: its status now, then every change the app pushes. A scan that ends with new data
+  // makes every screen read again.
+  useEffect(() => {
+    let cancelled = false;
+    let wasRunning = false;
+    const apply = (s: ScanStatus) => {
+      if (cancelled) return;
+      setScan(s);
+      if (wasRunning && !s.running && s.last?.kind === "done") {
+        setDataVersion((v) => v + 1);
+        api.layoutStatus().then((l) => !cancelled && setLayout(l)).catch(() => {});
+      }
+      wasRunning = s.running;
+    };
+    const unlisten = listen<ScanStatus>("scan-status", (e) => apply(e.payload));
+    api.scanStatus().then(apply).catch(() => {});
+    return () => {
+      cancelled = true;
+      void unlisten.then((f) => f()).catch(() => {});
+    };
+  }, []);
+
+  const rescan = useCallback(() => {
+    api.scanStart().catch(() => {});
+  }, []);
+
   const setMoney = useCallback((m: MoneySetting) => {
     setMoneyState(m);
     void (async () => {
@@ -64,6 +102,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const unverified = useMemo(() => new Unverified(layout?.unverified ?? []), [layout]);
-  const value = useMemo(() => ({ money, setMoney, unverified, layout }), [money, setMoney, unverified, layout]);
+  const value = useMemo(
+    () => ({ money, setMoney, unverified, layout, scan, rescan, dataVersion }),
+    [money, setMoney, unverified, layout, scan, rescan, dataVersion],
+  );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

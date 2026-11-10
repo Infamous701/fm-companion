@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import type { AppSummary } from "../bindings";
 import { api } from "../lib/api";
+import { useApp } from "../lib/context";
 import { formatDate, formatDuration, formatNumber, formatScanTime, formatSize } from "../lib/format";
 
 type Load<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: T };
 
 export function Summary() {
   const [summary, setSummary] = useState<Load<AppSummary>>({ state: "loading" });
+  const { dataVersion } = useApp();
 
   useEffect(() => {
     let cancelled = false;
@@ -17,7 +19,7 @@ export function Summary() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [dataVersion]);
 
   return (
     <>
@@ -42,8 +44,8 @@ function SummaryCards({ data }: { data: AppSummary }) {
       <section className="card">
         <h2>No scan yet</h2>
         <p>
-          The database is empty. With Football Manager running and a save loaded, run <code>fm-cli scan</code> from the
-          project folder, then reopen this window.
+          The database is empty. Start Football Manager and load a save: the app reads it when it opens, or press
+          Update in the bar above.
         </p>
         <p className="muted">
           Database: <code>{data.db_path}</code>

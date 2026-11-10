@@ -25,6 +25,32 @@ unverified: Array<string>,
  */
 problem: string | null, };
 
+export type ScanStatus = { running: boolean, 
+/**
+ * What the running scan is doing, e.g. "Reading players, staff and clubs".
+ */
+stage: string | null, 
+/**
+ * Which phase (1-based) of `steps`.
+ */
+step: number, steps: number, 
+/**
+ * How the latest scan of this session ended; `None` before the first one finishes.
+ */
+last: ScanFinished | null, };
+
+export type ScanFinished = { kind: FinishKind, 
+/**
+ * A sentence for the user.
+ */
+message: string, game_date: string | null, people: number | null, seconds: number | null, 
+/**
+ * The save's manager name and club, as read from the game.
+ */
+save: string | null, warnings: Array<string>, };
+
+export type FinishKind = "done" | "game_not_running" | "no_save_loaded" | "failed";
+
 export type PersonHit = { uid: number, name: string, 
 /**
  * `player`, `player_staff` or `staff`.

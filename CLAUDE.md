@@ -31,7 +31,9 @@ staff and clubs. Windows first, Mac later.
   verification marks; filters are built in Rust from a whitelist, never from UI SQL); and the app
   scaffold (`app/`: Tauri 2 shell `app/src-tauri` = crate `fm-app`, React + TypeScript + Vite UI)
   showing a summary of the database, and the Verify view (search by name or ID, FM-style profiles with
-  unverified fields badged, match/mismatch marks stored in the database, "n of 20 checked"). Next: step 4 of the
+  unverified fields badged, match/mismatch marks stored in the database, "n of 20 checked"), and step 7: the app scans the game itself (`fm-sync` crate = the pipeline shared with
+  `fm-cli scan`; a background thread, `scan-status` events, a bar under the header with an Update button).
+  The app scans when it opens if FM is running; if not, it shows the last scan. Next: step 4 of the
   plan (player list with stacked filters):
   `%USERPROFILE%\.claude\plans\read-claude-md-and-docs-design-md-valiant-grove.md`.
 - The app writes `app.log` (start, window close, exit, panics) to `%APPDATA%\dev.fmcompanion.app\`.
@@ -45,7 +47,7 @@ staff and clubs. Windows first, Mac later.
 ## Stack
 
 - Rust for everything native: Cargo workspace under `crates/` (`fm-layout`, `fm-memory`,
-  `fm-scan`, `fm-store`, `fm-cli`, `fm-input`).
+  `fm-scan`, `fm-store`, `fm-sync`, `fm-cli`, `fm-input`).
 - Tauri 2 shell with a React + TypeScript UI under `app/` (milestone 2 onwards).
 - SQLite is the only data store.
 

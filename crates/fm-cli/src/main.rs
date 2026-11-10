@@ -5,7 +5,9 @@ mod pick;
 mod players;
 mod probe;
 mod scan;
-mod session;
+mod session {
+    pub use fm_sync::session::*;
+}
 mod show;
 mod staff;
 

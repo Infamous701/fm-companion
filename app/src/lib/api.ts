@@ -7,6 +7,7 @@ import type {
   LayoutStatus,
   PersonHit,
   PlayerProfile,
+  ScanStatus,
   StaffProfile,
   VerificationCounts,
   VerificationEntry,
@@ -39,5 +40,8 @@ export const api = {
   verifications: () => call<VerificationEntry[]>("verifications"),
 
   settingGet: (key: string) => call<string | null>("setting_get", { key }),
+  scanStatus: () => call<ScanStatus>("scan_status"),
+  scanStart: () => call<boolean>("scan_start"),
+
   settingSet: (key: string, value: string) => call<void>("setting_set", { key, value }),
 };

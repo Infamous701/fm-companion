@@ -1,0 +1,233 @@
+//! Scanning the game from inside the app: one scan at a time, on a background thread, with its
+//! status kept in app state and pushed to the window as the `scan-status` event. The work itself
+//! is `fm_sync::run_scan`, the same code as `fm-cli scan`.
+
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use fm_sync::{run_scan, unavailable, Progress, ScanOptions, ScanOutcome, Stage, Unavailable};
+use serde::Serialize;
+use ts_rs::TS;
+
+/// The event the window listens to.
+pub const STATUS_EVENT: &str = "scan-status";
+/// The setting that names the save (the manager's name); empty means "the only manager with a job".
+pub const SAVE_SETTING: &str = "scan.save";
+/// Number of phases a scan reports, for a progress bar.
+const STEPS: u32 = 4;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum FinishKind {
+    /// The database now holds the game's current data.
+    Done,
+    /// FM is not running: the database was left as it was.
+    GameNotRunning,
+    /// FM is running but no save is loaded.
+    NoSaveLoaded,
+    /// The scan failed half way; nothing was written.
+    Failed,
+}
+
+/// How the latest scan ended.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct ScanFinished {
+    pub kind: FinishKind,
+    /// A sentence for the user.
+    pub message: String,
+    pub game_date: Option<String>,
+    pub people: Option<u32>,
+    pub seconds: Option<f64>,
+    /// The save's manager name and club, as read from the game.
+    pub save: Option<String>,
+    pub warnings: Vec<String>,
+}
+
+/// What the window shows about scanning.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+pub struct ScanStatus {
+    pub running: bool,
+    /// What the running scan is doing, e.g. "Reading players, staff and clubs".
+    pub stage: Option<String>,
+    /// Which phase (1-based) of `steps`.
+    pub step: u32,
+    pub steps: u32,
+    /// How the latest scan of this session ended; `None` before the first one finishes.
+    pub last: Option<ScanFinished>,
+}
+
+/// The scan status shared between the app's threads.
+#[derive(Default)]
+pub struct ScanState(pub Mutex<ScanStatus>);
+
+impl ScanState {
+    pub fn snapshot(&self) -> ScanStatus {
+        self.0.lock().map(|s| s.clone()).unwrap_or_default()
+    }
+
+    /// Marks a scan as running. `false` if one already is (the caller must not start another).
+    pub fn begin(&self) -> bool {
+        let Ok(mut s) = self.0.lock() else { return false };
+        if s.running {
+            return false;
+        }
+        s.running = true;
+        s.stage = Some(Stage::Attaching.label().to_string());
+        s.step = 1;
+        s.steps = STEPS;
+        true
+    }
+
+    pub fn set_stage(&self, stage: Stage) {
+        if let Ok(mut s) = self.0.lock() {
+            s.stage = Some(stage.label().to_string());
+            s.step = match stage {
+                Stage::Attaching => 1,
+                Stage::Finding => 2,
+                Stage::Reading => 3,
+                Stage::Writing => 4,
+            };
+        }
+    }
+
+    pub fn end(&self, last: ScanFinished) {
+        if let Ok(mut s) = self.0.lock() {
+            *s = ScanStatus { running: false, stage: None, step: 0, steps: STEPS, last: Some(last) };
+        }
+    }
+}
+
+/// Turns the result of a scan into what the window shows. `warnings` are the scan's own.
+pub fn finished(result: Result<ScanOutcome, anyhow::Error>, warnings: Vec<String>) -> ScanFinished {
+    match result {
+        Ok(o) => ScanFinished {
+            kind: FinishKind::Done,
+            message: format!(
+                "Read {} people and {} clubs from the game.",
+                o.summary.people, o.summary.clubs
+            ),
+            game_date: o.game_date,
+            people: Some(o.summary.people as u32),
+            seconds: Some(o.duration_ms as f64 / 1000.0),
+            save: Some(match o.club {
+                Some(c) => format!("{} ({c})", o.manager),
+                None => o.manager,
+            }),
+            warnings,
+        },
+        Err(e) => {
+            let (kind, message) = match unavailable(&e) {
+                Some(Unavailable::GameNotRunning) => (
+                    FinishKind::GameNotRunning,
+                    "Football Manager is not running. Showing the data from the last scan.".to_string(),
+                ),
+                Some(Unavailable::NoSaveLoaded) => (
+                    FinishKind::NoSaveLoaded,
+                    "Football Manager is running but no save is loaded. Showing the data from the last scan.".to_string(),
+                ),
+                None => (FinishKind::Failed, format!("The scan failed and nothing was changed: {e:#}")),
+            };
+            ScanFinished { kind, message, game_date: None, people: None, seconds: None, save: None, warnings }
+        }
+    }
+}
+
+/// The options for a scan from the app.
+pub fn options(layouts: PathBuf, db: PathBuf, save: Option<String>) -> ScanOptions {
+    let mut o = ScanOptions::new(layouts, db);
+    o.save = save.filter(|s| !s.trim().is_empty());
+    o
+}
+
+/// Runs one scan on the calling thread, keeping `state` up to date and calling `changed` after each
+/// change (the app emits the event there) and `log` for each detail line.
+pub fn run(
+    state: &ScanState,
+    opts: &ScanOptions,
+    changed: &dyn Fn(&ScanStatus),
+    log: &dyn Fn(&str),
+) -> ScanFinished {
+    changed(&state.snapshot());
+    let mut warnings = Vec::new();
+    let result = run_scan(opts, &mut |p| match p {
+        Progress::Stage(s) => {
+            state.set_stage(s);
+            changed(&state.snapshot());
+        }
+        Progress::Line(l) => log(&format!("scan: {l}")),
+        Progress::Warning(w) => {
+            log(&format!("scan WARNING: {w}"));
+            warnings.push(w);
+        }
+    });
+    let done = finished(result, warnings);
+    log(&format!("scan finished: {:?}: {}", done.kind, done.message));
+    state.end(done.clone());
+    changed(&state.snapshot());
+    done
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fm_memory::MemError;
+
+    #[test]
+    fn only_one_scan_runs_at_a_time() {
+        let s = ScanState::default();
+        assert!(s.begin());
+        assert!(!s.begin(), "a second scan must not start while one runs");
+        let st = s.snapshot();
+        assert!(st.running && st.step == 1 && st.steps == 4);
+        s.set_stage(Stage::Reading);
+        assert_eq!(s.snapshot().step, 3);
+        assert_eq!(s.snapshot().stage.as_deref(), Some("Reading players, staff and clubs"));
+
+        s.end(finished(Err(anyhow::anyhow!("boom")), vec![]));
+        let st = s.snapshot();
+        assert!(!st.running && st.stage.is_none());
+        assert!(s.begin(), "after one ends, another can start");
+    }
+
+    #[test]
+    fn a_game_that_is_not_running_is_not_an_error() {
+        let f = finished(Err(anyhow::Error::new(MemError::ProcessNotFound("fm.exe".into()))), vec![]);
+        assert_eq!(f.kind, FinishKind::GameNotRunning);
+        assert!(f.message.contains("not running") && f.message.contains("last scan"));
+    }
+
+    #[test]
+    fn a_failed_scan_says_that_nothing_changed() {
+        let f = finished(Err(anyhow::anyhow!("3.20% of people could not be read")), vec!["w".into()]);
+        assert_eq!(f.kind, FinishKind::Failed);
+        assert!(f.message.contains("nothing was changed") && f.message.contains("3.20%"));
+        assert_eq!(f.warnings, vec!["w".to_string()]);
+    }
+
+    #[test]
+    fn a_blank_save_name_means_automatic() {
+        let o = options(PathBuf::from("layouts"), PathBuf::from("x.db"), Some("  ".into()));
+        assert_eq!(o.save, None);
+        let o = options(PathBuf::from("layouts"), PathBuf::from("x.db"), Some("G Infamous".into()));
+        assert_eq!(o.save.as_deref(), Some("G Infamous"));
+        assert_eq!((o.process.as_str(), o.module.as_str()), ("fm.exe", "game_plugin.dll"));
+    }
+
+    #[test]
+    fn running_against_no_game_reports_it_and_leaves_the_state_idle() {
+        let state = ScanState::default();
+        assert!(state.begin());
+        let mut o = options(PathBuf::from("no-such-layouts"), PathBuf::from("no-such.db"), None);
+        // a process name that cannot exist, so the result does not depend on whether FM is open
+        o.process = "no-such-process-for-fm-companion-tests.exe".into();
+        let lines = Mutex::new(Vec::new());
+        let events = Mutex::new(0usize);
+        let done = run(&state, &o, &|_| *events.lock().unwrap() += 1, &|l| lines.lock().unwrap().push(l.to_string()));
+        // the layouts folder is read first, so a missing folder is a failure and not "not running"
+        assert!(matches!(done.kind, FinishKind::Failed | FinishKind::GameNotRunning));
+        assert!(!state.snapshot().running);
+        assert!(*events.lock().unwrap() >= 2);
+        assert!(lines.lock().unwrap().iter().any(|l| l.starts_with("scan finished")));
+        assert!(!std::path::Path::new("no-such.db").exists(), "a scan that could not start must not create the database");
+    }
+}

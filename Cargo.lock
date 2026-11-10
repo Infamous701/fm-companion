@@ -891,8 +891,11 @@ dependencies = [
 name = "fm-app"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "fm-layout",
+ "fm-memory",
  "fm-store",
+ "fm-sync",
  "serde",
  "serde_json",
  "tauri",
@@ -910,6 +913,7 @@ dependencies = [
  "fm-memory",
  "fm-scan",
  "fm-store",
+ "fm-sync",
  "rusqlite",
 ]
 
@@ -947,6 +951,17 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "ts-rs",
+]
+
+[[package]]
+name = "fm-sync"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "fm-layout",
+ "fm-memory",
+ "fm-scan",
+ "fm-store",
 ]
 
 [[package]]
