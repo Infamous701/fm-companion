@@ -1,0 +1,376 @@
+use std::collections::HashMap;
+
+use rusqlite::{params, Connection, Transaction};
+
+use crate::data::{PersonKind, ScanData, ScanSummary};
+use crate::{Result, StoreError};
+
+/// Current-state tables, children before parents (the order rows are deleted in).
+const CURRENT_STATE: [&str; 11] = [
+    "player_attribute",
+    "player_position",
+    "player",
+    "staff_attribute",
+    "staff",
+    "contract",
+    "person",
+    "team",
+    "club",
+    "competition",
+    "nation",
+];
+
+/// The values a history row tracks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Tracked {
+    ca: u16,
+    pa: u16,
+    value: Option<u32>,
+    club: Option<u32>,
+}
+
+fn check(data: &ScanData) -> Result<()> {
+    let bad = |msg: String| Err(StoreError::Invalid(msg));
+    if data.manager_name.trim().is_empty() {
+        return bad("manager_name is empty".into());
+    }
+    for (list, keys) in [
+        ("player_attribute_keys", &data.player_attribute_keys),
+        ("position_keys", &data.position_keys),
+        ("staff_attribute_keys", &data.staff_attribute_keys),
+    ] {
+        let mut seen = std::collections::HashSet::new();
+        if let Some(dup) = keys.iter().find(|k| !seen.insert(k.as_str())) {
+            return bad(format!("{list} lists '{dup}' twice"));
+        }
+    }
+    for p in &data.people {
+        let needs_player = matches!(p.kind, PersonKind::Player | PersonKind::PlayerStaff);
+        if needs_player != p.player.is_some() {
+            return bad(format!("person {} is {} but {} a player part", p.uid, p.kind.as_str(),
+                if p.player.is_some() { "has" } else { "has no" }));
+        }
+        if (p.kind == PersonKind::Staff) != p.staff.is_some() {
+            return bad(format!("person {} is {} but {} a staff part", p.uid, p.kind.as_str(),
+                if p.staff.is_some() { "has" } else { "has no" }));
+        }
+        if let Some(pl) = &p.player {
+            if pl.attributes.len() != data.player_attribute_keys.len() {
+                return bad(format!("player {} has {} attributes, expected {}", p.uid, pl.attributes.len(),
+                    data.player_attribute_keys.len()));
+            }
+            if pl.positions.len() != data.position_keys.len() {
+                return bad(format!("player {} has {} positions, expected {}", p.uid, pl.positions.len(),
+                    data.position_keys.len()));
+            }
+        }
+        if let Some(st) = &p.staff {
+            if st.attributes.len() != data.staff_attribute_keys.len() {
+                return bad(format!("staff {} has {} attributes, expected {}", p.uid, st.attributes.len(),
+                    data.staff_attribute_keys.len()));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Page cache for the duration of a write (negative = KiB). A full save is around a gigabyte;
+/// SQLite's default of 2 MB turns the load into random disk reads.
+const WRITE_CACHE_KIB: i64 = 256 * 1024;
+
+/// The id of each name, in order, adding names the table has not seen. Ids are never reused or
+/// removed, so they stay stable across scans.
+fn attribute_ids(tx: &Transaction, applies_to: &str, names: &[String]) -> Result<Vec<i64>> {
+    let mut add = tx.prepare(
+        "INSERT INTO attribute (applies_to, name) VALUES (?1, ?2) ON CONFLICT (applies_to, name) DO NOTHING",
+    )?;
+    let mut get = tx.prepare("SELECT attribute_id FROM attribute WHERE applies_to = ?1 AND name = ?2")?;
+    let mut ids = Vec::with_capacity(names.len());
+    for name in names {
+        add.execute(params![applies_to, name])?;
+        ids.push(get.query_row(params![applies_to, name], |r| r.get(0))?);
+    }
+    Ok(ids)
+}
+
+pub(crate) fn write_scan(conn: &mut Connection, data: &ScanData) -> Result<ScanSummary> {
+    check(data)?;
+    let normal: i64 = conn.query_row("PRAGMA cache_size", [], |r| r.get(0))?;
+    conn.pragma_update(None, "cache_size", -WRITE_CACHE_KIB)?;
+    let result = (|| {
+        // Dropping the transaction without commit (any `?` below) rolls everything back.
+        let tx = conn.transaction()?;
+        let summary = write_in(&tx, data)?;
+        tx.commit()?;
+        Ok(summary)
+    })();
+    conn.pragma_update(None, "cache_size", normal)?;
+    result
+}
+
+fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
+    // ---- save and scan rows
+    tx.execute(
+        "INSERT INTO save (manager_name) VALUES (?1) ON CONFLICT (manager_name) DO NOTHING",
+        params![data.manager_name],
+    )?;
+    let save_id: i64 = tx.query_row(
+        "SELECT save_id FROM save WHERE manager_name = ?1",
+        params![data.manager_name],
+        |r| r.get(0),
+    )?;
+
+    // A save loaded from an earlier point: history after this in-game date no longer happened.
+    let snapshots_rewound = match &data.game_date {
+        Some(date) => tx.execute(
+            "DELETE FROM person_snapshot WHERE scan_id IN
+               (SELECT scan_id FROM scan WHERE save_id = ?1 AND game_date > ?2)",
+            params![save_id, date],
+        )?,
+        None => 0,
+    };
+
+    // Each person's latest history row for this save, to write only what changed.
+    let mut previous: HashMap<u32, Tracked> = HashMap::new();
+    {
+        let mut stmt = tx.prepare(
+            "SELECT person_uid, current_ability, potential_ability, value, club_uid FROM (
+                SELECT ps.*, ROW_NUMBER() OVER (PARTITION BY ps.person_uid ORDER BY ps.scan_id DESC) AS rn
+                FROM person_snapshot ps JOIN scan s ON s.scan_id = ps.scan_id
+                WHERE s.save_id = ?1)
+             WHERE rn = 1",
+        )?;
+        let rows = stmt.query_map(params![save_id], |r| {
+            Ok((
+                r.get::<_, u32>(0)?,
+                Tracked { ca: r.get(1)?, pa: r.get(2)?, value: r.get(3)?, club: r.get(4)? },
+            ))
+        })?;
+        for row in rows {
+            let (uid, t) = row?;
+            previous.insert(uid, t);
+        }
+    }
+
+    let players = data.people.iter().filter(|p| p.player.is_some()).count();
+    let staff = data.people.iter().filter(|p| p.staff.is_some()).count();
+    tx.execute(
+        "INSERT INTO scan (save_id, game, game_version, layout_id, layout_verified, game_date, duration_ms,
+                           player_count, staff_count, club_count, my_club_uid, status)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 'complete')",
+        params![
+            save_id,
+            data.game,
+            data.game_version,
+            data.layout_id,
+            data.layout_verified,
+            data.game_date,
+            data.duration_ms,
+            players as i64,
+            staff as i64,
+            data.clubs.len() as i64,
+            data.my_club_uid,
+        ],
+    )?;
+    let scan_id = tx.last_insert_rowid();
+
+    // ---- replace current state
+    // Bulk load: drop the secondary indexes of the current-state tables, load, then rebuild them
+    // from their own definitions. Rebuilding sorts once instead of updating each index in random
+    // order for every row. Index changes are part of the transaction, so a rollback restores them.
+    let indexes: Vec<(String, String)> = {
+        let tables = CURRENT_STATE.map(|t| format!("'{t}'")).join(", ");
+        let mut st = tx.prepare(&format!(
+            "SELECT name, sql FROM sqlite_master
+             WHERE type = 'index' AND sql IS NOT NULL AND tbl_name IN ({tables})"
+        ))?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        rows.collect::<rusqlite::Result<_>>()?
+    };
+    for (name, _) in &indexes {
+        tx.execute(&format!("DROP INDEX \"{name}\""), [])?;
+    }
+    for table in CURRENT_STATE {
+        tx.execute(&format!("DELETE FROM {table}"), [])?;
+    }
+
+    {
+        let mut st = tx.prepare("INSERT INTO nation (nation_uid, name, short_name, is_eu) VALUES (?1, ?2, ?3, ?4)")?;
+        for n in &data.nations {
+            st.execute(params![n.uid, n.name, n.short_name, n.is_eu])?;
+        }
+        let mut st = tx.prepare(
+            "INSERT INTO competition (competition_uid, name, short_name, nation_uid) VALUES (?1, ?2, ?3, ?4)",
+        )?;
+        for c in &data.competitions {
+            st.execute(params![c.uid, c.name, c.short_name, c.nation_uid])?;
+        }
+        let mut st = tx.prepare("INSERT INTO club (club_uid, name, short_name, nation_uid) VALUES (?1, ?2, ?3, ?4)")?;
+        for c in &data.clubs {
+            st.execute(params![c.uid, c.name, c.short_name, c.nation_uid])?;
+        }
+    }
+
+    // Teams: the store numbers them; contracts find them by the scanner's key.
+    let mut team_ids: HashMap<u64, (i64, u32)> = HashMap::with_capacity(data.teams.len());
+    {
+        let mut st = tx.prepare(
+            "INSERT INTO team (team_id, club_uid, team_type, reputation, competition_uid) VALUES (?1, ?2, ?3, ?4, ?5)",
+        )?;
+        for (i, t) in data.teams.iter().enumerate() {
+            let id = i as i64 + 1;
+            if team_ids.insert(t.key, (id, t.club_uid)).is_some() {
+                return Err(StoreError::Invalid(format!("team key {:#x} appears twice", t.key)));
+            }
+            st.execute(params![id, t.club_uid, t.team_type, t.reputation, t.competition_uid])?;
+        }
+    }
+
+    let player_ids = attribute_ids(tx, "player", &data.player_attribute_keys)?;
+    let staff_ids = attribute_ids(tx, "staff", &data.staff_attribute_keys)?;
+
+    let mut snapshots_written = 0;
+    {
+        let mut person = tx.prepare(
+            "INSERT INTO person (person_uid, kind, first_name, last_name, common_name, display_name, birth_date,
+                                 is_female, nation_uid, adaptability, ambition, loyalty, pressure,
+                                 professionalism, sportsmanship, temperament, controversy)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+        )?;
+        let mut contract = tx.prepare(
+            "INSERT INTO contract (person_uid, team_id, club_uid, job_type, weekly_wage, expires_on, squad_number,
+                                   transfer_listed, listed_by_request, not_for_sale, release_clause_set)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+        )?;
+        let mut player = tx.prepare(
+            "INSERT INTO player (person_uid, current_ability, potential_ability, home_reputation,
+                                 current_reputation, world_reputation, height_cm, left_foot, right_foot, morale,
+                                 value, value_is_estimate, best_position)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+        )?;
+        let mut position = tx.prepare("INSERT INTO player_position (person_uid, position, rating) VALUES (?1, ?2, ?3)")?;
+        let mut p_attr =
+            tx.prepare("INSERT INTO player_attribute (person_uid, attribute_id, value) VALUES (?1, ?2, ?3)")?;
+        let mut staff_st = tx.prepare(
+            "INSERT INTO staff (person_uid, current_ability, potential_ability, home_reputation, current_reputation,
+                                world_reputation, preferred_job)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        )?;
+        let mut s_attr =
+            tx.prepare("INSERT INTO staff_attribute (person_uid, attribute_id, value) VALUES (?1, ?2, ?3)")?;
+        let mut snapshot = tx.prepare(
+            "INSERT INTO person_snapshot (person_uid, scan_id, current_ability, potential_ability, value, club_uid)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        )?;
+
+        for p in &data.people {
+            let pers = p.personality.map(|a| a.map(Some)).unwrap_or([None; 8]);
+            person.execute(params![
+                p.uid,
+                p.kind.as_str(),
+                p.first_name,
+                p.last_name,
+                p.common_name,
+                p.display_name,
+                p.birth_date,
+                p.is_female,
+                p.nation_uid,
+                pers[0], pers[1], pers[2], pers[3], pers[4], pers[5], pers[6], pers[7],
+            ])?;
+
+            let mut club_uid = None;
+            if let Some(c) = &p.contract {
+                let team = match c.team_key {
+                    None => None,
+                    Some(k) => Some(*team_ids.get(&k).ok_or_else(|| {
+                        StoreError::Invalid(format!("contract of person {} refers to an unknown team {k:#x}", p.uid))
+                    })?),
+                };
+                club_uid = c.club_uid.or(team.map(|(_, club)| club));
+                contract.execute(params![
+                    p.uid,
+                    team.map(|(id, _)| id),
+                    club_uid,
+                    c.job_type,
+                    c.weekly_wage,
+                    c.expires_on,
+                    c.squad_number,
+                    c.transfer_listed,
+                    c.listed_by_request,
+                    c.not_for_sale,
+                    c.release_clause_set,
+                ])?;
+            }
+
+            let tracked = if let Some(pl) = &p.player {
+                player.execute(params![
+                    p.uid,
+                    pl.current_ability,
+                    pl.potential_ability,
+                    pl.home_reputation,
+                    pl.current_reputation,
+                    pl.world_reputation,
+                    pl.height_cm,
+                    pl.left_foot,
+                    pl.right_foot,
+                    pl.morale,
+                    pl.value,
+                    pl.value_is_estimate,
+                    pl.best_position,
+                ])?;
+                for (key, rating) in data.position_keys.iter().zip(&pl.positions) {
+                    position.execute(params![p.uid, key, rating])?;
+                }
+                for (id, value) in player_ids.iter().zip(&pl.attributes) {
+                    p_attr.execute(params![p.uid, id, value])?;
+                }
+                Tracked { ca: pl.current_ability, pa: pl.potential_ability, value: pl.value, club: club_uid }
+            } else if let Some(stf) = &p.staff {
+                staff_st.execute(params![
+                    p.uid,
+                    stf.current_ability,
+                    stf.potential_ability,
+                    stf.home_reputation,
+                    stf.current_reputation,
+                    stf.world_reputation,
+                    stf.preferred_job,
+                ])?;
+                for (id, value) in staff_ids.iter().zip(&stf.attributes) {
+                    s_attr.execute(params![p.uid, id, value])?;
+                }
+                Tracked { ca: stf.current_ability, pa: stf.potential_ability, value: None, club: club_uid }
+            } else {
+                unreachable!("checked above");
+            };
+
+            if previous.get(&p.uid) != Some(&tracked) {
+                snapshot.execute(params![p.uid, scan_id, tracked.ca, tracked.pa, tracked.value, tracked.club])?;
+                snapshots_written += 1;
+            }
+        }
+    }
+
+    for (_, sql) in &indexes {
+        tx.execute(sql, [])?;
+    }
+
+    // "Open in FM" jumps straight to a name only when no one else has it (case-insensitive).
+    tx.execute(
+        "UPDATE person SET name_is_unique = 0
+         WHERE display_name COLLATE NOCASE IN
+           (SELECT display_name FROM person GROUP BY display_name COLLATE NOCASE HAVING COUNT(*) > 1)",
+        [],
+    )?;
+
+    Ok(ScanSummary {
+        scan_id,
+        save_id,
+        people: data.people.len(),
+        players,
+        staff,
+        clubs: data.clubs.len(),
+        teams: data.teams.len(),
+        snapshots_written,
+        snapshots_rewound,
+    })
+}

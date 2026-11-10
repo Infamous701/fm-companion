@@ -1,0 +1,180 @@
+//! What one complete scan hands to the store. Plain data: this crate knows nothing about game
+//! memory or layouts.
+//!
+//! Attributes and positions are compact: the scan carries each list of names once
+//! (`player_attribute_keys` and so on) and every person carries just the values, in that order.
+
+/// One complete scan.
+#[derive(Debug, Clone, Default)]
+pub struct ScanData {
+    /// Identifies the save (career) this scan belongs to.
+    pub manager_name: String,
+    /// "FM27".
+    pub game: String,
+    /// The game module's file version, e.g. "27.0.0.0".
+    pub game_version: String,
+    /// Layout file used, e.g. "fm27-27.0".
+    pub layout_id: String,
+    /// `false` when no layout matched the game version exactly.
+    pub layout_verified: bool,
+    /// In-game date, ISO `yyyy-mm-dd`, if known.
+    pub game_date: Option<String>,
+    pub duration_ms: Option<i64>,
+    pub my_club_uid: Option<u32>,
+
+    /// Names of player attributes; every player's `attributes` follows this order.
+    pub player_attribute_keys: Vec<String>,
+    /// Names of positions; every player's `positions` follows this order.
+    pub position_keys: Vec<String>,
+    /// Names of staff attributes; every staff member's `attributes` follows this order.
+    pub staff_attribute_keys: Vec<String>,
+
+    pub nations: Vec<Nation>,
+    pub competitions: Vec<Competition>,
+    pub clubs: Vec<Club>,
+    pub teams: Vec<Team>,
+    pub people: Vec<Person>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Nation {
+    pub uid: u32,
+    pub name: String,
+    pub short_name: Option<String>,
+    /// `None` when not known.
+    pub is_eu: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Competition {
+    pub uid: u32,
+    pub name: String,
+    pub short_name: Option<String>,
+    pub nation_uid: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Club {
+    pub uid: u32,
+    pub name: String,
+    pub short_name: Option<String>,
+    pub nation_uid: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Team {
+    /// The scanner's own handle for this team (e.g. its address), unique within the scan.
+    /// Contracts refer to teams by it; the store assigns the database `team_id`.
+    pub key: u64,
+    pub club_uid: u32,
+    pub team_type: u8,
+    pub reputation: Option<u16>,
+    pub competition_uid: Option<u32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PersonKind {
+    Player,
+    Staff,
+    /// A player who is also a member of staff (stored with a player part).
+    PlayerStaff,
+}
+
+impl PersonKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PersonKind::Player => "player",
+            PersonKind::Staff => "staff",
+            PersonKind::PlayerStaff => "player_staff",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Person {
+    pub uid: u32,
+    pub kind: PersonKind,
+    pub first_name: Option<String>,
+    pub last_name: Option<String>,
+    pub common_name: Option<String>,
+    pub display_name: String,
+    /// ISO `yyyy-mm-dd`.
+    pub birth_date: Option<String>,
+    pub is_female: bool,
+    pub nation_uid: Option<u32>,
+    /// Adaptability, ambition, loyalty, pressure, professionalism, sportsmanship, temperament,
+    /// controversy (the schema's column order), 1-20.
+    pub personality: Option<[u8; 8]>,
+    pub contract: Option<Contract>,
+    /// Required for `Player` and `PlayerStaff`.
+    pub player: Option<PlayerPart>,
+    /// Required for `Staff`.
+    pub staff: Option<StaffPart>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Contract {
+    /// `Team::key` of the team the contract is with.
+    pub team_key: Option<u64>,
+    /// If `None`, the team's club is used.
+    pub club_uid: Option<u32>,
+    pub job_type: Option<u8>,
+    /// Whole pounds, as the game stores it.
+    pub weekly_wage: Option<u32>,
+    /// ISO `yyyy-mm-dd`.
+    pub expires_on: Option<String>,
+    pub squad_number: Option<u8>,
+    pub transfer_listed: bool,
+    pub listed_by_request: bool,
+    pub not_for_sale: bool,
+    pub release_clause_set: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PlayerPart {
+    pub current_ability: u16,
+    pub potential_ability: u16,
+    pub home_reputation: Option<u16>,
+    pub current_reputation: Option<u16>,
+    pub world_reputation: Option<u16>,
+    pub height_cm: Option<u16>,
+    pub left_foot: Option<u8>,
+    pub right_foot: Option<u8>,
+    pub morale: Option<u8>,
+    /// Whole pounds.
+    pub value: Option<u32>,
+    pub value_is_estimate: bool,
+    pub best_position: Option<String>,
+    /// Ratings 0-20, in `ScanData::position_keys` order.
+    pub positions: Vec<u8>,
+    /// Values 1-20, in `ScanData::player_attribute_keys` order.
+    pub attributes: Vec<u8>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StaffPart {
+    pub current_ability: u16,
+    pub potential_ability: u16,
+    pub home_reputation: Option<u16>,
+    pub current_reputation: Option<u16>,
+    pub world_reputation: Option<u16>,
+    pub preferred_job: Option<u8>,
+    /// Values as shown, in `ScanData::staff_attribute_keys` order.
+    pub attributes: Vec<u8>,
+}
+
+/// What a completed write did.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ScanSummary {
+    pub scan_id: i64,
+    pub save_id: i64,
+    pub people: usize,
+    pub players: usize,
+    pub staff: usize,
+    pub clubs: usize,
+    pub teams: usize,
+    /// History rows added (only people whose CA, PA, value or club changed).
+    pub snapshots_written: usize,
+    /// History rows removed because this scan's in-game date is earlier (a rewound save).
+    pub snapshots_rewound: usize,
+}

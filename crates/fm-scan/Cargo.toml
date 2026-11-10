@@ -1,0 +1,11 @@
+[package]
+name = "fm-scan"
+description = "Finds game objects in process memory and decodes them through a layout."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+fm-layout = { path = "../fm-layout" }
+fm-memory = { path = "../fm-memory" }
+thiserror.workspace = true

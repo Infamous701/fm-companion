@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "fm27-27.0",
+  "game": "FM27",
+  "module": "game_plugin.dll",
+  "module_version": "27.0",
+  "extends": "fm26-26.3",
+  "source": "FMSuperScout reports the FM27 layout as FM26 with one change, checked against FM 27.0 on 2026-11-02. Not yet verified by this project, and not checked against the launch-day patch.",
+  "class_names": {
+    "_note": "MSVC RTTI type names of the recognised classes, seen in game_plugin.dll 27.0.0.0 by fm-cli diagnose on 2026-11-10. Recognition matches on these; class_offsets then picks which part of the object to read, and a mismatch is reported.",
+    "player": ".?AVACTUAL_PLAYER@db@@",
+    "player_staff": ".?AVACTUAL_PLAYER_AND_NON_PLAYER@db@@",
+    "staff": ".?AVACTUAL_NON_PLAYER@db@@",
+    "human_manager": ".?AVHUMAN_NON_PLAYER@db@@",
+    "club": ".?AVCLUB@db@@",
+    "team": ".?AVTEAM@db@@"
+  },
+  "class_offsets": {
+    "human_manager": "0x440",
+    "club": "0x0",
+    "team": "0x0"
+  },
+  "person": {
+    "job_preferences": {
+      "verified": true,
+      "_note": "Pointer and 15-byte table confirmed on 2026-11-10: the highest entry matches the role of every staff member checked (James Sharman, a Scout, peaks at index 4) and matches the contract job type for 100% of physios, fitness, set piece and goalkeeping coaches. What each index means is only partly mapped."
+    }
+  },
+  "player": {
+    "guide_value": {
+      "verified": false,
+      "not_for_sale_value": 300000000,
+      "_note": "Field map: 'Guide Value', matched by label only ('Likely'). Stored as player.value (whole pounds). Checked 2026-11-10: Mbappe 161,577,216 and Stretton 158,952 both fall inside the value ranges FM shows (EUR 169M-237M, EUR 30K-350K); FM only shows ranges, so it stays unverified. A value of exactly not_for_sale_value means FM shows 'Not For Sale' (Jose Miguel Rojas, 2,015 players); 0xFFFFFFFF means not set."
+    },
+    "transfer_value": {
+      "verified": false,
+      "_note": "Field map: 'Transfer Value', matched by label only ('Likely'). Holds 0xFFFFFFFF (not set) for 217,622 of 217,623 players in FM27 27.0.0.0; not stored."
+    },
+    "morale": {
+      "verified": false,
+      "_note": "Field map offset is 'Known', but the value has not been checked against the game."
+    }
+  },
+  "contract": {
+    "status_flags": {
+      "_note": "FM27 27.0.0.0, 206,677 player contracts: transfer_listed 1,803, listed_by_request 315, release_clause_set 8,402 (plausible), but the not_for_sale bit is never set. 'Not For Sale' shows as guide_value == not_for_sale_value instead."
+    }
+  },
+  "staff": {
+    "attributes": {
+      "verified": true,
+      "_note": "Checked against FM27 on 2026-11-10 for James Sharman (uid 28123158): all the coaching, mental, knowledge, scouting and medical values on his profile match, and FM's single 'Goalkeeping' rating is gk_shot_stopping. The hidden ones listed in unverified_keys are not shown in the game and are only range-checked.",
+      "unverified_keys": ["dirtiness_allowance", "eccentricity", "gk_distribution", "gk_handling", "versatility"]
+    },
+    "attributes_plain": {
+      "verified": true,
+      "_note": "Authority and working_with_youngsters match FM27's profile for James Sharman (uid 28123158). The rest are not shown in the game and are only range-checked (every stored byte is 0-20 across all 121,718 staff).",
+      "unverified_keys": [
+        "buying_players", "business", "defensive_line", "depth", "directness", "fluidity", "flexibility",
+        "free_roles", "hardness_of_training", "interference", "marking", "mind_games", "offside", "patience",
+        "pressing_intensity", "resources", "sitting_back", "squad_rotation", "tactical_attacking", "tempo",
+        "use_of_playmaker", "use_of_substitutions", "width"
+      ]
+    }
+  },
+  "nation": {
+    "_note": "Corrects fm26's labels, checked with fm-cli probe on 2026-11-10 (France, Norway): +0x20 is the country name (also at +0x18), +0x28 the three-letter code, +0x30 the nationality adjective. The unique id is at object.unique_id (+0xC).",
+    "name": { "offset": "0x20" },
+    "short_name": { "offset": "0x28" },
+    "nationality": { "offset": "0x30", "type": "indirect_string" }
+  }
+}

@@ -1,0 +1,321 @@
+mod common;
+
+use common::{count, dump, player, sample, TempDb};
+use fm_store::{Contract, ScanData, Store, StoreError, SCHEMA_VERSION};
+
+#[test]
+fn a_new_database_gets_the_schema() {
+    let s = Store::open_in_memory().unwrap();
+    assert_eq!(count(&s, "SELECT version FROM schema_version"), SCHEMA_VERSION);
+    for t in ["save", "scan", "attribute", "nation", "club", "team", "person", "contract", "player", "player_attribute",
+              "staff", "staff_attribute", "person_snapshot", "shortlist", "setting"] {
+        assert_eq!(count(&s, &format!("SELECT COUNT(*) FROM sqlite_master WHERE name = '{t}'")), 1, "{t}");
+    }
+    // Foreign keys are on for this connection.
+    assert_eq!(count(&s, "PRAGMA foreign_keys"), 1);
+    // is_eu is nullable: unknown stays unknown.
+    assert_eq!(count(&s, "SELECT \"notnull\" FROM pragma_table_info('nation') WHERE name = 'is_eu'"), 0);
+}
+
+#[test]
+fn reopening_keeps_data_and_schema() {
+    let db = TempDb::new("reopen");
+    {
+        let mut s = Store::open(&db.0).unwrap();
+        s.write_scan(&sample()).unwrap();
+    }
+    let s = Store::open(&db.0).unwrap();
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM person"), 6);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM schema_version"), 1);
+    assert_eq!(count(&s, "PRAGMA foreign_keys"), 1);
+}
+
+#[test]
+fn a_newer_schema_is_refused() {
+    let db = TempDb::new("newer");
+    {
+        let s = Store::open(&db.0).unwrap();
+        s.connection().execute("UPDATE schema_version SET version = 2", []).unwrap();
+    }
+    assert!(matches!(Store::open(&db.0), Err(StoreError::NewerSchema { found: 2, supported: 1 })));
+}
+
+#[test]
+fn another_sqlite_file_is_refused_and_untouched() {
+    let db = TempDb::new("foreign");
+    {
+        let c = rusqlite::Connection::open(&db.0).unwrap();
+        c.execute_batch("CREATE TABLE notes (x TEXT); INSERT INTO notes VALUES ('keep me');").unwrap();
+    }
+    assert!(matches!(Store::open(&db.0), Err(StoreError::NotAStore)));
+    let c = rusqlite::Connection::open(&db.0).unwrap();
+    let n: i64 = c.query_row("SELECT COUNT(*) FROM sqlite_master", [], |r| r.get(0)).unwrap();
+    assert_eq!(n, 1, "nothing was added to the other database");
+}
+
+#[test]
+fn a_scan_is_written_and_the_views_work() {
+    let mut s = Store::open_in_memory().unwrap();
+    let sum = s.write_scan(&sample()).unwrap();
+    assert_eq!((sum.people, sum.players, sum.staff, sum.clubs, sum.teams), (6, 5, 1, 2, 3));
+
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM player"), 5);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM staff"), 1);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM player_attribute"), 10);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM player_position"), 10);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM staff_attribute"), 1);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM contract"), 4);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM person WHERE kind = 'player_staff'"), 1);
+    assert_eq!(count(&s, "SELECT adaptability FROM person WHERE person_uid = 1"), 16);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM person WHERE adaptability IS NULL"), 1); // staff without
+    assert_eq!(count(&s, "SELECT status = 'complete' FROM scan"), 1);
+    assert_eq!(count(&s, "SELECT player_count FROM scan"), 5);
+
+    // The contract's club comes from its team.
+    assert_eq!(count(&s, "SELECT club_uid FROM contract WHERE person_uid = 1"), 100);
+
+    // The design doc's kind of filter, through the view.
+    let names: Vec<(String, String, String)> = s
+        .connection()
+        .prepare(
+            "SELECT v.display_name, v.club, IFNULL(v.competition, '-')
+             FROM v_player v
+             JOIN v_player_attribute a ON a.person_uid = v.person_uid AND a.attribute = 'pace' AND a.value >= 15
+             WHERE v.potential_ability >= 190
+             ORDER BY v.potential_ability DESC",
+        )
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(
+        names,
+        vec![
+            ("Kylian Mbappé".into(), "Real Madrid C.F.".into(), "-".into()),
+            ("Erling Haaland".into(), "Manchester City".into(), "Premier League".into()),
+        ]
+    );
+    assert_eq!(count(&s, "SELECT player_count FROM v_club WHERE club_uid = 100"), 2);
+}
+
+#[test]
+fn display_names_shared_by_two_people_are_not_unique() {
+    let mut s = Store::open_in_memory().unwrap();
+    s.write_scan(&sample()).unwrap();
+    // "John Smith" and "john smith" clash; everyone else is unique.
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM person WHERE name_is_unique = 0"), 2);
+    assert_eq!(count(&s, "SELECT name_is_unique FROM person WHERE person_uid = 1"), 1);
+}
+
+#[test]
+fn a_second_scan_replaces_current_state_and_keeps_user_data() {
+    let mut s = Store::open_in_memory().unwrap();
+    let first = s.write_scan(&sample()).unwrap();
+    s.connection()
+        .execute("INSERT INTO shortlist (save_id, person_uid, note) VALUES (?1, 1, 'watch')", [first.save_id])
+        .unwrap();
+    s.connection().execute("INSERT INTO setting (key, value) VALUES ('currency', 'EUR')", []).unwrap();
+
+    let mut smaller = sample();
+    smaller.people.retain(|p| p.uid != 3);
+    let second = s.write_scan(&smaller).unwrap();
+
+    assert_eq!(second.save_id, first.save_id);
+    assert_ne!(second.scan_id, first.scan_id);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM person"), 5);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM scan"), 2);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM shortlist"), 1);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM setting"), 1);
+    // With uid 3 gone, "john smith" is now unique.
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM person WHERE name_is_unique = 0"), 0);
+}
+
+#[test]
+fn history_is_written_only_on_change() {
+    let mut s = Store::open_in_memory().unwrap();
+    let first = s.write_scan(&sample()).unwrap();
+    assert_eq!(first.snapshots_written, 6, "everyone is new");
+
+    let again = s.write_scan(&sample()).unwrap();
+    assert_eq!(again.snapshots_written, 0, "nothing changed");
+
+    let mut changed = sample();
+    changed.people[0].player.as_mut().unwrap().current_ability = 195; // Haaland grew
+    let ca = s.write_scan(&changed).unwrap();
+    assert_eq!(ca.snapshots_written, 1);
+
+    let mut moved = changed.clone();
+    moved.people[1].contract.as_mut().unwrap().team_key = Some(0x1000); // Mbappé moved club
+    let club = s.write_scan(&moved).unwrap();
+    assert_eq!(club.snapshots_written, 1);
+    assert_eq!(
+        count(&s, &format!("SELECT club_uid FROM person_snapshot WHERE person_uid = 2 AND scan_id = {}", club.scan_id)),
+        100
+    );
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM person_snapshot"), 8);
+}
+
+#[test]
+fn a_rewound_save_drops_the_later_history() {
+    let mut s = Store::open_in_memory().unwrap();
+    let mut july = sample();
+    july.game_date = Some("2026-07-01".into());
+    s.write_scan(&july).unwrap();
+
+    let mut september = july.clone();
+    september.game_date = Some("2026-09-01".into());
+    september.people[0].player.as_mut().unwrap().current_ability = 195;
+    assert_eq!(s.write_scan(&september).unwrap().snapshots_written, 1);
+
+    // Reloaded an August save in which Haaland had not grown yet.
+    let mut august = july.clone();
+    august.game_date = Some("2026-08-01".into());
+    let sum = s.write_scan(&august).unwrap();
+    assert_eq!(sum.snapshots_rewound, 1, "September's row is gone");
+    assert_eq!(sum.snapshots_written, 0, "August matches July, the latest remaining history");
+    assert_eq!(count(&s, "SELECT MAX(current_ability) FROM person_snapshot WHERE person_uid = 1"), 194);
+}
+
+#[test]
+fn saves_keep_separate_histories() {
+    let mut s = Store::open_in_memory().unwrap();
+    let a = s.write_scan(&sample()).unwrap();
+    let mut other = sample();
+    other.manager_name = "Someone Else".into();
+    let b = s.write_scan(&other).unwrap();
+    assert_ne!(a.save_id, b.save_id);
+    assert_eq!(b.snapshots_written, 6, "a new save starts its own history");
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM save"), 2);
+}
+
+#[test]
+fn a_failed_write_changes_nothing() {
+    let db = TempDb::new("rollback");
+    let mut s = Store::open(&db.0).unwrap();
+    s.write_scan(&sample()).unwrap();
+    let before = dump(&s);
+
+    // Fails in our own check, part-way through the people (after deletes and many inserts).
+    let mut bad_team = sample();
+    bad_team.people[3].contract = Some(Contract { team_key: Some(0xDEAD), ..Contract::default() });
+    assert!(matches!(s.write_scan(&bad_team), Err(StoreError::Invalid(_))));
+    assert_eq!(dump(&s), before);
+
+    // Fails inside SQLite: a person pointing at a nation that is not in the scan.
+    let mut bad_nation = sample();
+    bad_nation.people[4].nation_uid = Some(999);
+    assert!(matches!(s.write_scan(&bad_nation), Err(StoreError::Sqlite(_))));
+    assert_eq!(dump(&s), before);
+
+    // Fails inside SQLite: the same person twice.
+    let mut duplicate = sample();
+    duplicate.people.push(player(1, "Erling Haaland", None, None, 1, 1));
+    assert!(s.write_scan(&duplicate).is_err());
+    assert_eq!(dump(&s), before);
+
+    // And the database still works afterwards.
+    drop(s);
+    let mut s = Store::open(&db.0).unwrap();
+    assert_eq!(dump(&s), before);
+    s.write_scan(&sample()).unwrap();
+}
+
+fn ids(s: &Store) -> Vec<(i64, String, String)> {
+    s.connection()
+        .prepare("SELECT attribute_id, applies_to, name FROM attribute ORDER BY attribute_id")
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+#[test]
+fn attribute_ids_are_stable_and_separate_for_players_and_staff() {
+    let mut s = Store::open_in_memory().unwrap();
+    let mut d = sample();
+    d.staff_attribute_keys = vec!["pace".into()]; // same name as a player attribute
+    s.write_scan(&d).unwrap();
+    let first = ids(&s);
+    assert_eq!(first.len(), 3, "{first:?}"); // player pace, player finishing, staff pace
+    assert_eq!(count(&s, "SELECT COUNT(DISTINCT attribute_id) FROM attribute WHERE name = 'pace'"), 2);
+
+    // Names are stored once; each row holds an id.
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM v_player_attribute WHERE attribute = 'pace'"), 5);
+    assert_eq!(count(&s, "SELECT value FROM v_staff_attribute WHERE person_uid = 10 AND attribute = 'pace'"), 10);
+
+    // A later scan with a new attribute (and a different order) keeps the old ids.
+    d.player_attribute_keys = vec!["finishing".into(), "pace".into(), "flair".into()];
+    for p in &mut d.people {
+        if let Some(pl) = &mut p.player {
+            pl.attributes = vec![pl.attributes[1], pl.attributes[0], 12];
+        }
+    }
+    s.write_scan(&d).unwrap();
+    let second = ids(&s);
+    assert_eq!(&second[..3], &first[..]);
+    assert_eq!(second.len(), 4);
+    assert_eq!(second[3].2, "flair");
+    // Values followed their names, not their position in the list.
+    assert_eq!(count(&s, "SELECT value FROM v_player_attribute WHERE person_uid = 1 AND attribute = 'pace'"), 19);
+    assert_eq!(count(&s, "SELECT value FROM v_player_attribute WHERE person_uid = 1 AND attribute = 'flair'"), 12);
+}
+
+fn index_sql(s: &Store) -> Vec<String> {
+    s.connection()
+        .prepare("SELECT name || ': ' || sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL ORDER BY name")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+#[test]
+fn indexes_are_rebuilt_after_a_write_and_restored_after_a_failure() {
+    let mut s = Store::open_in_memory().unwrap();
+    let fresh = index_sql(&s);
+    assert!(fresh.iter().any(|i| i.starts_with("player_attribute_lookup")), "{fresh:?}");
+
+    s.write_scan(&sample()).unwrap();
+    assert_eq!(index_sql(&s), fresh);
+
+    let mut bad = sample();
+    bad.people[4].nation_uid = Some(999);
+    assert!(s.write_scan(&bad).is_err());
+    assert_eq!(index_sql(&s), fresh);
+    // and they are used: a filter by name through the view still uses the lookup index
+    let plan: Vec<String> = s
+        .connection()
+        .prepare("EXPLAIN QUERY PLAN SELECT person_uid FROM v_player_attribute WHERE attribute = 'pace' AND value >= 15")
+        .unwrap()
+        .query_map([], |r| r.get(3))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert!(plan.iter().any(|p| p.contains("player_attribute_lookup")), "{plan:?}");
+    // the cache size is back to normal after a write
+    assert_eq!(count(&s, "PRAGMA cache_size"), -2000);
+}
+
+#[test]
+fn malformed_scans_are_rejected_before_writing() {
+    let mut s = Store::open_in_memory().unwrap();
+    let cases: Vec<(&str, Box<dyn Fn(&mut ScanData)>)> = vec![
+        ("empty manager", Box::new(|d| d.manager_name = " ".into())),
+        ("short attributes", Box::new(|d| d.people[0].player.as_mut().unwrap().attributes.pop().map(|_| ()).unwrap())),
+        ("short positions", Box::new(|d| d.people[0].player.as_mut().unwrap().positions.clear())),
+        ("player without player part", Box::new(|d| d.people[0].player = None)),
+        ("staff with player part", Box::new(|d| d.people[4].player = d.people[0].player.clone())),
+        ("duplicate team key", Box::new(|d| { let t = d.teams[0].clone(); d.teams.push(t); })),
+        ("duplicate attribute name", Box::new(|d| d.player_attribute_keys[1] = "pace".into())),
+    ];
+    for (name, f) in cases {
+        let mut d = sample();
+        f(&mut d);
+        let e = s.write_scan(&d).unwrap_err();
+        assert!(matches!(e, StoreError::Invalid(_)), "{name}: {e}");
+        assert_eq!(count(&s, "SELECT COUNT(*) FROM scan"), 0, "{name}");
+    }
+}

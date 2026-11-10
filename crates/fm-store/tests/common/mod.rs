@@ -1,0 +1,169 @@
+#![allow(dead_code)]
+
+use std::path::PathBuf;
+
+use fm_store::{
+    Club, Competition, Contract, Nation, Person, PersonKind, PlayerPart, ScanData, StaffPart, Store, Team,
+};
+
+/// A fresh database file in the temp directory, removed (with its WAL files) on drop.
+pub struct TempDb(pub PathBuf);
+
+impl TempDb {
+    pub fn new(name: &str) -> TempDb {
+        let p = std::env::temp_dir().join(format!("fm-store-test-{}-{name}.db", std::process::id()));
+        let t = TempDb(p);
+        t.remove();
+        t
+    }
+    fn remove(&self) {
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", self.0.display()));
+        }
+    }
+}
+
+impl Drop for TempDb {
+    fn drop(&mut self) {
+        self.remove();
+    }
+}
+
+pub fn player(uid: u32, name: &str, nation: Option<u32>, team: Option<u64>, ca: u16, pa: u16) -> Person {
+    Person {
+        uid,
+        kind: PersonKind::Player,
+        first_name: name.split_once(' ').map(|(f, _)| f.to_string()),
+        last_name: name.split_once(' ').map(|(_, l)| l.to_string()),
+        common_name: None,
+        display_name: name.into(),
+        birth_date: Some("2000-07-21".into()),
+        is_female: false,
+        nation_uid: nation,
+        personality: Some([16, 11, 10, 12, 12, 11, 18, 6]),
+        contract: team.map(|t| Contract {
+            team_key: Some(t),
+            weekly_wage: Some(1500),
+            expires_on: Some("2031-06-30".into()),
+            squad_number: Some(9),
+            job_type: Some(1),
+            ..Contract::default()
+        }),
+        player: Some(PlayerPart {
+            current_ability: ca,
+            potential_ability: pa,
+            height_cm: Some(185),
+            value: Some(1_000_000),
+            best_position: Some("ST".into()),
+            positions: vec![1, 20],
+            attributes: vec![19, 18],
+            ..PlayerPart::default()
+        }),
+        staff: None,
+    }
+}
+
+pub fn staff(uid: u32, name: &str, team: Option<u64>, ca: u16) -> Person {
+    Person {
+        uid,
+        kind: PersonKind::Staff,
+        first_name: None,
+        last_name: None,
+        common_name: None,
+        display_name: name.into(),
+        birth_date: Some("1995-11-12".into()),
+        is_female: false,
+        nation_uid: None,
+        personality: None,
+        contract: team.map(|t| Contract { team_key: Some(t), job_type: Some(14), ..Contract::default() }),
+        player: None,
+        staff: Some(StaffPart {
+            current_ability: ca,
+            potential_ability: ca,
+            preferred_job: Some(4),
+            attributes: vec![10],
+            ..StaffPart::default()
+        }),
+    }
+}
+
+/// Two clubs, three teams, four players (two share a name), one member of staff and one
+/// player who is also staff.
+pub fn sample() -> ScanData {
+    let mut both = player(20, "Player Coach", None, None, 90, 100);
+    both.kind = PersonKind::PlayerStaff;
+    ScanData {
+        manager_name: "G Infamous".into(),
+        game: "FM27".into(),
+        game_version: "27.0.0.0".into(),
+        layout_id: "fm27-27.0".into(),
+        layout_verified: true,
+        game_date: None,
+        duration_ms: Some(1234),
+        my_club_uid: Some(100),
+        player_attribute_keys: vec!["pace".into(), "finishing".into()],
+        position_keys: vec!["GK".into(), "ST".into()],
+        staff_attribute_keys: vec!["coaching_attacking".into()],
+        nations: vec![
+            Nation { uid: 769, name: "France".into(), short_name: Some("FRA".into()), is_eu: None },
+            Nation { uid: 786, name: "Norway".into(), short_name: Some("NOR".into()), is_eu: None },
+        ],
+        competitions: vec![Competition {
+            uid: 500,
+            name: "Premier League".into(),
+            short_name: Some("Premier League".into()),
+            nation_uid: None,
+        }],
+        clubs: vec![
+            Club { uid: 100, name: "Manchester City".into(), short_name: Some("Man City".into()), nation_uid: None },
+            Club { uid: 101, name: "Real Madrid C.F.".into(), short_name: Some("Real Madrid".into()), nation_uid: None },
+        ],
+        teams: vec![
+            Team { key: 0x1000, club_uid: 100, team_type: 0, reputation: Some(9277), competition_uid: Some(500) },
+            Team { key: 0x1001, club_uid: 100, team_type: 3, reputation: Some(5000), competition_uid: None },
+            Team { key: 0x2000, club_uid: 101, team_type: 0, reputation: Some(9900), competition_uid: None },
+        ],
+        people: vec![
+            player(1, "Erling Haaland", Some(786), Some(0x1000), 194, 195),
+            player(2, "Kylian Mbappé", Some(769), Some(0x2000), 196, 197),
+            player(3, "John Smith", None, None, 60, 80),
+            player(4, "john smith", None, Some(0x1001), 50, 70),
+            staff(10, "James Sharman", Some(0x1000), 180),
+            both,
+        ],
+    }
+}
+
+pub fn count(store: &Store, sql: &str) -> i64 {
+    store.connection().query_row(sql, [], |r| r.get(0)).unwrap()
+}
+
+/// Every row of every table, as text, sorted: two equal dumps mean equal databases.
+pub fn dump(store: &Store) -> Vec<String> {
+    let conn = store.connection();
+    let tables: Vec<String> = conn
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    let mut out = Vec::new();
+    for t in tables {
+        let mut st = conn.prepare(&format!("SELECT * FROM {t}")).unwrap();
+        let n = st.column_count();
+        let mut rows: Vec<String> = st
+            .query_map([], |r| {
+                let cells: Vec<String> = (0..n)
+                    .map(|i| format!("{:?}", r.get::<_, rusqlite::types::Value>(i).unwrap()))
+                    .collect();
+                Ok(format!("{t}: {}", cells.join(" | ")))
+            })
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        rows.sort();
+        out.extend(rows);
+    }
+    out
+}

@@ -1,0 +1,15 @@
+[package]
+name = "fm-cli"
+description = "Command-line scanner for the FM companion: diagnose, and later scan and probe."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+fm-layout = { path = "../fm-layout" }
+fm-memory = { path = "../fm-memory" }
+fm-scan = { path = "../fm-scan" }
+fm-store = { path = "../fm-store" }
+rusqlite = "0.37"

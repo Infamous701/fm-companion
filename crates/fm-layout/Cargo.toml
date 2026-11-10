@@ -1,0 +1,10 @@
+[package]
+name = "fm-layout"
+description = "Loads and validates game layout files (memory offsets as data)."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+thiserror.workspace = true

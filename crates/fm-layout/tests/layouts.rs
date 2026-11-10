@@ -1,0 +1,343 @@
+use fm_layout::{FieldType, Keys, LayoutError, LayoutSet, Offset, Selection};
+
+fn real() -> LayoutSet {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../layouts");
+    LayoutSet::load_dir(dir).expect("layouts/ should load")
+}
+
+fn sets(sources: &[(&str, &str)]) -> Result<LayoutSet, LayoutError> {
+    LayoutSet::from_sources(sources.iter().map(|(n, t)| (*n, *t)))
+}
+
+const BASE: &str = r#"{"schema":1,"id":"a","game":"G","module":"m.dll","module_version":"1.0"}"#;
+
+#[test]
+fn both_real_files_load() {
+    let set = real();
+    assert_eq!(set.len(), 2);
+    assert!(set.get("fm26-26.3").is_some());
+    assert!(set.get("fm27-27.0").is_some());
+}
+
+#[test]
+fn fm27_inherits_from_fm26_and_overrides() {
+    let set = real();
+    let l = set.get("fm27-27.0").unwrap();
+    assert_eq!(l.game, "FM27");
+    assert_eq!(l.module, "game_plugin.dll");
+    assert_eq!(l.module_version, "27.0");
+    // overridden
+    assert_eq!(l.class_offset("human_manager").unwrap(), Offset(0x440));
+    // inherited
+    assert_eq!(l.class_offset("player").unwrap(), Offset(0x288));
+    let first = l.field("person", "first_name").unwrap();
+    assert_eq!(first.offset, Offset(0x50));
+    assert_eq!(first.ty, FieldType::NestedString);
+    assert_eq!(l.field("player", "current_ability").unwrap().offset, Offset(0x264));
+    // fm27 corrects the nation labels; type is inherited where only the offset is overridden
+    let nation = |n: &str| l.field("nation", n).unwrap().clone();
+    assert_eq!(nation("name").offset, Offset(0x20));
+    assert_eq!(nation("name").ty, FieldType::IndirectString);
+    assert_eq!(nation("short_name").offset, Offset(0x28));
+    assert_eq!(nation("nationality").offset, Offset(0x30));
+    let fm26 = set.get("fm26-26.3").unwrap();
+    assert_eq!(fm26.field("nation", "name").unwrap().offset, Offset(0x30));
+    assert!(fm26.field("nation", "nationality").is_err());
+    // abi block is inherited and its note skipped
+    assert_eq!(l.abi("locator_class_offset").unwrap(), Offset(0x4));
+    assert_eq!(l.abi("string_text").unwrap(), Offset(0x4));
+    assert!(!l.abi.contains_key("_note"));
+    assert!(matches!(l.abi("nope"), Err(LayoutError::NoAbi { .. })));
+    // class names are fm27's own; club/team offsets added by fm27
+    assert_eq!(l.class_names["player"], ".?AVACTUAL_PLAYER@db@@");
+    assert_eq!(l.class_names.len(), 6);
+    assert_eq!(l.class_offset("club").unwrap(), Offset(0));
+    assert!(set.get("fm26-26.3").unwrap().class_names.is_empty());
+}
+
+#[test]
+fn class_names_must_be_strings() {
+    let src = r#"{"schema":1,"id":"a","game":"G","module":"m","module_version":"1.0",
+        "class_names":{"player":""}}"#;
+    let e = sets(&[("a", src)]).unwrap_err();
+    assert!(e.to_string().contains("class_names.player"), "{e}");
+}
+
+#[test]
+fn fm26_values() {
+    let set = real();
+    let l = set.get("fm26-26.3").unwrap();
+    assert_eq!(l.class_offset("human_manager").unwrap(), Offset(0x450));
+
+    let attrs = l.field("player", "attributes").unwrap();
+    assert_eq!(attrs.ty, FieldType::U8BlockX5);
+    let Some(Keys::Map(map)) = &attrs.keys else { panic!("attributes keys should be a map") };
+    assert_eq!(map.len(), 54);
+    assert_eq!(map["pace"], Offset(0x26));
+    assert_eq!(map["crossing"], Offset(0));
+
+    let pos = l.field("player", "positions").unwrap();
+    let Some(Keys::List(list)) = &pos.keys else { panic!("positions keys should be a list") };
+    assert_eq!(list.len(), 15);
+    assert_eq!(list[0], "GK");
+}
+
+#[test]
+fn notes_are_skipped_and_extras_kept() {
+    let set = real();
+    let l = set.get("fm26-26.3").unwrap();
+    assert!(!l.class_offsets.contains_key("_note"));
+    let g = l.field("person", "gender_flags").unwrap();
+    assert_eq!(g.extra["female_bit"], "0x10");
+    let bits = l.field("contract", "status_flags").unwrap().bits.as_ref().unwrap();
+    assert_eq!(bits["transfer_listed"], 0);
+    assert_eq!(bits["release_clause_set"], 5);
+}
+
+#[test]
+fn unverified_fields_and_warnings_are_reported() {
+    let set = real();
+    let l = set.get("fm26-26.3").unwrap();
+    assert!(!l.field("person", "job_preferences").unwrap().verified);
+    assert!(l.field("person", "first_name").unwrap().verified);
+    assert_eq!(
+        l.unverified_fields(),
+        vec![
+            "person.job_preferences".to_string(),
+            "staff.attributes".to_string(),
+            "staff.attributes_plain".to_string(),
+        ]
+    );
+    assert!(l.warnings.is_empty(), "{:?}", l.warnings);
+}
+
+#[test]
+fn fm27_marks_the_checked_staff_attributes_verified() {
+    let set = real();
+    let l = set.get("fm27-27.0").unwrap();
+    let u = l.unverified_fields();
+
+    // Whole fields are verified; only the hidden attributes are listed, per key.
+    assert!(!u.contains(&"staff.attributes".to_string()));
+    assert!(!u.contains(&"staff.attributes_plain".to_string()));
+    assert!(!u.contains(&"person.job_preferences".to_string()));
+    let x5: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes.")).collect();
+    let plain: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes_plain.")).collect();
+    assert_eq!((x5.len(), plain.len(), u.len()), (5, 23, 31));
+    for f in ["player.guide_value", "player.transfer_value", "player.morale"] {
+        assert!(u.contains(&f.to_string()), "{f}");
+    }
+    assert!(u.contains(&"staff.attributes.gk_handling".to_string()));
+    assert!(u.contains(&"staff.attributes_plain.tempo".to_string()));
+
+    // The ones seen on screen are not listed.
+    for seen in ["coaching_attacking", "gk_shot_stopping", "judging_player_ability", "authority", "working_with_youngsters"] {
+        assert!(!u.iter().any(|f| f.ends_with(&format!(".{seen}"))), "{seen}");
+    }
+
+    // Every listed key really is a key of its field, and fm26 is unchanged.
+    for name in ["attributes", "attributes_plain"] {
+        let f = l.field("staff", name).unwrap();
+        let Some(Keys::Map(m)) = &f.keys else { panic!() };
+        assert!(f.unverified_keys.iter().all(|k| m.contains_key(k)));
+    }
+    assert_eq!(set.get("fm26-26.3").unwrap().unverified_fields().len(), 3);
+}
+
+#[test]
+fn unverified_keys_must_name_real_keys() {
+    let head = r#"{"schema":1,"id":"a","game":"G","module":"m","module_version":"1.0","staff":{"x":"#;
+    let e = sets(&[(
+        "a",
+        &format!(r#"{head}{{"offset":"0x1","type":"u8_map","keys":{{"p":"0x1"}},"unverified_keys":["nope"]}}}}}}"#),
+    )])
+    .unwrap_err();
+    assert!(e.to_string().contains("'nope' is not one of the field's keys"), "{e}");
+    let e = sets(&[(
+        "a",
+        &format!(r#"{head}{{"offset":"0x1","type":"u8_map","keys":{{"p":"0x1"}},"unverified_keys":"p"}}}}}}"#),
+    )])
+    .unwrap_err();
+    assert!(e.to_string().contains("must be a list"), "{e}");
+    let ok = sets(&[(
+        "a",
+        &format!(r#"{head}{{"offset":"0x1","type":"u8_map","keys":{{"p":"0x1"}},"unverified_keys":["p"]}}}}}}"#),
+    )])
+    .unwrap();
+    assert_eq!(ok.get("a").unwrap().unverified_fields(), vec!["staff.x.p".to_string()]);
+}
+
+#[test]
+fn an_empty_attribute_map_warns() {
+    let src = r#"{"schema":1,"id":"a","game":"G","module":"m","module_version":"1.0",
+        "staff":{"x":{"offset":"0x1","type":"u8_map","keys":{}}}}"#;
+    let set = sets(&[("a", src)]).unwrap();
+    assert!(set.get("a").unwrap().warnings.iter().any(|w| w.contains("staff.x")));
+}
+
+#[test]
+fn staff_attribute_keys() {
+    let set = real();
+    let l = set.get("fm27-27.0").unwrap();
+    let map = |name: &str| match &l.field("staff", name).unwrap().keys {
+        Some(Keys::Map(m)) => m.clone(),
+        other => panic!("{name}: expected a key map, got {other:?}"),
+    };
+    let (x5, plain) = (map("attributes"), map("attributes_plain"));
+    assert_eq!(l.field("staff", "attributes").unwrap().ty, FieldType::U8BlockX5);
+    assert_eq!(l.field("staff", "attributes_plain").unwrap().ty, FieldType::U8Map);
+    assert_eq!((x5.len(), plain.len()), (24, 25));
+
+    // Spot checks against the field map (absolute offset = 0x10 + key).
+    assert_eq!(x5["coaching_attacking"], Offset(0x22)); // 0x32
+    assert_eq!(x5["negotiating"], Offset(0x31)); // 0x41
+    assert_eq!(plain["authority"], Offset(0x4)); // 0x14
+    assert_eq!(plain["width"], Offset(0x19)); // 0x29
+
+    // The two maps never share an offset, and no name is used twice.
+    let mut offsets: Vec<u64> = x5.values().chain(plain.values()).map(|o| o.get()).collect();
+    offsets.sort_unstable();
+    offsets.dedup();
+    assert_eq!(offsets.len(), 49);
+    assert!(x5.keys().all(|k| !plain.contains_key(k)));
+}
+
+#[test]
+fn u8_map_needs_keys_and_unique_offsets() {
+    let head = r#"{"schema":1,"id":"a","game":"G","module":"m","module_version":"1.0","staff":{"x":"#;
+    let e = sets(&[("a", &format!(r#"{head}{{"offset":"0x1","type":"u8_map"}}}}}}"#))]).unwrap_err();
+    assert!(e.to_string().contains("needs keys"), "{e}");
+    let e = sets(&[(
+        "a",
+        &format!(r#"{head}{{"offset":"0x1","type":"u8_map","keys":{{"p":"0x2","q":"0x2"}}}}}}}}"#),
+    )])
+    .unwrap_err();
+    assert!(e.to_string().contains("share offset"), "{e}");
+}
+
+#[test]
+fn missing_field_is_an_error() {
+    let set = real();
+    let l = set.get("fm27-27.0").unwrap();
+    assert!(matches!(l.field("player", "nope"), Err(LayoutError::NoField { .. })));
+    assert!(matches!(l.class_offset("nope"), Err(LayoutError::NoClassOffset { .. })));
+}
+
+#[test]
+fn select_by_file_version() {
+    let set = real();
+    let pick = |v: &str| match set.select(v).unwrap() {
+        Selection::Exact(l) => ("exact", l.id.clone()),
+        Selection::Nearest(l) => ("nearest", l.id.clone()),
+    };
+    assert_eq!(pick("27.0.0.2493426"), ("exact", "fm27-27.0".into()));
+    assert_eq!(pick("27.0"), ("exact", "fm27-27.0".into()));
+    assert_eq!(pick("26.3.1.5"), ("exact", "fm26-26.3".into()));
+    // Same major, newer than any layout: nearest is the highest that is not newer.
+    assert_eq!(pick("27.1.0.1"), ("nearest", "fm27-27.0".into()));
+    // Prefix must match on a dot boundary: 27.01 is not 27.0.
+    assert_eq!(pick("27.01.0.0"), ("nearest", "fm27-27.0".into()));
+    // Older than everything with that major: falls back to the highest overall.
+    assert_eq!(pick("26.1.0.0"), ("nearest", "fm27-27.0".into()));
+    // Unknown major.
+    assert_eq!(pick("28.0.0.1"), ("nearest", "fm27-27.0".into()));
+    assert!(matches!(set.select("abc"), Err(LayoutError::BadVersion(_))));
+}
+
+#[test]
+fn missing_parent() {
+    let e = sets(&[("a", r#"{"schema":1,"id":"a","extends":"zzz"}"#)]).unwrap_err();
+    assert!(matches!(e, LayoutError::MissingParent { .. }), "{e}");
+}
+
+#[test]
+fn cycle() {
+    let e = sets(&[
+        ("a", r#"{"schema":1,"id":"a","extends":"b"}"#),
+        ("b", r#"{"schema":1,"id":"b","extends":"a"}"#),
+    ])
+    .unwrap_err();
+    assert!(matches!(e, LayoutError::Cycle { .. }), "{e}");
+}
+
+#[test]
+fn bad_hex_offset() {
+    let src = r#"{"schema":1,"id":"a","game":"G","module":"m","module_version":"1.0",
+        "player":{"x":{"offset":"264","type":"u16"}}}"#;
+    let e = sets(&[("a", src)]).unwrap_err();
+    assert!(matches!(e, LayoutError::Invalid { .. }), "{e}");
+    assert!(e.to_string().contains("player.x"), "{e}");
+}
+
+#[test]
+fn unknown_type() {
+    let src = r#"{"schema":1,"id":"a","game":"G","module":"m","module_version":"1.0",
+        "player":{"x":{"offset":"0x1","type":"u64"}}}"#;
+    let e = sets(&[("a", src)]).unwrap_err();
+    assert!(e.to_string().contains("unknown field type"), "{e}");
+}
+
+#[test]
+fn u8_block_without_keys() {
+    let src = r#"{"schema":1,"id":"a","game":"G","module":"m","module_version":"1.0",
+        "player":{"x":{"offset":"0x1","type":"u8_block"}}}"#;
+    let e = sets(&[("a", src)]).unwrap_err();
+    assert!(e.to_string().contains("needs keys"), "{e}");
+}
+
+#[test]
+fn x5_duplicate_offsets() {
+    let src = r#"{"schema":1,"id":"a","game":"G","module":"m","module_version":"1.0",
+        "player":{"x":{"offset":"0x1","type":"u8_block_x5","keys":{"p":"0x1","q":"0x1"}}}}"#;
+    let e = sets(&[("a", src)]).unwrap_err();
+    assert!(e.to_string().contains("share offset"), "{e}");
+}
+
+#[test]
+fn wrong_schema_and_missing_module() {
+    let e = sets(&[("a", r#"{"schema":2,"id":"a","game":"G","module":"m","module_version":"1.0"}"#)])
+        .unwrap_err();
+    assert!(e.to_string().contains("unsupported schema"), "{e}");
+
+    let e = sets(&[("a", r#"{"schema":1,"id":"a","game":"G","module_version":"1.0"}"#)]).unwrap_err();
+    assert!(e.to_string().contains("module"), "{e}");
+}
+
+#[test]
+fn duplicate_id_and_duplicate_version() {
+    let e = sets(&[("one", BASE), ("two", BASE)]).unwrap_err();
+    assert!(matches!(e, LayoutError::DuplicateId { .. }), "{e}");
+
+    let other = r#"{"schema":1,"id":"b","game":"G","module":"m.dll","module_version":"1.0"}"#;
+    let e = sets(&[("one", BASE), ("two", other)]).unwrap_err();
+    assert!(matches!(e, LayoutError::DuplicateVersion { .. }), "{e}");
+}
+
+#[test]
+fn child_can_override_a_field_and_keeps_siblings() {
+    let parent = r#"{"schema":1,"id":"p","game":"G","module":"m","module_version":"1.0",
+        "player":{"a":{"offset":"0x1","type":"u8"},"b":{"offset":"0x2","type":"u8"}}}"#;
+    let child = r#"{"schema":1,"id":"c","game":"G","module":"m","module_version":"2.0","extends":"p",
+        "player":{"a":{"offset":"0x9"}}}"#;
+    let set = sets(&[("p", parent), ("c", child)]).unwrap();
+    let c = set.get("c").unwrap();
+    // `a` keeps the parent's type because field objects merge key by key.
+    assert_eq!(c.field("player", "a").unwrap().offset, Offset(0x9));
+    assert_eq!(c.field("player", "a").unwrap().ty, FieldType::U8);
+    assert_eq!(c.field("player", "b").unwrap().offset, Offset(0x2));
+    assert_eq!(set.get("p").unwrap().field("player", "a").unwrap().offset, Offset(0x1));
+}
+
+#[test]
+fn bad_json_and_empty_dir() {
+    let e = sets(&[("broken.json", "{")]).unwrap_err();
+    assert!(matches!(e, LayoutError::Json { .. }), "{e}");
+    assert!(matches!(
+        LayoutSet::from_sources(Vec::<(String, String)>::new()),
+        Err(LayoutError::Empty(_))
+    ));
+    assert!(matches!(
+        LayoutSet::load_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/does-not-exist")),
+        Err(LayoutError::Io { .. })
+    ));
+}

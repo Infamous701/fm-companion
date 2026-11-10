@@ -1,0 +1,66 @@
+mod db;
+mod diagnose;
+mod pick;
+mod players;
+mod probe;
+mod scan;
+mod session;
+mod show;
+mod staff;
+
+use std::process::ExitCode;
+
+use clap::{Parser, Subcommand};
+
+#[derive(Parser)]
+#[command(name = "fm-cli", about = "FM companion command-line scanner (read-only)")]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Attach to the running game and print module version, region counts and how many values
+    /// point into the game module. Needs FM running with a save loaded. Writes nothing.
+    Diagnose(diagnose::Args),
+
+    /// Read the whole save from the running game and write it to the database in one
+    /// transaction. Needs FM running with a save loaded. Writes nothing to the game.
+    Scan(scan::Args),
+
+    /// Read the database back: the latest scan, and what was stored for given people. Does not
+    /// need the game.
+    Db(db::Args),
+
+    /// Decode players from the running game and print full profiles to compare with the game's
+    /// screens. Needs FM running with a save loaded. Writes nothing.
+    Players(players::Args),
+
+    /// Decode staff from the running game, check the attribute encodings against every member of
+    /// staff, and print full profiles. Needs FM running with a save loaded. Writes nothing.
+    Staff(staff::Args),
+
+    /// Dump the memory of one object, slot by slot, showing which slots hold strings. Used to
+    /// find unknown fields. Needs FM running. Writes nothing.
+    Probe(probe::Args),
+}
+
+fn main() -> ExitCode {
+    let cli = Cli::parse();
+    let result = match cli.command {
+        Command::Diagnose(args) => diagnose::run(&args),
+        Command::Scan(args) => scan::run(&args),
+        Command::Db(args) => db::run(&args),
+        Command::Players(args) => players::run(&args),
+        Command::Staff(args) => staff::run(&args),
+        Command::Probe(args) => probe::run(&args),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("error: {e:#}");
+            ExitCode::FAILURE
+        }
+    }
+}
