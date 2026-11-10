@@ -12,6 +12,7 @@
 //!    and CA/PA, clubs on shape (team vector and name); teams come from club vectors.
 
 pub mod candidates;
+pub mod clock;
 pub mod collect;
 pub mod decode;
 pub mod link;
@@ -26,6 +27,7 @@ pub use decode::{
     PersonRef, PlayerRecord, PlayerRef,
 };
 pub use staff::{decode_staff, find_staff, preferred_job, StaffRecord, StaffRef};
+pub use clock::{read_clock, GameClock};
 pub use collect::{
     collect, ClubInfo, CollectReport, Collected, CompetitionInfo, ContractInfo, NationInfo, TeamInfo,
 };

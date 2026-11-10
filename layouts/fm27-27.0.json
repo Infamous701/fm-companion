@@ -41,6 +41,12 @@
       "_note": "Field map offset is 'Known', but the value has not been checked against the game."
     }
   },
+  "clock": {
+    "_note": "Found with fm-cli find-value on 2026-11-10 by searching the save's date (2030-06-19, -20, -21) on three consecutive days: these are the only single-instance objects whose date moved with the game. Each field names its object's RTTI class (exactly one instance must exist); the offset is from the start of that object. current_date is the primary source and current_date_copy a cross-check; the scan warns if they differ. start_date sits next to current_date and reads 2026-07-13.",
+    "current_date": { "offset": "0x160", "type": "fm_date", "class": ".?AVGAME_RULE_GROUP_MANAGER@@", "verified": false },
+    "start_date": { "offset": "0x164", "type": "fm_date", "class": ".?AVGAME_RULE_GROUP_MANAGER@@", "verified": false },
+    "current_date_copy": { "offset": "0x7F4", "type": "fm_date", "class": ".?AVTRANSFER_MANAGER@@", "verified": false }
+  },
   "contract": {
     "status_flags": {
       "_note": "FM27 27.0.0.0, 206,677 player contracts: transfer_listed 1,803, listed_by_request 315, release_clause_set 8,402 (plausible), but the not_for_sale bit is never set. 'Not For Sale' shows as guide_value == not_for_sale_value instead."

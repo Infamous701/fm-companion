@@ -7,7 +7,7 @@ use std::time::Instant;
 
 use anyhow::{bail, Context, Result};
 use fm_layout::Layout;
-use fm_scan::{classify, collect, collect_candidates, Collected, ContractInfo, StaffRecord};
+use fm_scan::{classify, collect, collect_candidates, read_clock, Collected, ContractInfo, StaffRecord};
 use fm_store::{
     Club, Competition, Contract, Nation, Person, PersonKind, PlayerPart, ScanData, StaffPart, Store, Team,
 };
@@ -81,6 +81,15 @@ pub fn run(args: &Args) -> Result<()> {
     let classes = classify(s.mem.as_ref(), layout, &range, &cands)?.classes;
     println!("find         {} objects in {} classes  [{}]", cands.total(), classes.len(), secs(t));
 
+    let clock = read_clock(s.mem.as_ref(), layout, &cands, &classes)?;
+    match clock.current_iso() {
+        Some(d) => println!("date         {d} in game{}", clock.start.and_then(|s| s.iso()).map(|s| format!(" (save started {s})")).unwrap_or_default()),
+        None => println!("date         unknown (not stored)"),
+    }
+    for p in &clock.problems {
+        println!("WARNING      {p}");
+    }
+
     let t = Instant::now();
     let c = collect(s.mem.as_ref(), layout, range, &cands, &classes)?;
     let r = &c.report;
@@ -123,6 +132,7 @@ pub fn run(args: &Args) -> Result<()> {
     );
 
     let mut data = to_scan_data(&c, layout, &s.version, selection.is_exact(), &manager, my_club)?;
+    data.game_date = clock.current_iso();
     data.duration_ms = Some(total.elapsed().as_millis() as i64);
 
     let t = Instant::now();
@@ -144,7 +154,7 @@ pub fn run(args: &Args) -> Result<()> {
     drop(store);
     println!("database     {} ({:.0} MB)", args.db.display(), db_mb(&args.db));
     println!("total        {}", secs(total));
-    println!("             (the game was only read; the in-game date is not decoded yet, so it is not stored)");
+    println!("             (the game was only read)");
     Ok(())
 }
 

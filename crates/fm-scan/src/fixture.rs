@@ -157,6 +157,15 @@ impl Fixture {
         self.w64(at, v);
     }
 
+    /// Like `add_object`, for an object that is `size` bytes past its person slot.
+    pub fn add_big_object(&mut self, vt: u64, size: usize) -> u64 {
+        let off = self.class_offsets[&vt];
+        let o = self.heap_alloc(off as usize + size);
+        let p = o + off;
+        self.w64(p, vt);
+        p
+    }
+
     /// An object of class `vt` with nothing else in it. Returns its slot.
     pub fn add_object(&mut self, vt: u64) -> u64 {
         let off = self.class_offsets[&vt];

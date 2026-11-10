@@ -167,6 +167,18 @@ pub fn run(args: &Args) -> Result<()> {
         );
     }
 
+    let clock = fm_scan::read_clock(mem.as_ref(), layout, &cands, &report.classes)?;
+    match clock.current_iso() {
+        Some(d) => println!(
+            "date         {d} in game{}",
+            clock.start.and_then(|s| s.iso()).map(|s| format!(" (save started {s})")).unwrap_or_default()
+        ),
+        None => println!("date         unknown"),
+    }
+    for p in &clock.problems {
+        println!("      PROBLEM: {p}");
+    }
+
     println!("people       (from layout {}; valid = plausible UID and CA/PA in 1..200)", layout.id);
     for p in &report.people {
         let off = p.class_offset.map(|o| format!("0x{o:X}")).unwrap_or_else(|| "-".into());

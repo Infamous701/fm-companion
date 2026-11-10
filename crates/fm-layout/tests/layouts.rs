@@ -123,7 +123,10 @@ fn fm27_marks_the_checked_staff_attributes_verified() {
     assert!(!u.contains(&"person.job_preferences".to_string()));
     let x5: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes.")).collect();
     let plain: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes_plain.")).collect();
-    assert_eq!((x5.len(), plain.len(), u.len()), (5, 23, 31));
+    assert_eq!((x5.len(), plain.len(), u.len()), (5, 23, 34));
+    for f in ["clock.current_date", "clock.current_date_copy", "clock.start_date"] {
+        assert!(u.contains(&f.to_string()), "{f}");
+    }
     for f in ["player.guide_value", "player.transfer_value", "player.morale"] {
         assert!(u.contains(&f.to_string()), "{f}");
     }

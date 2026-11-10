@@ -1,5 +1,6 @@
 mod db;
 mod diagnose;
+mod find_value;
 mod pick;
 mod players;
 mod probe;
@@ -41,6 +42,10 @@ enum Command {
     /// staff, and print full profiles. Needs FM running with a save loaded. Writes nothing.
     Staff(staff::Args),
 
+    /// Find every place the game stores a given date, and the object each sits in. Used to find
+    /// the in-game date. Needs FM running. Writes nothing to the game.
+    FindValue(find_value::Args),
+
     /// Dump the memory of one object, slot by slot, showing which slots hold strings. Used to
     /// find unknown fields. Needs FM running. Writes nothing.
     Probe(probe::Args),
@@ -55,6 +60,7 @@ fn main() -> ExitCode {
         Command::Players(args) => players::run(&args),
         Command::Staff(args) => staff::run(&args),
         Command::Probe(args) => probe::run(&args),
+        Command::FindValue(args) => find_value::run(&args),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
