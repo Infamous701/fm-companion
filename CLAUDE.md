@@ -33,8 +33,9 @@ staff and clubs. Windows first, Mac later.
   showing a summary of the database, and the Verify view (search by name or ID, FM-style profiles with
   unverified fields badged, match/mismatch marks stored in the database, "n of 20 checked"), and step 7: the app scans the game itself (`fm-sync` crate = the pipeline shared with
   `fm-cli scan`; a background thread, `scan-status` events, a bar under the header with an Update button).
-  The app scans when it opens if FM is running; if not, it shows the last scan. Next: step 4 of the
-  plan (player list with stacked filters):
+  The app scans when it opens if FM is running; if not, it shows the last scan. Step 4 is built: the
+  Players tab (stacked filters from the field catalogue, money typed in the chosen currency, sortable columns,
+  50 per page, profile on click). Next: step 5 of the plan (staff and club lists, club profile):
   `%USERPROFILE%\.claude\plans\read-claude-md-and-docs-design-md-valiant-grove.md`.
 - The app writes `app.log` (start, window close, exit, panics) to `%APPDATA%\dev.fmcompanion.app\`.
   Env overrides: `FM_DB`, `FM_LAYOUTS`. A UI can be driven and screenshotted without touching the mouse

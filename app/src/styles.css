@@ -514,3 +514,99 @@ progress {
   width: 180px;
   height: 8px;
 }
+
+/* Lists and the filter builder. */
+.filters .filter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+
+.filter-value {
+  min-width: 140px;
+}
+
+.filter-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.field-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--bad-fg);
+  font-size: 0.85rem;
+}
+
+.list-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table.list {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+table.list th,
+table.list td {
+  padding: 6px 10px;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+
+table.list .num {
+  text-align: right;
+}
+
+table.list tbody tr:hover {
+  background: var(--bg);
+}
+
+.th-button,
+.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.th-button {
+  font-weight: 600;
+}
+
+.link {
+  color: var(--accent);
+  text-align: left;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.table-wrap.stale {
+  opacity: 0.5;
+}

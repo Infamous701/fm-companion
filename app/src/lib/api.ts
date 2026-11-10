@@ -4,11 +4,16 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AppSummary,
+  FieldDef,
   LayoutStatus,
+  Page,
   PersonHit,
   PlayerProfile,
+  PlayerRow,
+  Query,
   ScanStatus,
   StaffProfile,
+  Subject,
   VerificationCounts,
   VerificationEntry,
   VerificationResult,
@@ -30,6 +35,9 @@ export const api = {
   layoutStatus: () => call<LayoutStatus>("layout_status_cmd"),
 
   searchPeople: (text: string) => call<PersonHit[]>("search_people", { text }),
+  listPlayers: (query: Query) => call<Page<PlayerRow>>("list_players", { query }),
+  fieldCatalogue: (subject: Subject) => call<FieldDef[]>("field_catalogue", { subject }),
+  suggest: (subject: Subject, field: string, prefix: string) => call<string[]>("suggest", { subject, field, prefix }),
   playerProfile: (uid: number) => call<PlayerProfile | null>("player_profile", { uid }),
   staffProfile: (uid: number) => call<StaffProfile | null>("staff_profile", { uid }),
 

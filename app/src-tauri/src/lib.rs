@@ -10,7 +10,7 @@ use std::sync::Mutex;
 
 use fm_layout::LayoutSet;
 use fm_store::{
-    DbSummary, PersonHit, PlayerProfile, StaffProfile, Store, VerificationCounts, VerificationEntry,
+    DbSummary, FieldDef, Page, PersonHit, PlayerProfile, PlayerRow, Query, StaffProfile, Store, Subject, VerificationCounts, VerificationEntry,
     VerificationResult,
 };
 use serde::Serialize;
@@ -166,6 +166,21 @@ fn search_people(state: tauri::State<AppState>, text: String) -> Result<Vec<Pers
 }
 
 #[tauri::command]
+fn list_players(state: tauri::State<AppState>, query: Query) -> Result<Page<PlayerRow>, String> {
+    with_store(&state, |s| db(s.list_players(&query)))
+}
+
+#[tauri::command]
+fn field_catalogue(state: tauri::State<AppState>, subject: Subject) -> Result<Vec<FieldDef>, String> {
+    with_store(&state, |s| db(s.field_catalogue(subject)))
+}
+
+#[tauri::command]
+fn suggest(state: tauri::State<AppState>, subject: Subject, field: String, prefix: String) -> Result<Vec<String>, String> {
+    with_store(&state, |s| db(s.suggest(subject, &field, &prefix, 12)))
+}
+
+#[tauri::command]
 fn player_profile(state: tauri::State<AppState>, uid: u32) -> Result<Option<PlayerProfile>, String> {
     with_store(&state, |s| db(s.player_profile(uid)))
 }
@@ -291,6 +306,9 @@ pub fn run() {
             summary,
             layout_status_cmd,
             search_people,
+            list_players,
+            field_catalogue,
+            suggest,
             player_profile,
             staff_profile,
             verification_set,

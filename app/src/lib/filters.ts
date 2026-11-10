@@ -1,0 +1,149 @@
+// The filter builder's logic, kept free of React so it is unit-tested. A row is what the user is
+// editing (text boxes); `toFilter` turns it into the typed filter the backend accepts, or says what
+// is wrong. The backend checks everything again, so this only exists to give good messages early.
+
+import type { FieldDef, FieldKind, Filter, Op, Value } from "../bindings";
+import { convert, type MoneySetting } from "./money";
+
+export interface FilterRow {
+  /** Identity for React; not sent. */
+  id: number;
+  field: string;
+  op: Op;
+  /** The first (or only) value as typed. For `in`, a comma-separated list. */
+  a: string;
+  /** The second value of `between`. */
+  b: string;
+}
+
+export const OP_LABELS: Record<Op, string> = {
+  eq: "is",
+  ne: "is not",
+  gte: "at least",
+  lte: "at most",
+  between: "between",
+  in: "is one of",
+  contains: "contains",
+};
+
+const OPS: Record<FieldKind, Op[]> = {
+  number: ["gte", "lte", "between", "eq", "ne", "in"],
+  date: ["gte", "lte", "between", "eq"],
+  text: ["eq", "contains", "in", "ne"],
+  bool: ["eq"],
+};
+
+export const opsFor = (kind: FieldKind): Op[] => OPS[kind];
+
+/** Fields whose stored value is pounds; the user types them in the chosen currency. */
+const MONEY_FIELDS = new Set(["value", "wage"]);
+export const isMoneyField = (key: string): boolean => MONEY_FIELDS.has(key);
+
+/** "5m" -> 5_000_000, "350k" -> 350_000, "1,200" -> 1200, "1.5m" -> 1_500_000. `null` if not a number. */
+export function parseAmount(text: string): number | null {
+  const t = text.trim().toLowerCase().replace(/[,\s_]/g, "").replace(/^[£€$]/, "");
+  const m = /^(\d+(?:\.\d+)?|\.\d+)([kmb]?)$/.exec(t);
+  if (!m) return null;
+  const mult = { "": 1, k: 1e3, m: 1e6, b: 1e9 }[m[2] as "" | "k" | "m" | "b"];
+  return Number(m[1]) * mult;
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A new row for `field`, with the first operator that suits it. */
+export function newRow(id: number, def: FieldDef): FilterRow {
+  return { id, field: def.key, op: opsFor(def.kind)[0], a: def.kind === "bool" ? "true" : "", b: "" };
+}
+
+/** Keeps a row valid when its field changes: the operator must suit the new kind. */
+export function withField(row: FilterRow, def: FieldDef): FilterRow {
+  const ops = opsFor(def.kind);
+  return { ...row, field: def.key, op: ops.includes(row.op) ? row.op : ops[0], a: def.kind === "bool" ? "true" : "", b: "" };
+}
+
+export type Built = { ok: true; filter: Filter } | { ok: false; why: string };
+
+/**
+ * One row as a filter. Money fields are typed in the chosen currency and sent as pounds, rounded to
+ * whole pounds. A row with nothing typed yet is reported as incomplete (the caller skips it).
+ */
+export function toFilter(row: FilterRow, def: FieldDef, money: MoneySetting): Built {
+  const bad = (why: string): Built => ({ ok: false, why: `${def.label}: ${why}` });
+  const pounds = (n: number) => Math.round(n / convert(1, money));
+
+  /** One typed value as the kind of the field, or why it is not one. */
+  const one = (text: string): { v: Value } | { err: string } => {
+    switch (def.kind) {
+      case "number": {
+        if (isMoneyField(def.key)) {
+          const n = parseAmount(text);
+          return n === null ? { err: "enter an amount like 500K or 5M" } : { v: pounds(n) };
+        }
+        const n = Number(text.trim().replace(",", "."));
+        return text.trim() !== "" && Number.isFinite(n) ? { v: n } : { err: "enter a number" };
+      }
+      case "date":
+        return ISO_DATE.test(text.trim()) ? { v: text.trim() } : { err: "enter a date like 2030-06-21" };
+      case "bool":
+        return text === "true" ? { v: true } : text === "false" ? { v: false } : { err: "choose yes or no" };
+      case "text":
+        return text.trim() === "" ? { err: "enter some text" } : { v: text.trim() };
+    }
+  };
+
+  const many = (texts: string[]): { vs: Value[] } | { err: string } => {
+    const vs: Value[] = [];
+    for (const t of texts) {
+      const r = one(t);
+      if ("err" in r) return r;
+      vs.push(r.v);
+    }
+    return { vs };
+  };
+
+  if (row.op === "in") {
+    const parts = row.a.split(",").map((p) => p.trim()).filter((p) => p !== "");
+    if (parts.length === 0) return bad("enter one or more values separated by commas");
+    const r = many(parts);
+    return "err" in r ? bad(r.err) : { ok: true, filter: { field: def.key, op: "in", value: r.vs } };
+  }
+  if (row.op === "between") {
+    const r = many([row.a, row.b]);
+    if ("err" in r) return bad(r.err);
+    const [lo, hi] = r.vs;
+    if (typeof lo === "number" && typeof hi === "number" && lo > hi) return bad("the first value is above the second");
+    return { ok: true, filter: { field: def.key, op: "between", value: r.vs } };
+  }
+  const r = one(row.a);
+  return "err" in r ? bad(r.err) : { ok: true, filter: { field: def.key, op: row.op, value: r.v } };
+}
+
+/** A row the user has not filled in yet: skipped silently instead of reported as an error. */
+export function isBlank(row: FilterRow, def: FieldDef): boolean {
+  if (def.kind === "bool") return false;
+  return row.op === "between" ? row.a.trim() === "" && row.b.trim() === "" : row.a.trim() === "";
+}
+
+export interface BuiltFilters {
+  filters: Filter[];
+  /** What is wrong with a row, by row id. */
+  errors: Map<number, string>;
+}
+
+/** All rows as filters. Blank rows are skipped; incomplete or invalid ones are reported. */
+export function buildFilters(rows: FilterRow[], defs: Map<string, FieldDef>, money: MoneySetting): BuiltFilters {
+  const filters: Filter[] = [];
+  const errors = new Map<number, string>();
+  for (const r of rows) {
+    const def = defs.get(r.field);
+    if (!def) {
+      errors.set(r.id, `unknown field '${r.field}'`);
+      continue;
+    }
+    if (isBlank(r, def)) continue;
+    const b = toFilter(r, def, money);
+    if (b.ok) filters.push(b.filter);
+    else errors.set(r.id, b.why);
+  }
+  return { filters, errors };
+}

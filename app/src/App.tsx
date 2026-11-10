@@ -2,10 +2,11 @@ import { useState } from "react";
 import { ScanBar } from "./components/ScanBar";
 import { AppProvider, useApp } from "./lib/context";
 import { CURRENCIES, CURRENCY_CODES, isCurrency, parseRate } from "./lib/money";
+import { Players } from "./views/Players";
 import { Summary } from "./views/Summary";
 import { Verify } from "./views/Verify";
 
-type View = "summary" | "verify";
+type View = "summary" | "players" | "verify";
 
 export function App() {
   return (
@@ -26,6 +27,9 @@ function Shell() {
             <button className={view === "summary" ? "tab active" : "tab"} onClick={() => setView("summary")}>
               Summary
             </button>
+            <button className={view === "players" ? "tab active" : "tab"} onClick={() => setView("players")}>
+              Players
+            </button>
             <button className={view === "verify" ? "tab active" : "tab"} onClick={() => setView("verify")}>
               Verify
             </button>
@@ -36,6 +40,10 @@ function Shell() {
       <ScanBar />
       <main className="page">
         {view === "summary" && <Summary />}
+        {/* kept mounted, so the filters and the page survive a visit to another tab */}
+        <div hidden={view !== "players"}>
+          <Players />
+        </div>
         {view === "verify" && <Verify />}
       </main>
     </>
