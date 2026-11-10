@@ -88,13 +88,11 @@ a stale scan and a currency rate, not decoding errors. Rescan before comparing v
 
 ## Still to do
 
-- Milestone 1's formal 20-person spot-check of the stored data, with the app's Verify screen
-  (`cd app; npm run tauri dev`, then the Verify tab): look each person up by name or by the ID FM shows,
-  open the same person in FM, and press Matches or Doesn't match. Marks are stored in the database
-  (`verification` table) with the scan and layout they were made in; the screen counts them toward 20.
-  Fields still unverified (value, morale, hidden attributes, seven of eight personality values) are badged
-  on screen from the layout, so they are not mistaken for checked ones.
-- Until then, scan history (`person_snapshot`) is provisional. Delete `fm-companion.db` once the check is done.
+- Milestone 1 is closed. The planned 20-person check was ended by the user at 5 people (see above). More can be
+  done any time on the Verify screen (`cd app; npm run tauri dev`, Verify tab). Fields still unverified (value,
+  morale, hidden attributes, seven of eight personality values) are badged on screen from the layout.
+- Scan history (`person_snapshot`) is still provisional. Delete `fm-companion.db` and rescan once so it starts clean.
+- Rescan before comparing values with any other source: the game recalculates value as the save advances.
 
 ## After a game patch
 

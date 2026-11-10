@@ -20,8 +20,9 @@ staff and clubs. Windows first, Mac later.
   layout `fm27-27.0` (exact match).
 - Verification status is in `docs/verification.md` and in the layout files (`verified`,
   `unverified_keys`, `_note`). Only the FM27 layout has been checked; FM26 has not.
-- Milestone 1's formal 20-player spot-check of the stored data is deferred to the verification
-  view in milestone 2. Until then, scan history is provisional (delete `fm-companion.db` after it).
+- Milestone 1 is closed: the user ended the spot-check at 5 people on 2026-11-10 (1 match, 4 explained
+  differences: currency rate, stale scan, a missing job name; see `docs/verification.md`) instead of 20.
+  Scan history is still provisional: delete `fm-companion.db` and rescan once, so history starts clean.
 - Classes are recognised by MSVC RTTI type name (`class_names` in the layout), with the class
   offset as a cross-check. MSVC RTTI and FM string conventions live in the layout's `abi` block.
 - Milestone 2 (desktop app) is under way. Done: the in-game date is read (`layout.clock`, stored in
@@ -30,8 +31,7 @@ staff and clubs. Windows first, Mac later.
   verification marks; filters are built in Rust from a whitelist, never from UI SQL); and the app
   scaffold (`app/`: Tauri 2 shell `app/src-tauri` = crate `fm-app`, React + TypeScript + Vite UI)
   showing a summary of the database, and the Verify view (search by name or ID, FM-style profiles with
-  unverified fields badged, match/mismatch marks stored in the database, "n of 20 checked"). The user
-  still has to do the 20-person check against FM with it; that closes milestone 1. Next: step 4 of the
+  unverified fields badged, match/mismatch marks stored in the database, "n of 20 checked"). Next: step 4 of the
   plan (player list with stacked filters):
   `%USERPROFILE%\.claude\plans\read-claude-md-and-docs-design-md-valiant-grove.md`.
 - The app writes `app.log` (start, window close, exit, panics) to `%APPDATA%\dev.fmcompanion.app\`.
