@@ -146,6 +146,8 @@ export function Players({ request }: { request: PlayersRequest | null }) {
     () => layout.order.filter((k) => k === PINNED || shown.includes(k)).flatMap((k) => byKey.get(k) ?? []),
     [layout.order, shown, byKey],
   );
+  /** The bar on the side of a column where the dragged one will land (the header and every cell below it). */
+  const dropMark = (k: string) => (drop?.key === k && dragKey !== null ? (drop.side === "before" ? " drop-before" : " drop-after") : "");
   const tableMin = totalWidth(columns.map((c) => c.key), layout.widths);
 
   const endDrag = () => {
@@ -166,25 +168,28 @@ export function Players({ request }: { request: PlayersRequest | null }) {
     let active = false;
     let target: { key: string; side: "before" | "after" } | null = null;
 
-    const heads = () => Array.from(tableRef.current?.querySelectorAll<HTMLElement>("thead th[data-col]") ?? []);
+    // where each header sat when the drag began (the dragged one then moves with the pointer, so it is not measured live)
+    let spots: { key: string; left: number; right: number }[] = [];
     const aim = (x: number) => {
-      const all = heads();
-      if (all.length === 0) return null;
-      const over = all.find((h) => x >= h.getBoundingClientRect().left && x < h.getBoundingClientRect().right);
-      const h = over ?? (x < all[0].getBoundingClientRect().left ? all[0] : all[all.length - 1]);
-      const r = h.getBoundingClientRect();
-      const k = h.dataset.col as string;
+      if (spots.length === 0) return null;
+      const s = spots.find((p) => x >= p.left && x < p.right) ?? (x < spots[0].left ? spots[0] : spots[spots.length - 1]);
       // nothing goes in front of the pinned column
-      const side = k === PINNED || x >= r.left + r.width / 2 ? "after" : "before";
-      return { key: k, side } as const;
+      const side = s.key === PINNED || x >= (s.left + s.right) / 2 ? "after" : "before";
+      return { key: s.key, side } as const;
     };
     const move = (ev: PointerEvent) => {
       if (!active) {
         if (Math.abs(ev.clientX - startX) < 5) return;
         active = true;
+        spots = Array.from(tableRef.current?.querySelectorAll<HTMLElement>("thead th[data-col]") ?? []).map((h) => {
+          const r = h.getBoundingClientRect();
+          return { key: h.dataset.col as string, left: r.left, right: r.right };
+        });
         setDragKey(key);
         header.setPointerCapture(pointerId);
       }
+      // the header itself follows the pointer sideways
+      header.style.transform = `translateX(${ev.clientX - startX}px)`;
       const next = aim(ev.clientX);
       target = next;
       setDrop((d) => (next && d?.key === next.key && d.side === next.side ? d : next));
@@ -194,6 +199,7 @@ export function Players({ request }: { request: PlayersRequest | null }) {
       window.removeEventListener("pointerup", finish);
       window.removeEventListener("pointercancel", finish);
       if (active) {
+        header.style.transform = "";
         if (header.hasPointerCapture(pointerId)) header.releasePointerCapture(pointerId);
         if (ev.type === "pointerup" && target) layout.move(key, dropBefore(layout.order, target.key, target.side));
         endDrag();
@@ -220,21 +226,26 @@ export function Players({ request }: { request: PlayersRequest | null }) {
     let active = false;
     let target: { key: string; side: "before" | "after" } | null = null;
 
+    // where each row sat when the drag began (the dragged one then moves with the pointer)
+    let spots: { key: string; top: number; bottom: number }[] = [];
     const aim = (y: number) => {
-      const rows = Array.from(colListRef.current?.querySelectorAll<HTMLElement>("[data-colrow]") ?? []);
-      if (rows.length === 0) return null;
-      const over = rows.find((r) => y >= r.getBoundingClientRect().top && y < r.getBoundingClientRect().bottom);
-      const r = over ?? (y < rows[0].getBoundingClientRect().top ? rows[0] : rows[rows.length - 1]);
-      const box = r.getBoundingClientRect();
-      return { key: r.dataset.colrow as string, side: y >= box.top + box.height / 2 ? "after" : "before" } as const;
+      if (spots.length === 0) return null;
+      const s = spots.find((p) => y >= p.top && y < p.bottom) ?? (y < spots[0].top ? spots[0] : spots[spots.length - 1]);
+      return { key: s.key, side: y >= (s.top + s.bottom) / 2 ? "after" : "before" } as const;
     };
     const move = (ev: PointerEvent) => {
       if (!active) {
         if (Math.abs(ev.clientY - startY) < 5) return;
         active = true;
+        spots = Array.from(colListRef.current?.querySelectorAll<HTMLElement>("[data-colrow]") ?? []).map((r) => {
+          const box = r.getBoundingClientRect();
+          return { key: r.dataset.colrow as string, top: box.top, bottom: box.bottom };
+        });
         setRowDrag(key);
         row.setPointerCapture(pointerId);
       }
+      // the row itself follows the pointer up and down
+      row.style.transform = `translateY(${ev.clientY - startY}px)`;
       const next = aim(ev.clientY);
       target = next;
       setRowDrop((d) => (next && d?.key === next.key && d.side === next.side ? d : next));
@@ -244,6 +255,7 @@ export function Players({ request }: { request: PlayersRequest | null }) {
       window.removeEventListener("pointerup", finish);
       window.removeEventListener("pointercancel", finish);
       if (active) {
+        row.style.transform = "";
         if (row.hasPointerCapture(pointerId)) row.releasePointerCapture(pointerId);
         if (ev.type === "pointerup" && target) layout.move(key, dropBefore(layout.order, target.key, target.side));
         setRowDrag(null);
@@ -619,7 +631,7 @@ export function Players({ request }: { request: PlayersRequest | null }) {
                     return (
                       <td
                         key={c.key}
-                        className={`${c.numeric ? "num" : ""}${c.key === PINNED ? " pin" : ""}`.trim() || undefined}
+                        className={`${c.numeric ? "num" : ""}${c.key === PINNED ? " pin" : ""}${dragKey === c.key ? " dim" : ""}${dropMark(c.key)}`.trim() || undefined}
                         title={c.key === "value" || c.key === "wage" ? storedAs(p, c.key) : undefined}
                       >
                         {f ? (
