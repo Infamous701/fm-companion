@@ -1136,7 +1136,6 @@ h2 {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  margin-top: 12px;
   min-height: 34px;
 }
 
@@ -1299,7 +1298,7 @@ h2 {
   display: flex;
   align-items: baseline;
   gap: 12px;
-  margin: 18px 0 8px;
+  padding: 0 4px;
 }
 
 .list-meta .count {
@@ -2146,7 +2145,7 @@ table.list td .cell-link .sub {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  padding: 16px 24px 20px;
+  padding: 10px 12px 10px;
   overflow-y: auto;
 }
 
