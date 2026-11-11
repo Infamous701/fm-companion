@@ -527,6 +527,33 @@ input::placeholder {
   color: var(--faint);
 }
 
+/*
+ * The filter panel's hints (min, max, "Jump to a field"): a mix of the text colour and the box's own
+ * background, so they stand clearly apart from the box border in every theme (lighter than the border
+ * on dark themes) yet stay softer than a typed value.
+ */
+.filter-panel input::placeholder {
+  color: color-mix(in srgb, var(--text) 45%, transparent);
+}
+
+/*
+ * Hovering a box anywhere in the app: a thin, faint accent glow (a selected box keeps the full one).
+ * The search box in the top bar wraps its own input, so the glow goes on the wrapper instead.
+ */
+input:not([type="checkbox"]):not(.gsearch-input),
+select,
+textarea,
+.gsearch-box {
+  transition: box-shadow 0.15s, border-color 0.15s;
+}
+
+input:not([type="checkbox"]):not(.gsearch-input):hover:not(:focus):not(:disabled),
+select:hover:not(:focus):not(:disabled),
+textarea:hover:not(:focus):not(:disabled),
+.gsearch-box:hover:not(:focus-within) {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
 input[type="search"],
 textarea {
   width: 100%;

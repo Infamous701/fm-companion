@@ -11,6 +11,7 @@ import { isActive, QUICK_FILTERS, toggleQuick } from "../lib/quick";
 import { boundValue, boxText, findFilter, withBound, withOnly, type Bound } from "../lib/sheet";
 import { ChevronIcon, CollapseIcon, SlidersIcon } from "./Icons";
 import { PositionPitch } from "./PositionPitch";
+import { titleCase } from "../lib/titleCase";
 import { SUGGESTED, Suggestions } from "./Suggest";
 
 type Update = (fn: (filters: Filter[]) => Filter[]) => void;
@@ -116,7 +117,7 @@ export function FilterPanel({ subject, defs, filters, update, today, focus, onHi
                 disabled={today === ""}
                 onClick={() => update(() => toggleQuick(q, today, filters))}
               >
-                {q.label}
+                {titleCase(q.label)}
               </button>
             ))}
           </div>
@@ -167,7 +168,7 @@ function Section({ title, open, count, onToggle, onClear, children }: {
       <div className="fp-head">
         <button className="fp-toggle" aria-expanded={open} onClick={() => onToggle(!open)}>
           <ChevronIcon />
-          <span className="fp-title">{title}</span>
+          <span className="fp-title">{titleCase(title)}</span>
           {count > 0 && <span className="fp-badge" aria-label={`${count} active`}>{count}</span>}
         </button>
         {onClear && (
@@ -194,9 +195,9 @@ function tip(d: FieldDef, money: MoneySetting): string {
 
 /** The name shown in the sheet: FM's attribute names, otherwise the catalogue's label. */
 function label(d: FieldDef): string {
-  if (SHEET_NAMES[d.key]) return SHEET_NAMES[d.key];
-  if (d.key.startsWith("attr.")) return attributeLabel(d.key.slice(5));
-  return fieldLabel(d.label);
+  if (SHEET_NAMES[d.key]) return titleCase(SHEET_NAMES[d.key]);
+  if (d.key.startsWith("attr.")) return titleCase(attributeLabel(d.key.slice(5)));
+  return titleCase(fieldLabel(d.label));
 }
 
 function FieldBoxes({ subject, def, filters, update }: { subject: Subject; def: FieldDef; filters: Filter[]; update: Update }): ReactNode {
@@ -287,6 +288,14 @@ function BoundBox({ def, bound, filters, update }: { def: FieldDef; bound: Bound
   );
 }
 
+/** What a text box shows while empty: an example of what goes in it (two values where a list is common). */
+const TEXT_EXAMPLES: Record<string, string> = {
+  name: "e.g. Messi",
+  club: "e.g. Arsenal, Chelsea",
+  nation: "e.g. Brazil, Spain",
+  division: "e.g. Premier League",
+};
+
 function TextBox({ subject, def, filters, update }: { subject: Subject; def: FieldDef; filters: Filter[]; update: Update }) {
   const [draft, setDraft] = useState<string | null>(null);
   const delay = useDelayed();
@@ -313,7 +322,8 @@ function TextBox({ subject, def, filters, update }: { subject: Subject; def: Fie
       <input
         className="sheet-text"
         aria-label={label(def)}
-        placeholder={exact ? "exact name" : "part of the name"}
+        placeholder={TEXT_EXAMPLES[def.key] ?? "Type to filter"}
+        title="Separate several values with commas to match any of them"
         value={shown}
         list={SUGGESTED.has(def.key) ? listId : undefined}
         onChange={(e) => {
@@ -345,7 +355,7 @@ function YesNo({ def, filters, update }: { def: FieldDef; filters: Filter[]; upd
           className={value === v ? "on" : undefined}
           onClick={() => update((list) => withOnly(list, def.key, v === "any" ? null : { field: def.key, op: "eq", value: v === "yes" }))}
         >
-          {v}
+          {titleCase(v)}
         </button>
       ))}
     </span>
@@ -386,7 +396,7 @@ function Gender({ def, filters, update }: { def: FieldDef; filters: Filter[]; up
           className={value === v ? "on" : undefined}
           onClick={() => update((list) => withOnly(list, def.key, v === "both" ? null : { field: def.key, op: "eq", value: v === "female" }))}
         >
-          {v}
+          {titleCase(v)}
         </button>
       ))}
     </span>
