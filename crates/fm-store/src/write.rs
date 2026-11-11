@@ -1,6 +1,7 @@
 use std::collections::HashMap;
+use std::time::Instant;
 
-use rusqlite::{params, Connection, Transaction};
+use rusqlite::{params, Connection, OptionalExtension, Transaction};
 
 use crate::data::{PersonKind, ScanData, ScanSummary};
 use crate::{Result, StoreError};
@@ -93,22 +94,70 @@ fn attribute_ids(tx: &Transaction, applies_to: &str, names: &[String]) -> Result
     Ok(ids)
 }
 
+/// Current-state tables whose references come from the game's data (ids the scanner read), and so
+/// are checked after the bulk load. The other references are made by this code (attribute ids, the
+/// person a row was written for) and hold by construction.
+const CHECKED_REFERENCES: [&str; 5] = ["club", "competition", "team", "person", "contract"];
+
 pub(crate) fn write_scan(conn: &mut Connection, data: &ScanData) -> Result<ScanSummary> {
     check(data)?;
     let normal: i64 = conn.query_row("PRAGMA cache_size", [], |r| r.get(0))?;
+    let foreign_keys: i64 = conn.query_row("PRAGMA foreign_keys", [], |r| r.get(0))?;
     conn.pragma_update(None, "cache_size", -WRITE_CACHE_KIB)?;
+    // Enforcing foreign keys row by row makes the bulk load several times slower: every insert looks
+    // up its parent, and with enforcement on, DELETE removes rows one at a time instead of dropping
+    // whole tables. It is switched off for the write (it can only be changed outside a transaction)
+    // and the references are checked before commit instead.
+    conn.pragma_update(None, "foreign_keys", "OFF")?;
     let result = (|| {
         // Dropping the transaction without commit (any `?` below) rolls everything back.
         let tx = conn.transaction()?;
-        let summary = write_in(&tx, data)?;
+        let mut summary = write_in(&tx, data)?;
+        let t = Instant::now();
+        for table in CHECKED_REFERENCES {
+            let bad: Option<(String, Option<i64>, String)> = tx
+                .query_row(&format!("PRAGMA foreign_key_check(\"{table}\")"), [], |r| {
+                    Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+                })
+                .optional()?;
+            if let Some((tbl, rowid, parent)) = bad {
+                return Err(StoreError::Invalid(format!(
+                    "a {tbl} row ({}) refers to a {parent} that was not written; nothing was saved",
+                    rowid.map_or("no id".to_string(), |r| format!("id {r}"))
+                )));
+            }
+        }
+        summary.phases_ms.push(("reference check", t.elapsed().as_millis() as u64));
+        let t = Instant::now();
         tx.commit()?;
+        summary.phases_ms.push(("commit", t.elapsed().as_millis() as u64));
         Ok(summary)
     })();
+    conn.pragma_update(None, "foreign_keys", foreign_keys)?;
     conn.pragma_update(None, "cache_size", normal)?;
     result
 }
 
+/// Times the phases of a write, for logs.
+struct Phases {
+    at: Instant,
+    done: Vec<(&'static str, u64)>,
+}
+
+impl Phases {
+    fn new() -> Phases {
+        Phases { at: Instant::now(), done: Vec::new() }
+    }
+
+    /// Ends the phase called `name` (it ran since the previous call).
+    fn end(&mut self, name: &'static str) {
+        self.done.push((name, self.at.elapsed().as_millis() as u64));
+        self.at = Instant::now();
+    }
+}
+
 fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
+    let mut ph = Phases::new();
     // ---- save and scan rows
     tx.execute(
         "INSERT INTO save (manager_name) VALUES (?1) ON CONFLICT (manager_name) DO NOTHING",
@@ -173,6 +222,7 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         ],
     )?;
     let scan_id = tx.last_insert_rowid();
+    ph.end("history read");
 
     // ---- replace current state
     // Bulk load: drop the secondary indexes of the current-state tables, load, then rebuild them
@@ -193,6 +243,7 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
     for table in CURRENT_STATE {
         tx.execute(&format!("DELETE FROM {table}"), [])?;
     }
+    ph.end("delete");
 
     {
         let mut st = tx.prepare("INSERT INTO nation (nation_uid, name, short_name, is_eu) VALUES (?1, ?2, ?3, ?4)")?;
@@ -263,7 +314,10 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         )?;
 
-        for p in &data.people {
+        // In id order, so every primary key is appended to instead of split at random pages.
+        let mut in_order: Vec<&crate::data::Person> = data.people.iter().collect();
+        in_order.sort_unstable_by_key(|p| p.uid);
+        for p in in_order {
             let pers = p.personality.map(|a| a.map(Some)).unwrap_or([None; 8]);
             person.execute(params![
                 p.uid,
@@ -350,15 +404,19 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         }
     }
 
+    ph.end("insert");
     for (_, sql) in &indexes {
         tx.execute(sql, [])?;
     }
+    ph.end("indexes");
     // Each club's first-team size and strength, from the contracts just loaded (it needs the
     // contract indexes rebuilt above).
     tx.execute_batch(crate::CLUB_FIRST_TEAM_SQL)?;
+    ph.end("club stats");
     // Fresh statistics, so queries pick the index that fits the filter (sampled: a full ANALYZE
     // of 20 million attribute rows would take far longer than it saves).
     tx.execute_batch("PRAGMA analysis_limit = 1000; ANALYZE;")?;
+    ph.end("analyze");
 
     // "Open in FM" jumps straight to a name only when no one else has it (case-insensitive).
     tx.execute(
@@ -367,6 +425,7 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
            (SELECT display_name FROM person GROUP BY display_name COLLATE NOCASE HAVING COUNT(*) > 1)",
         [],
     )?;
+    ph.end("unique names");
 
     Ok(ScanSummary {
         scan_id,
@@ -378,5 +437,6 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         teams: data.teams.len(),
         snapshots_written,
         snapshots_rewound,
+        phases_ms: ph.done,
     })
 }

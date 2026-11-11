@@ -177,4 +177,6 @@ pub struct ScanSummary {
     pub snapshots_written: usize,
     /// History rows removed because this scan's in-game date is earlier (a rewound save).
     pub snapshots_rewound: usize,
+    /// How long each phase of the write took, in milliseconds, in order (for logs).
+    pub phases_ms: Vec<(&'static str, u64)>,
 }

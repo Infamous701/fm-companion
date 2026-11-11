@@ -103,6 +103,14 @@ fn synthetic() -> ScanData {
         });
         d.people.push(p);
     }
+    // The scanner hands people over in memory order, which is effectively random by id.
+    let mut seed: u64 = 0x2545_F491_4F6C_DD1D;
+    for i in (1..d.people.len()).rev() {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        d.people.swap(i, (seed % (i as u64 + 1)) as usize);
+    }
     d
 }
 
@@ -127,10 +135,12 @@ fn full_size_scan() {
     let t = Instant::now();
     let first = s.write_scan(&data).unwrap();
     println!("first write:  {:.1}s, {} history rows", t.elapsed().as_secs_f64(), first.snapshots_written);
+    println!("  phases (ms): {:?}", first.phases_ms);
 
     let t = Instant::now();
     let second = s.write_scan(&data).unwrap();
     println!("second write (replace, no changes): {:.1}s, {} history rows", t.elapsed().as_secs_f64(), second.snapshots_written);
+    println!("  phases (ms): {:?}", second.phases_ms);
 
     s.connection().query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(())).unwrap();
     println!("file size after checkpoint: {:.0} MB", file_mb(&db));

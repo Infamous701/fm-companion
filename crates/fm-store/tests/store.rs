@@ -202,10 +202,11 @@ fn a_failed_write_changes_nothing() {
     assert!(matches!(s.write_scan(&bad_team), Err(StoreError::Invalid(_))));
     assert_eq!(dump(&s), before);
 
-    // Fails inside SQLite: a person pointing at a nation that is not in the scan.
+    // Fails in the reference check before commit: a person pointing at a nation that is not in the
+    // scan (everything is already written by then, so this is a late rollback).
     let mut bad_nation = sample();
     bad_nation.people[4].nation_uid = Some(999);
-    assert!(matches!(s.write_scan(&bad_nation), Err(StoreError::Sqlite(_))));
+    assert!(matches!(s.write_scan(&bad_nation), Err(StoreError::Invalid(_))));
     assert_eq!(dump(&s), before);
 
     // Fails inside SQLite: the same person twice.
@@ -330,4 +331,47 @@ fn a_scan_leaves_no_large_write_ahead_log_behind() {
     assert_eq!(len, 0, "the log should have been folded back into the database file");
     // and the data is all there
     assert_eq!(count(&s, "SELECT COUNT(*) FROM person"), 6);
+}
+
+#[test]
+fn a_reference_to_something_not_written_rejects_the_whole_scan() {
+    // Foreign keys are not enforced row by row during the bulk load (for speed), so the references
+    // that come from the game are checked before commit. A bad one must still reject everything.
+    let db = TempDb::new("bad-ref");
+    let mut s = Store::open(&db.0).unwrap();
+    s.write_scan(&sample()).unwrap();
+
+    let mut bad = sample();
+    bad.teams[0].club_uid = 999; // no such club
+    let err = s.write_scan(&bad).unwrap_err().to_string();
+    assert!(err.contains("team") && err.contains("club") && err.contains("nothing was saved"), "{err}");
+
+    let mut bad = sample();
+    bad.people[0].nation_uid = Some(424_242); // no such nation
+    let err = s.write_scan(&bad).unwrap_err().to_string();
+    assert!(err.contains("person") && err.contains("nation"), "{err}");
+
+    // the first scan is untouched, and foreign keys are enforced again for everything else
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM scan"), 1);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM person"), 6);
+    assert_eq!(count(&s, "PRAGMA foreign_keys"), 1);
+}
+
+#[test]
+fn people_are_stored_whatever_order_they_arrive_in() {
+    let mut reversed = sample();
+    reversed.people.reverse();
+    let a = Store::open_in_memory().unwrap();
+    let mut a = a;
+    a.write_scan(&sample()).unwrap();
+    let mut b = Store::open_in_memory().unwrap();
+    b.write_scan(&reversed).unwrap();
+    for sql in [
+        "SELECT group_concat(person_uid || ':' || display_name, ',') FROM (SELECT * FROM person ORDER BY person_uid)",
+        "SELECT group_concat(person_uid || ':' || attribute_id || ':' || value, ',') FROM player_attribute",
+        "SELECT COUNT(*) FROM person_snapshot",
+    ] {
+        let q = |s: &Store| s.connection().query_row(sql, [], |r| r.get::<_, Option<String>>(0).or_else(|_| r.get::<_, i64>(0).map(|n| Some(n.to_string())))).unwrap();
+        assert_eq!(q(&a), q(&b), "{sql}");
+    }
 }

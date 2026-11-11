@@ -230,6 +230,10 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
         secs(t)
     )));
     drop(store);
+    progress(Progress::Line(format!(
+        "             write phases: {}",
+        sum.phases_ms.iter().map(|(name, ms)| format!("{name} {:.1}s", *ms as f64 / 1000.0)).collect::<Vec<_>>().join(", ")
+    )));
     progress(Progress::Line(format!("database     {} ({:.0} MB)", opts.db.display(), db_mb(&opts.db))));
     progress(Progress::Line(format!("total        {}", secs(total))));
 

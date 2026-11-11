@@ -10,3 +10,24 @@ publish = false
 [workspace.dependencies]
 serde_json = "1"
 thiserror = "2"
+
+# Dev builds (`npm run tauri dev`) run the scan and the database code too, and unoptimised they are
+# about 3-20 times slower than release. Optimise everything except the app shell, which stays quick to
+# rebuild and easy to debug. (Dependencies are compiled once and cached.)
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.dev.package.fm-layout]
+opt-level = 3
+
+[profile.dev.package.fm-memory]
+opt-level = 3
+
+[profile.dev.package.fm-scan]
+opt-level = 3
+
+[profile.dev.package.fm-store]
+opt-level = 3
+
+[profile.dev.package.fm-sync]
+opt-level = 3
