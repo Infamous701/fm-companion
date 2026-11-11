@@ -34,21 +34,34 @@ staff and clubs. Windows first, Mac later.
   unverified fields badged, match/mismatch marks stored in the database, "n of 20 checked"), and step 7: the app scans the game itself (`fm-sync` crate = the pipeline shared with
   `fm-cli scan`; a background thread, `scan-status` events, a bar under the header with an Update button).
   The app scans when it opens if FM is running; if not, it shows the last scan. Step 4 is built: the
-  Players tab (a command bar that takes many filters on one line, e.g. `pa 150- age -21 fin 15 pos st,aml`;
+  Players tab (filters are typed on one line in the top-bar search box, e.g. `pa 150- age -21 fin 15 pos st,aml`;
   a filter panel beside the results (collapsible sections per category with active-filter counts, min/max boxes,
   a pitch for best position, quick filters; `components/FilterPanel.tsx`, section logic in `lib/panel.ts`; resizable by dragging its edge, width logic in `lib/panelWidth.ts`); chips;
   money typed in the chosen currency; sortable and choosable columns; 50 per page; profile in a side panel).
   The parsing is in `app/src/lib/command.ts`, the field-box logic in `sheet.ts`, the pitch layout in `pitch.ts`.
   Transfer and loan listing are one field, "Listed for" (a derived `listing` field in `fm-store`: none, transfer,
-  loan, both; toggles in the sheet, `listed`/`loan`/`!loan` in the command bar; logic in `lib/listing.ts`).
-  The sheet and command bar hide fields that are not useful (`HIDDEN_FIELDS` in `sheet.ts`: the foot columns
-  that repeat the attributes, and the sweeper rating, which is 1 for every player in FM27). The UI design pass is done: ten
+  loan, both; toggles in the sheet, `listed`/`loan`/`!loan` in the search box; logic in `lib/listing.ts`).
+  The sheet and search box hide fields that are not useful (`HIDDEN_FIELDS` in `sheet.ts`: the foot columns
+  that repeat the attributes, the sweeper rating, which is 1 for every player in FM27, and `female`, since gender
+  is a global setting). The UI design pass is done: ten
   colour themes plus "System", dark by default (`lib/theme.ts` lists them; each is one token block in `styles.css`;
   `lib/themeCss.test.ts` checks every theme is complete, readable and that no colour sits outside the tokens), a top bar with the links and the scan status pill, fonts
   bundled from `@fontsource-variable` (Hanken Grotesk for text, Sofia Sans Condensed for headings and figures) so
   the app works offline, design tokens at the
   top of `app/src/styles.css`. Per-viewer choices (theme, filters, columns) are kept in local storage. Next: step 5 of the plan (staff and club lists, club profile):
   `%USERPROFILE%\.claude\plans\read-claude-md-and-docs-design-md-valiant-grove.md`.
+- Search and global settings (top bar). One search box (`components/SearchBar.tsx`, logic in `lib/search.ts`;
+  `/` or Ctrl+K focuses it) does both jobs: a line that parses cleanly as filters previews as chips and Enter adds
+  them to Players; anything else is a name (or `#id`) looked up with `search_players` (closest name first, then
+  world reputation, then PA), plus club and nation shortcuts (`search_places`). Enter with nothing picked lists all
+  matches in Players; an arrowed row opens the profile. Recent players and searches are kept per save in local
+  storage (`lib/history.ts`). Currency, wage period (`/wk`, `/mo`, `/yr`; `lib/money.ts`) and Gender (both, male,
+  female; `lib/gender.ts`, applied to the list query, never a chip) are global settings saved in the database.
+  The filter panel's text boxes use their own suggestion list (`components/Suggest.tsx`, the `suggest` command:
+  any word, closest first, then better known, up to 30 with an "and N more" line). Several text values mean
+  "contains any of them" (`Op::Contains` takes a list); nations and positions stay exact. Icons are Lucide
+  (`components/Icons.tsx` is the only importer of `lucide-react`). Names in the filter panel are Title Case
+  (`lib/titleCase.ts`). Staff and club results are not in the search yet (step 5).
 - The app writes `app.log` (start, window close, exit, panics) to `%APPDATA%\dev.fmcompanion.app\`.
   Env overrides: `FM_DB`, `FM_LAYOUTS`. A UI can be driven and screenshotted without touching the mouse
   by launching the built exe with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333` and
@@ -105,6 +118,8 @@ cargo test -p fm-store --release --test real_db -- --ignored --nocapture # read-
 npm install                      # once
 npm run tauri dev                # opens the window with hot reload
 npm test                         # front-end unit tests;  npm run build  type-checks and builds
+                                 # run npm test from PowerShell/cmd: from Git Bash (/d/... paths) every file
+                                 # fails with "Cannot read properties of undefined (reading 'config')"
 UPDATE_BINDINGS=1 cargo test -p fm-app --test bindings                  # regenerate app/src/bindings.ts
 ```
 

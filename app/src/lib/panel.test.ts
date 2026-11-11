@@ -24,7 +24,8 @@ describe("panel sections", () => {
   });
 
   it("put each field where the sheet did", () => {
-    expect(keysOf("Player")).toEqual(["name", "age", "nation", "female", "height"]);
+    // gender is not in the panel: it is the global setting in the top bar
+    expect(keysOf("Player")).toEqual(["name", "age", "nation", "height"]);
     expect(keysOf("Availability")).toEqual(["listing", "listed_by_request"]);
     expect(keysOf("Set Pieces")).toEqual(["attr.corners"]);
     expect(keysOf("Technical")).toEqual(["attr.finishing"]);
