@@ -7,7 +7,7 @@
 @import "@fontsource-variable/sofia-sans-condensed";
 
 :root,
-:root[data-theme="dark"] {
+[data-theme="dark"] {
   color-scheme: dark;
   --bg: #0a0f0c;
   --sunken: #0d1410;
@@ -29,7 +29,6 @@
   --bad-bg: rgba(242, 103, 92, 0.13);
   --info: #6cb4f2;
   --shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-  --pitch-line: rgba(205, 242, 74, 0.045);
   --v1: #e5675d;
   --v2: #e8924a;
   --v3: #d4b83e;
@@ -37,7 +36,7 @@
   --v5: #4cd48b;
 }
 
-:root[data-theme="light"] {
+[data-theme="light"] {
   color-scheme: light;
   --bg: #efeee6;
   --sunken: #e6e5db;
@@ -47,7 +46,7 @@
   --border-strong: #c3c1b0;
   --text: #17211a;
   --muted: #5b685f;
-  --faint: #8d988f;
+  --faint: #7a857d;
   --accent: #1d6b37;
   --accent-ink: #ffffff;
   --accent-soft: rgba(29, 107, 55, 0.1);
@@ -59,7 +58,6 @@
   --bad-bg: rgba(179, 55, 45, 0.1);
   --info: #1f66a8;
   --shadow: 0 24px 60px rgba(40, 45, 30, 0.22);
-  --pitch-line: rgba(29, 107, 55, 0.07);
   --v1: #c4443a;
   --v2: #c26a1d;
   --v3: #9b7d00;
@@ -67,10 +65,259 @@
   --v5: #17803f;
 }
 
+/* Chalk: pure black and white, the highest contrast in the app. Borders are solid, accents are yellow. */
+[data-theme="chalk"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --sunken: #000000;
+  --surface: #0b0b0b;
+  --raised: #151515;
+  --border: #5c5c5c;
+  --border-strong: #ffffff;
+  --text: #ffffff;
+  --muted: #d4d4d4;
+  --faint: #a3a3a3;
+  --accent: #ffe200;
+  --accent-ink: #000000;
+  --accent-soft: rgba(255, 226, 0, 0.18);
+  --ok: #4dffa6;
+  --ok-bg: rgba(77, 255, 166, 0.16);
+  --warn: #ffd60a;
+  --warn-bg: rgba(255, 214, 10, 0.16);
+  --bad: #ff7a70;
+  --bad-bg: rgba(255, 122, 112, 0.16);
+  --info: #7fcaff;
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.9);
+  --v1: #ff7a70;
+  --v2: #ffa24d;
+  --v3: #ffe200;
+  --v4: #a6ff5c;
+  --v5: #4dffa6;
+}
+
+/* Matchday blue: a night-match navy with a cyan accent. */
+[data-theme="blue"] {
+  color-scheme: dark;
+  --bg: #07111f;
+  --sunken: #0a1728;
+  --surface: #0e1c31;
+  --raised: #142640;
+  --border: #1f3553;
+  --border-strong: #2e4a72;
+  --text: #e6f0ff;
+  --muted: #9fb4d1;
+  --faint: #6f88aa;
+  --accent: #4fd1ff;
+  --accent-ink: #04121f;
+  --accent-soft: rgba(79, 209, 255, 0.13);
+  --ok: #3dd68c;
+  --ok-bg: rgba(61, 214, 140, 0.13);
+  --warn: #ffc247;
+  --warn-bg: rgba(255, 194, 71, 0.13);
+  --bad: #ff7b7b;
+  --bad-bg: rgba(255, 123, 123, 0.13);
+  --info: #8fb8ff;
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  --v1: #ff7b7b;
+  --v2: #ff9f5a;
+  --v3: #ffd166;
+  --v4: #8fe39f;
+  --v5: #3dd68c;
+}
+
+/* Ember: a warm near-black with an orange accent. */
+[data-theme="ember"] {
+  color-scheme: dark;
+  --bg: #0f0a07;
+  --sunken: #130d09;
+  --surface: #1a120d;
+  --raised: #231913;
+  --border: #38281e;
+  --border-strong: #52392a;
+  --text: #f3e9e1;
+  --muted: #b39a89;
+  --faint: #977f6d;
+  --accent: #ff8a3d;
+  --accent-ink: #1a0b02;
+  --accent-soft: rgba(255, 138, 61, 0.13);
+  --ok: #4cc38a;
+  --ok-bg: rgba(76, 195, 138, 0.13);
+  --warn: #ffd24a;
+  --warn-bg: rgba(255, 210, 74, 0.13);
+  --bad: #ff7070;
+  --bad-bg: rgba(255, 112, 112, 0.13);
+  --info: #6cb4f2;
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  --v1: #e5675d;
+  --v2: #e8924a;
+  --v3: #d4b83e;
+  --v4: #8dcb3f;
+  --v5: #4cd48b;
+}
+
+/* Violet night: a deep purple-black with a violet accent. */
+[data-theme="violet"] {
+  color-scheme: dark;
+  --bg: #0c0a14;
+  --sunken: #100d1a;
+  --surface: #161225;
+  --raised: #1e1933;
+  --border: #2c2547;
+  --border-strong: #43396b;
+  --text: #ece8fa;
+  --muted: #a399c7;
+  --faint: #837aa8;
+  --accent: #b794ff;
+  --accent-ink: #140a2a;
+  --accent-soft: rgba(183, 148, 255, 0.13);
+  --ok: #4cc38a;
+  --ok-bg: rgba(76, 195, 138, 0.13);
+  --warn: #f2b84b;
+  --warn-bg: rgba(242, 184, 75, 0.13);
+  --bad: #ff7a8a;
+  --bad-bg: rgba(255, 122, 138, 0.13);
+  --info: #6cb4f2;
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  --v1: #e5675d;
+  --v2: #e8924a;
+  --v3: #d4b83e;
+  --v4: #8dcb3f;
+  --v5: #4cd48b;
+}
+
+/* Sky: a pale blue-grey page with a blue accent. */
+[data-theme="sky"] {
+  color-scheme: light;
+  --bg: #eaf1f8;
+  --sunken: #e0eaf4;
+  --surface: #f6f9fc;
+  --raised: #ffffff;
+  --border: #cfdbe8;
+  --border-strong: #b4c5d8;
+  --text: #14202e;
+  --muted: #4c5d70;
+  --faint: #5a6c80;
+  --accent: #1b66d1;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(27, 102, 209, 0.1);
+  --ok: #1d7a47;
+  --ok-bg: rgba(29, 122, 71, 0.12);
+  --warn: #946200;
+  --warn-bg: rgba(148, 98, 0, 0.12);
+  --bad: #b3372d;
+  --bad-bg: rgba(179, 55, 45, 0.1);
+  --info: #0e6f8f;
+  --shadow: 0 24px 60px rgba(20, 40, 70, 0.2);
+  --v1: #c4443a;
+  --v2: #ae5c10;
+  --v3: #876b00;
+  --v4: #4d7c10;
+  --v5: #17803f;
+}
+
+/* Sand: a warm cream page with a terracotta accent. */
+[data-theme="sand"] {
+  color-scheme: light;
+  --bg: #f3ece0;
+  --sunken: #ebe3d4;
+  --surface: #fbf7f0;
+  --raised: #ffffff;
+  --border: #ddd2bf;
+  --border-strong: #c4b59d;
+  --text: #2a2118;
+  --muted: #5f5244;
+  --faint: #7e6f5a;
+  --accent: #b0481a;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(176, 72, 26, 0.1);
+  --ok: #1d7a47;
+  --ok-bg: rgba(29, 122, 71, 0.12);
+  --warn: #8a5a00;
+  --warn-bg: rgba(138, 90, 0, 0.12);
+  --bad: #b3202e;
+  --bad-bg: rgba(179, 32, 46, 0.1);
+  --info: #1f66a8;
+  --shadow: 0 24px 60px rgba(60, 40, 15, 0.18);
+  --v1: #c4443a;
+  --v2: #ae5c10;
+  --v3: #876b00;
+  --v4: #4d7c10;
+  --v5: #17803f;
+}
+
+/* Lavender: a pale lilac page with a violet accent. */
+[data-theme="lavender"] {
+  color-scheme: light;
+  --bg: #efebf8;
+  --sunken: #e6e0f3;
+  --surface: #f8f6fd;
+  --raised: #ffffff;
+  --border: #d8d0ec;
+  --border-strong: #bdb0dc;
+  --text: #1e1a2e;
+  --muted: #51496e;
+  --faint: #6f6494;
+  --accent: #6a3dd0;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(106, 61, 208, 0.1);
+  --ok: #1d7a47;
+  --ok-bg: rgba(29, 122, 71, 0.12);
+  --warn: #8a5a00;
+  --warn-bg: rgba(138, 90, 0, 0.12);
+  --bad: #b3372d;
+  --bad-bg: rgba(179, 55, 45, 0.1);
+  --info: #0e6f8f;
+  --shadow: 0 24px 60px rgba(40, 25, 80, 0.18);
+  --v1: #c4443a;
+  --v2: #ae5c10;
+  --v3: #876b00;
+  --v4: #4d7c10;
+  --v5: #17803f;
+}
+
+/* Paper: pure white and black, the highest-contrast light theme. Borders are solid black, accents are deep blue. */
+[data-theme="paper"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --sunken: #f2f2f2;
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --border: #767676;
+  --border-strong: #000000;
+  --text: #000000;
+  --muted: #333333;
+  --faint: #595959;
+  --accent: #0033cc;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(0, 51, 204, 0.1);
+  --ok: #006b3a;
+  --ok-bg: rgba(0, 107, 58, 0.12);
+  --warn: #7a4f00;
+  --warn-bg: rgba(122, 79, 0, 0.12);
+  --bad: #b00020;
+  --bad-bg: rgba(176, 0, 32, 0.1);
+  --info: #0044aa;
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
+  --v1: #b00020;
+  --v2: #b34700;
+  --v3: #806000;
+  --v4: #3f6b00;
+  --v5: #006b3a;
+}
+
 :root {
   --font-body: "Hanken Grotesk Variable", "Segoe UI", system-ui, sans-serif;
   --font-display: "Sofia Sans Condensed Variable", "Arial Narrow", "Segoe UI", sans-serif;
   --radius: 8px;
+  --scrim: rgba(0, 0, 0, 0.35);
+  /* The pitch is the same classic grass in every theme: mowing stripes, chalk lines, dark shirts. */
+  --grass-base: #1d5a2e;
+  --grass-stripes: repeating-linear-gradient(180deg, #216634 0 12.5%, #1d5a2e 12.5% 25%);
+  --grass-line: rgba(255, 255, 255, 0.6);
+  --shirt-fill: #0f2c18;
+  --shirt-stroke: #7fc48f;
+  --shirt-ink: #d8f0dc;
+  --shirt-ink-hover: #ffffff;
   --sidebar: 236px;
   font-family: var(--font-body);
   font-size: 15px;
@@ -337,35 +584,112 @@ progress::-webkit-progress-value {
   border-color: var(--bad);
 }
 
-.theme-toggle {
-  display: inline-flex;
-  padding: 3px;
-  gap: 2px;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  background: var(--sunken);
+/* theme picker: a button that opens a list with a colour swatch for every theme */
+.theme-picker {
+  position: relative;
 }
 
-.theme-toggle button {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 26px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
+.theme-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px 5px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--sunken);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
   cursor: pointer;
 }
 
-.theme-toggle button svg {
-  width: 15px;
-  height: 15px;
+.theme-trigger:focus-visible,
+.theme-trigger[aria-expanded="true"] {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-.theme-toggle button[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--accent-ink);
+.theme-trigger svg {
+  width: 12px;
+  height: 12px;
+  color: var(--muted);
+}
+
+.theme-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 240px;
+  padding: 6px;
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+
+.theme-menu-heading {
+  padding: 8px 8px 4px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.theme-option:hover,
+.theme-option:focus-visible {
+  outline: none;
+  background: var(--accent-soft);
+}
+
+.theme-option[aria-selected="true"] {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.theme-option .check {
+  margin-left: auto;
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+
+/* A swatch carries its own data-theme, so it shows that theme's background and accent. */
+.swatch {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: linear-gradient(135deg, var(--bg) 0 52%, var(--accent) 52% 100%);
+}
+
+.swatch-split {
+  flex: none;
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+}
+
+.swatch-half {
+  flex: 1;
+  background: var(--bg);
 }
 
 .visually-hidden {
@@ -1147,7 +1471,7 @@ table.list td .cell-link .sub {
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--scrim);
   animation: fade 0.2s ease-out both;
 }
 
@@ -1438,25 +1762,7 @@ table.list td .cell-link .sub {
   width: 100%;
   aspect-ratio: 100 / 110;
   border-radius: 8px;
-  background: var(--pitch-stripes), var(--pitch-base);
-  /* Classic grass: a saturated green with mowing stripes, chalk lines and light shirts. */
-  --pitch-base: #1d5a2e;
-  --pitch-stripes: repeating-linear-gradient(180deg, #216634 0 12.5%, #1d5a2e 12.5% 25%);
-  --pitch-line: rgba(255, 255, 255, 0.6);
-  --shirt-fill: #0f2c18;
-  --shirt-stroke: #7fc48f;
-  --shirt-ink: #d8f0dc;
-  --shirt-ink-hover: #ffffff;
-}
-
-:root[data-theme="light"] .pitch {
-  --pitch-base: #86c673;
-  --pitch-stripes: repeating-linear-gradient(180deg, #7cbd69 0 12.5%, #86c673 12.5% 25%);
-  --pitch-line: rgba(255, 255, 255, 0.9);
-  --shirt-fill: #ffffff;
-  --shirt-stroke: #4d8a3c;
-  --shirt-ink: #1f4a2a;
-  --shirt-ink-hover: #0e2e17;
+  background: var(--grass-stripes), var(--grass-base);
 }
 
 .pitch-lines {
@@ -1465,7 +1771,7 @@ table.list td .cell-link .sub {
   width: 100%;
   height: 100%;
   fill: none;
-  stroke: var(--pitch-line);
+  stroke: var(--grass-line);
   stroke-width: 0.9;
 }
 

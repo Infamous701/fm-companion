@@ -5,7 +5,7 @@ import { describeScan } from "../lib/scanBar";
 import { CurrencyPicker } from "./CurrencyPicker";
 import icon from "../assets/fmc-icon.png";
 import { DatabaseIcon, PlayersIcon, RefreshIcon, VerifyIcon } from "./Icons";
-import { ThemeToggle } from "./ThemeToggle";
+import { ThemePicker } from "./ThemePicker";
 
 export type View = "players" | "verify" | "summary";
 
@@ -46,7 +46,7 @@ export function TopBar({ view, onView, theme, onTheme }: {
       </nav>
       <span className="top-spacer" />
       <CurrencyPicker />
-      <ThemeToggle theme={theme} onChange={onTheme} />
+      <ThemePicker theme={theme} onChange={onTheme} />
       <ScanPill />
     </header>
   );

@@ -42,19 +42,6 @@ export const DatabaseIcon = () => (
   </Icon>
 );
 
-export const SunIcon = () => (
-  <Icon size={15}>
-    <circle cx="12" cy="12" r="4" />
-    <path d="M12 2.5v2.2M12 19.3v2.2M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6" />
-  </Icon>
-);
-
-export const MoonIcon = () => (
-  <Icon size={15}>
-    <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />
-  </Icon>
-);
-
 export const RefreshIcon = () => (
   <Icon size={16}>
     <path d="M20 11a8 8 0 0 0-14.3-4.2L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.2L20 15.5M20 20v-4.5h-4.5" />
@@ -98,6 +85,18 @@ export const SlidersIcon = () => (
 export const CollapseIcon = () => (
   <Icon size={16}>
     <path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" />
+  </Icon>
+);
+
+export const ChevronDownIcon = () => (
+  <Icon size={14}>
+    <path d="M6 9l6 6 6-6" />
+  </Icon>
+);
+
+export const CheckIcon = () => (
+  <Icon size={14}>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
   </Icon>
 );
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { TopBar, type View } from "./components/TopBar";
 import { AppProvider, useApp } from "./lib/context";
 import { describeScan } from "./lib/scanBar";
-import { applyTheme, loadTheme, saveTheme, type Theme } from "./lib/theme";
+import { applyTheme, loadTheme, saveTheme, watchSystemTheme, type Theme } from "./lib/theme";
 import { Players } from "./views/Players";
 import { Summary } from "./views/Summary";
 import { Verify } from "./views/Verify";
@@ -24,6 +24,8 @@ function Shell() {
   useEffect(() => {
     applyTheme(theme);
     saveTheme(theme);
+    // "System" follows the device, so re-apply when it switches between dark and light.
+    return theme === "system" ? watchSystemTheme(() => applyTheme(theme)) : undefined;
   }, [theme]);
 
   return (

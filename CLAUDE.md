@@ -42,8 +42,9 @@ staff and clubs. Windows first, Mac later.
   Transfer and loan listing are one field, "Listed for" (a derived `listing` field in `fm-store`: none, transfer,
   loan, both; toggles in the sheet, `listed`/`loan`/`!loan` in the command bar; logic in `lib/listing.ts`).
   The sheet and command bar hide fields that are not useful (`HIDDEN_FIELDS` in `sheet.ts`: the foot columns
-  that repeat the attributes, and the sweeper rating, which is 1 for every player in FM27). The UI design pass is done: dark
-  theme by default with a light option (`lib/theme.ts`), a top bar with the links and the scan status pill, fonts
+  that repeat the attributes, and the sweeper rating, which is 1 for every player in FM27). The UI design pass is done: ten
+  colour themes plus "System", dark by default (`lib/theme.ts` lists them; each is one token block in `styles.css`;
+  `lib/themeCss.test.ts` checks every theme is complete, readable and that no colour sits outside the tokens), a top bar with the links and the scan status pill, fonts
   bundled from `@fontsource-variable` (Hanken Grotesk for text, Sofia Sans Condensed for headings and figures) so
   the app works offline, design tokens at the
   top of `app/src/styles.css`. Per-viewer choices (theme, filters, columns) are kept in local storage. Next: step 5 of the plan (staff and club lists, club profile):
@@ -84,6 +85,8 @@ staff and clubs. Windows first, Mac later.
   command to run, and say what output to expect.
 - Report what was verified and what was not. Do not describe a step as working until it has
   been run against the game.
+- Name branches after the work, e.g. `claude/color-themes` or `claude/staff-list`, not random
+  words. If a session hands you a generated branch name, rename it before opening a pull request.
 
 ## Commands
 
