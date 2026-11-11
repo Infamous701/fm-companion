@@ -536,6 +536,12 @@ input::placeholder {
   color: color-mix(in srgb, var(--text) 45%, transparent);
 }
 
+/* boxes in the filter panel sit a step darker than the panel, like wells cut into it */
+.filter-panel input:not([type="checkbox"]),
+.filter-panel select {
+  background: var(--bg);
+}
+
 /*
  * Hovering a box anywhere in the app: a thin, faint accent glow (a selected box keeps the full one).
  * The search box in the top bar wraps its own input, so the glow goes on the wrapper instead.
@@ -1333,6 +1339,11 @@ table.list .num {
 table.list tbody tr {
   cursor: pointer;
   animation: rise 0.3s ease-out both;
+}
+
+/* every other row a touch different: a faint tint of the text colour, so it works on every theme */
+table.list tbody tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--text) 3.5%, transparent);
 }
 
 table.list tbody tr:hover td {
