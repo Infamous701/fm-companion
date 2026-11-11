@@ -527,6 +527,33 @@ input::placeholder {
   color: var(--faint);
 }
 
+/* slim scroll bars everywhere (the dropdown lists, the panel, the table): a thin rounded thumb that follows the theme */
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 22%, transparent);
+  /* a transparent edge keeps the thumb visually thinner than the 8px bar */
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--text) 40%, transparent);
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 /*
  * The filter panel's hints (min, max, "Jump to a field"): a mix of the text colour and the box's own
  * background, so they stand clearly apart from the box border in every theme (lighter than the border
@@ -1137,8 +1164,16 @@ h2 {
 }
 
 .fchip .fchip-x {
+  /* centre the cross on the chip's middle line (an inline icon would sit on the text baseline) */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 3px 10px 3px 6px;
   color: var(--muted);
+}
+
+.fchip .fchip-x svg {
+  display: block;
 }
 
 .fchip button:hover {
@@ -2332,6 +2367,25 @@ table.list td .cell-link .sub {
   max-width: 16em;
 }
 
+/*
+ * Division names ("South Australia - State League 2 North") and full player names are long, so those
+ * boxes get more room. A box
+ * and its label share the row equally, so the box needs a bigger share (2 to the label's 1), not just a
+ * bigger limit, to look wider than the others.
+ */
+.filter-panel .suggest[data-suggest="division"] {
+  flex: 2 1 0;
+  min-width: 13em;
+  max-width: 30em;
+}
+
+/* a player's name needs less than a division name: a little wider than the other boxes */
+.filter-panel .suggest[data-suggest="name"] {
+  flex: 1.4 1 0;
+  min-width: 11em;
+  max-width: 22em;
+}
+
 .filter-panel .suggest .sheet-text {
   flex: 1;
   width: 100%;
@@ -2339,13 +2393,9 @@ table.list td .cell-link .sub {
   max-width: none;
 }
 
-/* the list spans the row, so it can never run past the panel; long names wrap */
-.filter-panel .sheet-row:has(.suggest) {
-  position: relative;
-}
-
+/* the list is as wide as its box (so it never runs past the panel); a long name is cut with an ellipsis */
 .filter-panel .suggest {
-  position: static;
+  position: relative;
 }
 
 .suggest-clear {
@@ -2400,7 +2450,9 @@ table.list td .cell-link .sub {
   font: inherit;
   font-size: 0.9rem;
   text-align: left;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
 }
 

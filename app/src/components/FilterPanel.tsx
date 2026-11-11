@@ -335,7 +335,7 @@ function TextBox({ subject, def, filters, update }: { subject: Subject; def: Fie
   };
 
   return (
-    <span className="suggest">
+    <span className="suggest" data-suggest={def.key}>
       <span className="suggest-field">
       <input
         className="sheet-text"

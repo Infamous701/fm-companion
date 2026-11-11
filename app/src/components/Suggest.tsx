@@ -56,6 +56,7 @@ export function SuggestList({ items, total, active, onActive, onPick }: {
           key={v}
           role="option"
           aria-selected={i === active}
+          title={v}
           className={i === active ? "suggest-item active" : "suggest-item"}
           onMouseEnter={() => onActive(i)}
           onClick={() => onPick(v)}
