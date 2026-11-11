@@ -25,6 +25,8 @@ const DEFS: FieldDef[] = [
   d("expires", "Contract expires", "date"),
   d("transfer_listed", "Transfer listed", "bool"),
   d("listed_by_request", "Listed by request", "bool"),
+  d("listed_for_loan", "Listed for loan", "bool"),
+  d("listing", "Listed for", "text"),
   ...["finishing", "first_touch", "off_the_ball", "composure", "anticipation", "acceleration", "pace", "stamina", "natural_fitness", "corners", "concentration"].map(
     (a) => d(`attr.${a}`, a.replace(/_/g, " "), "number", "Attributes"),
   ),
@@ -50,7 +52,7 @@ describe("field names", () => {
     expect(key("pace")).toBe("attr.pace");
     expect(key("st")).toBe("pos.ST");
     expect(key("pos")).toBe("best_position");
-    expect(key("listed")).toBe("transfer_listed");
+    expect(key("listed")).toBe("listing");
     expect(key("club")).toBe("club"); // not club_uid
     expect(key("ambition")).toBe("personality.ambition");
   });
@@ -124,11 +126,43 @@ describe("the command line", () => {
   it("reads yes/no fields alone, with yes or no, or negated", () => {
     expect(parseCommand("female", DEFS, gbp).filters).toEqual([{ field: "female", op: "eq", value: true }]);
     expect(parseCommand("!female", DEFS, gbp).filters).toEqual([{ field: "female", op: "eq", value: false }]);
-    expect(parseCommand("not listed", DEFS, gbp).filters).toEqual([{ field: "transfer_listed", op: "eq", value: false }]);
+    expect(parseCommand("not listed", DEFS, gbp).filters).toEqual([{ field: "listing", op: "in", value: ["none"] }]);
     expect(parseCommand("contract no pa 150", DEFS, gbp).filters).toEqual([
       { field: "has_contract", op: "eq", value: false },
       { field: "pa", op: "gte", value: 150 },
     ]);
+  });
+
+  it("reads listing: transfer, loan, either, neither", () => {
+    const f = (line: string) => parseCommand(line, DEFS, gbp);
+    const listing = (...v: string[]) => [{ field: "listing", op: "in", value: v }];
+    // on its own, "listed" is listed for either
+    expect(f("listed").filters).toEqual(listing("transfer", "loan", "both"));
+    expect(f("listed transfer").filters).toEqual(listing("transfer", "both"));
+    expect(f("listed loan").filters).toEqual(listing("loan", "both"));
+    expect(f("listed transfer,loan").filters).toEqual(listing("transfer", "loan", "both"));
+    expect(f("listed none").filters).toEqual(listing("none"));
+    expect(f("listed=loan").filters).toEqual(listing("loan", "both"));
+    expect(f("!listed").filters).toEqual(listing("none"));
+    expect(f("not listed").filters).toEqual(listing("none"));
+    // "loan" and "transfer" stand on their own; negated they mean everything but that
+    expect(f("loan").filters).toEqual(listing("loan", "both"));
+    expect(f("transfer").filters).toEqual(listing("transfer", "both"));
+    expect(f("!loan").filters).toEqual(listing("none", "transfer"));
+    expect(f("not transfer").filters).toEqual(listing("none", "loan"));
+    // and combine with other terms, without swallowing the next field
+    expect(f("loan age -19 ca 60-").filters).toEqual([
+      ...listing("loan", "both"),
+      { field: "age", op: "lte", value: 19 },
+      { field: "ca", op: "gte", value: 60 },
+    ]);
+    expect(f("listed pa 150-").filters).toEqual([...listing("transfer", "loan", "both"), { field: "pa", op: "gte", value: 150 }]);
+    // a word it does not know is taken as the next field, and reported as one
+    const odd = f("listed swap");
+    expect(odd.filters).toEqual(listing("transfer", "loan", "both"));
+    expect(odd.errors).toEqual(['no field is called "swap"']);
+    // an unknown value after an operator is reported as a listing value
+    expect(f("listed=swap").errors).toEqual(['Listed for: use transfer, loan, both or none (not "swap")']);
   });
 
   it("reads gender as a word", () => {

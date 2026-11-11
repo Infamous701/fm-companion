@@ -35,10 +35,11 @@ export function ProfileHeader({ p }: { p: PersonView }) {
           <Fact label="Contract expires">{formatDate(c.expires)}</Fact>
           {c.squad_number != null && <Fact label="Squad number">{c.squad_number}</Fact>}
           <Fact label="Contract job type">{c.job_type ?? "unknown"}{contractJobName(c.job_type) ? ` (${contractJobName(c.job_type)})` : ""}</Fact>
-          {(c.transfer_listed || c.listed_by_request || c.not_for_sale || c.release_clause_set) && (
+          {(c.transfer_listed || c.listed_for_loan || c.listed_by_request || c.not_for_sale || c.release_clause_set) && (
             <Fact label="Status">
               {[
                 c.transfer_listed && "transfer listed",
+                c.listed_for_loan && "listed for loan",
                 c.listed_by_request && "listed at own request",
                 c.not_for_sale && "not for sale",
                 c.release_clause_set && "release clause",

@@ -179,11 +179,12 @@ fn upgrading_a_database_that_holds_a_scan_fills_the_club_first_team_columns() {
             .map(|c| (c.name, c.first_team_players, c.first_team_avg_ca))
             .collect();
         assert_eq!(before[0], ("Manchester City".to_string(), 2, Some(157.0)));
-        // Put the file back as version 3 left it: no such columns.
+        // Put the file back as version 3 left it: no such columns (and none of version 5's).
         let c = s.connection();
         c.execute_batch(
             "ALTER TABLE club DROP COLUMN first_team_players;
              ALTER TABLE club DROP COLUMN first_team_avg_ca;
+             ALTER TABLE contract DROP COLUMN listed_for_loan;
              UPDATE schema_version SET version = 3;",
         )
         .unwrap();
@@ -741,4 +742,84 @@ fn verification_marks() {
     assert!(s.verification_clear(1).unwrap());
     assert!(!s.verification_clear(1).unwrap());
     assert_eq!(s.verification_counts().unwrap().matches, 1);
+}
+
+#[test]
+fn listed_for_loan_is_stored_filtered_and_shown() {
+    let mut d = data();
+    // Mbappé (uid 2) is listed for loan; nobody else is
+    let mbappe = d.people.iter_mut().find(|p| p.uid == 2).unwrap();
+    mbappe.contract.as_mut().unwrap().listed_for_loan = true;
+    let mut s = Store::open_in_memory().unwrap();
+    s.write_scan(&d).unwrap();
+
+    let t = |fl: Filter| s.list_players(&q(vec![fl])).unwrap();
+    assert_eq!(names(&t(f("listed_for_loan", Op::Eq, Value::Bool(true)))), vec!["Kylian Mbappé"]);
+    // false includes people with no contract (not NULL)
+    assert_eq!(t(f("listed_for_loan", Op::Eq, Value::Bool(false))).total, 5);
+    // it is a separate flag from transfer listing
+    let listed = t(f("transfer_listed", Op::Eq, Value::Bool(true)));
+    assert!(!names(&listed).contains(&"Kylian Mbappé"));
+
+    let profile = s.player_profile(2).unwrap().unwrap();
+    assert!(profile.person.contract.unwrap().listed_for_loan);
+    assert!(!s.player_profile(1).unwrap().unwrap().person.contract.unwrap().listed_for_loan);
+
+    let catalogue = s.field_catalogue(fm_store::Subject::Player).unwrap();
+    let field = catalogue.iter().find(|c| c.key == "listed_for_loan").expect("in the catalogue");
+    assert_eq!((field.group.as_str(), field.kind), ("Contract", fm_store::FieldKind::Bool));
+}
+
+#[test]
+fn upgrading_a_version_4_database_adds_the_loan_column_as_false() {
+    let db = TempDb::new("migrate-loan");
+    {
+        let mut s = Store::open(&db.0).unwrap();
+        s.write_scan(&data()).unwrap();
+        // the file as version 4 left it: no such column
+        s.connection()
+            .execute_batch("ALTER TABLE contract DROP COLUMN listed_for_loan; UPDATE schema_version SET version = 4;")
+            .unwrap();
+    }
+    let s = Store::open(&db.0).unwrap();
+    assert_eq!(count(&s, "SELECT version FROM schema_version"), fm_store::SCHEMA_VERSION);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM contract WHERE listed_for_loan = 0"), count(&s, "SELECT COUNT(*) FROM contract"));
+    assert_eq!(s.list_players(&q(vec![f("listed_for_loan", Op::Eq, Value::Bool(true))])).unwrap().total, 0);
+}
+
+#[test]
+fn listing_combines_the_transfer_and_loan_flags_into_one_field() {
+    let mut d = data();
+    // Haaland (1) is transfer listed in the test data. Make Mbappé (2) loan listed, Olivia Smith (5) both.
+    d.people.iter_mut().find(|p| p.uid == 2).unwrap().contract.as_mut().unwrap().listed_for_loan = true;
+    {
+        let c = d.people.iter_mut().find(|p| p.uid == 5).unwrap().contract.as_mut().unwrap();
+        c.listed_for_loan = true;
+        c.transfer_listed = true;
+    }
+    let mut s = Store::open_in_memory().unwrap();
+    s.write_scan(&d).unwrap();
+    let list = |vals: &[&str]| {
+        let v = Value::List(vals.iter().map(|x| txt(x)).collect());
+        names(&s.list_players(&q(vec![f("listing", Op::In, v)])).unwrap()).into_iter().map(String::from).collect::<Vec<_>>()
+    };
+    let transfer = |p: &str| s.list_players(&q(vec![f("transfer_listed", Op::Eq, Value::Bool(true))])).unwrap().rows.iter().any(|r| r.name == p);
+    assert!(transfer("Erling Haaland") && transfer("Olivia Smith"));
+
+    assert_eq!(list(&["transfer"]), vec!["Erling Haaland"]);
+    assert_eq!(list(&["loan"]), vec!["Kylian Mbappé"]);
+    assert_eq!(list(&["both"]), vec!["Olivia Smith"]);
+    // "listed for transfer" is the transfer flag whether or not the loan flag is also set
+    assert_eq!(list(&["transfer", "both"]), vec!["Erling Haaland", "Olivia Smith"]);
+    assert_eq!(list(&["loan", "both"]), vec!["Kylian Mbappé", "Olivia Smith"]);
+    assert_eq!(list(&["transfer", "loan", "both"]).len(), 3);
+    // not listed: everyone else, including people with no contract at all
+    assert_eq!(list(&["none"]).len(), 3);
+    assert_eq!(list(&["none", "transfer", "loan", "both"]).len(), 6);
+    // values are case-insensitive like other text fields
+    assert_eq!(list(&["LOAN"]), vec!["Kylian Mbappé"]);
+
+    let cat = s.field_catalogue(fm_store::Subject::Player).unwrap();
+    let field = cat.iter().find(|c| c.key == "listing").expect("in the catalogue");
+    assert_eq!((field.label.as_str(), field.kind), ("Listed for", fm_store::FieldKind::Text));
 }

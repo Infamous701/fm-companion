@@ -1838,3 +1838,16 @@ table.list td .cell-link .sub {
   width: 13px;
   height: 13px;
 }
+
+/* "Listed for" toggles in the filter sheet */
+.toggles {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+.toggles .qf {
+  padding: 2px 9px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}

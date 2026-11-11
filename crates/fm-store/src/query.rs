@@ -273,6 +273,18 @@ const PLAYER_COLS: &[Col] = &[
     col("transfer_listed", "Transfer listed", "Contract", Bool, "IFNULL(co.transfer_listed, 0)"),
     col("listed_by_request", "Listed by request", "Contract", Bool, "IFNULL(co.listed_by_request, 0)"),
     col("release_clause", "Release clause set", "Contract", Bool, "IFNULL(co.release_clause_set, 0)"),
+    col("listed_for_loan", "Listed for loan", "Contract", Bool, "IFNULL(co.listed_for_loan, 0)"),
+    // One value for the two listing flags, so "listed for transfer or loan" is a single "is one of".
+    col(
+        "listing",
+        "Listed for",
+        "Contract",
+        Text,
+        "CASE WHEN IFNULL(co.transfer_listed, 0) AND IFNULL(co.listed_for_loan, 0) THEN 'both'
+              WHEN IFNULL(co.transfer_listed, 0) THEN 'transfer'
+              WHEN IFNULL(co.listed_for_loan, 0) THEN 'loan'
+              ELSE 'none' END",
+    ),
 ];
 
 const STAFF_COLS: &[Col] = &[

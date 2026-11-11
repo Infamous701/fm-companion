@@ -335,6 +335,7 @@ fn contract(c: &ContractInfo) -> Contract {
         listed_by_request: flag("listed_by_request"),
         not_for_sale: flag("not_for_sale"),
         release_clause_set: flag("release_clause_set"),
+        listed_for_loan: flag("listed_for_loan"),
     }
 }
 

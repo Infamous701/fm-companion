@@ -61,7 +61,19 @@ export const QUICK_FILTERS: QuickFilter[] = [
     id: "listed",
     label: "Transfer listed",
     hint: "Players listed for transfer",
-    filters: () => [{ field: "transfer_listed", op: "eq", value: true }],
+    filters: () => [{ field: "listing", op: "in", value: ["transfer", "both"] }],
+  },
+  {
+    id: "loan",
+    label: "Listed for loan",
+    hint: "Players listed for loan",
+    filters: () => [{ field: "listing", op: "in", value: ["loan", "both"] }],
+  },
+  {
+    id: "either",
+    label: "Listed (either)",
+    hint: "Players listed for transfer or for loan",
+    filters: () => [{ field: "listing", op: "in", value: ["transfer", "loan", "both"] }],
   },
 ];
 

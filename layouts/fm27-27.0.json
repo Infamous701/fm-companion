@@ -54,7 +54,8 @@
   },
   "contract": {
     "status_flags": {
-      "_note": "FM27 27.0.0.0, 206,677 player contracts: transfer_listed 1,803, listed_by_request 315, release_clause_set 8,402 (plausible), but the not_for_sale bit is never set. 'Not For Sale' shows as guide_value == not_for_sale_value instead."
+      "bits": { "listed_for_loan": 1 },
+      "_note": "FM27 27.0.0.0, 206,677 player contracts: transfer_listed 1,803, listed_by_request 315, release_clause_set 8,402 (plausible), but the not_for_sale bit is never set. 'Not For Sale' shows as guide_value == not_for_sale_value instead. listed_for_loan (bit 1) was found on 2026-11-11 by probing Hamzad Rockall (uid 2002136230), who is listed for loan in the game: his status byte is 0x02, while players who are not listed read 0x00 (nothing), 0x41 (transfer listed), 0x08 (listed by request) and 0x60 (release clause). The user then compared a few more players with the game on 2026-11-11 and they matched, so the bit is treated as verified."
     }
   },
   "staff": {

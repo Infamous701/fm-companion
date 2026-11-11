@@ -4,6 +4,7 @@
 
 import type { FieldDef, FieldKind, Filter, Op, Value } from "../bindings";
 import { formatDate } from "./format";
+import { describeListing, listingValues } from "./listing";
 import { convert, formatMoney, type MoneySetting } from "./money";
 
 export interface FilterRow {
@@ -185,6 +186,8 @@ function showValue(v: Value, def: FieldDef, money: MoneySetting): string {
 
 /** A filter as the text on its chip: "Potential ability ≥ 160", "Value ≤ €5M", "Club contains “Ars”". */
 export function describeFilter(f: Filter, def: FieldDef, money: MoneySetting): string {
+  const listed = listingValues(f);
+  if (listed) return describeListing(listed);
   const unit = unitOf(def.label);
   const name = CHIP_NAMES[def.key] ?? fieldLabel(def.label.replace(/\s*\(cm\)\s*$/, ""));
   const u = unit ? ` ${unit}` : "";

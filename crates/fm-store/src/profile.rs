@@ -68,6 +68,7 @@ pub struct ContractView {
     pub listed_by_request: bool,
     pub not_for_sale: bool,
     pub release_clause_set: bool,
+    pub listed_for_loan: bool,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -307,7 +308,7 @@ impl Store {
             .query_row(
                 "SELECT cl.name, co.club_uid, t.team_type, comp.name, co.weekly_wage, co.expires_on,
                         co.squad_number, co.job_type, co.transfer_listed, co.listed_by_request,
-                        co.not_for_sale, co.release_clause_set
+                        co.not_for_sale, co.release_clause_set, co.listed_for_loan
                  FROM contract co
                  LEFT JOIN club cl ON cl.club_uid = co.club_uid
                  LEFT JOIN team t ON t.team_id = co.team_id
@@ -328,6 +329,7 @@ impl Store {
                         listed_by_request: r.get(9)?,
                         not_for_sale: r.get(10)?,
                         release_clause_set: r.get(11)?,
+                        listed_for_loan: r.get(12)?,
                     })
                 },
             )

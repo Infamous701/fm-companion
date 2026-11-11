@@ -290,8 +290,9 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         )?;
         let mut contract = tx.prepare(
             "INSERT INTO contract (person_uid, team_id, club_uid, job_type, weekly_wage, expires_on, squad_number,
-                                   transfer_listed, listed_by_request, not_for_sale, release_clause_set)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                                   transfer_listed, listed_by_request, not_for_sale, release_clause_set,
+                                   listed_for_loan)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         )?;
         let mut player = tx.prepare(
             "INSERT INTO player (person_uid, current_ability, potential_ability, home_reputation,
@@ -353,6 +354,7 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
                     c.listed_by_request,
                     c.not_for_sale,
                     c.release_clause_set,
+                    c.listed_for_loan,
                 ])?;
             }
 

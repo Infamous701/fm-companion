@@ -148,7 +148,7 @@ export type ContractView = { club: string | null, club_uid: number | null, team_
 /**
  * Whole pounds.
  */
-wage: number | null, expires: string | null, squad_number: number | null, job_type: number | null, transfer_listed: boolean, listed_by_request: boolean, not_for_sale: boolean, release_clause_set: boolean, };
+wage: number | null, expires: string | null, squad_number: number | null, job_type: number | null, transfer_listed: boolean, listed_by_request: boolean, not_for_sale: boolean, release_clause_set: boolean, listed_for_loan: boolean, };
 
 export type NamedValue = { name: string, value: number, };
 

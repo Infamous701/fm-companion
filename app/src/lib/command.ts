@@ -8,10 +8,12 @@
 // <, =, !=). Text matches part of the name ("club arsenal"); use quotes for several words
 // ("club \"real madrid\""). Dates: "expires 2031-06-30" means on or before; ".." gives a range.
 // Yes/no fields stand alone ("listed") or take a yes or no; "!listed" means not. Gender takes a word:
-// "gender female", "gender male", "gender both" (no filter), or just "women" / "men". Pure; unit-tested.
+// "gender female", "gender male", "gender both" (no filter), or just "women" / "men". Listing: "listed" (for
+// transfer or loan), "listed none", "listed transfer,loan", or just "loan" / "transfer" / "!loan". Pure; unit-tested.
 
 import type { FieldDef, Filter, Op } from "../bindings";
 import { parseValue } from "./filters";
+import { isListingWord, LISTING_FIELD, standaloneListing, wordsToValues } from "./listing";
 import type { MoneySetting } from "./money";
 
 const ALIASES: Record<string, string> = {
@@ -21,7 +23,8 @@ const ALIASES: Record<string, string> = {
   sex: "female",
   women: "female",
   woman: "female",
-  listed: "transfer_listed",
+  listed: "listing",
+  availability: "listing",
   contract: "has_contract",
   rep: "current_reputation",
   height: "height",
@@ -138,6 +141,13 @@ export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting
       tok = tok.slice(1);
     }
 
+    // "loan" and "transfer" stand alone: listed for that ("!loan": not listed for loan)
+    const standalone = standaloneListing(norm(tok), negate);
+    if (standalone) {
+      filters.push({ field: LISTING_FIELD, op: "in", value: standalone });
+      continue;
+    }
+
     // "men" and "male" stand alone: gender is male
     if (!negate && ["men", "man", "male", "males"].includes(norm(tok))) {
       filters.push({ field: "female", op: "eq", value: false });
@@ -165,6 +175,19 @@ export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting
       continue;
     }
     const def = r.def;
+
+    if (def.key === LISTING_FIELD) {
+      // "listed" alone is listed for either; "!listed" / "not listed" is not listed; or name what for
+      let words: string[];
+      if (op !== null) words = (rest !== "" ? rest : i < tokens.length ? tokens[i++] : "").split(",");
+      else if (negate) words = ["none"];
+      else if (i < tokens.length && isListingWord(tokens[i])) words = tokens[i++].split(",");
+      else words = ["either"];
+      const r = wordsToValues(words);
+      if ("unknown" in r) errors.push(`Listed for: use transfer, loan, both or none (not "${r.unknown.join(", ")}")`);
+      else filters.push({ field: LISTING_FIELD, op: op === "!=" ? "in" : "in", value: op === "!=" ? ["none", "transfer", "loan", "both"].filter((v) => !r.values.includes(v)) : r.values });
+      continue;
+    }
 
     if (def.key === "female") {
       // "gender female", "gender=male", "gender both" (no filter); on its own, "women" means female

@@ -128,6 +128,8 @@ pub struct Contract {
     pub listed_by_request: bool,
     pub not_for_sale: bool,
     pub release_clause_set: bool,
+    /// Listed for loan (bit 1 of the status flags; checked against the game for several players).
+    pub listed_for_loan: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

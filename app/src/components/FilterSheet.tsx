@@ -4,6 +4,7 @@ import { useApp } from "../lib/context";
 import { CURRENCIES } from "../lib/money";
 import { fieldLabel, isMoneyField, parseValue } from "../lib/filters";
 import { attributeLabel, PLAYER_GROUPS } from "../lib/groups";
+import { filterToToggles, LISTING_FIELD, TOGGLE_LABEL, togglesToFilter, type Toggle } from "../lib/listing";
 import { boundValue, boxText, findFilter, selectableFields, withBound, withOnly, type Bound } from "../lib/sheet";
 import { PositionPitch } from "./PositionPitch";
 import { SUGGESTED, Suggestions } from "./Suggest";
@@ -17,14 +18,15 @@ const APPLY_AFTER_MS = 350;
 const LAYOUT: { title: string; keys: string[] }[] = [
   { title: "Player", keys: ["name", "age", "nation", "female", "height"] },
   { title: "Ability", keys: ["ca", "pa", "best_position", "current_reputation", "world_reputation", "home_reputation"] },
-  {
-    title: "Contract",
-    keys: ["club", "division", "has_contract", "value", "wage", "expires", "transfer_listed", "listed_by_request", "not_for_sale", "release_clause"],
-  },
+  { title: "Contract", keys: ["club", "division", "has_contract", "value", "wage", "expires", "release_clause"] },
+  { title: "Availability", keys: ["listing", "listed_by_request", "not_for_sale"] },
 ];
 
 /** Positions in the order the game lists them (the position ratings section). */
 const POSITION_ORDER = ["GK", "DL", "DC", "DR", "WBL", "DM", "WBR", "ML", "MC", "MR", "AML", "AMC", "AMR", "ST"];
+
+/** Fields the "Listed for" toggles stand in for: not shown as rows of their own. */
+const COVERED = new Set(["transfer_listed", "listed_for_loan"]);
 
 /** Names the sheet shows instead of the catalogue's: the acronyms scouts search by. */
 const SHEET_NAMES: Record<string, string> = { ca: "Current ability (CA)", pa: "Potential ability (PA)" };
@@ -65,7 +67,7 @@ export function FilterSheet({ subject, defs, filters, update, focusField, focusT
     for (const g of PLAYER_GROUPS) out.push({ title: g.title, defs: pick(g.keys.map((k) => `attr.${k}`)) });
     out.push({ title: "Position ratings", defs: pick(POSITION_ORDER.map((p) => `pos.${p}`)) });
     out.push({ title: "Personality (hidden)", defs: defs.filter((d) => d.group === "Personality" && pick([d.key]).length) });
-    out.push({ title: "More", defs: defs.filter((d) => !placed.has(d.key)) });
+    out.push({ title: "More", defs: defs.filter((d) => !placed.has(d.key) && !COVERED.has(d.key)) });
     return out.filter((s) => s.defs.length > 0);
   }, [defs, byKey]);
 
@@ -144,6 +146,7 @@ function label(d: FieldDef): string {
 
 function FieldBoxes({ subject, def, filters, update }: { subject: Subject; def: FieldDef; filters: Filter[]; update: Update }): ReactNode {
   if (def.key === "best_position") return <PositionPicker def={def} filters={filters} update={update} />;
+  if (def.key === LISTING_FIELD) return <ListingToggles filters={filters} update={update} />;
   switch (def.kind) {
     case "number":
     case "date":
@@ -288,6 +291,26 @@ function YesNo({ def, filters, update }: { def: FieldDef; filters: Filter[]; upd
           onClick={() => update((list) => withOnly(list, def.key, v === "any" ? null : { field: def.key, op: "eq", value: v === "yes" }))}
         >
           {v}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/** "Listed for": Transfer, Loan and Not listed as toggles that combine. None picked means any player. */
+function ListingToggles({ filters, update }: { filters: Filter[]; update: Update }) {
+  const picked = filterToToggles(findFilter(filters, LISTING_FIELD, ["in", "eq"]));
+  const toggle = (t: Toggle) => {
+    const next = new Set(picked);
+    if (next.has(t)) next.delete(t);
+    else next.add(t);
+    update((all) => withOnly(all, LISTING_FIELD, togglesToFilter(next)));
+  };
+  return (
+    <span className="toggles" role="group" aria-label="Listed for">
+      {(["transfer", "loan", "none"] as const).map((t) => (
+        <button key={t} className="qf" aria-pressed={picked.has(t)} onClick={() => toggle(t)}>
+          {TOGGLE_LABEL[t]}
         </button>
       ))}
     </span>

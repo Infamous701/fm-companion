@@ -348,3 +348,18 @@ fn bad_json_and_empty_dir() {
         Err(LayoutError::Io { .. })
     ));
 }
+
+#[test]
+fn fm27_knows_the_loan_listed_bit_and_treats_it_as_verified() {
+    let set = real();
+    let l27 = set.get("fm27-27.0").unwrap();
+    let bits = l27.field("contract", "status_flags").unwrap().bits.as_ref().unwrap();
+    assert_eq!(bits["listed_for_loan"], 1);
+    // the FM26 bits are still there: the layouts are merged, not replaced
+    assert_eq!((bits["transfer_listed"], bits["listed_by_request"], bits["release_clause_set"]), (0, 3, 5));
+    // checked against the game for several players, so it is not on the unverified list
+    assert!(!l27.unverified_fields().iter().any(|f| f.contains("listed_for_loan")));
+    // FM26 has no such bit
+    let l26 = set.get("fm26-26.3").unwrap();
+    assert!(!l26.field("contract", "status_flags").unwrap().bits.as_ref().unwrap().contains_key("listed_for_loan"));
+}

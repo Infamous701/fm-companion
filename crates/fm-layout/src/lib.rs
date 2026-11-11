@@ -572,16 +572,17 @@ fn build_field(id: &str, at: &str, value: &Value, warnings: &mut Vec<String>) ->
                 let name = k
                     .as_str()
                     .ok_or_else(|| invalid(id, at, "unverified_keys must be strings"))?;
+                // a key is a named byte or element of the field, or (for a flags field) a named bit
                 let known = match &keys {
                     Some(Keys::Map(m)) => m.contains_key(name),
                     Some(Keys::List(l)) => l.iter().any(|x| x == name),
                     None => false,
-                };
+                } || obj.get("bits").and_then(Value::as_object).is_some_and(|b| b.contains_key(name));
                 if !known {
                     return Err(invalid(
                         id,
                         at,
-                        format!("unverified key '{name}' is not one of the field's keys"),
+                        format!("unverified key '{name}' is not one of the field's keys or bits"),
                     ));
                 }
                 out.push(name.to_string());

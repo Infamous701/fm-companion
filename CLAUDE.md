@@ -26,7 +26,7 @@ staff and clubs. Windows first, Mac later.
 - Classes are recognised by MSVC RTTI type name (`class_names` in the layout), with the class
   offset as a cross-check. MSVC RTTI and FM string conventions live in the layout's `abi` block.
 - Milestone 2 (desktop app) is under way. Done: the in-game date is read (`layout.clock`, stored in
-  `scan.game_date`); `fm-store` has migrations (schema version 4) and the whole read side
+  `scan.game_date`); `fm-store` has migrations (schema version 5) and the whole read side
   (filtered, sorted, paged player/staff/club lists, profiles, shortlist, saved filters, settings and
   verification marks; filters are built in Rust from a whitelist, never from UI SQL); and the app
   scaffold (`app/`: Tauri 2 shell `app/src-tauri` = crate `fm-app`, React + TypeScript + Vite UI)
@@ -38,6 +38,8 @@ staff and clubs. Windows first, Mac later.
   a filter sheet showing every field with min/max boxes and a pitch for best position; quick filters; chips;
   money typed in the chosen currency; sortable and choosable columns; 50 per page; profile in a side panel).
   The parsing is in `app/src/lib/command.ts`, the sheet logic in `sheet.ts`, the pitch layout in `pitch.ts`.
+  Transfer and loan listing are one field, "Listed for" (a derived `listing` field in `fm-store`: none, transfer,
+  loan, both; toggles in the sheet, `listed`/`loan`/`!loan` in the command bar; logic in `lib/listing.ts`).
   The sheet and command bar hide fields that are not useful (`HIDDEN_FIELDS` in `sheet.ts`: the foot columns
   that repeat the attributes, and the sweeper rating, which is 1 for every player in FM27). The UI design pass is done: dark
   theme by default with a light option (`lib/theme.ts`), a left sidebar, scan status in the sidebar, fonts

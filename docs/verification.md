@@ -35,6 +35,7 @@ The layout files carry the same status field by field (`verified`, `unverified_k
 | Weekly wage | Verified | Whole pounds: MacKenzie Stretton 945 shows as £950 (and €1.1k, $1.3k) after switching the game's currency. |
 | Expiry | Verified | James Sharman, 30 Jun 2031. Expiry 1900-01-02 is the game's "none" and is stored as empty. |
 | Squad number | Consistent | 255 is "none" and is stored as empty. |
+| Listed for loan | Verified | Bit 1 of the status flags (offset 0x57). Found by probing Hamzad Rockall (uid 2002136230), listed for loan in FM27 (byte 0x02); players not listed read 0x00, 0x41 (transfer listed), 0x08 (listed by request) or 0x60 (release clause). A scan sets it for 7,064 of 206,678 player contracts (82 are also transfer listed). The user then compared several more players with the game and they matched (2026-11-11). |
 | Transfer listed, listed by request, release clause | Consistent | 1,803 / 315 / 8,402 players; spot checks plausible (Doku, Ferran Torres listed). |
 | Job type | Consistent | Each code lines up with one preferred job at 90-100% (14 Scout, 12 and 50 Physio, 34 goalkeeping coach, ...). Names are inferred. |
 
