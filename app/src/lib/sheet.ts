@@ -1,0 +1,99 @@
+// The filter sheet edits the list of filters directly: a "min" box is a `gte` filter, a "max" box a
+// `lte` filter, a text box a `contains` (or `eq`) filter, a yes/no box an `eq` filter. These functions
+// read a box's value from the list and write a new value back. Pure, so they are unit-tested.
+
+import type { FieldDef, Filter, Op, Value } from "../bindings";
+import { isMoneyField } from "./filters";
+import { abbreviate, convert, type MoneySetting } from "./money";
+
+export type Bound = "min" | "max";
+const BOUND_OP: Record<Bound, Op> = { min: "gte", max: "lte" };
+
+/** The value of a min or max box, from a `gte`/`lte`, a `between`, or an exact `eq`. */
+export function boundValue(filters: Filter[], field: string, bound: Bound): Value | undefined {
+  for (const f of filters) {
+    if (f.field !== field) continue;
+    if (f.op === BOUND_OP[bound]) return f.value;
+    if (f.op === "between" && Array.isArray(f.value)) return f.value[bound === "min" ? 0 : 1];
+    if (f.op === "eq" && typeof f.value !== "boolean") return f.value;
+  }
+  return undefined;
+}
+
+/**
+ * Sets (or with `null`, clears) one bound of a field. A `between` or exact `eq` on the field is split
+ * so the other bound survives. A replaced filter keeps its place in the list; a new one goes last.
+ */
+export function withBound(filters: Filter[], field: string, bound: Bound, value: Value | null): Filter[] {
+  const op = BOUND_OP[bound];
+  const other: Op = bound === "min" ? "lte" : "gte";
+  const out: Filter[] = [];
+  let placed = false;
+  const put = () => {
+    if (value !== null && !placed) out.push({ field, op, value });
+    placed = true;
+  };
+  for (const f of filters) {
+    if (f.field !== field) {
+      out.push(f);
+    } else if (f.op === op) {
+      put();
+    } else if (f.op === "between" && Array.isArray(f.value)) {
+      const lo = f.value[0];
+      const hi = f.value[1];
+      if (bound === "min") {
+        put();
+        out.push({ field, op: other, value: hi });
+      } else {
+        out.push({ field, op: other, value: lo });
+        put();
+      }
+    } else if (f.op === "eq" && typeof f.value !== "boolean") {
+      if (bound === "min") {
+        put();
+        out.push({ field, op: other, value: f.value });
+      } else {
+        out.push({ field, op: other, value: f.value });
+        put();
+      }
+    } else {
+      out.push(f);
+    }
+  }
+  if (!placed && value !== null) out.push({ field, op, value });
+  return out;
+}
+
+/** Replaces every filter on `field` with one filter (or none). For text, yes/no and list boxes. */
+export function withOnly(filters: Filter[], field: string, filter: Filter | null): Filter[] {
+  const at = filters.findIndex((f) => f.field === field);
+  const rest = filters.filter((f) => f.field !== field);
+  if (!filter) return rest;
+  if (at < 0) return [...rest, filter];
+  rest.splice(Math.min(at, rest.length), 0, filter);
+  return rest;
+}
+
+/** The single filter on `field` with one of `ops`, if any. */
+export function findFilter(filters: Filter[], field: string, ops: Op[]): Filter | undefined {
+  return filters.find((f) => f.field === field && ops.includes(f.op));
+}
+
+/** A stored value as it is shown in a box: money in the chosen currency (5M, 350K), the rest as is. */
+export function boxText(def: FieldDef, v: Value | undefined, money: MoneySetting): string {
+  if (v === undefined || Array.isArray(v) || typeof v === "boolean") return "";
+  if (typeof v === "number" && isMoneyField(def.key)) return abbreviate(convert(v, money));
+  return String(v);
+}
+
+/**
+ * Fields that are not offered:
+ * - the player's left and right foot as columns, which repeat the attributes of the same name (the
+ *   values are identical for every player), so only the attribute is offered;
+ * - the sweeper rating, which the game stores but is 1 for every player in FM27.
+ * Filters already saved on them still work.
+ */
+export const HIDDEN_FIELDS = new Set(["left_foot", "right_foot", "pos.SW"]);
+
+/** The fields to offer in the sheet and the command bar. */
+export const selectableFields = (defs: FieldDef[]): FieldDef[] => defs.filter((d) => !HIDDEN_FIELDS.has(d.key));

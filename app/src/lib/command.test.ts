@@ -1,0 +1,177 @@
+import { describe, expect, it } from "vitest";
+import type { FieldDef } from "../bindings";
+import { mergeFilters, parseCommand, resolveField, suggestFields, tokenize } from "./command";
+import { DEFAULT_MONEY, type MoneySetting } from "./money";
+
+// Field definitions shaped like the backend's catalogue for players.
+const d = (key: string, label: string, kind: FieldDef["kind"], group = "g"): FieldDef => ({ key, label, kind, group });
+const DEFS: FieldDef[] = [
+  d("name", "Name", "text"),
+  d("age", "Age", "number"),
+  d("female", "Gender", "bool"),
+  d("height", "Height (cm)", "number"),
+  d("nation", "Nation", "text"),
+  d("nation_code", "Nation code", "text"),
+  d("ca", "Current ability", "number"),
+  d("pa", "Potential ability", "number"),
+  d("current_reputation", "Current reputation", "number"),
+  d("best_position", "Best position", "text"),
+  d("has_contract", "Has a contract", "bool"),
+  d("club", "Club", "text"),
+  d("club_uid", "Club id (internal)", "number"),
+  d("division", "Division", "text"),
+  d("value", "Value, pounds (unverified)", "number"),
+  d("wage", "Weekly wage, pounds", "number"),
+  d("expires", "Contract expires", "date"),
+  d("transfer_listed", "Transfer listed", "bool"),
+  d("listed_by_request", "Listed by request", "bool"),
+  ...["finishing", "first_touch", "off_the_ball", "composure", "anticipation", "acceleration", "pace", "stamina", "natural_fitness", "corners", "concentration"].map(
+    (a) => d(`attr.${a}`, a.replace(/_/g, " "), "number", "Attributes"),
+  ),
+  d("pos.ST", "ST", "number", "Positions"),
+  d("pos.AML", "AML", "number", "Positions"),
+  d("personality.ambition", "ambition (hidden)", "number", "Personality"),
+];
+const gbp: MoneySetting = { currency: "GBP", rates: { GBP: 1, EUR: 1.15, USD: 1.32 } };
+const key = (w: string) => {
+  const r = resolveField(w, DEFS);
+  return "def" in r ? r.def.key : r.error;
+};
+
+describe("field names", () => {
+  it("are found by key, label, initials, a unique start, or a common name", () => {
+    expect(key("pa")).toBe("pa");
+    expect(key("Current ability")).toBe("ca");
+    expect(key("ca")).toBe("ca");
+    expect(key("fin")).toBe("attr.finishing");
+    expect(key("otb")).toBe("attr.off_the_ball");
+    expect(key("ft")).toBe("attr.first_touch");
+    expect(key("acc")).toBe("attr.acceleration");
+    expect(key("pace")).toBe("attr.pace");
+    expect(key("st")).toBe("pos.ST");
+    expect(key("pos")).toBe("best_position");
+    expect(key("listed")).toBe("transfer_listed");
+    expect(key("club")).toBe("club"); // not club_uid
+    expect(key("ambition")).toBe("personality.ambition");
+  });
+
+  it("say what an ambiguous start could mean", () => {
+    expect(key("nat")).toMatch(/could mean .*nation.*natural_fitness/);
+    expect(key("co")).toMatch(/could mean/);
+    expect(key("zzz")).toBe('no field is called "zzz"');
+  });
+
+  it("are suggested as you type, closest first", () => {
+    expect(suggestFields("fin", DEFS).map((x) => x.key)).toEqual(["attr.finishing"]);
+    expect(suggestFields("co", DEFS).map((x) => x.key)).toEqual(
+      expect.arrayContaining(["attr.composure", "attr.corners", "attr.concentration"]),
+    );
+    expect(suggestFields("", DEFS)).toEqual([]);
+  });
+});
+
+describe("the command line", () => {
+  it("keeps quoted text together", () => {
+    expect(tokenize(`club "real madrid" pa>=150`)).toEqual(["club", "real madrid", "pa>=150"]);
+    expect(tokenize(`club:"real madrid"`)).toEqual(["club:real madrid"]);
+  });
+
+  it("reads ten filters from one line", () => {
+    const p = parseCommand("pa 150- age -21 fin 15 otb 15 comp 13 ant 14 acc 14 pace>=15 club arsenal pos st,aml female", DEFS, gbp);
+    expect(p.errors).toEqual([]);
+    expect(p.filters).toEqual([
+      { field: "pa", op: "gte", value: 150 },
+      { field: "age", op: "lte", value: 21 },
+      { field: "attr.finishing", op: "gte", value: 15 },
+      { field: "attr.off_the_ball", op: "gte", value: 15 },
+      { field: "attr.composure", op: "gte", value: 13 },
+      { field: "attr.anticipation", op: "gte", value: 14 },
+      { field: "attr.acceleration", op: "gte", value: 14 },
+      { field: "attr.pace", op: "gte", value: 15 },
+      { field: "club", op: "contains", value: "arsenal" },
+      { field: "best_position", op: "in", value: ["ST", "AML"] },
+      { field: "female", op: "eq", value: true },
+    ]);
+  });
+
+  it("reads ranges, operators and spaced operators", () => {
+    expect(parseCommand("age 16-21", DEFS, gbp).filters).toEqual([
+      { field: "age", op: "gte", value: 16 },
+      { field: "age", op: "lte", value: 21 },
+    ]);
+    expect(parseCommand("ca 140..160", DEFS, gbp).filters).toHaveLength(2);
+    expect(parseCommand("pa > 150", DEFS, gbp).filters).toEqual([{ field: "pa", op: "gte", value: 151 }]);
+    expect(parseCommand("age<20", DEFS, gbp).filters).toEqual([{ field: "age", op: "lte", value: 19 }]);
+    expect(parseCommand("ca=150", DEFS, gbp).filters).toEqual([{ field: "ca", op: "eq", value: 150 }]);
+    expect(parseCommand("club!=Arsenal", DEFS, gbp).filters).toEqual([{ field: "club", op: "ne", value: "Arsenal" }]);
+    expect(parseCommand("pos st", DEFS, gbp).filters).toEqual([{ field: "best_position", op: "eq", value: "ST" }]);
+    expect(parseCommand("st 15", DEFS, gbp).filters).toEqual([{ field: "pos.ST", op: "gte", value: 15 }]);
+  });
+
+  it("reads money in the chosen currency, and dates", () => {
+    expect(parseCommand("value -5m", DEFS, DEFAULT_MONEY).filters).toEqual([{ field: "value", op: "lte", value: 4_347_826 }]);
+    expect(parseCommand("wage 10k-20k", DEFS, gbp).filters).toEqual([
+      { field: "wage", op: "gte", value: 10_000 },
+      { field: "wage", op: "lte", value: 20_000 },
+    ]);
+    expect(parseCommand("expires 2031-06-30", DEFS, gbp).filters).toEqual([{ field: "expires", op: "lte", value: "2031-06-30" }]);
+    expect(parseCommand("expires 2030-01-01..2031-06-30", DEFS, gbp).filters).toEqual([
+      { field: "expires", op: "gte", value: "2030-01-01" },
+      { field: "expires", op: "lte", value: "2031-06-30" },
+    ]);
+  });
+
+  it("reads yes/no fields alone, with yes or no, or negated", () => {
+    expect(parseCommand("female", DEFS, gbp).filters).toEqual([{ field: "female", op: "eq", value: true }]);
+    expect(parseCommand("!female", DEFS, gbp).filters).toEqual([{ field: "female", op: "eq", value: false }]);
+    expect(parseCommand("not listed", DEFS, gbp).filters).toEqual([{ field: "transfer_listed", op: "eq", value: false }]);
+    expect(parseCommand("contract no pa 150", DEFS, gbp).filters).toEqual([
+      { field: "has_contract", op: "eq", value: false },
+      { field: "pa", op: "gte", value: 150 },
+    ]);
+  });
+
+  it("reads gender as a word", () => {
+    const f = (line: string) => parseCommand(line, DEFS, gbp);
+    expect(f("gender female").filters).toEqual([{ field: "female", op: "eq", value: true }]);
+    expect(f("gender male").filters).toEqual([{ field: "female", op: "eq", value: false }]);
+    expect(f("gender=male").filters).toEqual([{ field: "female", op: "eq", value: false }]);
+    expect(f("gender both").filters).toEqual([]);
+    expect(f("women").filters).toEqual([{ field: "female", op: "eq", value: true }]);
+    expect(f("men").filters).toEqual([{ field: "female", op: "eq", value: false }]);
+    expect(f("male pa 150").filters).toEqual([{ field: "female", op: "eq", value: false }, { field: "pa", op: "gte", value: 150 }]);
+    expect(f("gender").errors).toEqual(["Gender: use male, female or both"]);
+    expect(f("gender robot").errors).toEqual(["Gender: use male, female or both"]);
+    expect(f("height 180-190").filters).toEqual([
+      { field: "height", op: "gte", value: 180 },
+      { field: "height", op: "lte", value: 190 },
+    ]);
+  });
+
+  it("reports what it cannot read and keeps the rest", () => {
+    const p = parseCommand(`club "real madrid" zzz 4 pa lots age`, DEFS, gbp);
+    expect(p.filters).toEqual([{ field: "club", op: "contains", value: "real madrid" }]);
+    expect(p.errors).toEqual(['no field is called "zzz"', "Potential ability: enter a number", "Age: a value is missing"]);
+  });
+});
+
+describe("adding to the filters", () => {
+  it("replaces a filter on the same field and condition, and keeps the others", () => {
+    const now = [
+      { field: "pa", op: "gte" as const, value: 140 },
+      { field: "age", op: "lte" as const, value: 23 },
+      { field: "club", op: "contains" as const, value: "ars" },
+    ];
+    const out = mergeFilters(now, [
+      { field: "pa", op: "gte", value: 160 },
+      { field: "age", op: "gte", value: 18 },
+      { field: "club", op: "eq", value: "Arsenal" },
+    ]);
+    expect(out).toEqual([
+      { field: "pa", op: "gte", value: 160 },
+      { field: "age", op: "lte", value: 23 },
+      { field: "club", op: "eq", value: "Arsenal" },
+      { field: "age", op: "gte", value: 18 },
+    ]);
+  });
+});

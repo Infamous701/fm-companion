@@ -930,6 +930,7 @@ h2 {
   color: var(--muted);
   font: inherit;
   font-size: 0.85rem;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.15s;
 }
@@ -939,11 +940,11 @@ h2 {
   border-color: var(--accent);
 }
 
+/* Picked is shown by colour only: a bolder font would make the button wider and nudge its neighbours. */
 .qf[aria-pressed="true"] {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);
-  font-weight: 600;
 }
 
 .fchips {
@@ -1401,4 +1402,439 @@ table.list td .cell-link .sub {
   border-radius: 4px;
   font-size: 0.75rem;
   color: var(--muted);
+}
+
+/* ---- command bar ---- */
+
+.filter-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.cmd {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+
+.cmd-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--sunken);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.cmd-box:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.cmd-prompt {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.3rem;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.cmd-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 0;
+  border: 0;
+  background: transparent;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 0.92rem;
+}
+
+.cmd-input:focus {
+  box-shadow: none;
+}
+
+.cmd-help {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.cmd-suggest,
+.cmd-preview {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cmd-field {
+  padding: 2px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.cmd-field:hover,
+.cmd-field:first-of-type {
+  border-color: var(--accent);
+}
+
+.cmd-chip {
+  padding: 2px 10px;
+  border: 1px dashed var(--accent);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+
+.cmd-errors {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.cmd-errors li::before {
+  content: "· ";
+}
+
+.cmd-errors.shown {
+  color: var(--bad);
+}
+
+.sheet-toggle {
+  height: 44px;
+  white-space: nowrap;
+}
+
+.sheet-toggle.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ---- filter sheet ---- */
+
+.sheet {
+  margin-top: 14px;
+  padding: 14px 18px 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  animation: rise 0.2s ease-out both;
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.sheet-head h2 {
+  margin: 0;
+}
+
+.sheet-head .spacer {
+  flex: 1;
+}
+
+.sheet-find {
+  width: 220px;
+}
+
+.sheet-grid {
+  columns: 300px auto;
+  column-gap: 26px;
+}
+
+.sheet-section {
+  break-inside: avoid;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+
+.sheet-section legend {
+  width: 100%;
+  margin-bottom: 4px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sheet-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 1px 6px;
+  margin: 0 -6px;
+  border-radius: 6px;
+}
+
+.sheet-row.on {
+  background: var(--accent-soft);
+}
+
+.sheet-row.on .sheet-label {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.sheet-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+}
+
+.sheet-boxes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sheet-box {
+  width: 4.2em;
+  padding: 3px 6px;
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+.sheet-box.date {
+  width: 7.4em;
+}
+
+.sheet-box[aria-invalid="true"],
+.sheet-text[aria-invalid="true"] {
+  border-color: var(--bad);
+  box-shadow: 0 0 0 3px var(--bad-bg);
+}
+
+.sheet-text {
+  width: 11em;
+  padding: 3px 8px;
+  font-size: 0.9rem;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.seg button {
+  padding: 2px 9px;
+  border: 0;
+  background: var(--sunken);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.seg button + button {
+  border-left: 1px solid var(--border-strong);
+}
+
+.seg button.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.sheet-row:has(.pos-picker) {
+  flex-wrap: wrap;
+}
+
+.pos-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.pos-picker button {
+  min-width: 3.1em;
+  padding: 1px 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--sunken);
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.pos-picker button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* ---- position pitch ---- */
+
+.sheet-row:has(.pitch-wrap) {
+  flex-direction: column;
+  align-items: stretch;
+  padding-bottom: 6px;
+}
+
+.pitch-wrap {
+  width: 100%;
+  max-width: 260px;
+  margin: 0 auto;
+}
+
+.pitch {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 100 / 110;
+  border-radius: 8px;
+  background: var(--pitch-stripes), var(--pitch-base);
+  /* Classic grass: a saturated green with mowing stripes, chalk lines and light shirts. */
+  --pitch-base: #1d5a2e;
+  --pitch-stripes: repeating-linear-gradient(180deg, #216634 0 12.5%, #1d5a2e 12.5% 25%);
+  --pitch-line: rgba(255, 255, 255, 0.6);
+  --shirt-fill: #0f2c18;
+  --shirt-stroke: #7fc48f;
+  --shirt-ink: #d8f0dc;
+  --shirt-ink-hover: #ffffff;
+}
+
+:root[data-theme="light"] .pitch {
+  --pitch-base: #86c673;
+  --pitch-stripes: repeating-linear-gradient(180deg, #7cbd69 0 12.5%, #86c673 12.5% 25%);
+  --pitch-line: rgba(255, 255, 255, 0.9);
+  --shirt-fill: #ffffff;
+  --shirt-stroke: #4d8a3c;
+  --shirt-ink: #1f4a2a;
+  --shirt-ink-hover: #0e2e17;
+}
+
+.pitch-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--pitch-line);
+  stroke-width: 0.9;
+}
+
+.pitch-lines * {
+  vector-effect: non-scaling-stroke;
+}
+
+.pitch-spot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--shirt-ink);
+  cursor: pointer;
+  transition: color 0.12s;
+}
+
+.shirt {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: var(--shirt-fill);
+  stroke: var(--shirt-stroke);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  transition: fill 0.12s, stroke 0.12s, filter 0.12s;
+}
+
+.shirt-code {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 40%;
+  text-align: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.92rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+
+.pitch-spot:hover {
+  color: var(--shirt-ink-hover);
+}
+
+.pitch-spot:hover .shirt {
+  stroke: var(--accent);
+}
+
+/* Picked: colour and glow only. No scaling, so the code stays exactly where it is inside the shirt. */
+.pitch-spot[aria-pressed="true"] {
+  color: var(--accent-ink);
+}
+
+.pitch-spot[aria-pressed="true"] .shirt {
+  fill: var(--accent);
+  stroke: var(--accent);
+  filter: drop-shadow(0 0 8px var(--accent-soft));
+}
+
+.pitch-lines-bar {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+/* Smaller than the quick filters at the top, so the three lines and the clear button share one row. */
+.pitch-lines-bar .qf {
+  padding: 2px 10px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+/* Pinned to the right edge, out of the flow: when it appears, the three line buttons stay where they are. */
+.pitch-lines-bar .qf-clear {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  padding: 0;
+}
+
+.pitch-lines-bar .qf-clear svg {
+  width: 13px;
+  height: 13px;
 }

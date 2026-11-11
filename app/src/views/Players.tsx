@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FieldDef, Filter, Page, PlayerProfile, PlayerRow, Sort } from "../bindings";
-import { ColumnsIcon, DensityIcon } from "../components/Icons";
+import { CommandBar } from "../components/CommandBar";
+import { ColumnsIcon, DensityIcon, SlidersIcon } from "../components/Icons";
 import { Drawer } from "../components/Drawer";
 import { FilterChips } from "../components/FilterChips";
+import { FilterSheet } from "../components/FilterSheet";
 import { PlayerProfileView } from "../components/PlayerProfileView";
 import { Popover } from "../components/Popover";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { isFilterList } from "../lib/filters";
+import { selectableFields } from "../lib/sheet";
 import { formatDate, formatNumber } from "../lib/format";
 import { formatMoney, formatPounds } from "../lib/money";
 import { loadJson, saveJson } from "../lib/persist";
@@ -110,14 +113,23 @@ export function Players() {
   const [fetching, setFetching] = useState(false);
   const [openUid, setOpenUid] = useState<number | null>(null);
   const [columnsOpen, setColumnsOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(() => loadJson("players.sheet", false, (v): v is boolean => typeof v === "boolean"));
+  // the field a chip click asked the sheet to show (a fresh object each time, so the same field again refocuses)
+  const [focus, setFocus] = useState<{ field: string } | null>(null);
 
   const fmt = useCallback((pounds: number) => formatMoney(pounds, money), [money]);
   const columns = useMemo(() => COLUMNS.filter((c) => c.key === "name" || shown.includes(c.key)), [shown]);
 
-  const setFilters = (f: Filter[]) => {
-    setFiltersState(f);
-    saveJson("players.filters", f);
+  /** Changes the filters from the latest list (the sheet applies several boxes in quick succession). */
+  const updateFilters = useCallback((fn: (f: Filter[]) => Filter[]) => {
+    setFiltersState((prev) => fn(prev));
     setPageNo(0);
+  }, []);
+  const setFilters = (f: Filter[]) => updateFilters(() => f);
+  useEffect(() => saveJson("players.filters", filters), [filters]);
+  const showSheet = (open: boolean) => {
+    setSheetOpen(open);
+    saveJson("players.sheet", open);
   };
   const setSort = (s: Sort) => {
     setSortState(s);
@@ -162,7 +174,7 @@ export function Players() {
 
   const addFilter = (f: Filter) => {
     // one condition per field and operator: picking another club replaces the club filter
-    setFilters([...filters.filter((x) => !(x.field === f.field && x.op === f.op)), f]);
+    updateFilters((list) => [...list.filter((x) => !(x.field === f.field && x.op === f.op)), f]);
   };
 
   const toggleColumn = (key: string) => {
@@ -180,6 +192,14 @@ export function Players() {
 
   return (
     <>
+      {defs && (
+        <>
+          <div className="filter-bar">
+            <CommandBar defs={selectableFields(defs)} filters={usable} onChange={setFilters} />
+            <button className={sheetOpen ? "btn sheet-toggle on" : "btn sheet-toggle"} aria-expanded={sheetOpen} onClick={() => showSheet(!sheetOpen)}>
+              <SlidersIcon /> Filter sheet
+            </button>
+          </div>
       <div className="toolbar" role="group" aria-label="Quick filters">
         {QUICK_FILTERS.map((q) => (
           <button
@@ -194,8 +214,28 @@ export function Players() {
           </button>
         ))}
       </div>
-
-      {defs && <FilterChips subject="player" defs={defs} filters={usable} onChange={setFilters} />}
+          <FilterChips
+            defs={defs}
+            filters={usable}
+            onChange={setFilters}
+            onEdit={(field) => {
+              showSheet(true);
+              setFocus({ field });
+            }}
+          />
+          {sheetOpen && (
+            <FilterSheet
+              subject="player"
+              defs={defs}
+              filters={usable}
+              update={updateFilters}
+              focusField={focus?.field ?? null}
+              focusToken={focus}
+              onClose={() => showSheet(false)}
+            />
+          )}
+        </>
+      )}
 
       {load.state === "error" && (
         <section className="card problem" role="alert">

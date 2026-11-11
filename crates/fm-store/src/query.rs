@@ -246,7 +246,7 @@ use FieldKind::{Bool, Date, Number, Text};
 const PLAYER_COLS: &[Col] = &[
     coln("name", "Name", "Identity", Text, "pe.display_name COLLATE NOCASE"),
     col("age", "Age", "Identity", Number, "{age}"),
-    coln("female", "Female", "Identity", Bool, "pe.is_female"),
+    coln("female", "Gender", "Identity", Bool, "pe.is_female"),
     col("nation", "Nation", "Identity", Text, "n.name"),
     col("nation_code", "Nation code", "Identity", Text, "n.short_name"),
     col("height", "Height (cm)", "Identity", Number, "pl.height_cm"),
@@ -278,7 +278,7 @@ const PLAYER_COLS: &[Col] = &[
 const STAFF_COLS: &[Col] = &[
     coln("name", "Name", "Identity", Text, "pe.display_name COLLATE NOCASE"),
     col("age", "Age", "Identity", Number, "{age}"),
-    coln("female", "Female", "Identity", Bool, "pe.is_female"),
+    coln("female", "Gender", "Identity", Bool, "pe.is_female"),
     col("nation", "Nation", "Identity", Text, "n.name"),
     col("nation_code", "Nation code", "Identity", Text, "n.short_name"),
     coln("ca", "Current ability", "Ability", Number, "st.current_ability"),

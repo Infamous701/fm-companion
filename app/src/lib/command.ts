@@ -1,0 +1,278 @@
+// The command bar: several filters typed on one line, e.g.
+//
+//   pa 150- age -21 fin 15 otb 15 pace>=15 club arsenal pos st,aml female
+//
+// A term is a field and a value. Fields can be shortened to any unambiguous start ("fin"), the first
+// letters of their words ("otb" = off the ball), or a few common names ("pos"). For numbers:
+// "15" or "15-" means at least 15, "-21" at most 21, "16-21" between; operators work too (>=, <=, >,
+// <, =, !=). Text matches part of the name ("club arsenal"); use quotes for several words
+// ("club \"real madrid\""). Dates: "expires 2031-06-30" means on or before; ".." gives a range.
+// Yes/no fields stand alone ("listed") or take a yes or no; "!listed" means not. Gender takes a word:
+// "gender female", "gender male", "gender both" (no filter), or just "women" / "men". Pure; unit-tested.
+
+import type { FieldDef, Filter, Op } from "../bindings";
+import { parseValue } from "./filters";
+import type { MoneySetting } from "./money";
+
+const ALIASES: Record<string, string> = {
+  pos: "best_position",
+  position: "best_position",
+  gender: "female",
+  sex: "female",
+  women: "female",
+  woman: "female",
+  listed: "transfer_listed",
+  contract: "has_contract",
+  rep: "current_reputation",
+  height: "height",
+  foot: "right_foot",
+};
+
+/** Lower case, letters and digits only. */
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** "attr.off_the_ball" -> "off_the_ball"; "pos.ST" -> "ST". */
+const bareKey = (key: string) => key.replace(/^(attr|pos|personality)\./, "");
+
+/** The words a field is known by: its key, its label, and the initials of each. */
+function names(def: FieldDef): { full: string[]; initials: string[] } {
+  const words = [bareKey(def.key).replace(/_/g, " "), def.label.replace(/\(.*?\)/g, " ")].map((t) =>
+    t.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean),
+  );
+  return {
+    full: words.map((w) => w.join("")),
+    initials: words.filter((w) => w.length > 1).map((w) => w.map((x) => x[0]).join("")),
+  };
+}
+
+export type Resolved = { def: FieldDef } | { error: string };
+
+/** The field a typed word means. Exact names win over shortened ones; an ambiguous start is an error. */
+export function resolveField(word: string, defs: FieldDef[]): Resolved {
+  const w = norm(word);
+  if (w === "") return { error: "a field name is missing" };
+  const alias = ALIASES[w];
+  if (alias) {
+    const d = defs.find((x) => x.key === alias);
+    if (d) return { def: d };
+  }
+  const exact = defs.filter((d) => names(d).full.includes(w) || names(d).initials.includes(w));
+  if (exact.length === 1) return { def: exact[0] };
+  if (exact.length > 1) {
+    // a bare key equal to the word beats a label or initials ("st" is the ST position, not "stamina")
+    const byKey = exact.filter((d) => norm(bareKey(d.key)) === w);
+    if (byKey.length === 1) return { def: byKey[0] };
+  }
+  const starts = defs.filter((d) => names(d).full.some((n) => n.startsWith(w)));
+  if (starts.length === 1) return { def: starts[0] };
+  if (exact.length > 1 || starts.length > 1) {
+    const list = (exact.length > 1 ? exact : starts).slice(0, 6).map((d) => bareKey(d.key)).join(", ");
+    return { error: `"${word}" could mean ${list}${starts.length > 6 ? ", …" : ""}` };
+  }
+  return { error: `no field is called "${word}"` };
+}
+
+/** Fields whose names start with what is typed, for the suggestions under the bar. */
+export function suggestFields(word: string, defs: FieldDef[], limit = 8): FieldDef[] {
+  const w = norm(word);
+  if (w === "") return [];
+  const score = (d: FieldDef) => {
+    const n = names(d);
+    if (n.full.includes(w) || n.initials.includes(w)) return 0;
+    if (n.full.some((x) => x.startsWith(w))) return 1;
+    if (n.full.some((x) => x.includes(w))) return 2;
+    return 9;
+  };
+  return defs
+    .map((d) => [d, score(d)] as const)
+    .filter(([, s]) => s < 9)
+    .sort((a, b) => a[1] - b[1])
+    .slice(0, limit)
+    .map(([d]) => d);
+}
+
+/** Splits a line into words; quoted text (with its spaces) stays part of its word, quotes removed. */
+export function tokenize(line: string): string[] {
+  const words = line.match(/(?:"[^"]*"?|'[^']*'?|[^\s"'])+/g) ?? [];
+  return words.map((w) => w.replace(/["']/g, "")).filter((w) => w !== "");
+}
+
+const OPERATOR = /^(.*?)(>=|<=|!=|=|:|>|<)(.*)$/;
+
+export interface Parsed {
+  filters: Filter[];
+  errors: string[];
+}
+
+/** Every term of a line as filters, and what could not be understood. */
+export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting): Parsed {
+  const tokens = tokenize(line);
+  const filters: Filter[] = [];
+  const errors: string[] = [];
+  let i = 0;
+
+  const push = (def: FieldDef, op: Op, text: string, shift = 0) => {
+    const r = parseValue(def, text, money);
+    if ("err" in r) errors.push(`${fieldName(def)}: ${r.err}`);
+    else if (shift !== 0 && typeof r.v !== "number") errors.push(`${fieldName(def)}: > and < need a number`);
+    else filters.push({ field: def.key, op, value: typeof r.v === "number" ? r.v + shift : r.v });
+  };
+  /** Text: a list becomes "is one of", a position or nation code must match exactly, the rest is "contains". */
+  const textTerm = (def: FieldDef, text: string, exact: boolean) => {
+    const upper = def.key === "best_position" || def.key === "nation_code";
+    const fix = (p: string) => (upper ? p.toUpperCase() : p);
+    const parts = text.split(",").map((t) => t.trim()).filter(Boolean);
+    if (parts.length === 0) errors.push(`${fieldName(def)}: a value is missing`);
+    else if (parts.length > 1) filters.push({ field: def.key, op: "in", value: parts.map(fix) });
+    else filters.push({ field: def.key, op: exact || upper ? "eq" : "contains", value: fix(parts[0]) });
+  };
+
+  while (i < tokens.length) {
+    let tok = tokens[i++];
+    let negate = false;
+    if (tok.toLowerCase() === "not" && i < tokens.length) {
+      negate = true;
+      tok = tokens[i++];
+    } else if (tok.startsWith("!") && tok.length > 1) {
+      negate = true;
+      tok = tok.slice(1);
+    }
+
+    // "men" and "male" stand alone: gender is male
+    if (!negate && ["men", "man", "male", "males"].includes(norm(tok))) {
+      filters.push({ field: "female", op: "eq", value: false });
+      continue;
+    }
+
+    // the operator, if any: "pa>=160", "club:arsenal", "pa >= 160", "pa >=160"
+    let fieldWord = tok;
+    let op: string | null = null;
+    let rest = "";
+    const glued = OPERATOR.exec(tok);
+    if (glued && glued[1] !== "") {
+      [, fieldWord, op, rest] = glued;
+    } else if (i < tokens.length && /^(>=|<=|!=|=|:|>|<)/.test(tokens[i])) {
+      const next = /^(>=|<=|!=|=|:|>|<)(.*)$/.exec(tokens[i++])!;
+      op = next[1];
+      rest = next[2];
+    }
+
+    const r = resolveField(fieldWord, defs);
+    if ("error" in r) {
+      errors.push(r.error);
+      // skip the value that most likely belonged to the unknown field
+      if (op === null && i < tokens.length && "error" in resolveField(tokens[i], defs)) i++;
+      continue;
+    }
+    const def = r.def;
+
+    if (def.key === "female") {
+      // "gender female", "gender=male", "gender both" (no filter); on its own, "women" means female
+      const named = /^(gender|sex)/i.test(fieldWord);
+      const answer =
+        op !== null
+          ? rest !== "" ? rest : i < tokens.length ? tokens[i++] : ""
+          : /^(male|female|men|women|both|any)$/i.test(tokens[i] ?? "") ? tokens[i++] : null;
+      // "gender robot": the next word was meant as the answer, so it is not read as a field of its own
+      const stray = answer === null && named && i < tokens.length && "error" in resolveField(tokens[i], defs) ? tokens[i++] : null;
+      const t = (answer ?? stray ?? (named ? "" : "female")).toLowerCase();
+      if (t === "both" || t === "any") continue;
+      const female = ["female", "women", "woman", "f", "yes", "true"].includes(t) ? true : ["male", "men", "man", "m", "no", "false"].includes(t) ? false : null;
+      if (female === null) {
+        errors.push("Gender: use male, female or both");
+        continue;
+      }
+      filters.push({ field: "female", op: "eq", value: negate ? !female : female });
+      continue;
+    }
+
+    if (def.kind === "bool") {
+      let yes = true;
+      const answer = op !== null ? (rest !== "" ? rest : i < tokens.length ? tokens[i++] : "") : null;
+      if (answer !== null) {
+        const t = answer.toLowerCase();
+        if (["yes", "true", "y", "1"].includes(t)) yes = true;
+        else if (["no", "false", "n", "0"].includes(t)) yes = false;
+        else {
+          errors.push(`${fieldName(def)}: use yes or no`);
+          continue;
+        }
+        if (op === "!=") yes = !yes;
+      } else if (i < tokens.length && ["yes", "no", "true", "false"].includes(tokens[i].toLowerCase())) {
+        yes = ["yes", "true"].includes(tokens[i++].toLowerCase());
+      }
+      filters.push({ field: def.key, op: "eq", value: negate ? !yes : yes });
+      continue;
+    }
+    if (negate) {
+      errors.push(`"!" and "not" only work with yes/no fields such as female`);
+      continue;
+    }
+
+    let text = rest;
+    if (text === "") {
+      if (i >= tokens.length) {
+        errors.push(`${fieldName(def)}: a value is missing`);
+        continue;
+      }
+      text = tokens[i++];
+    }
+
+    if (op !== null) {
+      if (op === ">=") push(def, "gte", text);
+      else if (op === "<=") push(def, "lte", text);
+      else if (op === ">") push(def, "gte", text, 1);
+      else if (op === "<") push(def, "lte", text, -1);
+      else if (op === "!=") push(def, "ne", text);
+      else if (def.kind === "text") textTerm(def, text, op === "=");
+      else push(def, "eq", text);
+      continue;
+    }
+
+    // no operator: the shape of the value decides
+    if (def.kind === "text") {
+      textTerm(def, text, false);
+    } else if (def.kind === "date") {
+      const at = text.indexOf("..");
+      if (at < 0) push(def, "lte", text);
+      else {
+        if (at > 0) push(def, "gte", text.slice(0, at));
+        if (at + 2 < text.length) push(def, "lte", text.slice(at + 2));
+      }
+    } else {
+      // numbers: "15" and "15-" at least, "-21" at most, "16-21" or "16..21" between
+      const range = /^(.*?)(\.\.|-)(.*)$/.exec(text.startsWith("-") ? `${text}` : text);
+      if (text.startsWith("-") && !text.slice(1).includes("-")) push(def, "lte", text.slice(1));
+      else if (!range) push(def, "gte", text);
+      else {
+        const [, lo, , hi] = range;
+        if (lo === "" && hi === "") errors.push(`${fieldName(def)}: a value is missing`);
+        if (lo !== "") push(def, "gte", lo);
+        if (hi !== "") push(def, "lte", hi);
+      }
+    }
+  }
+  return { filters, errors };
+}
+
+/** Adds filters to a list: a new filter replaces one on the same field and condition. */
+export function mergeFilters(current: Filter[], added: Filter[]): Filter[] {
+  let out = [...current];
+  for (const a of added) {
+    const exclusive = (f: Filter) =>
+      f.field === a.field &&
+      (f.op === a.op ||
+        // a text match or a list replaces the other kinds of text match
+        (["eq", "contains", "in"].includes(f.op) && ["eq", "contains", "in"].includes(a.op) && typeof a.value !== "number"));
+    const at = out.findIndex(exclusive);
+    out = out.filter((f) => !exclusive(f));
+    if (at >= 0) out.splice(Math.min(at, out.length), 0, a);
+    else out.push(a);
+  }
+  return out;
+}
+
+const fieldName = (def: FieldDef) => {
+  const t = def.label.replace(/\s*\(.*\)\s*$/, "");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};

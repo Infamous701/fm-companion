@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { FieldDef, Filter } from "../bindings";
-import { buildFilters, describeFilter, isFilterList, newRow, opsFor, parseAmount, rowFromFilter, toFilter, withField, type FilterRow } from "./filters";
+import { buildFilters, chipsFor, describeFilter, fieldLabel, isFilterList, newRow, opsFor, parseAmount, rowFromFilter, toFilter, withField, type FilterRow } from "./filters";
 import { DEFAULT_MONEY, type MoneySetting } from "./money";
 
 const def = (key: string, kind: FieldDef["kind"], label = key): FieldDef => ({ key, kind, label, group: "g" });
 const defs = new Map(
   [def("ca", "number", "Current ability"), def("value", "number", "Value"), def("club", "text", "Club"),
-   def("expires", "date", "Contract expires"), def("female", "bool", "Female"), def("wage", "number", "Wage")]
+   def("expires", "date", "Contract expires"), def("female", "bool", "Gender"), def("height", "number", "Height (cm)"), def("morale", "number", "Morale (unverified)"), def("wage", "number", "Wage")]
     .map((d) => [d.key, d]),
 );
 const gbp: MoneySetting = { currency: "GBP", rates: { GBP: 1, EUR: 1.15, USD: 1.32 } };
@@ -104,13 +104,13 @@ describe("chips", () => {
   const f = (field: string, op: FilterRow["op"], value: Filter["value"]): Filter => ({ field, op, value });
 
   it("describe a filter as a short phrase", () => {
-    expect(describeFilter(f("ca", "gte", 150), defs.get("ca")!, gbp)).toBe("Current ability ≥ 150");
-    expect(describeFilter(f("ca", "between", [140, 160]), defs.get("ca")!, gbp)).toBe("Current ability 140–160");
+    expect(describeFilter(f("ca", "gte", 150), defs.get("ca")!, gbp)).toBe("CA ≥ 150");
+    expect(describeFilter(f("ca", "between", [140, 160]), defs.get("ca")!, gbp)).toBe("CA 140–160");
     expect(describeFilter(f("club", "contains", "Ars"), defs.get("club")!, gbp)).toBe("Club contains “Ars”");
     expect(describeFilter(f("club", "in", ["Arsenal", "Chelsea"]), defs.get("club")!, gbp)).toBe("Club in Arsenal, Chelsea");
     expect(describeFilter(f("expires", "lte", "2031-06-30"), defs.get("expires")!, gbp)).toBe("Contract expires ≤ 30 Jun 2031");
-    expect(describeFilter(f("female", "eq", true), defs.get("female")!, gbp)).toBe("Female");
-    expect(describeFilter(f("female", "eq", false), defs.get("female")!, gbp)).toBe("Not: Female");
+    expect(describeFilter(f("female", "eq", true), defs.get("female")!, gbp)).toBe("Gender: Female");
+    expect(describeFilter(f("female", "eq", false), defs.get("female")!, gbp)).toBe("Gender: Male");
   });
 
   it("show money in the chosen currency, whatever it was entered in", () => {
@@ -133,5 +133,44 @@ describe("chips", () => {
     expect(isFilterList([])).toBe(true);
     expect(isFilterList([{ field: "ca" }])).toBe(false);
     expect(isFilterList("x")).toBe(false);
+  });
+});
+
+describe("chip grouping", () => {
+  it("shows a field's min and max as one chip that removes both", () => {
+    const list: Filter[] = [
+      { field: "ca", op: "gte", value: 140 },
+      { field: "female", op: "eq", value: true },
+      { field: "ca", op: "lte", value: 160 },
+      { field: "wage", op: "lte", value: 20_000 },
+    ];
+    const chips = chipsFor(list, defs, gbp);
+    expect(chips.map((c) => [c.text, c.indexes])).toEqual([
+      ["CA 140–160", [0, 2]],
+      ["Gender: Female", [1]],
+      ["Wage ≤ £20K", [3]],
+    ]);
+  });
+});
+
+describe("gender and units", () => {
+  const f = (field: string, op: FilterRow["op"], value: Filter["value"]): Filter => ({ field, op, value });
+
+  it("shows gender as a word, not as a yes/no", () => {
+    expect(describeFilter(f("female", "eq", true), defs.get("female")!, gbp)).toBe("Gender: Female");
+    expect(describeFilter(f("female", "eq", false), defs.get("female")!, gbp)).toBe("Gender: Male");
+  });
+
+  it("puts the unit after the value", () => {
+    expect(describeFilter(f("height", "gte", 180), defs.get("height")!, gbp)).toBe("Height ≥ 180 cm");
+    expect(describeFilter(f("height", "between", [175, 190]), defs.get("height")!, gbp)).toBe("Height 175–190 cm");
+  });
+
+  it("keeps the unit in a field's name but drops the verification notes", () => {
+    expect(fieldLabel("Height (cm)")).toBe("Height (cm)");
+    expect(fieldLabel("Morale (unverified)")).toBe("Morale");
+    expect(fieldLabel("ambition (hidden)")).toBe("Ambition");
+    expect(fieldLabel("Value, pounds (unverified)")).toBe("Value");
+    expect(fieldLabel("Team type (0 first team)")).toBe("Team type (0 first team)");
   });
 });

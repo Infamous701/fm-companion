@@ -68,29 +68,36 @@ export type Built = { ok: true; filter: Filter } | { ok: false; why: string };
  * One row as a filter. Money fields are typed in the chosen currency and sent as pounds, rounded to
  * whole pounds. A row with nothing typed yet is reported as incomplete (the caller skips it).
  */
+/**
+ * One typed value as the kind of the field, or why it is not one. Money is typed in the chosen
+ * currency and comes back as whole pounds.
+ */
+export function parseValue(def: FieldDef, text: string, money: MoneySetting): { v: Value } | { err: string } {
+  switch (def.kind) {
+    case "number": {
+      if (isMoneyField(def.key)) {
+        const n = parseAmount(text);
+        return n === null ? { err: "enter an amount like 500K or 5M" } : { v: Math.round(n / convert(1, money)) };
+      }
+      const n = Number(text.trim().replace(",", "."));
+      return text.trim() !== "" && Number.isFinite(n) ? { v: n } : { err: "enter a number" };
+    }
+    case "date":
+      return ISO_DATE.test(text.trim()) ? { v: text.trim() } : { err: "enter a date like 2030-06-21" };
+    case "bool": {
+      const t = text.trim().toLowerCase();
+      if (t === "true" || t === "yes") return { v: true };
+      if (t === "false" || t === "no") return { v: false };
+      return { err: "choose yes or no" };
+    }
+    case "text":
+      return text.trim() === "" ? { err: "enter some text" } : { v: text.trim() };
+  }
+}
+
 export function toFilter(row: FilterRow, def: FieldDef, money: MoneySetting): Built {
   const bad = (why: string): Built => ({ ok: false, why: `${def.label}: ${why}` });
-  const pounds = (n: number) => Math.round(n / convert(1, money));
-
-  /** One typed value as the kind of the field, or why it is not one. */
-  const one = (text: string): { v: Value } | { err: string } => {
-    switch (def.kind) {
-      case "number": {
-        if (isMoneyField(def.key)) {
-          const n = parseAmount(text);
-          return n === null ? { err: "enter an amount like 500K or 5M" } : { v: pounds(n) };
-        }
-        const n = Number(text.trim().replace(",", "."));
-        return text.trim() !== "" && Number.isFinite(n) ? { v: n } : { err: "enter a number" };
-      }
-      case "date":
-        return ISO_DATE.test(text.trim()) ? { v: text.trim() } : { err: "enter a date like 2030-06-21" };
-      case "bool":
-        return text === "true" ? { v: true } : text === "false" ? { v: false } : { err: "choose yes or no" };
-      case "text":
-        return text.trim() === "" ? { err: "enter some text" } : { v: text.trim() };
-    }
-  };
+  const one = (text: string) => parseValue(def, text, money);
 
   const many = (texts: string[]): { vs: Value[] } | { err: string } => {
     const vs: Value[] = [];
@@ -153,11 +160,21 @@ export function buildFilters(rows: FilterRow[], defs: Map<string, FieldDef>, mon
 
 const SYMBOL: Partial<Record<Op, string>> = { gte: "≥", lte: "≤", eq: "=", ne: "≠" };
 
-/** A field's name for a chip or a list: no trailing "(unverified)", first letter capitalised ("pace" -> "Pace"). */
+/**
+ * A field's name for a chip or a list, first letter capitalised ("pace" -> "Pace"). "(unverified)" and
+ * "(hidden)" are notes for the verify screens and are dropped; so is ", pounds", because money is typed
+ * and shown in the chosen currency. Units such as "(cm)" stay.
+ */
 export const fieldLabel = (label: string): string => {
-  const t = label.replace(/\s*\(.*\)\s*$/, "");
+  const t = label.replace(/\s*\((unverified|hidden)\)\s*$/, "").replace(/, pounds$/, "");
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
+
+/** Chips say CA and PA, the way scouts write them. */
+const CHIP_NAMES: Record<string, string> = { ca: "CA", pa: "PA" };
+
+/** A label's unit, if it has one: "Height (cm)" -> "cm". */
+export const unitOf = (label: string): string | null => /\((cm)\)\s*$/.exec(label)?.[1] ?? null;
 
 function showValue(v: Value, def: FieldDef, money: MoneySetting): string {
   if (typeof v === "boolean") return v ? "yes" : "no";
@@ -168,13 +185,16 @@ function showValue(v: Value, def: FieldDef, money: MoneySetting): string {
 
 /** A filter as the text on its chip: "Potential ability ≥ 160", "Value ≤ €5M", "Club contains “Ars”". */
 export function describeFilter(f: Filter, def: FieldDef, money: MoneySetting): string {
-  const name = fieldLabel(def.label);
+  const unit = unitOf(def.label);
+  const name = CHIP_NAMES[def.key] ?? fieldLabel(def.label.replace(/\s*\(cm\)\s*$/, ""));
+  const u = unit ? ` ${unit}` : "";
   const v = f.value;
+  if (def.key === "female" && f.op === "eq" && typeof v === "boolean") return v ? "Gender: Female" : "Gender: Male";
   if (def.kind === "bool" && f.op === "eq" && typeof v === "boolean") return v ? name : `Not: ${name}`;
-  if (f.op === "between" && Array.isArray(v)) return `${name} ${showValue(v[0], def, money)}–${showValue(v[1], def, money)}`;
+  if (f.op === "between" && Array.isArray(v)) return `${name} ${showValue(v[0], def, money)}–${showValue(v[1], def, money)}${u}`;
   if (f.op === "in" && Array.isArray(v)) return `${name} in ${v.map((x) => showValue(x, def, money)).join(", ")}`;
   if (f.op === "contains") return `${name} contains “${String(v)}”`;
-  return `${name} ${SYMBOL[f.op] ?? f.op} ${showValue(v, def, money)}`;
+  return `${name} ${SYMBOL[f.op] ?? f.op} ${showValue(v, def, money)}${u}`;
 }
 
 /** The text a user would type to get `v` back (money in the chosen currency, whole units). */
@@ -207,4 +227,41 @@ export function isFilterList(v: unknown): v is Filter[] {
         "value" in f,
     )
   );
+}
+
+/** One chip: one filter, or a field's min and max shown together ("Age 16–21"). */
+export interface Chip {
+  key: string;
+  field: string;
+  text: string;
+  /** Positions in the filter list that this chip stands for (removed together). */
+  indexes: number[];
+}
+
+export function chipsFor(filters: Filter[], defs: Map<string, FieldDef>, money: MoneySetting): Chip[] {
+  const chips: Chip[] = [];
+  const used = new Set<number>();
+  filters.forEach((f, i) => {
+    if (used.has(i)) return;
+    const def = defs.get(f.field);
+    if (!def) return;
+    used.add(i);
+    if (f.op === "gte" || f.op === "lte") {
+      const other = f.op === "gte" ? "lte" : "gte";
+      const j = filters.findIndex((g, k) => k !== i && !used.has(k) && g.field === f.field && g.op === other);
+      if (j >= 0) {
+        used.add(j);
+        const [lo, hi] = f.op === "gte" ? [f, filters[j]] : [filters[j], f];
+        chips.push({
+          key: `${f.field}-range`,
+          field: f.field,
+          text: describeFilter({ field: f.field, op: "between", value: [lo.value, hi.value] }, def, money),
+          indexes: [i, j],
+        });
+        return;
+      }
+    }
+    chips.push({ key: `${f.field}-${f.op}-${i}`, field: f.field, text: describeFilter(f, def, money), indexes: [i] });
+  });
+  return chips;
 }
