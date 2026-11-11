@@ -2908,13 +2908,6 @@ table.list td.dim {
   opacity: 0.4;
 }
 
-table.list td.drop-before {
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-
-table.list td.drop-after {
-  box-shadow: inset -3px 0 0 var(--accent);
-}
 
 /* the header being moved: lifted off the table, following the pointer */
 table.list th.dragging {
@@ -2922,17 +2915,23 @@ table.list th.dragging {
   /* see-through, so the headers it passes over stay readable underneath */
   opacity: 0.5;
   background: var(--raised);
-  box-shadow: var(--shadow), inset 0 0 0 1px var(--accent);
+  box-shadow: var(--shadow), inset 0 0 0 1px var(--border-strong);
   border-radius: 6px;
   will-change: transform;
 }
 
-table.list th.drop-before {
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-
-table.list th.drop-after {
-  box-shadow: inset -3px 0 0 var(--accent);
+/* where the dragged column will land: one glowing line over the table, at the edge between two columns */
+.drop-line {
+  position: fixed;
+  z-index: 150;
+  /* the header's divider is a 2px line 4px in from a column's right edge (see .col-resize::after), so the
+     drop line sits exactly on it, and the glow reads as that divider lighting up */
+  width: 2px;
+  margin-left: -6px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+  pointer-events: none;
 }
 
 /* the Name column stays in view when the table scrolls sideways; its cells need a solid background to cover what slides under */
@@ -3029,4 +3028,9 @@ table.list th:hover .th-button {
 
 table.list th.filler {
   cursor: default;
+}
+
+/* the moving header's own resize handle is hidden (the pointer is over it, so it would light up like a drop line) */
+table.list th.dragging .col-resize {
+  visibility: hidden;
 }

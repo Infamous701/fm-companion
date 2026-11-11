@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  aimAt,
+  changesOrder,
   clampWidth,
   dropBefore,
   isOrder,
@@ -87,5 +89,40 @@ describe("saved layout shapes", () => {
     expect(isWidths({ name: 200 })).toBe(true);
     expect(isWidths({ name: "wide" })).toBe(false);
     expect(isWidths([200])).toBe(false);
+  });
+});
+
+describe("aiming a drag", () => {
+  const spots = [
+    { key: "name", start: 0, end: 100 },
+    { key: "age", start: 100, end: 160 },
+    { key: "club", start: 160, end: 300 },
+  ];
+  it("finds the spot under the pointer and its side", () => {
+    expect(aimAt(spots, 120)).toEqual({ key: "age", side: "before", edge: 100 });
+    expect(aimAt(spots, 150)).toEqual({ key: "age", side: "after", edge: 160 });
+    expect(aimAt(spots, 200)).toEqual({ key: "club", side: "before", edge: 160 });
+  });
+  it("uses the nearest spot past either end", () => {
+    expect(aimAt(spots, -50)).toEqual({ key: "name", side: "before", edge: 0 });
+    expect(aimAt(spots, 999)).toEqual({ key: "club", side: "after", edge: 300 });
+  });
+  it("only ever puts the pinned column's side after", () => {
+    expect(aimAt(spots, 10, "name")).toEqual({ key: "name", side: "after", edge: 100 });
+  });
+  it("finds nothing when there is nothing", () => {
+    expect(aimAt([], 5)).toBeNull();
+  });
+});
+
+describe("whether a drop changes anything", () => {
+  it("is false over the column's own place and the edges it already sits at", () => {
+    expect(changesOrder(ALL, "club", { key: "club", side: "before" })).toBe(false);
+    expect(changesOrder(ALL, "club", { key: "age", side: "after" })).toBe(false);
+    expect(changesOrder(ALL, "club", { key: "ca", side: "before" })).toBe(false);
+  });
+  it("is true where it would move", () => {
+    expect(changesOrder(ALL, "club", { key: "age", side: "before" })).toBe(true);
+    expect(changesOrder(ALL, "club", { key: "pa", side: "after" })).toBe(true);
   });
 });

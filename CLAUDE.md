@@ -43,6 +43,8 @@ staff and clubs. Windows first, Mac later.
   edge, double-click to fit, arrow keys on the handle) and moved (drag a header, or the up/down buttons in the
   Columns menu); Name is pinned first and sticky; order and widths are saved in local storage
   (`lib/columns.ts`, `lib/useColumnLayout.ts`, a fixed-layout table with a `<colgroup>` in `views/Players.tsx`).
+  Dragging uses pointer events (`lib/pointerDrag.ts`), not HTML5 drag and drop, which the Tauri window does not
+  pass through; a single glowing `.drop-line` shows the landing spot, and only where a drop would change the order.
   The parsing is in `app/src/lib/command.ts`, the field-box logic in `sheet.ts`, the pitch layout in `pitch.ts`.
   Transfer and loan listing are one field, "Listed for" (a derived `listing` field in `fm-store`: none, transfer,
   loan, both; toggles in the sheet, `listed`/`loan`/`!loan` in the search box; logic in `lib/listing.ts`).

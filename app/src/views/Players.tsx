@@ -16,10 +16,11 @@ import type { PlayersRequest } from "../lib/search";
 import { formatDate, formatNumber } from "../lib/format";
 import { withGender } from "../lib/gender";
 import { WAGE_PERIODS, formatMoney, formatPounds, formatWage } from "../lib/money";
-import { dropBefore, PINNED, totalWidth, widthOf } from "../lib/columns";
+import { aimAt, changesOrder, dropBefore, PINNED, totalWidth, widthOf, type Hit, type Spot } from "../lib/columns";
 import { isWidthOrNull, OVERLAY_BELOW, panelWidth } from "../lib/panelWidth";
 import { clampPage, PAGE_SIZE, pageCount, pageForKey, stepProfile } from "../lib/paging";
 import { loadJson, saveJson } from "../lib/persist";
+import { startPointerDrag } from "../lib/pointerDrag";
 import { abilityBand, positionGroup } from "../lib/ratings";
 import { useColumnLayout } from "../lib/useColumnLayout";
 
@@ -132,7 +133,8 @@ export function Players({ request }: { request: PlayersRequest | null }) {
   // column order and widths (saved), the header being dragged and where it would land, the one being resized
   const layout = useColumnLayout(ALL_KEYS);
   const [dragKey, setDragKey] = useState<string | null>(null);
-  const [drop, setDrop] = useState<{ key: string; side: "before" | "after" } | null>(null);
+  // where the dragged column would land: the column and side, and the spot (screen pixels) for the drop line
+  const [drop, setDrop] = useState<{ key: string; side: "before" | "after"; x: number; top: number; height: number } | null>(null);
   const [resizing, setResizing] = useState<string | null>(null);
   // the Columns menu: the row being dragged and where it would land
   const [rowDrag, setRowDrag] = useState<string | null>(null);
@@ -146,8 +148,6 @@ export function Players({ request }: { request: PlayersRequest | null }) {
     () => layout.order.filter((k) => k === PINNED || shown.includes(k)).flatMap((k) => byKey.get(k) ?? []),
     [layout.order, shown, byKey],
   );
-  /** The bar on the side of a column where the dragged one will land (the header and every cell below it). */
-  const dropMark = (k: string) => (drop?.key === k && dragKey !== null ? (drop.side === "before" ? " drop-before" : " drop-after") : "");
   const tableMin = totalWidth(columns.map((c) => c.key), layout.widths);
 
   const endDrag = () => {
@@ -156,115 +156,79 @@ export function Players({ request }: { request: PlayersRequest | null }) {
   };
 
   /**
-   * Moving a column: press a header and drag sideways (after a few pixels, so a plain click still sorts).
-   * A bar shows which side of the header under the pointer the column will land on. This uses pointer events
-   * rather than the browser's drag and drop, which the app's window does not pass through.
+   * Moving a column: press a header and drag sideways (a click, with no drag, still sorts). The header itself
+   * follows the pointer, and one glowing line shows where the column will land. It is worked out from where
+   * each header sat when the drag began, since the dragged one then moves.
    */
   const startMove = (e: React.PointerEvent<HTMLElement>, key: string) => {
-    if (e.button !== 0 || key === PINNED || resizing !== null) return;
+    if (key === PINNED || resizing !== null) return;
     const header = e.currentTarget;
-    const pointerId = e.pointerId;
-    const startX = e.clientX;
-    let active = false;
-    let target: { key: string; side: "before" | "after" } | null = null;
-
-    // where each header sat when the drag began (the dragged one then moves with the pointer, so it is not measured live)
-    let spots: { key: string; left: number; right: number }[] = [];
-    const aim = (x: number) => {
-      if (spots.length === 0) return null;
-      const s = spots.find((p) => x >= p.left && x < p.right) ?? (x < spots[0].left ? spots[0] : spots[spots.length - 1]);
-      // nothing goes in front of the pinned column
-      const side = s.key === PINNED || x >= (s.left + s.right) / 2 ? "after" : "before";
-      return { key: s.key, side } as const;
-    };
-    const move = (ev: PointerEvent) => {
-      if (!active) {
-        if (Math.abs(ev.clientX - startX) < 5) return;
-        active = true;
+    let spots: Spot[] = [];
+    let frame = { top: 0, height: 0 };
+    let target: Hit | null = null;
+    startPointerDrag(e, "x", {
+      onStart: () => {
         spots = Array.from(tableRef.current?.querySelectorAll<HTMLElement>("thead th[data-col]") ?? []).map((h) => {
           const r = h.getBoundingClientRect();
-          return { key: h.dataset.col as string, left: r.left, right: r.right };
+          return { key: h.dataset.col as string, start: r.left, end: r.right };
         });
+        // the line spans the visible part of the table
+        const box = tableRef.current?.closest(".table-scroll")?.getBoundingClientRect();
+        frame = { top: box?.top ?? 0, height: box?.height ?? 0 };
         setDragKey(key);
-        header.setPointerCapture(pointerId);
-      }
-      // the header itself follows the pointer sideways
-      header.style.transform = `translateX(${ev.clientX - startX}px)`;
-      const next = aim(ev.clientX);
-      target = next;
-      setDrop((d) => (next && d?.key === next.key && d.side === next.side ? d : next));
-    };
-    const finish = (ev: PointerEvent) => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", finish);
-      window.removeEventListener("pointercancel", finish);
-      if (active) {
+      },
+      onMove: (x, dx) => {
+        header.style.transform = `translateX(${dx}px)`;
+        // the line only shows where a drop would really move the column: over its own place (or the edge it
+        // already sits at) it shows nothing, so a line always means "it will land here"
+        const hit = aimAt(spots, x, PINNED);
+        target = hit && changesOrder(layout.order, key, hit) ? hit : null;
+        const next = target && { key: target.key, side: target.side, x: target.edge, ...frame };
+        setDrop((d) => (next && d?.key === next.key && d.side === next.side && d.x === next.x ? d : next));
+      },
+      onEnd: (dropped) => {
         header.style.transform = "";
-        if (header.hasPointerCapture(pointerId)) header.releasePointerCapture(pointerId);
-        if (ev.type === "pointerup" && target) layout.move(key, dropBefore(layout.order, target.key, target.side));
+        if (dropped && target) layout.move(key, dropBefore(layout.order, target.key, target.side));
         endDrag();
+        // the click that ends the drag must not also sort
         justMoved.current = true;
         window.setTimeout(() => {
           justMoved.current = false;
         }, 0);
-      }
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", finish);
-    window.addEventListener("pointercancel", finish);
+      },
+    });
   };
 
   /**
-   * Moving a column in the Columns menu: press a row and drag up or down (after a few pixels, so a click on
-   * the name still ticks the box). A bar shows where it will land.
+   * Moving a column in the Columns menu: press a row and drag up or down (a click on the name still ticks the
+   * box). The row follows the pointer, and a bar shows where it will land.
    */
   const startRowMove = (e: React.PointerEvent<HTMLElement>, key: string) => {
-    if (e.button !== 0) return;
     const row = e.currentTarget;
-    const pointerId = e.pointerId;
-    const startY = e.clientY;
-    let active = false;
-    let target: { key: string; side: "before" | "after" } | null = null;
-
-    // where each row sat when the drag began (the dragged one then moves with the pointer)
-    let spots: { key: string; top: number; bottom: number }[] = [];
-    const aim = (y: number) => {
-      if (spots.length === 0) return null;
-      const s = spots.find((p) => y >= p.top && y < p.bottom) ?? (y < spots[0].top ? spots[0] : spots[spots.length - 1]);
-      return { key: s.key, side: y >= (s.top + s.bottom) / 2 ? "after" : "before" } as const;
-    };
-    const move = (ev: PointerEvent) => {
-      if (!active) {
-        if (Math.abs(ev.clientY - startY) < 5) return;
-        active = true;
+    let spots: Spot[] = [];
+    let target: Hit | null = null;
+    startPointerDrag(e, "y", {
+      onStart: () => {
         spots = Array.from(colListRef.current?.querySelectorAll<HTMLElement>("[data-colrow]") ?? []).map((r) => {
           const box = r.getBoundingClientRect();
-          return { key: r.dataset.colrow as string, top: box.top, bottom: box.bottom };
+          return { key: r.dataset.colrow as string, start: box.top, end: box.bottom };
         });
         setRowDrag(key);
-        row.setPointerCapture(pointerId);
-      }
-      // the row itself follows the pointer up and down
-      row.style.transform = `translateY(${ev.clientY - startY}px)`;
-      const next = aim(ev.clientY);
-      target = next;
-      setRowDrop((d) => (next && d?.key === next.key && d.side === next.side ? d : next));
-    };
-    const finish = (ev: PointerEvent) => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", finish);
-      window.removeEventListener("pointercancel", finish);
-      if (active) {
+      },
+      onMove: (y, dy) => {
+        row.style.transform = `translateY(${dy}px)`;
+        const hit = aimAt(spots, y);
+        target = hit && changesOrder(layout.order, key, hit) ? hit : null;
+        const next = target && { key: target.key, side: target.side };
+        setRowDrop((d) => (next && d?.key === next.key && d.side === next.side ? d : next));
+      },
+      onEnd: (dropped) => {
         row.style.transform = "";
-        if (row.hasPointerCapture(pointerId)) row.releasePointerCapture(pointerId);
-        if (ev.type === "pointerup" && target) layout.move(key, dropBefore(layout.order, target.key, target.side));
+        if (dropped && target) layout.move(key, dropBefore(layout.order, target.key, target.side));
         setRowDrag(null);
         setRowDrop(null);
-      }
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", finish);
-    window.addEventListener("pointercancel", finish);
+      },
+    });
   };
 
   /** Dragging a column's right edge: its width follows the pointer. */
@@ -577,11 +541,10 @@ export function Players({ request }: { request: PlayersRequest | null }) {
               <tr>
                 {columns.map((c) => {
                   const pinned = c.key === PINNED;
-                  const mark = drop?.key === c.key && dragKey !== null ? (drop.side === "before" ? " drop-before" : " drop-after") : "";
                   return (
                     <th
                       key={c.key}
-                      className={`${c.numeric ? "num" : ""}${pinned ? " pin" : ""}${dragKey === c.key ? " dragging" : ""}${mark}`.trim() || undefined}
+                      className={`${c.numeric ? "num" : ""}${pinned ? " pin" : ""}${dragKey === c.key ? " dragging" : ""}`.trim() || undefined}
                       aria-sort={sort.field === c.key ? (sort.desc ? "descending" : "ascending") : "none"}
                       data-col={c.key}
                       onPointerDown={(e) => startMove(e, c.key)}
@@ -631,7 +594,7 @@ export function Players({ request }: { request: PlayersRequest | null }) {
                     return (
                       <td
                         key={c.key}
-                        className={`${c.numeric ? "num" : ""}${c.key === PINNED ? " pin" : ""}${dragKey === c.key ? " dim" : ""}${dropMark(c.key)}`.trim() || undefined}
+                        className={`${c.numeric ? "num" : ""}${c.key === PINNED ? " pin" : ""}${dragKey === c.key ? " dim" : ""}`.trim() || undefined}
                         title={c.key === "value" || c.key === "wage" ? storedAs(p, c.key) : undefined}
                       >
                         {f ? (
@@ -663,6 +626,8 @@ export function Players({ request }: { request: PlayersRequest | null }) {
 
         </div>
       </div>
+
+      {dragKey !== null && drop && <div className="drop-line" style={{ left: drop.x, top: drop.top, height: drop.height }} aria-hidden="true" />}
 
       {openUid !== null && (
         <Drawer

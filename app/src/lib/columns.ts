@@ -81,3 +81,33 @@ export function dropBefore(order: string[], target: string, side: "before" | "af
   if (side === "before") return target;
   return order[order.indexOf(target) + 1] ?? null;
 }
+
+/** Where a column (or menu row) sat when a drag began, along the drag's axis. */
+export interface Spot {
+  key: string;
+  start: number;
+  end: number;
+}
+
+/** Which spot the pointer is over, which side of it, and the edge (a position) a bar on that side goes at. */
+export interface Hit {
+  key: string;
+  side: "before" | "after";
+  edge: number;
+}
+
+/**
+ * The spot under `pos` (past either end: the nearest one), and whether the pointer is in its first half
+ * ("before") or second ("after"). The pinned key only ever counts as "after".
+ */
+export function aimAt(spots: Spot[], pos: number, pinned?: string): Hit | null {
+  if (spots.length === 0) return null;
+  const spot = spots.find((s) => pos >= s.start && pos < s.end) ?? (pos < spots[0].start ? spots[0] : spots[spots.length - 1]);
+  const side = spot.key === pinned || pos >= (spot.start + spot.end) / 2 ? "after" : "before";
+  return { key: spot.key, side, edge: side === "before" ? spot.start : spot.end };
+}
+
+/** Whether dropping `key` at `hit` would really change the order (it does not over its own place). */
+export function changesOrder(order: string[], key: string, hit: { key: string; side: "before" | "after" }): boolean {
+  return moveBefore(order, key, dropBefore(order, hit.key, hit.side)) !== order;
+}
