@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { FieldDef, Filter, Page, PlayerProfile, PlayerRow, Sort } from "../bindings";
-import { ColumnsIcon, DensityIcon, SlidersIcon, SortDownIcon, SortUpIcon } from "../components/Icons";
+import { ColumnsIcon, DensityIcon, GripIcon, SlidersIcon, SortDownIcon, SortUpIcon } from "../components/Icons";
 import { Drawer } from "../components/Drawer";
 import { FilterChips } from "../components/FilterChips";
 import { FilterPanel } from "../components/FilterPanel";
@@ -16,10 +16,12 @@ import type { PlayersRequest } from "../lib/search";
 import { formatDate, formatNumber } from "../lib/format";
 import { withGender } from "../lib/gender";
 import { WAGE_PERIODS, formatMoney, formatPounds, formatWage } from "../lib/money";
+import { dropBefore, PINNED, totalWidth, widthOf } from "../lib/columns";
 import { isWidthOrNull, OVERLAY_BELOW, panelWidth } from "../lib/panelWidth";
 import { clampPage, PAGE_SIZE, pageCount, pageForKey, stepProfile } from "../lib/paging";
 import { loadJson, saveJson } from "../lib/persist";
 import { abilityBand, positionGroup } from "../lib/ratings";
+import { useColumnLayout } from "../lib/useColumnLayout";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -127,7 +129,169 @@ export function Players({ request }: { request: PlayersRequest | null }) {
   const fmtWage = useCallback((weekly: number) => formatWage(weekly, money), [money]);
   /** Column heading: the wage column says which period it shows. */
   const headingOf = (c: Column) => (c.key === "wage" ? `Wage ${WAGE_PERIODS[money.period].suffix}` : c.label);
-  const columns = useMemo(() => COLUMNS.filter((c) => c.key === "name" || shown.includes(c.key)), [shown]);
+  // column order and widths (saved), the header being dragged and where it would land, the one being resized
+  const layout = useColumnLayout(ALL_KEYS);
+  const [dragKey, setDragKey] = useState<string | null>(null);
+  const [drop, setDrop] = useState<{ key: string; side: "before" | "after" } | null>(null);
+  const [resizing, setResizing] = useState<string | null>(null);
+  // the Columns menu: the row being dragged and where it would land
+  const [rowDrag, setRowDrag] = useState<string | null>(null);
+  const [rowDrop, setRowDrop] = useState<{ key: string; side: "before" | "after" } | null>(null);
+  const colListRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
+  // the click that ends a column move must not also sort
+  const justMoved = useRef(false);
+  const colRefs = useRef<Record<string, HTMLTableColElement | null>>({});
+  const byKey = useMemo(() => new Map(COLUMNS.map((c) => [c.key, c])), []);
+  const columns = useMemo(
+    () => layout.order.filter((k) => k === PINNED || shown.includes(k)).flatMap((k) => byKey.get(k) ?? []),
+    [layout.order, shown, byKey],
+  );
+  const tableMin = totalWidth(columns.map((c) => c.key), layout.widths);
+
+  const endDrag = () => {
+    setDragKey(null);
+    setDrop(null);
+  };
+
+  /**
+   * Moving a column: press a header and drag sideways (after a few pixels, so a plain click still sorts).
+   * A bar shows which side of the header under the pointer the column will land on. This uses pointer events
+   * rather than the browser's drag and drop, which the app's window does not pass through.
+   */
+  const startMove = (e: React.PointerEvent<HTMLElement>, key: string) => {
+    if (e.button !== 0 || key === PINNED || resizing !== null) return;
+    const header = e.currentTarget;
+    const pointerId = e.pointerId;
+    const startX = e.clientX;
+    let active = false;
+    let target: { key: string; side: "before" | "after" } | null = null;
+
+    const heads = () => Array.from(tableRef.current?.querySelectorAll<HTMLElement>("thead th[data-col]") ?? []);
+    const aim = (x: number) => {
+      const all = heads();
+      if (all.length === 0) return null;
+      const over = all.find((h) => x >= h.getBoundingClientRect().left && x < h.getBoundingClientRect().right);
+      const h = over ?? (x < all[0].getBoundingClientRect().left ? all[0] : all[all.length - 1]);
+      const r = h.getBoundingClientRect();
+      const k = h.dataset.col as string;
+      // nothing goes in front of the pinned column
+      const side = k === PINNED || x >= r.left + r.width / 2 ? "after" : "before";
+      return { key: k, side } as const;
+    };
+    const move = (ev: PointerEvent) => {
+      if (!active) {
+        if (Math.abs(ev.clientX - startX) < 5) return;
+        active = true;
+        setDragKey(key);
+        header.setPointerCapture(pointerId);
+      }
+      const next = aim(ev.clientX);
+      target = next;
+      setDrop((d) => (next && d?.key === next.key && d.side === next.side ? d : next));
+    };
+    const finish = (ev: PointerEvent) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
+      if (active) {
+        if (header.hasPointerCapture(pointerId)) header.releasePointerCapture(pointerId);
+        if (ev.type === "pointerup" && target) layout.move(key, dropBefore(layout.order, target.key, target.side));
+        endDrag();
+        justMoved.current = true;
+        window.setTimeout(() => {
+          justMoved.current = false;
+        }, 0);
+      }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", finish);
+  };
+
+  /**
+   * Moving a column in the Columns menu: press a row and drag up or down (after a few pixels, so a click on
+   * the name still ticks the box). A bar shows where it will land.
+   */
+  const startRowMove = (e: React.PointerEvent<HTMLElement>, key: string) => {
+    if (e.button !== 0) return;
+    const row = e.currentTarget;
+    const pointerId = e.pointerId;
+    const startY = e.clientY;
+    let active = false;
+    let target: { key: string; side: "before" | "after" } | null = null;
+
+    const aim = (y: number) => {
+      const rows = Array.from(colListRef.current?.querySelectorAll<HTMLElement>("[data-colrow]") ?? []);
+      if (rows.length === 0) return null;
+      const over = rows.find((r) => y >= r.getBoundingClientRect().top && y < r.getBoundingClientRect().bottom);
+      const r = over ?? (y < rows[0].getBoundingClientRect().top ? rows[0] : rows[rows.length - 1]);
+      const box = r.getBoundingClientRect();
+      return { key: r.dataset.colrow as string, side: y >= box.top + box.height / 2 ? "after" : "before" } as const;
+    };
+    const move = (ev: PointerEvent) => {
+      if (!active) {
+        if (Math.abs(ev.clientY - startY) < 5) return;
+        active = true;
+        setRowDrag(key);
+        row.setPointerCapture(pointerId);
+      }
+      const next = aim(ev.clientY);
+      target = next;
+      setRowDrop((d) => (next && d?.key === next.key && d.side === next.side ? d : next));
+    };
+    const finish = (ev: PointerEvent) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
+      if (active) {
+        if (row.hasPointerCapture(pointerId)) row.releasePointerCapture(pointerId);
+        if (ev.type === "pointerup" && target) layout.move(key, dropBefore(layout.order, target.key, target.side));
+        setRowDrag(null);
+        setRowDrop(null);
+      }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", finish);
+  };
+
+  /** Dragging a column's right edge: its width follows the pointer. */
+  const startResize = (e: React.PointerEvent<HTMLElement>, key: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const handle = e.currentTarget;
+    const startX = e.clientX;
+    const startW = handle.closest("th")?.getBoundingClientRect().width ?? widthOf(layout.widths, key);
+    handle.setPointerCapture(e.pointerId);
+    setResizing(key);
+    const move = (ev: PointerEvent) => layout.setWidth(key, startW + (ev.clientX - startX));
+    const up = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
+      setResizing(null);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
+  };
+
+  /** Double click on the edge: as wide as the widest value in the column (measured with the column squeezed). */
+  const fitColumn = (key: string) => {
+    const col = colRefs.current[key];
+    const table = tableRef.current;
+    const at = columns.findIndex((c) => c.key === key);
+    if (!col || !table || at < 0) return;
+    const before = col.style.width;
+    col.style.width = "1px";
+    let widest = 0;
+    table.querySelectorAll<HTMLElement>(`tr > :nth-child(${at + 1})`).forEach((cell) => {
+      widest = Math.max(widest, cell.scrollWidth);
+    });
+    col.style.width = before;
+    if (widest > 0) layout.setWidth(key, widest + 2);
+  };
 
   /** Changes the filters from the latest list (the sheet applies several boxes in quick succession). */
   const updateFilters = useCallback((fn: (f: Filter[]) => Filter[]) => {
@@ -340,36 +504,107 @@ export function Players({ request }: { request: PlayersRequest | null }) {
           {columnsOpen && (
             <Popover align="right" label="Columns" onClose={() => setColumnsOpen(false)}>
               <h3>Columns</h3>
-              <div className="col-list">
-                {COLUMNS.filter((c) => c.key !== "name").map((c) => (
-                  <label key={c.key}>
-                    <input type="checkbox" checked={shown.includes(c.key)} onChange={() => toggleColumn(c.key)} />
-                    {c.label}
-                  </label>
-                ))}
+              <div className="col-list" ref={colListRef}>
+                {layout.order
+                  .filter((k) => k !== PINNED)
+                  .map((k) => {
+                    const c = byKey.get(k);
+                    if (!c) return null;
+                    const mark = rowDrop?.key === k && rowDrag !== null ? (rowDrop.side === "before" ? " drop-before" : " drop-after") : "";
+                    return (
+                      <div
+                        className={`col-row${rowDrag === k ? " dragging" : ""}${mark}`}
+                        key={k}
+                        data-colrow={k}
+                        onPointerDown={(e) => startRowMove(e, k)}
+                      >
+                        {/* drag the row to move it; with the keyboard, focus the grip and use the up and down arrows */}
+                        <button
+                          className="col-grip"
+                          aria-label={`Move ${c.label}: use the up and down arrow keys`}
+                          title="Drag the row to move it"
+                          onKeyDown={(e) => {
+                            if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+                            e.preventDefault();
+                            layout.shift(k, e.key === "ArrowUp" ? -1 : 1);
+                          }}
+                        >
+                          <GripIcon />
+                        </button>
+                        <label>
+                          <input type="checkbox" checked={shown.includes(k)} onChange={() => toggleColumn(k)} />
+                          {c.label}
+                        </label>
+                      </div>
+                    );
+                  })}
               </div>
+              <button className="btn quiet col-reset" onClick={layout.reset} title="Default order and widths">
+                Reset layout
+              </button>
             </Popover>
           )}
         </span>
       </div>
 
-      <div className="table-card">
+      <div className={resizing ? "table-card resizing" : dragKey ? "table-card moving" : "table-card"}>
         <div className={fetching ? "table-scroll stale" : "table-scroll"}>
-          <table className={density === "compact" ? "list dense" : "list"}>
+          <table ref={tableRef} className={density === "compact" ? "list fixed dense" : "list fixed"} style={{ minWidth: tableMin }}>
+            <colgroup>
+              {columns.map((c) => (
+                <col
+                  key={c.key}
+                  ref={(el) => {
+                    colRefs.current[c.key] = el;
+                  }}
+                  style={{ width: widthOf(layout.widths, c.key) }}
+                />
+              ))}
+              <col />
+            </colgroup>
             <thead>
               <tr>
-                {columns.map((c) => (
-                  <th
-                    key={c.key}
-                    className={c.numeric ? "num" : undefined}
-                    aria-sort={sort.field === c.key ? (sort.desc ? "descending" : "ascending") : "none"}
-                  >
-                    <button className="th-button" onClick={() => sortBy(c.key)}>
-                      {headingOf(c)}
-                      <span className="sort-mark" aria-hidden="true">{sort.field === c.key ? sort.desc ? <SortDownIcon /> : <SortUpIcon /> : null}</span>
-                    </button>
-                  </th>
-                ))}
+                {columns.map((c) => {
+                  const pinned = c.key === PINNED;
+                  const mark = drop?.key === c.key && dragKey !== null ? (drop.side === "before" ? " drop-before" : " drop-after") : "";
+                  return (
+                    <th
+                      key={c.key}
+                      className={`${c.numeric ? "num" : ""}${pinned ? " pin" : ""}${dragKey === c.key ? " dragging" : ""}${mark}`.trim() || undefined}
+                      aria-sort={sort.field === c.key ? (sort.desc ? "descending" : "ascending") : "none"}
+                      data-col={c.key}
+                      onPointerDown={(e) => startMove(e, c.key)}
+                      onClick={() => {
+                        if (!justMoved.current) sortBy(c.key);
+                      }}
+                      title={pinned ? "Click to sort" : "Click to sort, drag to move"}
+                    >
+                      {/* the whole header sorts; the button is there for the keyboard (its click reaches the header) */}
+                      <button className="th-button">
+                        {headingOf(c)}
+                        <span className="sort-mark" aria-hidden="true">{sort.field === c.key ? sort.desc ? <SortDownIcon /> : <SortUpIcon /> : null}</span>
+                      </button>
+                      <span
+                        className="col-resize"
+                        role="separator"
+                        aria-orientation="vertical"
+                        aria-label={`Resize ${headingOf(c)}`}
+                        title="Drag to resize, double-click to fit"
+                        tabIndex={0}
+                        onPointerDown={(e) => startResize(e, c.key)}
+                        onDoubleClick={() => fitColumn(c.key)}
+                        onClick={(e) => e.stopPropagation()}
+                        onKeyDown={(e) => {
+                          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+                          e.preventDefault();
+                          const step = (e.shiftKey ? 40 : 10) * (e.key === "ArrowRight" ? 1 : -1);
+                          layout.setWidth(c.key, widthOf(layout.widths, c.key) + step);
+                        }}
+                      />
+                    </th>
+                  );
+                })}
+                <th className="filler" aria-hidden="true" />
               </tr>
             </thead>
             <tbody>
@@ -385,7 +620,7 @@ export function Players({ request }: { request: PlayersRequest | null }) {
                     return (
                       <td
                         key={c.key}
-                        className={c.numeric ? "num" : undefined}
+                        className={`${c.numeric ? "num" : ""}${c.key === PINNED ? " pin" : ""}`.trim() || undefined}
                         title={c.key === "value" || c.key === "wage" ? storedAs(p, c.key) : undefined}
                       >
                         {f ? (
@@ -405,6 +640,7 @@ export function Players({ request }: { request: PlayersRequest | null }) {
                       </td>
                     );
                   })}
+                  <td className="filler" aria-hidden="true" />
                 </tr>
               ))}
             </tbody>

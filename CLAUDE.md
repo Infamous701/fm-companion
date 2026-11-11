@@ -39,7 +39,10 @@ staff and clubs. Windows first, Mac later.
   a pitch for best position, quick filters; `components/FilterPanel.tsx`, section logic in `lib/panel.ts`; resizable by dragging its edge, width logic in `lib/panelWidth.ts`); chips;
   money typed in the chosen currency; sortable and choosable columns; 50 rows per page with numbered
   pages, a go-to box and `[` `]` / Ctrl+Home / Ctrl+End keys (`components/Pager.tsx`, logic in `lib/paging.ts`);
-  profile in a side panel whose arrows carry on across pages).
+  profile in a side panel whose arrows carry on across pages). Columns can be resized (drag a header's right
+  edge, double-click to fit, arrow keys on the handle) and moved (drag a header, or the up/down buttons in the
+  Columns menu); Name is pinned first and sticky; order and widths are saved in local storage
+  (`lib/columns.ts`, `lib/useColumnLayout.ts`, a fixed-layout table with a `<colgroup>` in `views/Players.tsx`).
   The parsing is in `app/src/lib/command.ts`, the field-box logic in `sheet.ts`, the pitch layout in `pitch.ts`.
   Transfer and loan listing are one field, "Listed for" (a derived `listing` field in `fm-store`: none, transfer,
   loan, both; toggles in the sheet, `listed`/`loan`/`!loan` in the search box; logic in `lib/listing.ts`).

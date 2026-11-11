@@ -2812,3 +2812,194 @@ body.resizing {
   cursor: col-resize;
   user-select: none;
 }
+
+/* ---- players table: fixed layout, resizable and movable columns ---- */
+
+/* column widths come from the <col> elements (the user's, or the defaults); a long value ends with an ellipsis */
+table.list.fixed {
+  table-layout: fixed;
+  width: 100%;
+}
+
+table.list.fixed th,
+table.list.fixed td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+table.list.fixed td .cell-link {
+  display: block;
+  width: 100%;
+  text-align: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+table.list.fixed td .sub.clip,
+table.list.fixed td .cell-link .sub {
+  max-width: 100%;
+}
+
+table.list.fixed .th-button {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* the empty column after the last: it takes whatever width is left over */
+table.list th.filler,
+table.list td.filler {
+  padding: 0;
+}
+
+/* the handle on a header's right edge */
+.col-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.col-resize::after {
+  content: "";
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  right: 4px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--border-strong);
+  transition: background 0.15s;
+}
+
+table.list th:hover .col-resize::after,
+.col-resize:hover::after,
+.col-resize:focus-visible::after,
+.table-card.resizing .col-resize::after {
+  background: var(--accent);
+}
+
+.col-resize:focus-visible {
+  outline: none;
+}
+
+.table-card.resizing,
+.table-card.resizing * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+
+/* moving a header: it fades, and a bar shows which side of the target it will land on */
+.table-card.moving,
+.table-card.moving * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+table.list th.dragging {
+  opacity: 0.45;
+}
+
+table.list th.drop-before {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+table.list th.drop-after {
+  box-shadow: inset -3px 0 0 var(--accent);
+}
+
+/* the Name column stays in view when the table scrolls sideways; its cells need a solid background to cover what slides under */
+table.list th.pin {
+  left: 0;
+  z-index: 3;
+}
+
+table.list tbody tr td.pin {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
+table.list tbody tr:nth-child(even) td.pin {
+  background: color-mix(in srgb, var(--text) 3.5%, var(--surface));
+}
+
+table.list tbody tr:hover td.pin,
+table.list tbody tr.selected td.pin {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+/* the Columns menu: a row per column; drag a row to move it */
+.col-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 6px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.col-row label {
+  flex: 1;
+}
+
+.col-row.dragging {
+  opacity: 0.45;
+}
+
+.col-row.drop-before {
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+
+.col-row.drop-after {
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+.col-grip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--faint);
+  cursor: grab;
+}
+
+.col-row:hover .col-grip,
+.col-grip:focus-visible {
+  color: var(--text);
+}
+
+.col-grip:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.col-reset {
+  margin-top: 6px;
+  width: 100%;
+}
+
+/* header text is never selected by a press-and-drag (that is how a column is moved); a header is clickable all over */
+table.list th {
+  user-select: none;
+  cursor: pointer;
+}
+
+table.list th:hover .th-button {
+  color: var(--text);
+}
+
+table.list th.filler {
+  cursor: default;
+}

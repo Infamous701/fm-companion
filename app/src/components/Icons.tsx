@@ -13,6 +13,7 @@ import {
   PanelLeftClose,
   Columns3,
   Database,
+  GripVertical,
   History,
   RefreshCw,
   Search,
@@ -46,6 +47,8 @@ export const PageFirstIcon = icon(ChevronsLeft, 16);
 export const PagePrevIcon = icon(ChevronLeft, 16);
 export const PageNextIcon = icon(ChevronRight, 16);
 export const PageLastIcon = icon(ChevronsRight, 16);
+/** The grip on a row that can be dragged to a new place. */
+export const GripIcon = icon(GripVertical, 14);
 export const CollapseIcon = icon(PanelLeftClose, 16);
 export const ChevronDownIcon = icon(ChevronDown, 14);
 export const CheckIcon = icon(Check, 14);
