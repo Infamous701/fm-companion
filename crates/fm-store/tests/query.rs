@@ -75,6 +75,7 @@ fn data() -> ScanData {
     {
         let p = john.player.as_mut().unwrap();
         p.attributes = vec![10, 8];
+        p.world_reputation = Some(9000);
         p.positions = vec![0, 5];
         p.best_position = Some("MC".into());
     }
@@ -580,11 +581,18 @@ fn searching_for_people() {
     let hits = |text: &str| s.search_people(text, 50).unwrap();
     let names = |h: &[fm_store::PersonHit]| h.iter().map(|p| p.name.clone()).collect::<Vec<_>>();
 
-    // by name: players and staff, best ability first
-    assert_eq!(names(&hits("smith")), vec!["Olivia Smith", "John Smith", "john smith"]);
+    // by name: players and staff, the best known (world reputation) first, then by potential ability
+    assert_eq!(names(&hits("smith")), vec!["John Smith", "Olivia Smith", "john smith"]);
     assert_eq!(names(&hits("SHARMAN")), vec!["James Sharman"]);
     // "an" is in Kylian, Haaland, Sharman and Francesco; best ability first, players and staff mixed
     assert_eq!(names(&hits("an")), vec!["Kylian Mbappé", "Erling Haaland", "James Sharman", "Francesco Mazzocchetti"]);
+
+    // a closer name beats a better player: "ma" starts a word in "Mazzocchetti" but is only inside "Sharman"; a surname counts as much as a first name
+    assert_eq!(names(&hits("ma")), vec!["Francesco Mazzocchetti", "James Sharman"]);
+    // players only leaves staff out before the limit applies
+    assert!(s.search_players("sharman", 50).unwrap().is_empty());
+    assert!(s.search_players("ma", 50).unwrap().iter().all(|p| p.name != "James Sharman"));
+    assert_eq!(s.search_players("smith", 50).unwrap().len(), 3);
 
     // by the id FM shows on a profile; an id match comes first
     let by_id = hits("10");
@@ -606,6 +614,19 @@ fn searching_for_people() {
     // the user's mark shows in the result
     s.verification_set(1, VerificationResult::Match, None).unwrap();
     assert_eq!(hits("haaland")[0].verification.as_deref(), Some("match"));
+}
+
+#[test]
+fn searching_for_clubs_and_nations() {
+    let s = store();
+    let places = |t: &str| s.search_places(t, 3).unwrap().into_iter().map(|p| format!("{}:{}", p.kind, p.name)).collect::<Vec<_>>();
+    assert_eq!(places("manchester"), vec!["club:Manchester City"]);
+    assert_eq!(places("CITY"), vec!["club:Manchester City"], "a later word counts, and case is ignored");
+    assert_eq!(places("nor"), vec!["nation:Norway"]);
+    assert_eq!(places("real"), vec!["club:Real Madrid C.F."]);
+    assert!(places("m").is_empty(), "two characters at least");
+    assert!(places("zzz").is_empty());
+    assert!(places("%%").is_empty(), "wildcards are literal");
 }
 
 #[test]

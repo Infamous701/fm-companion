@@ -2292,10 +2292,197 @@ table.list td .cell-link .sub {
   }
 }
 
-/* the command bar sat in a row before: in the page's column it must not grow */
-.list-main > .cmd {
-  flex: none;
+/* ---- the search box in the top bar ---- */
+
+.gsearch {
+  position: relative;
+  flex: 0 1 520px;
+  min-width: 160px;
+  /* auto margins centre the box in the space between the links and the settings */
+  margin: 0 auto;
+}
+
+.gsearch-all.default {
+  background: var(--accent-soft);
+}
+
+.gsearch-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--raised);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.gsearch-box:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.gsearch-icon {
+  display: inline-flex;
+  color: var(--accent);
+}
+
+.sort-mark {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 4px;
+}
+
+.gsearch-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 0.92rem;
+}
+
+.gsearch-input:focus {
+  box-shadow: none;
+}
+
+.gsearch-key {
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.gsearch-box:focus-within .gsearch-key {
+  display: none;
+}
+
+.gsearch-drop {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  min-width: 340px;
+  max-height: 70vh;
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+
+.gsearch-head {
+  padding: 4px 8px;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.gsearch-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gsearch-head-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gsearch-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8rem;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.gsearch-clear:hover,
+.gsearch-clear:focus-visible {
+  color: var(--bad);
+}
+
+.gsearch-query {
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-weight: 500;
+  font-size: 0.88rem;
+  white-space: normal;
+}
+
+.gsearch-note {
+  margin: 0;
+  padding: 6px 8px;
+}
+
+.gsearch-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
   width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gsearch-row.active,
+.gsearch-row:hover {
+  background: var(--accent-soft);
+}
+
+.gsearch-name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.gsearch-meta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85rem;
+}
+
+.gsearch-ca {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+.gsearch-all {
+  width: 100%;
+  margin-top: 4px;
+  padding: 7px 8px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gsearch-filter,
+.gsearch-suggest,
+.gsearch-errors {
+  padding: 6px 8px;
 }
 
 /* ---- the handle that resizes the filter panel ---- */

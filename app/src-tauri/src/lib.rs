@@ -10,7 +10,7 @@ use std::sync::Mutex;
 
 use fm_layout::LayoutSet;
 use fm_store::{
-    DbSummary, FieldDef, Page, PersonHit, PlayerProfile, PlayerRow, Query, StaffProfile, Store, Subject, VerificationCounts, VerificationEntry,
+    DbSummary, FieldDef, Page, PersonHit, PlaceHit, PlayerProfile, PlayerRow, Query, StaffProfile, Store, Subject, VerificationCounts, VerificationEntry,
     VerificationResult,
 };
 use serde::Serialize;
@@ -166,6 +166,16 @@ fn search_people(state: tauri::State<AppState>, text: String) -> Result<Vec<Pers
 }
 
 #[tauri::command]
+fn search_players(state: tauri::State<AppState>, text: String) -> Result<Vec<PersonHit>, String> {
+    with_store(&state, |s| db(s.search_players(&text, fm_store::MAX_HITS)))
+}
+
+#[tauri::command]
+fn search_places(state: tauri::State<AppState>, text: String) -> Result<Vec<PlaceHit>, String> {
+    with_store(&state, |s| db(s.search_places(&text, 3)))
+}
+
+#[tauri::command]
 fn list_players(state: tauri::State<AppState>, query: Query) -> Result<Page<PlayerRow>, String> {
     with_store(&state, |s| db(s.list_players(&query)))
 }
@@ -306,6 +316,8 @@ pub fn run() {
             summary,
             layout_status_cmd,
             search_people,
+            search_players,
+            search_places,
             list_players,
             field_catalogue,
             suggest,

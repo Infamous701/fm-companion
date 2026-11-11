@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { FieldDef, Filter, Page, PlayerProfile, PlayerRow, Sort } from "../bindings";
-import { CommandBar } from "../components/CommandBar";
-import { ColumnsIcon, DensityIcon, SlidersIcon } from "../components/Icons";
+import { ColumnsIcon, DensityIcon, SlidersIcon, SortDownIcon, SortUpIcon } from "../components/Icons";
 import { Drawer } from "../components/Drawer";
 import { FilterChips } from "../components/FilterChips";
 import { FilterPanel } from "../components/FilterPanel";
@@ -11,7 +10,8 @@ import { Popover } from "../components/Popover";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { isFilterList } from "../lib/filters";
-import { selectableFields } from "../lib/sheet";
+import { mergeFilters } from "../lib/command";
+import type { PlayersRequest } from "../lib/search";
 import { formatDate, formatNumber } from "../lib/format";
 import { withGender } from "../lib/gender";
 import { WAGE_PERIODS, formatMoney, formatPounds, formatWage } from "../lib/money";
@@ -102,7 +102,7 @@ const isDensity = (v: unknown): v is "comfortable" | "compact" => v === "comfort
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; page: Page<PlayerRow> };
 
 /** Players of the save: quick filters, filter chips, a sortable table, and a profile in a side panel. */
-export function Players() {
+export function Players({ request }: { request: PlayersRequest | null }) {
   const { money, gender, dataVersion } = useApp();
   const [defs, setDefs] = useState<FieldDef[] | null>(null);
   const [today, setToday] = useState<string>("");
@@ -131,6 +131,12 @@ export function Players() {
     setPageNo(0);
   }, []);
   const setFilters = (f: Filter[]) => updateFilters(() => f);
+  // the search box in the top bar: open a player, or add the filters it read
+  useEffect(() => {
+    if (!request) return;
+    if (request.kind === "open") setOpenUid(request.uid);
+    else updateFilters((list) => mergeFilters(list, request.filters));
+  }, [request, updateFilters]);
   useEffect(() => saveJson("players.filters", filters), [filters]);
   // the panel's width: what the user dragged it to, else a width that suits this window
   const [remembered, setRemembered] = useState<number | null>(() => loadJson("panel.width", null, isWidthOrNull));
@@ -249,7 +255,6 @@ export function Players() {
         <div className="list-main">
           {defs && (
             <>
-              <CommandBar defs={selectableFields(defs)} filters={usable} onChange={setFilters} />
               <FilterChips
                 defs={defs}
                 filters={usable}
@@ -319,7 +324,7 @@ export function Players() {
                   >
                     <button className="th-button" onClick={() => sortBy(c.key)}>
                       {headingOf(c)}
-                      <span aria-hidden="true">{sort.field === c.key ? (sort.desc ? " ▼" : " ▲") : ""}</span>
+                      <span className="sort-mark" aria-hidden="true">{sort.field === c.key ? sort.desc ? <SortDownIcon /> : <SortUpIcon /> : null}</span>
                     </button>
                   </th>
                 ))}

@@ -167,6 +167,15 @@ pub struct PersonHit {
     pub verification: Option<String>,
 }
 
+/// A club or a nation whose name matches a search ([`Store::search_places`]).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PlaceHit {
+    /// `club` or `nation`.
+    pub kind: String,
+    pub name: String,
+}
+
 /// The most hits one search returns.
 pub const MAX_HITS: u32 = 50;
 
@@ -216,9 +225,47 @@ impl Store {
     }
 
     /// Finds people by their id (the number FM shows on a profile) or by part of their name,
-    /// players and staff alike. An id match comes first, then the best by ability. A name needs at
-    /// least two characters.
+    /// players and staff alike. An id match comes first, then the closest name (the whole name; a
+    /// name with any word that starts with the text, so a surname counts as much as a first name;
+    /// then the text anywhere), then world reputation (the best known first), then potential
+    /// ability. A name needs at least two characters.
     pub fn search_people(&self, text: &str, limit: u32) -> Result<Vec<PersonHit>> {
+        self.search(text, limit, false)
+    }
+
+    /// The same search, for players only (people who are only staff are left out before the limit
+    /// applies, so they cannot crowd players out).
+    pub fn search_players(&self, text: &str, limit: u32) -> Result<Vec<PersonHit>> {
+        self.search(text, limit, true)
+    }
+
+    /// Clubs and nations with a word that starts with `text` ("united" finds Manchester United), at
+    /// most `each` of each, the whole-name and name-prefix matches first. Needs two characters.
+    pub fn search_places(&self, text: &str, each: u32) -> Result<Vec<PlaceHit>> {
+        let text = text.trim();
+        if text.chars().count() < 2 {
+            return Ok(Vec::new());
+        }
+        let escaped = text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
+        let (starts, word_starts) = (format!("{escaped}%"), format!("% {escaped}%"));
+        let mut out = Vec::new();
+        for (kind, table) in [("club", "club"), ("nation", "nation")] {
+            let sql = format!(
+                "SELECT DISTINCT name FROM {table}
+                 WHERE name LIKE ?1 ESCAPE '\\' OR name LIKE ?2 ESCAPE '\\'
+                 ORDER BY (lower(name) = lower(?3)) DESC, (name LIKE ?1 ESCAPE '\\') DESC, name COLLATE NOCASE
+                 LIMIT ?4"
+            );
+            let mut st = self.conn.prepare(&sql)?;
+            let names = st
+                .query_map(params![starts, word_starts, text, each.clamp(1, 10)], |r| r.get::<_, String>(0))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            out.extend(names.into_iter().map(|name| PlaceHit { kind: kind.into(), name }));
+        }
+        Ok(out)
+    }
+
+    fn search(&self, text: &str, limit: u32, players_only: bool) -> Result<Vec<PersonHit>> {
         let text = text.trim();
         let uid: i64 = text.parse::<u32>().map(i64::from).unwrap_or(-1);
         if uid < 0 && text.chars().count() < 2 {
@@ -234,16 +281,26 @@ impl Store {
              LEFT JOIN contract co ON co.person_uid = pe.person_uid
              LEFT JOIN club cl ON cl.club_uid = co.club_uid
              LEFT JOIN verification v ON v.person_uid = pe.person_uid
-             WHERE pe.person_uid = ?1 OR pe.display_name LIKE ?2 ESCAPE '\\'
-             ORDER BY (pe.person_uid = ?1) DESC, COALESCE(pl.current_ability, st.current_ability, 0) DESC,
+             WHERE (pe.person_uid = ?1 OR pe.display_name LIKE ?2 ESCAPE '\\')
+               AND (?7 = 0 OR pl.person_uid IS NOT NULL)
+             ORDER BY (pe.person_uid = ?1) DESC,
+                      CASE WHEN lower(pe.display_name) = lower(?4) THEN 0
+                           WHEN pe.display_name LIKE ?5 ESCAPE '\\'
+                             OR pe.display_name LIKE ?6 ESCAPE '\\' THEN 1
+                           ELSE 2 END,
+                      COALESCE(pl.world_reputation, st.world_reputation, 0) DESC,
+                      COALESCE(pl.potential_ability, st.potential_ability, 0) DESC,
                       pe.person_uid
              LIMIT ?3",
             &today,
         );
-        let pattern = format!("%{}%", text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
+        let escaped = text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
+        let pattern = format!("%{escaped}%");
+        let starts = format!("{escaped}%");
+        let word_starts = format!("% {escaped}%");
         let mut st = self.conn.prepare(&sql)?;
         let rows = st
-            .query_map(params![uid, pattern, limit.clamp(1, MAX_HITS)], |r| {
+            .query_map(params![uid, pattern, limit.clamp(1, MAX_HITS), text, starts, word_starts, players_only], |r| {
                 Ok(PersonHit {
                     uid: r.get(0)?,
                     name: r.get(1)?,

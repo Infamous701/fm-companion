@@ -21,6 +21,7 @@ fn generate() -> String {
         ScanFinished::decl(),
         FinishKind::decl(),
         PersonHit::decl(),
+        PlaceHit::decl(),
         DbSummary::decl(),
         ScanInfo::decl(),
         // queries and lists

@@ -61,6 +61,12 @@ kind: string, age: number | null, is_female: boolean, club: string | null, ca: n
  */
 verification: string | null, };
 
+export type PlaceHit = { 
+/**
+ * `club` or `nation`.
+ */
+kind: string, name: string, };
+
 export type DbSummary = { schema_version: number, latest_scan: ScanInfo | null, scans: number, history_rows: number, people: number, players: number, staff: number, clubs: number, teams: number, 
 /**
  * The date ages are computed at.

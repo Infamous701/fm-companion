@@ -8,6 +8,7 @@ import type {
   LayoutStatus,
   Page,
   PersonHit,
+  PlaceHit,
   PlayerProfile,
   PlayerRow,
   Query,
@@ -35,6 +36,8 @@ export const api = {
   layoutStatus: () => call<LayoutStatus>("layout_status_cmd"),
 
   searchPeople: (text: string) => call<PersonHit[]>("search_people", { text }),
+  searchPlayers: (text: string) => call<PersonHit[]>("search_players", { text }),
+  searchPlaces: (text: string) => call<PlaceHit[]>("search_places", { text }),
   listPlayers: (query: Query) => call<Page<PlayerRow>>("list_players", { query }),
   fieldCatalogue: (subject: Subject) => call<FieldDef[]>("field_catalogue", { subject }),
   suggest: (subject: Subject, field: string, prefix: string) => call<string[]>("suggest", { subject, field, prefix }),

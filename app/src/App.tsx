@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { TopBar, type View } from "./components/TopBar";
 import { AppProvider, useApp } from "./lib/context";
 import { describeScan } from "./lib/scanBar";
+import type { PlayersAsk, PlayersRequest } from "./lib/search";
 import { applyTheme, loadTheme, saveTheme, watchSystemTheme, type Theme } from "./lib/theme";
 import { Players } from "./views/Players";
 import { Summary } from "./views/Summary";
@@ -18,7 +19,13 @@ export function App() {
 function Shell() {
   const [view, setView] = useState<View>("players");
   const [theme, setTheme] = useState<Theme>(loadTheme);
+  const [request, setRequest] = useState<PlayersRequest | null>(null);
   const { scan, rescan } = useApp();
+  /** The search box asks the Players screen to open a player or add filters, and takes the user there. */
+  const toPlayers = (r: PlayersAsk) => {
+    setRequest((prev) => ({ ...r, nonce: (prev?.nonce ?? 0) + 1 }) as PlayersRequest);
+    setView("players");
+  };
   const problem = describeScan(scan);
 
   useEffect(() => {
@@ -30,7 +37,7 @@ function Shell() {
 
   return (
     <div className="app">
-      <TopBar view={view} onView={setView} theme={theme} onTheme={setTheme} />
+      <TopBar view={view} onView={setView} theme={theme} onTheme={setTheme} onRequest={toPlayers} />
 
       {problem?.tone === "problem" && (
         <div className="banner" role="alert">
@@ -46,7 +53,7 @@ function Shell() {
       <main className={view === "players" ? "page wide" : "page"}>
         {/* kept mounted, so the filters and the page survive a visit to another screen */}
         <div className="players-view" hidden={view !== "players"}>
-          <Players />
+          <Players request={request} />
         </div>
         {view === "verify" && <Verify />}
         {view === "summary" && <Summary />}

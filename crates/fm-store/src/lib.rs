@@ -21,7 +21,7 @@ pub use data::{
     Team,
 };
 pub use profile::{
-    ClubProfile, ContractView, DbSummary, NamedValue, PersonHit, PersonView, PlayerProfile, ScanInfo,
+    ClubProfile, ContractView, DbSummary, NamedValue, PersonHit, PersonView, PlaceHit, PlayerProfile, ScanInfo,
     StaffProfile, TeamView, MAX_HITS,
 };
 pub use query::{

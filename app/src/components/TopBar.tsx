@@ -2,7 +2,9 @@ import type { ReactNode } from "react";
 import type { Theme } from "../lib/theme";
 import { useApp } from "../lib/context";
 import { describeScan } from "../lib/scanBar";
+import type { PlayersAsk } from "../lib/search";
 import { CurrencyPicker } from "./CurrencyPicker";
+import { SearchBar } from "./SearchBar";
 import icon from "../assets/fmc-icon.png";
 import { DatabaseIcon, PlayersIcon, RefreshIcon, VerifyIcon } from "./Icons";
 import { ThemePicker } from "./ThemePicker";
@@ -16,11 +18,12 @@ const LINKS: { view: View; label: string; icon: ReactNode }[] = [
 ];
 
 /** The brand, the links to every screen, the money setting, the theme and the connection to the game. */
-export function TopBar({ view, onView, theme, onTheme }: {
+export function TopBar({ view, onView, theme, onTheme, onRequest }: {
   view: View;
   onView: (v: View) => void;
   theme: Theme;
   onTheme: (t: Theme) => void;
+  onRequest: (r: PlayersAsk) => void;
 }) {
   return (
     <header className="topnav">
@@ -44,7 +47,7 @@ export function TopBar({ view, onView, theme, onTheme }: {
           </button>
         ))}
       </nav>
-      <span className="top-spacer" />
+      <SearchBar onRequest={onRequest} />
       <CurrencyPicker />
       <ThemePicker theme={theme} onChange={onTheme} />
       <ScanPill />
