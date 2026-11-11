@@ -86,7 +86,8 @@ export function FilterPanel({ subject, defs, filters, update, today, focus, onHi
           <SlidersIcon /> Filters
         </h2>
         {filters.length > 0 && (
-          <button className="btn quiet fp-clearall" onClick={() => update(() => [])}>
+          <button className="btn quiet fp-clearall clear-btn" onClick={() => update(() => [])}>
+            <ClearIcon />
             Clear all
           </button>
         )}
@@ -173,7 +174,8 @@ function Section({ title, open, count, onToggle, onClear, children }: {
           {count > 0 && <span className="fp-badge" aria-label={`${count} active`}>{count}</span>}
         </button>
         {onClear && (
-          <button className="fp-clear" onClick={onClear} aria-label={`Clear the ${title} filters`}>
+          <button className="fp-clear clear-btn" onClick={onClear} aria-label={`Clear the ${title} filters`}>
+            <ClearIcon />
             clear
           </button>
         )}

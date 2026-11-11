@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { FieldDef, Filter } from "../bindings";
 import { useApp } from "../lib/context";
 import { chipsFor } from "../lib/filters";
-import { CloseIcon } from "./Icons";
+import { ClearIcon, CloseIcon } from "./Icons";
 
 /**
  * What is filtering the list, one chip per condition (a field's min and max share a chip). The ×
@@ -34,7 +34,8 @@ export function FilterChips({ defs, filters, onChange, onEdit }: {
           </button>
         </span>
       ))}
-      <button className="btn quiet" onClick={() => onChange([])}>
+      <button className="btn quiet clear-btn" onClick={() => onChange([])}>
+        <ClearIcon />
         Clear all
       </button>
     </div>

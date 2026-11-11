@@ -2236,8 +2236,22 @@ table.list td .cell-link .sub {
   cursor: pointer;
 }
 
-.fp-clear:hover {
+/* every "clear" control: a small X before the word, muted until it is hovered or reached by keyboard, then red */
+.clear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.clear-btn:hover:not(:disabled),
+.clear-btn:focus-visible {
   color: var(--bad);
+}
+
+.btn.quiet.clear-btn:hover:not(:disabled) {
+  color: var(--bad);
+  border-color: transparent;
+  background: var(--bad-bg);
 }
 
 .fp-body {
