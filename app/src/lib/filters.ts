@@ -3,7 +3,8 @@
 // is wrong. The backend checks everything again, so this only exists to give good messages early.
 
 import type { FieldDef, FieldKind, Filter, Op, Value } from "../bindings";
-import { convert, type MoneySetting } from "./money";
+import { formatDate } from "./format";
+import { convert, formatMoney, type MoneySetting } from "./money";
 
 export interface FilterRow {
   /** Identity for React; not sent. */
@@ -146,4 +147,64 @@ export function buildFilters(rows: FilterRow[], defs: Map<string, FieldDef>, mon
     else errors.set(r.id, b.why);
   }
   return { filters, errors };
+}
+
+// ---- chips: a filter as a short phrase, and back into a row for editing ----
+
+const SYMBOL: Partial<Record<Op, string>> = { gte: "≥", lte: "≤", eq: "=", ne: "≠" };
+
+/** A field's name for a chip or a list: no trailing "(unverified)", first letter capitalised ("pace" -> "Pace"). */
+export const fieldLabel = (label: string): string => {
+  const t = label.replace(/\s*\(.*\)\s*$/, "");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
+function showValue(v: Value, def: FieldDef, money: MoneySetting): string {
+  if (typeof v === "boolean") return v ? "yes" : "no";
+  if (typeof v === "number" && isMoneyField(def.key)) return formatMoney(v, money);
+  if (typeof v === "string" && def.kind === "date") return formatDate(v);
+  return String(v);
+}
+
+/** A filter as the text on its chip: "Potential ability ≥ 160", "Value ≤ €5M", "Club contains “Ars”". */
+export function describeFilter(f: Filter, def: FieldDef, money: MoneySetting): string {
+  const name = fieldLabel(def.label);
+  const v = f.value;
+  if (def.kind === "bool" && f.op === "eq" && typeof v === "boolean") return v ? name : `Not: ${name}`;
+  if (f.op === "between" && Array.isArray(v)) return `${name} ${showValue(v[0], def, money)}–${showValue(v[1], def, money)}`;
+  if (f.op === "in" && Array.isArray(v)) return `${name} in ${v.map((x) => showValue(x, def, money)).join(", ")}`;
+  if (f.op === "contains") return `${name} contains “${String(v)}”`;
+  return `${name} ${SYMBOL[f.op] ?? f.op} ${showValue(v, def, money)}`;
+}
+
+/** The text a user would type to get `v` back (money in the chosen currency, whole units). */
+function typed(v: Value, def: FieldDef, money: MoneySetting): string {
+  if (typeof v === "number" && isMoneyField(def.key)) return String(Math.round(convert(v, money)));
+  return String(v);
+}
+
+/** A row to edit an existing filter in. */
+export function rowFromFilter(id: number, f: Filter, def: FieldDef, money: MoneySetting): FilterRow {
+  const v = f.value;
+  if (Array.isArray(v)) {
+    return f.op === "between"
+      ? { id, field: f.field, op: f.op, a: typed(v[0], def, money), b: typed(v[1], def, money) }
+      : { id, field: f.field, op: f.op, a: v.map((x) => typed(x, def, money)).join(", "), b: "" };
+  }
+  return { id, field: f.field, op: f.op, a: typed(v, def, money), b: "" };
+}
+
+/** Narrows an unknown (stored) value to a list of filters, dropping anything malformed. */
+export function isFilterList(v: unknown): v is Filter[] {
+  return (
+    Array.isArray(v) &&
+    v.every(
+      (f) =>
+        typeof f === "object" &&
+        f !== null &&
+        typeof (f as Filter).field === "string" &&
+        typeof (f as Filter).op === "string" &&
+        "value" in f,
+    )
+  );
 }

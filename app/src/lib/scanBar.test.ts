@@ -24,6 +24,7 @@ describe("scan bar", () => {
     const v = describeScan({ ...idle, running: true, stage: "Reading players, staff and clubs", step: 3 })!;
     expect(v.tone).toBe("busy");
     expect(v.text).toBe("Reading players, staff and clubs…");
+    expect(v.short).toBe("Reading players, staff and clubs");
     expect(v.detail).toContain("Step 3 of 4");
     expect(v.progress).toBe(0.5);
     expect(v.canUpdate).toBe(false);
@@ -32,8 +33,9 @@ describe("scan bar", () => {
   it("reports a finished scan with the in-game date, people and time", () => {
     const v = describeScan({ ...idle, last: finished({}) })!;
     expect(v.tone).toBe("ok");
+    expect(v.short).toBe("Up to date");
     expect(v.text).toBe("Up to date with the game: G Infamous (Aveley)");
-    expect(v.detail).toBe("in-game 21 Jun 2030 · 339,335 people · 48 s");
+    expect(v.detail).toBe("In-game 21 Jun 2030 · 339,335 people");
     expect(v.canUpdate).toBe(true);
   });
 
@@ -45,8 +47,8 @@ describe("scan bar", () => {
 
   it("treats a game that is not running as information, and a failure as a problem", () => {
     const off = describeScan({ ...idle, last: finished({ kind: "game_not_running", message: "FM is not running." }) })!;
-    expect(off).toMatchObject({ tone: "info", text: "FM is not running.", canUpdate: true });
+    expect(off).toMatchObject({ tone: "info", short: "FM is not running", text: "FM is not running.", canUpdate: true });
     const bad = describeScan({ ...idle, last: finished({ kind: "failed", message: "boom" }) })!;
-    expect(bad).toMatchObject({ tone: "problem", text: "boom" });
+    expect(bad).toMatchObject({ tone: "problem", short: "Scan failed", text: "boom" });
   });
 });

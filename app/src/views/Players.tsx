@@ -1,37 +1,85 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FieldDef, Filter, Page, PlayerProfile, PlayerRow, Sort } from "../bindings";
-import { FilterBuilder } from "../components/FilterBuilder";
+import { ColumnsIcon, DensityIcon } from "../components/Icons";
+import { Drawer } from "../components/Drawer";
+import { FilterChips } from "../components/FilterChips";
 import { PlayerProfileView } from "../components/PlayerProfileView";
+import { Popover } from "../components/Popover";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
-import { buildFilters, newRow, type FilterRow } from "../lib/filters";
+import { isFilterList } from "../lib/filters";
 import { formatDate, formatNumber } from "../lib/format";
 import { formatMoney, formatPounds } from "../lib/money";
+import { loadJson, saveJson } from "../lib/persist";
+import { abilityBand, positionGroup } from "../lib/ratings";
+import { isActive, QUICK_FILTERS, toggleQuick } from "../lib/quick";
 
 const PAGE_SIZE = 50;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+function Rating({ n }: { n: number }) {
+  return (
+    <span className={`rating ${abilityBand(n)}`}>
+      <b>{n}</b>
+      <i style={{ width: `${Math.min(100, (n / 200) * 100)}%` }} />
+    </span>
+  );
+}
 
 interface Column {
   key: string;
   label: string;
   numeric?: boolean;
-  cell: (p: PlayerRow, fmt: (pounds: number) => string) => string;
+  /** Clicking the cell adds a filter on this value. */
+  pick?: (p: PlayerRow) => Filter | null;
+  cell: (p: PlayerRow, fmt: (pounds: number) => string) => React.ReactNode;
 }
 
+const text = (v: string | null | undefined) => v ?? "";
+
 const COLUMNS: Column[] = [
-  { key: "name", label: "Name", cell: (p) => p.name },
-  { key: "age", label: "Age", numeric: true, cell: (p) => (p.age == null ? "" : String(p.age)) },
-  { key: "nation", label: "Nation", cell: (p) => p.nation_code ?? p.nation ?? "" },
-  { key: "club", label: "Club", cell: (p) => p.club ?? "" },
-  { key: "division", label: "Division", cell: (p) => p.division ?? "" },
-  { key: "best_position", label: "Pos", cell: (p) => p.best_position ?? "" },
-  { key: "ca", label: "CA", numeric: true, cell: (p) => String(p.ca) },
-  { key: "pa", label: "PA", numeric: true, cell: (p) => String(p.pa) },
+  {
+    key: "name",
+    label: "Name",
+    cell: (p) => (
+      <>
+        <span className="cell-name">{p.name}</span>
+        {p.is_female && <span className="sub"> · W</span>}
+      </>
+    ),
+  },
+  { key: "age", label: "Age", numeric: true, cell: (p) => (p.age == null ? "" : p.age) },
+  {
+    key: "nation",
+    label: "Nation",
+    pick: (p) => (p.nation ? { field: "nation", op: "eq", value: p.nation } : null),
+    cell: (p) => text(p.nation_code ?? p.nation),
+  },
+  {
+    key: "club",
+    label: "Club",
+    pick: (p) => (p.club ? { field: "club", op: "eq", value: p.club } : null),
+    cell: (p) => text(p.club),
+  },
+  {
+    key: "division",
+    label: "Division",
+    pick: (p) => (p.division ? { field: "division", op: "eq", value: p.division } : null),
+    cell: (p) => <span className="sub">{text(p.division)}</span>,
+  },
+  {
+    key: "best_position",
+    label: "Pos",
+    pick: (p) => (p.best_position ? { field: "best_position", op: "eq", value: p.best_position } : null),
+    cell: (p) => (p.best_position ? <span className={`pos ${positionGroup(p.best_position)}`}>{p.best_position}</span> : ""),
+  },
+  { key: "ca", label: "CA", numeric: true, cell: (p) => <Rating n={p.ca} /> },
+  { key: "pa", label: "PA", numeric: true, cell: (p) => <Rating n={p.pa} /> },
   {
     key: "value",
     label: "Value",
     numeric: true,
-    cell: (p, fmt) => (p.not_for_sale ? "Not for sale" : p.value == null ? "" : fmt(p.value)),
+    cell: (p, fmt) => (p.not_for_sale ? <span className="nfs">Not for sale</span> : p.value == null ? "" : fmt(p.value)),
   },
   { key: "wage", label: "Wage p/w", numeric: true, cell: (p, fmt) => (p.wage == null ? "" : fmt(p.wage)) },
   { key: "expires", label: "Expires", cell: (p) => (p.expires ? formatDate(p.expires) : "") },
@@ -40,95 +88,114 @@ const COLUMNS: Column[] = [
 /** Columns where the biggest first is the useful first click. */
 const DESC_FIRST = new Set(["ca", "pa", "value", "wage"]);
 
+const ALL_KEYS = COLUMNS.map((c) => c.key);
+const isKeys = (v: unknown): v is string[] => Array.isArray(v) && v.every((k) => typeof k === "string");
+const isSort = (v: unknown): v is Sort =>
+  typeof v === "object" && v !== null && typeof (v as Sort).field === "string" && typeof (v as Sort).desc === "boolean";
+const isDensity = (v: unknown): v is "comfortable" | "compact" => v === "comfortable" || v === "compact";
+
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; page: Page<PlayerRow> };
 
-/** Players of the save: stacked filters, sortable columns, paging, and a profile on click. */
+/** Players of the save: quick filters, filter chips, a sortable table, and a profile in a side panel. */
 export function Players() {
   const { money, dataVersion } = useApp();
   const [defs, setDefs] = useState<FieldDef[] | null>(null);
-  const [rows, setRows] = useState<FilterRow[]>([]);
-  const [errors, setErrors] = useState<Map<number, string>>(new Map());
-  const [applied, setApplied] = useState<Filter[]>([]);
-  const [sort, setSort] = useState<Sort>({ field: "ca", desc: true });
+  const [today, setToday] = useState<string>("");
+  const [filters, setFiltersState] = useState<Filter[]>(() => loadJson("players.filters", [], isFilterList));
+  const [sort, setSortState] = useState<Sort>(() => loadJson("players.sort", { field: "ca", desc: true }, isSort));
+  const [shown, setShown] = useState<string[]>(() => loadJson("players.columns", ALL_KEYS, isKeys));
+  const [density, setDensity] = useState<"comfortable" | "compact">(() => loadJson("players.density", "comfortable", isDensity));
   const [pageNo, setPageNo] = useState(0);
   const [load, setLoad] = useState<Load>({ state: "loading" });
-  const [openUid, setOpenUid] = useState<number | null>(null);
-  // a new answer is on its way (the old rows stay on screen, dimmed, until it arrives)
   const [fetching, setFetching] = useState(false);
-  const nextId = useRef(1);
+  const [openUid, setOpenUid] = useState<number | null>(null);
+  const [columnsOpen, setColumnsOpen] = useState(false);
 
-  const defMap = useMemo(() => new Map((defs ?? []).map((d) => [d.key, d])), [defs]);
   const fmt = useCallback((pounds: number) => formatMoney(pounds, money), [money]);
+  const columns = useMemo(() => COLUMNS.filter((c) => c.key === "name" || shown.includes(c.key)), [shown]);
+
+  const setFilters = (f: Filter[]) => {
+    setFiltersState(f);
+    saveJson("players.filters", f);
+    setPageNo(0);
+  };
+  const setSort = (s: Sort) => {
+    setSortState(s);
+    saveJson("players.sort", s);
+    setPageNo(0);
+  };
 
   useEffect(() => {
-    api
-      .fieldCatalogue("player")
-      .then(setDefs)
-      .catch((e) => setLoad({ state: "error", message: message(e) }));
+    api.fieldCatalogue("player").then(setDefs).catch((e) => setLoad({ state: "error", message: message(e) }));
+    // the in-game date, for "contract ends within a year"
+    api.summary().then((s) => setToday(s.summary.reference_date)).catch(() => {});
   }, [dataVersion]);
 
-  // the list: whenever what is asked for changes
+  // a stored filter on a field that no longer exists would only make the list fail
+  const known = useMemo(() => new Set((defs ?? []).map((d) => d.key)), [defs]);
+  const usable = useMemo(() => (defs ? filters.filter((f) => known.has(f.field)) : []), [defs, filters, known]);
+
   useEffect(() => {
     if (!defs) return;
     let cancelled = false;
     setLoad((l) => (l.state === "ready" ? l : { state: "loading" }));
     setFetching(true);
     api
-      .listPlayers({ filters: applied, sort, offset: pageNo * PAGE_SIZE, limit: PAGE_SIZE })
+      .listPlayers({ filters: usable, sort, offset: pageNo * PAGE_SIZE, limit: PAGE_SIZE })
       .then((page) => !cancelled && setLoad({ state: "ready", page }))
       .catch((e) => !cancelled && setLoad({ state: "error", message: message(e) }))
       .finally(() => !cancelled && setFetching(false));
     return () => {
       cancelled = true;
     };
-  }, [defs, applied, sort, pageNo, dataVersion]);
-
-  const apply = () => {
-    const built = buildFilters(rows, defMap, money);
-    setErrors(built.errors);
-    if (built.errors.size > 0) return;
-    setApplied(built.filters);
-    setPageNo(0);
-  };
-
-  const add = () => {
-    const first = defMap.get("ca") ?? defs?.[0];
-    if (first) setRows((r) => [...r, newRow(nextId.current++, first)]);
-  };
-
-  const sortBy = (key: string) => {
-    setSort((s) => (s.field === key ? { field: key, desc: !s.desc } : { field: key, desc: DESC_FIRST.has(key) }));
-    setPageNo(0);
-  };
-
-  if (openUid !== null) return <OpenPlayer uid={openUid} onBack={() => setOpenUid(null)} />;
+  }, [defs, usable, sort, pageNo, dataVersion]);
 
   const page = load.state === "ready" ? load.page : null;
+  const rows = page?.rows ?? [];
   const total = page?.total ?? 0;
   const first = total === 0 ? 0 : pageNo * PAGE_SIZE + 1;
   const last = Math.min(total, (pageNo + 1) * PAGE_SIZE);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
+  const sortBy = (key: string) =>
+    setSort(sort.field === key ? { field: key, desc: !sort.desc } : { field: key, desc: DESC_FIRST.has(key) });
+
+  const addFilter = (f: Filter) => {
+    // one condition per field and operator: picking another club replaces the club filter
+    setFilters([...filters.filter((x) => !(x.field === f.field && x.op === f.op)), f]);
+  };
+
+  const toggleColumn = (key: string) => {
+    const next = shown.includes(key) ? shown.filter((k) => k !== key) : [...shown, key];
+    setShown(next);
+    saveJson("players.columns", next);
+  };
+
+  const flip = (delta: number) => {
+    const i = rows.findIndex((r) => r.uid === openUid);
+    const next = rows[i + delta];
+    if (i >= 0 && next) setOpenUid(next.uid);
+  };
+  const openIndex = rows.findIndex((r) => r.uid === openUid);
+
   return (
     <>
-      {defs && (
-        <FilterBuilder
-          subject="player"
-          defs={defs}
-          rows={rows}
-          errors={errors}
-          onChange={setRows}
-          onAdd={add}
-          onApply={apply}
-          onClear={() => {
-            setRows([]);
-            setErrors(new Map());
-            setApplied([]);
-            setPageNo(0);
-          }}
-          busy={fetching}
-        />
-      )}
+      <div className="toolbar" role="group" aria-label="Quick filters">
+        {QUICK_FILTERS.map((q) => (
+          <button
+            key={q.id}
+            className="qf"
+            title={q.hint}
+            aria-pressed={today !== "" && isActive(q, today, filters)}
+            disabled={today === ""}
+            onClick={() => setFilters(toggleQuick(q, today, filters))}
+          >
+            {q.label}
+          </button>
+        ))}
+      </div>
+
+      {defs && <FilterChips subject="player" defs={defs} filters={usable} onChange={setFilters} />}
 
       {load.state === "error" && (
         <section className="card problem" role="alert">
@@ -137,20 +204,49 @@ export function Players() {
         </section>
       )}
 
-      <section className="card">
-        <div className="list-head">
-          <h2>Players</h2>
-          <span className="muted" aria-live="polite">
-            {fetching || !page
-              ? "Searching…"
-              : `${formatNumber(first)}–${formatNumber(last)} of ${formatNumber(total)}${applied.length > 0 ? ` · ${applied.length} filter${applied.length === 1 ? "" : "s"}` : ""}`}
-          </span>
-        </div>
-        <div className={fetching ? "table-wrap stale" : "table-wrap"}>
-          <table className="list">
+      <div className="list-meta">
+        <span className="count" aria-live="polite">
+          {fetching || !page ? "Searching…" : formatNumber(total)}
+        </span>
+        <span className="muted">{!fetching && page ? `player${total === 1 ? "" : "s"}${usable.length > 0 ? " match" : ""}` : ""}</span>
+        <span style={{ flex: 1 }} />
+        <button
+          className="btn quiet"
+          onClick={() => {
+            const next = density === "comfortable" ? "compact" : "comfortable";
+            setDensity(next);
+            saveJson("players.density", next);
+          }}
+          title="Row height"
+        >
+          <DensityIcon /> {density === "comfortable" ? "Comfortable" : "Compact"}
+        </button>
+        <span className="anchor">
+          <button className="btn quiet" onClick={() => setColumnsOpen((o) => !o)} aria-expanded={columnsOpen}>
+            <ColumnsIcon /> Columns
+          </button>
+          {columnsOpen && (
+            <Popover align="right" label="Columns" onClose={() => setColumnsOpen(false)}>
+              <h3>Columns</h3>
+              <div className="col-list">
+                {COLUMNS.filter((c) => c.key !== "name").map((c) => (
+                  <label key={c.key}>
+                    <input type="checkbox" checked={shown.includes(c.key)} onChange={() => toggleColumn(c.key)} />
+                    {c.label}
+                  </label>
+                ))}
+              </div>
+            </Popover>
+          )}
+        </span>
+      </div>
+
+      <div className="table-card">
+        <div className={fetching ? "table-scroll stale" : "table-scroll"}>
+          <table className={density === "compact" ? "list dense" : "list"}>
             <thead>
               <tr>
-                {COLUMNS.map((c) => (
+                {columns.map((c) => (
                   <th
                     key={c.key}
                     className={c.numeric ? "num" : undefined}
@@ -165,34 +261,43 @@ export function Players() {
               </tr>
             </thead>
             <tbody>
-              {page?.rows.map((p) => (
-                <tr key={p.uid}>
-                  {COLUMNS.map((c, i) => (
-                    <td
-                      key={c.key}
-                      className={c.numeric ? "num" : undefined}
-                      title={c.key === "value" || c.key === "wage" ? storedAs(p, c.key) : undefined}
-                    >
-                      {i === 0 ? (
-                        <button className="link" onClick={() => setOpenUid(p.uid)}>
-                          {c.cell(p, fmt)}
-                        </button>
-                      ) : (
-                        c.cell(p, fmt)
-                      )}
-                    </td>
-                  ))}
+              {rows.map((p, i) => (
+                <tr
+                  key={p.uid}
+                  className={p.uid === openUid ? "selected" : undefined}
+                  style={{ animationDelay: `${Math.min(i, 14) * 18}ms` }}
+                  onClick={() => setOpenUid(p.uid)}
+                >
+                  {columns.map((c) => {
+                    const f = c.pick?.(p) ?? null;
+                    return (
+                      <td
+                        key={c.key}
+                        className={c.numeric ? "num" : undefined}
+                        title={c.key === "value" || c.key === "wage" ? storedAs(p, c.key) : undefined}
+                      >
+                        {f ? (
+                          <button
+                            className="cell-link"
+                            title="Filter by this"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              addFilter(f);
+                            }}
+                          >
+                            {c.cell(p, fmt)}
+                          </button>
+                        ) : (
+                          c.cell(p, fmt)
+                        )}
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
-              {page && page.rows.length === 0 && (
-                <tr>
-                  <td colSpan={COLUMNS.length} className="muted">
-                    No players match these filters.
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
+          {page && rows.length === 0 && <div className="empty">No players match these filters.</div>}
         </div>
         <div className="pager">
           <button className="btn" onClick={() => setPageNo(0)} disabled={pageNo === 0}>
@@ -202,13 +307,25 @@ export function Players() {
             Previous
           </button>
           <span className="muted">
-            Page {formatNumber(pageNo + 1)} of {formatNumber(pages)}
+            {formatNumber(first)}–{formatNumber(last)} · page {formatNumber(pageNo + 1)} of {formatNumber(pages)}
           </span>
+          <span className="spacer" />
           <button className="btn" onClick={() => setPageNo((n) => n + 1)} disabled={pageNo + 1 >= pages}>
             Next
           </button>
         </div>
-      </section>
+      </div>
+
+      {openUid !== null && (
+        <Drawer
+          title="Player profile"
+          onClose={() => setOpenUid(null)}
+          onPrev={openIndex > 0 ? () => flip(-1) : undefined}
+          onNext={openIndex >= 0 && openIndex < rows.length - 1 ? () => flip(1) : undefined}
+        >
+          <OpenPlayer uid={openUid} />
+        </Drawer>
+      )}
     </>
   );
 }
@@ -219,12 +336,13 @@ function storedAs(p: PlayerRow, key: string): string {
   return v == null ? "" : `Stored by the game as ${formatPounds(v)}`;
 }
 
-function OpenPlayer({ uid, onBack }: { uid: number; onBack: () => void }) {
+function OpenPlayer({ uid }: { uid: number }) {
   const { dataVersion } = useApp();
   const [profile, setProfile] = useState<PlayerProfile | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
+    setError(null);
     api
       .playerProfile(uid)
       .then((p) => !cancelled && setProfile(p))
@@ -235,11 +353,6 @@ function OpenPlayer({ uid, onBack }: { uid: number; onBack: () => void }) {
   }, [uid, dataVersion]);
   return (
     <>
-      <p>
-        <button className="btn" onClick={onBack}>
-          ← Back to the list
-        </button>
-      </p>
       {error && (
         <section className="card problem" role="alert">
           <p>{error}</p>
@@ -247,7 +360,7 @@ function OpenPlayer({ uid, onBack }: { uid: number; onBack: () => void }) {
       )}
       {profile === undefined && !error && <p className="muted">Loading…</p>}
       {profile === null && <p className="muted">This player is no longer in the database.</p>}
-      {profile && <PlayerProfileView profile={profile} />}
+      {profile && profile.person.uid === uid && <PlayerProfileView profile={profile} />}
     </>
   );
 }

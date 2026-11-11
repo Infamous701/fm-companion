@@ -1,12 +1,19 @@
-import { useState } from "react";
-import { ScanBar } from "./components/ScanBar";
+import { useEffect, useState } from "react";
+import { CurrencyPicker } from "./components/CurrencyPicker";
+import { Sidebar, type View } from "./components/Sidebar";
+import { ThemeToggle } from "./components/ThemeToggle";
 import { AppProvider, useApp } from "./lib/context";
-import { CURRENCIES, CURRENCY_CODES, isCurrency, parseRate } from "./lib/money";
+import { describeScan } from "./lib/scanBar";
+import { applyTheme, loadTheme, saveTheme, type Theme } from "./lib/theme";
 import { Players } from "./views/Players";
 import { Summary } from "./views/Summary";
 import { Verify } from "./views/Verify";
 
-type View = "summary" | "players" | "verify";
+const TITLES: Record<View, { title: string; note: string }> = {
+  players: { title: "Players", note: "Filter, sort and open any player in the save" },
+  verify: { title: "Verify data", note: "Compare what is stored with what FM shows" },
+  summary: { title: "Database", note: "What the last scan stored" },
+};
 
 export function App() {
   return (
@@ -17,82 +24,50 @@ export function App() {
 }
 
 function Shell() {
-  const [view, setView] = useState<View>("summary");
+  const [view, setView] = useState<View>("players");
+  const [theme, setTheme] = useState<Theme>(loadTheme);
+  const { scan, rescan } = useApp();
+  const t = TITLES[view];
+  const problem = describeScan(scan);
+
+  useEffect(() => {
+    applyTheme(theme);
+    saveTheme(theme);
+  }, [theme]);
+
   return (
-    <>
-      <header className="topbar">
-        <div className="topbar-inner">
-          <strong className="brand">FM Companion</strong>
-          <nav aria-label="Main">
-            <button className={view === "summary" ? "tab active" : "tab"} onClick={() => setView("summary")}>
-              Summary
-            </button>
-            <button className={view === "players" ? "tab active" : "tab"} onClick={() => setView("players")}>
-              Players
-            </button>
-            <button className={view === "verify" ? "tab active" : "tab"} onClick={() => setView("verify")}>
-              Verify
-            </button>
-          </nav>
+    <div className="app">
+      <Sidebar view={view} onView={setView} />
+      <div className="main">
+        <header className="topbar">
+          <h1 className="page-title">
+            {t.title}
+            <small>{t.note}</small>
+          </h1>
           <CurrencyPicker />
-        </div>
-      </header>
-      <ScanBar />
-      <main className="page">
-        {view === "summary" && <Summary />}
-        {/* kept mounted, so the filters and the page survive a visit to another tab */}
-        <div hidden={view !== "players"}>
-          <Players />
-        </div>
-        {view === "verify" && <Verify />}
-      </main>
-    </>
-  );
-}
+          <ThemeToggle theme={theme} onChange={setTheme} />
+        </header>
 
-/** Money is stored in pounds; this is how the user wants to see it. The rate is theirs to set. */
-function CurrencyPicker() {
-  const { money, setMoney } = useApp();
-  const [text, setText] = useState<string | null>(null);
-  const rate = money.rates[money.currency];
+        {problem?.tone === "problem" && (
+          <div className="banner" role="alert">
+            <span>
+              <strong>The scan failed.</strong> {problem.text}
+            </span>
+            <button className="btn" onClick={rescan}>
+              Try again
+            </button>
+          </div>
+        )}
 
-  return (
-    <div className="currency">
-      <label htmlFor="currency">Money in</label>
-      <select
-        id="currency"
-        value={money.currency}
-        onChange={(e) => {
-          if (isCurrency(e.target.value)) setMoney({ ...money, currency: e.target.value });
-          setText(null);
-        }}
-      >
-        {CURRENCY_CODES.map((c) => (
-          <option key={c} value={c}>
-            {CURRENCIES[c].symbol} {c}
-          </option>
-        ))}
-      </select>
-      {money.currency !== "GBP" && (
-        <>
-          <label htmlFor="rate" className="muted">
-            per £1
-          </label>
-          <input
-            id="rate"
-            className="rate"
-            inputMode="decimal"
-            value={text ?? String(rate)}
-            aria-invalid={text !== null && parseRate(text) === null}
-            onChange={(e) => setText(e.target.value)}
-            onBlur={() => {
-              const r = text === null ? null : parseRate(text);
-              if (r !== null) setMoney({ ...money, rates: { ...money.rates, [money.currency]: r } });
-              setText(null);
-            }}
-          />
-        </>
-      )}
+        <main className="page">
+          {/* kept mounted, so the filters and the page survive a visit to another screen */}
+          <div hidden={view !== "players"}>
+            <Players />
+          </div>
+          {view === "verify" && <Verify />}
+          {view === "summary" && <Summary />}
+        </main>
+      </div>
     </div>
   );
 }

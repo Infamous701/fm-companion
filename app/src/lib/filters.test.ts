@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { FieldDef } from "../bindings";
-import { buildFilters, newRow, opsFor, parseAmount, toFilter, withField, type FilterRow } from "./filters";
+import type { FieldDef, Filter } from "../bindings";
+import { buildFilters, describeFilter, isFilterList, newRow, opsFor, parseAmount, rowFromFilter, toFilter, withField, type FilterRow } from "./filters";
 import { DEFAULT_MONEY, type MoneySetting } from "./money";
 
 const def = (key: string, kind: FieldDef["kind"], label = key): FieldDef => ({ key, kind, label, group: "g" });
@@ -96,5 +96,42 @@ describe("all rows", () => {
     expect(r.filters.map((f) => f.field)).toEqual(["ca", "female"]);
     expect([...r.errors.keys()]).toEqual([3, 4]);
     expect(r.errors.get(3)).toBe("Current ability: enter a number");
+  });
+});
+
+describe("chips", () => {
+  const eur = DEFAULT_MONEY;
+  const f = (field: string, op: FilterRow["op"], value: Filter["value"]): Filter => ({ field, op, value });
+
+  it("describe a filter as a short phrase", () => {
+    expect(describeFilter(f("ca", "gte", 150), defs.get("ca")!, gbp)).toBe("Current ability ≥ 150");
+    expect(describeFilter(f("ca", "between", [140, 160]), defs.get("ca")!, gbp)).toBe("Current ability 140–160");
+    expect(describeFilter(f("club", "contains", "Ars"), defs.get("club")!, gbp)).toBe("Club contains “Ars”");
+    expect(describeFilter(f("club", "in", ["Arsenal", "Chelsea"]), defs.get("club")!, gbp)).toBe("Club in Arsenal, Chelsea");
+    expect(describeFilter(f("expires", "lte", "2031-06-30"), defs.get("expires")!, gbp)).toBe("Contract expires ≤ 30 Jun 2031");
+    expect(describeFilter(f("female", "eq", true), defs.get("female")!, gbp)).toBe("Female");
+    expect(describeFilter(f("female", "eq", false), defs.get("female")!, gbp)).toBe("Not: Female");
+  });
+
+  it("show money in the chosen currency, whatever it was entered in", () => {
+    const stored = f("value", "lte", 4_347_826); // pounds
+    expect(describeFilter(stored, defs.get("value")!, eur)).toBe("Value ≤ €5M");
+    expect(describeFilter(stored, defs.get("value")!, gbp)).toBe("Value ≤ £4.3M");
+  });
+
+  it("go back into a row for editing, and round-trip", () => {
+    const stored = f("value", "between", [8_695_652, 13_043_478]);
+    const row = rowFromFilter(3, stored, defs.get("value")!, eur);
+    expect(row).toEqual({ id: 3, field: "value", op: "between", a: "10000000", b: "15000000" });
+    expect(toFilter(row, defs.get("value")!, eur)).toEqual({ ok: true, filter: stored });
+    const text = f("club", "in", ["Arsenal", "Chelsea"]);
+    expect(rowFromFilter(1, text, defs.get("club")!, eur)).toMatchObject({ op: "in", a: "Arsenal, Chelsea" });
+  });
+
+  it("recognise a stored list of filters", () => {
+    expect(isFilterList([f("ca", "gte", 1)])).toBe(true);
+    expect(isFilterList([])).toBe(true);
+    expect(isFilterList([{ field: "ca" }])).toBe(false);
+    expect(isFilterList("x")).toBe(false);
   });
 });
