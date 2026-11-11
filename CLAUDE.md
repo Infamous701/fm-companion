@@ -44,7 +44,8 @@ staff and clubs. Windows first, Mac later.
   The sheet and command bar hide fields that are not useful (`HIDDEN_FIELDS` in `sheet.ts`: the foot columns
   that repeat the attributes, and the sweeper rating, which is 1 for every player in FM27). The UI design pass is done: dark
   theme by default with a light option (`lib/theme.ts`), a top bar with the links and the scan status pill, fonts
-  bundled from `@fontsource` (Barlow Condensed, IBM Plex Sans) so the app works offline, design tokens at the
+  bundled from `@fontsource-variable` (Hanken Grotesk for text, Sofia Sans Condensed for headings and figures) so
+  the app works offline, design tokens at the
   top of `app/src/styles.css`. Per-viewer choices (theme, filters, columns) are kept in local storage. Next: step 5 of the plan (staff and club lists, club profile):
   `%USERPROFILE%\.claude\plans\read-claude-md-and-docs-design-md-valiant-grove.md`.
 - The app writes `app.log` (start, window close, exit, panics) to `%APPDATA%\dev.fmcompanion.app\`.

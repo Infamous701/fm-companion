@@ -1,13 +1,10 @@
 /* FM Companion: a floodlit scouting room.
-   Near-black pitch greens, chalk-lime as the single accent, scoreboard condensed type for headings and
-   figures. Dark is the default; [data-theme="light"] is the paper-and-chalk variant. */
+   Near-black pitch greens, chalk-lime as the single accent, condensed type for headings and figures. Dark is the default; [data-theme="light"] is the paper-and-chalk variant. */
 
-@import "@fontsource/barlow-condensed/500.css";
-@import "@fontsource/barlow-condensed/600.css";
-@import "@fontsource/barlow-condensed/700.css";
-@import "@fontsource/ibm-plex-sans/400.css";
-@import "@fontsource/ibm-plex-sans/500.css";
-@import "@fontsource/ibm-plex-sans/600.css";
+/* Hanken Grotesk for text and Sofia Sans Condensed for headings and figures: variable fonts, so every weight
+   comes from one file each. Both are bundled (open licence), so the app needs no network. */
+@import "@fontsource-variable/hanken-grotesk";
+@import "@fontsource-variable/sofia-sans-condensed";
 
 :root,
 :root[data-theme="dark"] {
@@ -71,8 +68,8 @@
 }
 
 :root {
-  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
-  --font-display: "Barlow Condensed", "Arial Narrow", "Segoe UI", sans-serif;
+  --font-body: "Hanken Grotesk Variable", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Sofia Sans Condensed Variable", "Arial Narrow", "Segoe UI", sans-serif;
   --radius: 8px;
   --sidebar: 236px;
   font-family: var(--font-body);
@@ -124,11 +121,12 @@ body {
   padding-right: 10px;
 }
 
+/* the app's own icon (the same FMC badge as the window and taskbar) */
 .brand-mark {
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  height: 36px;
   flex: none;
-  color: var(--accent);
+  border-radius: 8px;
 }
 
 .brand-name {
@@ -1509,9 +1507,10 @@ table.list td .cell-link .sub {
   text-align: center;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 0.92rem;
+  /* the widest codes (AMC, WBR) must stay inside the shirt's body, about 26px wide */
+  font-size: 0.82rem;
   line-height: 1;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
 }
 
 .pitch-spot:hover {

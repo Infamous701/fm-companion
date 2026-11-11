@@ -3,7 +3,8 @@ import type { Theme } from "../lib/theme";
 import { useApp } from "../lib/context";
 import { describeScan } from "../lib/scanBar";
 import { CurrencyPicker } from "./CurrencyPicker";
-import { DatabaseIcon, PitchMark, PlayersIcon, RefreshIcon, VerifyIcon } from "./Icons";
+import icon from "../assets/fmc-icon.png";
+import { DatabaseIcon, PlayersIcon, RefreshIcon, VerifyIcon } from "./Icons";
 import { ThemeToggle } from "./ThemeToggle";
 
 export type View = "players" | "verify" | "summary";
@@ -24,7 +25,7 @@ export function TopBar({ view, onView, theme, onTheme }: {
   return (
     <header className="topnav">
       <div className="brand">
-        <PitchMark className="brand-mark" />
+        <img className="brand-mark" src={icon} alt="" width={36} height={36} />
         <div className="brand-name">
           FM
           <span>Companion</span>

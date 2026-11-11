@@ -86,16 +86,6 @@ export const CloseIcon = () => (
   </Icon>
 );
 
-/** The wordmark's emblem: a centre circle on a halfway line, the pitch seen from above. */
-export const PitchMark = ({ className }: { className?: string }) => (
-  <svg className={className} viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-    <rect x="2" y="5" width="28" height="22" rx="3" />
-    <path d="M16 5v22" />
-    <circle cx="16" cy="16" r="5" />
-    <circle cx="16" cy="16" r="1" fill="currentColor" />
-  </svg>
-);
-
 export const SlidersIcon = () => (
   <Icon size={16}>
     <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
