@@ -69,6 +69,15 @@ pub enum Op {
     Contains,
 }
 
+/// The values suggested for a text box, best first, and how many matched in all.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Suggested {
+    pub values: Vec<String>,
+    /// More than `values.len()` when the list was cut short.
+    pub total: u32,
+}
+
 /// A filter value. JSON `true`/`false`, a number, a string, or a list of those.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -570,9 +579,18 @@ fn condition(field: &str, expr: &str, kind: FieldKind, f: &Filter, params: &mut 
             Ok(if kind == Text { format!("{expr} COLLATE NOCASE IN ({marks})") } else { format!("{expr} IN ({marks})") })
         }
         (Text, Op::Contains) => {
-            let Value::Text(s) = &f.value else { return invalid(format!("{what}: contains needs text")) };
-            params.push(Sql::Text(format!("%{}%", escape_like(s))));
-            Ok(format!("{expr} LIKE ? ESCAPE '\\'"))
+            // one piece of text, or a list of them: any of the pieces may appear in the value
+            let terms: Vec<&Value> = match &f.value {
+                Value::List(_) => list_of(&f.value, &what)?.iter().collect(),
+                v => vec![v],
+            };
+            let mut likes = Vec::new();
+            for t in terms {
+                let Value::Text(s) = t else { return invalid(format!("{what}: contains needs text")) };
+                params.push(Sql::Text(format!("%{}%", escape_like(s))));
+                likes.push(format!("{expr} LIKE ? ESCAPE '\\'"));
+            }
+            Ok(if likes.len() == 1 { likes.remove(0) } else { format!("({})", likes.join(" OR ")) })
         }
         (k, op) => invalid(format!("{what}: {op:?} is not supported for {k:?} fields")),
     }
@@ -913,29 +931,56 @@ impl Store {
         Ok(out)
     }
 
-    /// Distinct values of a text field starting with `prefix` (case-insensitive), for pickers.
-    /// Read from the small table that holds the values (clubs, nations, competitions) rather than
-    /// through the whole list query; only the fields below are allowed.
+    /// Distinct values of a text field with a word starting with `prefix` (case-insensitive), for
+    /// pickers. Best first: the whole value, then one that starts with the text, then one with a later
+    /// word that does; within each, the better known (clubs by reputation, people by world
+    /// reputation), then A to Z. Read from the small table that holds the values (clubs, nations,
+    /// competitions) rather than through the whole list query; only the fields below are allowed.
     pub fn suggest(&self, subject: Subject, field: &str, prefix: &str, limit: u32) -> Result<Vec<String>> {
-        let (table, column) = match (subject, field) {
-            (Subject::Club, "name") | (_, "club") => ("club", "name"),
-            (Subject::Club, "short_name") => ("club", "short_name"),
-            (_, "nation") => ("nation", "name"),
-            (_, "nation_code") => ("nation", "short_name"),
-            (_, "division") => ("competition", "name"),
-            (Subject::Player | Subject::Staff, "name") => ("person", "display_name"),
-            (Subject::Player, "best_position") => ("player", "best_position"),
+        Ok(self.suggest_page(subject, field, prefix, limit)?.values)
+    }
+
+    /// [`Store::suggest`] with the number of values that matched in all, so a list that was cut short
+    /// can say how many more there are.
+    pub fn suggest_page(&self, subject: Subject, field: &str, prefix: &str, limit: u32) -> Result<Suggested> {
+        // how well known a value is: trusted SQL expressions, 0 where nothing is stored
+        const CLUB_FAME: &str = "COALESCE((SELECT MAX(reputation) FROM team WHERE team.club_uid = club.club_uid), 0)";
+        const PERSON_FAME: &str = "COALESCE((SELECT world_reputation FROM player WHERE player.person_uid = person.person_uid),
+                                            (SELECT world_reputation FROM staff WHERE staff.person_uid = person.person_uid), 0)";
+        let (table, column, fame) = match (subject, field) {
+            (Subject::Club, "name") | (_, "club") => ("club", "name", CLUB_FAME),
+            (Subject::Club, "short_name") => ("club", "short_name", CLUB_FAME),
+            (_, "nation") => ("nation", "name", "0"),
+            (_, "nation_code") => ("nation", "short_name", "0"),
+            (_, "division") => ("competition", "name", "0"),
+            (Subject::Player | Subject::Staff, "name") => ("person", "display_name", PERSON_FAME),
+            (Subject::Player, "best_position") => ("player", "best_position", "0"),
             _ => return invalid(format!("'{field}' is not a text field with suggestions")),
         };
         let sql = format!(
-            "SELECT DISTINCT {column} AS v FROM {table}
-             WHERE {column} LIKE ?1 ESCAPE '\\' ORDER BY v COLLATE NOCASE LIMIT {n}",
+            "SELECT {column} AS v FROM {table}
+             WHERE {column} LIKE ?1 ESCAPE '\\' OR {column} LIKE ?2 ESCAPE '\\'
+             GROUP BY {column}
+             ORDER BY (lower({column}) = lower(?3)) DESC, ({column} LIKE ?1 ESCAPE '\\') DESC,
+                      MAX({fame}) DESC, {column} COLLATE NOCASE
+             LIMIT {n}",
             n = limit.clamp(1, 100)
         );
+        let escaped = escape_like(prefix);
         let mut st = self.conn.prepare(&sql)?;
-        let rows = st
-            .query_map([format!("{}%", escape_like(prefix))], |r| r.get::<_, String>(0))?
+        let values = st
+            .query_map(rusqlite::params![format!("{escaped}%"), format!("% {escaped}%"), prefix], |r| r.get::<_, String>(0))?
             .collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(rows)
+        // how many values match in all (a short list needs no second query)
+        let total = if (values.len() as u32) < limit.clamp(1, 100) {
+            values.len() as u32
+        } else {
+            let count = format!(
+                "SELECT COUNT(DISTINCT {column}) FROM {table}
+                 WHERE {column} LIKE ?1 ESCAPE '\\' OR {column} LIKE ?2 ESCAPE '\\'"
+            );
+            self.conn.query_row(&count, rusqlite::params![format!("{escaped}%"), format!("% {escaped}%")], |r| r.get::<_, u32>(0))?
+        };
+        Ok(Suggested { values, total })
     }
 }

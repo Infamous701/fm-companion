@@ -108,6 +108,7 @@ describe("chips", () => {
     expect(describeFilter(f("ca", "between", [140, 160]), defs.get("ca")!, gbp)).toBe("CA 140–160");
     expect(describeFilter(f("club", "contains", "Ars"), defs.get("club")!, gbp)).toBe("Club contains “Ars”");
     expect(describeFilter(f("club", "in", ["Arsenal", "Chelsea"]), defs.get("club")!, gbp)).toBe("Club in Arsenal, Chelsea");
+    expect(describeFilter(f("club", "contains", ["Arsenal", "Chelsea"]), defs.get("club")!, gbp)).toBe("Club contains “Arsenal” or “Chelsea”");
     expect(describeFilter(f("expires", "lte", "2031-06-30"), defs.get("expires")!, gbp)).toBe("Contract expires ≤ 30 Jun 2031");
     expect(describeFilter(f("female", "eq", true), defs.get("female")!, gbp)).toBe("Gender: Female");
     expect(describeFilter(f("female", "eq", false), defs.get("female")!, gbp)).toBe("Gender: Male");

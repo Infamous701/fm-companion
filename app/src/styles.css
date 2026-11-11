@@ -2284,6 +2284,115 @@ table.list td .cell-link .sub {
   width: auto;
 }
 
+/* a text box with suggestions under it, in the app's own look */
+.suggest {
+  display: inline-flex;
+}
+
+/* the box itself, so the clear cross can sit inside its right end */
+.suggest-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.suggest-field .sheet-text {
+  padding-right: 26px;
+}
+
+.filter-panel .suggest {
+  flex: 1;
+  min-width: 9em;
+  max-width: 16em;
+}
+
+.filter-panel .suggest .sheet-text {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+
+/* the list spans the row, so it can never run past the panel; long names wrap */
+.filter-panel .sheet-row:has(.suggest) {
+  position: relative;
+}
+
+.filter-panel .suggest {
+  position: static;
+}
+
+.suggest-clear {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+/* red, like the history "Clear" button, when hovered or reached with the keyboard */
+.suggest-clear:hover,
+.suggest-clear:focus-visible {
+  color: var(--bad);
+  background: var(--bad-bg);
+}
+
+.suggest-drop {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 100%;
+  right: 0;
+  max-height: 14em;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+
+.suggest-item {
+  display: block;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* the line after a cut-short list: it is not a choice */
+.suggest-more {
+  padding: 6px 8px 4px;
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.suggest-item.active,
+.suggest-item:hover {
+  background: var(--accent-soft);
+}
+
 @media (max-width: 1100px) {
   /* not enough room for both: the panel slides over the results */
   .list-layout {

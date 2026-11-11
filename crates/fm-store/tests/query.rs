@@ -263,6 +263,10 @@ fn text_filters_ignore_case_and_null_never_matches() {
     let t = |fl: Filter| s.list_players(&q(vec![fl])).unwrap();
     assert_eq!(names(&t(f("club", Op::Eq, txt("manchester city")))), vec!["Erling Haaland", "Olivia Smith", "john smith"]);
     assert_eq!(names(&t(f("club", Op::Contains, txt("MADRID")))), vec!["Kylian Mbappé"]);
+    // several pieces of text: any of them may appear (so partial names work in a list too)
+    assert_eq!(names(&t(f("club", Op::Contains, list(vec![txt("madrid"), txt("manchester")])))), vec!["Kylian Mbappé", "Erling Haaland", "Olivia Smith", "john smith"]);
+    assert_eq!(names(&t(f("name", Op::Contains, list(vec![txt("haal"), txt("mbapp")])))), vec!["Kylian Mbappé", "Erling Haaland"]);
+    assert!(s.list_players(&q(vec![f("club", Op::Contains, list(vec![]))])).is_err(), "an empty list is rejected");
     // five players are French or Norwegian; the one with no nation matches neither
     assert_eq!(t(f("nation", Op::In, list(vec![txt("france"), txt("NORWAY")]))).total, 5);
     assert_eq!(names(&t(f("division", Op::Eq, txt("Premier League")))), vec!["Erling Haaland", "Olivia Smith"]);
@@ -495,6 +499,17 @@ fn suggestions_for_pickers() {
     assert_eq!(s.suggest(Subject::Player, "club", "man", 10).unwrap(), vec!["Manchester City"]);
     assert_eq!(s.suggest(Subject::Player, "nation", "", 10).unwrap(), vec!["France", "Norway"]);
     assert_eq!(s.suggest(Subject::Player, "nation", "n", 10).unwrap(), vec!["Norway"]);
+    // a later word counts too, and a name that starts with the text comes before one that only has a word that does
+    assert_eq!(s.suggest(Subject::Player, "club", "city", 10).unwrap(), vec!["Manchester City"]);
+    assert_eq!(s.suggest(Subject::Player, "name", "smith", 10).unwrap().len(), 3);
+    assert_eq!(s.suggest(Subject::Player, "name", "ha", 10).unwrap(), vec!["Erling Haaland"], "a later word starts with ha");
+    // a list that was cut short says how many matched in all
+    let cut = s.suggest_page(Subject::Player, "name", "smith", 2).unwrap();
+    assert_eq!((cut.values.len(), cut.total), (2, 3));
+    let whole = s.suggest_page(Subject::Player, "name", "smith", 10).unwrap();
+    assert_eq!((whole.values.len(), whole.total), (3, 3));
+    // both match the whole text; the better known (world reputation 9000) comes first
+    assert_eq!(s.suggest(Subject::Player, "name", "john smith", 10).unwrap(), vec!["John Smith", "john smith"]);
     assert_eq!(s.suggest(Subject::Club, "division", "p", 10).unwrap(), vec!["Premier League"]);
     assert_eq!(s.suggest(Subject::Player, "club", "%", 10).unwrap(), Vec::<String>::new(), "% is literal");
     assert!(invalid(s.suggest(Subject::Player, "ca", "1", 10)).contains("not a text field"));

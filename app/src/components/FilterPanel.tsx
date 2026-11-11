@@ -12,7 +12,8 @@ import { boundValue, boxText, findFilter, withBound, withOnly, type Bound } from
 import { ChevronIcon, CollapseIcon, SlidersIcon } from "./Icons";
 import { PositionPitch } from "./PositionPitch";
 import { titleCase } from "../lib/titleCase";
-import { SUGGESTED, Suggestions } from "./Suggest";
+import { ClearIcon } from "./Icons";
+import { SUGGESTED, SuggestList, useSuggestions, withPicked } from "./Suggest";
 
 type Update = (fn: (filters: Filter[]) => Filter[]) => void;
 
@@ -298,13 +299,19 @@ const TEXT_EXAMPLES: Record<string, string> = {
 
 function TextBox({ subject, def, filters, update }: { subject: Subject; def: FieldDef; filters: Filter[]; update: Update }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
   const delay = useDelayed();
-  const listId = `sheet-${def.key}`;
   const current = findFilter(filters, def.key, ["contains", "eq", "in"]);
   const applied = current ? (Array.isArray(current.value) ? current.value.join(", ") : String(current.value)) : "";
   const shown = draft ?? applied;
   // a nation is picked from a list, so it must match exactly; club and division match part of the name
   const exact = def.key === "nation" || def.key === "nation_code";
+
+  const { values: items, total } = useSuggestions(subject, def.key, shown, open && SUGGESTED.has(def.key));
+  const typing = shown.split(",").pop()?.trim() ?? "";
+  // nothing to offer once the only suggestion is what is already typed
+  const listed = open && items.length > 0 && !(items.length === 1 && items[0].toLowerCase() === typing.toLowerCase());
 
   const apply = (text: string) => {
     const parts = text.split(",").map((t) => t.trim()).filter(Boolean);
@@ -312,33 +319,79 @@ function TextBox({ subject, def, filters, update }: { subject: Subject; def: Fie
       parts.length === 0
         ? null
         : parts.length > 1
-          ? { field: def.key, op: "in", value: parts }
+          ? { field: def.key, op: exact ? "in" : "contains", value: parts } // a nation is exact; other text contains any of them
           : { field: def.key, op: exact ? "eq" : "contains", value: parts[0] };
     update((list) => withOnly(list, def.key, f));
   };
 
+  const pick = (value: string) => {
+    const text = withPicked(shown, value);
+    setDraft(text);
+    setActive(-1);
+    setOpen(false);
+    delay.now(() => apply(text));
+  };
+
   return (
-    <>
+    <span className="suggest">
+      <span className="suggest-field">
       <input
         className="sheet-text"
         aria-label={label(def)}
+        role={SUGGESTED.has(def.key) ? "combobox" : undefined}
+        aria-expanded={SUGGESTED.has(def.key) ? listed : undefined}
+        autoComplete="off"
         placeholder={TEXT_EXAMPLES[def.key] ?? "Type to filter"}
         title="Separate several values with commas to match any of them"
         value={shown}
-        list={SUGGESTED.has(def.key) ? listId : undefined}
+        onFocus={() => setOpen(true)}
         onChange={(e) => {
           const t = e.target.value;
           setDraft(t);
+          setOpen(true);
+          setActive(-1);
           delay.later(() => apply(t));
         }}
-        onKeyDown={(e) => e.key === "Enter" && delay.now(() => apply(shown))}
+        onKeyDown={(e) => {
+          if (listed && e.key === "ArrowDown") {
+            e.preventDefault();
+            setActive((a) => (a + 1) % items.length);
+          } else if (listed && e.key === "ArrowUp") {
+            e.preventDefault();
+            setActive((a) => (a <= 0 ? items.length - 1 : a - 1));
+          } else if (listed && e.key === "Escape") {
+            setOpen(false);
+          } else if (e.key === "Enter") {
+            if (listed && active >= 0 && items[active]) pick(items[active]);
+            else delay.now(() => apply(shown));
+          }
+        }}
         onBlur={() => {
+          setOpen(false);
+          setActive(-1);
           if (draft !== null) delay.now(() => apply(draft));
           setDraft(null);
         }}
       />
-      {SUGGESTED.has(def.key) && <Suggestions listId={listId} subject={subject} field={def.key} text={shown} />}
-    </>
+      {shown !== "" && (
+        // a press must not take focus from the box (its blur would apply the half-typed text first)
+        <button
+          className="suggest-clear"
+          aria-label={`Clear ${label(def)}`}
+          title="Clear"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            setDraft("");
+            setActive(-1);
+            delay.now(() => apply(""));
+          }}
+        >
+          <ClearIcon />
+        </button>
+      )}
+      </span>
+      {listed && <SuggestList items={items} total={total} active={active} onActive={setActive} onPick={pick} />}
+    </span>
   );
 }
 

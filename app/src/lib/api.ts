@@ -15,6 +15,7 @@ import type {
   ScanStatus,
   StaffProfile,
   Subject,
+  Suggested,
   VerificationCounts,
   VerificationEntry,
   VerificationResult,
@@ -40,7 +41,7 @@ export const api = {
   searchPlaces: (text: string) => call<PlaceHit[]>("search_places", { text }),
   listPlayers: (query: Query) => call<Page<PlayerRow>>("list_players", { query }),
   fieldCatalogue: (subject: Subject) => call<FieldDef[]>("field_catalogue", { subject }),
-  suggest: (subject: Subject, field: string, prefix: string) => call<string[]>("suggest", { subject, field, prefix }),
+  suggest: (subject: Subject, field: string, prefix: string) => call<Suggested>("suggest", { subject, field, prefix }),
   playerProfile: (uid: number) => call<PlayerProfile | null>("player_profile", { uid }),
   staffProfile: (uid: number) => call<StaffProfile | null>("staff_profile", { uid }),
 

@@ -116,13 +116,14 @@ export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting
     else if (shift !== 0 && typeof r.v !== "number") errors.push(`${fieldName(def)}: > and < need a number`);
     else filters.push({ field: def.key, op, value: typeof r.v === "number" ? r.v + shift : r.v });
   };
-  /** Text: a list becomes "is one of", a position or nation code must match exactly, the rest is "contains". */
+  /** Text: a list is "is one of" for a nation or position, else "contains any"; a position or nation code must match exactly, the rest is "contains". */
   const textTerm = (def: FieldDef, text: string, exact: boolean) => {
     const upper = def.key === "best_position" || def.key === "nation_code";
     const fix = (p: string) => (upper ? p.toUpperCase() : p);
     const parts = text.split(",").map((t) => t.trim()).filter(Boolean);
     if (parts.length === 0) errors.push(`${fieldName(def)}: a value is missing`);
-    else if (parts.length > 1) filters.push({ field: def.key, op: "in", value: parts.map(fix) });
+    // several values: a nation or a position must match one of them exactly; other text may contain any of them
+    else if (parts.length > 1) filters.push({ field: def.key, op: upper || def.key === "nation" ? "in" : "contains", value: parts.map(fix) });
     else filters.push({ field: def.key, op: exact || upper ? "eq" : "contains", value: fix(parts[0]) });
   };
 

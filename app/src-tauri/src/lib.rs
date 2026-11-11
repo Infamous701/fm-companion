@@ -10,7 +10,7 @@ use std::sync::Mutex;
 
 use fm_layout::LayoutSet;
 use fm_store::{
-    DbSummary, FieldDef, Page, PersonHit, PlaceHit, PlayerProfile, PlayerRow, Query, StaffProfile, Store, Subject, VerificationCounts, VerificationEntry,
+    DbSummary, FieldDef, Page, PersonHit, PlaceHit, PlayerProfile, PlayerRow, Query, StaffProfile, Store, Subject, Suggested, VerificationCounts, VerificationEntry,
     VerificationResult,
 };
 use serde::Serialize;
@@ -186,8 +186,8 @@ fn field_catalogue(state: tauri::State<AppState>, subject: Subject) -> Result<Ve
 }
 
 #[tauri::command]
-fn suggest(state: tauri::State<AppState>, subject: Subject, field: String, prefix: String) -> Result<Vec<String>, String> {
-    with_store(&state, |s| db(s.suggest(subject, &field, &prefix, 12)))
+fn suggest(state: tauri::State<AppState>, subject: Subject, field: String, prefix: String) -> Result<Suggested, String> {
+    with_store(&state, |s| db(s.suggest_page(subject, &field, &prefix, 30)))
 }
 
 #[tauri::command]

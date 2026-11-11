@@ -122,6 +122,10 @@ describe("the command line", () => {
     ]);
   });
 
+  it("reads several text values: any of them for names, exact for nations", () => {
+    expect(parseCommand("club arsenal,chelsea", DEFS, gbp).filters).toEqual([{ field: "club", op: "contains", value: ["arsenal", "chelsea"] }]);
+  });
+
   it("reads yes/no fields alone, with yes or no, or negated", () => {
     expect(parseCommand("contract", DEFS, gbp).filters).toEqual([{ field: "has_contract", op: "eq", value: true }]);
     expect(parseCommand("!contract", DEFS, gbp).filters).toEqual([{ field: "has_contract", op: "eq", value: false }]);

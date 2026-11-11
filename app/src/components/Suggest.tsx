@@ -1,35 +1,69 @@
 import { useEffect, useState } from "react";
-import type { Subject } from "../bindings";
+import type { Subject, Suggested } from "../bindings";
 import { api } from "../lib/api";
 import { useDebounced } from "../lib/useDebounced";
+
+const NONE: Suggested = { values: [], total: 0 };
 
 /** Text fields the backend can suggest values for. */
 export const SUGGESTED = new Set(["club", "nation", "nation_code", "division", "best_position", "name"]);
 
-/** Feeds the browser's own list under a text box, from the values the database holds. */
-export function Suggestions({ listId, subject, field, text }: { listId: string; subject: Subject; field: string; text: string }) {
-  // for "one of" lists, suggest for the part being typed
+/**
+ * Values from the database that start like the part of `text` being typed (after the last comma, for
+ * "one of" lists). Nothing until two characters are typed; a stale answer is ignored.
+ */
+export function useSuggestions(subject: Subject, field: string, text: string, enabled: boolean): Suggested {
   const last = useDebounced(text.split(",").pop()?.trim() ?? "", 200);
-  const [items, setItems] = useState<string[]>([]);
+  const [found, setFound] = useState<Suggested>(NONE);
   useEffect(() => {
     let cancelled = false;
-    if (last.length < 2) {
-      setItems([]);
+    if (!enabled || last.length < 2) {
+      setFound(NONE);
       return;
     }
     api
       .suggest(subject, field, last)
-      .then((v) => !cancelled && setItems(v))
-      .catch(() => !cancelled && setItems([]));
+      .then((v) => !cancelled && setFound(v))
+      .catch(() => !cancelled && setFound(NONE));
     return () => {
       cancelled = true;
     };
-  }, [subject, field, last]);
+  }, [subject, field, last, enabled]);
+  return found;
+}
+
+/** `text` with the part being typed (after the last comma) replaced by `value`. */
+export function withPicked(text: string, value: string): string {
+  const parts = text.split(",");
+  parts[parts.length - 1] = value;
+  return parts.map((p) => p.trim()).join(", ");
+}
+
+/** The suggestions under a text box, drawn in the app's own style (the browser's list cannot be styled). */
+export function SuggestList({ items, total, active, onActive, onPick }: {
+  items: string[];
+  /** How many values matched in all; more than `items` when the list was cut short. */
+  total: number;
+  active: number;
+  onActive: (i: number) => void;
+  onPick: (value: string) => void;
+}) {
   return (
-    <datalist id={listId}>
-      {items.map((i) => (
-        <option key={i} value={i} />
+    // a press must not take focus from the box, or its blur would apply the half-typed text first
+    <div className="suggest-drop" role="listbox" onMouseDown={(e) => e.preventDefault()}>
+      {items.map((v, i) => (
+        <button
+          key={v}
+          role="option"
+          aria-selected={i === active}
+          className={i === active ? "suggest-item active" : "suggest-item"}
+          onMouseEnter={() => onActive(i)}
+          onClick={() => onPick(v)}
+        >
+          {v}
+        </button>
       ))}
-    </datalist>
+      {total > items.length && <div className="suggest-more">and {total - items.length} more: keep typing</div>}
+    </div>
   );
 }

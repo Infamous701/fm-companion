@@ -26,6 +26,7 @@ fn generate() -> String {
         ScanInfo::decl(),
         // queries and lists
         Subject::decl(),
+        Suggested::decl(),
         Op::decl(),
         Value::decl(),
         Filter::decl(),

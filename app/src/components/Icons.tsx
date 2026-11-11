@@ -35,6 +35,8 @@ export const SortUpIcon = icon(ArrowUp, 12);
 export const ColumnsIcon = icon(Columns3, 16);
 export const DensityIcon = icon(Rows3, 16);
 export const CloseIcon = icon(X, 16);
+/** The small cross at the end of a box that empties it. */
+export const ClearIcon = icon(X, 12);
 export const SlidersIcon = icon(SlidersHorizontal, 16);
 export const CollapseIcon = icon(PanelLeftClose, 16);
 export const ChevronDownIcon = icon(ChevronDown, 14);

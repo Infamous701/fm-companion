@@ -89,6 +89,12 @@ game_date: string | null, scanned_at: string, duration_ms: number | null, my_clu
 
 export type Subject = "player" | "staff" | "club";
 
+export type Suggested = { values: Array<string>, 
+/**
+ * More than `values.len()` when the list was cut short.
+ */
+total: number, };
+
 export type Op = "eq" | "ne" | "gte" | "lte" | "between" | "in" | "contains";
 
 export type Value = boolean | number | string | Array<Value>;

@@ -25,7 +25,7 @@ pub use profile::{
     StaffProfile, TeamView, MAX_HITS,
 };
 pub use query::{
-    ClubRow, FieldDef, FieldKind, Filter, Op, Page, PlayerRow, Query, Sort, StaffRow, Subject, Value,
+    ClubRow, FieldDef, FieldKind, Filter, Op, Page, PlayerRow, Query, Sort, StaffRow, Subject, Suggested, Value,
     MAX_LIMIT,
 };
 pub use user::{

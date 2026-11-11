@@ -197,6 +197,7 @@ export function describeFilter(f: Filter, def: FieldDef, money: MoneySetting): s
   if (def.kind === "bool" && f.op === "eq" && typeof v === "boolean") return v ? name : `Not: ${name}`;
   if (f.op === "between" && Array.isArray(v)) return `${name} ${showValue(v[0], def, money)}–${showValue(v[1], def, money)}${u}`;
   if (f.op === "in" && Array.isArray(v)) return `${name} in ${v.map((x) => showValue(x, def, money)).join(", ")}`;
+  if (f.op === "contains" && Array.isArray(v)) return `${name} contains ${v.map((x) => `“${String(x)}”`).join(" or ")}`;
   if (f.op === "contains") return `${name} contains “${String(v)}”`;
   return `${name} ${SYMBOL[f.op] ?? f.op} ${showValue(v, def, money)}${u}`;
 }
