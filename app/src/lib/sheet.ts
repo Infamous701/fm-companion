@@ -4,6 +4,7 @@
 
 import type { FieldDef, Filter, Op, Value } from "../bindings";
 import { isMoneyField } from "./filters";
+import type { Group } from "./groups";
 import { abbreviate, convert, type MoneySetting } from "./money";
 
 export type Bound = "min" | "max";
@@ -90,10 +91,34 @@ export function boxText(def: FieldDef, v: Value | undefined, money: MoneySetting
  * Fields that are not offered:
  * - the player's left and right foot as columns, which repeat the attributes of the same name (the
  *   values are identical for every player), so only the attribute is offered;
- * - the sweeper rating, which the game stores but is 1 for every player in FM27.
+ * - the sweeper rating, which the game stores but is 1 for every player in FM27;
+ * - the nation code (FRA, ENG), which repeats the nation filter;
+ * - three internal fields: the kind of record (player or player_staff), the club's id number, and the
+ *   team type (0 is the first team and 99.5% of players are on one), none of which answers a scouting question.
  * Filters already saved on them still work.
  */
-export const HIDDEN_FIELDS = new Set(["left_foot", "right_foot", "pos.SW"]);
+export const HIDDEN_FIELDS = new Set(["left_foot", "right_foot", "pos.SW", "nation_code", "kind", "club_uid", "team_type"]);
 
 /** The fields to offer in the sheet and the command bar. */
 export const selectableFields = (defs: FieldDef[]): FieldDef[] => defs.filter((d) => !HIDDEN_FIELDS.has(d.key));
+
+/** The attributes the sheet shows in their own "Set Pieces" section, after Technical. */
+export const SET_PIECE_KEYS = ["corners", "free_kicks", "long_throws", "penalty_taking"];
+
+/**
+ * The attribute sections of the sheet: FM's groups, with the set-piece attributes taken out of Technical
+ * and shown as "Set Pieces" right after it. The profile keeps FM's own grouping.
+ */
+export function attributeSections(groups: Group[]): Group[] {
+  const out: Group[] = [];
+  for (const g of groups) {
+    if (g.title !== "Technical") {
+      out.push(g);
+      continue;
+    }
+    const taken = SET_PIECE_KEYS.filter((k) => g.keys.includes(k));
+    out.push({ ...g, keys: g.keys.filter((k) => !SET_PIECE_KEYS.includes(k)) });
+    if (taken.length > 0) out.push({ title: "Set Pieces", keys: taken });
+  }
+  return out;
+}

@@ -1,0 +1,6 @@
+Font
+Highlighting stats based on the position role or job type.
+Commonly used filters
+settings to always filter by gender
+Min and Max for stats filters
+Player Comparison

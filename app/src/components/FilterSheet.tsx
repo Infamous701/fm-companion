@@ -5,7 +5,7 @@ import { CURRENCIES } from "../lib/money";
 import { fieldLabel, isMoneyField, parseValue } from "../lib/filters";
 import { attributeLabel, PLAYER_GROUPS } from "../lib/groups";
 import { filterToToggles, LISTING_FIELD, TOGGLE_LABEL, togglesToFilter, type Toggle } from "../lib/listing";
-import { boundValue, boxText, findFilter, selectableFields, withBound, withOnly, type Bound } from "../lib/sheet";
+import { attributeSections, boundValue, boxText, findFilter, selectableFields, withBound, withOnly, type Bound } from "../lib/sheet";
 import { PositionPitch } from "./PositionPitch";
 import { SUGGESTED, Suggestions } from "./Suggest";
 
@@ -64,7 +64,7 @@ export function FilterSheet({ subject, defs, filters, update, focusField, focusT
         return true;
       });
     const out: { title: string; defs: FieldDef[] }[] = LAYOUT.map((s) => ({ title: s.title, defs: pick(s.keys) }));
-    for (const g of PLAYER_GROUPS) out.push({ title: g.title, defs: pick(g.keys.map((k) => `attr.${k}`)) });
+    for (const g of attributeSections(PLAYER_GROUPS)) out.push({ title: g.title, defs: pick(g.keys.map((k) => `attr.${k}`)) });
     out.push({ title: "Position ratings", defs: pick(POSITION_ORDER.map((p) => `pos.${p}`)) });
     out.push({ title: "Personality (hidden)", defs: defs.filter((d) => d.group === "Personality" && pick([d.key]).length) });
     out.push({ title: "More", defs: defs.filter((d) => !placed.has(d.key) && !COVERED.has(d.key)) });

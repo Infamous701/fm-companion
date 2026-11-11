@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { FieldDef, Filter } from "../bindings";
 import { DEFAULT_MONEY } from "./money";
-import { boundValue, boxText, selectableFields, withBound, withOnly } from "./sheet";
+import { PLAYER_GROUPS, allKeys } from "./groups";
+import { attributeSections, boundValue, boxText, selectableFields, SET_PIECE_KEYS, withBound, withOnly } from "./sheet";
 
 const f = (field: string, op: Filter["op"], value: Filter["value"]): Filter => ({ field, op, value });
 
@@ -51,8 +52,45 @@ describe("fields the sheet offers", () => {
     expect(keys).toEqual(["ca", "attr.left_foot", "attr.right_foot"]);
   });
 
+  it("leaves out the internal fields: kind, club id and team type", () => {
+    const d = (key: string): FieldDef => ({ key, label: key, kind: "number", group: "g" });
+    const keys = selectableFields([d("club"), d("kind"), d("club_uid"), d("team_type"), d("squad_number")]).map((x) => x.key);
+    expect(keys).toEqual(["club", "squad_number"]);
+  });
+
+  it("leaves out the nation code, which repeats the nation", () => {
+    const d = (key: string): FieldDef => ({ key, label: key, kind: "text", group: "g" });
+    expect(selectableFields([d("nation"), d("nation_code"), d("club")]).map((x) => x.key)).toEqual(["nation", "club"]);
+  });
+
   it("leaves out the sweeper rating, which no player has", () => {
     const d = (key: string): FieldDef => ({ key, label: key, kind: "number", group: "g" });
     expect(selectableFields([d("pos.GK"), d("pos.SW"), d("pos.ST")]).map((x) => x.key)).toEqual(["pos.GK", "pos.ST"]);
+  });
+});
+
+describe("attribute sections of the sheet", () => {
+  const sections = attributeSections(PLAYER_GROUPS);
+  const keysOf = (title: string) => sections.find((g) => g.title === title)?.keys ?? [];
+
+  it("take the set pieces out of Technical and show them right after it", () => {
+    expect(sections.map((g) => g.title).slice(0, 3)).toEqual(["Technical", "Set Pieces", "Mental"]);
+    expect(keysOf("Set Pieces")).toEqual(["corners", "free_kicks", "long_throws", "penalty_taking"]);
+    for (const k of SET_PIECE_KEYS) expect(keysOf("Technical")).not.toContain(k);
+    expect(keysOf("Technical")).toContain("finishing");
+    expect(keysOf("Technical")).toHaveLength(10);
+  });
+
+  it("lose no attribute and repeat none", () => {
+    const keys = allKeys(sections);
+    expect(keys).toHaveLength(allKeys(PLAYER_GROUPS).length);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect([...keys].sort()).toEqual([...allKeys(PLAYER_GROUPS)].sort());
+  });
+
+  it("leave the profile's own groups alone", () => {
+    expect(PLAYER_GROUPS[0].title).toBe("Technical");
+    expect(PLAYER_GROUPS[0].keys).toContain("corners");
+    expect(PLAYER_GROUPS.map((g) => g.title)).not.toContain("Set Pieces");
   });
 });
