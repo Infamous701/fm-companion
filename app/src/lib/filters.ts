@@ -5,7 +5,7 @@
 import type { FieldDef, FieldKind, Filter, Op, Value } from "../bindings";
 import { formatDate } from "./format";
 import { describeListing, listingValues } from "./listing";
-import { convert, formatMoney, type MoneySetting } from "./money";
+import { formatMoney, formatWage, unitsPerPound, type MoneySetting } from "./money";
 
 export interface FilterRow {
   /** Identity for React; not sent. */
@@ -78,7 +78,7 @@ export function parseValue(def: FieldDef, text: string, money: MoneySetting): { 
     case "number": {
       if (isMoneyField(def.key)) {
         const n = parseAmount(text);
-        return n === null ? { err: "enter an amount like 500K or 5M" } : { v: Math.round(n / convert(1, money)) };
+        return n === null ? { err: "enter an amount like 500K or 5M" } : { v: Math.round(n / unitsPerPound(def.key, money)) };
       }
       const n = Number(text.trim().replace(",", "."));
       return text.trim() !== "" && Number.isFinite(n) ? { v: n } : { err: "enter a number" };
@@ -179,6 +179,7 @@ export const unitOf = (label: string): string | null => /\((cm)\)\s*$/.exec(labe
 
 function showValue(v: Value, def: FieldDef, money: MoneySetting): string {
   if (typeof v === "boolean") return v ? "yes" : "no";
+  if (typeof v === "number" && def.key === "wage") return formatWage(v, money);
   if (typeof v === "number" && isMoneyField(def.key)) return formatMoney(v, money);
   if (typeof v === "string" && def.kind === "date") return formatDate(v);
   return String(v);
@@ -202,7 +203,7 @@ export function describeFilter(f: Filter, def: FieldDef, money: MoneySetting): s
 
 /** The text a user would type to get `v` back (money in the chosen currency, whole units). */
 function typed(v: Value, def: FieldDef, money: MoneySetting): string {
-  if (typeof v === "number" && isMoneyField(def.key)) return String(Math.round(convert(v, money)));
+  if (typeof v === "number" && isMoneyField(def.key)) return String(Math.round(v * unitsPerPound(def.key, money)));
   return String(v);
 }
 

@@ -11,15 +11,33 @@ export const CURRENCIES: Record<Currency, { symbol: string; name: string; defaul
 
 export const CURRENCY_CODES = Object.keys(CURRENCIES) as Currency[];
 
+/** The game stores wages per week; like the game, the app can show them per week, month or year. */
+export type WagePeriod = "week" | "month" | "year";
+
+export const WAGE_PERIODS: Record<WagePeriod, { name: string; suffix: string; perWeek: number }> = {
+  week: { name: "Per week", suffix: "/wk", perWeek: 1 },
+  month: { name: "Per month", suffix: "/mo", perWeek: 52 / 12 },
+  year: { name: "Per year", suffix: "/yr", perWeek: 52 },
+};
+
+export const WAGE_PERIOD_CODES = Object.keys(WAGE_PERIODS) as WagePeriod[];
+
+export function isWagePeriod(s: string | null | undefined): s is WagePeriod {
+  return s === "week" || s === "month" || s === "year";
+}
+
 export interface MoneySetting {
   currency: Currency;
   /** Units of each currency per pound. GBP is always 1. */
   rates: Record<Currency, number>;
+  /** How wages are shown and typed. Values are always stored per week. */
+  period: WagePeriod;
 }
 
 export const DEFAULT_MONEY: MoneySetting = {
   currency: "EUR",
   rates: { GBP: 1, EUR: CURRENCIES.EUR.defaultRate, USD: CURRENCIES.USD.defaultRate },
+  period: "week",
 };
 
 /** A rate typed by the user: a positive, finite number; anything else is rejected. */
@@ -39,11 +57,17 @@ export function moneyFromSettings(get: (key: string) => string | null | undefine
   return {
     currency: isCurrency(currency) ? currency : DEFAULT_MONEY.currency,
     rates: { GBP: 1, EUR: rate("EUR"), USD: rate("USD") },
+    period: isWagePeriod(get("wage_period")) ? (get("wage_period") as WagePeriod) : DEFAULT_MONEY.period,
   };
 }
 
 export function convert(pounds: number, m: MoneySetting): number {
   return pounds * m.rates[m.currency];
+}
+
+/** Units of the chosen currency per stored pound for a field: wages also follow the chosen period. */
+export function unitsPerPound(key: string, m: MoneySetting): number {
+  return convert(1, m) * (key === "wage" ? WAGE_PERIODS[m.period].perWeek : 1);
 }
 
 function trim(n: number): string {
@@ -64,6 +88,11 @@ export function abbreviate(n: number): string {
 /** Stored pounds in the chosen currency, abbreviated: "€1.7K". */
 export function formatMoney(pounds: number, m: MoneySetting): string {
   return `${CURRENCIES[m.currency].symbol}${abbreviate(convert(pounds, m))}`;
+}
+
+/** A stored weekly wage in the chosen currency and period, abbreviated: "€7.4K". */
+export function formatWage(weeklyPounds: number, m: MoneySetting): string {
+  return `${CURRENCIES[m.currency].symbol}${abbreviate(weeklyPounds * unitsPerPound("wage", m))}`;
 }
 
 /** The stored amount exactly, in pounds: "£1,500". */

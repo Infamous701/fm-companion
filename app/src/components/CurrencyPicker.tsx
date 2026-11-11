@@ -1,22 +1,19 @@
-import { useState } from "react";
 import { useApp } from "../lib/context";
-import { CURRENCIES, CURRENCY_CODES, isCurrency, parseRate } from "../lib/money";
+import { GENDERS, GENDER_CODES, isGender } from "../lib/gender";
+import { CURRENCIES, CURRENCY_CODES, WAGE_PERIODS, WAGE_PERIOD_CODES, isCurrency, isWagePeriod } from "../lib/money";
 
-/** Money is stored in pounds; this is how the user wants to see it. The rate is theirs to set. */
+/** Money is stored in pounds; this is how the user wants to see it. The rate field is hidden: the stored or default rate is used. */
 export function CurrencyPicker() {
-  const { money, setMoney } = useApp();
-  const [text, setText] = useState<string | null>(null);
-  const rate = money.rates[money.currency];
+  const { money, setMoney, gender, setGender } = useApp();
 
   return (
     <div className="currency">
-      <label htmlFor="currency">Money in</label>
+      <label htmlFor="currency">Currency</label>
       <select
         id="currency"
         value={money.currency}
         onChange={(e) => {
           if (isCurrency(e.target.value)) setMoney({ ...money, currency: e.target.value });
-          setText(null);
         }}
       >
         {CURRENCY_CODES.map((c) => (
@@ -25,24 +22,28 @@ export function CurrencyPicker() {
           </option>
         ))}
       </select>
-      {money.currency !== "GBP" && (
-        <>
-          <label htmlFor="rate">per £1</label>
-          <input
-            id="rate"
-            className="rate"
-            inputMode="decimal"
-            value={text ?? String(rate)}
-            aria-invalid={text !== null && parseRate(text) === null}
-            onChange={(e) => setText(e.target.value)}
-            onBlur={() => {
-              const r = text === null ? null : parseRate(text);
-              if (r !== null) setMoney({ ...money, rates: { ...money.rates, [money.currency]: r } });
-              setText(null);
-            }}
-          />
-        </>
-      )}
+      <label htmlFor="wage-period">Wages</label>
+      <select
+        id="wage-period"
+        value={money.period}
+        onChange={(e) => {
+          if (isWagePeriod(e.target.value)) setMoney({ ...money, period: e.target.value });
+        }}
+      >
+        {WAGE_PERIOD_CODES.map((p) => (
+          <option key={p} value={p}>
+            {WAGE_PERIODS[p].name}
+          </option>
+        ))}
+      </select>
+      <label htmlFor="gender">Gender</label>
+      <select id="gender" value={gender} onChange={(e) => isGender(e.target.value) && setGender(e.target.value)}>
+        {GENDER_CODES.map((g) => (
+          <option key={g} value={g}>
+            {GENDERS[g]}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

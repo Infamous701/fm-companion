@@ -9,7 +9,7 @@ const defs = new Map(
    def("expires", "date", "Contract expires"), def("female", "bool", "Gender"), def("height", "number", "Height (cm)"), def("morale", "number", "Morale (unverified)"), def("wage", "number", "Wage")]
     .map((d) => [d.key, d]),
 );
-const gbp: MoneySetting = { currency: "GBP", rates: { GBP: 1, EUR: 1.15, USD: 1.32 } };
+const gbp: MoneySetting = { currency: "GBP", rates: { GBP: 1, EUR: 1.15, USD: 1.32 }, period: "week" };
 const row = (field: string, op: FilterRow["op"], a: string, b = ""): FilterRow => ({ id: 1, field, op, a, b });
 
 describe("amounts", () => {

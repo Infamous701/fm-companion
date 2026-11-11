@@ -1,15 +1,15 @@
 // The command bar: several filters typed on one line, e.g.
 //
-//   pa 150- age -21 fin 15 otb 15 pace>=15 club arsenal pos st,aml female
+//   pa 150- age -21 fin 15 otb 15 pace>=15 club arsenal pos st,aml contract
 //
 // A term is a field and a value. Fields can be shortened to any unambiguous start ("fin"), the first
 // letters of their words ("otb" = off the ball), or a few common names ("pos"). For numbers:
 // "15" or "15-" means at least 15, "-21" at most 21, "16-21" between; operators work too (>=, <=, >,
 // <, =, !=). Text matches part of the name ("club arsenal"); use quotes for several words
 // ("club \"real madrid\""). Dates: "expires 2031-06-30" means on or before; ".." gives a range.
-// Yes/no fields stand alone ("listed") or take a yes or no; "!listed" means not. Gender takes a word:
-// "gender female", "gender male", "gender both" (no filter), or just "women" / "men". Listing: "listed" (for
-// transfer or loan), "listed none", "listed transfer,loan", or just "loan" / "transfer" / "!loan". Pure; unit-tested.
+// Yes/no fields stand alone ("contract") or take a yes or no; "!contract" means not. Gender is not a term:
+// it is the global setting in the top bar. Listing: "listed" (for transfer or loan), "listed none",
+// "listed transfer,loan", or just "loan" / "transfer" / "!loan". Pure; unit-tested.
 
 import type { FieldDef, Filter, Op } from "../bindings";
 import { parseValue } from "./filters";
@@ -19,10 +19,6 @@ import type { MoneySetting } from "./money";
 const ALIASES: Record<string, string> = {
   pos: "best_position",
   position: "best_position",
-  gender: "female",
-  sex: "female",
-  women: "female",
-  woman: "female",
   listed: "listing",
   availability: "listing",
   contract: "has_contract",
@@ -148,12 +144,6 @@ export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting
       continue;
     }
 
-    // "men" and "male" stand alone: gender is male
-    if (!negate && ["men", "man", "male", "males"].includes(norm(tok))) {
-      filters.push({ field: "female", op: "eq", value: false });
-      continue;
-    }
-
     // the operator, if any: "pa>=160", "club:arsenal", "pa >= 160", "pa >=160"
     let fieldWord = tok;
     let op: string | null = null;
@@ -189,26 +179,6 @@ export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting
       continue;
     }
 
-    if (def.key === "female") {
-      // "gender female", "gender=male", "gender both" (no filter); on its own, "women" means female
-      const named = /^(gender|sex)/i.test(fieldWord);
-      const answer =
-        op !== null
-          ? rest !== "" ? rest : i < tokens.length ? tokens[i++] : ""
-          : /^(male|female|men|women|both|any)$/i.test(tokens[i] ?? "") ? tokens[i++] : null;
-      // "gender robot": the next word was meant as the answer, so it is not read as a field of its own
-      const stray = answer === null && named && i < tokens.length && "error" in resolveField(tokens[i], defs) ? tokens[i++] : null;
-      const t = (answer ?? stray ?? (named ? "" : "female")).toLowerCase();
-      if (t === "both" || t === "any") continue;
-      const female = ["female", "women", "woman", "f", "yes", "true"].includes(t) ? true : ["male", "men", "man", "m", "no", "false"].includes(t) ? false : null;
-      if (female === null) {
-        errors.push("Gender: use male, female or both");
-        continue;
-      }
-      filters.push({ field: "female", op: "eq", value: negate ? !female : female });
-      continue;
-    }
-
     if (def.kind === "bool") {
       let yes = true;
       const answer = op !== null ? (rest !== "" ? rest : i < tokens.length ? tokens[i++] : "") : null;
@@ -228,7 +198,7 @@ export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting
       continue;
     }
     if (negate) {
-      errors.push(`"!" and "not" only work with yes/no fields such as female`);
+      errors.push(`"!" and "not" only work with yes/no fields such as contract`);
       continue;
     }
 

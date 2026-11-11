@@ -31,7 +31,7 @@ export function ProfileHeader({ p }: { p: PersonView }) {
             {c.club ?? "(no club)"}
             {c.division ? <span className="muted"> · {c.division}</span> : null}
           </Fact>
-          <Fact label="Wage">{c.wage != null ? <Money pounds={c.wage} suffix="p/w" /> : "unknown"}</Fact>
+          <Fact label="Wage">{c.wage != null ? <Money pounds={c.wage} wage /> : "unknown"}</Fact>
           <Fact label="Contract expires">{formatDate(c.expires)}</Fact>
           {c.squad_number != null && <Fact label="Squad number">{c.squad_number}</Fact>}
           <Fact label="Contract job type">{c.job_type ?? "unknown"}{contractJobName(c.job_type) ? ` (${contractJobName(c.job_type)})` : ""}</Fact>

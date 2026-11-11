@@ -97,7 +97,7 @@ export function boxText(def: FieldDef, v: Value | undefined, money: MoneySetting
  *   team type (0 is the first team and 99.5% of players are on one), none of which answers a scouting question.
  * Filters already saved on them still work.
  */
-export const HIDDEN_FIELDS = new Set(["left_foot", "right_foot", "pos.SW", "nation_code", "kind", "club_uid", "team_type"]);
+export const HIDDEN_FIELDS = new Set(["left_foot", "right_foot", "pos.SW", "nation_code", "kind", "club_uid", "team_type", "female"]);
 
 /** The fields to offer in the sheet and the command bar. */
 export const selectableFields = (defs: FieldDef[]): FieldDef[] => defs.filter((d) => !HIDDEN_FIELDS.has(d.key));

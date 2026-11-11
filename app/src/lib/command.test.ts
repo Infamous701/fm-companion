@@ -8,7 +8,6 @@ const d = (key: string, label: string, kind: FieldDef["kind"], group = "g"): Fie
 const DEFS: FieldDef[] = [
   d("name", "Name", "text"),
   d("age", "Age", "number"),
-  d("female", "Gender", "bool"),
   d("height", "Height (cm)", "number"),
   d("nation", "Nation", "text"),
   d("nation_code", "Nation code", "text"),
@@ -34,7 +33,7 @@ const DEFS: FieldDef[] = [
   d("pos.AML", "AML", "number", "Positions"),
   d("personality.ambition", "ambition (hidden)", "number", "Personality"),
 ];
-const gbp: MoneySetting = { currency: "GBP", rates: { GBP: 1, EUR: 1.15, USD: 1.32 } };
+const gbp: MoneySetting = { currency: "GBP", rates: { GBP: 1, EUR: 1.15, USD: 1.32 }, period: "week" };
 const key = (w: string) => {
   const r = resolveField(w, DEFS);
   return "def" in r ? r.def.key : r.error;
@@ -79,7 +78,7 @@ describe("the command line", () => {
   });
 
   it("reads ten filters from one line", () => {
-    const p = parseCommand("pa 150- age -21 fin 15 otb 15 comp 13 ant 14 acc 14 pace>=15 club arsenal pos st,aml female", DEFS, gbp);
+    const p = parseCommand("pa 150- age -21 fin 15 otb 15 comp 13 ant 14 acc 14 pace>=15 club arsenal pos st,aml contract", DEFS, gbp);
     expect(p.errors).toEqual([]);
     expect(p.filters).toEqual([
       { field: "pa", op: "gte", value: 150 },
@@ -92,7 +91,7 @@ describe("the command line", () => {
       { field: "attr.pace", op: "gte", value: 15 },
       { field: "club", op: "contains", value: "arsenal" },
       { field: "best_position", op: "in", value: ["ST", "AML"] },
-      { field: "female", op: "eq", value: true },
+      { field: "has_contract", op: "eq", value: true },
     ]);
   });
 
@@ -124,8 +123,8 @@ describe("the command line", () => {
   });
 
   it("reads yes/no fields alone, with yes or no, or negated", () => {
-    expect(parseCommand("female", DEFS, gbp).filters).toEqual([{ field: "female", op: "eq", value: true }]);
-    expect(parseCommand("!female", DEFS, gbp).filters).toEqual([{ field: "female", op: "eq", value: false }]);
+    expect(parseCommand("contract", DEFS, gbp).filters).toEqual([{ field: "has_contract", op: "eq", value: true }]);
+    expect(parseCommand("!contract", DEFS, gbp).filters).toEqual([{ field: "has_contract", op: "eq", value: false }]);
     expect(parseCommand("not listed", DEFS, gbp).filters).toEqual([{ field: "listing", op: "in", value: ["none"] }]);
     expect(parseCommand("contract no pa 150", DEFS, gbp).filters).toEqual([
       { field: "has_contract", op: "eq", value: false },
@@ -165,17 +164,12 @@ describe("the command line", () => {
     expect(f("listed=swap").errors).toEqual(['Listed for: use transfer, loan, both or none (not "swap")']);
   });
 
-  it("reads gender as a word", () => {
+  it("has no gender term (gender is the global setting)", () => {
     const f = (line: string) => parseCommand(line, DEFS, gbp);
-    expect(f("gender female").filters).toEqual([{ field: "female", op: "eq", value: true }]);
-    expect(f("gender male").filters).toEqual([{ field: "female", op: "eq", value: false }]);
-    expect(f("gender=male").filters).toEqual([{ field: "female", op: "eq", value: false }]);
-    expect(f("gender both").filters).toEqual([]);
-    expect(f("women").filters).toEqual([{ field: "female", op: "eq", value: true }]);
-    expect(f("men").filters).toEqual([{ field: "female", op: "eq", value: false }]);
-    expect(f("male pa 150").filters).toEqual([{ field: "female", op: "eq", value: false }, { field: "pa", op: "gte", value: 150 }]);
-    expect(f("gender").errors).toEqual(["Gender: use male, female or both"]);
-    expect(f("gender robot").errors).toEqual(["Gender: use male, female or both"]);
+    expect(f("women").filters).toEqual([]);
+    expect(f("women").errors).toEqual(['no field is called "women"']);
+    expect(f("gender male").filters).toEqual([]);
+    expect(f("gender male").errors).toHaveLength(1);
     expect(f("height 180-190").filters).toEqual([
       { field: "height", op: "gte", value: 180 },
       { field: "height", op: "lte", value: 190 },

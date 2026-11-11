@@ -12,9 +12,9 @@ export const THEMES = [
   { id: "blue", label: "Matchday blue", group: "dark" },
   { id: "chalk", label: "Chalk (high contrast)", group: "dark" },
   { id: "light", label: "Light", group: "light" },
-  { id: "sky", label: "Sky", group: "light" },
   { id: "sand", label: "Sand", group: "light" },
   { id: "lavender", label: "Lavender", group: "light" },
+  { id: "sky", label: "Sky", group: "light" },
   { id: "paper", label: "Paper (high contrast)", group: "light" },
 ] as const;
 

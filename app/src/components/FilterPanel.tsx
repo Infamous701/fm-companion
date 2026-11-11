@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FieldDef, Filter, Subject } from "../bindings";
 import { useApp } from "../lib/context";
-import { CURRENCIES } from "../lib/money";
+import { CURRENCIES, WAGE_PERIODS, type MoneySetting } from "../lib/money";
 import { fieldLabel, isMoneyField, parseValue } from "../lib/filters";
 import { filterToToggles, LISTING_FIELD, TOGGLE_LABEL, togglesToFilter, type Toggle } from "../lib/listing";
 import { attributeLabel } from "../lib/groups";
@@ -138,9 +138,9 @@ export function FilterPanel({ subject, defs, filters, update, today, focus, onHi
           >
             {shown.map((d) => (
               <div className={active(d.key) || (d.key === LISTING_FIELD && (active("transfer_listed") || active("listed_for_loan"))) ? "sheet-row on" : "sheet-row"} key={d.key} data-field={d.key}>
-                <span className="sheet-label" title={d.label}>
+                <span className="sheet-label" title={tip(d, money)}>
                   {label(d)}
-                  {isMoneyField(d.key) && <span className="muted"> ({CURRENCIES[money.currency].symbol}, K/M)</span>}
+                  {isMoneyField(d.key) && <span className="muted"> ({CURRENCIES[money.currency].symbol}{d.key === "wage" ? ` ${WAGE_PERIODS[money.period].suffix}` : ""}, K/M)</span>}
                 </span>
                 <FieldBoxes subject={subject} def={d} filters={filters} update={update} />
               </div>
@@ -179,6 +179,17 @@ function Section({ title, open, count, onToggle, onClear, children }: {
       {open && <div className="fp-body">{children}</div>}
     </section>
   );
+}
+
+/**
+ * The hover text of a sheet row. Money boxes are typed in the chosen currency (and, for wages, the chosen
+ * period), so the catalogue's "pounds" / "weekly" wording would be wrong; other fields keep their label.
+ */
+function tip(d: FieldDef, money: MoneySetting): string {
+  if (!isMoneyField(d.key)) return d.label;
+  const unverified = /\(unverified\)/.test(d.label) ? " (unverified)" : "";
+  const period = d.key === "wage" ? ` ${WAGE_PERIODS[money.period].name.toLowerCase()}` : "";
+  return `${fieldLabel(d.label.split(",")[0].replace(/^Weekly /, ""))}${period}, in ${CURRENCIES[money.currency].name.toLowerCase()}s, e.g. 500K or 5M${unverified}`;
 }
 
 /** The name shown in the sheet: FM's attribute names, otherwise the catalogue's label. */

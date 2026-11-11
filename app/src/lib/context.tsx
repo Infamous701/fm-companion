@@ -5,11 +5,15 @@ import { listen } from "@tauri-apps/api/event";
 import type { LayoutStatus, ScanStatus } from "../bindings";
 import { api } from "./api";
 import { CURRENCY_CODES, DEFAULT_MONEY, moneyFromSettings, type MoneySetting } from "./money";
+import { DEFAULT_GENDER, isGender, type Gender } from "./gender";
 import { Unverified } from "./unverified";
 
 interface AppContextValue {
   money: MoneySetting;
   setMoney: (m: MoneySetting) => void;
+  /** Whose records every list shows. */
+  gender: Gender;
+  setGender: (g: Gender) => void;
   unverified: Unverified;
   layout: LayoutStatus | null;
   /** What the scan of the game is doing, and how the last one ended. */
@@ -23,6 +27,8 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue>({
   money: DEFAULT_MONEY,
   setMoney: () => {},
+  gender: DEFAULT_GENDER,
+  setGender: () => {},
   unverified: new Unverified([]),
   layout: null,
   scan: null,
@@ -36,6 +42,7 @@ export function useApp(): AppContextValue {
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [money, setMoneyState] = useState<MoneySetting>(DEFAULT_MONEY);
+  const [gender, setGenderState] = useState<Gender>(DEFAULT_GENDER);
   const [layout, setLayout] = useState<LayoutStatus | null>(null);
   const [scan, setScan] = useState<ScanStatus | null>(null);
   const [dataVersion, setDataVersion] = useState(0);
@@ -44,10 +51,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const keys = ["currency", ...CURRENCY_CODES.filter((c) => c !== "GBP").map((c) => `rate.${c}`)];
+        const keys = ["currency", "wage_period", ...CURRENCY_CODES.filter((c) => c !== "GBP").map((c) => `rate.${c}`)];
         const values = new Map<string, string | null>();
         for (const k of keys) values.set(k, await api.settingGet(k));
         if (!cancelled) setMoneyState(moneyFromSettings((k) => values.get(k)));
+        const g = await api.settingGet("gender");
+        if (!cancelled && isGender(g)) setGenderState(g);
       } catch {
         /* settings are a convenience: the defaults are fine if they cannot be read */
       }
@@ -94,6 +103,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void (async () => {
       try {
         await api.settingSet("currency", m.currency);
+        await api.settingSet("wage_period", m.period);
         for (const c of CURRENCY_CODES) if (c !== "GBP") await api.settingSet(`rate.${c}`, String(m.rates[c]));
       } catch {
         /* not saved: it applies for this session */
@@ -101,10 +111,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })();
   }, []);
 
+  const setGender = useCallback((g: Gender) => {
+    setGenderState(g);
+    api.settingSet("gender", g).catch(() => {
+      /* not saved: it applies for this session */
+    });
+  }, []);
+
   const unverified = useMemo(() => new Unverified(layout?.unverified ?? []), [layout]);
   const value = useMemo(
-    () => ({ money, setMoney, unverified, layout, scan, rescan, dataVersion }),
-    [money, setMoney, unverified, layout, scan, rescan, dataVersion],
+    () => ({ money, setMoney, gender, setGender, unverified, layout, scan, rescan, dataVersion }),
+    [money, setMoney, gender, setGender, unverified, layout, scan, rescan, dataVersion],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

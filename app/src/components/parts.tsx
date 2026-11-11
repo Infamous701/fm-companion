@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { attributeLabel, type Group } from "../lib/groups";
 import { useApp } from "../lib/context";
-import { formatMoney, formatPounds } from "../lib/money";
+import { WAGE_PERIODS, formatMoney, formatPounds, formatWage } from "../lib/money";
 
 /** Marks a value that has not been checked against the game. */
 export function UnverifiedBadge({ title }: { title?: string }) {
@@ -13,14 +13,21 @@ export function UnverifiedBadge({ title }: { title?: string }) {
 }
 
 /** Stored pounds shown in the chosen currency, with the stored amount on hover and beside it. */
-export function Money({ pounds, suffix }: { pounds: number; suffix?: string }) {
+export function Money({ pounds, suffix, wage }: { pounds: number; suffix?: string; wage?: boolean }) {
   const { money } = useApp();
-  const converted = formatMoney(pounds, money);
+  const converted = wage ? formatWage(pounds, money) : formatMoney(pounds, money);
+  const unit = wage ? WAGE_PERIODS[money.period].suffix : suffix;
   return (
-    <span title={`Stored by the game as ${formatPounds(pounds)}`}>
+    <span title={`Stored by the game as ${formatPounds(pounds)}${wage ? " a week" : ""}`}>
       {converted}
-      {suffix ? ` ${suffix}` : ""}
-      {money.currency !== "GBP" && <span className="muted"> ({formatPounds(pounds)})</span>}
+      {unit ? ` ${unit}` : ""}
+      {(money.currency !== "GBP" || (wage && money.period !== "week")) && (
+        <span className="muted">
+          {" "}
+          ({formatPounds(pounds)}
+          {wage ? "/wk" : ""})
+        </span>
+      )}
     </span>
   );
 }

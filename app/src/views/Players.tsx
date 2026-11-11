@@ -13,7 +13,8 @@ import { useApp } from "../lib/context";
 import { isFilterList } from "../lib/filters";
 import { selectableFields } from "../lib/sheet";
 import { formatDate, formatNumber } from "../lib/format";
-import { formatMoney, formatPounds } from "../lib/money";
+import { withGender } from "../lib/gender";
+import { WAGE_PERIODS, formatMoney, formatPounds, formatWage } from "../lib/money";
 import { isWidthOrNull, OVERLAY_BELOW, panelWidth } from "../lib/panelWidth";
 import { loadJson, saveJson } from "../lib/persist";
 import { abilityBand, positionGroup } from "../lib/ratings";
@@ -36,7 +37,7 @@ interface Column {
   numeric?: boolean;
   /** Clicking the cell adds a filter on this value. */
   pick?: (p: PlayerRow) => Filter | null;
-  cell: (p: PlayerRow, fmt: (pounds: number) => string) => React.ReactNode;
+  cell: (p: PlayerRow, fmt: (pounds: number) => string, fmtWage: (weeklyPounds: number) => string) => React.ReactNode;
 }
 
 const text = (v: string | null | undefined) => v ?? "";
@@ -85,7 +86,7 @@ const COLUMNS: Column[] = [
     numeric: true,
     cell: (p, fmt) => (p.not_for_sale ? <span className="nfs">Not for sale</span> : p.value == null ? "" : fmt(p.value)),
   },
-  { key: "wage", label: "Wage p/w", numeric: true, cell: (p, fmt) => (p.wage == null ? "" : fmt(p.wage)) },
+  { key: "wage", label: "Wage", numeric: true, cell: (p, _fmt, fmtWage) => (p.wage == null ? "" : fmtWage(p.wage)) },
   { key: "expires", label: "Expires", cell: (p) => (p.expires ? formatDate(p.expires) : "") },
 ];
 
@@ -102,7 +103,7 @@ type Load = { state: "loading" } | { state: "error"; message: string } | { state
 
 /** Players of the save: quick filters, filter chips, a sortable table, and a profile in a side panel. */
 export function Players() {
-  const { money, dataVersion } = useApp();
+  const { money, gender, dataVersion } = useApp();
   const [defs, setDefs] = useState<FieldDef[] | null>(null);
   const [today, setToday] = useState<string>("");
   const [filters, setFiltersState] = useState<Filter[]>(() => loadJson("players.filters", [], isFilterList));
@@ -119,6 +120,9 @@ export function Players() {
   const [focus, setFocus] = useState<{ field: string } | null>(null);
 
   const fmt = useCallback((pounds: number) => formatMoney(pounds, money), [money]);
+  const fmtWage = useCallback((weekly: number) => formatWage(weekly, money), [money]);
+  /** Column heading: the wage column says which period it shows. */
+  const headingOf = (c: Column) => (c.key === "wage" ? `Wage ${WAGE_PERIODS[money.period].suffix}` : c.label);
   const columns = useMemo(() => COLUMNS.filter((c) => c.key === "name" || shown.includes(c.key)), [shown]);
 
   /** Changes the filters from the latest list (the sheet applies several boxes in quick succession). */
@@ -156,7 +160,7 @@ export function Players() {
 
   // a stored filter on a field that no longer exists would only make the list fail
   const known = useMemo(() => new Set((defs ?? []).map((d) => d.key)), [defs]);
-  const usable = useMemo(() => (defs ? filters.filter((f) => known.has(f.field)) : []), [defs, filters, known]);
+  const usable = useMemo(() => (defs ? filters.filter((f) => known.has(f.field) && f.field !== "female") : []), [defs, filters, known]);
 
   useEffect(() => {
     if (!defs) return;
@@ -164,14 +168,14 @@ export function Players() {
     setLoad((l) => (l.state === "ready" ? l : { state: "loading" }));
     setFetching(true);
     api
-      .listPlayers({ filters: usable, sort, offset: pageNo * PAGE_SIZE, limit: PAGE_SIZE })
+      .listPlayers({ filters: withGender(usable, gender), sort, offset: pageNo * PAGE_SIZE, limit: PAGE_SIZE })
       .then((page) => !cancelled && setLoad({ state: "ready", page }))
       .catch((e) => !cancelled && setLoad({ state: "error", message: message(e) }))
       .finally(() => !cancelled && setFetching(false));
     return () => {
       cancelled = true;
     };
-  }, [defs, usable, sort, pageNo, dataVersion]);
+  }, [defs, usable, gender, sort, pageNo, dataVersion]);
 
   const page = load.state === "ready" ? load.page : null;
   const rows = page?.rows ?? [];
@@ -314,7 +318,7 @@ export function Players() {
                     aria-sort={sort.field === c.key ? (sort.desc ? "descending" : "ascending") : "none"}
                   >
                     <button className="th-button" onClick={() => sortBy(c.key)}>
-                      {c.label}
+                      {headingOf(c)}
                       <span aria-hidden="true">{sort.field === c.key ? (sort.desc ? " ▼" : " ▲") : ""}</span>
                     </button>
                   </th>
@@ -346,10 +350,10 @@ export function Players() {
                               addFilter(f);
                             }}
                           >
-                            {c.cell(p, fmt)}
+                            {c.cell(p, fmt, fmtWage)}
                           </button>
                         ) : (
-                          c.cell(p, fmt)
+                          c.cell(p, fmt, fmtWage)
                         )}
                       </td>
                     );

@@ -3,13 +3,15 @@ import {
   abbreviate,
   DEFAULT_MONEY,
   formatMoney,
+  formatWage,
+  unitsPerPound,
   formatPounds,
   moneyFromSettings,
   parseRate,
   type MoneySetting,
 } from "./money";
 
-const eur: MoneySetting = { currency: "EUR", rates: { GBP: 1, EUR: 1.13, USD: 1.32 } };
+const eur: MoneySetting = { currency: "EUR", rates: { GBP: 1, EUR: 1.13, USD: 1.32 }, period: "week" };
 const gbp: MoneySetting = { ...eur, currency: "GBP" };
 const usd: MoneySetting = { ...eur, currency: "USD" };
 
@@ -55,5 +57,19 @@ describe("money", () => {
     expect(s.currency).toBe("USD");
     expect(s.rates).toEqual({ GBP: 1, EUR: 1.15, USD: 1.4 });
     expect(moneyFromSettings((k) => (k === "currency" ? "YEN" : null)).currency).toBe(DEFAULT_MONEY.currency);
+  });
+});
+
+describe("wage period", () => {
+  const monthly: MoneySetting = { ...gbp, period: "month" };
+  const yearly: MoneySetting = { ...gbp, period: "year" };
+  it("shows a weekly wage per week, month or year", () => {
+    expect(formatWage(10_000, gbp)).toBe("£10K");
+    expect(formatWage(10_000, monthly)).toBe("£43K");
+    expect(formatWage(10_000, yearly)).toBe("£520K");
+  });
+  it("leaves other money fields alone", () => {
+    expect(unitsPerPound("value", yearly)).toBe(1);
+    expect(unitsPerPound("wage", yearly)).toBe(52);
   });
 });
