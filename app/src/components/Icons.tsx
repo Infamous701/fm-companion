@@ -4,7 +4,10 @@
 import {
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   ArrowDown,
   ArrowUp,
   PanelLeftClose,
@@ -38,6 +41,11 @@ export const CloseIcon = icon(X, 16);
 /** The small cross at the end of a box that empties it. */
 export const ClearIcon = icon(X, 12);
 export const SlidersIcon = icon(SlidersHorizontal, 16);
+/** Paging: first, previous, next and last page. */
+export const PageFirstIcon = icon(ChevronsLeft, 16);
+export const PagePrevIcon = icon(ChevronLeft, 16);
+export const PageNextIcon = icon(ChevronRight, 16);
+export const PageLastIcon = icon(ChevronsRight, 16);
 export const CollapseIcon = icon(PanelLeftClose, 16);
 export const ChevronDownIcon = icon(ChevronDown, 14);
 export const CheckIcon = icon(Check, 14);

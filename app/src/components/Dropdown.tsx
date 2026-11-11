@@ -1,0 +1,116 @@
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { stepIndex } from "../lib/listNav";
+import { CheckIcon, ChevronDownIcon } from "./Icons";
+
+export interface DropdownOption<T extends string> {
+  value: T;
+  label: string;
+}
+
+/**
+ * A labelled choice from a short list, in the app's own look (the browser's `<select>` draws its open list
+ * itself, so it cannot be themed). The list is exactly as wide as the field. Keys: Arrow Down opens it,
+ * the arrows, Home and End move, Enter or Space chooses, Escape closes.
+ */
+export function Dropdown<T extends string>({ label, value, options, onChange, width }: {
+  label: string;
+  value: T;
+  options: DropdownOption<T>[];
+  onChange: (value: T) => void;
+  /** The field's width (a CSS length), wide enough for the longest option. */
+  width: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const items = useRef<(HTMLDivElement | null)[]>([]);
+  const current = options.find((o) => o.value === value) ?? options[0];
+
+  // Opening puts the keyboard on the chosen option.
+  useEffect(() => {
+    if (!open) return;
+    items.current[Math.max(0, options.findIndex((o) => o.value === value))]?.focus();
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A click anywhere else closes the list.
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => {
+      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [open]);
+
+  const choose = (v: T) => {
+    onChange(v);
+    setOpen(false);
+    trigger.current?.focus();
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const at = items.current.findIndex((el) => el === document.activeElement);
+    const to = stepIndex(e.key, at < 0 ? 0 : at, options.length);
+    if (to !== null) {
+      e.preventDefault();
+      items.current[to]?.focus();
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (at >= 0) choose(options[at].value);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      setOpen(false);
+      trigger.current?.focus();
+    } else if (e.key === "Tab") {
+      setOpen(false);
+    }
+  };
+
+  return (
+    <div className="dd-field">
+      <span className="dd-label">{label}</span>
+      <div className="dd" ref={root} style={{ "--dd-w": width } as CSSProperties}>
+        <button
+          ref={trigger}
+          type="button"
+          className="dd-trigger"
+          aria-label={`${label}: ${current.label}`}
+          title={label}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown" && !open) {
+              e.preventDefault();
+              setOpen(true);
+            }
+          }}
+        >
+          <span className="dd-text">{current.label}</span>
+          <ChevronDownIcon />
+        </button>
+
+        {open && (
+          <div className="dd-menu" role="listbox" aria-label={label} onKeyDown={onKeyDown}>
+            {options.map((o, i) => (
+              <div
+                key={o.value}
+                ref={(el) => {
+                  items.current[i] = el;
+                }}
+                role="option"
+                tabIndex={-1}
+                aria-selected={o.value === value}
+                className="dd-option"
+                onClick={() => choose(o.value)}
+              >
+                <span className="dd-text">{o.label}</span>
+                {o.value === value && <CheckIcon />}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

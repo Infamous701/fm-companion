@@ -6,6 +6,7 @@ import { FilterChips } from "../components/FilterChips";
 import { FilterPanel } from "../components/FilterPanel";
 import { PanelResizer } from "../components/PanelResizer";
 import { PlayerProfileView } from "../components/PlayerProfileView";
+import { Pager } from "../components/Pager";
 import { Popover } from "../components/Popover";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
@@ -16,10 +17,10 @@ import { formatDate, formatNumber } from "../lib/format";
 import { withGender } from "../lib/gender";
 import { WAGE_PERIODS, formatMoney, formatPounds, formatWage } from "../lib/money";
 import { isWidthOrNull, OVERLAY_BELOW, panelWidth } from "../lib/panelWidth";
+import { clampPage, PAGE_SIZE, pageCount, pageForKey, stepProfile } from "../lib/paging";
 import { loadJson, saveJson } from "../lib/persist";
 import { abilityBand, positionGroup } from "../lib/ratings";
 
-const PAGE_SIZE = 50;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 function Rating({ n }: { n: number }) {
@@ -99,7 +100,8 @@ const isSort = (v: unknown): v is Sort =>
   typeof v === "object" && v !== null && typeof (v as Sort).field === "string" && typeof (v as Sort).desc === "boolean";
 const isDensity = (v: unknown): v is "comfortable" | "compact" => v === "comfortable" || v === "compact";
 
-type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; page: Page<PlayerRow> };
+/** `pageNo` is the page these rows belong to (the screen may already have moved on to another). */
+type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; page: Page<PlayerRow>; pageNo: number };
 
 /** Players of the save: quick filters, filter chips, a sortable table, and a profile in a side panel. */
 export function Players({ request }: { request: PlayersRequest | null }) {
@@ -111,6 +113,8 @@ export function Players({ request }: { request: PlayersRequest | null }) {
   const [shown, setShown] = useState<string[]>(() => loadJson("players.columns", ALL_KEYS, isKeys));
   const [density, setDensity] = useState<"comfortable" | "compact">(() => loadJson("players.density", "comfortable", isDensity));
   const [pageNo, setPageNo] = useState(0);
+  // after the profile arrow crosses to another page: which row of that page to open once it has loaded
+  const [pendingOpen, setPendingOpen] = useState<"first" | "last" | null>(null);
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [fetching, setFetching] = useState(false);
   const [openUid, setOpenUid] = useState<number | null>(null);
@@ -129,6 +133,7 @@ export function Players({ request }: { request: PlayersRequest | null }) {
   const updateFilters = useCallback((fn: (f: Filter[]) => Filter[]) => {
     setFiltersState((prev) => fn(prev));
     setPageNo(0);
+    setPendingOpen(null);
   }, []);
   const setFilters = (f: Filter[]) => updateFilters(() => f);
   // the search box in the top bar: open a player, or add the filters it read
@@ -156,6 +161,7 @@ export function Players({ request }: { request: PlayersRequest | null }) {
     setSortState(s);
     saveJson("players.sort", s);
     setPageNo(0);
+    setPendingOpen(null);
   };
 
   useEffect(() => {
@@ -175,7 +181,7 @@ export function Players({ request }: { request: PlayersRequest | null }) {
     setFetching(true);
     api
       .listPlayers({ filters: withGender(usable, gender), sort, offset: pageNo * PAGE_SIZE, limit: PAGE_SIZE })
-      .then((page) => !cancelled && setLoad({ state: "ready", page }))
+      .then((page) => !cancelled && setLoad({ state: "ready", page, pageNo }))
       .catch((e) => !cancelled && setLoad({ state: "error", message: message(e) }))
       .finally(() => !cancelled && setFetching(false));
     return () => {
@@ -186,9 +192,16 @@ export function Players({ request }: { request: PlayersRequest | null }) {
   const page = load.state === "ready" ? load.page : null;
   const rows = page?.rows ?? [];
   const total = page?.total ?? 0;
-  const first = total === 0 ? 0 : pageNo * PAGE_SIZE + 1;
-  const last = Math.min(total, (pageNo + 1) * PAGE_SIZE);
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pages = pageCount(total, PAGE_SIZE);
+  // rows that really belong to the page shown (while another loads, the old rows stay on screen)
+  const settled = load.state === "ready" && load.pageNo === pageNo && !fetching;
+
+  // fewer rows than before (a rescan, a changed filter): stay inside the list
+  useEffect(() => {
+    if (settled && pageNo > pages - 1) setPageNo(clampPage(pageNo, pages));
+  }, [settled, pageNo, pages]);
+
+  const goToPage = (n: number) => setPageNo(clampPage(n, pages));
 
   const sortBy = (key: string) =>
     setSort(sort.field === key ? { field: key, desc: !sort.desc } : { field: key, desc: DESC_FIRST.has(key) });
@@ -204,12 +217,41 @@ export function Players({ request }: { request: PlayersRequest | null }) {
     saveJson("players.columns", next);
   };
 
-  const flip = (delta: number) => {
-    const i = rows.findIndex((r) => r.uid === openUid);
-    const next = rows[i + delta];
-    if (i >= 0 && next) setOpenUid(next.uid);
-  };
   const openIndex = rows.findIndex((r) => r.uid === openUid);
+  /** The profile arrows: the next row, or the first / last row of the next / previous page. */
+  const stepFor = (delta: -1 | 1) => (settled && pendingOpen === null ? stepProfile(delta, openIndex, rows.length, pageNo, pages) : null);
+  const flip = (delta: -1 | 1) => {
+    const s = stepFor(delta);
+    if (!s) return;
+    if (s.kind === "row") setOpenUid(rows[s.index].uid);
+    else {
+      setPendingOpen(s.open);
+      setPageNo(s.page);
+    }
+  };
+
+  // the page we crossed to has loaded: open its first or last player
+  useEffect(() => {
+    if (pendingOpen === null || !settled) return;
+    const row = pendingOpen === "first" ? rows[0] : rows[rows.length - 1];
+    if (row) setOpenUid(row.uid);
+    setPendingOpen(null);
+  }, [pendingOpen, settled, rows]);
+
+  // [ and ] turn the page, Ctrl+Home / Ctrl+End go to the first / last (not while typing, not behind the profile)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      if (openUid !== null) return;
+      const to = pageForKey(e, pageNo, pages);
+      if (to === null) return;
+      e.preventDefault();
+      setPageNo(to);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pageNo, pages, openUid]);
 
   return (
     <>
@@ -369,21 +411,7 @@ export function Players({ request }: { request: PlayersRequest | null }) {
           </table>
           {page && rows.length === 0 && <div className="empty">No players match these filters.</div>}
         </div>
-        <div className="pager">
-          <button className="btn" onClick={() => setPageNo(0)} disabled={pageNo === 0}>
-            First
-          </button>
-          <button className="btn" onClick={() => setPageNo((n) => Math.max(0, n - 1))} disabled={pageNo === 0}>
-            Previous
-          </button>
-          <span className="muted">
-            {formatNumber(first)}–{formatNumber(last)} · page {formatNumber(pageNo + 1)} of {formatNumber(pages)}
-          </span>
-          <span className="spacer" />
-          <button className="btn" onClick={() => setPageNo((n) => n + 1)} disabled={pageNo + 1 >= pages}>
-            Next
-          </button>
-        </div>
+        <Pager page={pageNo} pages={pages} total={total} size={PAGE_SIZE} busy={fetching} onPage={goToPage} />
       </div>
 
         </div>
@@ -393,8 +421,8 @@ export function Players({ request }: { request: PlayersRequest | null }) {
         <Drawer
           title="Player profile"
           onClose={() => setOpenUid(null)}
-          onPrev={openIndex > 0 ? () => flip(-1) : undefined}
-          onNext={openIndex >= 0 && openIndex < rows.length - 1 ? () => flip(1) : undefined}
+          onPrev={stepFor(-1) ? () => flip(-1) : undefined}
+          onNext={stepFor(1) ? () => flip(1) : undefined}
         >
           <OpenPlayer uid={openUid} />
         </Drawer>

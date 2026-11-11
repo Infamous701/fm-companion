@@ -1,6 +1,7 @@
 import { useApp } from "../lib/context";
-import { GENDERS, GENDER_CODES, isGender } from "../lib/gender";
-import { CURRENCIES, CURRENCY_CODES, WAGE_PERIODS, WAGE_PERIOD_CODES, isCurrency, isWagePeriod } from "../lib/money";
+import { GENDERS, GENDER_CODES } from "../lib/gender";
+import { CURRENCIES, CURRENCY_CODES, WAGE_PERIODS, WAGE_PERIOD_CODES } from "../lib/money";
+import { Dropdown } from "./Dropdown";
 
 /** Money is stored in pounds; this is how the user wants to see it. The rate field is hidden: the stored or default rate is used. */
 export function CurrencyPicker() {
@@ -8,42 +9,27 @@ export function CurrencyPicker() {
 
   return (
     <div className="currency">
-      <label htmlFor="currency">Currency</label>
-      <select
-        id="currency"
+      <Dropdown
+        label="Currency"
+        width="6.5rem"
         value={money.currency}
-        onChange={(e) => {
-          if (isCurrency(e.target.value)) setMoney({ ...money, currency: e.target.value });
-        }}
-      >
-        {CURRENCY_CODES.map((c) => (
-          <option key={c} value={c}>
-            {CURRENCIES[c].symbol} {c}
-          </option>
-        ))}
-      </select>
-      <label htmlFor="wage-period">Wages</label>
-      <select
-        id="wage-period"
+        options={CURRENCY_CODES.map((c) => ({ value: c, label: `${CURRENCIES[c].symbol} ${c}` }))}
+        onChange={(currency) => setMoney({ ...money, currency })}
+      />
+      <Dropdown
+        label="Wages"
+        width="8rem"
         value={money.period}
-        onChange={(e) => {
-          if (isWagePeriod(e.target.value)) setMoney({ ...money, period: e.target.value });
-        }}
-      >
-        {WAGE_PERIOD_CODES.map((p) => (
-          <option key={p} value={p}>
-            {WAGE_PERIODS[p].name}
-          </option>
-        ))}
-      </select>
-      <label htmlFor="gender">Gender</label>
-      <select id="gender" value={gender} onChange={(e) => isGender(e.target.value) && setGender(e.target.value)}>
-        {GENDER_CODES.map((g) => (
-          <option key={g} value={g}>
-            {GENDERS[g]}
-          </option>
-        ))}
-      </select>
+        options={WAGE_PERIOD_CODES.map((p) => ({ value: p, label: WAGE_PERIODS[p].name }))}
+        onChange={(period) => setMoney({ ...money, period })}
+      />
+      <Dropdown
+        label="Gender"
+        width="6.5rem"
+        value={gender}
+        options={GENDER_CODES.map((g) => ({ value: g, label: GENDERS[g] }))}
+        onChange={setGender}
+      />
     </div>
   );
 }

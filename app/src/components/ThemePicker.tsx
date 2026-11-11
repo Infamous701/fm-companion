@@ -67,11 +67,13 @@ export function ThemePicker({ theme, onChange }: { theme: Theme; onChange: (t: T
 
   let index = -1;
   return (
-    <div className="theme-picker" ref={root}>
+    <div className="dd-field">
+      <span className="dd-label">Theme</span>
+    <div className="dd" ref={root}>
       <button
         ref={trigger}
         type="button"
-        className="theme-trigger"
+        className="dd-trigger"
         aria-label={`Theme: ${current.label}`}
         title="Theme"
         aria-haspopup="listbox"
@@ -85,15 +87,15 @@ export function ThemePicker({ theme, onChange }: { theme: Theme; onChange: (t: T
         }}
       >
         <Swatch id={current.id} />
-        <span>{current.label}</span>
+        <span className="dd-text">{current.label}</span>
         <ChevronDownIcon />
       </button>
 
       {open && (
-        <div className="theme-menu" role="listbox" aria-label="Theme" onKeyDown={onKeyDown}>
+        <div className="dd-menu" role="listbox" aria-label="Theme" onKeyDown={onKeyDown}>
           {THEME_GROUPS.map((g) => (
             <div key={g.id} role="group" aria-label={g.label}>
-              <div className="theme-menu-heading" aria-hidden="true">
+              <div className="dd-heading" aria-hidden="true">
                 {g.label}
               </div>
               {THEMES.filter((t) => t.group === g.id).map((t) => {
@@ -108,11 +110,11 @@ export function ThemePicker({ theme, onChange }: { theme: Theme; onChange: (t: T
                     role="option"
                     tabIndex={-1}
                     aria-selected={t.id === theme}
-                    className="theme-option"
+                    className="dd-option"
                     onClick={() => choose(t.id)}
                   >
                     <Swatch id={t.id} />
-                    <span>{t.label}</span>
+                    <span className="dd-text">{t.label}</span>
                     {t.id === theme && <CheckIcon />}
                   </div>
                 );
@@ -121,6 +123,7 @@ export function ThemePicker({ theme, onChange }: { theme: Theme; onChange: (t: T
           ))}
         </div>
       )}
+    </div>
     </div>
   );
 }
