@@ -141,7 +141,6 @@ export function Players({ request }: { request: PlayersRequest | null }) {
   const tableRef = useRef<HTMLTableElement>(null);
   // the click that ends a column move must not also sort
   const justMoved = useRef(false);
-  const colRefs = useRef<Record<string, HTMLTableColElement | null>>({});
   const byKey = useMemo(() => new Map(COLUMNS.map((c) => [c.key, c])), []);
   const columns = useMemo(
     () => layout.order.filter((k) => k === PINNED || shown.includes(k)).flatMap((k) => byKey.get(k) ?? []),
@@ -277,20 +276,26 @@ export function Players({ request }: { request: PlayersRequest | null }) {
     handle.addEventListener("pointercancel", up);
   };
 
-  /** Double click on the edge: as wide as the widest value in the column (measured with the column squeezed). */
+  /**
+   * Double click on the edge: as wide as the widest value in the column. Each cell's content is measured with a
+   * range, which reports the real width of the text even where the cell clips it (a cell's own scroll width
+   * leaves out content that an inner box clips, which made columns shrink), plus the cell's side padding.
+   */
   const fitColumn = (key: string) => {
-    const col = colRefs.current[key];
     const table = tableRef.current;
     const at = columns.findIndex((c) => c.key === key);
-    if (!col || !table || at < 0) return;
-    const before = col.style.width;
-    col.style.width = "1px";
+    if (!table || at < 0) return;
+    const range = document.createRange();
     let widest = 0;
     table.querySelectorAll<HTMLElement>(`tr > :nth-child(${at + 1})`).forEach((cell) => {
-      widest = Math.max(widest, cell.scrollWidth);
+      // in the header, measure the label and sort mark, not the resize handle that sits over the edge
+      const content = cell.matches("th") ? cell.querySelector<HTMLElement>(".th-button") ?? cell : cell;
+      range.selectNodeContents(content);
+      const style = getComputedStyle(cell);
+      const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      widest = Math.max(widest, range.getBoundingClientRect().width + padding);
     });
-    col.style.width = before;
-    if (widest > 0) layout.setWidth(key, widest + 2);
+    if (widest > 0) layout.setWidth(key, Math.ceil(widest) + 2);
   };
 
   /** Changes the filters from the latest list (the sheet applies several boxes in quick succession). */
@@ -552,13 +557,7 @@ export function Players({ request }: { request: PlayersRequest | null }) {
           <table ref={tableRef} className={density === "compact" ? "list fixed dense" : "list fixed"} style={{ minWidth: tableMin }}>
             <colgroup>
               {columns.map((c) => (
-                <col
-                  key={c.key}
-                  ref={(el) => {
-                    colRefs.current[c.key] = el;
-                  }}
-                  style={{ width: widthOf(layout.widths, c.key) }}
-                />
+                <col key={c.key} style={{ width: widthOf(layout.widths, c.key) }} />
               ))}
               <col />
             </colgroup>
