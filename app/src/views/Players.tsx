@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { FieldDef, Filter, Page, PlayerProfile, PlayerRow, Sort } from "../bindings";
 import { CommandBar } from "../components/CommandBar";
 import { ColumnsIcon, DensityIcon, SlidersIcon } from "../components/Icons";
 import { Drawer } from "../components/Drawer";
 import { FilterChips } from "../components/FilterChips";
-import { FilterSheet } from "../components/FilterSheet";
+import { FilterPanel } from "../components/FilterPanel";
+import { PanelResizer } from "../components/PanelResizer";
 import { PlayerProfileView } from "../components/PlayerProfileView";
 import { Popover } from "../components/Popover";
 import { api } from "../lib/api";
@@ -13,9 +14,9 @@ import { isFilterList } from "../lib/filters";
 import { selectableFields } from "../lib/sheet";
 import { formatDate, formatNumber } from "../lib/format";
 import { formatMoney, formatPounds } from "../lib/money";
+import { isWidthOrNull, OVERLAY_BELOW, panelWidth } from "../lib/panelWidth";
 import { loadJson, saveJson } from "../lib/persist";
 import { abilityBand, positionGroup } from "../lib/ratings";
-import { isActive, QUICK_FILTERS, toggleQuick } from "../lib/quick";
 
 const PAGE_SIZE = 50;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -113,8 +114,8 @@ export function Players() {
   const [fetching, setFetching] = useState(false);
   const [openUid, setOpenUid] = useState<number | null>(null);
   const [columnsOpen, setColumnsOpen] = useState(false);
-  const [sheetOpen, setSheetOpen] = useState(() => loadJson("players.sheet", false, (v): v is boolean => typeof v === "boolean"));
-  // the field a chip click asked the sheet to show (a fresh object each time, so the same field again refocuses)
+  const [panelShown, setPanelShown] = useState(() => loadJson("players.panel", window.innerWidth >= 1100, (v): v is boolean => typeof v === "boolean"));
+  // the field a chip click asked the panel to show (a fresh object each time, so the same field again refocuses)
   const [focus, setFocus] = useState<{ field: string } | null>(null);
 
   const fmt = useCallback((pounds: number) => formatMoney(pounds, money), [money]);
@@ -127,9 +128,19 @@ export function Players() {
   }, []);
   const setFilters = (f: Filter[]) => updateFilters(() => f);
   useEffect(() => saveJson("players.filters", filters), [filters]);
-  const showSheet = (open: boolean) => {
-    setSheetOpen(open);
-    saveJson("players.sheet", open);
+  // the panel's width: what the user dragged it to, else a width that suits this window
+  const [remembered, setRemembered] = useState<number | null>(() => loadJson("panel.width", null, isWidthOrNull));
+  const [viewport, setViewport] = useState(window.innerWidth);
+  useEffect(() => {
+    const onResize = () => setViewport(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  const widthPx = panelWidth(remembered, viewport);
+  const sideBySide = viewport >= OVERLAY_BELOW;
+  const showPanel = (shown: boolean) => {
+    setPanelShown(shown);
+    saveJson("players.panel", shown);
   };
   const setSort = (s: Sort) => {
     setSortState(s);
@@ -192,57 +203,67 @@ export function Players() {
 
   return (
     <>
-      {defs && (
-        <>
-          <div className="filter-bar">
-            <CommandBar defs={selectableFields(defs)} filters={usable} onChange={setFilters} />
-            <button className={sheetOpen ? "btn sheet-toggle on" : "btn sheet-toggle"} aria-expanded={sheetOpen} onClick={() => showSheet(!sheetOpen)}>
-              <SlidersIcon /> Filter sheet
-            </button>
-          </div>
-      <div className="toolbar" role="group" aria-label="Quick filters">
-        {QUICK_FILTERS.map((q) => (
-          <button
-            key={q.id}
-            className="qf"
-            title={q.hint}
-            aria-pressed={today !== "" && isActive(q, today, filters)}
-            disabled={today === ""}
-            onClick={() => setFilters(toggleQuick(q, today, filters))}
-          >
-            {q.label}
+      <div className={panelShown ? "list-layout" : "list-layout no-panel"} style={{ "--panel-w": `${widthPx}px` } as CSSProperties}>
+        {!panelShown && (
+          <button className="panel-rail" onClick={() => showPanel(true)} aria-label="Show the filters" title="Show the filters">
+            <SlidersIcon />
+            <span className="rail-text">Filters</span>
+            {usable.length > 0 && (
+              <span className="fp-badge" aria-label={`${usable.length} active`}>
+                {usable.length}
+              </span>
+            )}
           </button>
-        ))}
-      </div>
-          <FilterChips
+        )}
+        {defs && panelShown && (
+          <FilterPanel
+            subject="player"
             defs={defs}
             filters={usable}
-            onChange={setFilters}
-            onEdit={(field) => {
-              showSheet(true);
-              setFocus({ field });
+            update={updateFilters}
+            today={today}
+            focus={focus}
+            onHide={() => showPanel(false)}
+          />
+        )}
+        {defs && panelShown && sideBySide && (
+          <PanelResizer
+            width={widthPx}
+            onChange={(w) => setRemembered(panelWidth(w, viewport))}
+            onCommit={(w) => {
+              const next = panelWidth(w, viewport);
+              setRemembered(next);
+              saveJson("panel.width", next);
+            }}
+            onReset={() => {
+              setRemembered(null);
+              saveJson("panel.width", null);
             }}
           />
-          {sheetOpen && (
-            <FilterSheet
-              subject="player"
-              defs={defs}
-              filters={usable}
-              update={updateFilters}
-              focusField={focus?.field ?? null}
-              focusToken={focus}
-              onClose={() => showSheet(false)}
-            />
-          )}
-        </>
-      )}
+        )}
 
-      {load.state === "error" && (
-        <section className="card problem" role="alert">
-          <h2>The list could not be read</h2>
-          <p>{load.message}</p>
-        </section>
-      )}
+        <div className="list-main">
+          {defs && (
+            <>
+              <CommandBar defs={selectableFields(defs)} filters={usable} onChange={setFilters} />
+              <FilterChips
+                defs={defs}
+                filters={usable}
+                onChange={setFilters}
+                onEdit={(field) => {
+                  showPanel(true);
+                  setFocus({ field });
+                }}
+              />
+            </>
+          )}
+
+          {load.state === "error" && (
+            <section className="card problem" role="alert">
+              <h2>The list could not be read</h2>
+              <p>{load.message}</p>
+            </section>
+          )}
 
       <div className="list-meta">
         <span className="count" aria-live="polite">
@@ -353,6 +374,9 @@ export function Players() {
           <button className="btn" onClick={() => setPageNo((n) => n + 1)} disabled={pageNo + 1 >= pages}>
             Next
           </button>
+        </div>
+      </div>
+
         </div>
       </div>
 

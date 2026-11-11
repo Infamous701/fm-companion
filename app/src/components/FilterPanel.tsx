@@ -3,9 +3,13 @@ import type { FieldDef, Filter, Subject } from "../bindings";
 import { useApp } from "../lib/context";
 import { CURRENCIES } from "../lib/money";
 import { fieldLabel, isMoneyField, parseValue } from "../lib/filters";
-import { attributeLabel, PLAYER_GROUPS } from "../lib/groups";
 import { filterToToggles, LISTING_FIELD, TOGGLE_LABEL, togglesToFilter, type Toggle } from "../lib/listing";
-import { attributeSections, boundValue, boxText, findFilter, selectableFields, withBound, withOnly, type Bound } from "../lib/sheet";
+import { attributeLabel } from "../lib/groups";
+import { activeCount, buildSections, clearSection, isOpen, isOpenMap, POSITION_ORDER, QUICK_SECTION, sectionOfField } from "../lib/panel";
+import { loadJson, saveJson } from "../lib/persist";
+import { isActive, QUICK_FILTERS, toggleQuick } from "../lib/quick";
+import { boundValue, boxText, findFilter, withBound, withOnly, type Bound } from "../lib/sheet";
+import { ChevronIcon, CollapseIcon, SlidersIcon } from "./Icons";
 import { PositionPitch } from "./PositionPitch";
 import { SUGGESTED, Suggestions } from "./Suggest";
 
@@ -14,125 +18,165 @@ type Update = (fn: (filters: Filter[]) => Filter[]) => void;
 /** How long typing must pause before a box is applied. */
 const APPLY_AFTER_MS = 350;
 
-/** Fields placed by hand, by section; everything else in the catalogue goes under "More". */
-const LAYOUT: { title: string; keys: string[] }[] = [
-  { title: "Player", keys: ["name", "age", "nation", "female", "height"] },
-  { title: "Ability", keys: ["ca", "pa", "best_position", "current_reputation", "world_reputation", "home_reputation"] },
-  { title: "Contract", keys: ["club", "division", "has_contract", "value", "wage", "expires", "release_clause"] },
-  { title: "Availability", keys: ["listing", "listed_by_request", "not_for_sale"] },
-];
-
-/** Positions in the order the game lists them (the position ratings section). */
-const POSITION_ORDER = ["GK", "DL", "DC", "DR", "WBL", "DM", "WBR", "ML", "MC", "MR", "AML", "AMC", "AMR", "ST"];
-
-/** Fields the "Listed for" toggles stand in for: not shown as rows of their own. */
-const COVERED = new Set(["transfer_listed", "listed_for_loan"]);
-
-/** Names the sheet shows instead of the catalogue's: the acronyms scouts search by. */
+/** Names the panel shows instead of the catalogue's: the acronyms scouts search by. */
 const SHEET_NAMES: Record<string, string> = { ca: "Current ability (CA)", pa: "Potential ability (PA)" };
 
 /**
- * Every filterable field at once, each with its boxes. Typing applies the box after a short pause;
- * Tab moves on to the next box, so many filters are set without leaving the keyboard. A "jump to"
- * box narrows the sheet to matching fields.
+ * The filters of a list, beside its results: one collapsible section per category, each with the number
+ * of filters active in it. Typing in a box applies it after a short pause; Tab moves on to the next box,
+ * so many filters are set without leaving the keyboard. "Jump to a field" narrows the panel to matching
+ * fields, opening the sections they are in.
  */
-export function FilterSheet({ subject, defs, filters, update, focusField, focusToken, onClose }: {
+export function FilterPanel({ subject, defs, filters, update, today, focus, onHide }: {
   subject: Subject;
   defs: FieldDef[];
   filters: Filter[];
   update: Update;
-  /** Shows and focuses this field (from a chip click). */
-  focusField: string | null;
-  /** Changes every time a field is asked for, so asking for the same field again refocuses it. */
-  focusToken?: unknown;
-  onClose: () => void;
+  /** The in-game date (yyyy-mm-dd), for the quick filters that look ahead. Empty until known. */
+  today: string;
+  /** Opens the section of this field and focuses it (from a chip click). A new object each time. */
+  focus: { field: string } | null;
+  onHide: () => void;
 }) {
   const { money } = useApp();
   const [find, setFind] = useState("");
-  const root = useRef<HTMLDivElement>(null);
-  const all = defs;
-  defs = useMemo(() => selectableFields(all), [all]);
-  const byKey = useMemo(() => new Map(defs.map((d) => [d.key, d])), [defs]);
+  const root = useRef<HTMLElement>(null);
+  const sections = useMemo(() => buildSections(defs), [defs]);
+  const [remembered, setRemembered] = useState<Record<string, boolean>>(() => loadJson("panel.sections", {}, isOpenMap));
+  const searching = find.trim() !== "";
 
-  // sections: the hand-placed ones, the attribute groups, positions, personality, then the rest
-  const sections = useMemo(() => {
-    const placed = new Set<string>();
-    const pick = (keys: string[]) =>
-      keys.map((k) => byKey.get(k)).filter((d): d is FieldDef => {
-        if (!d) return false;
-        placed.add(d.key);
-        return true;
-      });
-    const out: { title: string; defs: FieldDef[] }[] = LAYOUT.map((s) => ({ title: s.title, defs: pick(s.keys) }));
-    for (const g of attributeSections(PLAYER_GROUPS)) out.push({ title: g.title, defs: pick(g.keys.map((k) => `attr.${k}`)) });
-    out.push({ title: "Position ratings", defs: pick(POSITION_ORDER.map((p) => `pos.${p}`)) });
-    out.push({ title: "Personality (hidden)", defs: defs.filter((d) => d.group === "Personality" && pick([d.key]).length) });
-    out.push({ title: "More", defs: defs.filter((d) => !placed.has(d.key) && !COVERED.has(d.key)) });
-    return out.filter((s) => s.defs.length > 0);
-  }, [defs, byKey]);
+  const setOpen = (title: string, open: boolean) =>
+    setRemembered((r) => {
+      const next = { ...r, [title]: open };
+      saveJson("panel.sections", next);
+      return next;
+    });
 
   const matches = (d: FieldDef) => {
     const t = find.trim().toLowerCase();
     return t === "" || label(d).toLowerCase().includes(t) || d.key.toLowerCase().includes(t);
   };
 
+  // a chip asked for a field: open its section, then put the cursor in its first box
   useEffect(() => {
-    if (!focusField) return;
+    if (!focus) return;
     setFind("");
-    // after the sheet has rendered the field
-    requestAnimationFrame(() => {
-      const el = root.current?.querySelector<HTMLElement>(`[data-field="${CSS.escape(focusField)}"] input, [data-field="${CSS.escape(focusField)}"] select, [data-field="${CSS.escape(focusField)}"] button`);
-      el?.scrollIntoView({ block: "center" });
-      el?.focus();
-    });
-  }, [focusField, focusToken]);
+    const title = sectionOfField(sections, focus.field);
+    if (title) setOpen(title, true);
+    const sel = `[data-field="${CSS.escape(focus.field === "transfer_listed" || focus.field === "listed_for_loan" ? "listing" : focus.field)}"]`;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const el = root.current?.querySelector<HTMLElement>(`${sel} input, ${sel} select, ${sel} button`);
+        el?.scrollIntoView({ block: "center" });
+        el?.focus();
+      }),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus]);
 
   const active = (key: string) => filters.some((f) => f.field === key);
+  const quickOn = today === "" ? 0 : QUICK_FILTERS.filter((q) => isActive(q, today, filters)).length;
 
   return (
-    <section className="sheet" ref={root} aria-label="Filter sheet">
-      <div className="sheet-head">
-        <h2>Filter sheet</h2>
-        <input
-          type="search"
-          className="sheet-find"
-          placeholder="Jump to a field…"
-          aria-label="Jump to a field"
-          value={find}
-          onChange={(e) => setFind(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              const first = root.current?.querySelector<HTMLElement>(".sheet-row input:not([type=search]), .sheet-row select");
-              first?.focus();
-            }
-          }}
-        />
-        <span className="muted small">Type a value and it applies. Tab moves to the next box.</span>
-        <span className="spacer" />
-        <button className="btn quiet" onClick={onClose}>
-          Done
+    <aside className="filter-panel" ref={root} aria-label="Filters">
+      <div className="fp-top">
+        <h2>
+          <SlidersIcon /> Filters
+        </h2>
+        {filters.length > 0 && (
+          <button className="btn quiet fp-clearall" onClick={() => update(() => [])}>
+            Clear all
+          </button>
+        )}
+        <button className="btn quiet icon" onClick={onHide} aria-label="Hide the filters" title="Hide the filters">
+          <CollapseIcon />
         </button>
       </div>
-      <div className="sheet-grid">
-        {sections.map((s) => {
-          const shown = s.defs.filter(matches);
-          if (shown.length === 0) return null;
-          return (
-            <fieldset className="sheet-section" key={s.title}>
-              <legend>{s.title}</legend>
-              {shown.map((d) => (
-                <div className={active(d.key) ? "sheet-row on" : "sheet-row"} key={d.key} data-field={d.key}>
-                  <span className="sheet-label" title={d.label}>
-                    {label(d)}
-                    {isMoneyField(d.key) && <span className="muted"> ({CURRENCIES[money.currency].symbol}, K/M)</span>}
-                  </span>
-                  <FieldBoxes subject={subject} def={d} filters={filters} update={update} />
-                </div>
-              ))}
-            </fieldset>
-          );
-        })}
+      <input
+        type="search"
+        className="fp-find"
+        placeholder="Jump to a field…"
+        aria-label="Jump to a field"
+        value={find}
+        onChange={(e) => setFind(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") root.current?.querySelector<HTMLElement>(".fp-body .sheet-row input:not([type=search]), .fp-body .sheet-row select")?.focus();
+        }}
+      />
+
+      {!searching && (
+        <Section title={QUICK_SECTION} open={isOpen(remembered, QUICK_SECTION)} count={quickOn} onToggle={(o) => setOpen(QUICK_SECTION, o)}>
+          <div className="fp-quick" role="group" aria-label="Quick filters">
+            {QUICK_FILTERS.map((q) => (
+              <button
+                key={q.id}
+                className="qf"
+                title={q.hint}
+                aria-pressed={today !== "" && isActive(q, today, filters)}
+                disabled={today === ""}
+                onClick={() => update(() => toggleQuick(q, today, filters))}
+              >
+                {q.label}
+              </button>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {sections.map((s) => {
+        const shown = s.defs.filter(matches);
+        if (shown.length === 0) return null;
+        const n = activeCount(s, filters);
+        return (
+          <Section
+            key={s.title}
+            title={s.title}
+            open={searching || isOpen(remembered, s.title)}
+            count={n}
+            onToggle={(o) => setOpen(s.title, o)}
+            onClear={n > 0 ? () => update((f) => clearSection(f, s)) : undefined}
+          >
+            {shown.map((d) => (
+              <div className={active(d.key) || (d.key === LISTING_FIELD && (active("transfer_listed") || active("listed_for_loan"))) ? "sheet-row on" : "sheet-row"} key={d.key} data-field={d.key}>
+                <span className="sheet-label" title={d.label}>
+                  {label(d)}
+                  {isMoneyField(d.key) && <span className="muted"> ({CURRENCIES[money.currency].symbol}, K/M)</span>}
+                </span>
+                <FieldBoxes subject={subject} def={d} filters={filters} update={update} />
+              </div>
+            ))}
+          </Section>
+        );
+      })}
+      {searching && sections.every((s) => s.defs.filter(matches).length === 0) && <p className="muted small fp-none">No field matches “{find}”.</p>}
+    </aside>
+  );
+}
+
+/** One collapsible section: a header with its title, the number of active filters, and a clear link. */
+function Section({ title, open, count, onToggle, onClear, children }: {
+  title: string;
+  open: boolean;
+  count: number;
+  onToggle: (open: boolean) => void;
+  onClear?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <section className={open ? "fp-section open" : "fp-section"}>
+      <div className="fp-head">
+        <button className="fp-toggle" aria-expanded={open} onClick={() => onToggle(!open)}>
+          <ChevronIcon />
+          <span className="fp-title">{title}</span>
+          {count > 0 && <span className="fp-badge" aria-label={`${count} active`}>{count}</span>}
+        </button>
+        {onClear && (
+          <button className="fp-clear" onClick={onClear} aria-label={`Clear the ${title} filters`}>
+            clear
+          </button>
+        )}
       </div>
+      {open && <div className="fp-body">{children}</div>}
     </section>
   );
 }

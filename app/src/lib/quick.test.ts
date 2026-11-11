@@ -14,16 +14,20 @@ describe("quick filters", () => {
     expect(addMonths("garbage", 1)).toBe("garbage");
   });
 
-  it("expiring contracts look one year past the in-game date", () => {
-    expect(q("expiring").filters(TODAY)).toEqual([{ field: "expires", op: "lte", value: "2031-06-21" }]);
+  it("are the five the panel offers, in order", () => {
+    expect(QUICK_FILTERS.map((x) => x.label)).toEqual(["Wonderkids", "Free agents", "Transfer listed", "Listed for loan", "Listed (either)"]);
+    expect(q("young").filters(TODAY)).toEqual([
+      { field: "age", op: "lte", value: 21 },
+      { field: "pa", op: "gte", value: 150 },
+    ]);
   });
 
   it("turn on and off, leaving other filters alone", () => {
     const other: Filter = { field: "ca", op: "gte", value: 150 };
-    const on = toggleQuick(q("gk"), TODAY, [other]);
-    expect(on).toEqual([other, { field: "best_position", op: "eq", value: "GK" }]);
-    expect(isActive(q("gk"), TODAY, on)).toBe(true);
-    expect(toggleQuick(q("gk"), TODAY, on)).toEqual([other]);
+    const on = toggleQuick(q("free"), TODAY, [other]);
+    expect(on).toEqual([other, { field: "has_contract", op: "eq", value: false }]);
+    expect(isActive(q("free"), TODAY, on)).toBe(true);
+    expect(toggleQuick(q("free"), TODAY, on)).toEqual([other]);
   });
 
   it("replace a filter on the same field and condition instead of duplicating it", () => {

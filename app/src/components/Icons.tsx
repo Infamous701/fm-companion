@@ -104,3 +104,15 @@ export const SlidersIcon = () => (
     <circle cx="18" cy="18" r="2" />
   </Icon>
 );
+
+export const CollapseIcon = () => (
+  <Icon size={16}>
+    <path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" />
+  </Icon>
+);
+
+export const ChevronIcon = () => (
+  <Icon size={14}>
+    <path d="M9 6l6 6-6 6" />
+  </Icon>
+);

@@ -26,7 +26,7 @@ export function addMonths(iso: string, n: number): string {
 export const QUICK_FILTERS: QuickFilter[] = [
   {
     id: "young",
-    label: "Young talents",
+    label: "Wonderkids",
     hint: "Age 21 or under with potential ability 150 or more",
     filters: () => [
       { field: "age", op: "lte", value: 21 },
@@ -34,28 +34,10 @@ export const QUICK_FILTERS: QuickFilter[] = [
     ],
   },
   {
-    id: "expiring",
-    label: "Contract ends within a year",
-    hint: "Contracts that expire within 12 months of the in-game date",
-    filters: (today) => [{ field: "expires", op: "lte", value: addMonths(today, 12) }],
-  },
-  {
     id: "free",
     label: "Free agents",
     hint: "Players without a contract",
     filters: () => [{ field: "has_contract", op: "eq", value: false }],
-  },
-  {
-    id: "gk",
-    label: "Goalkeepers",
-    hint: "Best position GK",
-    filters: () => [{ field: "best_position", op: "eq", value: "GK" }],
-  },
-  {
-    id: "women",
-    label: "Women",
-    hint: "Female players",
-    filters: () => [{ field: "female", op: "eq", value: true }],
   },
   {
     id: "listed",

@@ -35,14 +35,15 @@ staff and clubs. Windows first, Mac later.
   `fm-cli scan`; a background thread, `scan-status` events, a bar under the header with an Update button).
   The app scans when it opens if FM is running; if not, it shows the last scan. Step 4 is built: the
   Players tab (a command bar that takes many filters on one line, e.g. `pa 150- age -21 fin 15 pos st,aml`;
-  a filter sheet showing every field with min/max boxes and a pitch for best position; quick filters; chips;
+  a filter panel beside the results (collapsible sections per category with active-filter counts, min/max boxes,
+  a pitch for best position, quick filters; `components/FilterPanel.tsx`, section logic in `lib/panel.ts`; resizable by dragging its edge, width logic in `lib/panelWidth.ts`); chips;
   money typed in the chosen currency; sortable and choosable columns; 50 per page; profile in a side panel).
-  The parsing is in `app/src/lib/command.ts`, the sheet logic in `sheet.ts`, the pitch layout in `pitch.ts`.
+  The parsing is in `app/src/lib/command.ts`, the field-box logic in `sheet.ts`, the pitch layout in `pitch.ts`.
   Transfer and loan listing are one field, "Listed for" (a derived `listing` field in `fm-store`: none, transfer,
   loan, both; toggles in the sheet, `listed`/`loan`/`!loan` in the command bar; logic in `lib/listing.ts`).
   The sheet and command bar hide fields that are not useful (`HIDDEN_FIELDS` in `sheet.ts`: the foot columns
   that repeat the attributes, and the sweeper rating, which is 1 for every player in FM27). The UI design pass is done: dark
-  theme by default with a light option (`lib/theme.ts`), a left sidebar, scan status in the sidebar, fonts
+  theme by default with a light option (`lib/theme.ts`), a top bar with the links and the scan status pill, fonts
   bundled from `@fontsource` (Barlow Condensed, IBM Plex Sans) so the app works offline, design tokens at the
   top of `app/src/styles.css`. Per-viewer choices (theme, filters, columns) are kept in local storage. Next: step 5 of the plan (staff and club lists, club profile):
   `%USERPROFILE%\.claude\plans\read-claude-md-and-docs-design-md-valiant-grove.md`.

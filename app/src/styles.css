@@ -112,31 +112,16 @@ body {
 /* ---- shell ---- */
 
 .app {
-  display: grid;
-  grid-template-columns: var(--sidebar) minmax(0, 1fr);
-  min-height: 100%;
-}
-
-.sidebar {
-  position: sticky;
-  top: 0;
-  height: 100vh;
   display: flex;
   flex-direction: column;
-  padding: 20px 14px 14px;
-  gap: 6px;
-  background:
-    radial-gradient(circle at 50% 108%, transparent 0 58px, var(--pitch-line) 58px 60px, transparent 60px),
-    linear-gradient(var(--pitch-line), var(--pitch-line)) 0 calc(100% - 1px) / 100% 1px no-repeat,
-    var(--sunken);
-  border-right: 1px solid var(--border);
+  height: 100vh;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 8px 18px;
+  padding-right: 10px;
 }
 
 .brand-mark {
@@ -149,7 +134,7 @@ body {
 .brand-name {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 1.45rem;
+  font-size: 1.25rem;
   line-height: 0.95;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -159,129 +144,23 @@ body {
   display: block;
   color: var(--accent);
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 0.7rem;
   letter-spacing: 0.32em;
 }
 
-.nav-label {
-  margin: 14px 10px 4px;
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 0.78rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
-
-nav.side-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.nav-item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  width: 100%;
-  padding: 9px 12px;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s;
-}
-
-.nav-item svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
-
-.nav-item:hover {
-  background: var(--accent-soft);
-  color: var(--text);
-}
-
-.nav-item.active {
-  background: var(--accent-soft);
-  color: var(--text);
-}
-
-.nav-item.active::before {
-  content: "";
-  position: absolute;
-  left: -14px;
-  top: 8px;
-  bottom: 8px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--accent);
-  box-shadow: 0 0 12px var(--accent);
-}
-
-.nav-item.active svg {
-  color: var(--accent);
-}
-
-.side-spacer {
-  flex: 1;
-}
-
-.main {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  padding: 12px 28px;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--border);
-}
-
-.page-title {
-  flex: 1;
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.9rem;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  line-height: 1.1;
-}
-
-.page-title small {
-  margin-left: 12px;
-  font-family: var(--font-body);
-  font-weight: 400;
-  font-size: 0.9rem;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--muted);
-}
-
+/* Every screen except the lists scrolls inside the page, under the top bar. */
 .page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   width: 100%;
   max-width: 1480px;
+  margin: 0 auto;
   padding: 8px 28px 56px;
 }
 
 .banner {
-  margin: 14px 28px 0;
+  margin: 10px 28px 0;
   padding: 10px 14px;
   border-radius: var(--radius);
   border: 1px solid var(--bad);
@@ -297,50 +176,10 @@ nav.side-nav {
 }
 
 @media (max-width: 880px) {
-  .app {
-    grid-template-columns: 1fr;
-  }
-  .sidebar {
-    position: static;
-    height: auto;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    padding: 10px 14px;
-  }
-  .brand {
-    padding: 0 8px 0 0;
-  }
-  .nav-label,
-  .side-spacer {
-    display: none;
-  }
-  nav.side-nav {
-    flex-direction: row;
-  }
-  .nav-item.active::before {
-    display: none;
-  }
-  .page,
-  .topbar {
+  .page {
     padding-left: 14px;
     padding-right: 14px;
   }
-}
-
-/* scan status, bottom of the sidebar */
-
-.scan-status {
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.scan-status .row {
-  display: flex;
-  align-items: center;
-  gap: 9px;
 }
 
 .scan-dot {
@@ -351,48 +190,11 @@ nav.side-nav {
   background: var(--faint);
 }
 
-.scan-status.ok .scan-dot {
-  background: var(--ok);
-  box-shadow: 0 0 10px var(--ok);
-}
-
-.scan-status.info .scan-dot {
-  background: var(--warn);
-}
-
-.scan-status.problem .scan-dot {
-  background: var(--bad);
-  box-shadow: 0 0 10px var(--bad);
-}
-
-.scan-status.busy .scan-dot {
-  background: var(--accent);
-  animation: pulse 1.1s ease-in-out infinite;
-}
-
 @keyframes pulse {
   50% {
     opacity: 0.3;
     transform: scale(0.7);
   }
-}
-
-.scan-title {
-  flex: 1;
-  font-weight: 600;
-  font-size: 0.88rem;
-  line-height: 1.25;
-}
-
-.scan-detail {
-  margin: 6px 0 0 18px;
-  font-size: 0.78rem;
-  color: var(--muted);
-}
-
-.scan-status progress {
-  margin: 8px 0 0 18px;
-  width: calc(100% - 18px);
 }
 
 /* ---- controls ---- */
@@ -1239,7 +1041,8 @@ table.list tbody tr.selected td:first-child {
 table.list td .sub.clip,
 table.list td .cell-link .sub {
   display: inline-block;
-  max-width: 150px;
+  /* grows with the window, so a division name is cut off only when the screen really is narrow */
+  max-width: clamp(150px, 13vw, 340px);
   overflow: hidden;
   text-overflow: ellipsis;
   vertical-align: bottom;
@@ -1404,15 +1207,6 @@ table.list td .cell-link .sub {
   color: var(--muted);
 }
 
-/* ---- command bar ---- */
-
-.filter-bar {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-top: 16px;
-}
-
 .cmd {
   flex: 1;
   min-width: 0;
@@ -1510,73 +1304,6 @@ table.list td .cell-link .sub {
 
 .cmd-errors.shown {
   color: var(--bad);
-}
-
-.sheet-toggle {
-  height: 44px;
-  white-space: nowrap;
-}
-
-.sheet-toggle.on {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-/* ---- filter sheet ---- */
-
-.sheet {
-  margin-top: 14px;
-  padding: 14px 18px 18px;
-  border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  background: var(--surface);
-  animation: rise 0.2s ease-out both;
-}
-
-.sheet-head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 10px;
-}
-
-.sheet-head h2 {
-  margin: 0;
-}
-
-.sheet-head .spacer {
-  flex: 1;
-}
-
-.sheet-find {
-  width: 220px;
-}
-
-.sheet-grid {
-  columns: 300px auto;
-  column-gap: 26px;
-}
-
-.sheet-section {
-  break-inside: avoid;
-  margin: 0 0 14px;
-  padding: 0;
-  border: 0;
-}
-
-.sheet-section legend {
-  width: 100%;
-  margin-bottom: 4px;
-  padding-bottom: 3px;
-  border-bottom: 1px solid var(--border);
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 0.95rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 
 .sheet-row {
@@ -1850,4 +1577,458 @@ table.list td .cell-link .sub {
   padding: 2px 9px;
   font-size: 0.8rem;
   white-space: nowrap;
+}
+
+/* ---- top bar ---- */
+
+.topnav {
+  flex: none;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 56px;
+  padding: 0 20px;
+  background: var(--sunken);
+  border-bottom: 1px solid var(--border);
+}
+
+.top-links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 100%;
+}
+
+.top-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.top-link svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+
+.top-link:hover {
+  color: var(--text);
+}
+
+.top-link.active {
+  color: var(--text);
+}
+
+.top-link.active svg {
+  color: var(--accent);
+}
+
+.top-link.active::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
+  box-shadow: 0 0 12px var(--accent);
+}
+
+.top-spacer {
+  flex: 1;
+}
+
+/* the connection to the game */
+
+.scan-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px 2px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 0.85rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.scan-pill .scan-dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.scan-pill.ok .scan-dot {
+  background: var(--ok);
+  box-shadow: 0 0 10px var(--ok);
+}
+
+.scan-pill.info .scan-dot {
+  background: var(--warn);
+}
+
+.scan-pill.problem .scan-dot {
+  background: var(--bad);
+  box-shadow: 0 0 10px var(--bad);
+}
+
+.scan-pill.busy .scan-dot {
+  background: var(--accent);
+  animation: pulse 1.1s ease-in-out infinite;
+}
+
+.scan-pill progress {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: -1px;
+  width: auto;
+  height: 3px;
+}
+
+/* ---- list screens: the filter panel beside the results ---- */
+
+.page.wide {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.players-view {
+  height: 100%;
+}
+
+.list-layout {
+  --panel-w: 360px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--panel-w) minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+/* hidden: a slim strip stays on the left edge, so the way back is always in view */
+.list-layout.no-panel {
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+
+.panel-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+  border: 0;
+  border-right: 1px solid var(--border);
+  background: var(--sunken);
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+
+.panel-rail:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.panel-rail svg {
+  width: 18px;
+  height: 18px;
+}
+
+.rail-text {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.list-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 16px 24px 20px;
+  overflow-y: auto;
+}
+
+.list-main > * {
+  flex-shrink: 0;
+}
+
+.list-main > .table-card {
+  flex: 1 1 auto;
+  min-height: 360px;
+  display: flex;
+  flex-direction: column;
+}
+
+.list-main .table-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+}
+
+.list-main .pager {
+  flex: none;
+}
+
+.filter-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 12px 28px 16px;
+  background: var(--sunken);
+  border-right: 1px solid var(--border);
+}
+
+.fp-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fp-top h2 {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+}
+
+.fp-top h2 svg {
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
+}
+
+.fp-clearall {
+  padding: 2px 8px;
+  font-size: 0.82rem;
+}
+
+.fp-find {
+  margin: 8px 0 6px;
+}
+
+.fp-none {
+  padding: 8px 4px;
+}
+
+.fp-section {
+  border-bottom: 1px solid var(--border);
+}
+
+.fp-head {
+  display: flex;
+  align-items: center;
+}
+
+.fp-toggle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fp-toggle:hover,
+.fp-section.open .fp-toggle {
+  color: var(--text);
+}
+
+.fp-toggle svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  transition: transform 0.15s;
+}
+
+.fp-section.open .fp-toggle svg {
+  transform: rotate(90deg);
+}
+
+.fp-badge {
+  min-width: 1.5em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.fp-clear {
+  padding: 2px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--faint);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.fp-clear:hover {
+  color: var(--bad);
+}
+
+.fp-body {
+  padding: 2px 0 10px 4px;
+}
+
+.fp-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+/* rows are narrower in the panel than they were in the full-width sheet */
+.filter-panel .sheet-row {
+  margin: 0 -4px;
+  padding: 1px 4px;
+}
+
+.filter-panel .sheet-box {
+  width: 3.7em;
+}
+
+.filter-panel .sheet-box.date {
+  width: 6.8em;
+}
+
+.filter-panel .sheet-text {
+  width: 9.2em;
+}
+
+.filter-panel .sheet-row:has(.toggles) {
+  flex-wrap: wrap;
+}
+
+/* a wider panel gives the boxes room, not the pitch: it stays a size that reads well */
+.filter-panel .pitch-wrap {
+  max-width: 300px;
+}
+
+.filter-panel .sheet-text {
+  flex: 1;
+  min-width: 9em;
+  max-width: 16em;
+  width: auto;
+}
+
+@media (max-width: 1100px) {
+  /* not enough room for both: the panel slides over the results */
+  .list-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .filter-panel {
+    position: fixed;
+    z-index: 30;
+    top: 56px;
+    bottom: 0;
+    left: 0;
+    width: min(var(--panel-w), 92vw);
+    box-shadow: var(--shadow);
+  }
+}
+
+@media (max-width: 1040px) {
+  /* a narrow window: the top bar keeps the links, and drops what can be guessed */
+  .topnav {
+    gap: 10px;
+    padding: 0 12px;
+  }
+  .top-link {
+    padding: 0 10px;
+  }
+  .top-link svg,
+  .topnav .currency label[for="currency"],
+  .scan-pill-text {
+    display: none;
+  }
+  .scan-pill {
+    padding-left: 10px;
+  }
+}
+
+/* the command bar sat in a row before: in the page's column it must not grow */
+.list-main > .cmd {
+  flex: none;
+  width: 100%;
+}
+
+/* ---- the handle that resizes the filter panel ---- */
+
+.panel-resizer {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--panel-w) - 4px);
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.panel-resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  background: transparent;
+  transition: background 0.15s;
+}
+
+.panel-resizer:hover::after,
+.panel-resizer:focus-visible::after,
+body.resizing .panel-resizer::after {
+  background: var(--accent);
+}
+
+.panel-resizer:focus-visible {
+  outline: none;
+}
+
+/* while dragging: no text selection, and the pointer stays a resize cursor everywhere */
+body.resizing {
+  cursor: col-resize;
+  user-select: none;
 }
