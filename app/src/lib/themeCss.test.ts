@@ -8,14 +8,26 @@ import { THEMES } from "./theme";
 const raw = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 const css = raw.replace(/\/\*[\s\S]*?\*\//g, "");
 
-/** Token name -> value, for every `[data-theme="x"] { ... }` block. */
+const tokensOf = (block: string): Record<string, string> => {
+  const tokens: Record<string, string> = {};
+  for (const t of block.matchAll(/--([\w-]+):\s*([^;]+);/g)) tokens[t[1]] = t[2].trim();
+  return tokens;
+};
+
+/** Token name -> value, for every `[data-theme="x"] { ... }` block, as written in that block only. */
+function themeBlocks(): Record<string, Record<string, string>> {
+  const out: Record<string, Record<string, string>> = {};
+  for (const m of css.matchAll(/\[data-theme="(\w+)"\]\s*\{([^}]*)\}/g)) out[m[1]] = tokensOf(m[2]);
+  return out;
+}
+
+/** The tokens every theme shares: the `:root { ... }` block on its own (not the `:root, [data-theme="dark"]` one). */
+const shared: Record<string, string> = tokensOf(/(?:^|\n):root\s*\{([^}]*)\}/.exec(css)?.[1] ?? "");
+
+/** What each theme ends up with: the shared tokens, then its own. */
 function palettes(): Record<string, Record<string, string>> {
   const out: Record<string, Record<string, string>> = {};
-  for (const m of css.matchAll(/\[data-theme="(\w+)"\]\s*\{([^}]*)\}/g)) {
-    const tokens: Record<string, string> = {};
-    for (const t of m[2].matchAll(/--([\w-]+):\s*([^;]+);/g)) tokens[t[1]] = t[2].trim();
-    out[m[1]] = tokens;
-  }
+  for (const [name, own] of Object.entries(themeBlocks())) out[name] = { ...shared, ...own };
   return out;
 }
 
@@ -87,5 +99,60 @@ describe("styles.css colours", () => {
     const rest = css.replace(/^(?::root|\[data-theme)[^{]*\{[^}]*\}/gm, "");
     const found = [...rest.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)/g)].map((m) => m[0]);
     expect(found).toEqual([]);
+  });
+});
+
+/** A colour in OKLab, the space where a distance matches how different two colours look. */
+function oklab(h: string): number[] {
+  const [r, g, b] = hex(h).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
+/** How different two colours look, about 0 to 100 (around 2 is the least anyone can see). */
+export const difference = (a: string, b: string): number => {
+  const [x, y] = [oklab(a), oklab(b)];
+  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) * 100;
+};
+
+/**
+ * The step from 15-17 to 18-20. The scale is one set of mid-tones for every theme, and its top two colours (an
+ * olive-lime and a green) are close: 6.5. A 20 is told apart by its tinted pill as well; this floor stops the two
+ * colours drifting any closer.
+ */
+const MIN_TOP_STEP = 6;
+/** Every other step of the rating scale: no closer than it is today, so a change cannot make one worse. */
+const MIN_STEP = 7.5;
+
+describe("styles.css rating scale", () => {
+  it.each(names)("%s: each band of the rating scale looks different from the next", (n) => {
+    const t = all[n];
+    const bad: string[] = [];
+    for (let i = 1; i < 5; i++) {
+      const d = difference(t[`v${i}`], t[`v${i + 1}`]);
+      const min = i === 4 ? MIN_TOP_STEP : MIN_STEP;
+      if (d < min) bad.push(`v${i} to v${i + 1}: ${d.toFixed(1)} < ${min}`);
+    }
+    expect(bad, n).toEqual([]);
+  });
+
+  it("measures a difference the way it looks", () => {
+    expect(difference("#000000", "#000000")).toBe(0);
+    expect(difference("#000000", "#ffffff")).toBeCloseTo(100, 0);
+    // the old top two colours of the dark theme: the pair that could not be told apart
+    expect(difference("#8dcb3f", "#4cd48b")).toBeCloseTo(7.8, 0);
+  });
+
+  it("is one scale, the same in every theme: defined once in the shared block, in no theme of its own", () => {
+    const bands = ["v1", "v2", "v3", "v4", "v5"];
+    for (const v of bands) expect(shared[v], `shared ${v}`).toMatch(/^#[0-9a-f]{6}$/i);
+    for (const [name, own] of Object.entries(themeBlocks())) {
+      expect(bands.filter((v) => v in own), name).toEqual([]);
+    }
   });
 });

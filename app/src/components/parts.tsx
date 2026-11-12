@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { attributeLabel, type Group } from "../lib/groups";
 import { useApp } from "../lib/context";
 import { WAGE_PERIODS, formatMoney, formatPounds, formatWage } from "../lib/money";
+import { isTopRating, ratingBand } from "../lib/ratings";
 
 /** Marks a value that has not been checked against the game. */
 export function UnverifiedBadge({ title }: { title?: string }) {
@@ -32,15 +33,6 @@ export function Money({ pounds, suffix, wage }: { pounds: number; suffix?: strin
   );
 }
 
-/** FM colours attributes by how good they are. */
-export function valueClass(v: number): string {
-  if (v >= 18) return "v5";
-  if (v >= 15) return "v4";
-  if (v >= 11) return "v3";
-  if (v >= 6) return "v2";
-  return "v1";
-}
-
 export interface Row {
   key: string;
   value: number;
@@ -65,7 +57,7 @@ export function AttributeGroup({ group, values, isUnverified }: {
         {rows.map((r) => (
           <li key={r.key}>
             <span className="attr-name">{attributeLabel(r.key)}</span>
-            <span className={`attr-val ${valueClass(r.value)}`}>{r.value}</span>
+            <span className={`attr-val ${ratingBand(r.value)}${isTopRating(r.value) ? " top" : ""}`}>{r.value}</span>
             {r.unverified && !group.hiddenInGame && <UnverifiedBadge />}
           </li>
         ))}

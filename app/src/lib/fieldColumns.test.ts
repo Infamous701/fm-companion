@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FieldDef } from "../bindings";
-import { defaultWidthOf, extraKeys, headingOf, isRated, ratedBand, showValue } from "./fieldColumns";
+import { defaultWidthOf, extraKeys, headingOf, isRated, showValue } from "./fieldColumns";
 
 const def = (key: string, label: string, kind: FieldDef["kind"] = "number"): FieldDef => ({ key, label, group: "G", kind });
 
@@ -11,8 +11,17 @@ describe("rated fields", () => {
     expect(isRated("personality.ambition")).toBe(true);
     expect(isRated("home_reputation")).toBe(false);
   });
-  it("are coloured by how good the rating is", () => {
-    expect([1, 5, 6, 10, 11, 14, 15, 17, 18, 20].map(ratedBand)).toEqual(["v1", "v1", "v2", "v2", "v3", "v3", "v4", "v4", "v5", "v5"]);
+  it("are coloured by the 1-20 bands, position ratings and personality as attributes are", () => {
+    expect(showValue(def("attr.pace", "pace"), 18).band).toBe("v5");
+    expect(showValue(def("pos.ST", "ST"), 15).band).toBe("v4");
+    expect(showValue(def("pos.DC", "DC"), 10).band).toBe("v2");
+    expect(showValue(def("personality.ambition", "ambition"), 5).band).toBe("v1");
+  });
+  it("mark only a 20 for the pill (18 and 19 have the colour alone), and only on rated fields", () => {
+    expect(showValue(def("attr.pace", "pace"), 20).top).toBe(true);
+    expect(showValue(def("pos.ST", "ST"), 20).top).toBe(true);
+    expect(showValue(def("attr.pace", "pace"), 19).top).toBe(false);
+    expect(showValue(def("height", "Height"), 20).top).toBe(false);
   });
 });
 
@@ -26,10 +35,10 @@ describe("headings", () => {
 
 describe("cells", () => {
   it("show a rating with its colour", () => {
-    expect(showValue(def("attr.pace", "pace"), 19)).toEqual({ text: "19", band: "v5" });
+    expect(showValue(def("attr.pace", "pace"), 19)).toEqual({ text: "19", band: "v5", top: false });
   });
   it("show numbers with separators and no colour", () => {
-    expect(showValue(def("world_reputation", "World reputation"), 9277)).toEqual({ text: "9,277", band: null });
+    expect(showValue(def("world_reputation", "World reputation"), 9277)).toEqual({ text: "9,277", band: null, top: false });
   });
   it("show yes and no", () => {
     expect(showValue(def("transfer_listed", "x", "bool"), true).text).toBe("Yes");
@@ -40,7 +49,7 @@ describe("cells", () => {
     expect(showValue(def("listing", "x", "text"), "loan").text).toBe("loan");
   });
   it("are empty when the value is missing", () => {
-    expect(showValue(def("attr.pace", "pace"), undefined)).toEqual({ text: "", band: null });
+    expect(showValue(def("attr.pace", "pace"), undefined)).toEqual({ text: "", band: null, top: false });
   });
 });
 

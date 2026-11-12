@@ -3,6 +3,7 @@ import { PLAYER_GROUPS } from "../lib/groups";
 import { useApp } from "../lib/context";
 import { formatDate } from "../lib/format";
 import { contractJobName } from "../lib/jobs";
+import { isTopRating, ratingBand } from "../lib/ratings";
 import { AttributeGroup, Fact, Money, UnverifiedBadge } from "./parts";
 
 /** Name, id, age, nation, club and contract: the top of any profile. */
@@ -120,7 +121,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
           ) : (
             shownPositions.map((x) => (
               <span key={x.name}>
-                {x.name} <strong>{x.value}</strong>
+                {x.name} <strong className={`rated ${ratingBand(x.value)}${isTopRating(x.value) ? " top" : ""}`}>{x.value}</strong>
               </span>
             ))
           )}

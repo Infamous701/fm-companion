@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abilityBand, positionGroup } from "./ratings";
+import { abilityBand, isTopRating, positionGroup, ratingBand } from "./ratings";
 
 describe("ratings", () => {
   it("group positions the way a pitch is read", () => {
@@ -10,8 +10,18 @@ describe("ratings", () => {
   });
 
   it("band abilities at the edges", () => {
-    expect([1, 99, 100, 129, 130, 149, 150, 169, 170, 200].map(abilityBand)).toEqual([
+    expect([1, 49, 50, 99, 100, 139, 140, 169, 170, 200].map(abilityBand)).toEqual([
       "v1", "v1", "v2", "v2", "v3", "v3", "v4", "v4", "v5", "v5",
+    ]);
+  });
+
+  it("mark only the highest rating, 20, as the top", () => {
+    expect([18, 19, 20].map(isTopRating)).toEqual([false, false, true]);
+  });
+
+  it("band 1-20 ratings (attributes, positions, personality) at the edges", () => {
+    expect([0, 1, 5, 6, 10, 11, 14, 15, 17, 18, 20].map(ratingBand)).toEqual([
+      "v1", "v1", "v1", "v2", "v2", "v3", "v3", "v4", "v4", "v5", "v5",
     ]);
   });
 });

@@ -3,20 +3,12 @@
 
 import type { FieldDef, Value } from "../bindings";
 import { formatDate, formatNumber } from "./format";
+import { isTopRating, ratingBand, type Band } from "./ratings";
 import { shortHeading } from "./shortNames";
 import { titleCase } from "./titleCase";
 
-/** Attributes, position ratings and the personality values are rated 1-20 and coloured by how good they are. */
+/** Attributes, position ratings and the personality values are rated 1-20 and coloured by how good they are (`ratingBand`). */
 export const isRated = (key: string): boolean => /^(attr|pos|personality)\./.test(key);
-
-/** The colour band of a 1-20 rating, as the profile shows attributes. */
-export function ratedBand(v: number): "v1" | "v2" | "v3" | "v4" | "v5" {
-  if (v >= 18) return "v5";
-  if (v >= 15) return "v4";
-  if (v >= 11) return "v3";
-  if (v >= 6) return "v2";
-  return "v1";
-}
 
 /** The column heading: the field's name in Title Case ("Off The Ball", "Gk", "ST"). */
 export function headingOf(def: FieldDef): string {
@@ -40,22 +32,25 @@ export function defaultWidthOf(def: FieldDef): number {
   }
 }
 
-/** What a cell shows: the text (empty when the value is missing) and the colour band, if it is rated. */
+/** What a cell shows: the text (empty when the value is missing), the colour band if it is rated, and whether it is a 20. */
 export interface Shown {
   text: string;
-  band: "v1" | "v2" | "v3" | "v4" | "v5" | null;
+  band: Band | null;
+  /** A rating of 20: marked with a pill as well as its colour. */
+  top: boolean;
 }
 
-const EMPTY: Shown = { text: "", band: null };
+const EMPTY: Shown = { text: "", band: null, top: false };
 
 export function showValue(def: FieldDef, value: Value | undefined): Shown {
   if (value === undefined || value === null) return EMPTY;
-  if (typeof value === "boolean") return { text: value ? "Yes" : "No", band: null };
+  if (typeof value === "boolean") return { text: value ? "Yes" : "No", band: null, top: false };
   if (typeof value === "number") {
-    return { text: formatNumber(value), band: isRated(def.key) ? ratedBand(value) : null };
+    const rated = isRated(def.key);
+    return { text: formatNumber(value), band: rated ? ratingBand(value) : null, top: rated && isTopRating(value) };
   }
-  if (typeof value === "string") return { text: def.kind === "date" ? formatDate(value) : value, band: null };
-  return { text: value.map((v) => (typeof v === "object" ? "" : String(v))).join(", "), band: null };
+  if (typeof value === "string") return { text: def.kind === "date" ? formatDate(value) : value, band: null, top: false };
+  return { text: value.map((v) => (typeof v === "object" ? "" : String(v))).join(", "), band: null, top: false };
 }
 
 /** The columns to ask the backend for: the shown keys that are not built in, each once. */

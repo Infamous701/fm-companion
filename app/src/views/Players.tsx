@@ -169,7 +169,7 @@ export function Players({ request }: { request: PlayersRequest | null }) {
         numeric: d.kind === "number",
         cell: (p) => {
           const v = showValue(d, p.extra[d.key]);
-          return v.band ? <span className={`cell-rated ${v.band}`}>{v.text}</span> : v.text;
+          return v.band ? <span className={`rated ${v.band}${v.top ? " top" : ""}`}>{v.text}</span> : v.text;
         },
       });
     }
