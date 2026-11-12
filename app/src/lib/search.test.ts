@@ -66,3 +66,17 @@ describe("visible hits", () => {
     expect(nameFilter("smith")).toEqual({ field: "name", op: "contains", value: "smith" });
   });
 });
+
+describe("a line of columns", () => {
+  it("is a search that adds columns, alone or with filters", () => {
+    const i = classify("col fin,pace", DEFS, gbp);
+    expect(i.mode).toBe("filter");
+    expect(i.mode === "filter" && i.parsed.columns).toEqual(["attr.finishing", "attr.pace"]);
+    expect(classify("pa 150- col fin", DEFS, gbp).mode).toBe("filter");
+  });
+  it("is a name when the columns are wrong, so a player called Col can still be found", () => {
+    expect(classify("col zzz", DEFS, gbp).mode).toBe("name");
+    expect(classify("col", DEFS, gbp).mode).toBe("name");
+    expect(classify("col smith", DEFS, gbp).mode).toBe("name");
+  });
+});

@@ -207,3 +207,48 @@ describe("adding to the filters", () => {
     ]);
   });
 });
+
+describe("columns to show (col ...)", () => {
+  const cols = (line: string) => parseCommand(line, DEFS, gbp);
+  it("reads a comma list of fields, in the order typed", () => {
+    const p = cols("col fin,otb,pace");
+    expect(p.columns).toEqual(["attr.finishing", "attr.off_the_ball", "attr.pace"]);
+    expect(p.filters).toEqual([]);
+    expect(p.errors).toEqual([]);
+  });
+  it("takes the other spellings of the word, glued or not", () => {
+    for (const line of ["col:fin,pace", "cols=fin,pace", "columns fin,pace", "column: fin,pace", "COL fin,pace"]) {
+      expect(cols(line).columns).toEqual(["attr.finishing", "attr.pace"]);
+    }
+  });
+  it("finds fields the way a filter does: a start, initials, a position", () => {
+    expect(cols("col fin,otb,st").columns).toEqual(["attr.finishing", "attr.off_the_ball", "pos.ST"]);
+  });
+  it("sits among filters", () => {
+    const p = cols("pa 150- col fin,pace age -21");
+    expect(p.filters.map((f) => f.field)).toEqual(["pa", "age"]);
+    expect(p.columns).toEqual(["attr.finishing", "attr.pace"]);
+    expect(p.errors).toEqual([]);
+  });
+  it("carries on after a comma and a space", () => {
+    expect(cols("col fin, pace").columns).toEqual(["attr.finishing", "attr.pace"]);
+  });
+  it("keeps quoted names with spaces", () => {
+    expect(cols('col "off the ball",pace').columns).toEqual(["attr.off_the_ball", "attr.pace"]);
+  });
+  it("lists a field once, and leaves out Name (it is always a column)", () => {
+    expect(cols("col name,fin,fin,finishing").columns).toEqual(["attr.finishing"]);
+  });
+  it("says what is wrong, and keeps the fields that were fine", () => {
+    const p = cols("col fin,zzz");
+    expect(p.columns).toEqual(["attr.finishing"]);
+    expect(p.errors).toEqual(['Columns: no field is called "zzz"']);
+    expect(cols("col").errors).toEqual(["Columns: name the fields, for example col fin,dri,pac"]);
+    expect(cols("col:").errors).toHaveLength(1);
+  });
+  it("is not a column term when negated", () => {
+    const p = cols("!col fin");
+    expect(p.columns).toEqual([]);
+    expect(p.errors.length).toBeGreaterThan(0);
+  });
+});

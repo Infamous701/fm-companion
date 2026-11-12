@@ -704,9 +704,11 @@ fn presets_round_trip_and_must_be_runnable() {
     let def = PresetDef {
         filters: vec![f("attr.pace", Op::Gte, num(15)), f("club", Op::Eq, txt("Manchester City"))],
         sort: Some(Sort { field: "ca".into(), desc: true }),
+        columns: vec![],
+        then_by: vec![],
     };
     let id = s.preset_save("Fast City players", Subject::Player, &def).unwrap();
-    s.preset_save("Cheap staff", Subject::Staff, &PresetDef { filters: vec![f("wage", Op::Lte, num(100))], sort: None }).unwrap();
+    s.preset_save("Cheap staff", Subject::Staff, &PresetDef { filters: vec![f("wage", Op::Lte, num(100))], sort: None, columns: vec![], then_by: vec![] }).unwrap();
     assert_eq!(s.presets(None).unwrap().len(), 2);
     let players = s.presets(Some(Subject::Player)).unwrap();
     assert_eq!(players.len(), 1);
@@ -717,14 +719,14 @@ fn presets_round_trip_and_must_be_runnable() {
     assert_eq!(names(&s.list_players(&q).unwrap()), vec!["Erling Haaland", "Olivia Smith"]);
 
     // saving under the same name replaces it
-    let id2 = s.preset_save("fast city players", Subject::Player, &PresetDef { filters: vec![], sort: None }).unwrap();
+    let id2 = s.preset_save("fast city players", Subject::Player, &PresetDef { filters: vec![], sort: None, columns: vec![], then_by: vec![] }).unwrap();
     assert_eq!(s.presets(None).unwrap().len(), 3, "names are case-sensitive keys; this is a new preset");
-    s.preset_save("Fast City players", Subject::Player, &PresetDef { filters: vec![], sort: None }).unwrap();
+    s.preset_save("Fast City players", Subject::Player, &PresetDef { filters: vec![], sort: None, columns: vec![], then_by: vec![] }).unwrap();
     assert_eq!(s.presets(Some(Subject::Player)).unwrap().iter().find(|p| p.id == id).unwrap().def.filters.len(), 0);
 
     // an unrunnable definition is refused and not saved
     let before = s.presets(None).unwrap().len();
-    let bad = PresetDef { filters: vec![f("nope", Op::Eq, num(1))], sort: None };
+    let bad = PresetDef { filters: vec![f("nope", Op::Eq, num(1))], sort: None, columns: vec![], then_by: vec![] };
     assert!(invalid(s.preset_save("Broken", Subject::Player, &bad)).contains("unknown field"));
     assert!(invalid(s.preset_save("  ", Subject::Player, &def)).contains("name"));
     assert_eq!(s.presets(None).unwrap().len(), before);
@@ -858,4 +860,208 @@ fn listing_combines_the_transfer_and_loan_flags_into_one_field() {
     let cat = s.field_catalogue(fm_store::Subject::Player).unwrap();
     let field = cat.iter().find(|c| c.key == "listing").expect("in the catalogue");
     assert_eq!((field.label.as_str(), field.kind), ("Listed for", fm_store::FieldKind::Text));
+}
+
+#[test]
+fn extra_columns_come_back_with_each_row() {
+    let s = store();
+    let cols = |keys: &[&str]| keys.iter().map(|k| k.to_string()).collect::<Vec<_>>();
+    let page = s
+        .list_players(&Query {
+            columns: cols(&["attr.pace", "attr.finishing", "pos.ST", "personality.adaptability", "height", "transfer_listed", "club", "age", "expires"]),
+            ..Query::default()
+        })
+        .unwrap();
+    let row = |name: &str| page.rows.iter().find(|r| r.name == name).unwrap();
+    let h = &row("Erling Haaland").extra;
+    assert_eq!(h["attr.pace"], num(19));
+    assert_eq!(h["attr.finishing"], num(20));
+    assert_eq!(h["pos.ST"], num(20));
+    assert_eq!(h["personality.adaptability"], num(16));
+    assert_eq!(h["transfer_listed"], Value::Bool(true));
+    assert_eq!(h["club"], txt("Manchester City"));
+    assert_eq!(h["age"], num(29));
+    assert_eq!(h["expires"], txt("2031-06-30"));
+    // NULL is left out: John Smith (3) has no contract
+    let j = &row("John Smith").extra;
+    assert!(!j.contains_key("club") && !j.contains_key("expires"));
+    assert_eq!(j["transfer_listed"], Value::Bool(false));
+    // every row gets the attributes, whatever page it is on
+    assert!(page.rows.iter().all(|r| r.extra.contains_key("attr.pace") && r.extra.contains_key("pos.ST")));
+
+    // no columns asked for: no extras; the fixed fields are unchanged
+    let plain = s.list_players(&Query::default()).unwrap();
+    assert!(plain.rows.iter().all(|r| r.extra.is_empty()));
+    assert_eq!(names(&plain), names(&page));
+
+    // filters, sort and paging pick the rows; the extras follow them
+    let one = s
+        .list_players(&Query { columns: cols(&["attr.pace"]), sort: Some(Sort { field: "attr.pace".into(), desc: false }), limit: 1, ..Query::default() })
+        .unwrap();
+    assert_eq!((one.rows[0].name.as_str(), &one.rows[0].extra["attr.pace"]), ("John Smith", &num(10)));
+
+    // repeats are dropped; staff and clubs take their own fields
+    let st = s.list_staff(&Query { columns: cols(&["attr.coaching_attacking", "attr.coaching_attacking", "world_reputation"]), ..Query::default() }).unwrap();
+    assert_eq!(st.rows[0].extra["attr.coaching_attacking"], num(10));
+    let cl = s.list_clubs(&Query { columns: cols(&["short_name", "reputation"]), ..Query::default() }).unwrap();
+    assert_eq!(cl.rows[0].extra["short_name"], txt("Man City"));
+    assert_eq!(cl.rows[0].extra["reputation"], num(9277));
+}
+
+#[test]
+fn unknown_extra_columns_are_refused() {
+    let s = store();
+    let with = |keys: Vec<&str>| Query { columns: keys.into_iter().map(String::from).collect(), ..Query::default() };
+    assert!(invalid(s.list_players(&with(vec!["attr.nope"]))).contains("unknown attribute"));
+    assert!(invalid(s.list_players(&with(vec!["pos.XX"]))).contains("unknown position"));
+    assert!(invalid(s.list_players(&with(vec!["pe.display_name; DROP TABLE person"]))).contains("unknown field"));
+    assert!(invalid(s.list_clubs(&with(vec!["attr.pace"]))).contains("no attributes"));
+    assert!(invalid(s.list_staff(&with(vec!["pos.ST"]))).contains("no positions"));
+    let many: Vec<String> = (0..=fm_store::MAX_COLUMNS).map(|_| "ca".to_string()).collect();
+    assert!(invalid(s.list_players(&Query { columns: many, ..Query::default() })).contains("columns"));
+}
+
+#[test]
+fn a_saved_view_keeps_its_columns_in_order() {
+    let s = store();
+    let cols: Vec<String> = ["name", "club", "attr.pace", "pos.ST", "ca"].iter().map(|k| k.to_string()).collect();
+    let def = PresetDef { filters: vec![f("ca", Op::Gte, num(100))], sort: Some(Sort { field: "attr.pace".into(), desc: true }), columns: cols.clone(), then_by: vec![] };
+    let id = s.preset_save("Fast strikers", Subject::Player, &def).unwrap();
+    let loaded = s.presets(Some(Subject::Player)).unwrap();
+    assert_eq!((loaded[0].id, &loaded[0].def.columns), (id, &cols));
+
+    // the columns must be ones a list can return: an unknown one is refused and nothing is saved
+    let bad = PresetDef { filters: vec![], sort: None, columns: vec!["attr.nope".into()], then_by: vec![] };
+    assert!(invalid(s.preset_save("Broken", Subject::Player, &bad)).contains("unknown attribute"));
+    assert_eq!(s.presets(None).unwrap().len(), 1);
+    // and a list has no attributes for clubs
+    let for_clubs = PresetDef { filters: vec![], sort: None, columns: vec!["attr.pace".into()], then_by: vec![] };
+    assert!(invalid(s.preset_save("Clubs", Subject::Club, &for_clubs)).contains("no attributes"));
+}
+
+#[test]
+fn a_preset_saved_before_views_had_columns_still_loads() {
+    let s = store();
+    // the JSON an older version wrote: filters and sort only
+    s.preset_save("Old", Subject::Player, &PresetDef { filters: vec![], sort: None, columns: vec![], then_by: vec![] }).unwrap();
+    let old = r#"{"filters":[{"field":"ca","op":"gte","value":100}],"sort":null}"#;
+    s.connection().execute("UPDATE filter_preset SET definition = ?1 WHERE name = 'Old'", [old]).unwrap();
+    let loaded = s.presets(Some(Subject::Player)).unwrap();
+    assert_eq!(loaded[0].def.filters.len(), 1);
+    assert!(loaded[0].def.columns.is_empty());
+}
+
+// ---- sorting by several columns
+
+fn multi(sort: (&str, bool), then: &[(&str, bool)]) -> Query {
+    Query {
+        sort: Some(Sort { field: sort.0.into(), desc: sort.1 }),
+        then_by: then.iter().map(|(f, d)| Sort { field: (*f).into(), desc: *d }).collect(),
+        ..Query::default()
+    }
+}
+
+#[test]
+fn a_second_sort_orders_the_rows_the_first_leaves_tied() {
+    let s = store();
+    // pace: Mbappé 20; Haaland and the coach 19; Olivia 15; john smith 12; John Smith 10
+    let by_pace = s.list_players(&multi(("attr.pace", true), &[])).unwrap();
+    assert_eq!(names(&by_pace)[0], "Kylian Mbappé");
+    // the tied pair, by CA: lowest first, then highest first
+    assert_eq!(
+        names(&s.list_players(&multi(("attr.pace", true), &[("ca", false)])).unwrap()),
+        vec!["Kylian Mbappé", "Player Coach", "Erling Haaland", "Olivia Smith", "john smith", "John Smith"]
+    );
+    assert_eq!(
+        names(&s.list_players(&multi(("attr.pace", true), &[("ca", true)])).unwrap()),
+        vec!["Kylian Mbappé", "Erling Haaland", "Player Coach", "Olivia Smith", "john smith", "John Smith"]
+    );
+}
+
+#[test]
+fn three_sorts_apply_in_order_with_nulls_last() {
+    let s = store();
+    // nation A-Z (the coach has none: last), then CA high to low, then name
+    let q = multi(("nation", false), &[("ca", true), ("name", false)]);
+    assert_eq!(
+        names(&s.list_players(&q).unwrap()),
+        vec!["Kylian Mbappé", "John Smith", "Erling Haaland", "Olivia Smith", "john smith", "Player Coach"]
+    );
+}
+
+#[test]
+fn several_sorts_page_and_filter_like_one() {
+    let s = store();
+    let mut q = multi(("nation", false), &[("ca", true)]);
+    q.filters = vec![f("ca", Op::Gte, num(100))];
+    let all = names(&s.list_players(&q).unwrap()).into_iter().map(String::from).collect::<Vec<_>>();
+    assert_eq!(all, vec!["Kylian Mbappé", "Erling Haaland", "Olivia Smith"]);
+    q.offset = 1;
+    q.limit = 1;
+    let page = s.list_players(&q).unwrap();
+    assert_eq!((page.total, names(&page)), (3, vec!["Erling Haaland"]));
+}
+
+#[test]
+fn bad_sorts_are_refused() {
+    let s = store();
+    let try_it = |q: Query| invalid(s.list_players(&q));
+    assert!(try_it(multi(("ca", true), &[("pa", true), ("age", true), ("name", false)])).contains("at most 3"));
+    assert!(try_it(multi(("ca", true), &[("ca", false)])).contains("used twice"));
+    assert!(try_it(multi(("ca", true), &[("attr.pace", true), ("attr.pace", false)])).contains("used twice"));
+    assert!(try_it(multi(("ca", true), &[("nope", true)])).contains("unknown field"));
+    assert!(try_it(Query { then_by: vec![Sort { field: "ca".into(), desc: true }], ..Query::default() }).contains("needs a sort"));
+    // three is fine
+    assert!(s.list_players(&multi(("ca", true), &[("pa", true), ("age", true)])).is_ok());
+}
+
+#[test]
+fn a_view_keeps_its_further_sorts() {
+    let s = store();
+    let def = PresetDef {
+        filters: vec![],
+        sort: Some(Sort { field: "attr.pace".into(), desc: true }),
+        then_by: vec![Sort { field: "ca".into(), desc: false }],
+        columns: vec![],
+    };
+    s.preset_save("Pace then CA", Subject::Player, &def).unwrap();
+    assert_eq!(s.presets(Some(Subject::Player)).unwrap()[0].def, def);
+    // a view that could not run is refused
+    let bad = PresetDef { then_by: vec![Sort { field: "nope".into(), desc: true }], ..def.clone() };
+    assert!(invalid(s.preset_save("Bad", Subject::Player, &bad)).contains("unknown field"));
+}
+
+#[test]
+fn every_page_of_a_multi_column_sort_matches_the_full_list() {
+    let s = store();
+    // first sorts an index answers (ca, pa, an attribute, a position), with ties among the six players
+    let specs: Vec<Query> = vec![
+        multi(("attr.pace", true), &[("ca", false)]),
+        multi(("attr.pace", false), &[("ca", true), ("name", false)]),
+        multi(("ca", true), &[("attr.pace", true)]),
+        multi(("pa", false), &[("ca", true)]),
+        multi(("pos.ST", true), &[("attr.pace", true), ("ca", false)]),
+        multi(("attr.finishing", true), &[("attr.pace", false)]),
+    ];
+    for spec in specs {
+        // the full list is asked for in one page larger than the data, so nothing is cut off
+        let full = s.list_players(&Query { limit: 500, ..spec.clone() }).unwrap();
+        let all: Vec<&str> = names(&full);
+        for limit in 1..=4 {
+            for offset in 0..6 {
+                let page = s.list_players(&Query { offset, limit, ..spec.clone() }).unwrap();
+                let want: Vec<&str> = all.iter().skip(offset as usize).take(limit as usize).copied().collect();
+                assert_eq!(names(&page), want, "sort {:?} then {:?}, offset {offset}, limit {limit}", spec.sort, spec.then_by);
+                assert_eq!(page.total, full.total);
+            }
+        }
+        // and with a filter that leaves some of them out
+        let filtered = Query { filters: vec![f("ca", Op::Gte, num(80))], limit: 500, ..spec.clone() };
+        let all: Vec<String> = names(&s.list_players(&filtered).unwrap()).into_iter().map(String::from).collect();
+        for offset in 0..all.len() as u32 {
+            let page = s.list_players(&Query { offset, limit: 2, ..filtered.clone() }).unwrap();
+            let want: Vec<String> = all.iter().skip(offset as usize).take(2).cloned().collect();
+            assert_eq!(names(&page).into_iter().map(String::from).collect::<Vec<_>>(), want);
+        }
+    }
 }

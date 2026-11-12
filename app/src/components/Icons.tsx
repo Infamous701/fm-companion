@@ -10,7 +10,12 @@ import {
   ChevronsRight,
   ArrowDown,
   ArrowUp,
+  Bookmark,
+  EyeOff,
   PanelLeftClose,
+  Pin,
+  Plus,
+  RotateCcw,
   Columns3,
   Database,
   GripVertical,
@@ -37,8 +42,16 @@ export const SearchIcon = icon(Search, 16);
 export const SortDownIcon = icon(ArrowDown, 12);
 export const SortUpIcon = icon(ArrowUp, 12);
 export const ColumnsIcon = icon(Columns3, 16);
+/** Saved views: the filters, sort and columns kept under a name. */
+export const ViewsIcon = icon(Bookmark, 16);
 export const DensityIcon = icon(Rows3, 16);
 export const CloseIcon = icon(X, 16);
+/** The icons in front of the items of a column heading's right-click menu. */
+export const AddItemIcon = icon(Plus, 14);
+export const HideItemIcon = icon(EyeOff, 14);
+export const ResetItemIcon = icon(RotateCcw, 14);
+/** The small plus on a filter chip that offers the field as a column. */
+export const PlusIcon = icon(Plus, 12);
 /** The small cross at the end of a box that empties it. */
 export const ClearIcon = icon(X, 12);
 export const SlidersIcon = icon(SlidersHorizontal, 16);
@@ -49,6 +62,8 @@ export const PageNextIcon = icon(ChevronRight, 16);
 export const PageLastIcon = icon(ChevronsRight, 16);
 /** The grip on a row that can be dragged to a new place. */
 export const GripIcon = icon(GripVertical, 14);
+/** In the grip's place on the row that cannot be moved (the pinned Name column). */
+export const PinItemIcon = icon(Pin, 14);
 export const CollapseIcon = icon(PanelLeftClose, 16);
 export const ChevronDownIcon = icon(ChevronDown, 14);
 export const CheckIcon = icon(Check, 14);

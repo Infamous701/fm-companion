@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LINES, PITCH_MARKS as M, POSITION_SPOTS, POSITIONS_TOP_DOWN } from "./pitch";
+import { LINES, PITCH_MARKS as M, POSITION_SPOTS, POSITIONS_BOTTOM_UP, POSITIONS_TOP_DOWN } from "./pitch";
 
 describe("pitch", () => {
   it("places the fourteen positions players really have (no sweeper)", () => {
@@ -77,5 +77,15 @@ describe("pitch", () => {
     expect(LINES.map((l) => l.name)).toEqual(["Attack", "Midfield", "Defence"]);
     const all = LINES.flatMap((l) => l.positions);
     expect(all.sort()).toEqual([...POSITIONS_TOP_DOWN].filter((p) => p !== "GK").sort());
+  });
+});
+
+describe("positions from our goal up the pitch", () => {
+  it("run goalkeeper, defence, midfield, then attack with the striker last", () => {
+    expect(POSITIONS_BOTTOM_UP).toEqual(["GK", "DL", "DC", "DR", "WBL", "WBR", "DM", "ML", "MC", "MR", "AML", "AMC", "AMR", "ST"]);
+  });
+  it("have every position once", () => {
+    expect(POSITIONS_BOTTOM_UP).toHaveLength(Object.keys(POSITION_SPOTS).length);
+    expect(new Set(POSITIONS_BOTTOM_UP).size).toBe(POSITIONS_BOTTOM_UP.length);
   });
 });

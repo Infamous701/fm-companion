@@ -11,6 +11,8 @@ import type {
   PlaceHit,
   PlayerProfile,
   PlayerRow,
+  Preset,
+  PresetDef,
   Query,
   ScanStatus,
   StaffProfile,
@@ -42,6 +44,9 @@ export const api = {
   listPlayers: (query: Query) => call<Page<PlayerRow>>("list_players", { query }),
   fieldCatalogue: (subject: Subject) => call<FieldDef[]>("field_catalogue", { subject }),
   suggest: (subject: Subject, field: string, prefix: string) => call<Suggested>("suggest", { subject, field, prefix }),
+  presets: (subject: Subject) => call<Preset[]>("presets", { subject }),
+  presetSave: (name: string, subject: Subject, def: PresetDef) => call<number>("preset_save", { name, subject, def }),
+  presetDelete: (id: number) => call<boolean>("preset_delete", { id }),
   playerProfile: (uid: number) => call<PlayerProfile | null>("player_profile", { uid }),
   staffProfile: (uid: number) => call<StaffProfile | null>("staff_profile", { uid }),
 

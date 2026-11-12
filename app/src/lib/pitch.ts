@@ -43,3 +43,11 @@ export const LINES: { name: string; positions: string[] }[] = [
   { name: "Midfield", positions: ["ML", "MC", "MR", "DM"] },
   { name: "Defence", positions: ["DL", "DC", "DR", "WBL", "WBR"] },
 ];
+
+/**
+ * The positions in the order they are read from our goal up the pitch, left to right along each line:
+ * GK, DL DC DR, WBL WBR, DM, ML MC MR, AML AMC AMR, ST. For lists of positions (the Columns pickers).
+ */
+export const POSITIONS_BOTTOM_UP: string[] = Object.entries(POSITION_SPOTS)
+  .sort(([, a], [, b]) => b.y - a.y || a.x - b.x)
+  .map(([position]) => position);

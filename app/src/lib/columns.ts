@@ -12,8 +12,8 @@ export const FALLBACK_WIDTH = 120;
 /** Widths (px) before the user changes anything: enough for the usual content. */
 export const DEFAULT_WIDTHS: Record<string, number> = {
   name: 210,
-  age: 64,
-  nation: 92,
+  age: 80,
+  nation: 150,
   club: 190,
   division: 230,
   best_position: 76,
@@ -61,6 +61,18 @@ export function moveBefore(order: string[], key: string, beforeKey: string | nul
   at = Math.max(at, rest.indexOf(PINNED) + 1);
   const next = [...rest.slice(0, at), key, ...rest.slice(at)];
   return next.every((k, i) => k === order[i]) ? order : next;
+}
+
+/**
+ * `key` placed straight after `afterKey` (added to the order if it was not in it; moved if it was). The pinned
+ * column does not move. An `afterKey` that is not in the order puts `key` at the end.
+ */
+export function insertAfter(order: string[], key: string, afterKey: string): string[] {
+  if (key === PINNED || key === afterKey) return order;
+  const rest = order.filter((k) => k !== key);
+  const at = rest.indexOf(afterKey);
+  const next = at < 0 ? [...rest, key] : [...rest.slice(0, at + 1), key, ...rest.slice(at + 1)];
+  return next.length === order.length && next.every((k, i) => k === order[i]) ? order : next;
 }
 
 /** `key` moved one place left (-1) or right (+1) in the full order; the pinned column stays first. */

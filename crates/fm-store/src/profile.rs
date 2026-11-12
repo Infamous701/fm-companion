@@ -504,14 +504,16 @@ impl Store {
             value: Value::Num(f64::from(club_uid)),
         };
         // The club itself, through the club list so it carries the same derived numbers.
-        let club = self.list_clubs(&Query { filters: vec![uid_is_club()], sort: None, offset: 0, limit: 1 })?;
+        let club = self.list_clubs(&Query { filters: vec![uid_is_club()], sort: None, then_by: Vec::new(), offset: 0, limit: 1, columns: Vec::new() })?;
         let Some(club) = club.rows.into_iter().next() else { return Ok(None) };
 
         let by_uid = Query {
             filters: vec![uid_is_club()],
             sort: Some(Sort { field: "ca".into(), desc: true }),
+            then_by: Vec::new(),
             offset: 0,
             limit: SQUAD_LIMIT,
+            columns: Vec::new(),
         };
 
         let mut st = self.conn.prepare(

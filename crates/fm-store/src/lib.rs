@@ -26,7 +26,7 @@ pub use profile::{
 };
 pub use query::{
     ClubRow, FieldDef, FieldKind, Filter, Op, Page, PlayerRow, Query, Sort, StaffRow, Subject, Suggested, Value,
-    MAX_LIMIT,
+    MAX_COLUMNS, MAX_LIMIT, MAX_SORTS,
 };
 pub use user::{
     Preset, PresetDef, ShortlistEntry, VerificationCounts, VerificationEntry, VerificationMark,

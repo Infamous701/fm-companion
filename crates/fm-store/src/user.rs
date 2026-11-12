@@ -71,7 +71,8 @@ pub struct ShortlistEntry {
     pub added_at: String,
 }
 
-/// A saved filter set: what the filter builder holds.
+/// A saved view: the filters, the sort, and the columns the table shows (in the order it shows them).
+/// A preset saved before views had columns has none, and applying it leaves the table's columns alone.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PresetDef {
@@ -79,6 +80,14 @@ pub struct PresetDef {
     pub filters: Vec<Filter>,
     #[serde(default)]
     pub sort: Option<Sort>,
+    /// Further sorts after `sort`, in order (a view can sort by up to three columns).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<Sort>>", optional))]
+    pub then_by: Vec<Sort>,
+    /// Column keys (any key a filter can use), in display order; empty: not part of the view.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
+    pub columns: Vec<String>,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -183,7 +192,7 @@ impl Store {
             return invalid("a preset needs a name");
         }
         // Reject a definition that could never run, so a saved preset is always loadable.
-        let q = Query { filters: def.filters.clone(), sort: def.sort.clone(), offset: 0, limit: 1 };
+        let q = Query { filters: def.filters.clone(), sort: def.sort.clone(), then_by: def.then_by.clone(), offset: 0, limit: 1, columns: def.columns.clone() };
         match subject {
             Subject::Player => self.list_players(&q).map(|_| ())?,
             Subject::Staff => self.list_staff(&q).map(|_| ())?,

@@ -9,7 +9,8 @@
 // ("club \"real madrid\""). Dates: "expires 2031-06-30" means on or before; ".." gives a range.
 // Yes/no fields stand alone ("contract") or take a yes or no; "!contract" means not. Gender is not a term:
 // it is the global setting in the top bar. Listing: "listed" (for transfer or loan), "listed none",
-// "listed transfer,loan", or just "loan" / "transfer" / "!loan". Pure; unit-tested.
+// "listed transfer,loan", or just "loan" / "transfer" / "!loan". Columns: "col fin,dri,pac" shows those fields as
+// columns (alone, or among filters: "pa 150- col fin,dri"). Pure; unit-tested.
 
 import type { FieldDef, Filter, Op } from "../bindings";
 import { parseValue } from "./filters";
@@ -100,15 +101,32 @@ const OPERATOR = /^(.*?)(>=|<=|!=|=|:|>|<)(.*)$/;
 
 export interface Parsed {
   filters: Filter[];
+  /** Keys of the fields a `col` term asks to show as columns, in the order typed, each once. */
+  columns: string[];
   errors: string[];
 }
 
-/** Every term of a line as filters, and what could not be understood. */
+/** "col", "cols", "column", "columns", optionally glued to its list with ":" or "=" ("col:fin,dri"). */
+const COLUMN_TERM = /^(?:cols?|columns?)(?:[:=](.*))?$/i;
+
+/** Every term of a line as filters (and columns to show), and what could not be understood. */
 export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting): Parsed {
   const tokens = tokenize(line);
   const filters: Filter[] = [];
+  const columns: string[] = [];
   const errors: string[] = [];
   let i = 0;
+
+  /** "fin,dri,pac": each word is a field, found the way a filter's field is; Name is always a column. */
+  const columnList = (list: string) => {
+    const parts = list.split(",").map((t) => t.trim()).filter(Boolean);
+    if (parts.length === 0) errors.push("Columns: name the fields, for example col fin,dri,pac");
+    for (const part of parts) {
+      const r = resolveField(part, defs);
+      if ("error" in r) errors.push(`Columns: ${r.error}`);
+      else if (r.def.key !== "name" && !columns.includes(r.def.key)) columns.push(r.def.key);
+    }
+  };
 
   const push = (def: FieldDef, op: Op, text: string, shift = 0) => {
     const r = parseValue(def, text, money);
@@ -136,6 +154,16 @@ export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting
     } else if (tok.startsWith("!") && tok.length > 1) {
       negate = true;
       tok = tok.slice(1);
+    }
+
+    // "col fin,dri,pac": show those fields as columns (a list that ends in a comma carries on in the next word)
+    const columnTerm = negate ? null : COLUMN_TERM.exec(tok);
+    if (columnTerm) {
+      let list = columnTerm[1] ?? "";
+      if (list === "" && i < tokens.length) list = tokens[i++];
+      while (list.endsWith(",") && i < tokens.length) list += tokens[i++];
+      columnList(list);
+      continue;
     }
 
     // "loan" and "transfer" stand alone: listed for that ("!loan": not listed for loan)
@@ -246,7 +274,7 @@ export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting
       }
     }
   }
-  return { filters, errors };
+  return { filters, columns, errors };
 }
 
 /** Adds filters to a list: a new filter replaces one on the same field and condition. */

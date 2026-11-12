@@ -8,14 +8,20 @@
 //! NULL never matches a comparison: a player with no contract matches no `club` filter, not even
 //! `club != 'X'`. A filter on a Boolean field is exact (no contract counts as `false`).
 
+use std::collections::{BTreeMap, HashMap};
+
 use rusqlite::types::Value as Sql;
-use rusqlite::{params_from_iter, Connection, Row};
+use rusqlite::{params_from_iter, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 
 use crate::{Result, Store, StoreError};
 
 pub const MAX_LIMIT: u32 = 500;
 const MAX_IN_LIST: usize = 100;
+/// The most extra columns one list query may ask for.
+pub const MAX_COLUMNS: usize = 200;
+/// The most sort levels one list query may use (`sort` and `then_by` together).
+pub const MAX_SORTS: usize = 3;
 
 fn default_limit() -> u32 {
     50
@@ -115,15 +121,24 @@ pub struct Query {
     pub filters: Vec<Filter>,
     #[serde(default)]
     pub sort: Option<Sort>,
+    /// Further sorts, for rows the one above leaves tied, in order (at most `MAX_SORTS` - 1; only with a `sort`).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<Sort>>", optional))]
+    pub then_by: Vec<Sort>,
     #[serde(default)]
     pub offset: u32,
     #[serde(default = "default_limit")]
     pub limit: u32,
+    /// Fields to return with each row, in its `extra`: any key a filter can use. An unknown key
+    /// is refused, as for filters.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
+    pub columns: Vec<String>,
 }
 
 impl Default for Query {
     fn default() -> Self {
-        Query { filters: Vec::new(), sort: None, offset: 0, limit: default_limit() }
+        Query { filters: Vec::new(), sort: None, then_by: Vec::new(), offset: 0, limit: default_limit(), columns: Vec::new() }
     }
 }
 
@@ -162,6 +177,8 @@ pub struct PlayerRow {
     /// Whole pounds.
     pub wage: Option<i64>,
     pub expires: Option<String>,
+    /// The values of the query's `columns`, by key; a key is missing when the value is NULL.
+    pub extra: BTreeMap<String, Value>,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -182,6 +199,8 @@ pub struct StaffRow {
     pub job_type: Option<i64>,
     pub wage: Option<i64>,
     pub expires: Option<String>,
+    /// The values of the query's `columns`, by key; a key is missing when the value is NULL.
+    pub extra: BTreeMap<String, Value>,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -195,6 +214,8 @@ pub struct ClubRow {
     /// People with a first-team contract.
     pub first_team_players: i64,
     pub first_team_avg_ca: Option<f64>,
+    /// The values of the query's `columns`, by key; a key is missing when the value is NULL.
+    pub extra: BTreeMap<String, Value>,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -597,6 +618,7 @@ fn condition(field: &str, expr: &str, kind: FieldKind, f: &Filter, params: &mut 
 }
 
 /// A SQL statement under construction.
+#[derive(Clone)]
 struct Built {
     /// Extra joins for attribute and position filters (and sorts).
     joins: Vec<String>,
@@ -735,37 +757,207 @@ fn apply_filters(conn: &Connection, sp: &Spec, today: &str, q: &Query, b: &mut B
     Ok(())
 }
 
-/// The `ORDER BY` for a list. NULLs always sort last. Ties are broken by id in the same direction,
-/// so a sort on an indexed column can be answered from the index without sorting every row.
+/// Columns of the list's own table that have an index (see `db/schema.sql`): a sort by one is answered from the
+/// index, without sorting every row.
+fn is_indexed_column(subject: Subject, key: &str) -> bool {
+    matches!((subject, key), (Subject::Player, "ca" | "pa" | "value") | (Subject::Staff, "ca"))
+}
+
+/// The `ORDER BY` of a list, and (for a sort by several columns) what its first sort orders by.
+struct Ordering {
+    sql: String,
+    /// Only when there is more than one sort and the first is answered from an index: its expression and
+    /// whether it is descending. Used to cut the rows to sort down first (see `page`).
+    first: Option<(String, bool)>,
+}
+
+/// The `ORDER BY` for a list. NULLs always sort last. Several sorts (`sort` then each of `then_by`) apply in
+/// order. Ties are broken by id in the direction of the first sort, so a sort on an indexed column can be
+/// answered from the index without sorting every row.
 ///
 /// Sorting by an attribute or position joins that table (inner), so a person who has no such row
 /// is not listed; the game gives every player every attribute and position.
-fn order_by(conn: &Connection, sp: &Spec, today: &str, sort: Option<&Sort>, b: &mut Built) -> Result<String> {
-    // (expression, can it be NULL, descending?)
-    let (expr, nullable, desc) = match sort {
-        None => (sp.default_sort.to_string(), false, sp.subject != Subject::Club),
-        Some(s) => match lookup(conn, sp, &s.field)? {
-            Target::Column(c) => (expand(c.expr, today), !c.not_null, s.desc),
-            Target::Personality(p) => (format!("pe.{p}"), true, s.desc),
+fn order_by(conn: &Connection, sp: &Spec, today: &str, sort: Option<&Sort>, then_by: &[Sort], b: &mut Built) -> Result<Ordering> {
+    if sort.is_none() && !then_by.is_empty() {
+        return invalid("then_by needs a sort to follow");
+    }
+    let levels: Vec<&Sort> = sort.into_iter().chain(then_by).collect();
+    if levels.len() > MAX_SORTS {
+        return invalid(format!("at most {MAX_SORTS} sorts"));
+    }
+    // One term: NULL is the smallest value in SQLite, so descending already puts NULLs last; ascending
+    // needs them moved to the end when the expression can be NULL.
+    let term = |expr: &str, nullable: bool, desc: bool| {
+        if desc {
+            format!("{expr} DESC")
+        } else if nullable {
+            format!("({expr}) IS NULL, ({expr}) ASC")
+        } else {
+            format!("{expr} ASC")
+        }
+    };
+
+    let mut terms: Vec<String> = Vec::new();
+    let mut first = None;
+    // no sort: the list's own default (best first; clubs by name)
+    let mut tie_desc = sp.subject != Subject::Club;
+    if levels.is_empty() {
+        terms.push(term(sp.default_sort, false, tie_desc));
+    }
+    for (i, s) in levels.iter().enumerate() {
+        if levels[..i].iter().any(|earlier| earlier.field == s.field) {
+            return invalid(format!("sort field '{}' is used twice", s.field));
+        }
+        let (expr, nullable, indexed) = match lookup(conn, sp, &s.field)? {
+            Target::Column(c) => (expand(c.expr, today), !c.not_null, is_indexed_column(sp.subject, c.key)),
+            Target::Personality(p) => (format!("pe.{p}"), true, false),
             Target::Joined { table, key_column, key, value_column } => {
+                let alias = format!("jsort{i}");
                 b.joins.push(format!(
-                    "JOIN {table} jsort ON jsort.person_uid = {uid} AND jsort.{key_column} = ?",
+                    "JOIN {table} {alias} ON {alias}.person_uid = {uid} AND {alias}.{key_column} = ?",
                     uid = sp.uid
                 ));
                 b.join_params.push(key);
-                (format!("jsort.{value_column}"), false, s.desc)
+                (format!("{alias}.{value_column}"), false, true)
             }
-        },
-    };
-    let uid = sp.uid;
-    Ok(if desc {
-        // NULL is the smallest value in SQLite, so a descending sort already puts NULLs last.
-        format!("ORDER BY {expr} DESC, {uid} DESC")
-    } else if nullable {
-        format!("ORDER BY ({expr}) IS NULL, ({expr}) ASC, {uid} ASC")
-    } else {
-        format!("ORDER BY {expr} ASC, {uid} ASC")
-    })
+        };
+        terms.push(term(&expr, nullable, s.desc));
+        if i == 0 {
+            tie_desc = s.desc;
+            if indexed && levels.len() > 1 {
+                first = Some((expr, s.desc));
+            }
+        }
+    }
+    terms.push(format!("{} {}", sp.uid, if tie_desc { "DESC" } else { "ASC" }));
+    Ok(Ordering { sql: format!("ORDER BY {}", terms.join(", ")), first })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Extra columns
+
+/// A list row that can carry extra column values.
+trait Extras {
+    fn uid(&self) -> u32;
+    fn extra_mut(&mut self) -> &mut BTreeMap<String, Value>;
+}
+
+macro_rules! extras {
+    ($($t:ty),*) => {$(
+        impl Extras for $t {
+            fn uid(&self) -> u32 {
+                self.uid
+            }
+            fn extra_mut(&mut self) -> &mut BTreeMap<String, Value> {
+                &mut self.extra
+            }
+        }
+    )*};
+}
+extras!(PlayerRow, StaffRow, ClubRow);
+
+/// The asked-for columns, checked and looked up (repeats dropped), before any SQL runs.
+fn resolve_columns(conn: &Connection, sp: &Spec, keys: &[String]) -> Result<Vec<(String, Target)>> {
+    if keys.len() > MAX_COLUMNS {
+        return invalid(format!("at most {MAX_COLUMNS} columns"));
+    }
+    let mut out: Vec<(String, Target)> = Vec::new();
+    for k in keys {
+        if !out.iter().any(|(seen, _)| seen == k) {
+            out.push((k.clone(), lookup(conn, sp, k)?));
+        }
+    }
+    Ok(out)
+}
+
+/// A value read from the database as the UI gets it; `None` for NULL.
+fn cell(v: Sql, kind: FieldKind) -> Option<Value> {
+    match (v, kind) {
+        (Sql::Null | Sql::Blob(_), _) => None,
+        (Sql::Integer(i), Bool) => Some(Value::Bool(i != 0)),
+        (Sql::Integer(i), Text | Date) => Some(Value::Text(i.to_string())),
+        (Sql::Integer(i), Number) => Some(Value::Num(i as f64)),
+        (Sql::Real(f), _) => Some(Value::Num(f)),
+        (Sql::Text(s), _) => Some(Value::Text(s)),
+    }
+}
+
+/// An attribute or position table to read extra columns from: the key column, the value column,
+/// and the wanted keys with the field each one fills.
+struct Tall {
+    table: &'static str,
+    key_column: &'static str,
+    value_column: &'static str,
+    keys: Vec<(Sql, String)>,
+}
+
+/// Fills each row's `extra` with the `wanted` columns. Only the rows' ids are read, so this costs the
+/// same whatever the filters were: one query for the list's own columns and personality, and one per
+/// attribute or position table (read tall and pivoted here; a join per column would hit SQLite's
+/// 64-table join limit).
+fn fill_extras<T: Extras>(conn: &Connection, sp: &Spec, today: &str, wanted: Vec<(String, Target)>, rows: &mut [T]) -> Result<()> {
+    if wanted.is_empty() || rows.is_empty() {
+        return Ok(());
+    }
+    let at: HashMap<u32, usize> = rows.iter().enumerate().map(|(i, r)| (r.uid(), i)).collect();
+    let ids: Vec<Sql> = rows.iter().map(|r| Sql::Integer(i64::from(r.uid()))).collect();
+    let marks = vec!["?"; ids.len()].join(", ");
+
+    // (field key, expression, kind)
+    let mut plain: Vec<(String, String, FieldKind)> = Vec::new();
+    let mut tall: Vec<Tall> = Vec::new();
+    for (field, target) in wanted {
+        match target {
+            Target::Column(c) => plain.push((field, expand(c.expr, today), c.kind)),
+            Target::Personality(p) => plain.push((field, format!("pe.{p}"), Number)),
+            Target::Joined { table, key_column, key, value_column } => match tall.iter_mut().find(|t| t.table == table) {
+                Some(t) => t.keys.push((key, field)),
+                None => tall.push(Tall { table, key_column, value_column, keys: vec![(key, field)] }),
+            },
+        }
+    }
+
+    if !plain.is_empty() {
+        let exprs: Vec<String> = plain.iter().map(|(_, e, _)| e.clone()).collect();
+        let sql = format!(
+            "SELECT {uid}, {cols} {from} WHERE {uid} IN ({marks})",
+            uid = sp.uid,
+            cols = exprs.join(", "),
+            from = from_clause(sp, Some(&exprs)),
+        );
+        let mut st = conn.prepare(&sql)?;
+        let mut q = st.query(params_from_iter(ids.iter()))?;
+        while let Some(r) = q.next()? {
+            let Some(&i) = at.get(&r.get::<_, u32>(0)?) else { continue };
+            for (n, (field, _, kind)) in plain.iter().enumerate() {
+                if let Some(v) = cell(r.get(n + 1)?, *kind) {
+                    rows[i].extra_mut().insert(field.clone(), v);
+                }
+            }
+        }
+    }
+
+    for t in tall {
+        let key_marks = vec!["?"; t.keys.len()].join(", ");
+        let sql = format!(
+            "SELECT person_uid, {k}, {v} FROM {table} WHERE person_uid IN ({marks}) AND {k} IN ({key_marks})",
+            k = t.key_column,
+            v = t.value_column,
+            table = t.table,
+        );
+        let params: Vec<Sql> = ids.iter().cloned().chain(t.keys.iter().map(|(k, _)| k.clone())).collect();
+        let mut st = conn.prepare(&sql)?;
+        let mut q = st.query(params_from_iter(params))?;
+        while let Some(r) = q.next()? {
+            let Some(&i) = at.get(&r.get::<_, u32>(0)?) else { continue };
+            let key: Sql = r.get(1)?;
+            let Some((_, field)) = t.keys.iter().find(|(want, _)| *want == key) else { continue };
+            if let Some(v) = cell(r.get(2)?, Number) {
+                rows[i].extra_mut().insert(field.clone(), v);
+            }
+        }
+    }
+    Ok(())
 }
 
 impl Store {
@@ -786,12 +978,13 @@ impl Store {
         }
     }
 
-    fn page<T>(&self, subject: Subject, q: &Query, map: impl Fn(&Row) -> rusqlite::Result<T>) -> Result<Page<T>> {
+    fn page<T: Extras>(&self, subject: Subject, q: &Query, map: impl Fn(&Row) -> rusqlite::Result<T>) -> Result<Page<T>> {
         if q.limit == 0 || q.limit > MAX_LIMIT {
             return invalid(format!("limit must be 1 to {MAX_LIMIT}"));
         }
         let sp = spec(subject);
         let (today, _) = self.reference_date()?;
+        let wanted = resolve_columns(&self.conn, sp, &q.columns)?;
 
         let mut b = Built::new();
         apply_filters(&self.conn, sp, &today, q, &mut b)?;
@@ -806,7 +999,34 @@ impl Store {
         let count_params: Vec<Sql> = b.join_params.iter().chain(&b.where_params).cloned().collect();
         let total: i64 = self.conn.query_row(&count_sql, params_from_iter(count_params), |r| r.get(0))?;
 
-        let order = order_by(&self.conn, sp, &today, q.sort.as_ref(), &mut b)?;
+        let filtered = b.clone();
+        let ordering = order_by(&self.conn, sp, &today, q.sort.as_ref(), &q.then_by, &mut b)?;
+        let order = ordering.sql;
+        // A sort by several columns on an indexed first column would otherwise sort every row that matches (the
+        // database cannot use the index for the later columns). So first ask, with the first sort alone (fast),
+        // for the first column's value at the last row of this page; every row of the page is at least that good
+        // on it, and the rows that are not are left out of the multi-column sort.
+        if let Some((expr, desc)) = &ordering.first {
+            let mut cut = filtered;
+            let one = order_by(&self.conn, sp, &today, q.sort.as_ref(), &[], &mut cut)?;
+            let mut exprs = cut.exprs.clone();
+            exprs.push(expr.clone());
+            let cut_sql = format!(
+                "SELECT {expr} {} {} {} {} LIMIT 1 OFFSET {}",
+                from_clause(sp, Some(&exprs)),
+                cut.joins.join(" "),
+                cut.where_sql(),
+                one.sql,
+                u64::from(q.offset) + u64::from(q.limit) - 1
+            );
+            let cut_params: Vec<Sql> = cut.join_params.iter().chain(&cut.where_params).cloned().collect();
+            let last: Option<Sql> = self.conn.query_row(&cut_sql, params_from_iter(cut_params), |r| r.get(0)).optional()?;
+            // (no such row, or its value is NULL: nothing to cut at)
+            if let Some(value) = last.filter(|v| !matches!(v, Sql::Null)) {
+                b.wheres.push(format!("{expr} {} ?", if *desc { ">=" } else { "<=" }));
+                b.where_params.push(value);
+            }
+        }
         let sql = format!(
             "SELECT {} {} {} {} {order} LIMIT {} OFFSET {}",
             expand(sp.select, &today),
@@ -818,7 +1038,8 @@ impl Store {
         );
         let params: Vec<Sql> = b.join_params.iter().chain(&b.where_params).cloned().collect();
         let mut st = self.conn.prepare(&sql)?;
-        let rows = st.query_map(params_from_iter(params), map)?.collect::<rusqlite::Result<Vec<T>>>()?;
+        let mut rows = st.query_map(params_from_iter(params), map)?.collect::<rusqlite::Result<Vec<T>>>()?;
+        fill_extras(&self.conn, sp, &today, wanted, &mut rows)?;
         Ok(Page { rows, total })
     }
 
@@ -843,6 +1064,7 @@ impl Store {
                 not_for_sale: r.get(15)?,
                 wage: r.get(16)?,
                 expires: r.get(17)?,
+                extra: BTreeMap::new(),
             })
         })
     }
@@ -865,6 +1087,7 @@ impl Store {
                 job_type: r.get(12)?,
                 wage: r.get(13)?,
                 expires: r.get(14)?,
+                extra: BTreeMap::new(),
             })
         })
     }
@@ -879,6 +1102,7 @@ impl Store {
                 reputation: r.get(4)?,
                 first_team_players: r.get(5)?,
                 first_team_avg_ca: r.get(6)?,
+                extra: BTreeMap::new(),
             })
         })
     }

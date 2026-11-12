@@ -112,7 +112,16 @@ export type Query = {
 /**
  * All of these must hold (AND).
  */
-filters: Array<Filter>, sort: Sort | null, offset: number, limit: number, };
+filters: Array<Filter>, sort: Sort | null, 
+/**
+ * Further sorts, for rows the one above leaves tied, in order (at most `MAX_SORTS` - 1; only with a `sort`).
+ */
+then_by?: Array<Sort>, offset: number, limit: number, 
+/**
+ * Fields to return with each row, in its `extra`: any key a filter can use. An unknown key
+ * is refused, as for filters.
+ */
+columns?: Array<string>, };
 
 export type Page<T> = { rows: Array<T>, 
 /**
@@ -132,15 +141,27 @@ value: number | null, not_for_sale: boolean,
 /**
  * Whole pounds.
  */
-wage: number | null, expires: string | null, };
+wage: number | null, expires: string | null, 
+/**
+ * The values of the query's `columns`, by key; a key is missing when the value is NULL.
+ */
+extra: { [key in string]?: Value }, };
 
-export type StaffRow = { uid: number, name: string, age: number | null, is_female: boolean, nation: string | null, nation_code: string | null, club: string | null, club_uid: number | null, division: string | null, ca: number, pa: number, preferred_job: number | null, job_type: number | null, wage: number | null, expires: string | null, };
+export type StaffRow = { uid: number, name: string, age: number | null, is_female: boolean, nation: string | null, nation_code: string | null, club: string | null, club_uid: number | null, division: string | null, ca: number, pa: number, preferred_job: number | null, job_type: number | null, wage: number | null, expires: string | null, 
+/**
+ * The values of the query's `columns`, by key; a key is missing when the value is NULL.
+ */
+extra: { [key in string]?: Value }, };
 
 export type ClubRow = { uid: number, name: string, short_name: string | null, division: string | null, reputation: number | null, 
 /**
  * People with a first-team contract.
  */
-first_team_players: number, first_team_avg_ca: number | null, };
+first_team_players: number, first_team_avg_ca: number | null, 
+/**
+ * The values of the query's `columns`, by key; a key is missing when the value is NULL.
+ */
+extra: { [key in string]?: Value }, };
 
 export type FieldKind = "number" | "text" | "bool" | "date";
 
@@ -206,6 +227,14 @@ export type ShortlistEntry = { uid: number,
  */
 name: string | null, kind: string | null, club: string | null, note: string | null, added_at: string, };
 
-export type PresetDef = { filters: Array<Filter>, sort: Sort | null, };
+export type PresetDef = { filters: Array<Filter>, sort: Sort | null, 
+/**
+ * Further sorts after `sort`, in order (a view can sort by up to three columns).
+ */
+then_by?: Array<Sort>, 
+/**
+ * Column keys (any key a filter can use), in display order; empty: not part of the view.
+ */
+columns?: Array<string>, };
 
 export type Preset = { id: number, name: string, subject: Subject, def: PresetDef, };

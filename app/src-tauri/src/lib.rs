@@ -10,7 +10,7 @@ use std::sync::Mutex;
 
 use fm_layout::LayoutSet;
 use fm_store::{
-    DbSummary, FieldDef, Page, PersonHit, PlaceHit, PlayerProfile, PlayerRow, Query, StaffProfile, Store, Subject, Suggested, VerificationCounts, VerificationEntry,
+    DbSummary, FieldDef, Page, PersonHit, PlaceHit, PlayerProfile, PlayerRow, Preset, PresetDef, Query, StaffProfile, Store, Subject, Suggested, VerificationCounts, VerificationEntry,
     VerificationResult,
 };
 use serde::Serialize;
@@ -190,6 +190,23 @@ fn suggest(state: tauri::State<AppState>, subject: Subject, field: String, prefi
     with_store(&state, |s| db(s.suggest_page(subject, &field, &prefix, 30)))
 }
 
+/// The saved views (filters, sort and columns) for one kind of list, by name.
+#[tauri::command]
+fn presets(state: tauri::State<AppState>, subject: Subject) -> Result<Vec<Preset>, String> {
+    with_store(&state, |s| db(s.presets(Some(subject))))
+}
+
+/// Saves a view under a name (replacing one with the same name); refused when it could not run.
+#[tauri::command]
+fn preset_save(state: tauri::State<AppState>, name: String, subject: Subject, def: PresetDef) -> Result<i64, String> {
+    with_store(&state, |s| db(s.preset_save(&name, subject, &def)))
+}
+
+#[tauri::command]
+fn preset_delete(state: tauri::State<AppState>, id: i64) -> Result<bool, String> {
+    with_store(&state, |s| db(s.preset_delete(id)))
+}
+
 #[tauri::command]
 fn player_profile(state: tauri::State<AppState>, uid: u32) -> Result<Option<PlayerProfile>, String> {
     with_store(&state, |s| db(s.player_profile(uid)))
@@ -321,6 +338,9 @@ pub fn run() {
             list_players,
             field_catalogue,
             suggest,
+            presets,
+            preset_save,
+            preset_delete,
             player_profile,
             staff_profile,
             verification_set,

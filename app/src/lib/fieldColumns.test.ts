@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import type { FieldDef } from "../bindings";
+import { defaultWidthOf, extraKeys, headingOf, isRated, ratedBand, showValue } from "./fieldColumns";
+
+const def = (key: string, label: string, kind: FieldDef["kind"] = "number"): FieldDef => ({ key, label, group: "G", kind });
+
+describe("rated fields", () => {
+  it("are attributes, positions and personality", () => {
+    expect(isRated("attr.pace")).toBe(true);
+    expect(isRated("pos.ST")).toBe(true);
+    expect(isRated("personality.ambition")).toBe(true);
+    expect(isRated("home_reputation")).toBe(false);
+  });
+  it("are coloured by how good the rating is", () => {
+    expect([1, 5, 6, 10, 11, 14, 15, 17, 18, 20].map(ratedBand)).toEqual(["v1", "v1", "v2", "v2", "v3", "v3", "v4", "v4", "v5", "v5"]);
+  });
+});
+
+describe("headings", () => {
+  it("are Title Case, except for positions", () => {
+    expect(headingOf(def("attr.off_the_ball", "off the ball"))).toBe("Off the Ball");
+    expect(headingOf(def("pos.ST", "ST"))).toBe("ST");
+    expect(headingOf(def("personality.ambition", "ambition (hidden)"))).toBe("Ambition (hidden)");
+  });
+});
+
+describe("cells", () => {
+  it("show a rating with its colour", () => {
+    expect(showValue(def("attr.pace", "pace"), 19)).toEqual({ text: "19", band: "v5" });
+  });
+  it("show numbers with separators and no colour", () => {
+    expect(showValue(def("world_reputation", "World reputation"), 9277)).toEqual({ text: "9,277", band: null });
+  });
+  it("show yes and no", () => {
+    expect(showValue(def("transfer_listed", "x", "bool"), true).text).toBe("Yes");
+    expect(showValue(def("transfer_listed", "x", "bool"), false).text).toBe("No");
+  });
+  it("show dates the usual way and text as it is", () => {
+    expect(showValue(def("expires", "x", "date"), "2031-06-30").text).toBe("30 Jun 2031");
+    expect(showValue(def("listing", "x", "text"), "loan").text).toBe("loan");
+  });
+  it("are empty when the value is missing", () => {
+    expect(showValue(def("attr.pace", "pace"), undefined)).toEqual({ text: "", band: null });
+  });
+});
+
+describe("widths", () => {
+  it("suit the kind of field", () => {
+    // an attribute is headed with its short name, so it is narrow; one with no short name needs the room
+    expect(defaultWidthOf(def("attr.pace", "pace"))).toBeLessThan(defaultWidthOf(def("attr.not_an_attribute", "x")));
+    expect(defaultWidthOf(def("pos.ST", "ST"))).toBeLessThan(defaultWidthOf(def("personality.ambition", "ambition")));
+    expect(defaultWidthOf(def("height", "Height", "number"))).toBeGreaterThan(0);
+  });
+});
+
+describe("extra keys", () => {
+  it("are the shown keys that are not built in, once each", () => {
+    expect(extraKeys(["name", "attr.pace", "ca", "attr.pace", "pos.ST"], new Set(["name", "ca"]))).toEqual(["attr.pace", "pos.ST"]);
+  });
+});

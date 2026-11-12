@@ -7,7 +7,10 @@ import type { Gender } from "./gender";
 import type { MoneySetting } from "./money";
 
 /** What the search box asks the Players screen to do. `nonce` makes the same request twice still count. */
-export type PlayersAsk = { kind: "open"; uid: number } | { kind: "filters"; filters: Filter[] };
+export type PlayersAsk =
+  | { kind: "open"; uid: number }
+  /** Add these filters, and show these fields as columns (keys; none when the line had no `col` term). */
+  | { kind: "filters"; filters: Filter[]; columns?: string[] };
 export type PlayersRequest = PlayersAsk & { nonce: number };
 
 export type Intent =
@@ -23,14 +26,15 @@ export const DROPDOWN_LIMIT = 8;
 export const SEARCH_CAP = 50;
 
 /**
- * Filters if the whole line reads as filters with nothing wrong in it; otherwise a name. So "pa 150-
- * age -21" filters, while "pace smith" or just "fin" (a name that starts like a field) is looked up as a name.
+ * Filters if the whole line reads as filters (or columns to show: "col fin,dri") with nothing wrong in it;
+ * otherwise a name. So "pa 150- age -21" filters, while "pace smith" or just "fin" (a name that starts like a
+ * field) is looked up as a name.
  */
 export function classify(line: string, defs: FieldDef[], money: MoneySetting): Intent {
   const text = line.trim();
   if (text === "") return { mode: "empty" };
   const parsed = parseCommand(text, defs, money);
-  if (parsed.errors.length === 0 && parsed.filters.length > 0) return { mode: "filter", parsed };
+  if (parsed.errors.length === 0 && (parsed.filters.length > 0 || parsed.columns.length > 0)) return { mode: "filter", parsed };
   return { mode: "name", text: text.replace(/^(p:|#)\s*/i, ""), parsed };
 }
 

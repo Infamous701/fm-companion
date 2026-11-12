@@ -76,6 +76,47 @@ fn read_side_speed() {
     time("club = Aveley", || players(vec![f("club", Op::Eq, Value::Text("Aveley".into()))], None));
     time("sort by pace desc, no filter", || players(vec![], Some(Sort { field: "attr.pace".into(), desc: true })));
     time("sort by age, filter CA >= 100", || players(vec![f("ca", Op::Gte, num(100))], Some(Sort { field: "age".into(), desc: false })));
+
+    // extra columns: every attribute the database knows (up to 30), a few positions and fixed fields
+    let mut extra: Vec<String> = s
+        .field_catalogue(Subject::Player)
+        .unwrap()
+        .into_iter()
+        .filter(|d| d.key.starts_with("attr."))
+        .take(30)
+        .map(|d| d.key)
+        .collect();
+    extra.extend(["pos.ST", "pos.GK", "height", "world_reputation", "personality.ambition"].map(String::from));
+    let n = extra.len();
+    let with_extra = |filters: Vec<Filter>, limit: u32| {
+        let page = s.list_players(&Query { filters, limit, columns: extra.clone(), ..Query::default() }).unwrap();
+        format!("{} matches, {} values on the first row", page.total, page.rows.first().map(|r| r.extra.len()).unwrap_or(0))
+    };
+    time(&format!("no filter, {n} extra columns"), || with_extra(vec![], 50));
+    time(&format!("pace >= 15, {n} extra columns"), || with_extra(vec![f("attr.pace", Op::Gte, num(15))], 50));
+    time(&format!("no filter, {n} extra columns, 500 rows"), || with_extra(vec![], 500));
+    // several sorts
+    let sorts = |levels: &[(&str, bool)], filters: Vec<Filter>| {
+        let q = Query {
+            filters,
+            sort: levels.first().map(|(f, d)| Sort { field: (*f).into(), desc: *d }),
+            then_by: levels.iter().skip(1).map(|(f, d)| Sort { field: (*f).into(), desc: *d }).collect(),
+            ..Query::default()
+        };
+        let page = s.list_players(&q).unwrap();
+        format!("{} matches, first: {}", page.total, page.rows.first().map(|r| r.name.as_str()).unwrap_or("-"))
+    };
+    time("sort PA desc (one level)", || sorts(&[("pa", true)], vec![]));
+    time("sort PA desc, then CA desc", || sorts(&[("pa", true), ("ca", true)], vec![]));
+    time("sort PA desc, CA desc, age asc", || sorts(&[("pa", true), ("ca", true), ("age", false)], vec![]));
+    time("sort pace desc (one level, attribute)", || sorts(&[("attr.pace", true)], vec![]));
+    time("sort pace desc, then finishing desc", || sorts(&[("attr.pace", true), ("attr.finishing", true)], vec![]));
+    time("sort pace, finishing, ST rating (three joins)", || sorts(&[("attr.pace", true), ("attr.finishing", true), ("pos.ST", true)], vec![]));
+    time("sort pace desc, then CA desc, CA >= 100", || sorts(&[("attr.pace", true), ("ca", true)], vec![f("ca", Op::Gte, num(100))]));
+    time("sort club A-Z (one level, no index)", || sorts(&[("club", false)], vec![]));
+    time("sort age (one level, no index)", || sorts(&[("age", false)], vec![]));
+    time("sort age, then PA desc (no index on the first)", || sorts(&[("age", false), ("pa", true)], vec![]));
+    time("sort club A-Z, CA desc, name (text, nulls last)", || sorts(&[("club", false), ("ca", true), ("name", false)], vec![]));
     time("contract expires before 2031, wage >= 10000", || {
         players(vec![f("expires", Op::Lte, Value::Text("2030-12-31".into())), f("wage", Op::Gte, num(10_000))], None)
     });

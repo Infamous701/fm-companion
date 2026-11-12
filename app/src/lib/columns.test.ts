@@ -4,6 +4,7 @@ import {
   changesOrder,
   clampWidth,
   dropBefore,
+  insertAfter,
   isOrder,
   isWidths,
   MAX_WIDTH,
@@ -124,5 +125,27 @@ describe("whether a drop changes anything", () => {
   it("is true where it would move", () => {
     expect(changesOrder(ALL, "club", { key: "age", side: "before" })).toBe(true);
     expect(changesOrder(ALL, "club", { key: "pa", side: "after" })).toBe(true);
+  });
+});
+
+describe("inserting a column after another", () => {
+  it("adds a column that was not in the order straight after it", () => {
+    expect(insertAfter(["name", "age", "club"], "attr.pace", "age")).toEqual(["name", "age", "attr.pace", "club"]);
+  });
+  it("moves a column that was already in the order", () => {
+    expect(insertAfter(["name", "age", "club", "ca"], "ca", "name")).toEqual(["name", "ca", "age", "club"]);
+  });
+  it("can follow the last column, and the pinned one", () => {
+    expect(insertAfter(["name", "age"], "x", "age")).toEqual(["name", "age", "x"]);
+    expect(insertAfter(["name", "age"], "x", "name")).toEqual(["name", "x", "age"]);
+  });
+  it("leaves the order alone when nothing would change, or for the pinned column", () => {
+    const o = ["name", "age", "club"];
+    expect(insertAfter(o, "club", "age")).toBe(o);
+    expect(insertAfter(o, "name", "club")).toBe(o);
+    expect(insertAfter(o, "age", "age")).toBe(o);
+  });
+  it("puts the column at the end when the one to follow is unknown", () => {
+    expect(insertAfter(["name", "age"], "x", "gone")).toEqual(["name", "age", "x"]);
   });
 });

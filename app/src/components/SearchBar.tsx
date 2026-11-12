@@ -130,7 +130,7 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
   };
   const addFilters = () => {
     if (intent.mode !== "filter") return;
-    onRequest({ kind: "filters", filters: intent.parsed.filters });
+    onRequest({ kind: "filters", filters: intent.parsed.filters, columns: intent.parsed.columns });
     remember((x) => addSearch(x, text));
     clear();
     input.current?.blur();
@@ -138,7 +138,7 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
   /** A recent search again: a line of filters adds them, anything else lists the matching players. */
   const runSearch = (q: string) => {
     const i = classify(q, defs, money);
-    if (i.mode === "filter") onRequest({ kind: "filters", filters: i.parsed.filters });
+    if (i.mode === "filter") onRequest({ kind: "filters", filters: i.parsed.filters, columns: i.parsed.columns });
     else if (i.mode === "name") onRequest({ kind: "filters", filters: [nameFilter(i.text)] });
     else return;
     remember((x) => addSearch(x, q));
@@ -179,6 +179,8 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
   // what the filter terms typed so far will become, as before (also while the rest is still a name)
   const parsedFilters = intent.mode === "filter" ? intent.parsed.filters : intent.mode === "name" ? intent.parsed?.filters ?? [] : [];
   const preview = chipsFor(parsedFilters, byKey, money);
+  // the columns a `col` term will show (only when the whole line reads cleanly: Enter adds them)
+  const previewColumns = intent.mode === "filter" ? intent.parsed.columns.map((k) => fieldLabel(byKey.get(k)?.label ?? k)) : [];
   // for an empty result: what is wrong with a filter that was typed, or that the Gender setting hides the matches
   const trouble = filterTrouble(text, defs, intent.mode === "name" ? intent.parsed : null);
   const hiddenByGender = gender !== "both" && !!hits && visibleHits(hits, "both").total > 0;
@@ -311,6 +313,17 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
             </div>
           )}
 
+          {previewColumns.length > 0 && (
+            <div className="cmd-preview gsearch-filter">
+              <span className="muted small">Enter shows columns:</span>
+              {previewColumns.map((c) => (
+                <span key={c} className="cmd-chip">
+                  {c}
+                </span>
+              ))}
+            </div>
+          )}
+
           {preview.length > 0 && (
             <div className="cmd-preview gsearch-filter">
               <span className="muted small">{intent.mode === "filter" ? "Enter adds:" : "Filters read so far:"}</span>
@@ -342,7 +355,8 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
                     </ul>
                   ) : placeRows.length > 0 ? null : (
                     <p className="gsearch-note muted small">
-                      Try a surname, a <code>#ID</code>, or filters such as <code>pa 150- age -21</code>.
+                      Try a surname, a <code>#ID</code>, filters such as <code>pa 150- age -21</code>, or columns
+                      such as <code>col fin,dri,pac</code>.
                     </p>
                   )}
                 </div>
@@ -402,8 +416,11 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
  * When a line starts like filters but has something wrong in it, say what, so a mistyped filter is not
  * mistaken for a name that has no matches. Only shown once there are no name results to look at.
  */
-function parsedHint(parsed: { errors: string[]; filters: unknown[] } | null, tried: boolean) {
-  if (!parsed || parsed.errors.length === 0 || parsed.filters.length === 0) return null;
+function parsedHint(parsed: { errors: string[]; filters: unknown[]; columns: unknown[] } | null, tried: boolean) {
+  if (!parsed || parsed.errors.length === 0) return null;
+  // a line that did not read as anything is just a name, unless it was a `col` term that went wrong
+  const readSomething = parsed.filters.length > 0 || parsed.columns.length > 0 || parsed.errors.some((e) => e.startsWith("Columns:"));
+  if (!readSomething) return null;
   return (
     <ul className={tried ? "cmd-errors shown gsearch-errors" : "cmd-errors gsearch-errors"}>
       {parsed.errors.map((e) => (

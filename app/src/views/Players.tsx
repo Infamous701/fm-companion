@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import type { FieldDef, Filter, Page, PlayerProfile, PlayerRow, Sort } from "../bindings";
-import { ColumnsIcon, DensityIcon, GripIcon, SlidersIcon, SortDownIcon, SortUpIcon } from "../components/Icons";
+import type { FieldDef, Filter, Page, PlayerProfile, PlayerRow, Preset, Sort } from "../bindings";
+import { ColumnsIcon, DensityIcon, GripIcon, SlidersIcon, SortDownIcon, SortUpIcon, ViewsIcon, PinItemIcon, AddItemIcon, HideItemIcon, ResetItemIcon } from "../components/Icons";
+import { ViewsMenu } from "../components/ViewsMenu";
+import { ColumnPicker } from "../components/ColumnPicker";
+import { ContextMenu } from "../components/ContextMenu";
 import { Drawer } from "../components/Drawer";
 import { FilterChips } from "../components/FilterChips";
 import { FilterPanel } from "../components/FilterPanel";
@@ -23,6 +26,16 @@ import { loadJson, saveJson } from "../lib/persist";
 import { startPointerDrag } from "../lib/pointerDrag";
 import { abilityBand, positionGroup } from "../lib/ratings";
 import { useColumnLayout } from "../lib/useColumnLayout";
+import { defaultWidthOf, extraKeys, headingOf as fieldHeading, showValue } from "../lib/fieldColumns";
+import { selectableFields } from "../lib/sheet";
+import { shortHeading } from "../lib/shortNames";
+import { scrollStep } from "../lib/autoScroll";
+import { LOADING_BAR_DELAY, SKELETON_ROWS, skeletonWidth } from "../lib/skeleton";
+import { clickSort, parseSavedSorts, querySorts, sortLevel, sortsOf } from "../lib/sorting";
+import { useDelayedFlag } from "../lib/useDelayedFlag";
+import { applyColumns, DEFAULT_SORT, isView, viewDef } from "../lib/views";
+import { columnOffer, groupFields, menuFields, searchFields, shownIn } from "../lib/columnMenu";
+import { playerSets, setState, toggleSet, type ColumnSet } from "../lib/columnSets";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -38,9 +51,9 @@ function Rating({ n }: { n: number }) {
 interface Column {
   key: string;
   label: string;
+  /** A shorter heading for the table (the full `label` is the tooltip and is used everywhere else). */
+  short?: string;
   numeric?: boolean;
-  /** Clicking the cell adds a filter on this value. */
-  pick?: (p: PlayerRow) => Filter | null;
   cell: (p: PlayerRow, fmt: (pounds: number) => string, fmtWage: (weeklyPounds: number) => string) => React.ReactNode;
 }
 
@@ -61,25 +74,21 @@ const COLUMNS: Column[] = [
   {
     key: "nation",
     label: "Nation",
-    pick: (p) => (p.nation ? { field: "nation", op: "eq", value: p.nation } : null),
-    cell: (p) => text(p.nation_code ?? p.nation),
+    cell: (p) => text(p.nation ?? p.nation_code),
   },
   {
     key: "club",
     label: "Club",
-    pick: (p) => (p.club ? { field: "club", op: "eq", value: p.club } : null),
     cell: (p) => text(p.club),
   },
   {
     key: "division",
     label: "Division",
-    pick: (p) => (p.division ? { field: "division", op: "eq", value: p.division } : null),
     cell: (p) => <span className="sub">{text(p.division)}</span>,
   },
   {
     key: "best_position",
     label: "Pos",
-    pick: (p) => (p.best_position ? { field: "best_position", op: "eq", value: p.best_position } : null),
     cell: (p) => (p.best_position ? <span className={`pos ${positionGroup(p.best_position)}`}>{p.best_position}</span> : ""),
   },
   { key: "ca", label: "CA", numeric: true, cell: (p) => <Rating n={p.ca} /> },
@@ -98,9 +107,8 @@ const COLUMNS: Column[] = [
 const DESC_FIRST = new Set(["ca", "pa", "value", "wage"]);
 
 const ALL_KEYS = COLUMNS.map((c) => c.key);
+const BUILT_IN: ReadonlySet<string> = new Set(ALL_KEYS);
 const isKeys = (v: unknown): v is string[] => Array.isArray(v) && v.every((k) => typeof k === "string");
-const isSort = (v: unknown): v is Sort =>
-  typeof v === "object" && v !== null && typeof (v as Sort).field === "string" && typeof (v as Sort).desc === "boolean";
 const isDensity = (v: unknown): v is "comfortable" | "compact" => v === "comfortable" || v === "compact";
 
 /** `pageNo` is the page these rows belong to (the screen may already have moved on to another). */
@@ -112,7 +120,10 @@ export function Players({ request }: { request: PlayersRequest | null }) {
   const [defs, setDefs] = useState<FieldDef[] | null>(null);
   const [today, setToday] = useState<string>("");
   const [filters, setFiltersState] = useState<Filter[]>(() => loadJson("players.filters", [], isFilterList));
-  const [sort, setSortState] = useState<Sort>(() => loadJson("players.sort", { field: "ca", desc: true }, isSort));
+  // up to three sorts, the first the main one (what is saved may be the single sort an older version kept)
+  const [sorts, setSortsState] = useState<Sort[]>(
+    () => parseSavedSorts(loadJson<unknown>("players.sort", null, (_v): _v is unknown => true)) ?? [DEFAULT_SORT],
+  );
   const [shown, setShown] = useState<string[]>(() => loadJson("players.columns", ALL_KEYS, isKeys));
   const [density, setDensity] = useState<"comfortable" | "compact">(() => loadJson("players.density", "comfortable", isDensity));
   const [pageNo, setPageNo] = useState(0);
@@ -120,6 +131,8 @@ export function Players({ request }: { request: PlayersRequest | null }) {
   const [pendingOpen, setPendingOpen] = useState<"first" | "last" | null>(null);
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [fetching, setFetching] = useState(false);
+  // the loading bar only appears once a load has taken a moment
+  const slowLoad = useDelayedFlag(fetching, LOADING_BAR_DELAY);
   const [openUid, setOpenUid] = useState<number | null>(null);
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [panelShown, setPanelShown] = useState(() => loadJson("players.panel", window.innerWidth >= 1100, (v): v is boolean => typeof v === "boolean"));
@@ -131,7 +144,8 @@ export function Players({ request }: { request: PlayersRequest | null }) {
   /** Column heading: the wage column says which period it shows. */
   const headingOf = (c: Column) => (c.key === "wage" ? `Wage ${WAGE_PERIODS[money.period].suffix}` : c.label);
   // column order and widths (saved), the header being dragged and where it would land, the one being resized
-  const layout = useColumnLayout(ALL_KEYS);
+  const allKeys = useMemo(() => [...ALL_KEYS, ...extraKeys(shown, BUILT_IN)], [shown]);
+  const layout = useColumnLayout(allKeys);
   const [dragKey, setDragKey] = useState<string | null>(null);
   // where the dragged column would land: the column and side, and the spot (screen pixels) for the drop line
   const [drop, setDrop] = useState<{ key: string; side: "before" | "after"; x: number; top: number; height: number } | null>(null);
@@ -143,12 +157,36 @@ export function Players({ request }: { request: PlayersRequest | null }) {
   const tableRef = useRef<HTMLTableElement>(null);
   // the click that ends a column move must not also sort
   const justMoved = useRef(false);
-  const byKey = useMemo(() => new Map(COLUMNS.map((c) => [c.key, c])), []);
+  // every other field becomes a column made from its definition: the value comes back in the row's `extra`
+  const fieldDefs = useMemo(() => new Map(selectableFields(defs ?? []).filter((d) => !BUILT_IN.has(d.key)).map((d) => [d.key, d])), [defs]);
+  const byKey = useMemo(() => {
+    const m = new Map<string, Column>(COLUMNS.map((c) => [c.key, c]));
+    for (const d of fieldDefs.values()) {
+      m.set(d.key, {
+        key: d.key,
+        label: fieldHeading(d),
+        short: shortHeading(d.key) ?? undefined,
+        numeric: d.kind === "number",
+        cell: (p) => {
+          const v = showValue(d, p.extra[d.key]);
+          return v.band ? <span className={`cell-rated ${v.band}`}>{v.text}</span> : v.text;
+        },
+      });
+    }
+    return m;
+  }, [fieldDefs]);
+  const widths = useMemo(() => {
+    const w: Record<string, number> = {};
+    for (const d of fieldDefs.values()) w[d.key] = defaultWidthOf(d);
+    return { ...w, ...layout.widths };
+  }, [fieldDefs, layout.widths]);
+  // the columns to ask the backend for (a saved field that no longer exists would only make the list fail)
+  const wantedKey = useMemo(() => extraKeys(shown, BUILT_IN).filter((k) => fieldDefs.has(k)).join(","), [shown, fieldDefs]);
   const columns = useMemo(
     () => layout.order.filter((k) => k === PINNED || shown.includes(k)).flatMap((k) => byKey.get(k) ?? []),
     [layout.order, shown, byKey],
   );
-  const tableMin = totalWidth(columns.map((c) => c.key), layout.widths);
+  const tableMin = totalWidth(columns.map((c) => c.key), widths);
 
   const endDrag = () => {
     setDragKey(null);
@@ -163,30 +201,66 @@ export function Players({ request }: { request: PlayersRequest | null }) {
   const startMove = (e: React.PointerEvent<HTMLElement>, key: string) => {
     if (key === PINNED || resizing !== null) return;
     const header = e.currentTarget;
-    let spots: Spot[] = [];
     let frame = { top: 0, height: 0 };
     let target: Hit | null = null;
+    // the table scrolls sideways while the drag is near its edge: where the pointer is, how far it has moved,
+    // and where the table's scrolling began (the header scrolls with the table, so it is moved back to the pointer)
+    const scroller = tableRef.current?.closest<HTMLElement>(".table-scroll") ?? null;
+    let pointerX = e.clientX;
+    let pointerDx = 0;
+    let scrollAtStart = 0;
+    let frameId = 0;
+
+    /** The headings' places on screen now; the dragged one is measured without the shift it is carrying. */
+    const measure = (carried: number): Spot[] =>
+      Array.from(tableRef.current?.querySelectorAll<HTMLElement>("thead th[data-col]") ?? []).map((h) => {
+        const r = h.getBoundingClientRect();
+        const shift = h === header ? carried : 0;
+        return { key: h.dataset.col as string, start: r.left - shift, end: r.right - shift };
+      });
+
+    /** Follows the pointer and the scroll: the header under the pointer, and the line where it would land. */
+    const update = () => {
+      const carried = pointerDx + ((scroller?.scrollLeft ?? 0) - scrollAtStart);
+      header.style.transform = `translateX(${carried}px)`;
+      // the line only shows where a drop would really move the column: over its own place (or the edge it
+      // already sits at) it shows nothing, so a line always means "it will land here"
+      const hit = aimAt(measure(carried), pointerX, PINNED);
+      target = hit && changesOrder(layout.order, key, hit) ? hit : null;
+      const next = target && { key: target.key, side: target.side, x: target.edge, ...frame };
+      setDrop((d) => (next && d?.key === next.key && d.side === next.side && d.x === next.x ? d : next));
+    };
+
+    /** Every frame of the drag: scroll when the pointer is near the table's edge (the scroll event does the rest). */
+    const autoScroll = () => {
+      if (scroller) {
+        const box = scroller.getBoundingClientRect();
+        // the Name column does not scroll away, so the part that scrolls begins after it
+        const pinned = scroller.querySelector<HTMLElement>("thead th.pin")?.getBoundingClientRect().width ?? 0;
+        const step = scrollStep(pointerX, box.left + pinned, box.right);
+        if (step !== 0) scroller.scrollLeft += step;
+      }
+      frameId = requestAnimationFrame(autoScroll);
+    };
+
     startPointerDrag(e, "x", {
       onStart: () => {
-        spots = Array.from(tableRef.current?.querySelectorAll<HTMLElement>("thead th[data-col]") ?? []).map((h) => {
-          const r = h.getBoundingClientRect();
-          return { key: h.dataset.col as string, start: r.left, end: r.right };
-        });
         // the line spans the visible part of the table
-        const box = tableRef.current?.closest(".table-scroll")?.getBoundingClientRect();
+        const box = scroller?.getBoundingClientRect();
         frame = { top: box?.top ?? 0, height: box?.height ?? 0 };
+        scrollAtStart = scroller?.scrollLeft ?? 0;
         setDragKey(key);
+        scroller?.addEventListener("scroll", update);
+        frameId = requestAnimationFrame(autoScroll);
       },
       onMove: (x, dx) => {
-        header.style.transform = `translateX(${dx}px)`;
-        // the line only shows where a drop would really move the column: over its own place (or the edge it
-        // already sits at) it shows nothing, so a line always means "it will land here"
-        const hit = aimAt(spots, x, PINNED);
-        target = hit && changesOrder(layout.order, key, hit) ? hit : null;
-        const next = target && { key: target.key, side: target.side, x: target.edge, ...frame };
-        setDrop((d) => (next && d?.key === next.key && d.side === next.side && d.x === next.x ? d : next));
+        pointerX = x;
+        pointerDx = dx;
+        update();
       },
       onEnd: (dropped) => {
+        cancelAnimationFrame(frameId);
+        scroller?.removeEventListener("scroll", update);
         header.style.transform = "";
         if (dropped && target) layout.move(key, dropBefore(layout.order, target.key, target.side));
         endDrag();
@@ -237,7 +311,7 @@ export function Players({ request }: { request: PlayersRequest | null }) {
     e.stopPropagation();
     const handle = e.currentTarget;
     const startX = e.clientX;
-    const startW = handle.closest("th")?.getBoundingClientRect().width ?? widthOf(layout.widths, key);
+    const startW = handle.closest("th")?.getBoundingClientRect().width ?? widthOf(widths, key);
     handle.setPointerCapture(e.pointerId);
     setResizing(key);
     const move = (ev: PointerEvent) => layout.setWidth(key, startW + (ev.clientX - startX));
@@ -281,12 +355,30 @@ export function Players({ request }: { request: PlayersRequest | null }) {
     setPendingOpen(null);
   }, []);
   const setFilters = (f: Filter[]) => updateFilters(() => f);
+  // columns a search-box request asked to show, waiting for the field list
+  const [pendingColumns, setPendingColumns] = useState<string[]>([]);
   // the search box in the top bar: open a player, or add the filters it read
   useEffect(() => {
     if (!request) return;
-    if (request.kind === "open") setOpenUid(request.uid);
-    else updateFilters((list) => mergeFilters(list, request.filters));
+    if (request.kind === "open") {
+      setOpenUid(request.uid);
+      return;
+    }
+    // (a line of only `col ...` has no filters: leave the filters, and the page, alone)
+    if (request.filters.length > 0) updateFilters((list) => mergeFilters(list, request.filters));
+    // columns to show: queued until the field list is here (the table may have just opened, with nothing loaded)
+    if (request.columns && request.columns.length > 0) setPendingColumns((p) => [...p, ...(request.columns ?? [])]);
   }, [request, updateFilters]);
+  useEffect(() => {
+    if (!defs || pendingColumns.length === 0) return;
+    const wanted = pendingColumns.filter((k) => byKey.has(k));
+    setPendingColumns([]);
+    if (wanted.length === 0) return;
+    const next = [...shown, ...wanted.filter((k) => !shown.includes(k))];
+    setShown(next);
+    saveJson("players.columns", next);
+    wanted.forEach((k) => layout.add(k));
+  }, [defs, pendingColumns, byKey, shown, layout]);
   useEffect(() => saveJson("players.filters", filters), [filters]);
   // the panel's width: what the user dragged it to, else a width that suits this window
   const [remembered, setRemembered] = useState<number | null>(() => loadJson("panel.width", null, isWidthOrNull));
@@ -302,9 +394,9 @@ export function Players({ request }: { request: PlayersRequest | null }) {
     setPanelShown(shown);
     saveJson("players.panel", shown);
   };
-  const setSort = (s: Sort) => {
-    setSortState(s);
-    saveJson("players.sort", s);
+  const setSorts = (list: Sort[]) => {
+    setSortsState(list);
+    saveJson("players.sort", list);
     setPageNo(0);
     setPendingOpen(null);
   };
@@ -325,14 +417,20 @@ export function Players({ request }: { request: PlayersRequest | null }) {
     setLoad((l) => (l.state === "ready" ? l : { state: "loading" }));
     setFetching(true);
     api
-      .listPlayers({ filters: withGender(usable, gender), sort, offset: pageNo * PAGE_SIZE, limit: PAGE_SIZE })
+      .listPlayers({
+        filters: withGender(usable, gender),
+        ...querySorts(sorts),
+        offset: pageNo * PAGE_SIZE,
+        limit: PAGE_SIZE,
+        columns: wantedKey ? wantedKey.split(",") : [],
+      })
       .then((page) => !cancelled && setLoad({ state: "ready", page, pageNo }))
       .catch((e) => !cancelled && setLoad({ state: "error", message: message(e) }))
       .finally(() => !cancelled && setFetching(false));
     return () => {
       cancelled = true;
     };
-  }, [defs, usable, gender, sort, pageNo, dataVersion]);
+  }, [defs, usable, gender, sorts, pageNo, dataVersion, wantedKey]);
 
   const page = load.state === "ready" ? load.page : null;
   const rows = page?.rows ?? [];
@@ -348,18 +446,111 @@ export function Players({ request }: { request: PlayersRequest | null }) {
 
   const goToPage = (n: number) => setPageNo(clampPage(n, pages));
 
-  const sortBy = (key: string) =>
-    setSort(sort.field === key ? { field: key, desc: !sort.desc } : { field: key, desc: DESC_FIRST.has(key) });
-
-  const addFilter = (f: Filter) => {
-    // one condition per field and operator: picking another club replaces the club filter
-    updateFilters((list) => [...list.filter((x) => !(x.field === f.field && x.op === f.op)), f]);
-  };
+  /** A click on a heading; with Shift, as another level of the sort (up to three). */
+  const sortBy = (key: string, additive: boolean) =>
+    setSorts(clickSort(sorts, key, additive, DESC_FIRST.has(key) || fieldDefs.get(key)?.kind === "number"));
 
   const toggleColumn = (key: string) => {
     const next = shown.includes(key) ? shown.filter((k) => k !== key) : [...shown, key];
     setShown(next);
     saveJson("players.columns", next);
+    if (next.includes(key)) layout.add(key);
+  };
+
+  // saved views: the filters, sort and columns kept together under a name
+  const [views, setViews] = useState<Preset[]>([]);
+  const [viewsOpen, setViewsOpen] = useState(false);
+  const [viewError, setViewError] = useState<string | null>(null);
+  const loadViews = useCallback(() => {
+    api.presets("player").then(setViews).catch((e) => setViewError(message(e)));
+  }, []);
+  useEffect(loadViews, [loadViews]);
+  const current = useMemo(() => viewDef(filters, sorts, shown, layout.order), [filters, sorts, shown, layout.order]);
+  const activeView = useMemo(() => views.find((v) => isView(v.def, current)) ?? null, [views, current]);
+  const saveView = async (name: string) => {
+    setViewError(null);
+    try {
+      await api.presetSave(name, "player", current);
+      loadViews();
+    } catch (e) {
+      setViewError(message(e));
+    }
+  };
+  const deleteView = (id: number) => {
+    setViewError(null);
+    api.presetDelete(id).then(loadViews).catch((e) => setViewError(message(e)));
+  };
+  const applyView = (view: Preset) => {
+    setViewError(null);
+    setFilters(view.def.filters);
+    setSorts(sortsOf(view.def).length > 0 ? sortsOf(view.def) : [DEFAULT_SORT]);
+    const cols = applyColumns(view.def.columns, layout.order, new Set(byKey.keys()));
+    if (cols) {
+      setShown(cols.shown);
+      saveJson("players.columns", cols.shown);
+      layout.replaceOrder(cols.order);
+    }
+    setViewsOpen(false);
+  };
+
+  // the Columns menu: every field that can be a column (the heading is the column's own where it has one), in
+  // groups, or the ones a search finds
+  const [colQuery, setColQuery] = useState("");
+  const menu = useMemo(() => {
+    const all = selectableFields(defs ?? []);
+    const fields = menuFields(all, PINNED, (d) => byKey.get(d.key)?.label ?? fieldHeading(d), (d) => shortHeading(d.key));
+    return {
+      fields,
+      groups: groupFields(fields),
+      names: new Map(all.map((d) => [d.key, d.label] as const)),
+    };
+  }, [defs, byKey]);
+  const found = useMemo(() => searchFields(menu.fields, colQuery, menu.names), [menu, colQuery]);
+  const sets = useMemo(() => playerSets(selectableFields(defs ?? [])), [defs]);
+  /** A column set was clicked: add all of it, or take all of it away. */
+  const clickSet = (set: ColumnSet) => {
+    const next = toggleSet(shown, set);
+    setShown(next);
+    saveJson("players.columns", next);
+    for (const k of next) if (!shown.includes(k)) layout.add(k);
+  };
+  // the menu a right-click on a column heading opens: for which column, where, and whether it is picking a field to add
+  const [headerMenu, setHeaderMenu] = useState<{ key: string; x: number; y: number; step: "menu" | "pick" } | null>(null);
+  const closeHeaderMenu = useCallback(() => setHeaderMenu(null), []);
+  /** The fields the picker offers: those that are not columns yet. */
+  const notShown = useMemo(() => menu.fields.filter((f) => !shown.includes(f.key)), [menu, shown]);
+  /** A field picked from a heading's menu: shown, straight after that heading's column. */
+  const addAfterHeader = (key: string) => {
+    if (!headerMenu) return;
+    const next = shown.includes(key) ? shown : [...shown, key];
+    setShown(next);
+    saveJson("players.columns", next);
+    layout.addAfter(key, headerMenu.key);
+    setHeaderMenu(null);
+  };
+  const closeColumns = () => {
+    setColumnsOpen(false);
+    setColQuery("");
+  };
+  /** The shown columns, in order, as the menu lists them (the pinned one cannot move or hide). */
+  const shownRows = useMemo(
+    () => layout.order.filter((k) => k !== PINNED && shown.includes(k) && byKey.has(k)),
+    [layout.order, shown, byKey],
+  );
+  /** Keyboard move: past the neighbour that is shown (a hidden column between would make the press do nothing). */
+  const shiftShown = (key: string, delta: -1 | 1) => {
+    const i = shownRows.indexOf(key);
+    if (delta === -1) {
+      if (i > 0) layout.move(key, shownRows[i - 1]);
+    } else if (i >= 0 && i < shownRows.length - 1) {
+      layout.move(key, shownRows[i + 2] ?? null);
+    }
+  };
+  /** Back to the default columns, order and widths. */
+  const resetColumns = () => {
+    setShown(ALL_KEYS);
+    saveJson("players.columns", ALL_KEYS);
+    layout.reset(ALL_KEYS);
   };
 
   const openIndex = rows.findIndex((r) => r.uid === openUid);
@@ -446,6 +637,14 @@ export function Players({ request }: { request: PlayersRequest | null }) {
                 defs={defs}
                 filters={usable}
                 onChange={setFilters}
+                offerColumn={(field) => columnOffer(field, shown, menu.fields)}
+                onAddColumn={toggleColumn}
+                onAddColumns={(fields) => {
+                  const next = [...shown, ...fields.filter((k) => !shown.includes(k))];
+                  setShown(next);
+                  saveJson("players.columns", next);
+                  fields.forEach((k) => layout.add(k));
+                }}
                 onEdit={(field) => {
                   showPanel(true);
                   setFocus({ field });
@@ -479,16 +678,93 @@ export function Players({ request }: { request: PlayersRequest | null }) {
           <DensityIcon /> {density === "comfortable" ? "Comfortable" : "Compact"}
         </button>
         <span className="anchor">
+          <button className="btn quiet" onClick={() => setViewsOpen((o) => !o)} aria-expanded={viewsOpen}>
+            <ViewsIcon /> Views
+          </button>
+          {viewsOpen && (
+            <Popover align="right" label="Views" onClose={() => setViewsOpen(false)}>
+              <ViewsMenu
+                views={views}
+                activeId={activeView?.id ?? null}
+                error={viewError}
+                onApply={applyView}
+                onSave={saveView}
+                onDelete={deleteView}
+              />
+            </Popover>
+          )}
+        </span>
+        <span className="anchor">
           <button className="btn quiet" onClick={() => setColumnsOpen((o) => !o)} aria-expanded={columnsOpen}>
             <ColumnsIcon /> Columns
           </button>
           {columnsOpen && (
-            <Popover align="right" label="Columns" onClose={() => setColumnsOpen(false)}>
-              <h3>Columns</h3>
+            <Popover align="right" label="Columns" onClose={closeColumns}>
+              <h3>
+                Columns <span className="col-count">{shownRows.length + 1} shown</span>
+              </h3>
+              <input
+                className="col-search"
+                type="search"
+                placeholder="Search fields…"
+                aria-label="Search fields"
+                autoFocus
+                value={colQuery}
+                onChange={(e) => setColQuery(e.target.value)}
+              />
+              <div className="col-body">
+              {colQuery.trim() ? (
+                <div className="col-list">
+                  {found.map((f) => (
+                    <label key={f.key}>
+                      <input type="checkbox" checked={shown.includes(f.key)} onChange={() => toggleColumn(f.key)} />
+                      {f.label}
+                      {f.short && <span className="col-short">{f.short}</span>}
+                      <span className="col-group">{f.group}</span>
+                    </label>
+                  ))}
+                  {found.length === 0 && <p className="col-none">No field matches “{colQuery.trim()}”.</p>}
+                </div>
+              ) : (
+                <>
+              {sets.length > 0 && (
+                <>
+                  <h4 className="col-section">Attribute Sets</h4>
+                  <div className="col-sets">
+                    {sets.map((s) => {
+                      const state = setState(shown, s);
+                      const n = s.keys.filter((k) => shown.includes(k)).length;
+                      return (
+                        <button
+                          key={s.id}
+                          className={`chip-btn${state === "all" ? " on" : ""}`}
+                          aria-pressed={state === "all"}
+                          title={state === "all" ? `Remove the ${s.keys.length} ${s.label} columns` : `Show all ${s.keys.length} ${s.label} columns`}
+                          onClick={() => clickSet(s)}
+                        >
+                          {s.label}
+                          <span className="col-group">
+                            {n}/{s.keys.length}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+              <h4 className="col-section">Shown</h4>
               <div className="col-list" ref={colListRef}>
-                {layout.order
-                  .filter((k) => k !== PINNED)
-                  .map((k) => {
+                {/* Name is always the first column of the table: shown here the same way, but it cannot be moved or hidden */}
+                <div className="col-row pinned" title="Name always stays first, and cannot be hidden">
+                  <span className="col-grip" aria-hidden="true">
+                    <PinItemIcon />
+                  </span>
+                  <label>
+                    <input type="checkbox" checked disabled />
+                    {byKey.get(PINNED)?.label ?? "Name"}
+                  </label>
+                </div>
+                {shownRows.map((k) => {
                     const c = byKey.get(k);
                     if (!c) return null;
                     const mark = rowDrop?.key === k && rowDrag !== null ? (rowDrop.side === "before" ? " drop-before" : " drop-after") : "";
@@ -507,21 +783,45 @@ export function Players({ request }: { request: PlayersRequest | null }) {
                           onKeyDown={(e) => {
                             if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
                             e.preventDefault();
-                            layout.shift(k, e.key === "ArrowUp" ? -1 : 1);
+                            shiftShown(k, e.key === "ArrowUp" ? -1 : 1);
                           }}
                         >
                           <GripIcon />
                         </button>
                         <label>
-                          <input type="checkbox" checked={shown.includes(k)} onChange={() => toggleColumn(k)} />
+                          <input type="checkbox" checked onChange={() => toggleColumn(k)} />
                           {c.label}
+                          {c.short && <span className="col-short">{c.short}</span>}
                         </label>
                       </div>
                     );
                   })}
               </div>
-              <button className="btn quiet col-reset" onClick={layout.reset} title="Default order and widths">
-                Reset layout
+              <h4 className="col-section">Add or remove</h4>
+              {menu.groups.map((g) => (
+                <details className="col-group-box" key={g.group}>
+                  <summary>
+                    {g.group}
+                    <span className="col-group">
+                      {shownIn(g, shown)} of {g.fields.length}
+                    </span>
+                  </summary>
+                  <div className="col-list">
+                    {g.fields.map((f) => (
+                      <label key={f.key}>
+                        <input type="checkbox" checked={shown.includes(f.key)} onChange={() => toggleColumn(f.key)} />
+                        {f.label}
+                        {f.short && <span className="col-short">{f.short}</span>}
+                      </label>
+                    ))}
+                  </div>
+                </details>
+              ))}
+                </>
+              )}
+              </div>
+              <button className="btn quiet col-reset" onClick={resetColumns} title="The default columns, in the default order and widths">
+                Reset to default
               </button>
             </Popover>
           )}
@@ -529,11 +829,13 @@ export function Players({ request }: { request: PlayersRequest | null }) {
       </div>
 
       <div className={resizing ? "table-card resizing" : dragKey ? "table-card moving" : "table-card"}>
-        <div className={fetching ? "table-scroll stale" : "table-scroll"}>
+        {/* a bar along the top while a load takes longer than a blink */}
+        {slowLoad && <div className="load-bar" role="progressbar" aria-label="Loading players" />}
+        <div className={fetching && page ? "table-scroll stale" : "table-scroll"} aria-busy={fetching}>
           <table ref={tableRef} className={density === "compact" ? "list fixed dense" : "list fixed"} style={{ minWidth: tableMin }}>
             <colgroup>
               {columns.map((c) => (
-                <col key={c.key} style={{ width: widthOf(layout.widths, c.key) }} />
+                <col key={c.key} style={{ width: widthOf(widths, c.key) }} />
               ))}
               <col />
             </colgroup>
@@ -541,22 +843,35 @@ export function Players({ request }: { request: PlayersRequest | null }) {
               <tr>
                 {columns.map((c) => {
                   const pinned = c.key === PINNED;
+                  // this column's place in the sort, if it is one of them (1 to 3)
+                  const level = sortLevel(sorts, c.key);
+                  const mine = level > 0 ? sorts[level - 1] : null;
                   return (
                     <th
                       key={c.key}
                       className={`${c.numeric ? "num" : ""}${pinned ? " pin" : ""}${dragKey === c.key ? " dragging" : ""}`.trim() || undefined}
-                      aria-sort={sort.field === c.key ? (sort.desc ? "descending" : "ascending") : "none"}
+                      aria-sort={mine ? (mine.desc ? "descending" : "ascending") : "none"}
                       data-col={c.key}
                       onPointerDown={(e) => startMove(e, c.key)}
-                      onClick={() => {
-                        if (!justMoved.current) sortBy(c.key);
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        // from the keyboard (the menu key) there is no pointer: open it under the heading
+                        const r = e.currentTarget.getBoundingClientRect();
+                        const fromKeyboard = e.clientX === 0 && e.clientY === 0;
+                        setHeaderMenu({ key: c.key, x: fromKeyboard ? r.left : e.clientX, y: fromKeyboard ? r.bottom : e.clientY, step: "menu" });
                       }}
-                      title={pinned ? "Click to sort" : "Click to sort, drag to move"}
+                      onClick={(e) => {
+                        if (!justMoved.current) sortBy(c.key, e.shiftKey);
+                      }}
+                      title={`${c.short ? `${c.label}: click` : "Click"} to sort, Shift+click to add as another sort${pinned ? "" : ", drag to move"}`}
                     >
                       {/* the whole header sorts; the button is there for the keyboard (its click reaches the header) */}
-                      <button className="th-button">
-                        {headingOf(c)}
-                        <span className="sort-mark" aria-hidden="true">{sort.field === c.key ? sort.desc ? <SortDownIcon /> : <SortUpIcon /> : null}</span>
+                      <button className="th-button" aria-label={c.short ? c.label : undefined}>
+                        <span className="th-text">{c.short ?? headingOf(c)}</span>
+                        <span className="sort-mark" aria-hidden="true">
+                          {mine ? mine.desc ? <SortDownIcon /> : <SortUpIcon /> : null}
+                          {mine && sorts.length > 1 && <span className="sort-level">{level}</span>}
+                        </span>
                       </button>
                       <span
                         className="col-resize"
@@ -572,7 +887,7 @@ export function Players({ request }: { request: PlayersRequest | null }) {
                           if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
                           e.preventDefault();
                           const step = (e.shiftKey ? 40 : 10) * (e.key === "ArrowRight" ? 1 : -1);
-                          layout.setWidth(c.key, widthOf(layout.widths, c.key) + step);
+                          layout.setWidth(c.key, widthOf(widths, c.key) + step);
                         }}
                       />
                     </th>
@@ -582,6 +897,18 @@ export function Players({ request }: { request: PlayersRequest | null }) {
               </tr>
             </thead>
             <tbody>
+              {/* before the first page has arrived: grey rows where the players will be */}
+              {load.state === "loading" &&
+                Array.from({ length: SKELETON_ROWS }, (_, r) => (
+                  <tr key={`skeleton-${r}`} className="skeleton-row" aria-hidden="true">
+                    {columns.map((c, ci) => (
+                      <td key={c.key} className={`${c.numeric ? "num" : ""}${c.key === PINNED ? " pin" : ""}`.trim() || undefined}>
+                        <span className="skeleton" style={{ width: `${skeletonWidth(r, ci)}%` }} />
+                      </td>
+                    ))}
+                    <td className="filler" />
+                  </tr>
+                ))}
               {rows.map((p, i) => (
                 <tr
                   key={p.uid}
@@ -589,31 +916,15 @@ export function Players({ request }: { request: PlayersRequest | null }) {
                   style={{ animationDelay: `${Math.min(i, 14) * 18}ms` }}
                   onClick={() => setOpenUid(p.uid)}
                 >
-                  {columns.map((c) => {
-                    const f = c.pick?.(p) ?? null;
-                    return (
-                      <td
-                        key={c.key}
-                        className={`${c.numeric ? "num" : ""}${c.key === PINNED ? " pin" : ""}${dragKey === c.key ? " dim" : ""}`.trim() || undefined}
-                        title={c.key === "value" || c.key === "wage" ? storedAs(p, c.key) : undefined}
-                      >
-                        {f ? (
-                          <button
-                            className="cell-link"
-                            title="Filter by this"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              addFilter(f);
-                            }}
-                          >
-                            {c.cell(p, fmt, fmtWage)}
-                          </button>
-                        ) : (
-                          c.cell(p, fmt, fmtWage)
-                        )}
-                      </td>
-                    );
-                  })}
+                  {columns.map((c) => (
+                    <td
+                      key={c.key}
+                      className={`${c.numeric ? "num" : ""}${c.key === PINNED ? " pin" : ""}${dragKey === c.key ? " dim" : ""}`.trim() || undefined}
+                      title={c.key === "value" || c.key === "wage" ? storedAs(p, c.key) : undefined}
+                    >
+                      {c.cell(p, fmt, fmtWage)}
+                    </td>
+                  ))}
                   <td className="filler" aria-hidden="true" />
                 </tr>
               ))}
@@ -626,6 +937,58 @@ export function Players({ request }: { request: PlayersRequest | null }) {
 
         </div>
       </div>
+
+      {headerMenu && (
+        <ContextMenu x={headerMenu.x} y={headerMenu.y} label="Column" onClose={closeHeaderMenu}>
+          {headerMenu.step === "menu" ? (
+            <>
+              <button
+                className="ctx-item"
+                role="menuitem"
+                autoFocus
+                onClick={() => setHeaderMenu({ ...headerMenu, step: "pick" })}
+              >
+                <span className="ctx-lead">
+                  <AddItemIcon />
+                </span>
+                Add column…
+              </button>
+              {headerMenu.key !== PINNED && (
+                <button
+                  className="ctx-item"
+                  role="menuitem"
+                  onClick={() => {
+                    toggleColumn(headerMenu.key);
+                    setHeaderMenu(null);
+                  }}
+                >
+                  <span className="ctx-lead">
+                    <HideItemIcon />
+                  </span>
+                  Hide column
+                </button>
+              )}
+              <div className="ctx-sep" role="separator" />
+              <button
+                className="ctx-item"
+                role="menuitem"
+                title="The default columns, in the default order and widths"
+                onClick={() => {
+                  resetColumns();
+                  setHeaderMenu(null);
+                }}
+              >
+                <span className="ctx-lead">
+                  <ResetItemIcon />
+                </span>
+                Reset columns
+              </button>
+            </>
+          ) : (
+            <ColumnPicker fields={notShown} names={menu.names} after={byKey.get(headerMenu.key)?.label} onPick={addAfterHeader} />
+          )}
+        </ContextMenu>
+      )}
 
       {dragKey !== null && drop && <div className="drop-line" style={{ left: drop.x, top: drop.top, height: drop.height }} aria-hidden="true" />}
 

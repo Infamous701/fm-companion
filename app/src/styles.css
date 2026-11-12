@@ -1176,6 +1176,30 @@ h2 {
   padding: 3px 6px 3px 12px;
 }
 
+/* the offer to show a chip's field as a column: quiet until pointed at */
+.fchip .fchip-add {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 4px;
+  color: var(--muted);
+}
+
+.fchip .fchip-add svg {
+  display: block;
+}
+
+/* the row's "+ N columns" sits beside "Clear all" (which turns red on hover; this one does not) */
+.add-cols-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn.quiet.add-cols-btn:hover:not(:disabled) {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
 .fchip .fchip-x {
   /* centre the cross on the chip's middle line (an inline icon would sit on the text baseline) */
   display: inline-flex;
@@ -1323,10 +1347,80 @@ h2 {
 }
 
 .table-card {
+  position: relative;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
   overflow: hidden;
+}
+
+/* "working": a bar along the top of the table that appears if a load takes longer than a blink */
+.load-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.load-bar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  animation: load-slide 1.1s ease-in-out infinite;
+}
+
+@keyframes load-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(222%);
+  }
+}
+
+/* with animation turned off the bar is a plain, steady strip: still "working", without moving */
+@media (prefers-reduced-motion: reduce) {
+  .load-bar::before {
+    width: 100%;
+    background: var(--accent);
+    opacity: 0.5;
+  }
+}
+
+/* the grey rows before the first page arrives */
+.skeleton {
+  display: inline-block;
+  height: 0.9em;
+  border-radius: 4px;
+  background: var(--sunken);
+  vertical-align: middle;
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+table.list tbody tr.skeleton-row {
+  cursor: default;
+}
+
+table.list tbody tr.skeleton-row:hover td {
+  background: transparent;
+}
+
+table.list tbody tr.skeleton-row:hover td.pin {
+  background: var(--surface);
 }
 
 .table-scroll {
@@ -1384,6 +1478,328 @@ table.list .num {
   text-align: right;
 }
 
+/* an attribute, position rating or personality value in the table: coloured by how good it is */
+.cell-rated {
+  font-weight: 700;
+}
+.cell-rated.v1 {
+  color: var(--v1);
+}
+.cell-rated.v2 {
+  color: var(--v2);
+}
+.cell-rated.v3 {
+  color: var(--v3);
+}
+.cell-rated.v4 {
+  color: var(--v4);
+}
+.cell-rated.v5 {
+  color: var(--v5);
+}
+
+/* the Columns menu: a search box, then a scrolling body (the shown columns, then the fields by group) */
+.col-count {
+  margin-left: 6px;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: var(--faint);
+}
+
+.col-search {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.col-body {
+  max-height: min(60vh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.col-section {
+  margin: 8px 0 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.col-section:first-child {
+  margin-top: 0;
+}
+
+.col-group {
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 0.8rem;
+  color: var(--faint);
+}
+
+/* an attribute's acronym, as its table heading shows it, beside its name in the menu */
+.col-short {
+  margin-left: 8px;
+  font-size: 0.8rem;
+  color: var(--faint);
+}
+
+.col-group-box summary {
+  display: flex;
+  align-items: center;
+  padding: 5px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.col-group-box summary:hover {
+  background: var(--accent-soft);
+}
+
+.col-group-box .col-list {
+  padding-left: 10px;
+}
+
+/* column sets: one button per family of columns; lit when all of it is shown */
+.col-sets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.chip-btn:hover {
+  background: var(--accent-soft);
+}
+
+.chip-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.chip-btn.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* the Views menu: saved filters + sort + columns, one row each */
+.view-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: min(50vh, 320px);
+  overflow-y: auto;
+}
+
+.view-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 6px;
+}
+
+.view-row.on {
+  background: var(--accent-soft);
+}
+
+.view-name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.view-name:hover,
+.view-name:focus-visible {
+  outline: none;
+  background: var(--accent-soft);
+}
+
+.view-check {
+  display: inline-flex;
+  width: 18px;
+  flex: none;
+  color: var(--accent);
+}
+
+.view-x {
+  display: inline-flex;
+  padding: 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+}
+
+.view-x:hover,
+.view-x:focus-visible {
+  outline: none;
+  color: var(--bad);
+  background: var(--bad-bg);
+}
+
+/* the button that really deletes: red, so it is not mistaken for "Keep" */
+.btn.quiet.view-delete {
+  color: var(--bad);
+  border-color: var(--bad);
+}
+
+.btn.quiet.view-delete:hover:not(:disabled),
+.btn.quiet.view-delete:focus-visible {
+  color: var(--bad);
+  border-color: var(--bad);
+  background: var(--bad-bg);
+}
+
+.view-ask {
+  flex: 1;
+  padding: 6px 8px;
+}
+
+.view-save {
+  display: flex;
+  gap: 6px;
+}
+
+.view-save .col-search {
+  margin-bottom: 0;
+}
+
+/* the right-click menu on a column heading, and its field picker */
+.ctx-menu {
+  position: fixed;
+  z-index: 40;
+  /* as wide as its widest item (the picker, once opened, sets its own width) */
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: 6px;
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  animation: rise 0.12s ease-out both;
+}
+
+.ctx-item,
+.pick-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ctx-item:hover,
+.pick-row:hover,
+.ctx-item:focus-visible,
+.pick-row:focus-visible {
+  outline: none;
+  background: var(--accent-soft);
+}
+
+/* an icon in front of an item, so all the labels line up */
+.ctx-lead {
+  display: inline-flex;
+  flex: none;
+  margin-right: 8px;
+  color: var(--muted);
+}
+
+.ctx-lead svg {
+  display: block;
+}
+
+.ctx-item:hover .ctx-lead,
+.ctx-item:focus-visible .ctx-lead {
+  color: var(--text);
+}
+
+.ctx-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
+}
+
+/* above the picker's search box: where the new column will go */
+.ctx-note {
+  margin: 0 0 8px;
+  padding: 0 4px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.ctx-note b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.ctx-picker {
+  width: 260px;
+  max-width: 100%;
+}
+
+.pick-list {
+  max-height: min(50vh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* the picker's groups: the group's name stands out on a band, its fields are indented under it with a guide line */
+.pick-list .col-group-box summary {
+  margin-top: 4px;
+  padding: 6px 8px;
+  background: var(--sunken);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.pick-list .col-group-box summary:hover {
+  background: var(--accent-soft);
+}
+
+.pick-list .col-group-box > .pick-row {
+  width: calc(100% - 16px);
+  margin-left: 16px;
+  padding-left: 14px;
+  border-left: 1px solid var(--border-strong);
+  border-radius: 0 6px 6px 0;
+}
+
+.col-none {
+  margin: 6px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 table.list tbody tr {
   cursor: pointer;
   animation: rise 0.3s ease-out both;
@@ -1426,28 +1842,12 @@ table.list tbody tr.selected td:first-child {
   font-weight: 600;
 }
 
-.cell-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  border-bottom: 1px solid transparent;
-}
-
-.cell-link:hover {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-}
-
 .sub {
   color: var(--muted);
   font-size: 0.82rem;
 }
 
-table.list td .sub.clip,
-table.list td .cell-link .sub {
+table.list td .sub.clip {
   display: inline-block;
   /* grows with the window, so a division name is cut off only when the screen really is narrow */
   max-width: clamp(150px, 13vw, 340px);
@@ -2219,6 +2619,7 @@ table.list td .cell-link .sub {
 .list-main {
   display: flex;
   flex-direction: column;
+  gap: 4px;
   min-width: 0;
   min-height: 0;
   padding: 10px 12px 10px;
@@ -2617,8 +3018,18 @@ table.list td .cell-link .sub {
 
 .sort-mark {
   display: inline-flex;
+  align-items: center;
   vertical-align: middle;
   margin-left: 4px;
+}
+
+/* with several sorts, the place of this column in them (1 is the main sort) */
+.sort-level {
+  margin-left: 1px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent);
 }
 
 .gsearch-input {
@@ -2827,27 +3238,28 @@ table.list.fixed td {
   text-overflow: ellipsis;
 }
 
-table.list.fixed td .cell-link {
-  display: block;
-  width: 100%;
-  text-align: inherit;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-table.list.fixed td .sub.clip,
-table.list.fixed td .cell-link .sub {
+table.list.fixed td .sub.clip {
   max-width: 100%;
 }
 
+/* the heading text is shortened with an ellipsis when the column is narrow; the sort arrow and number beside it never are */
 table.list.fixed .th-button {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
   white-space: nowrap;
   vertical-align: middle;
+}
+
+table.list.fixed .th-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+table.list.fixed .th-button .sort-mark {
+  flex: none;
 }
 
 /* the empty column after the last: it takes whatever width is left over */
@@ -3009,6 +3421,25 @@ table.list tbody tr.selected td.pin {
 .col-grip:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* the Name row: in the list like the others, but it is not moved or ticked off (and nothing highlights it) */
+.col-row.pinned {
+  cursor: default;
+}
+
+.col-row.pinned .col-grip {
+  cursor: default;
+  color: var(--faint);
+}
+
+.col-row.pinned label {
+  cursor: default;
+  opacity: 0.65;
+}
+
+.col-list .col-row.pinned label:hover {
+  background: transparent;
 }
 
 .col-reset {
