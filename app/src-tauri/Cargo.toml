@@ -20,6 +20,7 @@ anyhow = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
 ts-rs = "10"
 
 [dev-dependencies]

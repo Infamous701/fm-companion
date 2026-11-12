@@ -3,10 +3,11 @@
 //! there; this crate only moves data between it and the UI.
 
 mod applog;
+mod photos;
 mod sync;
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use fm_layout::LayoutSet;
 use fm_store::{
@@ -18,6 +19,7 @@ use tauri::{Emitter, Manager};
 use ts_rs::TS;
 
 pub use applog::AppLog;
+pub use photos::{PhotosSource, PhotosStatus};
 pub use sync::{FinishKind, ScanFinished, ScanState, ScanStatus};
 
 pub const DB_FILE: &str = "fm-companion.db";
@@ -35,6 +37,8 @@ pub struct AppState {
     pub store: Mutex<Result<Store, String>>,
     /// The state of the scan that reads the game into the database.
     pub scan: ScanState,
+    /// Player and staff photos, read from the game's own graphics folder.
+    pub photos: Arc<photos::Photos>,
 }
 
 /// Where the database is: `FM_DB` if set; else an existing `fm-companion.db` in the working
@@ -217,6 +221,56 @@ fn staff_profile(state: tauri::State<AppState>, uid: u32) -> Result<Option<Staff
     with_store(&state, |s| db(s.staff_profile(uid)))
 }
 
+/// The setting that holds the folder the user chose for pictures ("" or missing: find it automatically).
+const GRAPHICS_SETTING: &str = "graphics_dir";
+
+#[tauri::command]
+fn photos_status(state: tauri::State<AppState>) -> PhotosStatus {
+    state.photos.status()
+}
+
+/// Opens the system's folder chooser, starting at the folder in use. `None` if the user cancelled.
+#[tauri::command]
+async fn photos_pick_folder(app: tauri::AppHandle, state: tauri::State<'_, AppState>) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let start = state.photos.status().folder;
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut dialog = app.dialog().file().set_title("Choose the folder where Football Manager keeps its pictures (graphics)");
+        if let Some(dir) = start.filter(|d| Path::new(d).is_dir()) {
+            dialog = dialog.set_directory(dir);
+        }
+        dialog.blocking_pick_folder().and_then(|p| p.into_path().ok()).map(|p| p.display().to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// Uses this folder for pictures, remembers it, and starts reading it in the background. `None` goes back
+/// to finding the folder automatically.
+#[tauri::command]
+fn photos_set_folder(state: tauri::State<AppState>, path: Option<String>) -> Result<PhotosStatus, String> {
+    let path = path.map(|p| p.trim().to_string()).filter(|p| !p.is_empty());
+    if let Some(p) = &path {
+        if !Path::new(p).is_dir() {
+            return Err(format!("\"{p}\" is not a folder."));
+        }
+    }
+    with_store(&state, |s| db(s.setting_set(GRAPHICS_SETTING, path.as_deref().unwrap_or(""))))?;
+    state.photos.set_chosen(path.clone());
+    let photos = Arc::clone(&state.photos);
+    std::thread::spawn(move || photos.warm());
+    state.log.line(&format!("graphics (photos): {}", path.as_deref().map(|p| format!("chosen {p}")).unwrap_or_else(|| "automatic".into())));
+    Ok(state.photos.status())
+}
+
+/// The photo the game uses for this person, as a `data:` URL; `None` when there is none. The first call
+/// reads every picture config (a few seconds with big packs), so it runs off the UI thread.
+#[tauri::command]
+async fn person_photo(state: tauri::State<'_, AppState>, uid: u32) -> Result<Option<String>, String> {
+    let photos = Arc::clone(&state.photos);
+    tauri::async_runtime::spawn_blocking(move || photos.data_url(uid)).await.map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn verification_set(
     state: tauri::State<AppState>,
@@ -302,6 +356,7 @@ fn scan_start(app: tauri::AppHandle) -> bool {
 
 pub fn run() {
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             let log = AppLog::open(&data_dir);
@@ -324,7 +379,20 @@ pub fn run() {
             ));
             let layouts_dir = find_layouts(std::env::var("FM_LAYOUTS").ok().as_deref(), &cwd);
             log.line(&format!("layouts: {}", layouts_dir.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "NOT found".into())));
-            app.manage(AppState { db_path, log, layouts_dir, store: Mutex::new(store), scan: ScanState::default() });
+            let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
+            let chosen = store.as_ref().ok().and_then(|s| s.setting_get(GRAPHICS_SETTING).ok().flatten());
+            let photos = Arc::new(photos::Photos::new(chosen, std::env::var("FM_GRAPHICS").ok(), home));
+            let ph = photos.status();
+            log.line(&format!(
+                "graphics (photos): {} ({:?})",
+                ph.folder.as_deref().unwrap_or("NOT found"),
+                ph.source
+            ));
+            {
+                let photos = Arc::clone(&photos);
+                std::thread::spawn(move || photos.warm());
+            }
+            app.manage(AppState { db_path, log, layouts_dir, store: Mutex::new(store), scan: ScanState::default(), photos });
             // The data should be the game's current data whenever the app opens: scan now if FM is running.
             start_scan(app.handle());
             Ok(())
@@ -343,6 +411,10 @@ pub fn run() {
             preset_delete,
             player_profile,
             staff_profile,
+            person_photo,
+            photos_status,
+            photos_pick_folder,
+            photos_set_folder,
             verification_set,
             verification_clear,
             verification_counts,

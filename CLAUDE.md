@@ -69,8 +69,17 @@ staff and clubs. Windows first, Mac later.
   "contains any of them" (`Op::Contains` takes a list); nations and positions stay exact. Icons are Lucide
   (`components/Icons.tsx` is the only importer of `lucide-react`). Names in the filter panel are Title Case
   (`lib/titleCase.ts`). Staff and club results are not in the search yet (step 5).
+- Photos: the profile header shows the picture the game uses, read from the game's own graphics folder; nothing
+  is copied or stored. The folder is, in order: the one chosen in the Database view's Photos card (saved in the
+  `graphics_dir` setting; a folder above `graphics` steps into it), `FM_GRAPHICS`, then the newest
+  `Documents\Sports Interactive\Football Manager NN\graphics` (OneDrive too).
+  `app/src-tauri/src/photos.rs` builds an ID -> file lookup from every pack `config.xml`
+  (`to="graphics/pictures/person/<id>/portrait"`, regens as `r-<id>`; first mapping wins), in the background at
+  start (about 10 s), and rebuilds it on a miss at most every 30 s so a re-run regen tool shows up. No mapping =
+  a neutral silhouette (the game's own generated faces are not readable). Real-folder check:
+  `cargo test -p fm-app --release --lib photos::tests::real_graphics -- --ignored --nocapture`.
 - The app writes `app.log` (start, window close, exit, panics) to `%APPDATA%\dev.fmcompanion.app\`.
-  Env overrides: `FM_DB`, `FM_LAYOUTS`. A UI can be driven and screenshotted without touching the mouse
+  Env overrides: `FM_DB`, `FM_LAYOUTS`, `FM_GRAPHICS`. A UI can be driven and screenshotted without touching the mouse
   by launching the built exe with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333` and
   connecting over the DevTools protocol (use a copy of the database, since the Verify buttons write).
 - The UI's types are generated from the Rust types: `app/src/bindings.ts` (ts-rs). After changing a

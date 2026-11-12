@@ -8,6 +8,7 @@ import type {
   LayoutStatus,
   Page,
   PersonHit,
+  PhotosStatus,
   PlaceHit,
   PlayerProfile,
   PlayerRow,
@@ -49,6 +50,13 @@ export const api = {
   presetDelete: (id: number) => call<boolean>("preset_delete", { id }),
   playerProfile: (uid: number) => call<PlayerProfile | null>("player_profile", { uid }),
   staffProfile: (uid: number) => call<StaffProfile | null>("staff_profile", { uid }),
+  /** The photo the game uses for this person, as a data URL; null when the game's pictures have none. */
+  personPhoto: (uid: number) => call<string | null>("person_photo", { uid }),
+  photosStatus: () => call<PhotosStatus>("photos_status"),
+  /** Opens the system's folder chooser; the folder picked, or null if the user cancelled. */
+  photosPickFolder: () => call<string | null>("photos_pick_folder"),
+  /** Uses this folder for pictures and remembers it; null goes back to finding it automatically. */
+  photosSetFolder: (path: string | null) => call<PhotosStatus>("photos_set_folder", { path }),
 
   verificationSet: (uid: number, result: VerificationResult, note: string | null) =>
     call<void>("verification_set", { uid, result, note }),

@@ -14,17 +14,33 @@ const allDefs = [
 ];
 
 describe("the player sets", () => {
-  const sets = playerSets(allDefs);
-  it("are Technical, Mental, Physical, Goalkeeping and position ratings", () => {
-    expect(sets.map((s) => s.label)).toEqual(["Technical", "Mental", "Physical", "Goalkeeping", "Position ratings"]);
+  const sets = playerSets([...allDefs, ...["adaptability", "ambition"].map((p) => ({ ...def(`personality.${p}`), group: "Personality" }))]);
+  const keysOf = (label: string) => sets.find((s) => s.label === label)?.keys ?? [];
+  it("are Technical, Set Pieces, Mental, Physical, Goalkeeping, Personality and position ratings", () => {
+    expect(sets.map((s) => s.label)).toEqual([
+      "Technical", "Set Pieces", "Mental", "Physical", "Goalkeeping", "Personality", "Position ratings",
+    ]);
   });
   it("hold FM's attributes for each group, as attribute columns", () => {
-    expect(sets[0].keys).toEqual(group("Technical").map((k) => `attr.${k}`));
-    expect(sets[2].keys).toContain("attr.pace");
-    expect(sets[3].keys).toContain("attr.reflexes");
+    expect(keysOf("Technical")).toContain("attr.finishing");
+    expect(keysOf("Physical")).toContain("attr.pace");
+    expect(keysOf("Goalkeeping")).toContain("attr.reflexes");
+  });
+  it("take the set pieces out of Technical, into their own set", () => {
+    expect(keysOf("Set Pieces")).toEqual(["attr.corners", "attr.free_kicks", "attr.long_throws", "attr.penalty_taking"]);
+    for (const k of keysOf("Set Pieces")) expect(keysOf("Technical")).not.toContain(k);
+    expect(keysOf("Technical")).toHaveLength(group("Technical").length - 4);
+  });
+  it("add passing, first touch and technique to Goalkeeping", () => {
+    expect(keysOf("Goalkeeping")).toEqual([...group("Goalkeeping"), "passing", "first_touch", "technique"].map((k) => `attr.${k}`));
+    // they stay in Technical too: a set is the same for every player
+    expect(keysOf("Technical")).toEqual(expect.arrayContaining(["attr.passing", "attr.first_touch", "attr.technique"]));
+  });
+  it("hold the personality values the database has", () => {
+    expect(keysOf("Personality")).toEqual(["personality.adaptability", "personality.ambition"]);
   });
   it("hold the position ratings the database has", () => {
-    expect(sets[4].keys).toEqual(["pos.GK", "pos.ST", "pos.DC"]);
+    expect(keysOf("Position ratings")).toEqual(["pos.GK", "pos.ST", "pos.DC"]);
   });
   it("leave out fields the database does not have, and drop a set that ends up empty", () => {
     const few = playerSets([def("attr.pace"), def("attr.strength")]);

@@ -527,7 +527,8 @@ export function Players({ request }: { request: PlayersRequest | null }) {
   const [colQuery, setColQuery] = useState("");
   const menu = useMemo(() => {
     const all = selectableFields(defs ?? []);
-    const fields = menuFields(all, PINNED, (d) => byKey.get(d.key)?.label ?? fieldHeading(d), (d) => shortHeading(d.key));
+    // the "Condition" group is only morale, which the profile no longer shows: not offered as a column
+    const fields = menuFields(all.filter((d) => d.group !== "Condition"), PINNED, (d) => byKey.get(d.key)?.label ?? fieldHeading(d), (d) => shortHeading(d.key));
     return {
       fields,
       groups: groupFields(fields),

@@ -7,3 +7,8 @@ export const preferredJobName = (i: number | null | undefined): string | undefin
   i == null ? undefined : PREFERRED_JOB[i];
 export const contractJobName = (c: number | null | undefined): string | undefined =>
   c == null ? undefined : CONTRACT_JOB[c];
+
+/** Every player's contract has job type 1 (all 198,090 in a full scan), which says nothing, so a profile only
+ *  shows the field for staff, and for a player-and-staff person only when it is something other than 1. */
+export const showContractJob = (kind: string, c: number | null | undefined): boolean =>
+  c != null && !(kind !== "staff" && c === 1);

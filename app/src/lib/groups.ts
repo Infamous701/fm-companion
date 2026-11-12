@@ -36,7 +36,7 @@ export const PLAYER_GROUPS: Group[] = [
     ],
   },
   {
-    title: "Hidden or shown differently",
+    title: "Hidden",
     keys: ["consistency", "dirtiness", "important_matches", "injury_proneness", "versatility", "left_foot", "right_foot"],
     hiddenInGame: true,
   },
@@ -101,3 +101,6 @@ export function attributeLabel(key: string): string {
 export function allKeys(groups: Group[]): string[] {
   return groups.flatMap((g) => g.keys);
 }
+
+/** The technical attributes a goalkeeper keeps: the profile and the Goalkeeping column set show them with the goalkeeping ones. */
+export const GK_TECHNICAL_KEYS = ["passing", "first_touch", "technique"];

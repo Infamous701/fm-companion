@@ -14,7 +14,8 @@ export function UnverifiedBadge({ title }: { title?: string }) {
 }
 
 /** Stored pounds shown in the chosen currency, with the stored amount on hover and beside it. */
-export function Money({ pounds, suffix, wage }: { pounds: number; suffix?: string; wage?: boolean }) {
+/** An amount in the chosen currency, with the game's own pounds after it (`original={false}` leaves that out; it stays in the tooltip). */
+export function Money({ pounds, suffix, wage, original = true }: { pounds: number; suffix?: string; wage?: boolean; original?: boolean }) {
   const { money } = useApp();
   const converted = wage ? formatWage(pounds, money) : formatMoney(pounds, money);
   const unit = wage ? WAGE_PERIODS[money.period].suffix : suffix;
@@ -22,7 +23,7 @@ export function Money({ pounds, suffix, wage }: { pounds: number; suffix?: strin
     <span title={`Stored by the game as ${formatPounds(pounds)}${wage ? " a week" : ""}`}>
       {converted}
       {unit ? ` ${unit}` : ""}
-      {(money.currency !== "GBP" || (wage && money.period !== "week")) && (
+      {original && (money.currency !== "GBP" || (wage && money.period !== "week")) && (
         <span className="muted">
           {" "}
           ({formatPounds(pounds)}
@@ -52,7 +53,6 @@ export function AttributeGroup({ group, values, isUnverified }: {
   return (
     <div className={`attr-group${group.hiddenInGame ? " hidden-group" : ""}`}>
       <h3>{group.title}</h3>
-      {group.hiddenInGame && <p className="muted small">FM does not show these, so they cannot be compared on screen.</p>}
       <ul>
         {rows.map((r) => (
           <li key={r.key}>

@@ -3,7 +3,8 @@
 // unit-tested.
 
 import type { FieldDef } from "../bindings";
-import { PLAYER_GROUPS } from "./groups";
+import { GK_TECHNICAL_KEYS, PLAYER_GROUPS } from "./groups";
+import { attributeSections } from "./sheet";
 
 export interface ColumnSet {
   id: string;
@@ -13,18 +14,26 @@ export interface ColumnSet {
 }
 
 /** The attribute groups that are sets, as FM's profile names them (not its "hidden" group). */
-const ATTRIBUTE_SETS = ["Technical", "Mental", "Physical", "Goalkeeping"];
+const ATTRIBUTE_SETS = ["Technical", "Set Pieces", "Mental", "Physical", "Goalkeeping"];
+
+/** Passing, first touch and technique go with the goalkeeping attributes in the Goalkeeping set, as on a goalkeeper's profile. */
+const withGoalkeeperTechnical = (title: string, keys: string[]) => (title === "Goalkeeping" ? [...keys, ...GK_TECHNICAL_KEYS] : keys);
 
 /**
  * The sets for the players table. Only fields the database really has are included, and a set with none
- * left is dropped (an older database with no goalkeeping attributes shows no Goalkeeping set).
+ * left is dropped (an older database with no goalkeeping attributes shows no Goalkeeping set). Set Pieces are
+ * their own set, taken out of Technical, as in the filter panel; Goalkeeping also holds passing, first touch and technique.
  */
 export function playerSets(defs: FieldDef[]): ColumnSet[] {
   const known = new Set(defs.map((d) => d.key));
+  const sections = attributeSections(PLAYER_GROUPS);
   const sets: ColumnSet[] = ATTRIBUTE_SETS.flatMap((title) => {
-    const g = PLAYER_GROUPS.find((x) => x.title === title);
-    return g ? [{ id: title.toLowerCase(), label: title, keys: g.keys.map((k) => `attr.${k}`).filter((k) => known.has(k)) }] : [];
+    const g = sections.find((x) => x.title === title);
+    if (!g) return [];
+    const keys = withGoalkeeperTechnical(title, g.keys).map((k) => `attr.${k}`).filter((k) => known.has(k));
+    return [{ id: title.toLowerCase().replace(/ /g, "-"), label: title, keys }];
   });
+  sets.push({ id: "personality", label: "Personality", keys: defs.filter((d) => d.group === "Personality").map((d) => d.key) });
   sets.push({ id: "positions", label: "Position ratings", keys: defs.filter((d) => d.key.startsWith("pos.")).map((d) => d.key) });
   return sets.filter((s) => s.keys.length > 0);
 }

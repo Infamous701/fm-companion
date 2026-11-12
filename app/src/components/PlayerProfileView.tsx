@@ -1,28 +1,66 @@
+import type { ReactNode } from "react";
 import type { PersonView, PlayerProfile } from "../bindings";
-import { PLAYER_GROUPS } from "../lib/groups";
+import { GK_TECHNICAL_KEYS, PLAYER_GROUPS, attributeLabel, type Group } from "../lib/groups";
+import { attributeSections } from "../lib/sheet";
 import { useApp } from "../lib/context";
 import { formatDate } from "../lib/format";
-import { contractJobName } from "../lib/jobs";
-import { isTopRating, ratingBand } from "../lib/ratings";
+import { contractJobName, showContractJob } from "../lib/jobs";
+import { preferredFoot } from "../lib/foot";
+import { abilityBand, isTopRating, ratingBand } from "../lib/ratings";
+import { SHIRT_PATH, SHIRT_VIEWBOX } from "../lib/shirt";
+import { CopyButton } from "./CopyButton";
+import { PersonPhoto } from "./PersonPhoto";
+import { PositionList } from "./PositionList";
+import { PositionRatings } from "./PositionRatings";
+import { ReputationBars } from "./ReputationBars";
 import { AttributeGroup, Fact, Money, UnverifiedBadge } from "./parts";
 
-/** Name, id, age, nation, club and contract: the top of any profile. */
-export function ProfileHeader({ p }: { p: PersonView }) {
+/** Name, id, age, nation, height, club and contract: the top of any profile. */
+export function ProfileHeader({
+  p,
+  heightCm,
+  foot,
+  under,
+  value,
+  extra,
+}: {
+  p: PersonView;
+  heightCm?: number | null;
+  foot?: string | null;
+  /** Shown under the photo (a player's CA and PA). */
+  under?: ReactNode;
+  /** The value, shown above the contract. */
+  value?: ReactNode;
+  /** More facts (reputation), after the contract. */
+  extra?: ReactNode;
+}) {
   const c = p.contract;
   return (
-    <section className="card">
+    <section className="card profile-card">
+      <div className="profile-side">
+        <PersonPhoto uid={p.uid} name={p.name} />
+        {under}
+      </div>
+      <div className="profile-main">
       <h2>
-        {p.name} <span className="muted">· ID {p.uid}</span>
+        {p.name}
+        <CopyButton text={p.name} label="Copy name" /> <span className="person-id">ID {p.uid}</span>
+        {c?.squad_number != null && (
+          <span className="squad-shirt" title={`Squad number ${c.squad_number}`}>
+            <svg viewBox={SHIRT_VIEWBOX} aria-hidden="true">
+              <path d={SHIRT_PATH} />
+            </svg>
+            <span>{c.squad_number}</span>
+          </span>
+        )}
       </h2>
       <p className="chips">
-        <span>{p.is_female ? "Female" : "Male"}</span>
-        <span>
-          {p.age ?? "?"} years old <span className="muted">(born {formatDate(p.birth_date)})</span>
+        <span title={p.nation_code ?? undefined}>{p.nation ?? "Unknown nation"}</span>
+        <span title={`${p.age ?? "?"} years old`}>
+          {p.age ?? "?"} <span className="muted">({formatDate(p.birth_date)})</span>
         </span>
-        <span>
-          {p.nation ?? "Unknown nation"}
-          {p.nation_code ? ` (${p.nation_code})` : ""}
-        </span>
+        {heightCm != null && <span>{heightCm} cm</span>}
+        {foot && <span>{foot}</span>}
         {p.kind === "player_staff" && <span>Player and staff</span>}
         {!p.name_is_unique && <span className="badge warn">another person has this name</span>}
       </p>
@@ -32,10 +70,16 @@ export function ProfileHeader({ p }: { p: PersonView }) {
             {c.club ?? "(no club)"}
             {c.division ? <span className="muted"> · {c.division}</span> : null}
           </Fact>
-          <Fact label="Wage">{c.wage != null ? <Money pounds={c.wage} wage /> : "unknown"}</Fact>
-          <Fact label="Contract expires">{formatDate(c.expires)}</Fact>
-          {c.squad_number != null && <Fact label="Squad number">{c.squad_number}</Fact>}
-          <Fact label="Contract job type">{c.job_type ?? "unknown"}{contractJobName(c.job_type) ? ` (${contractJobName(c.job_type)})` : ""}</Fact>
+          {value}
+          <Fact label="Contract">
+            {c.wage != null ? <Money pounds={c.wage} wage original={false} /> : "wage unknown"}
+            <span className="muted"> · until </span>
+            {formatDate(c.expires)}
+          </Fact>
+          {extra}
+          {showContractJob(p.kind, c.job_type) && (
+            <Fact label="Contract job type">{c.job_type}{contractJobName(c.job_type) ? ` (${contractJobName(c.job_type)})` : ""}</Fact>
+          )}
           {(c.transfer_listed || c.listed_for_loan || c.listed_by_request || c.not_for_sale || c.release_clause_set) && (
             <Fact label="Status">
               {[
@@ -51,8 +95,12 @@ export function ProfileHeader({ p }: { p: PersonView }) {
           )}
         </dl>
       ) : (
-        <p className="muted">No contract.</p>
+        <>
+          <p className="muted">No contract.</p>
+          {(value || extra) && <dl className="facts">{value}{extra}</dl>}
+        </>
       )}
+      </div>
     </section>
   );
 }
@@ -77,67 +125,110 @@ export function Personality({ p }: { p: PersonView }) {
   );
 }
 
+/** The hidden personality values as one more attribute column. */
+function PersonalityGroup({ p }: { p: PersonView }) {
+  if (p.personality.length === 0) return null;
+  return (
+    <div className="attr-group">
+      <h3>Personality</h3>
+      <ul>
+        {p.personality.map((v) => (
+          <li key={v.name}>
+            <span className="attr-name">{v.name[0]?.toUpperCase() + v.name.slice(1)}</span>
+            <span className={`attr-val ${ratingBand(v.value)}${isTopRating(v.value) ? " top" : ""}`}>{v.value}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+
+/** Keys in the order of the names FM shows, like the other columns. */
+const alphabetical = (keys: string[]) => [...keys].sort((a, b) => attributeLabel(a).localeCompare(attributeLabel(b)));
+
+/**
+ * The attribute columns of a profile. Set pieces get their own column, after Mental. A goalkeeper's Goalkeeping
+ * column takes Technical's place, with passing, first touch and technique added; for everyone else it is left out. Personality takes the hidden group's place in the
+ * grid, and the hidden group follows it, on the right.
+ */
+function profileGroups(goalkeeper: boolean): { shown: Group[]; hidden: Group[] } {
+  const all = attributeSections(PLAYER_GROUPS).map((g) => (g.title === "Set Pieces" ? { ...g, title: "Set Piece" } : g));
+  const shown = all
+    .filter((g) => !g.hiddenInGame && g.title !== (goalkeeper ? "Technical" : "Goalkeeping"))
+    .map((g) => (goalkeeper && g.title === "Goalkeeping" ? { ...g, keys: alphabetical([...g.keys, ...GK_TECHNICAL_KEYS]) } : g));
+  const gk = shown.findIndex((g) => g.title === "Goalkeeping");
+  if (gk > 0) shown.unshift(...shown.splice(gk, 1));
+  const sp = shown.findIndex((g) => g.title === "Set Piece");
+  const mental = shown.findIndex((g) => g.title === "Mental");
+  if (sp >= 0 && mental >= 0) [shown[sp], shown[mental]] = [shown[mental], shown[sp]];
+  return { shown, hidden: all.filter((g) => g.hiddenInGame) };
+}
+
 export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
   const { unverified } = useApp();
   const values = new Map(pr.attributes.map((a) => [a.name, a.value]));
   const shownPositions = pr.positions.filter((x) => x.value >= 10);
+  const positionRatings = new Map(pr.positions.map((x) => [x.name, x.value]));
+  const groups = profileGroups(pr.best_position === "GK");
 
   return (
     <>
-      <ProfileHeader p={pr.person} />
-
-      <section className="card">
-        <h2>Ability and condition</h2>
-        <dl className="facts">
-          <Fact label="Current / potential ability">
-            {pr.ca} / {pr.pa} <span className="muted small">not shown in the game (only in the editor)</span>
-          </Fact>
+      <ProfileHeader
+        p={pr.person}
+        heightCm={pr.height_cm}
+        foot={preferredFoot(pr.left_foot, pr.right_foot)}
+        under={
+          <div className="ability-tiles" title="Current and potential ability. Not shown in the game (only in the editor).">
+            <div>
+              <span className={`rated ${abilityBand(pr.ca)}`}>{pr.ca}</span>
+              <small>CA</small>
+            </div>
+            <div>
+              <span className={`rated ${abilityBand(pr.pa)}`}>{pr.pa}</span>
+              <small>PA</small>
+            </div>
+          </div>
+        }
+        value={
+            <Fact label="Value">
+              {pr.person.contract?.not_for_sale ? (
+                "Not for sale"
+              ) : pr.value != null ? (
+                <Money pounds={pr.value} original={false} />
+              ) : (
+                "not set"
+              )}{" "}
+              {unverified.playerValue && <UnverifiedBadge title="FM shows only a value range, so this cannot be compared exactly" />}
+            </Fact>
+        }
+        extra={
           <Fact label="Reputation">
-            home {pr.home_reputation ?? "?"} · current {pr.current_reputation ?? "?"} · world {pr.world_reputation ?? "?"}
+            <ReputationBars home={pr.home_reputation} current={pr.current_reputation} world={pr.world_reputation} />
           </Fact>
-          <Fact label="Height">{pr.height_cm != null ? `${pr.height_cm} cm` : "unknown"}</Fact>
-          <Fact label="Best position">{pr.best_position ?? "unknown"}</Fact>
-          <Fact label="Value">
-            {pr.person.contract?.not_for_sale ? (
-              "Not for sale"
-            ) : pr.value != null ? (
-              <Money pounds={pr.value} />
-            ) : (
-              "not set"
-            )}{" "}
-            {unverified.playerValue && <UnverifiedBadge title="FM shows only a value range, so this cannot be compared exactly" />}
-          </Fact>
-          <Fact label="Morale">
-            {pr.morale ?? "unknown"} {unverified.playerMorale && <UnverifiedBadge />}
-          </Fact>
-        </dl>
-      </section>
+        }
+      />
 
       <section className="card">
         <h2>Positions</h2>
-        <p className="chips">
-          {shownPositions.length === 0 ? (
-            <span className="muted">none rated 10 or more</span>
-          ) : (
-            shownPositions.map((x) => (
-              <span key={x.name}>
-                {x.name} <strong className={`rated ${ratingBand(x.value)}${isTopRating(x.value) ? " top" : ""}`}>{x.value}</strong>
-              </span>
-            ))
-          )}
-        </p>
+        <div className="positions-body">
+          <PositionRatings ratings={positionRatings} best={pr.best_position} />
+          <PositionList positions={shownPositions} best={pr.best_position} />
+        </div>
       </section>
 
       <section className="card">
         <h2>Attributes</h2>
         <div className="attr-groups">
-          {PLAYER_GROUPS.map((g) => (
+          {groups.shown.map((g) => (
+            <AttributeGroup key={g.title} group={g} values={values} isUnverified={(k) => unverified.playerAttribute(k)} />
+          ))}
+          <PersonalityGroup p={pr.person} />
+          {groups.hidden.map((g) => (
             <AttributeGroup key={g.title} group={g} values={values} isUnverified={(k) => unverified.playerAttribute(k)} />
           ))}
         </div>
       </section>
-
-      <Personality p={pr.person} />
     </>
   );
 }

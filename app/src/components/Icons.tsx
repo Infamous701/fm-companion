@@ -17,6 +17,7 @@ import {
   Plus,
   RotateCcw,
   Columns3,
+  Copy,
   Database,
   GripVertical,
   History,
@@ -26,6 +27,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
+  UserRound,
   Users,
   X,
   type LucideIcon,
@@ -34,6 +36,8 @@ import {
 const icon = (Glyph: LucideIcon, size: number) => () => <Glyph size={size} strokeWidth={1.8} aria-hidden="true" />;
 
 export const PlayersIcon = icon(Users, 18);
+/** The neutral silhouette shown where a person has no photo. */
+export const SilhouetteIcon = icon(UserRound, 56);
 export const VerifyIcon = icon(ShieldCheck, 18);
 export const DatabaseIcon = icon(Database, 18);
 export const RefreshIcon = icon(RefreshCw, 16);
@@ -46,6 +50,9 @@ export const ColumnsIcon = icon(Columns3, 16);
 export const ViewsIcon = icon(Bookmark, 16);
 export const DensityIcon = icon(Rows3, 16);
 export const CloseIcon = icon(X, 16);
+/** Copy a value to the clipboard, and the tick that replaces it for a moment once it has been copied. */
+export const CopyIcon = icon(Copy, 15);
+export const CopiedIcon = icon(Check, 15);
 /** The icons in front of the items of a column heading's right-click menu. */
 export const AddItemIcon = icon(Plus, 14);
 export const HideItemIcon = icon(EyeOff, 14);

@@ -841,6 +841,215 @@ h2 {
   font-weight: 500;
 }
 
+/* The Photos card in the Database view: a light and a line of words, then the buttons. */
+.photos-line {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  margin: 0 0 8px;
+}
+
+.photos-dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.photos-line.ok .photos-dot {
+  background: var(--ok);
+}
+.photos-line.busy .photos-dot {
+  background: var(--info);
+}
+.photos-line.warn .photos-dot {
+  background: var(--warn);
+}
+.photos-line.problem .photos-dot {
+  background: var(--bad);
+}
+
+.photos-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+/* The copy button after the name: quiet, a little smaller than the heading, with its tick for a moment. */
+.copy-btn {
+  margin-left: 4px;
+  padding: 3px;
+  vertical-align: 1px;
+}
+
+/* Reputation: Home, Current and World side by side in one row, each a label and number over a slim bar
+   (square-root scale, band colour). */
+.rep-bars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+}
+
+.rep-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    "label number"
+    "track track";
+  align-items: baseline;
+  gap: 3px 8px;
+  width: 112px;
+}
+
+.rep-label {
+  grid-area: label;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.rep-row b {
+  grid-area: number;
+  text-align: right;
+}
+
+.rep-track {
+  grid-area: track;
+  display: block;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--sunken);
+}
+
+.rep-track i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--faint);
+}
+.rep-track i.v1 {
+  background: var(--v1);
+}
+.rep-track i.v2 {
+  background: var(--v2);
+}
+.rep-track i.v3 {
+  background: var(--v3);
+}
+.rep-track i.v4 {
+  background: var(--v4);
+}
+.rep-track i.v5 {
+  background: var(--v5);
+}
+
+
+/* The unique ID after the name: small and muted, there when it is needed (Verify, "Open in FM") and no louder. */
+.person-id {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 0.62em;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  vertical-align: 2px;
+}
+
+/* Profile header: the photo on the left, the name and facts beside it. */
+.profile-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+/* Tighter header in the drawer. */
+.drawer .profile-card {
+  gap: 14px;
+}
+
+.drawer .profile-card .chips {
+  margin: 2px 0 8px;
+}
+
+.drawer .profile-card .facts {
+  row-gap: 4px;
+}
+
+.profile-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.person-photo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.person-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* No photo: the initials in the theme's accent, like the squad-number shirt beside the name. */
+.person-photo .initials {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-display);
+  font-size: 4.5rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Squad number next to the name in a profile header: the pitch's shirt, filled like a picked position. */
+.squad-shirt {
+  position: relative;
+  display: inline-block;
+  width: 38px;
+  height: 29px; /* the heading's line height, so the shirt does not push the row taller */
+  margin-left: 10px;
+  vertical-align: -7px;
+  color: var(--accent-ink);
+}
+
+.squad-shirt svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: var(--accent);
+  stroke: var(--accent);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.squad-shirt span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 55%;
+  transform: translateY(-50%);
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
 .badge.ok {
   background: var(--ok-bg);
   color: var(--ok);
@@ -2043,11 +2252,21 @@ table.list td .sub.clip {
   bottom: 0;
   width: min(760px, 94vw);
   overflow-y: auto;
-  padding: 14px 22px 40px;
+  padding: 12px 14px 24px;
   background: var(--bg);
   border-left: 1px solid var(--border-strong);
   box-shadow: var(--shadow);
   animation: slide 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* The profile drawer is denser than the other views. */
+.drawer .card {
+  margin-top: 10px;
+  padding: 12px 16px;
+}
+
+.drawer .card h2 {
+  margin-bottom: 8px;
 }
 
 @keyframes slide {
@@ -2390,6 +2609,129 @@ table.list td .sub.clip {
   fill: var(--accent);
   stroke: var(--accent);
   filter: drop-shadow(0 0 8px var(--accent-soft));
+}
+
+/* The profile's position ratings: the same pitch, a shirt per position coloured by its 1-20 rating band. */
+.positions-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px 26px;
+}
+
+.positions-body .position-none {
+  margin: 0;
+}
+
+/* One position per row: the code, its full name, and the rating in its band colour at the right. */
+.position-list {
+  flex: 1;
+  min-width: 220px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.position-list li {
+  display: grid;
+  grid-template-columns: 3.6em 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.position-list li:first-child {
+  padding-top: 0;
+}
+
+.position-list li:last-child {
+  border-bottom: 0;
+}
+
+.position-list .position-name {
+  min-width: 0;
+}
+
+.position-list li.best .position-name {
+  font-weight: 600;
+}
+
+.rating-pitch-wrap {
+  flex: none;
+  width: 100%;
+  max-width: 280px;
+}
+
+.rating-spot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 34px;
+  color: var(--shirt-ink-hover);
+}
+
+.rating-spot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: var(--shirt-fill);
+  stroke: var(--shirt-stroke);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.rating-spot.v1 svg {
+  fill: var(--v1);
+}
+.rating-spot.v2 svg {
+  fill: var(--v2);
+}
+.rating-spot.v3 svg {
+  fill: var(--v3);
+}
+.rating-spot.v4 svg {
+  fill: var(--v4);
+}
+.rating-spot.v5 svg {
+  fill: var(--v5);
+}
+
+.rating-spot span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 55%;
+  transform: translateY(-50%);
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+/* under 10, or not rated: not really an option there, so a quiet neutral shirt instead of its band colour */
+.rating-spot.faded svg {
+  fill: var(--shirt-fill);
+  stroke: var(--shirt-stroke);
+  opacity: 0.45;
+}
+
+.rating-spot.faded span {
+  color: var(--shirt-ink);
+  opacity: 0.55;
+}
+
+.rating-spot.best svg {
+  stroke: var(--shirt-ink-hover);
+  stroke-width: 2.4;
+}
+
+.rating-spot.top svg {
+  filter: drop-shadow(0 0 5px var(--v5));
 }
 
 .pitch-lines-bar {
@@ -3470,4 +3812,43 @@ table.list th.filler {
 /* the moving header's own resize handle is hidden (the pointer is over it, so it would light up like a drop line) */
 table.list th.dragging .col-resize {
   visibility: hidden;
+}
+
+/* Profile header: the photo with CA and PA under it. */
+.profile-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  width: 112px;
+}
+
+.ability-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  text-align: center;
+}
+
+.ability-tiles > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.ability-tiles .rated {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.ability-tiles small {
+  color: var(--muted);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
 }

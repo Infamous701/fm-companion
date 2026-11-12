@@ -51,6 +51,23 @@ save: string | null, warnings: Array<string>, };
 
 export type FinishKind = "done" | "game_not_running" | "no_save_loaded" | "failed";
 
+export type PhotosSource = "chosen" | "environment" | "automatic" | "none";
+
+export type PhotosStatus = { 
+/**
+ * The folder pictures are read from; `None` when there is no usable one.
+ */
+folder: string | null, source: PhotosSource, 
+/**
+ * The folder the user chose, even if it no longer exists (so the card can say so).
+ */
+chosen: string | null, 
+/**
+ * How many people have a picture mapped; `None` while the lookup is being built (a few seconds,
+ * longer with big packs on a slow disk).
+ */
+mapped: number | null, };
+
 export type PersonHit = { uid: number, name: string, 
 /**
  * `player`, `player_staff` or `staff`.

@@ -2,8 +2,10 @@ import type { StaffProfile } from "../bindings";
 import { STAFF_GROUPS } from "../lib/groups";
 import { useApp } from "../lib/context";
 import { preferredJobName } from "../lib/jobs";
+import { abilityBand } from "../lib/ratings";
 import { AttributeGroup, Fact } from "./parts";
 import { Personality, ProfileHeader } from "./PlayerProfileView";
+import { ReputationBars } from "./ReputationBars";
 
 export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
   const { unverified } = useApp();
@@ -17,10 +19,12 @@ export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
         <h2>Ability and job</h2>
         <dl className="facts">
           <Fact label="Current / potential ability">
-            {sp.ca} / {sp.pa} <span className="muted small">not shown in the game</span>
+            <span className={`rated ${abilityBand(sp.ca)}`}>{sp.ca}</span> /{" "}
+            <span className={`rated ${abilityBand(sp.pa)}`}>{sp.pa}</span>{" "}
+            <span className="muted small">not shown in the game</span>
           </Fact>
           <Fact label="Reputation">
-            home {sp.home_reputation ?? "?"} · current {sp.current_reputation ?? "?"} · world {sp.world_reputation ?? "?"}
+            <ReputationBars home={sp.home_reputation} current={sp.current_reputation} world={sp.world_reputation} />
           </Fact>
           <Fact label="Preferred job (index)">
             {sp.preferred_job ?? "none"}

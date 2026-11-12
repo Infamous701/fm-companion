@@ -1,4 +1,5 @@
 import { LINES, POSITION_SPOTS } from "../lib/pitch";
+import { SHIRT_PATH, SHIRT_VIEWBOX } from "../lib/shirt";
 import { CloseIcon } from "./Icons";
 
 /**
@@ -33,8 +34,8 @@ export function PositionPitch({ picked, onToggle, onSetMany }: {
             title={picked.has(pos) ? `Remove ${pos}` : `Include ${pos}`}
             onClick={() => onToggle(pos)}
           >
-            <svg className="shirt" viewBox="0 0 44 34" aria-hidden="true">
-              <path d="M14 1.5 L4 6 L1.5 14.5 L8 17 L9 15 L9 32.5 L35 32.5 L35 15 L36 17 L42.5 14.5 L40 6 L30 1.5 Q22 9 14 1.5 Z" />
+            <svg className="shirt" viewBox={SHIRT_VIEWBOX} aria-hidden="true">
+              <path d={SHIRT_PATH} />
             </svg>
             <span className="shirt-code">{pos}</span>
           </button>
