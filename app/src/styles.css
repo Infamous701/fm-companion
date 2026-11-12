@@ -962,17 +962,8 @@ h2 {
   gap: 20px;
 }
 
-/* Tighter header in the drawer. */
-.drawer .profile-card {
-  gap: 14px;
-}
-
-.drawer .profile-card .chips {
-  margin: 2px 0 8px;
-}
-
-.drawer .profile-card .facts {
-  row-gap: 4px;
+.profile-card .facts {
+  row-gap: 12px;
 }
 
 .profile-main {
@@ -2250,7 +2241,7 @@ table.list td .sub.clip {
   top: 0;
   right: 0;
   bottom: 0;
-  width: min(760px, 94vw);
+  width: min(700px, 94vw);
   overflow-y: auto;
   padding: 12px 14px 24px;
   background: var(--bg);
