@@ -655,6 +655,11 @@ fn the_summary() {
     assert_eq!((scan.manager_name.as_str(), scan.game.as_str(), scan.layout_id.as_str()), ("G Infamous", "FM27", "fm27-27.0"));
     assert_eq!((scan.game_date.as_deref(), scan.my_club.as_deref(), scan.layout_verified), (Some("2030-06-21"), Some("Manchester City"), true));
     assert_eq!((m.reference_date.as_str(), m.age_is_approximate), ("2030-06-21", false));
+    assert_eq!(scan.my_club_uid, Some(100));
+
+    // the "My team" filter: everyone under contract at the manager’s club, every team of it (john smith is in the reserves)
+    let mine = s.list_players(&q(vec![f("club_uid", Op::Eq, num(i64::from(scan.my_club_uid.unwrap())))])).unwrap();
+    assert_eq!(names(&mine), vec!["Erling Haaland", "Olivia Smith", "john smith"]);
 
     let empty = Store::open_in_memory().unwrap().summary().unwrap();
     assert_eq!((empty.latest_scan, empty.players, empty.scans), (None, 0, 0));

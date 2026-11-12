@@ -85,7 +85,11 @@ layout_verified: boolean,
 /**
  * The in-game date at the scan, if it was read.
  */
-game_date: string | null, scanned_at: string, duration_ms: number | null, my_club: string | null, };
+game_date: string | null, scanned_at: string, duration_ms: number | null, my_club: string | null, 
+/**
+ * The club the save’s manager works for, as found by the scan (for the "My team" filter).
+ */
+my_club_uid: number | null, };
 
 export type Subject = "player" | "staff" | "club";
 

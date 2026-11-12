@@ -175,3 +175,20 @@ describe("gender and units", () => {
     expect(fieldLabel("Team type (0 first team)")).toBe("Team type (0 first team)");
   });
 });
+
+describe("the my team chip", () => {
+  const clubUid: FieldDef = { key: "club_uid", label: "Club id (internal)", group: "Contract", kind: "number" };
+  const mine: Filter = { field: "club_uid", op: "eq", value: 100 };
+  it("names the manager's club", () => {
+    expect(describeFilter(mine, clubUid, DEFAULT_MONEY, { uid: 100, name: "Manchester City" })).toBe("My team: Manchester City");
+    expect(describeFilter(mine, clubUid, DEFAULT_MONEY, { uid: 100, name: null })).toBe("My team");
+  });
+  it("shows the plain id for another club, or when the manager's club is not known", () => {
+    expect(describeFilter(mine, clubUid, DEFAULT_MONEY, { uid: 101, name: "Real Madrid C.F." })).not.toContain("My team");
+    expect(describeFilter(mine, clubUid, DEFAULT_MONEY)).not.toContain("My team");
+  });
+  it("is how the chip reads", () => {
+    const chips = chipsFor([mine], new Map([["club_uid", clubUid]]), DEFAULT_MONEY, { uid: 100, name: "Manchester City" });
+    expect(chips.map((c) => c.text)).toEqual(["My team: Manchester City"]);
+  });
+});

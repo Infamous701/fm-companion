@@ -186,7 +186,14 @@ function showValue(v: Value, def: FieldDef, money: MoneySetting): string {
 }
 
 /** A filter as the text on its chip: "Potential ability ≥ 160", "Value ≤ €5M", "Club contains “Ars”". */
-export function describeFilter(f: Filter, def: FieldDef, money: MoneySetting): string {
+/** The manager’s club, so a filter on it reads "My team: Arsenal" and not an internal club id. */
+export interface MyClub {
+  uid: number;
+  name: string | null;
+}
+
+export function describeFilter(f: Filter, def: FieldDef, money: MoneySetting, myClub: MyClub | null = null): string {
+  if (def.key === "club_uid" && f.op === "eq" && myClub && f.value === myClub.uid) return myClub.name ? `My team: ${myClub.name}` : "My team";
   const listed = listingValues(f);
   if (listed) return describeListing(listed);
   const unit = unitOf(def.label);
@@ -243,7 +250,7 @@ export interface Chip {
   indexes: number[];
 }
 
-export function chipsFor(filters: Filter[], defs: Map<string, FieldDef>, money: MoneySetting): Chip[] {
+export function chipsFor(filters: Filter[], defs: Map<string, FieldDef>, money: MoneySetting, myClub: MyClub | null = null): Chip[] {
   const chips: Chip[] = [];
   const used = new Set<number>();
   filters.forEach((f, i) => {
@@ -260,13 +267,13 @@ export function chipsFor(filters: Filter[], defs: Map<string, FieldDef>, money: 
         chips.push({
           key: `${f.field}-range`,
           field: f.field,
-          text: describeFilter({ field: f.field, op: "between", value: [lo.value, hi.value] }, def, money),
+          text: describeFilter({ field: f.field, op: "between", value: [lo.value, hi.value] }, def, money, myClub),
           indexes: [i, j],
         });
         return;
       }
     }
-    chips.push({ key: `${f.field}-${f.op}-${i}`, field: f.field, text: describeFilter(f, def, money), indexes: [i] });
+    chips.push({ key: `${f.field}-${f.op}-${i}`, field: f.field, text: describeFilter(f, def, money, myClub), indexes: [i] });
   });
   return chips;
 }

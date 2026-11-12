@@ -13,7 +13,7 @@ import { Pager } from "../components/Pager";
 import { Popover } from "../components/Popover";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
-import { isFilterList } from "../lib/filters";
+import { isFilterList, type MyClub } from "../lib/filters";
 import { mergeFilters } from "../lib/command";
 import type { PlayersRequest } from "../lib/search";
 import { formatDate, formatNumber } from "../lib/format";
@@ -25,6 +25,7 @@ import { clampPage, PAGE_SIZE, pageCount, pageForKey, stepProfile } from "../lib
 import { loadJson, saveJson } from "../lib/persist";
 import { startPointerDrag } from "../lib/pointerDrag";
 import { abilityBand, positionGroup } from "../lib/ratings";
+import { highPositions, POSITION_KEYS, positionsTitle } from "../lib/positions";
 import { useColumnLayout } from "../lib/useColumnLayout";
 import { defaultWidthOf, extraKeys, headingOf as fieldHeading, showValue } from "../lib/fieldColumns";
 import { selectableFields } from "../lib/sheet";
@@ -89,7 +90,20 @@ const COLUMNS: Column[] = [
   {
     key: "best_position",
     label: "Pos",
-    cell: (p) => (p.best_position ? <span className={`pos ${positionGroup(p.best_position)}`}>{p.best_position}</span> : ""),
+    // every position rated 18 or more (the ratings come with the row: see wantedKey); the best one when none is
+    cell: (p) => {
+      const high = highPositions(p.extra);
+      if (high.length === 0) return p.best_position ? <span className={`pos ${positionGroup(p.best_position)}`}>{p.best_position}</span> : "";
+      return (
+        <span className="pos-list" title={positionsTitle(high)}>
+          {high.map((h) => (
+            <span key={h.position} className={`pos ${positionGroup(h.position)}`}>
+              {h.position}
+            </span>
+          ))}
+        </span>
+      );
+    },
   },
   { key: "ca", label: "CA", numeric: true, cell: (p) => <Rating n={p.ca} /> },
   { key: "pa", label: "PA", numeric: true, cell: (p) => <Rating n={p.pa} /> },
@@ -119,6 +133,8 @@ export function Players({ request }: { request: PlayersRequest | null }) {
   const { money, gender, dataVersion } = useApp();
   const [defs, setDefs] = useState<FieldDef[] | null>(null);
   const [today, setToday] = useState<string>("");
+  // the club the save’s manager works for (the "My team" quick filter), from the latest scan
+  const [myClub, setMyClub] = useState<MyClub | null>(null);
   const [filters, setFiltersState] = useState<Filter[]>(() => loadJson("players.filters", [], isFilterList));
   // up to three sorts, the first the main one (what is saved may be the single sort an older version kept)
   const [sorts, setSortsState] = useState<Sort[]>(
@@ -169,6 +185,7 @@ export function Players({ request }: { request: PlayersRequest | null }) {
         numeric: d.kind === "number",
         cell: (p) => {
           const v = showValue(d, p.extra[d.key]);
+          if (v.flag) return <span className={`yn ${v.flag}`}>{v.text}</span>;
           return v.band ? <span className={`rated ${v.band}${v.top ? " top" : ""}`}>{v.text}</span> : v.text;
         },
       });
@@ -181,7 +198,12 @@ export function Players({ request }: { request: PlayersRequest | null }) {
     return { ...w, ...layout.widths };
   }, [fieldDefs, layout.widths]);
   // the columns to ask the backend for (a saved field that no longer exists would only make the list fail)
-  const wantedKey = useMemo(() => extraKeys(shown, BUILT_IN).filter((k) => fieldDefs.has(k)).join(","), [shown, fieldDefs]);
+  // (the Pos column needs every position rating, to show all those of 18 or more)
+  const wantedKey = useMemo(() => {
+    const keys = extraKeys(shown, BUILT_IN);
+    if (shown.includes("best_position")) for (const k of POSITION_KEYS) if (!keys.includes(k)) keys.push(k);
+    return keys.filter((k) => fieldDefs.has(k)).join(",");
+  }, [shown, fieldDefs]);
   const columns = useMemo(
     () => layout.order.filter((k) => k === PINNED || shown.includes(k)).flatMap((k) => byKey.get(k) ?? []),
     [layout.order, shown, byKey],
@@ -404,7 +426,14 @@ export function Players({ request }: { request: PlayersRequest | null }) {
   useEffect(() => {
     api.fieldCatalogue("player").then(setDefs).catch((e) => setLoad({ state: "error", message: message(e) }));
     // the in-game date, for "contract ends within a year"
-    api.summary().then((s) => setToday(s.summary.reference_date)).catch(() => {});
+    api
+      .summary()
+      .then((s) => {
+        setToday(s.summary.reference_date);
+        const scan = s.summary.latest_scan;
+        setMyClub(scan?.my_club_uid != null ? { uid: scan.my_club_uid, name: scan.my_club } : null);
+      })
+      .catch(() => {});
   }, [dataVersion]);
 
   // a stored filter on a field that no longer exists would only make the list fail
@@ -610,6 +639,7 @@ export function Players({ request }: { request: PlayersRequest | null }) {
             filters={usable}
             update={updateFilters}
             today={today}
+            myClubUid={myClub?.uid ?? null}
             focus={focus}
             onHide={() => showPanel(false)}
           />
@@ -638,6 +668,7 @@ export function Players({ request }: { request: PlayersRequest | null }) {
                 filters={usable}
                 onChange={setFilters}
                 offerColumn={(field) => columnOffer(field, shown, menu.fields)}
+                myClub={myClub}
                 onAddColumn={toggleColumn}
                 onAddColumns={(fields) => {
                   const next = [...shown, ...fields.filter((k) => !shown.includes(k))];

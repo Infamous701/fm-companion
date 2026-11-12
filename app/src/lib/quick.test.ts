@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Filter } from "../bindings";
-import { addMonths, isActive, QUICK_FILTERS, toggleQuick } from "./quick";
+import { addMonths, isActive, isAvailable, QUICK_FILTERS, toggleQuick, type QuickContext } from "./quick";
 
 const q = (id: string) => QUICK_FILTERS.find((x) => x.id === id)!;
-const TODAY = "2030-06-21";
+const TODAY: QuickContext = { today: "2030-06-21", myClubUid: 100 };
+const NO_CLUB: QuickContext = { today: "2030-06-21", myClubUid: null };
 
 describe("quick filters", () => {
   it("add months, clamping to the end of a short month", () => {
@@ -14,8 +15,8 @@ describe("quick filters", () => {
     expect(addMonths("garbage", 1)).toBe("garbage");
   });
 
-  it("are the five the panel offers, in order", () => {
-    expect(QUICK_FILTERS.map((x) => x.label)).toEqual(["Wonderkids", "Free agents", "Transfer listed", "Listed for loan", "Listed (either)"]);
+  it("are the six the panel offers, in order", () => {
+    expect(QUICK_FILTERS.map((x) => x.label)).toEqual(["My team", "Wonderkids", "Free agents", "Transfer listed", "Listed for loan", "Listed (either)"]);
     expect(q("young").filters(TODAY)).toEqual([
       { field: "age", op: "lte", value: 21 },
       { field: "pa", op: "gte", value: 150 },
@@ -39,6 +40,29 @@ describe("quick filters", () => {
 
   it("are active only when all of their filters are present", () => {
     expect(isActive(q("young"), TODAY, [{ field: "age", op: "lte", value: 21 }])).toBe(false);
-    expect(isActive(q("young"), TODAY, q("young").filters(TODAY))).toBe(true);
+    expect(isActive(q("young"), TODAY, q("young").filters(TODAY)!)).toBe(true);
+  });
+});
+
+describe("my team", () => {
+  it("is everyone under contract at the manager’s club", () => {
+    expect(q("mine").filters(TODAY)).toEqual([{ field: "club_uid", op: "eq", value: 100 }]);
+    expect(isAvailable(q("mine"), TODAY)).toBe(true);
+  });
+  it("cannot be used when the club is not known: never on, and clicking it changes nothing", () => {
+    const other: Filter = { field: "ca", op: "gte", value: 100 };
+    expect(isAvailable(q("mine"), NO_CLUB)).toBe(false);
+    expect(q("mine").unavailable).toBeTruthy();
+    expect(isActive(q("mine"), NO_CLUB, [{ field: "club_uid", op: "eq", value: 100 }])).toBe(false);
+    expect(toggleQuick(q("mine"), NO_CLUB, [other])).toEqual([other]);
+  });
+  it("turns on and off like the others", () => {
+    const on = toggleQuick(q("mine"), TODAY, []);
+    expect(isActive(q("mine"), TODAY, on)).toBe(true);
+    expect(toggleQuick(q("mine"), TODAY, on)).toEqual([]);
+  });
+  it("is another club once the save’s club changes", () => {
+    const on = toggleQuick(q("mine"), TODAY, []);
+    expect(isActive(q("mine"), { ...TODAY, myClubUid: 101 }, on)).toBe(false);
   });
 });

@@ -35,21 +35,24 @@ describe("headings", () => {
 
 describe("cells", () => {
   it("show a rating with its colour", () => {
-    expect(showValue(def("attr.pace", "pace"), 19)).toEqual({ text: "19", band: "v5", top: false });
+    expect(showValue(def("attr.pace", "pace"), 19)).toEqual({ text: "19", band: "v5", top: false, flag: null });
   });
   it("show numbers with separators and no colour", () => {
-    expect(showValue(def("world_reputation", "World reputation"), 9277)).toEqual({ text: "9,277", band: null, top: false });
+    expect(showValue(def("world_reputation", "World reputation"), 9277)).toEqual({ text: "9,277", band: null, top: false, flag: null });
   });
   it("show yes and no", () => {
     expect(showValue(def("transfer_listed", "x", "bool"), true).text).toBe("Yes");
     expect(showValue(def("transfer_listed", "x", "bool"), false).text).toBe("No");
+    expect(showValue(def("transfer_listed", "x", "bool"), true).flag).toBe("yes");
+    expect(showValue(def("transfer_listed", "x", "bool"), false).flag).toBe("no");
+    expect(showValue(def("height", "x"), 180).flag).toBeNull();
   });
   it("show dates the usual way and text as it is", () => {
     expect(showValue(def("expires", "x", "date"), "2031-06-30").text).toBe("30 Jun 2031");
     expect(showValue(def("listing", "x", "text"), "loan").text).toBe("loan");
   });
   it("are empty when the value is missing", () => {
-    expect(showValue(def("attr.pace", "pace"), undefined)).toEqual({ text: "", band: null, top: false });
+    expect(showValue(def("attr.pace", "pace"), undefined)).toEqual({ text: "", band: null, top: false, flag: null });
   });
 });
 

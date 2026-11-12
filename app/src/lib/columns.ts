@@ -16,7 +16,8 @@ export const DEFAULT_WIDTHS: Record<string, number> = {
   nation: 150,
   club: 190,
   division: 230,
-  best_position: 76,
+  // room for three position badges (every position rated 18 or more: 98% of players have one to three)
+  best_position: 150,
   ca: 120,
   pa: 120,
   value: 120,

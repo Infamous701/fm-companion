@@ -7,7 +7,7 @@ import { filterToToggles, LISTING_FIELD, TOGGLE_LABEL, togglesToFilter, type Tog
 import { attributeLabel } from "../lib/groups";
 import { activeCount, buildSections, clearSection, isOpen, isOpenMap, POSITION_ORDER, QUICK_SECTION, sectionOfField } from "../lib/panel";
 import { loadJson, saveJson } from "../lib/persist";
-import { isActive, QUICK_FILTERS, toggleQuick } from "../lib/quick";
+import { isActive, isAvailable, QUICK_FILTERS, toggleQuick } from "../lib/quick";
 import { boundValue, boxText, findFilter, withBound, withOnly, type Bound } from "../lib/sheet";
 import { ChevronIcon, CollapseIcon, SlidersIcon } from "./Icons";
 import { PositionPitch } from "./PositionPitch";
@@ -29,13 +29,15 @@ const SHEET_NAMES: Record<string, string> = { ca: "Current ability (CA)", pa: "P
  * so many filters are set without leaving the keyboard. "Jump to a field" narrows the panel to matching
  * fields, opening the sections they are in.
  */
-export function FilterPanel({ subject, defs, filters, update, today, focus, onHide }: {
+export function FilterPanel({ subject, defs, filters, update, today, myClubUid, focus, onHide }: {
   subject: Subject;
   defs: FieldDef[];
   filters: Filter[];
   update: Update;
   /** The in-game date (yyyy-mm-dd), for the quick filters that look ahead. Empty until known. */
   today: string;
+  /** The manager’s club, for the "My team" quick filter; null when it is not known. */
+  myClubUid: number | null;
   /** Opens the section of this field and focuses it (from a chip click). A new object each time. */
   focus: { field: string } | null;
   onHide: () => void;
@@ -77,7 +79,8 @@ export function FilterPanel({ subject, defs, filters, update, today, focus, onHi
   }, [focus]);
 
   const active = (key: string) => filters.some((f) => f.field === key);
-  const quickOn = today === "" ? 0 : QUICK_FILTERS.filter((q) => isActive(q, today, filters)).length;
+  const quick = { today, myClubUid };
+  const quickOn = today === "" ? 0 : QUICK_FILTERS.filter((q) => isActive(q, quick, filters)).length;
 
   return (
     <aside className="filter-panel" ref={root} aria-label="Filters">
@@ -110,18 +113,21 @@ export function FilterPanel({ subject, defs, filters, update, today, focus, onHi
       {!searching && (
         <Section title={QUICK_SECTION} open={isOpen(remembered, QUICK_SECTION)} count={quickOn} onToggle={(o) => setOpen(QUICK_SECTION, o)}>
           <div className="fp-quick" role="group" aria-label="Quick filters">
-            {QUICK_FILTERS.map((q) => (
-              <button
-                key={q.id}
-                className="qf"
-                title={q.hint}
-                aria-pressed={today !== "" && isActive(q, today, filters)}
-                disabled={today === ""}
-                onClick={() => update(() => toggleQuick(q, today, filters))}
-              >
-                {titleCase(q.label)}
-              </button>
-            ))}
+            {QUICK_FILTERS.map((q) => {
+              const usable = today !== "" && isAvailable(q, quick);
+              return (
+                <button
+                  key={q.id}
+                  className="qf"
+                  title={usable || !q.unavailable ? q.hint : q.unavailable}
+                  aria-pressed={usable && isActive(q, quick, filters)}
+                  disabled={!usable}
+                  onClick={() => update(() => toggleQuick(q, quick, filters))}
+                >
+                  {titleCase(q.label)}
+                </button>
+              );
+            })}
           </div>
         </Section>
       )}

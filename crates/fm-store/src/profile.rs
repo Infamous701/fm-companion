@@ -25,6 +25,8 @@ pub struct ScanInfo {
     pub scanned_at: String,
     pub duration_ms: Option<i64>,
     pub my_club: Option<String>,
+    /// The club the save’s manager works for, as found by the scan (for the "My team" filter).
+    pub my_club_uid: Option<u32>,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -187,7 +189,7 @@ impl Store {
             .query_row(
                 "SELECT s.scan_id, s.save_id, v.manager_name, s.game, s.game_version, s.layout_id,
                         s.layout_verified, s.game_date, s.scanned_at, s.duration_ms,
-                        (SELECT name FROM club WHERE club_uid = s.my_club_uid)
+                        (SELECT name FROM club WHERE club_uid = s.my_club_uid), s.my_club_uid
                  FROM scan s JOIN save v ON v.save_id = s.save_id
                  WHERE s.status = 'complete' ORDER BY s.scan_id DESC LIMIT 1",
                 [],
@@ -204,6 +206,7 @@ impl Store {
                         scanned_at: r.get(8)?,
                         duration_ms: r.get(9)?,
                         my_club: r.get(10)?,
+                        my_club_uid: r.get(11)?,
                     })
                 },
             )

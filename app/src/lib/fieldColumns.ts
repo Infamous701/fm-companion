@@ -32,25 +32,30 @@ export function defaultWidthOf(def: FieldDef): number {
   }
 }
 
-/** What a cell shows: the text (empty when the value is missing), the colour band if it is rated, and whether it is a 20. */
+/**
+ * What a cell shows: the text (empty when the value is missing), the colour band if it is rated, whether it is a
+ * 20, and for a yes/no field which of the two it is (shown as a pill).
+ */
 export interface Shown {
   text: string;
   band: Band | null;
   /** A rating of 20: marked with a pill as well as its colour. */
   top: boolean;
+  /** A yes/no value. */
+  flag: "yes" | "no" | null;
 }
 
-const EMPTY: Shown = { text: "", band: null, top: false };
+const plain = (text: string): Shown => ({ text, band: null, top: false, flag: null });
 
 export function showValue(def: FieldDef, value: Value | undefined): Shown {
-  if (value === undefined || value === null) return EMPTY;
-  if (typeof value === "boolean") return { text: value ? "Yes" : "No", band: null, top: false };
+  if (value === undefined || value === null) return plain("");
+  if (typeof value === "boolean") return { ...plain(value ? "Yes" : "No"), flag: value ? "yes" : "no" };
   if (typeof value === "number") {
     const rated = isRated(def.key);
-    return { text: formatNumber(value), band: rated ? ratingBand(value) : null, top: rated && isTopRating(value) };
+    return { ...plain(formatNumber(value)), band: rated ? ratingBand(value) : null, top: rated && isTopRating(value) };
   }
-  if (typeof value === "string") return { text: def.kind === "date" ? formatDate(value) : value, band: null, top: false };
-  return { text: value.map((v) => (typeof v === "object" ? "" : String(v))).join(", "), band: null, top: false };
+  if (typeof value === "string") return plain(def.kind === "date" ? formatDate(value) : value);
+  return plain(value.map((v) => (typeof v === "object" ? "" : String(v))).join(", "));
 }
 
 /** The columns to ask the backend for: the shown keys that are not built in, each once. */

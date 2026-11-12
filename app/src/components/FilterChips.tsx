@@ -2,20 +2,22 @@ import { useMemo } from "react";
 import type { FieldDef, Filter } from "../bindings";
 import { useApp } from "../lib/context";
 import { offeredFields } from "../lib/columnMenu";
-import { chipsFor } from "../lib/filters";
+import { chipsFor, type MyClub } from "../lib/filters";
 import { ClearIcon, CloseIcon, PlusIcon } from "./Icons";
 
 /**
  * What is filtering the list, one chip per condition (a field's min and max share a chip). The ×
  * removes it; clicking the chip asks for that field to be shown in the filter sheet.
  */
-export function FilterChips({ defs, filters, onChange, onEdit, offerColumn, onAddColumn, onAddColumns }: {
+export function FilterChips({ defs, filters, onChange, onEdit, offerColumn, onAddColumn, onAddColumns, myClub = null }: {
   defs: FieldDef[];
   filters: Filter[];
   onChange: (filters: Filter[]) => void;
   onEdit: (field: string) => void;
   /** The heading of the column a chip's field could be shown as, or null when it already is one (or cannot be). */
   offerColumn?: (field: string) => string | null;
+  /** The manager’s club, so its filter reads "My team: ...". */
+  myClub?: MyClub | null;
   /** The "+" on a chip was clicked: show that field as a column. */
   onAddColumn?: (field: string) => void;
   /** The row's "+ Columns" was clicked: show all of these fields as columns. */
@@ -23,7 +25,7 @@ export function FilterChips({ defs, filters, onChange, onEdit, offerColumn, onAd
 }) {
   const { money } = useApp();
   const byKey = useMemo(() => new Map(defs.map((d) => [d.key, d])), [defs]);
-  const chips = chipsFor(filters, byKey, money);
+  const chips = chipsFor(filters, byKey, money, myClub);
   if (chips.length === 0) return null;
   // with two or more fields to offer, one button adds them all (with one, the chip's own "+" is enough)
   const offered = offerColumn ? offeredFields(chips.map((c) => c.field), offerColumn) : [];
@@ -61,10 +63,13 @@ export function FilterChips({ defs, filters, onChange, onEdit, offerColumn, onAd
           {offered.length} columns
         </button>
       )}
-      <button className="btn quiet clear-btn" onClick={() => onChange([])}>
-        <ClearIcon />
-        Clear all
-      </button>
+      {/* with one chip, its own × does the same */}
+      {chips.length > 1 && (
+        <button className="btn quiet clear-btn" onClick={() => onChange([])}>
+          <ClearIcon />
+          Clear all
+        </button>
+      )}
     </div>
   );
 }

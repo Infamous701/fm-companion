@@ -3,12 +3,22 @@
 
 import type { Filter } from "../bindings";
 
+/** What a quick filter may depend on. */
+export interface QuickContext {
+  /** The in-game date (yyyy-mm-dd). */
+  today: string;
+  /** The club the save’s manager works for, from the latest scan; null when it is not known. */
+  myClubUid: number | null;
+}
+
 export interface QuickFilter {
   id: string;
   label: string;
   hint: string;
-  /** `today` is the in-game date (yyyy-mm-dd). */
-  filters: (today: string) => Filter[];
+  /** Shown instead of the hint when the filter cannot be used (its `filters` gives null). */
+  unavailable?: string;
+  /** The filters it adds; null when it cannot be used now ("My team" with no club known). */
+  filters: (ctx: QuickContext) => Filter[] | null;
 }
 
 /** `2030-06-21` plus `n` months, clamped to the end of a shorter month. */
@@ -24,6 +34,13 @@ export function addMonths(iso: string, n: number): string {
 }
 
 export const QUICK_FILTERS: QuickFilter[] = [
+  {
+    id: "mine",
+    label: "My team",
+    hint: "Players under contract at your club, in all its teams",
+    unavailable: "Your club is not known: the latest scan found no club for your manager",
+    filters: (c) => (c.myClubUid === null ? null : [{ field: "club_uid", op: "eq", value: c.myClubUid }]),
+  },
   {
     id: "young",
     label: "Wonderkids",
@@ -62,18 +79,23 @@ export const QUICK_FILTERS: QuickFilter[] = [
 const same = (a: Filter, b: Filter) =>
   a.field === b.field && a.op === b.op && JSON.stringify(a.value) === JSON.stringify(b.value);
 
-/** Whether every filter of a quick filter is among `current`. */
-export function isActive(q: QuickFilter, today: string, current: Filter[]): boolean {
-  return q.filters(today).every((f) => current.some((c) => same(c, f)));
+/** Whether a quick filter can be used now. */
+export const isAvailable = (q: QuickFilter, ctx: QuickContext): boolean => q.filters(ctx) !== null;
+
+/** Whether every filter of a quick filter is among `current` (never, when it cannot be used). */
+export function isActive(q: QuickFilter, ctx: QuickContext, current: Filter[]): boolean {
+  const wanted = q.filters(ctx);
+  return wanted !== null && wanted.every((f) => current.some((c) => same(c, f)));
 }
 
 /**
  * Turns a quick filter on (replacing any filter on the same field and condition) or, if it is on,
  * off again. Other filters are untouched.
  */
-export function toggleQuick(q: QuickFilter, today: string, current: Filter[]): Filter[] {
-  const wanted = q.filters(today);
-  if (isActive(q, today, current)) return current.filter((c) => !wanted.some((f) => same(c, f)));
+export function toggleQuick(q: QuickFilter, ctx: QuickContext, current: Filter[]): Filter[] {
+  const wanted = q.filters(ctx);
+  if (wanted === null) return current;
+  if (isActive(q, ctx, current)) return current.filter((c) => !wanted.some((f) => same(c, f)));
   const kept = current.filter((c) => !wanted.some((f) => f.field === c.field && f.op === c.op));
   return [...kept, ...wanted];
 }
