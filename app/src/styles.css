@@ -1132,6 +1132,249 @@ h2 {
   color: var(--v5);
 }
 
+/* ---- roles (profile) ---- */
+
+/* the Now / At PA switch, above the Roles and Attributes cards */
+.view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 10px;
+  /* indented to line up with the text inside the cards below: their padding plus the 1px border */
+  padding-left: 23px;
+}
+
+.drawer .view-bar {
+  padding-left: 14px;
+}
+
+/* a small ⓘ: the long explanation is its hover text */
+.info-tip {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  cursor: help;
+}
+
+.info-tip:hover,
+.info-tip:focus-visible {
+  color: var(--text);
+}
+
+.card-title.roles-title {
+  justify-content: flex-start;
+}
+
+.role-phase,
+.card-tag {
+  background: var(--sunken);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+/* the CA / PA pill is a little larger than the other tags: it is the one to read at a glance */
+.card-tag {
+  padding: 3px 13px;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+/* At PA is on: the tag takes the accent, so the mode shows wherever the page is scrolled to */
+.card-tag.pa {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* the right side of a card heading: the role legend, then the CA / PA pill, at the far edge */
+.title-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* in the Best roles heading the pill follows the heading, the tag and the ⓘ, pushed to the far right */
+.roles-title .card-tag {
+  margin-left: auto;
+}
+
+.role-rating {
+  margin-left: 2px;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+
+.role-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.role-row {
+  display: grid;
+  grid-template-columns: 1.2em minmax(9em, 1.6fr) 4.2em minmax(4em, 1.4fr) 3em 3em;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.role-row:hover {
+  background: var(--sunken);
+}
+
+.role-row[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.role-rank {
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.role-pos {
+  font-family: var(--font-display);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.role-bar {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--sunken);
+  overflow: hidden;
+}
+
+.role-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: currentColor;
+}
+
+.role-bar .v1 {
+  color: var(--v1);
+}
+.role-bar .v2 {
+  color: var(--v2);
+}
+.role-bar .v3 {
+  color: var(--v3);
+}
+.role-bar .v4 {
+  color: var(--v4);
+}
+.role-bar .v5 {
+  color: var(--v5);
+}
+
+.role-score {
+  text-align: right;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.role-change {
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.role-change.up {
+  color: var(--ok);
+}
+
+.role-change.down {
+  color: var(--bad);
+}
+
+/* the attributes a picked role counts for (key, preferable) or against: a bar in the gutter and a tint */
+.attr-group li {
+  margin-left: -8px;
+  padding-left: 8px;
+  border-radius: 4px;
+}
+
+.attr-group li.mark-key,
+.mark-legend i.mark-key {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+
+.attr-group li.mark-preferable,
+.mark-legend i.mark-preferable {
+  background: color-mix(in srgb, var(--info) 14%, transparent);
+  box-shadow: inset 3px 0 0 var(--info);
+}
+
+.attr-group li.mark-unnecessary,
+.mark-legend i.mark-unnecessary {
+  background: color-mix(in srgb, var(--bad) 10%, transparent);
+  box-shadow: inset 3px 0 0 var(--bad);
+}
+
+.mark-legend i {
+  font-style: normal;
+  padding: 1px 8px 1px 11px;
+  border-radius: 4px;
+}
+
+/* ---- attributes at PA (profile) ---- */
+
+/* a card heading with controls on the right */
+.card-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.card-title h2,
+.drawer .card .card-title h2 {
+  margin: 0;
+}
+
+/* the change to the value at PA, in its own fixed-width slot so values stay aligned */
+.attr-gain {
+  min-width: 2.2em;
+  text-align: right;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.attr-gain.up {
+  color: var(--ok);
+}
+
+.attr-gain.down {
+  color: var(--bad);
+}
+
+/* a rough guess (determination, leadership, aggression, jumping reach): dashed ring, softer */
+.attr-val.uncertain {
+  opacity: 0.6;
+  outline: 1px dashed var(--border-strong);
+  outline-offset: -1px;
+}
+
 /* 20, the highest, stands out by more than its colour: a tinted pill with a thin ring (for colour-blind eyes, and at a glance) */
 .attr-val.top {
   background: color-mix(in srgb, var(--v5) 16%, var(--sunken));

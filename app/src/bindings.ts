@@ -218,7 +218,82 @@ positions: Array<NamedValue>,
 /**
  * In the order the layout lists them (the game's memory order).
  */
-attributes: Array<NamedValue>, };
+attributes: Array<NamedValue>, 
+/**
+ * How well he fits each in-possession role at each position he is rated 12+ at (`crate::roles`);
+ * `None` when no position qualifies.
+ */
+roles: PlayerRoles | null, 
+/**
+ * His attributes if he reaches his PA (`crate::potential`); `None` when PA is not above CA,
+ * or the model has no projection for his position or age.
+ */
+at_pa: AtPa | null, };
+
+export type AtPa = { 
+/**
+ * The CA the attributes are projected to (his PA).
+ */
+target: number, 
+/**
+ * The position whose growth patterns and CA costs were used: his best role's position, or his best
+ * position when no role qualifies.
+ */
+position: string, 
+/**
+ * The role that chose the position (his best role now); `None` when he has none.
+ */
+based_on: BestRole | null, 
+/**
+ * Only the attributes the model covers for his position group, in name order.
+ */
+attributes: Array<ProjectedValue>, 
+/**
+ * His role ratings on the projected attributes (rounded as shown); his position ratings stay as they are.
+ */
+roles: PlayerRoles | null, };
+
+export type ProjectedValue = { name: string, 
+/**
+ * Rounded to the displayed 1-20 scale.
+ */
+value: number, 
+/**
+ * Never changes in the model (the feet).
+ */
+fixed: boolean, 
+/**
+ * The model is off by 2-3 on average for this one.
+ */
+uncertain: boolean, };
+
+export type RoleRating = { name: string, 
+/**
+ * A weighted average of attributes on the 1-20 scale, plus the position-familiarity term.
+ */
+score: number, key: Array<string>, preferable: Array<string>, 
+/**
+ * Attributes that count against the role.
+ */
+unnecessary: Array<string>, };
+
+export type PositionRoles = { position: string, 
+/**
+ * His rating at the position (1-20).
+ */
+rating: number, roles: Array<RoleRating>, };
+
+export type BestRole = { name: string, position: string, score: number, };
+
+export type PlayerRoles = { 
+/**
+ * Positions he is rated at least `min_position_rating` at, best rated first.
+ */
+positions: Array<PositionRoles>, best: BestRole, 
+/**
+ * Scores closer than this are near-ties.
+ */
+close: number, };
 
 export type StaffProfile = { person: PersonView, ca: number, pa: number, home_reputation: number | null, current_reputation: number | null, world_reputation: number | null, preferred_job: number | null, attributes: Array<NamedValue>, };
 

@@ -1,0 +1,650 @@
+{
+  "_note": "FM27 role definitions: per role and phase, the attributes the game highlights as key and preferable on a player profile (IP: green key, blue preferable; OOP: pink key, violet preferable). Base list: 'FM26: Important Attributes for Every Role' by edgardavids8 on sortitoutsi.net (content 75078, 2025-11-08); IP positions come from the in-game role list at each position (left/right seen on one side, the other assumed mirrored); OOP positions still follow the article's section headings. A role's highlights are the same at every position it is offered at (checked for Winger at ML, MR and AMR, and Playmaking/Inside Winger at MR and AMR). status: confirmed = read from an FM27 screenshot; article = from the article, not yet checked in FM27; incomplete = OOP role, the article lists key attributes only; screenshot = seen in FM27 but missing from the article. 'unnecessary' attributes are not shown in FM27; they come from the article and count against the role (see scoring). moves_to = the position an in-possession role moves into, whose rating the role can use. Attribute names are fm-store's. Scoring is for the in-possession phase only; OOP is not modelled.",
+  "game": "fm27",
+  "scoring": {
+    "_note": "In-possession role score, fitted to the order FM27 lists roles in on player profiles (stars are not used: they depend on the viewing club's staff and are not even sorted the same way as the list). score = (key * sum(key attrs) + preferable * sum(preferable attrs) + unnecessary * sum(unnecessary attrs)) / (key * #key + preferable * #preferable) + familiarity.per_point * (familiarity - familiarity.full), where familiarity is the player's rating at the position, or at the role's moves_to position if that is higher. Roles are listed only at positions rated min_position_rating or more. Scores closer than 'close' should be shown as close: the game's order between them is not predictable from attributes. Evidence (2026-11-13, game 27.0.1.0): 181 role lists from a Liverpool save (67 players, scanned 2026-07-13) and 35 from an Aveley save (2030-06-19), compared by Kendall tau between the game's order and the score order. Attributes only (key 3, preferable 1): tau 0.71 Liverpool, 0.72 Aveley. Full model: about 0.83 Liverpool (fitted), 0.80 Aveley (never used for fitting). key 3 beats key 2 (0.74 vs 0.80 on 168 outfield lists). The moves_to rules held on a later round collected after they were chosen (0.67 -> 0.74). Unnecessary as a penalty took centre-back lists from tau 0.15 to 0.8 and goalkeeper lists from 0.44 to 0.85; one weight (-1.5) fits both. Checked and not used: foot ratings, versatility, per-role offsets, False Nine/Second Striker/Wide Forward moving to AMC/ST, weighting non-highlighted attributes. Known gap: at ML/MR the game ranks Winger lower than this score does.",
+    "phase": "ip",
+    "key": 3,
+    "preferable": 1,
+    "unnecessary": -1.5,
+    "familiarity": {
+      "per_point": 0.12,
+      "full": 20
+    },
+    "min_position_rating": 12,
+    "close": 0.3
+  },
+  "roles": [
+    {
+      "name": "Goalkeeper",
+      "phase": "ip",
+      "positions": ["GK"],
+      "key": ["aerial_reach", "command_of_area", "communication", "handling", "reflexes", "concentration", "positioning", "agility"],
+      "preferable": ["kicking", "one_on_ones", "throwing", "anticipation", "decisions"],
+      "unnecessary": ["eccentricity"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article; unnecessary from the article, supported by FM27 role order (2026-11-13)"
+    },
+    {
+      "name": "Ball-Playing Goalkeeper",
+      "phase": "ip",
+      "positions": ["GK"],
+      "key": ["aerial_reach", "command_of_area", "communication", "handling", "kicking", "reflexes", "concentration", "positioning", "agility"],
+      "preferable": ["eccentricity", "one_on_ones", "passing", "throwing", "anticipation", "composure", "decisions"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "No-Nonsense Goalkeeper",
+      "phase": "ip",
+      "positions": ["GK"],
+      "key": ["aerial_reach", "command_of_area", "communication", "handling", "reflexes", "concentration", "positioning", "agility"],
+      "preferable": ["one_on_ones", "anticipation", "decisions"],
+      "unnecessary": ["passing"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article; unnecessary is passing only: the article also lists eccentricity, but FM27's order puts this role above Goalkeeper for eccentric keepers (13 keepers, 2026-11-13)"
+    },
+    {
+      "name": "Line-Holding Keeper",
+      "phase": "oop",
+      "positions": ["GK"],
+      "key": ["positioning", "concentration"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Sweeper Keeper",
+      "phase": "oop",
+      "positions": ["GK"],
+      "key": ["rushing_out", "anticipation", "decisions"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Centre-Back",
+      "phase": "ip",
+      "positions": ["DC"],
+      "key": ["heading", "marking", "tackling", "anticipation", "positioning", "jumping_reach", "strength"],
+      "preferable": ["aggression", "bravery", "composure", "concentration", "decisions", "pace"],
+      "unnecessary": ["passing"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article; unnecessary from the article, supported by FM27 role order (2026-11-13)"
+    },
+    {
+      "name": "Ball-Playing Centre-Back",
+      "phase": "ip",
+      "positions": ["DC"],
+      "key": ["heading", "marking", "passing", "tackling", "anticipation", "composure", "positioning", "jumping_reach", "strength"],
+      "preferable": ["first_touch", "technique", "aggression", "bravery", "concentration", "decisions", "vision", "pace"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "No-Nonsense Centre-Back",
+      "phase": "ip",
+      "positions": ["DC"],
+      "key": ["heading", "marking", "tackling", "anticipation", "positioning", "jumping_reach", "strength"],
+      "preferable": ["aggression", "bravery", "concentration", "pace"],
+      "unnecessary": ["passing", "composure"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article; unnecessary from the article, supported by FM27 role order (2026-11-13)"
+    },
+    {
+      "name": "Wide Centre-Back",
+      "phase": "ip",
+      "positions": ["DC"],
+      "key": ["heading", "marking", "tackling", "anticipation", "positioning", "jumping_reach", "strength"],
+      "preferable": ["dribbling", "aggression", "bravery", "composure", "concentration", "decisions", "work_rate", "acceleration", "agility", "pace", "stamina"],
+      "unnecessary": ["passing"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article; unnecessary from the article, supported by FM27 role order (2026-11-13)"
+    },
+    {
+      "name": "Advanced Centre-Back",
+      "phase": "ip",
+      "positions": ["DC"],
+      "moves_to": "DM",
+      "key": ["heading", "marking", "passing", "tackling", "technique", "anticipation", "composure", "decisions", "positioning", "teamwork", "jumping_reach", "strength"],
+      "preferable": ["dribbling", "first_touch", "aggression", "bravery", "concentration", "vision", "pace", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Overlapping Centre-Back",
+      "phase": "ip",
+      "positions": ["DC"],
+      "key": ["crossing", "heading", "marking", "tackling", "anticipation", "work_rate", "jumping_reach", "pace", "stamina", "strength"],
+      "preferable": ["dribbling", "technique", "aggression", "bravery", "composure", "concentration", "decisions", "off_the_ball", "positioning", "acceleration", "agility"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Covering Centre-Back",
+      "phase": "oop",
+      "positions": ["DC"],
+      "key": ["anticipation", "pace", "marking"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Stopping Centre-Back",
+      "phase": "oop",
+      "positions": ["DC"],
+      "key": ["aggression", "tackling", "strength"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Covering Wide Centre-Back",
+      "phase": "oop",
+      "positions": ["DC"],
+      "key": ["anticipation", "pace", "marking"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Stopping Wide Centre-Back",
+      "phase": "oop",
+      "positions": ["DC"],
+      "key": ["aggression", "tackling", "strength"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Full-Back",
+      "phase": "ip",
+      "positions": ["DL", "DR"],
+      "key": ["marking", "tackling", "anticipation", "concentration", "positioning", "teamwork", "acceleration"],
+      "preferable": ["crossing", "dribbling", "passing", "technique", "decisions", "work_rate", "agility", "pace", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Inside Full-Back",
+      "phase": "ip",
+      "positions": ["DL", "DR"],
+      "key": ["heading", "marking", "tackling", "anticipation", "positioning", "strength"],
+      "preferable": ["dribbling", "aggression", "bravery", "composure", "concentration", "decisions", "work_rate", "acceleration", "agility", "jumping_reach", "pace", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Holding Full-Back",
+      "phase": "oop",
+      "positions": ["DL", "DR"],
+      "key": ["positioning", "concentration", "marking"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Pressing Full-Back",
+      "phase": "oop",
+      "positions": ["DL", "DR"],
+      "key": ["aggression", "work_rate", "anticipation"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Inside Wing-Back",
+      "phase": "ip",
+      "positions": ["DL", "DR", "WBL", "WBR"],
+      "key": ["passing", "tackling", "anticipation", "composure", "decisions", "positioning", "teamwork", "acceleration"],
+      "preferable": ["first_touch", "marking", "technique", "concentration", "work_rate", "agility", "pace", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Playmaking Wing-Back",
+      "phase": "ip",
+      "positions": ["DL", "DR", "WBL", "WBR"],
+      "key": ["first_touch", "passing", "tackling", "technique", "composure", "decisions", "teamwork", "vision", "acceleration"],
+      "preferable": ["crossing", "dribbling", "marking", "anticipation", "concentration", "off_the_ball", "positioning", "work_rate", "agility", "pace", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; differs from the FM26 article in key"
+    },
+    {
+      "name": "Wing-Back",
+      "phase": "ip",
+      "positions": ["DL", "DR", "WBL", "WBR"],
+      "key": ["crossing", "marking", "tackling", "teamwork", "work_rate", "acceleration", "pace", "stamina"],
+      "preferable": ["dribbling", "first_touch", "passing", "technique", "anticipation", "concentration", "decisions", "off_the_ball", "positioning", "agility", "balance"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Advanced Wing-Back",
+      "phase": "ip",
+      "positions": ["WBL", "WBR"],
+      "key": ["crossing", "dribbling", "technique", "off_the_ball", "teamwork", "work_rate", "acceleration", "agility", "pace", "stamina"],
+      "preferable": ["first_touch", "marking", "passing", "tackling", "anticipation", "decisions", "flair", "positioning", "balance"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Holding Wing-Back",
+      "phase": "oop",
+      "positions": ["WBL", "WBR"],
+      "key": ["positioning", "concentration", "marking"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Pressing Wing-Back",
+      "phase": "oop",
+      "positions": ["WBL", "WBR"],
+      "key": ["aggression", "work_rate", "anticipation"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Defensive Midfielder",
+      "phase": "ip",
+      "positions": ["DM"],
+      "key": ["tackling", "anticipation", "concentration", "positioning", "teamwork"],
+      "preferable": ["first_touch", "marking", "passing", "aggression", "composure", "decisions", "work_rate", "stamina", "strength"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Box-to-Box Midfielder",
+      "phase": "ip",
+      "positions": ["DM"],
+      "key": ["passing", "tackling", "off_the_ball", "teamwork", "work_rate", "stamina"],
+      "preferable": ["dribbling", "finishing", "first_touch", "long_shots", "technique", "aggression", "anticipation", "composure", "decisions", "positioning", "acceleration", "balance", "pace", "strength"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Box-to-Box Playmaker",
+      "phase": "ip",
+      "positions": ["DM"],
+      "key": ["first_touch", "passing", "technique", "composure", "decisions", "off_the_ball", "teamwork", "vision", "work_rate", "stamina"],
+      "preferable": ["dribbling", "long_shots", "marking", "tackling", "anticipation", "positioning", "acceleration", "agility", "balance", "pace"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; differs from the FM26 article in preferable"
+    },
+    {
+      "name": "Deep-Lying Playmaker",
+      "phase": "ip",
+      "positions": ["DM"],
+      "key": ["first_touch", "passing", "technique", "composure", "decisions", "teamwork", "vision"],
+      "preferable": ["marking", "tackling", "anticipation", "concentration", "off_the_ball", "positioning", "work_rate", "balance", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; differs from the FM26 article in key"
+    },
+    {
+      "name": "Half-Back",
+      "phase": "ip",
+      "positions": ["DM"],
+      "key": ["heading", "marking", "tackling", "anticipation", "concentration", "positioning", "teamwork", "jumping_reach", "strength"],
+      "preferable": ["first_touch", "passing", "aggression", "bravery", "composure", "decisions", "work_rate", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Dropping Defensive Midfielder",
+      "phase": "oop",
+      "positions": ["DM"],
+      "key": ["positioning", "decisions", "anticipation"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Pressing Defensive Midfielder",
+      "phase": "oop",
+      "positions": ["DM"],
+      "key": ["aggression", "work_rate", "anticipation"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Screening Defensive Midfielder",
+      "phase": "oop",
+      "positions": ["DM"],
+      "key": ["positioning", "concentration", "marking"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Wide Covering Defensive Midfielder",
+      "phase": "oop",
+      "positions": ["DM"],
+      "key": ["anticipation", "pace", "work_rate"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Central Midfielder",
+      "phase": "ip",
+      "positions": ["MC"],
+      "key": ["first_touch", "passing", "tackling", "decisions", "teamwork"],
+      "preferable": ["technique", "anticipation", "composure", "concentration", "off_the_ball", "positioning", "vision", "work_rate", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Advanced Playmaker",
+      "phase": "ip",
+      "positions": ["MC", "AMC"],
+      "key": ["first_touch", "passing", "technique", "composure", "decisions", "off_the_ball", "teamwork", "vision"],
+      "preferable": ["crossing", "dribbling", "anticipation", "flair", "acceleration", "agility"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; differs from the FM26 article in positions"
+    },
+    {
+      "name": "Midfield Playmaker",
+      "phase": "ip",
+      "positions": ["MC"],
+      "key": ["first_touch", "passing", "technique", "composure", "decisions", "off_the_ball", "teamwork", "vision"],
+      "preferable": ["dribbling", "tackling", "anticipation", "flair", "positioning", "work_rate", "agility", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Wide Central Midfielder",
+      "phase": "ip",
+      "positions": ["MC"],
+      "key": ["first_touch", "passing", "tackling", "decisions", "teamwork"],
+      "preferable": ["crossing", "dribbling", "technique", "anticipation", "composure", "concentration", "off_the_ball", "positioning", "vision", "work_rate", "agility", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Pressing Central Midfielder",
+      "phase": "oop",
+      "positions": ["MC"],
+      "key": ["aggression", "work_rate", "anticipation"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Screening Central Midfielder",
+      "phase": "oop",
+      "positions": ["MC"],
+      "key": ["positioning", "concentration", "marking"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Wide Covering Central Midfielder",
+      "phase": "oop",
+      "positions": ["MC"],
+      "key": ["anticipation", "pace", "work_rate"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Wide Midfielder",
+      "phase": "ip",
+      "positions": ["ML", "MR"],
+      "key": ["crossing", "passing", "technique", "decisions", "teamwork", "work_rate", "pace", "stamina"],
+      "preferable": ["dribbling", "first_touch", "anticipation", "composure", "off_the_ball", "vision", "acceleration", "agility"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; differs from the FM26 article in key"
+    },
+    {
+      "name": "Tracking Wide Midfielder",
+      "phase": "oop",
+      "positions": ["ML", "MR"],
+      "key": ["marking", "work_rate", "stamina"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Wide Outlet Wide Midfielder",
+      "phase": "oop",
+      "positions": ["ML", "MR"],
+      "key": ["off_the_ball", "pace", "anticipation"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Inside Winger",
+      "phase": "ip",
+      "positions": ["ML", "MR", "AML", "AMR"],
+      "moves_to": "AMC",
+      "key": ["dribbling", "first_touch", "technique", "composure", "teamwork", "acceleration", "agility"],
+      "preferable": ["crossing", "long_shots", "passing", "anticipation", "flair", "off_the_ball", "vision", "work_rate", "balance", "pace", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Playmaking Winger",
+      "phase": "ip",
+      "positions": ["ML", "MR", "AML", "AMR"],
+      "moves_to": "AMC",
+      "key": ["crossing", "dribbling", "first_touch", "passing", "technique", "composure", "decisions", "off_the_ball", "teamwork", "vision", "acceleration"],
+      "preferable": ["anticipation", "flair", "work_rate", "agility", "pace", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Winger",
+      "phase": "ip",
+      "positions": ["ML", "MR", "AML", "AMR"],
+      "key": ["crossing", "dribbling", "technique", "teamwork", "acceleration", "agility", "pace"],
+      "preferable": ["first_touch", "passing", "anticipation", "flair", "off_the_ball", "work_rate", "balance", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Attacking Midfielder",
+      "phase": "ip",
+      "positions": ["MC", "AMC"],
+      "key": ["first_touch", "long_shots", "passing", "technique", "composure", "flair", "off_the_ball"],
+      "preferable": ["crossing", "dribbling", "finishing", "anticipation", "decisions", "vision", "acceleration", "agility"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Channel Midfielder",
+      "phase": "ip",
+      "positions": ["MC", "AMC"],
+      "key": ["crossing", "first_touch", "passing", "technique", "composure", "off_the_ball", "work_rate", "acceleration"],
+      "preferable": ["dribbling", "long_shots", "anticipation", "decisions", "flair", "vision", "agility", "pace", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; differs from the FM26 article in positions"
+    },
+    {
+      "name": "Free Role",
+      "phase": "ip",
+      "positions": ["AMC"],
+      "key": ["dribbling", "first_touch", "long_shots", "passing", "technique", "composure", "flair", "off_the_ball", "vision"],
+      "preferable": ["crossing", "finishing", "anticipation", "decisions", "acceleration", "agility"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Second Striker",
+      "phase": "ip",
+      "positions": ["AMC"],
+      "key": ["finishing", "first_touch", "anticipation", "composure", "off_the_ball", "acceleration"],
+      "preferable": ["dribbling", "long_shots", "passing", "technique", "concentration", "decisions", "work_rate", "agility", "pace", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Central Outlet Attacking Midfielder",
+      "phase": "oop",
+      "positions": ["AMC"],
+      "key": ["off_the_ball", "decisions", "anticipation"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Splitting Outlet Attacking Midfielder",
+      "phase": "oop",
+      "positions": ["AMC"],
+      "key": ["off_the_ball", "pace", "anticipation"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Tracking Attacking Midfielder",
+      "phase": "oop",
+      "positions": ["AMC"],
+      "key": ["marking", "work_rate", "stamina"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Wide Forward",
+      "phase": "ip",
+      "positions": ["AML", "AMR"],
+      "key": ["dribbling", "first_touch", "technique", "anticipation", "off_the_ball", "acceleration", "agility", "pace"],
+      "preferable": ["crossing", "finishing", "passing", "composure", "flair", "work_rate", "balance", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Inside Forward",
+      "phase": "ip",
+      "positions": ["AML", "AMR"],
+      "moves_to": "AMC",
+      "key": ["dribbling", "first_touch", "technique", "anticipation", "composure", "off_the_ball", "acceleration", "agility"],
+      "preferable": ["crossing", "finishing", "long_shots", "passing", "flair", "vision", "work_rate", "balance", "pace", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Inside Outlet Winger",
+      "phase": "oop",
+      "positions": ["AML", "AMR"],
+      "key": ["off_the_ball", "decisions", "anticipation"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Tracking Winger",
+      "phase": "oop",
+      "positions": ["AML", "AMR"],
+      "key": ["marking", "work_rate", "stamina"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Wide Outlet Winger",
+      "phase": "oop",
+      "positions": ["AML", "AMR"],
+      "key": ["off_the_ball", "pace", "anticipation"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Winger",
+      "phase": "oop",
+      "positions": ["AML"],
+      "key": ["anticipation", "decisions", "teamwork", "work_rate", "acceleration"],
+      "preferable": ["marking", "aggression", "off_the_ball", "agility", "pace", "stamina"],
+      "status": "screenshot",
+      "source": "FM27 screenshot (Yan Diomande, AM (L), 2030-06-19); not in the FM26 article",
+      "_check": "positions: seen at AML only"
+    },
+    {
+      "name": "Centre Forward",
+      "phase": "ip",
+      "positions": ["ST"],
+      "key": ["finishing", "first_touch", "heading", "technique", "composure", "off_the_ball", "acceleration", "strength"],
+      "preferable": ["dribbling", "passing", "anticipation", "decisions", "agility", "balance", "jumping_reach", "pace"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Channel Forward",
+      "phase": "ip",
+      "positions": ["ST"],
+      "key": ["dribbling", "finishing", "first_touch", "technique", "composure", "off_the_ball", "work_rate", "acceleration"],
+      "preferable": ["crossing", "heading", "passing", "anticipation", "decisions", "agility", "balance", "pace", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Deep-Lying Forward",
+      "phase": "ip",
+      "positions": ["ST"],
+      "key": ["finishing", "first_touch", "technique", "composure", "off_the_ball", "strength"],
+      "preferable": ["dribbling", "passing", "anticipation", "decisions", "teamwork", "vision", "balance"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "False Nine",
+      "phase": "ip",
+      "positions": ["ST"],
+      "key": ["dribbling", "first_touch", "passing", "technique", "composure", "decisions", "off_the_ball", "teamwork", "vision", "acceleration"],
+      "preferable": ["finishing", "anticipation", "flair", "agility", "balance"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Poacher",
+      "phase": "ip",
+      "positions": ["ST"],
+      "key": ["finishing", "heading", "anticipation", "composure", "concentration", "off_the_ball", "acceleration"],
+      "preferable": ["first_touch", "technique", "decisions", "balance"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Target Forward",
+      "phase": "ip",
+      "positions": ["ST"],
+      "key": ["finishing", "heading", "aggression", "bravery", "composure", "off_the_ball", "balance", "jumping_reach", "strength"],
+      "preferable": ["first_touch", "anticipation", "decisions", "teamwork"],
+      "status": "confirmed",
+      "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
+    },
+    {
+      "name": "Central Outlet Centre Forward",
+      "phase": "oop",
+      "positions": ["ST"],
+      "key": ["off_the_ball", "decisions", "anticipation"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Splitting Outlet Centre Forward",
+      "phase": "oop",
+      "positions": ["ST"],
+      "key": ["off_the_ball", "pace", "anticipation"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    },
+    {
+      "name": "Tracking Centre Forward",
+      "phase": "oop",
+      "positions": ["ST"],
+      "key": ["marking", "work_rate", "stamina"],
+      "preferable": [],
+      "status": "incomplete",
+      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+    }
+  ]
+}

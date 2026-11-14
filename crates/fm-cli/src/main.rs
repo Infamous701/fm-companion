@@ -4,6 +4,7 @@ mod find_value;
 mod pick;
 mod players;
 mod probe;
+mod raw_attributes;
 mod scan;
 mod session {
     pub use fm_sync::session::*;
@@ -51,6 +52,11 @@ enum Command {
     /// Dump the memory of one object, slot by slot, showing which slots hold strings. Used to
     /// find unknown fields. Needs FM running. Writes nothing.
     Probe(probe::Args),
+
+    /// Write every player's CA, PA, position ratings and attributes as stored (0-100) to a CSV,
+    /// for research. Needs FM running with a save loaded. Writes nothing to the game or the
+    /// database.
+    RawAttributes(raw_attributes::Args),
 }
 
 fn main() -> ExitCode {
@@ -63,6 +69,7 @@ fn main() -> ExitCode {
         Command::Staff(args) => staff::run(&args),
         Command::Probe(args) => probe::run(&args),
         Command::FindValue(args) => find_value::run(&args),
+        Command::RawAttributes(args) => raw_attributes::run(&args),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

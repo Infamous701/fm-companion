@@ -1,5 +1,7 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { PersonView, PlayerProfile } from "../bindings";
+import { CA_TITLE, atPaState, loadAttrView, paTitle, projectionMap, saveAttrView, type AttrView } from "../lib/atPa";
+import { marksFor, pickedRole, rolesFor, topRoles } from "../lib/roles";
 import { GK_TECHNICAL_KEYS, PLAYER_GROUPS, attributeLabel, type Group } from "../lib/groups";
 import { attributeSections } from "../lib/sheet";
 import { useApp } from "../lib/context";
@@ -13,6 +15,7 @@ import { PersonPhoto } from "./PersonPhoto";
 import { PositionList } from "./PositionList";
 import { PositionRatings } from "./PositionRatings";
 import { ReputationBars } from "./ReputationBars";
+import { RolesCard } from "./RolesCard";
 import { AttributeGroup, Fact, Money, UnverifiedBadge } from "./parts";
 
 /** Name, id, age, nation, height, club and contract: the top of any profile. */
@@ -171,6 +174,31 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
   const shownPositions = pr.positions.filter((x) => x.value >= 10);
   const positionRatings = new Map(pr.positions.map((x) => [x.name, x.value]));
   const groups = profileGroups(pr.best_position === "GK");
+  const [view, setView] = useState<AttrView>(loadAttrView);
+  const pickView = (v: AttrView) => {
+    setView(v);
+    saveAttrView(v);
+  };
+  const paState = atPaState(pr);
+  // The switch is there for everyone the projection can speak about, including players at their ceiling (it is not
+  // greyed out: with little or no room to grow the view just shows few or no changes).
+  const showPa = paState !== "none" && view === "pa";
+  const projected = showPa ? projectionMap(pr) : undefined;
+  // Only in the PA view, and without the number (it is in the header tile): the default view needs no flag, and a PA
+  // pill on each card says which mode they are in once the switch has scrolled out of sight.
+  const tag = showPa ? (
+    <span className="badge card-tag pa" title="Potential ability">
+      PA
+    </span>
+  ) : null;
+  // The roles card follows the same switch. The picked role belongs to one list: a pick that is not shown (another
+  // profile was opened, or the At PA list differs) means no highlight.
+  const [picked, setPicked] = useState<string | null>(null);
+  const shownRoles = rolesFor(pr, showPa);
+  const top = topRoles(shownRoles);
+  const selected = pickedRole(top, picked);
+  const selectedRole = selected?.role;
+  const marks = marksFor(selectedRole);
 
   return (
     <>
@@ -217,15 +245,55 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
         </div>
       </section>
 
+      {paState !== "none" && (
+        <div className="view-bar">
+          <span className="seg" role="radiogroup" aria-label="Show his attributes and roles at">
+            <button role="radio" aria-checked={!showPa} aria-label={`Current ability ${pr.ca}`} title={CA_TITLE} className={!showPa ? "on" : undefined} onClick={() => pickView("now")}>
+              CA {pr.ca}
+            </button>
+            <button role="radio" aria-checked={showPa} aria-label={`Potential ability ${pr.pa}`} title={paTitle(pr)} className={showPa ? "on" : undefined} onClick={() => pickView("pa")}>
+              PA {pr.pa}
+            </button>
+          </span>
+        </div>
+      )}
+
+      {shownRoles && top.length > 0 && (
+        <RolesCard
+          tag={tag}
+          top={top}
+          now={showPa ? pr.roles : null}
+          selected={selected?.id}
+          onSelect={setPicked}
+        />
+      )}
+
       <section className="card">
-        <h2>Attributes</h2>
+        <div className="card-title">
+          <h2>Attributes</h2>
+          <span className="title-right">
+            {selectedRole && (
+              <span className="mark-legend small">
+                <span className="muted">{selectedRole.name} ({selected?.position}):</span> <i className="mark-key">key</i>{" "}
+                <i className="mark-preferable">preferable</i>
+                {selectedRole.unnecessary.length > 0 && (
+                  <>
+                    {" "}
+                    <i className="mark-unnecessary" title="Not shown in the game; they count against the role">counts against</i>
+                  </>
+                )}
+              </span>
+            )}
+            {tag}
+          </span>
+        </div>
         <div className="attr-groups">
           {groups.shown.map((g) => (
-            <AttributeGroup key={g.title} group={g} values={values} isUnverified={(k) => unverified.playerAttribute(k)} />
+            <AttributeGroup key={g.title} group={g} values={values} isUnverified={(k) => unverified.playerAttribute(k)} projected={projected} marks={marks} />
           ))}
           <PersonalityGroup p={pr.person} />
           {groups.hidden.map((g) => (
-            <AttributeGroup key={g.title} group={g} values={values} isUnverified={(k) => unverified.playerAttribute(k)} />
+            <AttributeGroup key={g.title} group={g} values={values} isUnverified={(k) => unverified.playerAttribute(k)} marks={marks} />
           ))}
         </div>
       </section>

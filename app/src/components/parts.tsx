@@ -1,8 +1,21 @@
 import type { ReactNode } from "react";
+import type { ProjectedValue } from "../bindings";
+import { gainText, projectedTitle } from "../lib/atPa";
+import type { Mark } from "../lib/roles";
 import { attributeLabel, type Group } from "../lib/groups";
 import { useApp } from "../lib/context";
+import { InfoIcon } from "./Icons";
 import { WAGE_PERIODS, formatMoney, formatPounds, formatWage } from "../lib/money";
 import { isTopRating, ratingBand } from "../lib/ratings";
+
+/** A small ⓘ with the longer explanation on hover (and for screen readers), so the screen itself stays short. */
+export function InfoTip({ text }: { text: string }) {
+  return (
+    <span className="info-tip" tabIndex={0} role="img" aria-label={text} title={text}>
+      <InfoIcon />
+    </span>
+  );
+}
 
 /** Marks a value that has not been checked against the game. */
 export function UnverifiedBadge({ title }: { title?: string }) {
@@ -40,11 +53,18 @@ export interface Row {
   unverified: boolean;
 }
 
-/** One group of attributes, rows in the order the group lists them. Keys the person lacks are skipped. */
-export function AttributeGroup({ group, values, isUnverified }: {
+/**
+ * One group of attributes, rows in the order the group lists them. Keys the person lacks are skipped. With
+ * `projected` (the "at PA" view), a row the projection covers shows its projected value and the change; the
+ * others keep today's value. With `marks` (a role picked in the Roles card), the attributes it counts or
+ * counts against are highlighted.
+ */
+export function AttributeGroup({ group, values, isUnverified, projected, marks }: {
   group: Group;
   values: Map<string, number>;
   isUnverified: (key: string) => boolean;
+  projected?: Map<string, ProjectedValue>;
+  marks?: Map<string, Mark>;
 }) {
   const rows: Row[] = group.keys
     .filter((k) => values.has(k))
@@ -54,13 +74,28 @@ export function AttributeGroup({ group, values, isUnverified }: {
     <div className={`attr-group${group.hiddenInGame ? " hidden-group" : ""}`}>
       <h3>{group.title}</h3>
       <ul>
-        {rows.map((r) => (
-          <li key={r.key}>
-            <span className="attr-name">{attributeLabel(r.key)}</span>
-            <span className={`attr-val ${ratingBand(r.value)}${isTopRating(r.value) ? " top" : ""}`}>{r.value}</span>
-            {r.unverified && !group.hiddenInGame && <UnverifiedBadge />}
-          </li>
-        ))}
+        {rows.map((r) => {
+          const p = projected?.get(r.key);
+          const shown = p ? p.value : r.value;
+          const gain = p ? gainText(r.value, p.value) : "";
+          return (
+            <li key={r.key} className={marks?.has(r.key) ? `mark-${marks.get(r.key)}` : undefined}>
+              <span className="attr-name">{attributeLabel(r.key)}</span>
+              {projected && (
+                <span className={`attr-gain${gain.startsWith("+") ? " up" : gain ? " down" : ""}`} aria-hidden={!gain}>
+                  {gain}
+                </span>
+              )}
+              <span
+                className={`attr-val ${ratingBand(shown)}${isTopRating(shown) ? " top" : ""}${p?.uncertain ? " uncertain" : ""}`}
+                title={p ? projectedTitle(r.value, p) : undefined}
+              >
+                {shown}
+              </span>
+              {r.unverified && !group.hiddenInGame && <UnverifiedBadge />}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

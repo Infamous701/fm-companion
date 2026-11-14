@@ -7,6 +7,8 @@
 //!   leaves the database exactly as it was.
 
 mod data;
+pub mod potential;
+pub mod roles;
 mod profile;
 mod query;
 mod user;
@@ -21,13 +23,15 @@ pub use data::{
     Team,
 };
 pub use profile::{
-    ClubProfile, ContractView, DbSummary, NamedValue, PersonHit, PersonView, PlaceHit, PlayerProfile, ScanInfo,
+    AtPa, ClubProfile, ContractView, DbSummary, NamedValue, PersonHit, PersonView, PlaceHit, PlayerProfile,
+    ProjectedValue, ScanInfo,
     StaffProfile, TeamView, MAX_HITS,
 };
 pub use query::{
     ClubRow, FieldDef, FieldKind, Filter, Op, Page, PlayerRow, Query, Sort, StaffRow, Subject, Suggested, Value,
     MAX_COLUMNS, MAX_LIMIT, MAX_SORTS,
 };
+pub use roles::{BestRole, PlayerRoles, PositionRoles, RoleRating};
 pub use user::{
     Preset, PresetDef, ShortlistEntry, VerificationCounts, VerificationEntry, VerificationMark,
     VerificationResult,

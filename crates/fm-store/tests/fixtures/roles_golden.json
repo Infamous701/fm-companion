@@ -1,0 +1,3535 @@
+{
+ "_note": "Inputs from the FM27 Liverpool scan (2026-07-13). cases: expected values from an independent JS implementation of the formula in roles/fm27.json. game_orders: in-game IP role orders (2026-11-13) that the model reproduces exactly, as a regression guard.",
+ "cases": [
+  {
+   "player": "Harry Kane",
+   "attributes": {
+    "crossing": 12,
+    "dribbling": 14,
+    "finishing": 19,
+    "heading": 17,
+    "long_shots": 17,
+    "marking": 8,
+    "off_the_ball": 18,
+    "passing": 18,
+    "penalty_taking": 19,
+    "tackling": 9,
+    "vision": 18,
+    "handling": 2,
+    "aerial_reach": 3,
+    "command_of_area": 1,
+    "communication": 1,
+    "kicking": 2,
+    "throwing": 2,
+    "anticipation": 18,
+    "decisions": 18,
+    "one_on_ones": 1,
+    "positioning": 8,
+    "reflexes": 1,
+    "first_touch": 18,
+    "technique": 17,
+    "left_foot": 16,
+    "right_foot": 20,
+    "flair": 12,
+    "corners": 11,
+    "teamwork": 16,
+    "work_rate": 12,
+    "long_throws": 8,
+    "eccentricity": 3,
+    "rushing_out": 3,
+    "punching": 2,
+    "acceleration": 11,
+    "free_kicks": 12,
+    "strength": 16,
+    "stamina": 16,
+    "pace": 13,
+    "jumping_reach": 16,
+    "leadership": 17,
+    "dirtiness": 13,
+    "balance": 18,
+    "bravery": 15,
+    "consistency": 19,
+    "aggression": 13,
+    "agility": 12,
+    "important_matches": 11,
+    "injury_proneness": 10,
+    "versatility": 9,
+    "natural_fitness": 16,
+    "determination": 19,
+    "composure": 19,
+    "concentration": 16
+   },
+   "ratings": {
+    "AMC": 15,
+    "AML": 12,
+    "AMR": 12,
+    "DC": 1,
+    "DL": 1,
+    "DM": 10,
+    "DR": 1,
+    "GK": 5,
+    "MC": 12,
+    "ML": 1,
+    "MR": 1,
+    "ST": 20,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   },
+   "expected": {
+    "positions": [
+     {
+      "position": "ST",
+      "rating": 20,
+      "roles": [
+       {
+        "name": "Deep-Lying Forward",
+        "score": 17.64
+       },
+       {
+        "name": "Poacher",
+        "score": 17
+       },
+       {
+        "name": "Target Forward",
+        "score": 16.870967741935484
+       },
+       {
+        "name": "Centre Forward",
+        "score": 16.625
+       },
+       {
+        "name": "False Nine",
+        "score": 16.571428571428573
+       },
+       {
+        "name": "Channel Forward",
+        "score": 15.93939393939394
+       }
+      ]
+     },
+     {
+      "position": "AMC",
+      "rating": 15,
+      "roles": [
+       {
+        "name": "Advanced Playmaker",
+        "score": 16.23333333333333
+       },
+       {
+        "name": "Attacking Midfielder",
+        "score": 15.917241379310346
+       },
+       {
+        "name": "Second Striker",
+        "score": 15.9
+       },
+       {
+        "name": "Free Role",
+        "score": 15.854545454545454
+       },
+       {
+        "name": "Channel Midfielder",
+        "score": 14.945454545454545
+       }
+      ]
+     },
+     {
+      "position": "MC",
+      "rating": 12,
+      "roles": [
+       {
+        "name": "Advanced Playmaker",
+        "score": 15.873333333333331
+       },
+       {
+        "name": "Attacking Midfielder",
+        "score": 15.557241379310344
+       },
+       {
+        "name": "Midfield Playmaker",
+        "score": 15.50875
+       },
+       {
+        "name": "Central Midfielder",
+        "score": 14.831666666666667
+       },
+       {
+        "name": "Channel Midfielder",
+        "score": 14.585454545454546
+       },
+       {
+        "name": "Wide Central Midfielder",
+        "score": 14.484444444444446
+       }
+      ]
+     },
+     {
+      "position": "AML",
+      "rating": 12,
+      "roles": [
+       {
+        "name": "Playmaking Winger",
+        "score": 15.297435897435898
+       },
+       {
+        "name": "Inside Forward",
+        "score": 15.164705882352942
+       },
+       {
+        "name": "Inside Winger",
+        "score": 14.80625
+       },
+       {
+        "name": "Wide Forward",
+        "score": 14.32125
+       },
+       {
+        "name": "Winger",
+        "score": 13.350344827586206
+       }
+      ]
+     },
+     {
+      "position": "AMR",
+      "rating": 12,
+      "roles": [
+       {
+        "name": "Playmaking Winger",
+        "score": 15.297435897435898
+       },
+       {
+        "name": "Inside Forward",
+        "score": 15.164705882352942
+       },
+       {
+        "name": "Inside Winger",
+        "score": 14.80625
+       },
+       {
+        "name": "Wide Forward",
+        "score": 14.32125
+       },
+       {
+        "name": "Winger",
+        "score": 13.350344827586206
+       }
+      ]
+     }
+    ],
+    "best": {
+     "name": "Deep-Lying Forward",
+     "position": "ST",
+     "score": 17.64
+    }
+   }
+  },
+  {
+   "player": "Bukayo Saka",
+   "attributes": {
+    "crossing": 15,
+    "dribbling": 17,
+    "finishing": 14,
+    "heading": 9,
+    "long_shots": 17,
+    "marking": 8,
+    "off_the_ball": 17,
+    "passing": 13,
+    "penalty_taking": 15,
+    "tackling": 10,
+    "vision": 15,
+    "handling": 1,
+    "aerial_reach": 2,
+    "command_of_area": 3,
+    "communication": 2,
+    "kicking": 1,
+    "throwing": 1,
+    "anticipation": 16,
+    "decisions": 16,
+    "one_on_ones": 1,
+    "positioning": 10,
+    "reflexes": 1,
+    "first_touch": 16,
+    "technique": 17,
+    "left_foot": 20,
+    "right_foot": 11,
+    "flair": 16,
+    "corners": 18,
+    "teamwork": 17,
+    "work_rate": 16,
+    "long_throws": 6,
+    "eccentricity": 4,
+    "rushing_out": 3,
+    "punching": 3,
+    "acceleration": 17,
+    "free_kicks": 14,
+    "strength": 13,
+    "stamina": 16,
+    "pace": 15,
+    "jumping_reach": 9,
+    "leadership": 14,
+    "dirtiness": 8,
+    "balance": 18,
+    "bravery": 12,
+    "consistency": 15,
+    "aggression": 13,
+    "agility": 16,
+    "important_matches": 15,
+    "injury_proneness": 8,
+    "versatility": 18,
+    "natural_fitness": 18,
+    "determination": 17,
+    "composure": 15,
+    "concentration": 14
+   },
+   "ratings": {
+    "AMC": 1,
+    "AML": 17,
+    "AMR": 20,
+    "DC": 1,
+    "DL": 1,
+    "DM": 1,
+    "DR": 1,
+    "GK": 1,
+    "MC": 8,
+    "ML": 14,
+    "MR": 14,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 8,
+    "WBR": 8
+   },
+   "expected": {
+    "positions": [
+     {
+      "position": "AMR",
+      "rating": 20,
+      "roles": [
+       {
+        "name": "Inside Winger",
+        "score": 16.21875
+       },
+       {
+        "name": "Winger",
+        "score": 16.20689655172414
+       },
+       {
+        "name": "Wide Forward",
+        "score": 16.125
+       },
+       {
+        "name": "Inside Forward",
+        "score": 16.11764705882353
+       },
+       {
+        "name": "Playmaking Winger",
+        "score": 15.897435897435898
+       }
+      ]
+     },
+     {
+      "position": "AML",
+      "rating": 17,
+      "roles": [
+       {
+        "name": "Inside Winger",
+        "score": 15.85875
+       },
+       {
+        "name": "Winger",
+        "score": 15.84689655172414
+       },
+       {
+        "name": "Wide Forward",
+        "score": 15.765
+       },
+       {
+        "name": "Inside Forward",
+        "score": 15.75764705882353
+       },
+       {
+        "name": "Playmaking Winger",
+        "score": 15.537435897435898
+       }
+      ]
+     },
+     {
+      "position": "ML",
+      "rating": 14,
+      "roles": [
+       {
+        "name": "Inside Winger",
+        "score": 15.49875
+       },
+       {
+        "name": "Winger",
+        "score": 15.486896551724138
+       },
+       {
+        "name": "Playmaking Winger",
+        "score": 15.177435897435897
+       },
+       {
+        "name": "Wide Midfielder",
+        "score": 15.03
+       }
+      ]
+     },
+     {
+      "position": "MR",
+      "rating": 14,
+      "roles": [
+       {
+        "name": "Inside Winger",
+        "score": 15.49875
+       },
+       {
+        "name": "Winger",
+        "score": 15.486896551724138
+       },
+       {
+        "name": "Playmaking Winger",
+        "score": 15.177435897435897
+       },
+       {
+        "name": "Wide Midfielder",
+        "score": 15.03
+       }
+      ]
+     }
+    ],
+    "best": {
+     "name": "Inside Winger",
+     "position": "AMR",
+     "score": 16.21875
+    }
+   }
+  },
+  {
+   "player": "Lionel Messi",
+   "attributes": {
+    "crossing": 16,
+    "dribbling": 20,
+    "finishing": 17,
+    "heading": 10,
+    "long_shots": 16,
+    "marking": 4,
+    "off_the_ball": 15,
+    "passing": 19,
+    "penalty_taking": 17,
+    "tackling": 7,
+    "vision": 20,
+    "handling": 1,
+    "aerial_reach": 2,
+    "command_of_area": 1,
+    "communication": 1,
+    "kicking": 3,
+    "throwing": 1,
+    "anticipation": 17,
+    "decisions": 18,
+    "one_on_ones": 3,
+    "positioning": 5,
+    "reflexes": 3,
+    "first_touch": 19,
+    "technique": 20,
+    "left_foot": 20,
+    "right_foot": 12,
+    "flair": 18,
+    "corners": 15,
+    "teamwork": 11,
+    "work_rate": 6,
+    "long_throws": 4,
+    "eccentricity": 4,
+    "rushing_out": 1,
+    "punching": 3,
+    "acceleration": 13,
+    "free_kicks": 18,
+    "strength": 9,
+    "stamina": 11,
+    "pace": 10,
+    "jumping_reach": 6,
+    "leadership": 17,
+    "dirtiness": 10,
+    "balance": 18,
+    "bravery": 10,
+    "consistency": 16,
+    "aggression": 10,
+    "agility": 15,
+    "important_matches": 19,
+    "injury_proneness": 10,
+    "versatility": 12,
+    "natural_fitness": 14,
+    "determination": 17,
+    "composure": 17,
+    "concentration": 15
+   },
+   "ratings": {
+    "AMC": 19,
+    "AML": 11,
+    "AMR": 20,
+    "DC": 1,
+    "DL": 1,
+    "DM": 1,
+    "DR": 1,
+    "GK": 1,
+    "MC": 8,
+    "ML": 8,
+    "MR": 12,
+    "ST": 19,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   },
+   "expected": {
+    "positions": [
+     {
+      "position": "AMR",
+      "rating": 20,
+      "roles": [
+       {
+        "name": "Inside Forward",
+        "score": 16.441176470588236
+       },
+       {
+        "name": "Playmaking Winger",
+        "score": 16.435897435897434
+       },
+       {
+        "name": "Inside Winger",
+        "score": 15.96875
+       },
+       {
+        "name": "Wide Forward",
+        "score": 15.90625
+       },
+       {
+        "name": "Winger",
+        "score": 15.10344827586207
+       }
+      ]
+     },
+     {
+      "position": "AMC",
+      "rating": 19,
+      "roles": [
+       {
+        "name": "Free Role",
+        "score": 17.698181818181816
+       },
+       {
+        "name": "Attacking Midfielder",
+        "score": 17.397241379310344
+       },
+       {
+        "name": "Advanced Playmaker",
+        "score": 17.08
+       },
+       {
+        "name": "Second Striker",
+        "score": 15.737142857142858
+       },
+       {
+        "name": "Channel Midfielder",
+        "score": 15.637575757575759
+       }
+      ]
+     },
+     {
+      "position": "ST",
+      "rating": 19,
+      "roles": [
+       {
+        "name": "False Nine",
+        "score": 17.05142857142857
+       },
+       {
+        "name": "Deep-Lying Forward",
+        "score": 16.439999999999998
+       },
+       {
+        "name": "Channel Forward",
+        "score": 15.486060606060606
+       },
+       {
+        "name": "Poacher",
+        "score": 15.360000000000001
+       },
+       {
+        "name": "Centre Forward",
+        "score": 14.97375
+       },
+       {
+        "name": "Target Forward",
+        "score": 12.815483870967743
+       }
+      ]
+     },
+     {
+      "position": "MR",
+      "rating": 12,
+      "roles": [
+       {
+        "name": "Playmaking Winger",
+        "score": 16.315897435897433
+       },
+       {
+        "name": "Inside Winger",
+        "score": 15.84875
+       },
+       {
+        "name": "Winger",
+        "score": 14.14344827586207
+       },
+       {
+        "name": "Wide Midfielder",
+        "score": 13.69625
+       }
+      ]
+     }
+    ],
+    "best": {
+     "name": "Free Role",
+     "position": "AMC",
+     "score": 17.698181818181816
+    }
+   }
+  },
+  {
+   "player": "Gianluigi Donnarumma",
+   "attributes": {
+    "crossing": 2,
+    "dribbling": 6,
+    "finishing": 1,
+    "heading": 7,
+    "long_shots": 2,
+    "marking": 3,
+    "off_the_ball": 2,
+    "passing": 13,
+    "penalty_taking": 6,
+    "tackling": 7,
+    "vision": 8,
+    "handling": 16,
+    "aerial_reach": 15,
+    "command_of_area": 14,
+    "communication": 14,
+    "kicking": 14,
+    "throwing": 13,
+    "anticipation": 16,
+    "decisions": 15,
+    "one_on_ones": 17,
+    "positioning": 16,
+    "reflexes": 18,
+    "first_touch": 11,
+    "technique": 6,
+    "left_foot": 8,
+    "right_foot": 20,
+    "flair": 6,
+    "corners": 4,
+    "teamwork": 15,
+    "work_rate": 13,
+    "long_throws": 8,
+    "eccentricity": 9,
+    "rushing_out": 11,
+    "punching": 15,
+    "acceleration": 10,
+    "free_kicks": 7,
+    "strength": 13,
+    "stamina": 15,
+    "pace": 11,
+    "jumping_reach": 18,
+    "leadership": 14,
+    "dirtiness": 4,
+    "balance": 17,
+    "bravery": 16,
+    "consistency": 15,
+    "aggression": 12,
+    "agility": 16,
+    "important_matches": 15,
+    "injury_proneness": 4,
+    "versatility": 13,
+    "natural_fitness": 15,
+    "determination": 15,
+    "composure": 13,
+    "concentration": 15
+   },
+   "ratings": {
+    "AMC": 1,
+    "AML": 1,
+    "AMR": 1,
+    "DC": 1,
+    "DL": 1,
+    "DM": 1,
+    "DR": 1,
+    "GK": 20,
+    "MC": 1,
+    "ML": 1,
+    "MR": 1,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   },
+   "expected": {
+    "positions": [
+     {
+      "position": "GK",
+      "rating": 20,
+      "roles": [
+       {
+        "name": "Ball-Playing Goalkeeper",
+        "score": 15
+       },
+       {
+        "name": "Goalkeeper",
+        "score": 14.948275862068966
+       },
+       {
+        "name": "No-Nonsense Goalkeeper",
+        "score": 14.833333333333334
+       }
+      ]
+     }
+    ],
+    "best": {
+     "name": "Ball-Playing Goalkeeper",
+     "position": "GK",
+     "score": 15
+    }
+   }
+  },
+  {
+   "player": "Achraf Hakimi",
+   "attributes": {
+    "crossing": 15,
+    "dribbling": 15,
+    "finishing": 13,
+    "heading": 11,
+    "long_shots": 13,
+    "marking": 13,
+    "off_the_ball": 17,
+    "passing": 15,
+    "penalty_taking": 10,
+    "tackling": 13,
+    "vision": 13,
+    "handling": 2,
+    "aerial_reach": 3,
+    "command_of_area": 1,
+    "communication": 2,
+    "kicking": 1,
+    "throwing": 1,
+    "anticipation": 13,
+    "decisions": 13,
+    "one_on_ones": 3,
+    "positioning": 13,
+    "reflexes": 3,
+    "first_touch": 15,
+    "technique": 14,
+    "left_foot": 10,
+    "right_foot": 20,
+    "flair": 14,
+    "corners": 7,
+    "teamwork": 13,
+    "work_rate": 17,
+    "long_throws": 11,
+    "eccentricity": 3,
+    "rushing_out": 2,
+    "punching": 2,
+    "acceleration": 18,
+    "free_kicks": 13,
+    "strength": 12,
+    "stamina": 18,
+    "pace": 18,
+    "jumping_reach": 11,
+    "leadership": 15,
+    "dirtiness": 8,
+    "balance": 14,
+    "bravery": 12,
+    "consistency": 17,
+    "aggression": 16,
+    "agility": 15,
+    "important_matches": 15,
+    "injury_proneness": 5,
+    "versatility": 15,
+    "natural_fitness": 19,
+    "determination": 16,
+    "composure": 13,
+    "concentration": 13
+   },
+   "ratings": {
+    "AMC": 1,
+    "AML": 8,
+    "AMR": 10,
+    "DC": 1,
+    "DL": 12,
+    "DM": 1,
+    "DR": 20,
+    "GK": 1,
+    "MC": 1,
+    "ML": 12,
+    "MR": 15,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 13,
+    "WBR": 20
+   },
+   "expected": {
+    "positions": [
+     {
+      "position": "DR",
+      "rating": 20,
+      "roles": [
+       {
+        "name": "Wing-Back",
+        "score": 15.2
+       },
+       {
+        "name": "Playmaking Wing-Back",
+        "score": 14.421052631578947
+       },
+       {
+        "name": "Full-Back",
+        "score": 14.266666666666667
+       },
+       {
+        "name": "Inside Wing-Back",
+        "score": 14.25
+       },
+       {
+        "name": "Inside Full-Back",
+        "score": 13.466666666666667
+       }
+      ]
+     },
+     {
+      "position": "WBR",
+      "rating": 20,
+      "roles": [
+       {
+        "name": "Advanced Wing-Back",
+        "score": 15.461538461538462
+       },
+       {
+        "name": "Wing-Back",
+        "score": 15.2
+       },
+       {
+        "name": "Playmaking Wing-Back",
+        "score": 14.421052631578947
+       },
+       {
+        "name": "Inside Wing-Back",
+        "score": 14.25
+       }
+      ]
+     },
+     {
+      "position": "MR",
+      "rating": 15,
+      "roles": [
+       {
+        "name": "Winger",
+        "score": 14.813793103448276
+       },
+       {
+        "name": "Wide Midfielder",
+        "score": 14.65
+       },
+       {
+        "name": "Inside Winger",
+        "score": 14.275
+       },
+       {
+        "name": "Playmaking Winger",
+        "score": 14.220512820512822
+       }
+      ]
+     },
+     {
+      "position": "WBL",
+      "rating": 13,
+      "roles": [
+       {
+        "name": "Advanced Wing-Back",
+        "score": 14.621538461538462
+       },
+       {
+        "name": "Wing-Back",
+        "score": 14.36
+       },
+       {
+        "name": "Playmaking Wing-Back",
+        "score": 13.581052631578947
+       },
+       {
+        "name": "Inside Wing-Back",
+        "score": 13.41
+       }
+      ]
+     },
+     {
+      "position": "DL",
+      "rating": 12,
+      "roles": [
+       {
+        "name": "Wing-Back",
+        "score": 14.239999999999998
+       },
+       {
+        "name": "Playmaking Wing-Back",
+        "score": 13.461052631578948
+       },
+       {
+        "name": "Full-Back",
+        "score": 13.306666666666668
+       },
+       {
+        "name": "Inside Wing-Back",
+        "score": 13.29
+       },
+       {
+        "name": "Inside Full-Back",
+        "score": 12.506666666666668
+       }
+      ]
+     },
+     {
+      "position": "ML",
+      "rating": 12,
+      "roles": [
+       {
+        "name": "Winger",
+        "score": 14.453793103448277
+       },
+       {
+        "name": "Wide Midfielder",
+        "score": 14.29
+       },
+       {
+        "name": "Inside Winger",
+        "score": 13.915
+       },
+       {
+        "name": "Playmaking Winger",
+        "score": 13.86051282051282
+       }
+      ]
+     }
+    ],
+    "best": {
+     "name": "Advanced Wing-Back",
+     "position": "WBR",
+     "score": 15.461538461538462
+    }
+   }
+  },
+  {
+   "player": "Rodri",
+   "attributes": {
+    "crossing": 8,
+    "dribbling": 13,
+    "finishing": 13,
+    "heading": 13,
+    "long_shots": 15,
+    "marking": 13,
+    "off_the_ball": 14,
+    "passing": 16,
+    "penalty_taking": 11,
+    "tackling": 17,
+    "vision": 16,
+    "handling": 3,
+    "aerial_reach": 4,
+    "command_of_area": 3,
+    "communication": 2,
+    "kicking": 3,
+    "throwing": 1,
+    "anticipation": 17,
+    "decisions": 18,
+    "one_on_ones": 3,
+    "positioning": 18,
+    "reflexes": 3,
+    "first_touch": 15,
+    "technique": 15,
+    "left_foot": 14,
+    "right_foot": 20,
+    "flair": 9,
+    "corners": 6,
+    "teamwork": 16,
+    "work_rate": 16,
+    "long_throws": 7,
+    "eccentricity": 1,
+    "rushing_out": 1,
+    "punching": 1,
+    "acceleration": 12,
+    "free_kicks": 8,
+    "strength": 16,
+    "stamina": 17,
+    "pace": 14,
+    "jumping_reach": 16,
+    "leadership": 14,
+    "dirtiness": 10,
+    "balance": 12,
+    "bravery": 15,
+    "consistency": 18,
+    "aggression": 13,
+    "agility": 12,
+    "important_matches": 18,
+    "injury_proneness": 6,
+    "versatility": 10,
+    "natural_fitness": 16,
+    "determination": 16,
+    "composure": 20,
+    "concentration": 17
+   },
+   "ratings": {
+    "AMC": 1,
+    "AML": 1,
+    "AMR": 1,
+    "DC": 12,
+    "DL": 1,
+    "DM": 20,
+    "DR": 1,
+    "GK": 1,
+    "MC": 14,
+    "ML": 1,
+    "MR": 1,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   },
+   "expected": {
+    "positions": [
+     {
+      "position": "DM",
+      "rating": 20,
+      "roles": [
+       {
+        "name": "Defensive Midfielder",
+        "score": 16.625
+       },
+       {
+        "name": "Deep-Lying Playmaker",
+        "score": 16.3
+       },
+       {
+        "name": "Half-Back",
+        "score": 15.971428571428572
+       },
+       {
+        "name": "Box-to-Box Playmaker",
+        "score": 15.8
+       },
+       {
+        "name": "Box-to-Box Midfielder",
+        "score": 15.59375
+       }
+      ]
+     },
+     {
+      "position": "MC",
+      "rating": 14,
+      "roles": [
+       {
+        "name": "Central Midfielder",
+        "score": 15.78
+       },
+       {
+        "name": "Midfield Playmaker",
+        "score": 15.18625
+       },
+       {
+        "name": "Wide Central Midfielder",
+        "score": 15.168888888888889
+       },
+       {
+        "name": "Advanced Playmaker",
+        "score": 14.646666666666667
+       },
+       {
+        "name": "Attacking Midfielder",
+        "score": 13.797241379310345
+       },
+       {
+        "name": "Channel Midfielder",
+        "score": 13.795151515151515
+       }
+      ]
+     },
+     {
+      "position": "DC",
+      "rating": 12,
+      "roles": [
+       {
+        "name": "Advanced Centre-Back",
+        "score": 16.022727272727273
+       },
+       {
+        "name": "Ball-Playing Centre-Back",
+        "score": 15.068571428571428
+       },
+       {
+        "name": "Centre-Back",
+        "score": 13.965925925925927
+       },
+       {
+        "name": "Overlapping Centre-Back",
+        "score": 13.869268292682928
+       },
+       {
+        "name": "Wide Centre-Back",
+        "score": 13.82125
+       },
+       {
+        "name": "No-Nonsense Centre-Back",
+        "score": 12.440000000000001
+       }
+      ]
+     }
+    ],
+    "best": {
+     "name": "Defensive Midfielder",
+     "position": "DM",
+     "score": 16.625
+    }
+   }
+  },
+  {
+   "player": "Pau Cubarsí",
+   "attributes": {
+    "crossing": 10,
+    "dribbling": 13,
+    "finishing": 8,
+    "heading": 13,
+    "long_shots": 10,
+    "marking": 15,
+    "off_the_ball": 12,
+    "passing": 16,
+    "penalty_taking": 10,
+    "tackling": 16,
+    "vision": 16,
+    "handling": 4,
+    "aerial_reach": 3,
+    "command_of_area": 1,
+    "communication": 1,
+    "kicking": 1,
+    "throwing": 3,
+    "anticipation": 16,
+    "decisions": 15,
+    "one_on_ones": 2,
+    "positioning": 16,
+    "reflexes": 2,
+    "first_touch": 15,
+    "technique": 15,
+    "left_foot": 12,
+    "right_foot": 20,
+    "flair": 12,
+    "corners": 7,
+    "teamwork": 15,
+    "work_rate": 15,
+    "long_throws": 10,
+    "eccentricity": 3,
+    "rushing_out": 3,
+    "punching": 1,
+    "acceleration": 13,
+    "free_kicks": 7,
+    "strength": 14,
+    "stamina": 14,
+    "pace": 15,
+    "jumping_reach": 13,
+    "leadership": 12,
+    "dirtiness": 10,
+    "balance": 15,
+    "bravery": 14,
+    "consistency": 16,
+    "aggression": 14,
+    "agility": 15,
+    "important_matches": 15,
+    "injury_proneness": 6,
+    "versatility": 9,
+    "natural_fitness": 16,
+    "determination": 16,
+    "composure": 17,
+    "concentration": 17
+   },
+   "ratings": {
+    "AMC": 1,
+    "AML": 1,
+    "AMR": 1,
+    "DC": 20,
+    "DL": 5,
+    "DM": 10,
+    "DR": 5,
+    "GK": 1,
+    "MC": 1,
+    "ML": 1,
+    "MR": 1,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   },
+   "expected": {
+    "positions": [
+     {
+      "position": "DC",
+      "rating": 20,
+      "roles": [
+       {
+        "name": "Ball-Playing Centre-Back",
+        "score": 15.114285714285714
+       },
+       {
+        "name": "Advanced Centre-Back",
+        "score": 15.022727272727273
+       },
+       {
+        "name": "Overlapping Centre-Back",
+        "score": 14.24390243902439
+       },
+       {
+        "name": "Wide Centre-Back",
+        "score": 13.96875
+       },
+       {
+        "name": "Centre-Back",
+        "score": 13.962962962962964
+       },
+       {
+        "name": "No-Nonsense Centre-Back",
+        "score": 12.78
+       }
+      ]
+     }
+    ],
+    "best": {
+     "name": "Ball-Playing Centre-Back",
+     "position": "DC",
+     "score": 15.114285714285714
+    }
+   }
+  },
+  {
+   "player": "Yan Diomandé",
+   "attributes": {
+    "crossing": 12,
+    "dribbling": 18,
+    "finishing": 13,
+    "heading": 6,
+    "long_shots": 13,
+    "marking": 7,
+    "off_the_ball": 13,
+    "passing": 13,
+    "penalty_taking": 11,
+    "tackling": 8,
+    "vision": 13,
+    "handling": 1,
+    "aerial_reach": 4,
+    "command_of_area": 2,
+    "communication": 2,
+    "kicking": 2,
+    "throwing": 3,
+    "anticipation": 13,
+    "decisions": 12,
+    "one_on_ones": 1,
+    "positioning": 7,
+    "reflexes": 2,
+    "first_touch": 12,
+    "technique": 13,
+    "left_foot": 15,
+    "right_foot": 20,
+    "flair": 16,
+    "corners": 12,
+    "teamwork": 12,
+    "work_rate": 14,
+    "long_throws": 6,
+    "eccentricity": 1,
+    "rushing_out": 1,
+    "punching": 2,
+    "acceleration": 17,
+    "free_kicks": 12,
+    "strength": 13,
+    "stamina": 12,
+    "pace": 17,
+    "jumping_reach": 10,
+    "leadership": 3,
+    "dirtiness": 5,
+    "balance": 15,
+    "bravery": 13,
+    "consistency": 13,
+    "aggression": 13,
+    "agility": 15,
+    "important_matches": 13,
+    "injury_proneness": 8,
+    "versatility": 10,
+    "natural_fitness": 15,
+    "determination": 15,
+    "composure": 13,
+    "concentration": 12
+   },
+   "ratings": {
+    "AMC": 14,
+    "AML": 20,
+    "AMR": 19,
+    "DC": 1,
+    "DL": 1,
+    "DM": 1,
+    "DR": 1,
+    "GK": 1,
+    "MC": 1,
+    "ML": 16,
+    "MR": 16,
+    "ST": 10,
+    "SW": 1,
+    "WBL": 12,
+    "WBR": 10
+   },
+   "expected": {
+    "positions": [
+     {
+      "position": "AML",
+      "rating": 20,
+      "roles": [
+       {
+        "name": "Winger",
+        "score": 14.482758620689655
+       },
+       {
+        "name": "Wide Forward",
+        "score": 14.4375
+       },
+       {
+        "name": "Inside Forward",
+        "score": 14.117647058823529
+       },
+       {
+        "name": "Inside Winger",
+        "score": 14.09375
+       },
+       {
+        "name": "Playmaking Winger",
+        "score": 13.615384615384615
+       }
+      ]
+     },
+     {
+      "position": "AMR",
+      "rating": 19,
+      "roles": [
+       {
+        "name": "Winger",
+        "score": 14.362758620689656
+       },
+       {
+        "name": "Wide Forward",
+        "score": 14.3175
+       },
+       {
+        "name": "Inside Forward",
+        "score": 13.99764705882353
+       },
+       {
+        "name": "Inside Winger",
+        "score": 13.97375
+       },
+       {
+        "name": "Playmaking Winger",
+        "score": 13.495384615384616
+       }
+      ]
+     },
+     {
+      "position": "ML",
+      "rating": 16,
+      "roles": [
+       {
+        "name": "Winger",
+        "score": 14.002758620689654
+       },
+       {
+        "name": "Inside Winger",
+        "score": 13.61375
+       },
+       {
+        "name": "Playmaking Winger",
+        "score": 13.135384615384615
+       },
+       {
+        "name": "Wide Midfielder",
+        "score": 12.92625
+       }
+      ]
+     },
+     {
+      "position": "MR",
+      "rating": 16,
+      "roles": [
+       {
+        "name": "Winger",
+        "score": 14.002758620689654
+       },
+       {
+        "name": "Inside Winger",
+        "score": 13.61375
+       },
+       {
+        "name": "Playmaking Winger",
+        "score": 13.135384615384615
+       },
+       {
+        "name": "Wide Midfielder",
+        "score": 12.92625
+       }
+      ]
+     },
+     {
+      "position": "AMC",
+      "rating": 14,
+      "roles": [
+       {
+        "name": "Free Role",
+        "score": 13.037575757575757
+       },
+       {
+        "name": "Second Striker",
+        "score": 12.922857142857142
+       },
+       {
+        "name": "Channel Midfielder",
+        "score": 12.916363636363636
+       },
+       {
+        "name": "Attacking Midfielder",
+        "score": 12.797241379310345
+       },
+       {
+        "name": "Advanced Playmaker",
+        "score": 12.413333333333332
+       }
+      ]
+     },
+     {
+      "position": "WBL",
+      "rating": 12,
+      "roles": [
+       {
+        "name": "Advanced Wing-Back",
+        "score": 12.681025641025641
+       },
+       {
+        "name": "Playmaking Wing-Back",
+        "score": 11.645263157894735
+       },
+       {
+        "name": "Wing-Back",
+        "score": 11.611428571428572
+       },
+       {
+        "name": "Inside Wing-Back",
+        "score": 11.13375
+       }
+      ]
+     }
+    ],
+    "best": {
+     "name": "Winger",
+     "position": "AML",
+     "score": 14.482758620689655
+    }
+   }
+  }
+ ],
+ "game_orders": [
+  {
+   "player": "Ederson",
+   "position": "GK",
+   "order": [
+    "Ball-Playing Goalkeeper",
+    "Goalkeeper",
+    "No-Nonsense Goalkeeper"
+   ],
+   "attributes": {
+    "crossing": 3,
+    "dribbling": 11,
+    "finishing": 2,
+    "heading": 9,
+    "long_shots": 12,
+    "marking": 2,
+    "off_the_ball": 12,
+    "passing": 16,
+    "penalty_taking": 12,
+    "tackling": 3,
+    "vision": 15,
+    "handling": 15,
+    "aerial_reach": 12,
+    "command_of_area": 13,
+    "communication": 13,
+    "kicking": 20,
+    "throwing": 17,
+    "anticipation": 17,
+    "decisions": 15,
+    "one_on_ones": 13,
+    "positioning": 14,
+    "reflexes": 15,
+    "first_touch": 14,
+    "technique": 16,
+    "left_foot": 20,
+    "right_foot": 12,
+    "flair": 1,
+    "corners": 5,
+    "teamwork": 14,
+    "work_rate": 12,
+    "long_throws": 3,
+    "eccentricity": 16,
+    "rushing_out": 16,
+    "punching": 6,
+    "acceleration": 8,
+    "free_kicks": 8,
+    "strength": 13,
+    "stamina": 12,
+    "pace": 9,
+    "jumping_reach": 13,
+    "leadership": 10,
+    "dirtiness": 6,
+    "balance": 11,
+    "bravery": 17,
+    "consistency": 15,
+    "aggression": 12,
+    "agility": 11,
+    "important_matches": 15,
+    "injury_proneness": 10,
+    "versatility": 15,
+    "natural_fitness": 14,
+    "determination": 15,
+    "composure": 17,
+    "concentration": 13
+   },
+   "ratings": {
+    "AMC": 1,
+    "AML": 1,
+    "AMR": 1,
+    "DC": 1,
+    "DL": 1,
+    "DM": 1,
+    "DR": 1,
+    "GK": 20,
+    "MC": 1,
+    "ML": 1,
+    "MR": 1,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   }
+  },
+  {
+   "player": "Ivan Provedel",
+   "position": "GK",
+   "order": [
+    "Ball-Playing Goalkeeper",
+    "No-Nonsense Goalkeeper",
+    "Goalkeeper"
+   ],
+   "attributes": {
+    "crossing": 2,
+    "dribbling": 1,
+    "finishing": 3,
+    "heading": 10,
+    "long_shots": 2,
+    "marking": 1,
+    "off_the_ball": 7,
+    "passing": 11,
+    "penalty_taking": 3,
+    "tackling": 1,
+    "vision": 13,
+    "handling": 14,
+    "aerial_reach": 12,
+    "command_of_area": 13,
+    "communication": 15,
+    "kicking": 15,
+    "throwing": 13,
+    "anticipation": 13,
+    "decisions": 12,
+    "one_on_ones": 14,
+    "positioning": 14,
+    "reflexes": 17,
+    "first_touch": 8,
+    "technique": 11,
+    "left_foot": 6,
+    "right_foot": 20,
+    "flair": 3,
+    "corners": 10,
+    "teamwork": 15,
+    "work_rate": 15,
+    "long_throws": 3,
+    "eccentricity": 16,
+    "rushing_out": 11,
+    "punching": 13,
+    "acceleration": 12,
+    "free_kicks": 13,
+    "strength": 13,
+    "stamina": 12,
+    "pace": 12,
+    "jumping_reach": 15,
+    "leadership": 12,
+    "dirtiness": 3,
+    "balance": 12,
+    "bravery": 13,
+    "consistency": 12,
+    "aggression": 6,
+    "agility": 14,
+    "important_matches": 13,
+    "injury_proneness": 5,
+    "versatility": 15,
+    "natural_fitness": 18,
+    "determination": 18,
+    "composure": 12,
+    "concentration": 12
+   },
+   "ratings": {
+    "AMC": 1,
+    "AML": 1,
+    "AMR": 1,
+    "DC": 1,
+    "DL": 1,
+    "DM": 1,
+    "DR": 1,
+    "GK": 20,
+    "MC": 1,
+    "ML": 1,
+    "MR": 1,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   }
+  },
+  {
+   "player": "Miloš Kerkez",
+   "position": "DL",
+   "order": [
+    "Wing-Back",
+    "Inside Wing-Back",
+    "Full-Back",
+    "Playmaking Wing-Back",
+    "Inside Full-Back"
+   ],
+   "attributes": {
+    "crossing": 13,
+    "dribbling": 13,
+    "finishing": 7,
+    "heading": 8,
+    "long_shots": 10,
+    "marking": 13,
+    "off_the_ball": 16,
+    "passing": 13,
+    "penalty_taking": 7,
+    "tackling": 15,
+    "vision": 12,
+    "handling": 3,
+    "aerial_reach": 2,
+    "command_of_area": 3,
+    "communication": 2,
+    "kicking": 1,
+    "throwing": 3,
+    "anticipation": 14,
+    "decisions": 14,
+    "one_on_ones": 1,
+    "positioning": 14,
+    "reflexes": 4,
+    "first_touch": 14,
+    "technique": 14,
+    "left_foot": 20,
+    "right_foot": 7,
+    "flair": 12,
+    "corners": 9,
+    "teamwork": 16,
+    "work_rate": 17,
+    "long_throws": 11,
+    "eccentricity": 2,
+    "rushing_out": 2,
+    "punching": 3,
+    "acceleration": 16,
+    "free_kicks": 8,
+    "strength": 13,
+    "stamina": 16,
+    "pace": 15,
+    "jumping_reach": 10,
+    "leadership": 7,
+    "dirtiness": 14,
+    "balance": 14,
+    "bravery": 16,
+    "consistency": 13,
+    "aggression": 16,
+    "agility": 15,
+    "important_matches": 13,
+    "injury_proneness": 3,
+    "versatility": 12,
+    "natural_fitness": 15,
+    "determination": 17,
+    "composure": 13,
+    "concentration": 13
+   },
+   "ratings": {
+    "AMC": 1,
+    "AML": 12,
+    "AMR": 1,
+    "DC": 1,
+    "DL": 20,
+    "DM": 1,
+    "DR": 13,
+    "GK": 1,
+    "MC": 1,
+    "ML": 15,
+    "MR": 1,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 20,
+    "WBR": 10
+   }
+  },
+  {
+   "player": "Wesley",
+   "position": "DL",
+   "order": [
+    "Wing-Back",
+    "Playmaking Wing-Back",
+    "Inside Wing-Back",
+    "Full-Back",
+    "Inside Full-Back"
+   ],
+   "attributes": {
+    "crossing": 13,
+    "dribbling": 15,
+    "finishing": 11,
+    "heading": 8,
+    "long_shots": 10,
+    "marking": 9,
+    "off_the_ball": 15,
+    "passing": 12,
+    "penalty_taking": 10,
+    "tackling": 13,
+    "vision": 12,
+    "handling": 2,
+    "aerial_reach": 2,
+    "command_of_area": 2,
+    "communication": 1,
+    "kicking": 3,
+    "throwing": 3,
+    "anticipation": 13,
+    "decisions": 13,
+    "one_on_ones": 3,
+    "positioning": 10,
+    "reflexes": 1,
+    "first_touch": 14,
+    "technique": 14,
+    "left_foot": 8,
+    "right_foot": 20,
+    "flair": 14,
+    "corners": 10,
+    "teamwork": 14,
+    "work_rate": 14,
+    "long_throws": 14,
+    "eccentricity": 3,
+    "rushing_out": 2,
+    "punching": 3,
+    "acceleration": 17,
+    "free_kicks": 7,
+    "strength": 10,
+    "stamina": 17,
+    "pace": 15,
+    "jumping_reach": 8,
+    "leadership": 10,
+    "dirtiness": 8,
+    "balance": 13,
+    "bravery": 14,
+    "consistency": 15,
+    "aggression": 14,
+    "agility": 15,
+    "important_matches": 12,
+    "injury_proneness": 7,
+    "versatility": 12,
+    "natural_fitness": 15,
+    "determination": 14,
+    "composure": 13,
+    "concentration": 13
+   },
+   "ratings": {
+    "AMC": 1,
+    "AML": 5,
+    "AMR": 10,
+    "DC": 1,
+    "DL": 13,
+    "DM": 1,
+    "DR": 20,
+    "GK": 1,
+    "MC": 1,
+    "ML": 12,
+    "MR": 16,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 18,
+    "WBR": 20
+   }
+  },
+  {
+   "player": "Declan Rice",
+   "position": "DC",
+   "order": [
+    "Advanced Centre-Back",
+    "Overlapping Centre-Back",
+    "Ball-Playing Centre-Back",
+    "Wide Centre-Back",
+    "Centre-Back",
+    "No-Nonsense Centre-Back"
+   ],
+   "attributes": {
+    "crossing": 16,
+    "dribbling": 14,
+    "finishing": 11,
+    "heading": 14,
+    "long_shots": 12,
+    "marking": 15,
+    "off_the_ball": 15,
+    "passing": 15,
+    "penalty_taking": 11,
+    "tackling": 17,
+    "vision": 14,
+    "handling": 2,
+    "aerial_reach": 2,
+    "command_of_area": 3,
+    "communication": 1,
+    "kicking": 2,
+    "throwing": 4,
+    "anticipation": 18,
+    "decisions": 18,
+    "one_on_ones": 3,
+    "positioning": 16,
+    "reflexes": 3,
+    "first_touch": 16,
+    "technique": 15,
+    "left_foot": 11,
+    "right_foot": 20,
+    "flair": 10,
+    "corners": 20,
+    "teamwork": 19,
+    "work_rate": 17,
+    "long_throws": 15,
+    "eccentricity": 3,
+    "rushing_out": 3,
+    "punching": 1,
+    "acceleration": 12,
+    "free_kicks": 16,
+    "strength": 14,
+    "stamina": 18,
+    "pace": 14,
+    "jumping_reach": 14,
+    "leadership": 16,
+    "dirtiness": 12,
+    "balance": 15,
+    "bravery": 16,
+    "consistency": 19,
+    "aggression": 13,
+    "agility": 13,
+    "important_matches": 16,
+    "injury_proneness": 5,
+    "versatility": 14,
+    "natural_fitness": 18,
+    "determination": 18,
+    "composure": 17,
+    "concentration": 15
+   },
+   "ratings": {
+    "AMC": 1,
+    "AML": 1,
+    "AMR": 1,
+    "DC": 12,
+    "DL": 1,
+    "DM": 20,
+    "DR": 12,
+    "GK": 1,
+    "MC": 20,
+    "ML": 1,
+    "MR": 1,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   }
+  },
+  {
+   "player": "Boubacar Kamara",
+   "position": "DC",
+   "order": [
+    "Advanced Centre-Back",
+    "Ball-Playing Centre-Back",
+    "Overlapping Centre-Back",
+    "Wide Centre-Back",
+    "Centre-Back",
+    "No-Nonsense Centre-Back"
+   ],
+   "attributes": {
+    "crossing": 8,
+    "dribbling": 13,
+    "finishing": 6,
+    "heading": 14,
+    "long_shots": 10,
+    "marking": 15,
+    "off_the_ball": 13,
+    "passing": 15,
+    "penalty_taking": 7,
+    "tackling": 16,
+    "vision": 13,
+    "handling": 1,
+    "aerial_reach": 3,
+    "command_of_area": 2,
+    "communication": 2,
+    "kicking": 1,
+    "throwing": 3,
+    "anticipation": 18,
+    "decisions": 15,
+    "one_on_ones": 2,
+    "positioning": 17,
+    "reflexes": 2,
+    "first_touch": 14,
+    "technique": 15,
+    "left_foot": 10,
+    "right_foot": 20,
+    "flair": 10,
+    "corners": 6,
+    "teamwork": 16,
+    "work_rate": 16,
+    "long_throws": 5,
+    "eccentricity": 1,
+    "rushing_out": 2,
+    "punching": 3,
+    "acceleration": 14,
+    "free_kicks": 6,
+    "strength": 13,
+    "stamina": 16,
+    "pace": 15,
+    "jumping_reach": 14,
+    "leadership": 9,
+    "dirtiness": 11,
+    "balance": 15,
+    "bravery": 14,
+    "consistency": 15,
+    "aggression": 12,
+    "agility": 14,
+    "important_matches": 13,
+    "injury_proneness": 13,
+    "versatility": 14,
+    "natural_fitness": 16,
+    "determination": 13,
+    "composure": 17,
+    "concentration": 14
+   },
+   "ratings": {
+    "AMC": 1,
+    "AML": 1,
+    "AMR": 1,
+    "DC": 14,
+    "DL": 1,
+    "DM": 20,
+    "DR": 1,
+    "GK": 1,
+    "MC": 18,
+    "ML": 1,
+    "MR": 1,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   }
+  },
+  {
+   "player": "Miloš Kerkez",
+   "position": "DR",
+   "order": [
+    "Wing-Back",
+    "Inside Wing-Back",
+    "Full-Back",
+    "Playmaking Wing-Back",
+    "Inside Full-Back"
+   ],
+   "attributes": {
+    "crossing": 13,
+    "dribbling": 13,
+    "finishing": 7,
+    "heading": 8,
+    "long_shots": 10,
+    "marking": 13,
+    "off_the_ball": 16,
+    "passing": 13,
+    "penalty_taking": 7,
+    "tackling": 15,
+    "vision": 12,
+    "handling": 3,
+    "aerial_reach": 2,
+    "command_of_area": 3,
+    "communication": 2,
+    "kicking": 1,
+    "throwing": 3,
+    "anticipation": 14,
+    "decisions": 14,
+    "one_on_ones": 1,
+    "positioning": 14,
+    "reflexes": 4,
+    "first_touch": 14,
+    "technique": 14,
+    "left_foot": 20,
+    "right_foot": 7,
+    "flair": 12,
+    "corners": 9,
+    "teamwork": 16,
+    "work_rate": 17,
+    "long_throws": 11,
+    "eccentricity": 2,
+    "rushing_out": 2,
+    "punching": 3,
+    "acceleration": 16,
+    "free_kicks": 8,
+    "strength": 13,
+    "stamina": 16,
+    "pace": 15,
+    "jumping_reach": 10,
+    "leadership": 7,
+    "dirtiness": 14,
+    "balance": 14,
+    "bravery": 16,
+    "consistency": 13,
+    "aggression": 16,
+    "agility": 15,
+    "important_matches": 13,
+    "injury_proneness": 3,
+    "versatility": 12,
+    "natural_fitness": 15,
+    "determination": 17,
+    "composure": 13,
+    "concentration": 13
+   },
+   "ratings": {
+    "AMC": 1,
+    "AML": 12,
+    "AMR": 1,
+    "DC": 1,
+    "DL": 20,
+    "DM": 1,
+    "DR": 13,
+    "GK": 1,
+    "MC": 1,
+    "ML": 15,
+    "MR": 1,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 20,
+    "WBR": 10
+   }
+  },
+  {
+   "player": "Wesley",
+   "position": "DR",
+   "order": [
+    "Wing-Back",
+    "Playmaking Wing-Back",
+    "Inside Wing-Back",
+    "Full-Back",
+    "Inside Full-Back"
+   ],
+   "attributes": {
+    "crossing": 13,
+    "dribbling": 15,
+    "finishing": 11,
+    "heading": 8,
+    "long_shots": 10,
+    "marking": 9,
+    "off_the_ball": 15,
+    "passing": 12,
+    "penalty_taking": 10,
+    "tackling": 13,
+    "vision": 12,
+    "handling": 2,
+    "aerial_reach": 2,
+    "command_of_area": 2,
+    "communication": 1,
+    "kicking": 3,
+    "throwing": 3,
+    "anticipation": 13,
+    "decisions": 13,
+    "one_on_ones": 3,
+    "positioning": 10,
+    "reflexes": 1,
+    "first_touch": 14,
+    "technique": 14,
+    "left_foot": 8,
+    "right_foot": 20,
+    "flair": 14,
+    "corners": 10,
+    "teamwork": 14,
+    "work_rate": 14,
+    "long_throws": 14,
+    "eccentricity": 3,
+    "rushing_out": 2,
+    "punching": 3,
+    "acceleration": 17,
+    "free_kicks": 7,
+    "strength": 10,
+    "stamina": 17,
+    "pace": 15,
+    "jumping_reach": 8,
+    "leadership": 10,
+    "dirtiness": 8,
+    "balance": 13,
+    "bravery": 14,
+    "consistency": 15,
+    "aggression": 14,
+    "agility": 15,
+    "important_matches": 12,
+    "injury_proneness": 7,
+    "versatility": 12,
+    "natural_fitness": 15,
+    "determination": 14,
+    "composure": 13,
+    "concentration": 13
+   },
+   "ratings": {
+    "AMC": 1,
+    "AML": 5,
+    "AMR": 10,
+    "DC": 1,
+    "DL": 13,
+    "DM": 1,
+    "DR": 20,
+    "GK": 1,
+    "MC": 1,
+    "ML": 12,
+    "MR": 16,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 18,
+    "WBR": 20
+   }
+  },
+  {
+   "player": "Achraf Hakimi",
+   "position": "WBL",
+   "order": [
+    "Advanced Wing-Back",
+    "Wing-Back",
+    "Playmaking Wing-Back",
+    "Inside Wing-Back"
+   ],
+   "attributes": {
+    "crossing": 15,
+    "dribbling": 15,
+    "finishing": 13,
+    "heading": 11,
+    "long_shots": 13,
+    "marking": 13,
+    "off_the_ball": 17,
+    "passing": 15,
+    "penalty_taking": 10,
+    "tackling": 13,
+    "vision": 13,
+    "handling": 2,
+    "aerial_reach": 3,
+    "command_of_area": 1,
+    "communication": 2,
+    "kicking": 1,
+    "throwing": 1,
+    "anticipation": 13,
+    "decisions": 13,
+    "one_on_ones": 3,
+    "positioning": 13,
+    "reflexes": 3,
+    "first_touch": 15,
+    "technique": 14,
+    "left_foot": 10,
+    "right_foot": 20,
+    "flair": 14,
+    "corners": 7,
+    "teamwork": 13,
+    "work_rate": 17,
+    "long_throws": 11,
+    "eccentricity": 3,
+    "rushing_out": 2,
+    "punching": 2,
+    "acceleration": 18,
+    "free_kicks": 13,
+    "strength": 12,
+    "stamina": 18,
+    "pace": 18,
+    "jumping_reach": 11,
+    "leadership": 15,
+    "dirtiness": 8,
+    "balance": 14,
+    "bravery": 12,
+    "consistency": 17,
+    "aggression": 16,
+    "agility": 15,
+    "important_matches": 15,
+    "injury_proneness": 5,
+    "versatility": 15,
+    "natural_fitness": 19,
+    "determination": 16,
+    "composure": 13,
+    "concentration": 13
+   },
+   "ratings": {
+    "AMC": 1,
+    "AML": 8,
+    "AMR": 10,
+    "DC": 1,
+    "DL": 12,
+    "DM": 1,
+    "DR": 20,
+    "GK": 1,
+    "MC": 1,
+    "ML": 12,
+    "MR": 15,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 13,
+    "WBR": 20
+   }
+  },
+  {
+   "player": "Miloš Kerkez",
+   "position": "WBL",
+   "order": [
+    "Wing-Back",
+    "Advanced Wing-Back",
+    "Inside Wing-Back",
+    "Playmaking Wing-Back"
+   ],
+   "attributes": {
+    "crossing": 13,
+    "dribbling": 13,
+    "finishing": 7,
+    "heading": 8,
+    "long_shots": 10,
+    "marking": 13,
+    "off_the_ball": 16,
+    "passing": 13,
+    "penalty_taking": 7,
+    "tackling": 15,
+    "vision": 12,
+    "handling": 3,
+    "aerial_reach": 2,
+    "command_of_area": 3,
+    "communication": 2,
+    "kicking": 1,
+    "throwing": 3,
+    "anticipation": 14,
+    "decisions": 14,
+    "one_on_ones": 1,
+    "positioning": 14,
+    "reflexes": 4,
+    "first_touch": 14,
+    "technique": 14,
+    "left_foot": 20,
+    "right_foot": 7,
+    "flair": 12,
+    "corners": 9,
+    "teamwork": 16,
+    "work_rate": 17,
+    "long_throws": 11,
+    "eccentricity": 2,
+    "rushing_out": 2,
+    "punching": 3,
+    "acceleration": 16,
+    "free_kicks": 8,
+    "strength": 13,
+    "stamina": 16,
+    "pace": 15,
+    "jumping_reach": 10,
+    "leadership": 7,
+    "dirtiness": 14,
+    "balance": 14,
+    "bravery": 16,
+    "consistency": 13,
+    "aggression": 16,
+    "agility": 15,
+    "important_matches": 13,
+    "injury_proneness": 3,
+    "versatility": 12,
+    "natural_fitness": 15,
+    "determination": 17,
+    "composure": 13,
+    "concentration": 13
+   },
+   "ratings": {
+    "AMC": 1,
+    "AML": 12,
+    "AMR": 1,
+    "DC": 1,
+    "DL": 20,
+    "DM": 1,
+    "DR": 13,
+    "GK": 1,
+    "MC": 1,
+    "ML": 15,
+    "MR": 1,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 20,
+    "WBR": 10
+   }
+  },
+  {
+   "player": "Achraf Hakimi",
+   "position": "WBR",
+   "order": [
+    "Advanced Wing-Back",
+    "Wing-Back",
+    "Playmaking Wing-Back",
+    "Inside Wing-Back"
+   ],
+   "attributes": {
+    "crossing": 15,
+    "dribbling": 15,
+    "finishing": 13,
+    "heading": 11,
+    "long_shots": 13,
+    "marking": 13,
+    "off_the_ball": 17,
+    "passing": 15,
+    "penalty_taking": 10,
+    "tackling": 13,
+    "vision": 13,
+    "handling": 2,
+    "aerial_reach": 3,
+    "command_of_area": 1,
+    "communication": 2,
+    "kicking": 1,
+    "throwing": 1,
+    "anticipation": 13,
+    "decisions": 13,
+    "one_on_ones": 3,
+    "positioning": 13,
+    "reflexes": 3,
+    "first_touch": 15,
+    "technique": 14,
+    "left_foot": 10,
+    "right_foot": 20,
+    "flair": 14,
+    "corners": 7,
+    "teamwork": 13,
+    "work_rate": 17,
+    "long_throws": 11,
+    "eccentricity": 3,
+    "rushing_out": 2,
+    "punching": 2,
+    "acceleration": 18,
+    "free_kicks": 13,
+    "strength": 12,
+    "stamina": 18,
+    "pace": 18,
+    "jumping_reach": 11,
+    "leadership": 15,
+    "dirtiness": 8,
+    "balance": 14,
+    "bravery": 12,
+    "consistency": 17,
+    "aggression": 16,
+    "agility": 15,
+    "important_matches": 15,
+    "injury_proneness": 5,
+    "versatility": 15,
+    "natural_fitness": 19,
+    "determination": 16,
+    "composure": 13,
+    "concentration": 13
+   },
+   "ratings": {
+    "AMC": 1,
+    "AML": 8,
+    "AMR": 10,
+    "DC": 1,
+    "DL": 12,
+    "DM": 1,
+    "DR": 20,
+    "GK": 1,
+    "MC": 1,
+    "ML": 12,
+    "MR": 15,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 13,
+    "WBR": 20
+   }
+  },
+  {
+   "player": "Wesley",
+   "position": "WBR",
+   "order": [
+    "Advanced Wing-Back",
+    "Wing-Back",
+    "Playmaking Wing-Back",
+    "Inside Wing-Back"
+   ],
+   "attributes": {
+    "crossing": 13,
+    "dribbling": 15,
+    "finishing": 11,
+    "heading": 8,
+    "long_shots": 10,
+    "marking": 9,
+    "off_the_ball": 15,
+    "passing": 12,
+    "penalty_taking": 10,
+    "tackling": 13,
+    "vision": 12,
+    "handling": 2,
+    "aerial_reach": 2,
+    "command_of_area": 2,
+    "communication": 1,
+    "kicking": 3,
+    "throwing": 3,
+    "anticipation": 13,
+    "decisions": 13,
+    "one_on_ones": 3,
+    "positioning": 10,
+    "reflexes": 1,
+    "first_touch": 14,
+    "technique": 14,
+    "left_foot": 8,
+    "right_foot": 20,
+    "flair": 14,
+    "corners": 10,
+    "teamwork": 14,
+    "work_rate": 14,
+    "long_throws": 14,
+    "eccentricity": 3,
+    "rushing_out": 2,
+    "punching": 3,
+    "acceleration": 17,
+    "free_kicks": 7,
+    "strength": 10,
+    "stamina": 17,
+    "pace": 15,
+    "jumping_reach": 8,
+    "leadership": 10,
+    "dirtiness": 8,
+    "balance": 13,
+    "bravery": 14,
+    "consistency": 15,
+    "aggression": 14,
+    "agility": 15,
+    "important_matches": 12,
+    "injury_proneness": 7,
+    "versatility": 12,
+    "natural_fitness": 15,
+    "determination": 14,
+    "composure": 13,
+    "concentration": 13
+   },
+   "ratings": {
+    "AMC": 1,
+    "AML": 5,
+    "AMR": 10,
+    "DC": 1,
+    "DL": 13,
+    "DM": 1,
+    "DR": 20,
+    "GK": 1,
+    "MC": 1,
+    "ML": 12,
+    "MR": 16,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 18,
+    "WBR": 20
+   }
+  },
+  {
+   "player": "Martin Ødegaard",
+   "position": "DM",
+   "order": [
+    "Deep-Lying Playmaker",
+    "Box-to-Box Playmaker",
+    "Box-to-Box Midfielder",
+    "Defensive Midfielder",
+    "Half-Back"
+   ],
+   "attributes": {
+    "crossing": 15,
+    "dribbling": 17,
+    "finishing": 13,
+    "heading": 8,
+    "long_shots": 15,
+    "marking": 9,
+    "off_the_ball": 17,
+    "passing": 18,
+    "penalty_taking": 14,
+    "tackling": 10,
+    "vision": 19,
+    "handling": 4,
+    "aerial_reach": 3,
+    "command_of_area": 3,
+    "communication": 2,
+    "kicking": 3,
+    "throwing": 1,
+    "anticipation": 18,
+    "decisions": 17,
+    "one_on_ones": 2,
+    "positioning": 10,
+    "reflexes": 3,
+    "first_touch": 18,
+    "technique": 19,
+    "left_foot": 20,
+    "right_foot": 10,
+    "flair": 16,
+    "corners": 16,
+    "teamwork": 18,
+    "work_rate": 15,
+    "long_throws": 3,
+    "eccentricity": 3,
+    "rushing_out": 1,
+    "punching": 3,
+    "acceleration": 13,
+    "free_kicks": 14,
+    "strength": 11,
+    "stamina": 14,
+    "pace": 13,
+    "jumping_reach": 9,
+    "leadership": 15,
+    "dirtiness": 4,
+    "balance": 16,
+    "bravery": 10,
+    "consistency": 14,
+    "aggression": 9,
+    "agility": 16,
+    "important_matches": 13,
+    "injury_proneness": 12,
+    "versatility": 13,
+    "natural_fitness": 13,
+    "determination": 16,
+    "composure": 16,
+    "concentration": 15
+   },
+   "ratings": {
+    "AMC": 18,
+    "AML": 10,
+    "AMR": 14,
+    "DC": 1,
+    "DL": 1,
+    "DM": 13,
+    "DR": 1,
+    "GK": 1,
+    "MC": 20,
+    "ML": 10,
+    "MR": 13,
+    "ST": 8,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   }
+  },
+  {
+   "player": "Noni Madueke",
+   "position": "ML",
+   "order": [
+    "Inside Winger",
+    "Winger",
+    "Playmaking Winger",
+    "Wide Midfielder"
+   ],
+   "attributes": {
+    "crossing": 13,
+    "dribbling": 17,
+    "finishing": 12,
+    "heading": 8,
+    "long_shots": 13,
+    "marking": 3,
+    "off_the_ball": 15,
+    "passing": 13,
+    "penalty_taking": 11,
+    "tackling": 5,
+    "vision": 14,
+    "handling": 2,
+    "aerial_reach": 2,
+    "command_of_area": 3,
+    "communication": 2,
+    "kicking": 1,
+    "throwing": 2,
+    "anticipation": 12,
+    "decisions": 13,
+    "one_on_ones": 3,
+    "positioning": 5,
+    "reflexes": 1,
+    "first_touch": 16,
+    "technique": 15,
+    "left_foot": 20,
+    "right_foot": 12,
+    "flair": 16,
+    "corners": 13,
+    "teamwork": 12,
+    "work_rate": 13,
+    "long_throws": 3,
+    "eccentricity": 1,
+    "rushing_out": 3,
+    "punching": 3,
+    "acceleration": 15,
+    "free_kicks": 10,
+    "strength": 13,
+    "stamina": 13,
+    "pace": 16,
+    "jumping_reach": 13,
+    "leadership": 6,
+    "dirtiness": 7,
+    "balance": 15,
+    "bravery": 10,
+    "consistency": 11,
+    "aggression": 9,
+    "agility": 15,
+    "important_matches": 12,
+    "injury_proneness": 15,
+    "versatility": 7,
+    "natural_fitness": 15,
+    "determination": 12,
+    "composure": 15,
+    "concentration": 11
+   },
+   "ratings": {
+    "AMC": 15,
+    "AML": 17,
+    "AMR": 20,
+    "DC": 1,
+    "DL": 1,
+    "DM": 1,
+    "DR": 1,
+    "GK": 1,
+    "MC": 12,
+    "ML": 14,
+    "MR": 16,
+    "ST": 10,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   }
+  },
+  {
+   "player": "Jota",
+   "position": "ML",
+   "order": [
+    "Inside Winger",
+    "Winger",
+    "Playmaking Winger",
+    "Wide Midfielder"
+   ],
+   "attributes": {
+    "crossing": 13,
+    "dribbling": 17,
+    "finishing": 13,
+    "heading": 7,
+    "long_shots": 13,
+    "marking": 8,
+    "off_the_ball": 13,
+    "passing": 13,
+    "penalty_taking": 12,
+    "tackling": 7,
+    "vision": 14,
+    "handling": 2,
+    "aerial_reach": 3,
+    "command_of_area": 3,
+    "communication": 2,
+    "kicking": 3,
+    "throwing": 2,
+    "anticipation": 11,
+    "decisions": 11,
+    "one_on_ones": 3,
+    "positioning": 10,
+    "reflexes": 3,
+    "first_touch": 15,
+    "technique": 16,
+    "left_foot": 12,
+    "right_foot": 20,
+    "flair": 18,
+    "corners": 12,
+    "teamwork": 12,
+    "work_rate": 11,
+    "long_throws": 8,
+    "eccentricity": 2,
+    "rushing_out": 2,
+    "punching": 2,
+    "acceleration": 14,
+    "free_kicks": 11,
+    "strength": 9,
+    "stamina": 13,
+    "pace": 13,
+    "jumping_reach": 8,
+    "leadership": 8,
+    "dirtiness": 7,
+    "balance": 10,
+    "bravery": 10,
+    "consistency": 13,
+    "aggression": 10,
+    "agility": 16,
+    "important_matches": 14,
+    "injury_proneness": 13,
+    "versatility": 6,
+    "natural_fitness": 13,
+    "determination": 11,
+    "composure": 13,
+    "concentration": 9
+   },
+   "ratings": {
+    "AMC": 1,
+    "AML": 20,
+    "AMR": 18,
+    "DC": 1,
+    "DL": 1,
+    "DM": 1,
+    "DR": 1,
+    "GK": 1,
+    "MC": 1,
+    "ML": 15,
+    "MR": 14,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   }
+  },
+  {
+   "player": "Pedri",
+   "position": "MC",
+   "order": [
+    "Advanced Playmaker",
+    "Midfield Playmaker",
+    "Channel Midfielder",
+    "Attacking Midfielder",
+    "Wide Central Midfielder",
+    "Central Midfielder"
+   ],
+   "attributes": {
+    "crossing": 15,
+    "dribbling": 18,
+    "finishing": 12,
+    "heading": 6,
+    "long_shots": 12,
+    "marking": 9,
+    "off_the_ball": 14,
+    "passing": 18,
+    "penalty_taking": 11,
+    "tackling": 11,
+    "vision": 18,
+    "handling": 2,
+    "aerial_reach": 2,
+    "command_of_area": 2,
+    "communication": 1,
+    "kicking": 1,
+    "throwing": 3,
+    "anticipation": 16,
+    "decisions": 16,
+    "one_on_ones": 2,
+    "positioning": 12,
+    "reflexes": 1,
+    "first_touch": 18,
+    "technique": 18,
+    "left_foot": 12,
+    "right_foot": 20,
+    "flair": 16,
+    "corners": 12,
+    "teamwork": 16,
+    "work_rate": 16,
+    "long_throws": 6,
+    "eccentricity": 1,
+    "rushing_out": 3,
+    "punching": 4,
+    "acceleration": 14,
+    "free_kicks": 10,
+    "strength": 9,
+    "stamina": 16,
+    "pace": 12,
+    "jumping_reach": 7,
+    "leadership": 13,
+    "dirtiness": 5,
+    "balance": 13,
+    "bravery": 12,
+    "consistency": 16,
+    "aggression": 12,
+    "agility": 18,
+    "important_matches": 13,
+    "injury_proneness": 10,
+    "versatility": 14,
+    "natural_fitness": 16,
+    "determination": 16,
+    "composure": 16,
+    "concentration": 15
+   },
+   "ratings": {
+    "AMC": 15,
+    "AML": 12,
+    "AMR": 12,
+    "DC": 1,
+    "DL": 1,
+    "DM": 18,
+    "DR": 1,
+    "GK": 1,
+    "MC": 20,
+    "ML": 12,
+    "MR": 12,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   }
+  },
+  {
+   "player": "Cole Palmer",
+   "position": "MC",
+   "order": [
+    "Attacking Midfielder",
+    "Advanced Playmaker",
+    "Channel Midfielder",
+    "Midfield Playmaker",
+    "Wide Central Midfielder",
+    "Central Midfielder"
+   ],
+   "attributes": {
+    "crossing": 15,
+    "dribbling": 16,
+    "finishing": 17,
+    "heading": 8,
+    "long_shots": 15,
+    "marking": 6,
+    "off_the_ball": 13,
+    "passing": 15,
+    "penalty_taking": 20,
+    "tackling": 7,
+    "vision": 16,
+    "handling": 3,
+    "aerial_reach": 1,
+    "command_of_area": 2,
+    "communication": 3,
+    "kicking": 1,
+    "throwing": 1,
+    "anticipation": 15,
+    "decisions": 18,
+    "one_on_ones": 2,
+    "positioning": 8,
+    "reflexes": 2,
+    "first_touch": 19,
+    "technique": 18,
+    "left_foot": 20,
+    "right_foot": 9,
+    "flair": 16,
+    "corners": 13,
+    "teamwork": 11,
+    "work_rate": 13,
+    "long_throws": 3,
+    "eccentricity": 3,
+    "rushing_out": 1,
+    "punching": 1,
+    "acceleration": 15,
+    "free_kicks": 15,
+    "strength": 9,
+    "stamina": 17,
+    "pace": 15,
+    "jumping_reach": 13,
+    "leadership": 7,
+    "dirtiness": 5,
+    "balance": 16,
+    "bravery": 8,
+    "consistency": 18,
+    "aggression": 8,
+    "agility": 16,
+    "important_matches": 15,
+    "injury_proneness": 11,
+    "versatility": 10,
+    "natural_fitness": 13,
+    "determination": 10,
+    "composure": 19,
+    "concentration": 12
+   },
+   "ratings": {
+    "AMC": 20,
+    "AML": 17,
+    "AMR": 20,
+    "DC": 1,
+    "DL": 1,
+    "DM": 1,
+    "DR": 1,
+    "GK": 1,
+    "MC": 13,
+    "ML": 11,
+    "MR": 14,
+    "ST": 14,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   }
+  },
+  {
+   "player": "Bruninho",
+   "position": "MR",
+   "order": [
+    "Winger",
+    "Inside Winger",
+    "Playmaking Winger",
+    "Wide Midfielder"
+   ],
+   "attributes": {
+    "crossing": 10,
+    "dribbling": 14,
+    "finishing": 12,
+    "heading": 8,
+    "long_shots": 10,
+    "marking": 8,
+    "off_the_ball": 12,
+    "passing": 11,
+    "penalty_taking": 10,
+    "tackling": 5,
+    "vision": 12,
+    "handling": 2,
+    "aerial_reach": 1,
+    "command_of_area": 1,
+    "communication": 1,
+    "kicking": 3,
+    "throwing": 1,
+    "anticipation": 12,
+    "decisions": 9,
+    "one_on_ones": 2,
+    "positioning": 8,
+    "reflexes": 3,
+    "first_touch": 12,
+    "technique": 12,
+    "left_foot": 20,
+    "right_foot": 12,
+    "flair": 13,
+    "corners": 8,
+    "teamwork": 9,
+    "work_rate": 9,
+    "long_throws": 7,
+    "eccentricity": 1,
+    "rushing_out": 2,
+    "punching": 1,
+    "acceleration": 15,
+    "free_kicks": 10,
+    "strength": 10,
+    "stamina": 11,
+    "pace": 13,
+    "jumping_reach": 5,
+    "leadership": 7,
+    "dirtiness": 7,
+    "balance": 10,
+    "bravery": 8,
+    "consistency": 10,
+    "aggression": 7,
+    "agility": 14,
+    "important_matches": 8,
+    "injury_proneness": 8,
+    "versatility": 6,
+    "natural_fitness": 13,
+    "determination": 10,
+    "composure": 10,
+    "concentration": 11
+   },
+   "ratings": {
+    "AMC": 14,
+    "AML": 12,
+    "AMR": 20,
+    "DC": 1,
+    "DL": 1,
+    "DM": 1,
+    "DR": 1,
+    "GK": 1,
+    "MC": 1,
+    "ML": 10,
+    "MR": 15,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   }
+  },
+  {
+   "player": "Noni Madueke",
+   "position": "MR",
+   "order": [
+    "Inside Winger",
+    "Winger",
+    "Playmaking Winger",
+    "Wide Midfielder"
+   ],
+   "attributes": {
+    "crossing": 13,
+    "dribbling": 17,
+    "finishing": 12,
+    "heading": 8,
+    "long_shots": 13,
+    "marking": 3,
+    "off_the_ball": 15,
+    "passing": 13,
+    "penalty_taking": 11,
+    "tackling": 5,
+    "vision": 14,
+    "handling": 2,
+    "aerial_reach": 2,
+    "command_of_area": 3,
+    "communication": 2,
+    "kicking": 1,
+    "throwing": 2,
+    "anticipation": 12,
+    "decisions": 13,
+    "one_on_ones": 3,
+    "positioning": 5,
+    "reflexes": 1,
+    "first_touch": 16,
+    "technique": 15,
+    "left_foot": 20,
+    "right_foot": 12,
+    "flair": 16,
+    "corners": 13,
+    "teamwork": 12,
+    "work_rate": 13,
+    "long_throws": 3,
+    "eccentricity": 1,
+    "rushing_out": 3,
+    "punching": 3,
+    "acceleration": 15,
+    "free_kicks": 10,
+    "strength": 13,
+    "stamina": 13,
+    "pace": 16,
+    "jumping_reach": 13,
+    "leadership": 6,
+    "dirtiness": 7,
+    "balance": 15,
+    "bravery": 10,
+    "consistency": 11,
+    "aggression": 9,
+    "agility": 15,
+    "important_matches": 12,
+    "injury_proneness": 15,
+    "versatility": 7,
+    "natural_fitness": 15,
+    "determination": 12,
+    "composure": 15,
+    "concentration": 11
+   },
+   "ratings": {
+    "AMC": 15,
+    "AML": 17,
+    "AMR": 20,
+    "DC": 1,
+    "DL": 1,
+    "DM": 1,
+    "DR": 1,
+    "GK": 1,
+    "MC": 12,
+    "ML": 14,
+    "MR": 16,
+    "ST": 10,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   }
+  },
+  {
+   "player": "Igor Paixão",
+   "position": "AML",
+   "order": [
+    "Winger",
+    "Wide Forward",
+    "Inside Winger",
+    "Inside Forward",
+    "Playmaking Winger"
+   ],
+   "attributes": {
+    "crossing": 12,
+    "dribbling": 13,
+    "finishing": 13,
+    "heading": 8,
+    "long_shots": 16,
+    "marking": 6,
+    "off_the_ball": 14,
+    "passing": 12,
+    "penalty_taking": 13,
+    "tackling": 8,
+    "vision": 9,
+    "handling": 2,
+    "aerial_reach": 2,
+    "command_of_area": 2,
+    "communication": 3,
+    "kicking": 3,
+    "throwing": 3,
+    "anticipation": 12,
+    "decisions": 12,
+    "one_on_ones": 3,
+    "positioning": 6,
+    "reflexes": 2,
+    "first_touch": 14,
+    "technique": 13,
+    "left_foot": 12,
+    "right_foot": 20,
+    "flair": 15,
+    "corners": 11,
+    "teamwork": 14,
+    "work_rate": 13,
+    "long_throws": 8,
+    "eccentricity": 1,
+    "rushing_out": 4,
+    "punching": 3,
+    "acceleration": 17,
+    "free_kicks": 10,
+    "strength": 7,
+    "stamina": 13,
+    "pace": 15,
+    "jumping_reach": 7,
+    "leadership": 8,
+    "dirtiness": 4,
+    "balance": 12,
+    "bravery": 13,
+    "consistency": 12,
+    "aggression": 11,
+    "agility": 14,
+    "important_matches": 12,
+    "injury_proneness": 3,
+    "versatility": 7,
+    "natural_fitness": 15,
+    "determination": 13,
+    "composure": 12,
+    "concentration": 12
+   },
+   "ratings": {
+    "AMC": 13,
+    "AML": 20,
+    "AMR": 18,
+    "DC": 1,
+    "DL": 1,
+    "DM": 1,
+    "DR": 1,
+    "GK": 1,
+    "MC": 1,
+    "ML": 16,
+    "MR": 14,
+    "ST": 17,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   }
+  },
+  {
+   "player": "Mohammed Kudus",
+   "position": "AML",
+   "order": [
+    "Winger",
+    "Inside Winger",
+    "Wide Forward",
+    "Inside Forward",
+    "Playmaking Winger"
+   ],
+   "attributes": {
+    "crossing": 15,
+    "dribbling": 16,
+    "finishing": 12,
+    "heading": 9,
+    "long_shots": 10,
+    "marking": 7,
+    "off_the_ball": 13,
+    "passing": 14,
+    "penalty_taking": 13,
+    "tackling": 6,
+    "vision": 12,
+    "handling": 2,
+    "aerial_reach": 2,
+    "command_of_area": 3,
+    "communication": 2,
+    "kicking": 2,
+    "throwing": 3,
+    "anticipation": 13,
+    "decisions": 10,
+    "one_on_ones": 2,
+    "positioning": 7,
+    "reflexes": 1,
+    "first_touch": 14,
+    "technique": 16,
+    "left_foot": 20,
+    "right_foot": 15,
+    "flair": 16,
+    "corners": 15,
+    "teamwork": 14,
+    "work_rate": 13,
+    "long_throws": 11,
+    "eccentricity": 1,
+    "rushing_out": 2,
+    "punching": 1,
+    "acceleration": 15,
+    "free_kicks": 14,
+    "strength": 15,
+    "stamina": 14,
+    "pace": 14,
+    "jumping_reach": 7,
+    "leadership": 6,
+    "dirtiness": 9,
+    "balance": 15,
+    "bravery": 14,
+    "consistency": 11,
+    "aggression": 15,
+    "agility": 16,
+    "important_matches": 8,
+    "injury_proneness": 9,
+    "versatility": 16,
+    "natural_fitness": 14,
+    "determination": 13,
+    "composure": 12,
+    "concentration": 11
+   },
+   "ratings": {
+    "AMC": 18,
+    "AML": 16,
+    "AMR": 20,
+    "DC": 1,
+    "DL": 1,
+    "DM": 1,
+    "DR": 1,
+    "GK": 1,
+    "MC": 10,
+    "ML": 12,
+    "MR": 14,
+    "ST": 15,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   }
+  },
+  {
+   "player": "Pedri",
+   "position": "AMC",
+   "order": [
+    "Advanced Playmaker",
+    "Free Role",
+    "Channel Midfielder",
+    "Attacking Midfielder",
+    "Second Striker"
+   ],
+   "attributes": {
+    "crossing": 15,
+    "dribbling": 18,
+    "finishing": 12,
+    "heading": 6,
+    "long_shots": 12,
+    "marking": 9,
+    "off_the_ball": 14,
+    "passing": 18,
+    "penalty_taking": 11,
+    "tackling": 11,
+    "vision": 18,
+    "handling": 2,
+    "aerial_reach": 2,
+    "command_of_area": 2,
+    "communication": 1,
+    "kicking": 1,
+    "throwing": 3,
+    "anticipation": 16,
+    "decisions": 16,
+    "one_on_ones": 2,
+    "positioning": 12,
+    "reflexes": 1,
+    "first_touch": 18,
+    "technique": 18,
+    "left_foot": 12,
+    "right_foot": 20,
+    "flair": 16,
+    "corners": 12,
+    "teamwork": 16,
+    "work_rate": 16,
+    "long_throws": 6,
+    "eccentricity": 1,
+    "rushing_out": 3,
+    "punching": 4,
+    "acceleration": 14,
+    "free_kicks": 10,
+    "strength": 9,
+    "stamina": 16,
+    "pace": 12,
+    "jumping_reach": 7,
+    "leadership": 13,
+    "dirtiness": 5,
+    "balance": 13,
+    "bravery": 12,
+    "consistency": 16,
+    "aggression": 12,
+    "agility": 18,
+    "important_matches": 13,
+    "injury_proneness": 10,
+    "versatility": 14,
+    "natural_fitness": 16,
+    "determination": 16,
+    "composure": 16,
+    "concentration": 15
+   },
+   "ratings": {
+    "AMC": 15,
+    "AML": 12,
+    "AMR": 12,
+    "DC": 1,
+    "DL": 1,
+    "DM": 18,
+    "DR": 1,
+    "GK": 1,
+    "MC": 20,
+    "ML": 12,
+    "MR": 12,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   }
+  },
+  {
+   "player": "Cole Palmer",
+   "position": "AMC",
+   "order": [
+    "Attacking Midfielder",
+    "Free Role",
+    "Second Striker",
+    "Advanced Playmaker",
+    "Channel Midfielder"
+   ],
+   "attributes": {
+    "crossing": 15,
+    "dribbling": 16,
+    "finishing": 17,
+    "heading": 8,
+    "long_shots": 15,
+    "marking": 6,
+    "off_the_ball": 13,
+    "passing": 15,
+    "penalty_taking": 20,
+    "tackling": 7,
+    "vision": 16,
+    "handling": 3,
+    "aerial_reach": 1,
+    "command_of_area": 2,
+    "communication": 3,
+    "kicking": 1,
+    "throwing": 1,
+    "anticipation": 15,
+    "decisions": 18,
+    "one_on_ones": 2,
+    "positioning": 8,
+    "reflexes": 2,
+    "first_touch": 19,
+    "technique": 18,
+    "left_foot": 20,
+    "right_foot": 9,
+    "flair": 16,
+    "corners": 13,
+    "teamwork": 11,
+    "work_rate": 13,
+    "long_throws": 3,
+    "eccentricity": 3,
+    "rushing_out": 1,
+    "punching": 1,
+    "acceleration": 15,
+    "free_kicks": 15,
+    "strength": 9,
+    "stamina": 17,
+    "pace": 15,
+    "jumping_reach": 13,
+    "leadership": 7,
+    "dirtiness": 5,
+    "balance": 16,
+    "bravery": 8,
+    "consistency": 18,
+    "aggression": 8,
+    "agility": 16,
+    "important_matches": 15,
+    "injury_proneness": 11,
+    "versatility": 10,
+    "natural_fitness": 13,
+    "determination": 10,
+    "composure": 19,
+    "concentration": 12
+   },
+   "ratings": {
+    "AMC": 20,
+    "AML": 17,
+    "AMR": 20,
+    "DC": 1,
+    "DL": 1,
+    "DM": 1,
+    "DR": 1,
+    "GK": 1,
+    "MC": 13,
+    "ML": 11,
+    "MR": 14,
+    "ST": 14,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   }
+  },
+  {
+   "player": "Bruninho",
+   "position": "AMR",
+   "order": [
+    "Wide Forward",
+    "Inside Forward",
+    "Winger",
+    "Inside Winger",
+    "Playmaking Winger"
+   ],
+   "attributes": {
+    "crossing": 10,
+    "dribbling": 14,
+    "finishing": 12,
+    "heading": 8,
+    "long_shots": 10,
+    "marking": 8,
+    "off_the_ball": 12,
+    "passing": 11,
+    "penalty_taking": 10,
+    "tackling": 5,
+    "vision": 12,
+    "handling": 2,
+    "aerial_reach": 1,
+    "command_of_area": 1,
+    "communication": 1,
+    "kicking": 3,
+    "throwing": 1,
+    "anticipation": 12,
+    "decisions": 9,
+    "one_on_ones": 2,
+    "positioning": 8,
+    "reflexes": 3,
+    "first_touch": 12,
+    "technique": 12,
+    "left_foot": 20,
+    "right_foot": 12,
+    "flair": 13,
+    "corners": 8,
+    "teamwork": 9,
+    "work_rate": 9,
+    "long_throws": 7,
+    "eccentricity": 1,
+    "rushing_out": 2,
+    "punching": 1,
+    "acceleration": 15,
+    "free_kicks": 10,
+    "strength": 10,
+    "stamina": 11,
+    "pace": 13,
+    "jumping_reach": 5,
+    "leadership": 7,
+    "dirtiness": 7,
+    "balance": 10,
+    "bravery": 8,
+    "consistency": 10,
+    "aggression": 7,
+    "agility": 14,
+    "important_matches": 8,
+    "injury_proneness": 8,
+    "versatility": 6,
+    "natural_fitness": 13,
+    "determination": 10,
+    "composure": 10,
+    "concentration": 11
+   },
+   "ratings": {
+    "AMC": 14,
+    "AML": 12,
+    "AMR": 20,
+    "DC": 1,
+    "DL": 1,
+    "DM": 1,
+    "DR": 1,
+    "GK": 1,
+    "MC": 1,
+    "ML": 10,
+    "MR": 15,
+    "ST": 1,
+    "SW": 1,
+    "WBL": 1,
+    "WBR": 1
+   }
+  },
+  {
+   "player": "Bradley Burrowes",
+   "position": "AMR",
+   "order": [
+    "Wide Forward",
+    "Winger",
+    "Inside Forward",
+    "Inside Winger",
+    "Playmaking Winger"
+   ],
+   "attributes": {
+    "crossing": 8,
+    "dribbling": 11,
+    "finishing": 13,
+    "heading": 5,
+    "long_shots": 9,
+    "marking": 4,
+    "off_the_ball": 10,
+    "passing": 9,
+    "penalty_taking": 9,
+    "tackling": 7,
+    "vision": 8,
+    "handling": 1,
+    "aerial_reach": 4,
+    "command_of_area": 3,
+    "communication": 1,
+    "kicking": 2,
+    "throwing": 3,
+    "anticipation": 10,
+    "decisions": 7,
+    "one_on_ones": 2,
+    "positioning": 6,
+    "reflexes": 1,
+    "first_touch": 10,
+    "technique": 11,
+    "left_foot": 10,
+    "right_foot": 20,
+    "flair": 13,
+    "corners": 4,
+    "teamwork": 8,
+    "work_rate": 12,
+    "long_throws": 3,
+    "eccentricity": 1,
+    "rushing_out": 3,
+    "punching": 2,
+    "acceleration": 15,
+    "free_kicks": 6,
+    "strength": 6,
+    "stamina": 10,
+    "pace": 15,
+    "jumping_reach": 5,
+    "leadership": 7,
+    "dirtiness": 6,
+    "balance": 10,
+    "bravery": 7,
+    "consistency": 8,
+    "aggression": 6,
+    "agility": 14,
+    "important_matches": 13,
+    "injury_proneness": 11,
+    "versatility": 7,
+    "natural_fitness": 10,
+    "determination": 4,
+    "composure": 10,
+    "concentration": 7
+   },
+   "ratings": {
+    "AMC": 14,
+    "AML": 15,
+    "AMR": 20,
+    "DC": 1,
+    "DL": 8,
+    "DM": 1,
+    "DR": 12,
+    "GK": 1,
+    "MC": 1,
+    "ML": 12,
+    "MR": 15,
+    "ST": 16,
+    "SW": 1,
+    "WBL": 10,
+    "WBR": 14
+   }
+  }
+ ]
+}

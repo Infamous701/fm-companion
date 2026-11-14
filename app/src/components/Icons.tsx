@@ -21,6 +21,7 @@ import {
   Database,
   GripVertical,
   History,
+  Info,
   RefreshCw,
   Search,
   Rows3,
@@ -77,4 +78,5 @@ export const CheckIcon = icon(Check, 14);
 export const ChevronIcon = icon(ChevronRight, 14);
 /** A clock with an arrow curving back: "recent". */
 export const HistoryIcon = icon(History, 14);
+export const InfoIcon = icon(Info, 14);
 export const TrashIcon = icon(Trash2, 12);

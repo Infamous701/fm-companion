@@ -1,11 +1,14 @@
 //! Single-record reads: the database summary and profiles of a player, a member of staff or a club.
 
+use std::collections::HashMap;
+
 use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
 
 use crate::query::{
     expand, ClubRow, Filter, Op, PlayerRow, Query, Sort, StaffRow, Value, PERSONALITY,
 };
+use crate::roles::{self, BestRole, PlayerRoles};
 use crate::user::VerificationMark;
 use crate::{Result, Store, SCHEMA_VERSION};
 
@@ -115,6 +118,41 @@ pub struct PlayerProfile {
     pub positions: Vec<NamedValue>,
     /// In the order the layout lists them (the game's memory order).
     pub attributes: Vec<NamedValue>,
+    /// How well he fits each in-possession role at each position he is rated 12+ at (`crate::roles`);
+    /// `None` when no position qualifies.
+    pub roles: Option<PlayerRoles>,
+    /// His attributes if he reaches his PA (`crate::potential`); `None` when PA is not above CA,
+    /// or the model has no projection for his position or age.
+    pub at_pa: Option<AtPa>,
+}
+
+/// A player's attributes projected to his PA: a ceiling, not a forecast (`docs/potential.md`).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AtPa {
+    /// The CA the attributes are projected to (his PA).
+    pub target: i64,
+    /// The position whose growth patterns and CA costs were used: his best role's position, or his best
+    /// position when no role qualifies.
+    pub position: String,
+    /// The role that chose the position (his best role now); `None` when he has none.
+    pub based_on: Option<BestRole>,
+    /// Only the attributes the model covers for his position group, in name order.
+    pub attributes: Vec<ProjectedValue>,
+    /// His role ratings on the projected attributes (rounded as shown); his position ratings stay as they are.
+    pub roles: Option<PlayerRoles>,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ProjectedValue {
+    pub name: String,
+    /// Rounded to the displayed 1-20 scale.
+    pub value: i64,
+    /// Never changes in the model (the feet).
+    pub fixed: bool,
+    /// The model is off by 2-3 on average for this one.
+    pub uncertain: bool,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -432,15 +470,34 @@ impl Store {
                 },
             )
             .optional()?;
-        let Some((ca, pa, home, current, world, height, left, right, morale, value, best)) = row else {
+        let Some((ca, pa, home, current_rep, world, height, left, right, morale, value, best)) = row else {
             return Ok(None); // a person, but not a player
+        };
+        let attributes = self.named_values(
+            "SELECT a.name, pa.value FROM player_attribute pa
+             JOIN attribute a ON a.attribute_id = pa.attribute_id
+             WHERE pa.person_uid = ?1 ORDER BY a.attribute_id",
+            uid,
+        )?;
+        let positions = self.named_values(
+            "SELECT position, rating FROM player_position WHERE person_uid = ?1 ORDER BY rating DESC, position",
+            uid,
+        )?;
+        let current: HashMap<String, f64> = attributes.iter().map(|a| (a.name.clone(), a.value as f64)).collect();
+        let ratings: HashMap<String, i64> = positions.iter().map(|p| (p.name.clone(), p.value)).collect();
+        let roles = roles::rate(&current, &ratings);
+        // The projection uses the growth patterns and CA costs of his best role's position.
+        let basis = roles.as_ref().map(|r| r.best.position.clone()).or_else(|| best.clone());
+        let at_pa = match (basis, pa > ca) {
+            (Some(position), true) => self.at_pa(uid, &position, roles.as_ref().map(|r| r.best.clone()), ca, pa, &current, &ratings)?,
+            _ => None,
         };
         Ok(Some(PlayerProfile {
             person,
             ca,
             pa,
             home_reputation: home,
-            current_reputation: current,
+            current_reputation: current_rep,
             world_reputation: world,
             height_cm: height,
             left_foot: left,
@@ -448,16 +505,55 @@ impl Store {
             morale,
             value,
             best_position: best,
-            positions: self.named_values(
-                "SELECT position, rating FROM player_position WHERE person_uid = ?1 ORDER BY rating DESC, position",
-                uid,
-            )?,
-            attributes: self.named_values(
-                "SELECT a.name, pa.value FROM player_attribute pa
-                 JOIN attribute a ON a.attribute_id = pa.attribute_id
-                 WHERE pa.person_uid = ?1 ORDER BY a.attribute_id",
-                uid,
-            )?,
+            positions,
+            attributes,
+            roles,
+            at_pa,
+        }))
+    }
+
+    /// His attributes projected to his PA, as if he played at `position`; `None` without a birth date or a model for it.
+    #[allow(clippy::too_many_arguments)]
+    fn at_pa(
+        &self,
+        uid: u32,
+        position: &str,
+        based_on: Option<BestRole>,
+        ca: i64,
+        pa: i64,
+        current: &HashMap<String, f64>,
+        ratings: &HashMap<String, i64>,
+    ) -> Result<Option<AtPa>> {
+        let (today, _) = self.reference_date()?;
+        let age: Option<f64> = self
+            .conn
+            .query_row(
+                "SELECT (julianday(?1) - julianday(birth_date)) / 365.25 FROM person
+                 WHERE person_uid = ?2 AND birth_date IS NOT NULL",
+                params![today, uid],
+                |r| r.get(0),
+            )
+            .optional()?
+            .flatten();
+        let Some(age) = age else { return Ok(None) };
+        let Some(list) = crate::potential::project(position, age, ca as f64, pa as f64, current) else {
+            return Ok(None);
+        };
+        let attributes: Vec<ProjectedValue> = list
+            .into_iter()
+            .map(|p| ProjectedValue { name: p.name, value: p.value.round() as i64, fixed: p.fixed, uncertain: p.uncertain })
+            .collect();
+        // Role ratings on the rounded projection; attributes the model does not cover keep today's value.
+        let mut projected = current.clone();
+        for p in &attributes {
+            projected.insert(p.name.clone(), p.value as f64);
+        }
+        Ok(Some(AtPa {
+            target: pa,
+            position: position.to_string(),
+            based_on,
+            attributes,
+            roles: roles::rate(&projected, ratings),
         }))
     }
 
