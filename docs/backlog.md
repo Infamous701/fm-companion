@@ -1,0 +1,126 @@
+# Backlog
+
+Everything we have discussed and not built, set aside, left unchecked or decided against, in one place. The build
+order itself is in `docs/design.md`; the research behind some items is in `docs/research.md`, which is kept in step
+with this file.
+
+Last updated 2026-11-14, after PR #8 (role ratings, attributes at potential, the Best roles card).
+
+**Status words:** **next** (the plan says so), **deferred** (wanted, not now), **parked** (set aside on purpose),
+**open** (a question we have not answered), **unchecked** (built, but not seen or measured), **skipped** (offered or
+discussed, not done), **decided against** (said no, with the reason, so it does not come back).
+
+## 1. Next in the build plan
+
+| Item | Notes |
+|---|---|
+| Staff and club lists, club profile (build step 5) | Plan file in CLAUDE.md. Staff and club results are not in the top-bar search yet. |
+| `fm-input`, milestone 5; Mac support | In `docs/design.md`; not started. |
+
+## 2. Features not built
+
+### Out-of-possession roles (parked since 2026-11-13)
+
+- **Data we have:** 29 roles in `roles/fm27.json`. 28 come from the FM26 article with 2-3 key attributes each (no
+  preferable, no scoring, positions unchecked in FM27). One was read from an FM27 screenshot, "Winger", seen at AML;
+  its name needs checking in the game.
+- **Data we need (screenshots, as for in possession):**
+  1. One screenshot per role on the Out of Possession tab showing its highlights, about 30. The pixel reader already
+     knows the colours (key 232,88,182 pink; preferable 134,0,197 violet) but needs the hue-based detection added for
+     2560x1440 screenshots.
+  2. The role list at each of the 14 positions (which roles exist where, and the real names).
+  3. About 60-100 role orders for calibration, to see whether the in-possession formula fits (key 3, preferable 1,
+     unnecessary -1.5, familiarity 0.12 per point, listed at 12+, `moves_to`). Pressing and tracking roles may need
+     different weights.
+- **Code:** a scoring block per phase in the roles file; `fm-store::roles` rates both; `PlayerRoles` per phase in
+  the profile; At PA re-rates both (the projection keeps using the in-possession best role's position).
+- **UI:** a second short list on the card ("Out of possession: top 3") is my recommendation; an In / Out switch is
+  the alternative. The game highlights out-of-possession roles pink and violet: using them needs two more colour
+  tokens in each of the 10 themes (the theme test checks completeness), or reuse green and blue.
+
+### Attributes at PA
+
+- **In the Players list (deferred):** projections stored at scan time (not computed on open), "at PA" attribute
+  columns, filters such as "finishing at PA 17+", and a best-role-at-PA column. Same for role fit: a column and filter
+  on a chosen role.
+- **Age gates and guard rails (postponed by the user, 2026-11-13):**
+  - Growth stops early in the data (median CA change by age at the start: 21-22 +2, 23-24 0, 25-26 -1, 27-28 -5,
+    29-30 -16), so a PA above CA for a player over about 27 is a leftover number.
+  - Ideas: a note for ages 24-27 ("little growth left"); no projection from 28 ("past his growth years"); refuse a
+    CA gap beyond about 60; cap a single attribute's jump to the largest seen for that attribute and age.
+  - Today only the range limits are in (the regression covers at most 40 CA, age held to 15-24 for growth, the rest
+    spread by CA cost), so Messi at 43 gives sane numbers for "if his CA were 200", not a forecast.
+- **A position picker (offered):** choose which of his positions rated 15+ drives the projection. It defaults to the
+  best role's position today. It matters with a lot of CA to find (Messi, +103 CA: acceleration 17 as an AMC against 15
+  as a winger) and barely with a little (1-2 points at +28).
+- **Role-focused development (idea, not validated):** "if trained as a Free Role" would steer the growth towards the
+  role's key and preferable attributes, like individual role training. The scans do not record training focus, so
+  how strong the steer is would be our choice, not measured. It would have to be labelled an estimate.
+- **Growth forecast (future):** expected CA in about four years with a range, and the chance of reaching PA. Full
+  plan and caveats in `docs/research.md` (item 1).
+
+## 3. Research still open
+
+| Item | What it needs |
+|---|---|
+| **Track one save over time** | The user plays the Liverpool save on; a scan and a `fm-cli raw-attributes` export every few in-game months. Tests the projection and any forecast on one world, and removes the "young players' PA is re-rolled in another save" problem. |
+| **Published CA formula** | A web search (FM-Arena, FM Scout threads on attribute CA costs). If one exists, check it against the raw-value exports; it may close the last ~2 CA. |
+| **Winger at ML/MR, and near-ties** | More in-game role lists of wide players. The one systematic miss left in the role order; only worth it if it shows up as a problem in the app. |
+| **Raw 0-100 attributes in the database** | A schema migration and a scanner change. CA from attributes would be about twice as accurate (2.1 against 4.1 CA) and the projection a little sharper. Only if a feature needs it. |
+
+## 4. Built, but not checked
+
+- **A player with no position rated 12+.** The Best roles card is hidden for him; covered by unit tests only, not seen
+  in the app.
+- **The Verify view** with the new profile. The switch's indent there is 23 px (the cards' inset) and was never
+  opened or measured; 20 px would match the drawer's 3 px offset.
+- **Role order against the game.** Only the players collected so far were compared (about 216 lists). The top 5 is
+  untested against the game's own screen for most players.
+- **Left and right sides.** In-possession role lists seen on one side only are assumed mirrored (DL/DR, WBL/WBR,
+  ML/MR, AML/AMR).
+- **Hover tooltips** were checked as text, not as pop-ups.
+
+## 5. Housekeeping
+
+- [ ] README: credit sortitoutsi.net and edgardavids8 ("FM26: Important Attributes for Every Role", content 75078)
+      for the base role lists.
+- [ ] `docs/verification.md`: game 27.0.1.0 works with the `fm27-27.0` layout.
+- [ ] `PlayerRoles.close` (0.3) is still sent with every profile and nothing in the UI uses it. Remove it with the
+      next change to the Rust types and bindings.
+- [ ] The database holds scans of two different saves (Aveley and Liverpool). CLAUDE.md already says scan history is
+      provisional: delete `fm-companion.db` and rescan once.
+- [ ] The remote branch `ccr-cd1bc86e-rzieq3` predates this work; find out what it is, then keep or delete it.
+
+## 6. Decided against or skipped
+
+| What | Why |
+|---|---|
+| **Showing all roles / a per-position view** on the profile | The card shows his top 5 role-and-position pairs instead; the game already has the per-position detail. |
+| **Listing each role once** | The same role may appear at two positions (decided 2026-11-14). |
+| **The ≈ near-tie marker and its legend** | Clutter; removed. The 0.3 threshold is still in the data (see housekeeping). |
+| **The "new" badge** on a role entering the top 5 at PA | Removed; the PA scores and the +N changes already show what rises. |
+| **Long explanatory text** (the At PA note, the Best roles footnote, "Ceiling, not a forecast") | Cut down to short hover texts, then removed. The PA tooltip says "projected as AMC (Free Role)" and nothing about a ceiling. |
+| **Showing no changes for players within 3 CA of their PA** | "No need": Kane (CA 188, PA 190) keeps small +-1 changes, which are inside the model's noise. |
+| **Greying out the PA segment for players at their ceiling** | The segment works like any other. |
+| **A side-by-side in / out of possession layout** | Cramped at the profile's 700 px width. |
+| **Words on the switch** ("Current / Potential") | Kept `CA 172 \| PA 200`; the values are on the switch, the pills are a bare `PA` and only in PA mode. |
+| **Removing the CA / PA tiles from the header** | They are the identity card and the Verify view's comparison with the editor. |
+| **A provisional out-of-possession ranking** from the article's key attributes | Names and positions are unconfirmed and 2-3 attributes cannot separate roles. |
+| **A clickable mockup page** of the layouts | Offered, not needed. |
+| **The in-game stars** as a signal for role ratings | They depend on the viewing club's staff and do not always follow the list's order (Burrowes at AML: a 1-star role above a 1.5-star one); the order is the signal. |
+| **A pace and acceleration boost on roles** (the FM24 weight table, 0/1/3/5) | Made the fit to the game's order worse: tau 0.834 to 0.801 (Liverpool lists) and 0.800 to 0.718 (Aveley lists). |
+| **That table as CA weights** | 7.0 CA typical error against 2.3 for the fitted weights. |
+| **Foot ratings and versatility** as role-order factors | Foot: Saka and Dembele keep the same order on both wings. Versatility: no pattern (Madueke, Paixao and Jota, versatility 6-7, kept the same order on both wings; Bruninho and Burrowes, also 6-7, did not; high-versatility players went both ways). The cause is the position rating. |
+| **Per-role offsets** in the role score | Fitted on half the players and tested on the other half, they did not hold up (tau +0.015 on one half, -0.002 on the other, fewer exact orders on both). |
+| **Other role moves** (False Nine, Second Striker, Wide Forward to AMC / ST) | A tiny gain on the Liverpool lists (tau 0.796 to 0.800) and worse on the Aveley ones (0.728 to 0.693). |
+| **Weighting non-highlighted attributes** in a role | Not adopted. A small weight (0.2) helped a little (Liverpool tau 0.796 to 0.811, Aveley 0.728 to 0.771), more hurt, and it did not fix the centre-back order; the unnecessary-attribute penalty did. Could be revisited. |
+| **"Eccentricity counts against No-Nonsense Goalkeeper"** (the article) | The data says passing only. |
+| **Projecting by CA cost alone**, without the regression | Fine for Messi, worse for real players: 1.82 against 1.35 per attribute for young growers. |
+
+## 7. Closed recently
+
+- PR #8 merged 2026-11-14: role ratings, attributes at potential, the Best roles card, `fm-cli raw-attributes`.
+- The merged branches (`claude/role-ratings`, `claude/potential-projection`, `claude/attributes-at-pa`,
+  `claude/profile-roles`) are deleted, locally and on GitHub; `aveley-raw.csv` is out of the repo.
+- `docs/research.md` verified against the repo and brought up to date (2026-11-14); a stale "nothing in the app uses
+  it yet" line in `docs/potential.md` fixed.

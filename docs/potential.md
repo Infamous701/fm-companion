@@ -1,7 +1,8 @@
 # Attributes at potential
 
-How the app can estimate a player's attributes once his current ability (CA) reaches his potential ability (PA).
-Research only so far (2026-11-13): the model is in `models/fm27-potential.json`, nothing in the app uses it yet.
+How the app estimates a player's attributes once his current ability (CA) reaches his potential ability (PA).
+Researched 2026-11-13; the model is `models/fm27-potential.json`, used by `fm-store::potential` for the PA view of the
+profile (PR #8, 2026-11-14). Not yet in the Players list.
 
 ## What it is, and what it is not
 

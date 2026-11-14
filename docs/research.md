@@ -1,43 +1,26 @@
 # Research tracker
 
 Research done alongside the build plan (`docs/design.md`). Each item says what it is for, what it needs and
-where it stands. Results live in their own docs; this file only tracks them.
+where it stands. Results live in their own docs; this file only tracks them. The project-wide list of what is
+open, deferred, unchecked or decided against is `docs/backlog.md`.
 
-Status: **done**, **next**, **open**, **parked** (set aside on purpose), **dropped**.
+Last verified 2026-11-14, after PR #8: every path below exists, and the numbers match `roles/fm27.json` (its
+`scoring._note`) and `docs/potential.md`.
+
+Status: **done**, **open** (a question we can still answer), **future** (wanted, not now), **parked** (set aside
+on purpose).
 
 ## Done
 
 | Item | Result | Where |
 |---|---|---|
-| Role ratings, in possession | Score fitted to the order FM27 lists roles in: key 3, preferable 1, unnecessary -1.5, position familiarity, `moves_to` on four roles. Kendall tau 0.83 on 181 in-game lists, 0.80 on 35 never used for fitting. Foot, versatility and a pace boost ruled out. | `roles/fm27.json` (branch `claude/role-ratings`) |
+| Role ratings, in possession | Score fitted to the order FM27 lists roles in: key 3, preferable 1, unnecessary -1.5, position familiarity 0.12 per point, `moves_to` on four roles (Inside Forward, Inside Winger, Playmaking Winger to AMC; Advanced Centre-Back to DM), roles listed at positions rated 12+. Kendall tau 0.83 on 181 in-game lists, 0.80 on 35 never used for fitting. Foot, versatility and a pace boost ruled out. | `roles/fm27.json`, `fm-store::roles` |
 | CA from attributes | Per-position weighted sum. Displayed 1-20 values: about 4 CA error. Raw 0-100 values, max over the positions rated 15+, plus a cost for extra positions: about 2.1 CA, 72% within 2. Not exact. | `docs/potential.md` |
-| Attributes at PA | Per-position regression, then fitted onto the target CA. About 1.3-1.5 per attribute for young players who grow; holds when extrapolating. A ceiling, not a forecast. | `docs/potential.md`, `models/fm27-potential.json` |
+| Attributes at PA | Per-position regression, then fitted onto the target CA. About 1.3-1.5 per attribute for young players who grow (1.13 over all held-out players); holds when extrapolating. The regression is used only inside its range (at most 40 CA of change, age held to 15-24 for growth); beyond that the CA fit spreads the rest by CA cost. A ceiling, not a forecast. | `docs/potential.md`, `models/fm27-potential.json`, `fm-store::potential` |
+| Which position the projection uses | The group of his best in-possession role's position (Messi: Free Role, so AMC), not his best-rated position. | `docs/potential.md` |
 | Raw attribute export | `fm-cli raw-attributes --out file.csv`: CA, PA, positions and attributes as stored (0-100). | `crates/fm-cli/src/raw_attributes.rs` |
+| Role ratings and attributes at PA in the app | A Best roles card (top 5 role-and-position pairs), a `CA | PA` switch, the PA view with its changes, role highlighting in the Attributes card. Rust scoring checked against an independent JS version and 25 of the game's own role orders. | PR #8; `app/src/components/RolesCard.tsx`, `app/src/lib/roles.ts`, `app/src/lib/atPa.ts` |
 | Third-party role-weight table (FM24 roles, 0/1/3/5) | Not usable for FM27 role ratings (worse fit to the game's role order) or for CA (7.0 CA error against 2.3). | - |
-
-## Next
-
-### 0. Attributes at PA in the app
-
-**Status:** profile done (2026-11-14, branch `claude/attributes-at-pa`): `fm-store::potential` (Rust port,
-golden-tested against the research code), `PlayerProfile.at_pa`, a Now / At PA switch on the profile. Role ratings are in
-the profile too (branch `claude/profile-roles`, 2026-11-14): `fm-store::roles`, a Roles card, and At PA uses his best role's
-position and re-rates the roles on the projected attributes. Still to do: the Players list (stored values, columns, filters),
-a position picker for At PA, and checking the Roles card against the game for a few players.
-**Needs:** `models/fm27-potential.json`; a Rust port of the projection; UI in the profile (and later the list).
-
-Each attribute's projected value at PA next to the current one, so users see which stats would grow. Design
-notes: see "Item 0 in detail" below.
-
-## Future
-
-### 1. Growth forecast: how far and how fast a player will grow
-
-**Status:** future (set aside 2026-11-13 in favour of item 0). **Needs:** the two scan databases we already
-have; no game time.
-
-Expected CA in about four years, with a range, and the chance of reaching PA, from age, CA, PA and personality.
-Would feed the attributes-at-PA model with a realistic target instead of PA. Plan and caveats: see below.
 
 ## Open
 
@@ -61,7 +44,9 @@ positions), check it against the raw data; it might close the last 2 CA.
 
 **Needs:** more in-game role lists of wide players (Claude Code desktop prompt, as before).
 
-The one systematic miss in the role order. Only worth it if it shows up as a problem in the app.
+The one systematic miss in the role order, and the many roles whose scores are within about 0.3 of each other,
+which the game may order the other way (the app no longer marks these). Only worth it if it shows up as a problem
+in the app.
 
 ### 6. Raw attributes in the database
 
@@ -70,49 +55,42 @@ The one systematic miss in the role order. Only worth it if it shows up as a pro
 CA from attributes would be about twice as accurate (2.1 against 4.1 CA) and the projection a little sharper.
 Only if a feature needs that precision.
 
+## Future
+
+### 1. Growth forecast: how far and how fast a player will grow
+
+**Status:** future (set aside 2026-11-13 in favour of showing the attributes at PA). **Needs:** the two scan
+databases we already have; no game time.
+
+Expected CA in about four years, with a range, and the chance of reaching PA, from age, CA, PA and personality.
+Would feed the attributes-at-PA model with a realistic target instead of PA. Plan and caveats: see below.
+
 ## Parked
 
 ### 5. Out-of-possession roles
 
-The user set this aside (2026-11-13). The roles file has OOP key attributes from the FM26 article only (no
-preferable, no scoring). Needs the same screenshot rounds as in possession.
+Set aside by the user (2026-11-13). `roles/fm27.json` has 29 out-of-possession roles: 28 from the FM26 article with
+2-3 key attributes each (no preferable, no scoring, positions unchecked in FM27) and one read from an FM27
+screenshot ("Winger", seen at AML). Needs the same screenshot rounds as in possession. The plan, the UI options and
+the data needed are in `docs/backlog.md`.
 
-## Housekeeping
+## Attributes at PA in the app: what was built, what is left
 
-- [ ] Merge `claude/role-ratings` and `claude/potential-projection` (both add a note at the same place in
-      CLAUDE.md: a small conflict).
-- [ ] README: credit sortitoutsi.net / edgardavids8 for the base role lists.
-- [ ] `docs/verification.md`: game 27.0.1.0 works with the `fm27-27.0` layout.
-- [ ] `aveley-raw.csv` (53 MB) in the repo root: move or delete, do not commit.
+**Built (PR #8).** A `CA 172 | PA 200` switch above the Best roles and Attributes cards. In the PA view each
+attribute shows its projected value with the change beside it (green up, red down); determination, leadership,
+aggression and jumping reach are dashed (the model is off by 2-3 for them); the feet never change. The roles are
+re-rated on the projected attributes and a bare `PA` pill marks both card headings. Players at their ceiling get the
+same switch. No probability of reaching PA and no timeline is shown: that is item 1, not built.
 
-## Item 0 in detail: attributes at PA in the app
-
-**Show**
-- Profile: beside each attribute, its value at PA (e.g. `11 → 16`), with the gain coloured by size; unchanged
-  attributes stay plain. A header line: "If he reaches his PA (175)". A toggle for current / at PA / both.
-- Only when PA is above CA by a few points (say 3+); otherwise "at his ceiling".
-- Feet: never change (fixed in the model). Determination, leadership, aggression and jumping reach: shown
-  dimmed or with a "?" (the model is off by 2-3 for them).
-- Precision: values are about ±1.5; say so once (a tooltip), not on every number.
-
-**Later**
-- Players list: "at PA" attribute columns and filters (e.g. finishing at PA 17+), which needs the projection
-  stored per player at scan time rather than computed on open.
-- Role ratings at PA: the `roles/fm27.json` score on the projected attributes ("best role if he reaches PA").
-
-**Build**
-- Port the projection to Rust (fm-store, or a small model crate) reading `models/fm27-potential.json`; check it
-  against `research/potential/from-json.js` on a fixed set of players (golden values).
-- Profile first, computed on open (fast: one player). Storage and list filters after.
-
-**Do not show** a probability of reaching PA or a timeline: that is item 1, not built.
+**Left, all in `docs/backlog.md`:** the Players list (stored projections, "at PA" columns and filters, role-fit
+columns), age gates and guard rails, a position picker for the projection, role-focused development.
 
 ## Item 1 in detail: growth forecast
 
 **Question.** Given a player today (age, CA, PA, personality, club), what will his CA be in about four
 in-game years, how wide is the range, and how likely is he to reach his PA?
 
-**Why.** "Attributes at PA" answers "if he reaches his PA"; only 1-6% of players did within four years.
+**Why.** "Attributes at PA" answers "if he reaches his PA"; at most 6% of any age group did within four years.
 The forecast answers "what will he probably become", and its expected CA can be fed into the same projection
 model to show likely attributes, not just the ceiling.
 

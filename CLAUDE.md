@@ -11,6 +11,7 @@ staff and clubs. Windows first, Mac later.
 - `layouts/fm26-26.3.json`, `layouts/fm27-27.0.json` — game memory layouts (offsets as data).
 - `docs/field-map.xlsx` — reference list of game fields. Only rows marked "Known" have offsets.
 - `docs/verification.md` — what has been checked against the game, and what has not.
+- `docs/backlog.md` — everything deferred, open, unchecked, skipped or decided against, and what each needs.
 
 ## Current state
 
