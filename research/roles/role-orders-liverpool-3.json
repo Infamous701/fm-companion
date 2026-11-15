@@ -1,0 +1,1774 @@
+{
+ "game": "FM27",
+ "save": "Liverpool",
+ "collected": "2026-11-13",
+ "players": [
+  {
+   "uid": 92074020,
+   "name": "Christian Pulisic",
+   "positions": [
+    {
+     "pos": "AML",
+     "label": "Attacking Midfielder (Left)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Wide Forward",
+       "stars": 3
+      },
+      {
+       "name": "Inside Forward",
+       "stars": 3
+      },
+      {
+       "name": "Inside Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Winger",
+       "stars": 2.5
+      }
+     ]
+    },
+    {
+     "pos": "AMR",
+     "label": "Attacking Midfielder (Right)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Wide Forward",
+       "stars": 3
+      },
+      {
+       "name": "Inside Forward",
+       "stars": 3
+      },
+      {
+       "name": "Inside Winger",
+       "stars": 3
+      },
+      {
+       "name": "Winger",
+       "stars": 3
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 3
+      }
+     ]
+    },
+    {
+     "pos": "ML",
+     "label": "Midfielder (Left)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Inside Winger",
+       "stars": 3
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 3
+      },
+      {
+       "name": "Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Wide Midfielder",
+       "stars": 2
+      }
+     ]
+    },
+    {
+     "pos": "MR",
+     "label": "Midfielder (Right)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Inside Winger",
+       "stars": 3
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 3
+      },
+      {
+       "name": "Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Wide Midfielder",
+       "stars": 2.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 2000138835,
+   "name": "Kenan Yıldız",
+   "positions": [
+    {
+     "pos": "AML",
+     "label": "Attacking Midfielder (Left)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Inside Winger",
+       "stars": 3
+      },
+      {
+       "name": "Wide Forward",
+       "stars": 3
+      },
+      {
+       "name": "Winger",
+       "stars": 3
+      },
+      {
+       "name": "Inside Forward",
+       "stars": 3
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 3
+      }
+     ]
+    },
+    {
+     "pos": "AMR",
+     "label": "Attacking Midfielder (Right)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Inside Winger",
+       "stars": 3
+      },
+      {
+       "name": "Inside Forward",
+       "stars": 3
+      },
+      {
+       "name": "Wide Forward",
+       "stars": 3
+      },
+      {
+       "name": "Winger",
+       "stars": 3
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2.5
+      }
+     ]
+    },
+    {
+     "pos": "ML",
+     "label": "Midfielder (Left)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Inside Winger",
+       "stars": 3
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 3
+      },
+      {
+       "name": "Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Wide Midfielder",
+       "stars": 2
+      }
+     ]
+    },
+    {
+     "pos": "MR",
+     "label": "Midfielder (Right)",
+     "phase": "ip",
+     "no_roles": true
+    }
+   ]
+  },
+  {
+   "uid": 83137935,
+   "name": "Francisco Trincão",
+   "positions": [
+    {
+     "pos": "AML",
+     "label": "Attacking Midfielder (Left)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Inside Winger",
+       "stars": 3
+      },
+      {
+       "name": "Inside Forward",
+       "stars": 3
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 3
+      },
+      {
+       "name": "Wide Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Winger",
+       "stars": 2.5
+      }
+     ]
+    },
+    {
+     "pos": "AMR",
+     "label": "Attacking Midfielder (Right)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Inside Winger",
+       "stars": 3
+      },
+      {
+       "name": "Inside Forward",
+       "stars": 3
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 3
+      },
+      {
+       "name": "Wide Forward",
+       "stars": 3
+      },
+      {
+       "name": "Winger",
+       "stars": 2.5
+      }
+     ]
+    },
+    {
+     "pos": "ML",
+     "label": "Midfielder (Left)",
+     "phase": "ip",
+     "no_roles": true
+    },
+    {
+     "pos": "MR",
+     "label": "Midfielder (Right)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Inside Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Wide Midfielder",
+       "stars": 2.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 2000028320,
+   "name": "Alberto Moleiro",
+   "positions": [
+    {
+     "pos": "AML",
+     "label": "Attacking Midfielder (Left)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Inside Winger",
+       "stars": 3
+      },
+      {
+       "name": "Inside Forward",
+       "stars": 3
+      },
+      {
+       "name": "Wide Forward",
+       "stars": 3
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 3
+      },
+      {
+       "name": "Winger",
+       "stars": 2.5
+      }
+     ]
+    },
+    {
+     "pos": "AMR",
+     "label": "Attacking Midfielder (Right)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Inside Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Inside Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Wide Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Winger",
+       "stars": 2.5
+      }
+     ]
+    },
+    {
+     "pos": "ML",
+     "label": "Midfielder (Left)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Inside Winger",
+       "stars": 3
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Wide Midfielder",
+       "stars": 2.5
+      }
+     ]
+    },
+    {
+     "pos": "MR",
+     "label": "Midfielder (Right)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Inside Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Winger",
+       "stars": 2
+      },
+      {
+       "name": "Wide Midfielder",
+       "stars": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 43425040,
+   "name": "Amad",
+   "positions": [
+    {
+     "pos": "AML",
+     "label": "Attacking Midfielder (Left)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Inside Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Inside Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2
+      },
+      {
+       "name": "Wide Forward",
+       "stars": 2
+      },
+      {
+       "name": "Winger",
+       "stars": 2
+      }
+     ]
+    },
+    {
+     "pos": "AMR",
+     "label": "Attacking Midfielder (Right)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Inside Winger",
+       "stars": 3
+      },
+      {
+       "name": "Wide Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Inside Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2.5
+      }
+     ]
+    },
+    {
+     "pos": "ML",
+     "label": "Midfielder (Left)",
+     "phase": "ip",
+     "no_roles": true
+    },
+    {
+     "pos": "MR",
+     "label": "Midfielder (Right)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Inside Winger",
+       "stars": 3
+      },
+      {
+       "name": "Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Wide Midfielder",
+       "stars": 2.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 19302146,
+   "name": "Vinícius Júnior",
+   "positions": [
+    {
+     "pos": "AML",
+     "label": "Attacking Midfielder (Left)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Wide Forward",
+       "stars": 4
+      },
+      {
+       "name": "Inside Forward",
+       "stars": 4
+      },
+      {
+       "name": "Winger",
+       "stars": 4
+      },
+      {
+       "name": "Inside Winger",
+       "stars": 3.5
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 3
+      }
+     ]
+    },
+    {
+     "pos": "AMR",
+     "label": "Attacking Midfielder (Right)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Wide Forward",
+       "stars": 3
+      },
+      {
+       "name": "Inside Forward",
+       "stars": 3
+      },
+      {
+       "name": "Winger",
+       "stars": 3
+      },
+      {
+       "name": "Inside Winger",
+       "stars": 3
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2.5
+      }
+     ]
+    },
+    {
+     "pos": "ML",
+     "label": "Midfielder (Left)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Winger",
+       "stars": 3.5
+      },
+      {
+       "name": "Inside Winger",
+       "stars": 3
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 3
+      },
+      {
+       "name": "Wide Midfielder",
+       "stars": 2.5
+      }
+     ]
+    },
+    {
+     "pos": "MR",
+     "label": "Midfielder (Right)",
+     "phase": "ip",
+     "no_roles": true
+    }
+   ]
+  },
+  {
+   "uid": 18106083,
+   "name": "Jérémy Doku",
+   "positions": [
+    {
+     "pos": "AML",
+     "label": "Attacking Midfielder (Left)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Winger",
+       "stars": 4
+      },
+      {
+       "name": "Inside Winger",
+       "stars": 4
+      },
+      {
+       "name": "Wide Forward",
+       "stars": 4
+      },
+      {
+       "name": "Inside Forward",
+       "stars": 3.5
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 3.5
+      }
+     ]
+    },
+    {
+     "pos": "AMR",
+     "label": "Attacking Midfielder (Right)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Winger",
+       "stars": 4
+      },
+      {
+       "name": "Inside Winger",
+       "stars": 3
+      },
+      {
+       "name": "Wide Forward",
+       "stars": 3
+      },
+      {
+       "name": "Inside Forward",
+       "stars": 3
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 3
+      }
+     ]
+    },
+    {
+     "pos": "ML",
+     "label": "Midfielder (Left)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Winger",
+       "stars": 3
+      },
+      {
+       "name": "Inside Winger",
+       "stars": 3
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Wide Midfielder",
+       "stars": 2.5
+      }
+     ]
+    },
+    {
+     "pos": "MR",
+     "label": "Midfielder (Right)",
+     "phase": "ip",
+     "no_roles": true
+    }
+   ]
+  },
+  {
+   "uid": 67231100,
+   "name": "Jorge De Frutos",
+   "positions": [
+    {
+     "pos": "AML",
+     "label": "Attacking Midfielder (Left)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Wide Forward",
+       "stars": 2
+      },
+      {
+       "name": "Inside Forward",
+       "stars": 2
+      },
+      {
+       "name": "Winger",
+       "stars": 2
+      },
+      {
+       "name": "Inside Winger",
+       "stars": 2
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2
+      }
+     ]
+    },
+    {
+     "pos": "AMR",
+     "label": "Attacking Midfielder (Right)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Wide Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Inside Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Inside Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2.5
+      }
+     ]
+    },
+    {
+     "pos": "ML",
+     "label": "Midfielder (Left)",
+     "phase": "ip",
+     "no_roles": true
+    },
+    {
+     "pos": "MR",
+     "label": "Midfielder (Right)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Inside Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Wide Midfielder",
+       "stars": 2.5
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 83152910,
+   "name": "Galeno",
+   "positions": [
+    {
+     "pos": "AML",
+     "label": "Attacking Midfielder (Left)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Wide Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Inside Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Inside Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2.5
+      }
+     ]
+    },
+    {
+     "pos": "AMR",
+     "label": "Attacking Midfielder (Right)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Wide Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Inside Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Inside Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2
+      }
+     ]
+    },
+    {
+     "pos": "ML",
+     "label": "Midfielder (Left)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Inside Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Wide Midfielder",
+       "stars": 2.5
+      }
+     ]
+    },
+    {
+     "pos": "MR",
+     "label": "Midfielder (Right)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Inside Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2
+      },
+      {
+       "name": "Wide Midfielder",
+       "stars": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 67277845,
+   "name": "Borja Sainz",
+   "positions": [
+    {
+     "pos": "AML",
+     "label": "Attacking Midfielder (Left)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Inside Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Wide Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Inside Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Winger",
+       "stars": 2.5
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2.5
+      }
+     ]
+    },
+    {
+     "pos": "AMR",
+     "label": "Attacking Midfielder (Right)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Inside Forward",
+       "stars": 2
+      },
+      {
+       "name": "Wide Forward",
+       "stars": 2
+      },
+      {
+       "name": "Inside Winger",
+       "stars": 2
+      },
+      {
+       "name": "Winger",
+       "stars": 2
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2
+      }
+     ]
+    },
+    {
+     "pos": "ML",
+     "label": "Midfielder (Left)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Inside Winger",
+       "stars": 2
+      },
+      {
+       "name": "Winger",
+       "stars": 2
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 2
+      },
+      {
+       "name": "Wide Midfielder",
+       "stars": 2
+      }
+     ]
+    },
+    {
+     "pos": "MR",
+     "label": "Midfielder (Right)",
+     "phase": "ip",
+     "no_roles": true
+    }
+   ]
+  },
+  {
+   "uid": 14183207,
+   "name": "Julián Álvarez",
+   "positions": [
+    {
+     "pos": "ST",
+     "label": "Striker (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Channel Forward",
+       "stars": 4
+      },
+      {
+       "name": "False Nine",
+       "stars": 4
+      },
+      {
+       "name": "Poacher",
+       "stars": 4
+      },
+      {
+       "name": "Deep-Lying Forward",
+       "stars": 4
+      },
+      {
+       "name": "Centre Forward",
+       "stars": 3.5
+      },
+      {
+       "name": "Target Forward",
+       "stars": 3
+      }
+     ]
+    },
+    {
+     "pos": "AMC",
+     "label": "Attacking Midfielder (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Second Striker",
+       "stars": 4
+      },
+      {
+       "name": "Attacking Midfielder",
+       "stars": 4
+      },
+      {
+       "name": "Free Role",
+       "stars": 4
+      },
+      {
+       "name": "Advanced Playmaker",
+       "stars": 3.5
+      },
+      {
+       "name": "Channel Midfielder",
+       "stars": 3.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 91151081,
+   "name": "Kai Havertz",
+   "positions": [
+    {
+     "pos": "ST",
+     "label": "Striker (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Deep-Lying Forward",
+       "stars": 3
+      },
+      {
+       "name": "False Nine",
+       "stars": 3
+      },
+      {
+       "name": "Channel Forward",
+       "stars": 3
+      },
+      {
+       "name": "Centre Forward",
+       "stars": 3
+      },
+      {
+       "name": "Poacher",
+       "stars": 3
+      },
+      {
+       "name": "Target Forward",
+       "stars": 2.5
+      }
+     ]
+    },
+    {
+     "pos": "AMC",
+     "label": "Attacking Midfielder (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Advanced Playmaker",
+       "stars": 3
+      },
+      {
+       "name": "Second Striker",
+       "stars": 3
+      },
+      {
+       "name": "Free Role",
+       "stars": 3
+      },
+      {
+       "name": "Attacking Midfielder",
+       "stars": 3
+      },
+      {
+       "name": "Channel Midfielder",
+       "stars": 3
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 29141828,
+   "name": "Ademola Lookman",
+   "positions": [
+    {
+     "pos": "ST",
+     "label": "Striker (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Channel Forward",
+       "stars": 3
+      },
+      {
+       "name": "False Nine",
+       "stars": 3
+      },
+      {
+       "name": "Deep-Lying Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Centre Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Poacher",
+       "stars": 2.5
+      },
+      {
+       "name": "Target Forward",
+       "stars": 2
+      }
+     ]
+    },
+    {
+     "pos": "AMC",
+     "label": "Attacking Midfielder (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Second Striker",
+       "stars": 3
+      },
+      {
+       "name": "Free Role",
+       "stars": 3
+      },
+      {
+       "name": "Attacking Midfielder",
+       "stars": 3
+      },
+      {
+       "name": "Channel Midfielder",
+       "stars": 3
+      },
+      {
+       "name": "Advanced Playmaker",
+       "stars": 3
+      }
+     ]
+    },
+    {
+     "pos": "AML",
+     "label": "Attacking Midfielder (Left)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Wide Forward",
+       "stars": 3
+      },
+      {
+       "name": "Inside Forward",
+       "stars": 3
+      },
+      {
+       "name": "Inside Winger",
+       "stars": 3
+      },
+      {
+       "name": "Winger",
+       "stars": 3
+      },
+      {
+       "name": "Playmaking Winger",
+       "stars": 3
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 29179241,
+   "name": "Erling Haaland",
+   "positions": [
+    {
+     "pos": "ST",
+     "label": "Striker (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Target Forward",
+       "stars": 4.5
+      },
+      {
+       "name": "Poacher",
+       "stars": 4.5
+      },
+      {
+       "name": "Centre Forward",
+       "stars": 4.5
+      },
+      {
+       "name": "Deep-Lying Forward",
+       "stars": 4.5
+      },
+      {
+       "name": "Channel Forward",
+       "stars": 4
+      },
+      {
+       "name": "False Nine",
+       "stars": 4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 13158205,
+   "name": "Victor Osimhen",
+   "positions": [
+    {
+     "pos": "ST",
+     "label": "Striker (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Centre Forward",
+       "stars": 4
+      },
+      {
+       "name": "Poacher",
+       "stars": 3.5
+      },
+      {
+       "name": "Channel Forward",
+       "stars": 3.5
+      },
+      {
+       "name": "Deep-Lying Forward",
+       "stars": 3
+      },
+      {
+       "name": "Target Forward",
+       "stars": 3
+      },
+      {
+       "name": "False Nine",
+       "stars": 3
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 719601,
+   "name": "Robert Lewandowski",
+   "positions": [
+    {
+     "pos": "ST",
+     "label": "Striker (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Deep-Lying Forward",
+       "stars": 3
+      },
+      {
+       "name": "Poacher",
+       "stars": 3
+      },
+      {
+       "name": "Target Forward",
+       "stars": 3
+      },
+      {
+       "name": "Centre Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "False Nine",
+       "stars": 2.5
+      },
+      {
+       "name": "Channel Forward",
+       "stars": 2.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 24048100,
+   "name": "Dani Olmo",
+   "positions": [
+    {
+     "pos": "AMC",
+     "label": "Attacking Midfielder (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Free Role",
+       "stars": 4
+      },
+      {
+       "name": "Advanced Playmaker",
+       "stars": 4
+      },
+      {
+       "name": "Attacking Midfielder",
+       "stars": 4
+      },
+      {
+       "name": "Channel Midfielder",
+       "stars": 3
+      },
+      {
+       "name": "Second Striker",
+       "stars": 3
+      }
+     ]
+    },
+    {
+     "pos": "ST",
+     "label": "Striker (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "False Nine",
+       "stars": 3.5
+      },
+      {
+       "name": "Deep-Lying Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Channel Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Centre Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Poacher",
+       "stars": 2.5
+      },
+      {
+       "name": "Target Forward",
+       "stars": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 91193048,
+   "name": "Florian Wirtz",
+   "positions": [
+    {
+     "pos": "AMC",
+     "label": "Attacking Midfielder (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Advanced Playmaker",
+       "stars": 4
+      },
+      {
+       "name": "Channel Midfielder",
+       "stars": 3.5
+      },
+      {
+       "name": "Free Role",
+       "stars": 3.5
+      },
+      {
+       "name": "Attacking Midfielder",
+       "stars": 3.5
+      },
+      {
+       "name": "Second Striker",
+       "stars": 3
+      }
+     ]
+    },
+    {
+     "pos": "ST",
+     "label": "Striker (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "False Nine",
+       "stars": 3.5
+      },
+      {
+       "name": "Channel Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Deep-Lying Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Poacher",
+       "stars": 2.5
+      },
+      {
+       "name": "Centre Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Target Forward",
+       "stars": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 28108494,
+   "name": "Phil Foden",
+   "positions": [
+    {
+     "pos": "AMC",
+     "label": "Attacking Midfielder (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Advanced Playmaker",
+       "stars": 3.5
+      },
+      {
+       "name": "Free Role",
+       "stars": 3.5
+      },
+      {
+       "name": "Attacking Midfielder",
+       "stars": 3.5
+      },
+      {
+       "name": "Channel Midfielder",
+       "stars": 3.5
+      },
+      {
+       "name": "Second Striker",
+       "stars": 3
+      }
+     ]
+    },
+    {
+     "pos": "ST",
+     "label": "Striker (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "False Nine",
+       "stars": 3.5
+      },
+      {
+       "name": "Channel Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Deep-Lying Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Poacher",
+       "stars": 2.5
+      },
+      {
+       "name": "Centre Forward",
+       "stars": 2.5
+      },
+      {
+       "name": "Target Forward",
+       "stars": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 19163495,
+   "name": "Marquinhos",
+   "positions": [
+    {
+     "pos": "DC",
+     "label": "Defender (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Ball-Playing Centre-Back",
+       "stars": 3.5
+      },
+      {
+       "name": "Advanced Centre-Back",
+       "stars": 3.5
+      },
+      {
+       "name": "Overlapping Centre-Back",
+       "stars": 3
+      },
+      {
+       "name": "Centre-Back",
+       "stars": 3
+      },
+      {
+       "name": "Wide Centre-Back",
+       "stars": 3
+      },
+      {
+       "name": "No-Nonsense Centre-Back",
+       "stars": 3
+      }
+     ]
+    },
+    {
+     "pos": "DM",
+     "label": "Defensive Midfielder",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Defensive Midfielder",
+       "stars": 4
+      },
+      {
+       "name": "Half Back",
+       "stars": 3.5
+      },
+      {
+       "name": "Deep-Lying Playmaker",
+       "stars": 3
+      },
+      {
+       "name": "Box-To-Box Midfielder",
+       "stars": 2.5
+      },
+      {
+       "name": "Box-To-Box Playmaker",
+       "stars": 2.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 28116427,
+   "name": "Eric García",
+   "positions": [
+    {
+     "pos": "DC",
+     "label": "Defender (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Advanced Centre-Back",
+       "stars": 3
+      },
+      {
+       "name": "Ball-Playing Centre-Back",
+       "stars": 3
+      },
+      {
+       "name": "Overlapping Centre-Back",
+       "stars": 2.5
+      },
+      {
+       "name": "No-Nonsense Centre-Back",
+       "stars": 2.5
+      },
+      {
+       "name": "Centre-Back",
+       "stars": 2.5
+      },
+      {
+       "name": "Wide Centre-Back",
+       "stars": 2.5
+      }
+     ]
+    },
+    {
+     "pos": "DM",
+     "label": "Defensive Midfielder",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Defensive Midfielder",
+       "stars": 3
+      },
+      {
+       "name": "Deep-Lying Playmaker",
+       "stars": 3
+      },
+      {
+       "name": "Box-To-Box Midfielder",
+       "stars": 3
+      },
+      {
+       "name": "Box-To-Box Playmaker",
+       "stars": 2.5
+      },
+      {
+       "name": "Half Back",
+       "stars": 2.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 96102946,
+   "name": "Jakub Kiwior",
+   "positions": [
+    {
+     "pos": "DC",
+     "label": "Defender (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Advanced Centre-Back",
+       "stars": 3
+      },
+      {
+       "name": "Ball-Playing Centre-Back",
+       "stars": 3
+      },
+      {
+       "name": "Overlapping Centre-Back",
+       "stars": 2.5
+      },
+      {
+       "name": "Centre-Back",
+       "stars": 2.5
+      },
+      {
+       "name": "No-Nonsense Centre-Back",
+       "stars": 2.5
+      },
+      {
+       "name": "Wide Centre-Back",
+       "stars": 2
+      }
+     ]
+    },
+    {
+     "pos": "DM",
+     "label": "Defensive Midfielder",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Defensive Midfielder",
+       "stars": 2.5
+      },
+      {
+       "name": "Half Back",
+       "stars": 2.5
+      },
+      {
+       "name": "Deep-Lying Playmaker",
+       "stars": 2.5
+      },
+      {
+       "name": "Box-To-Box Playmaker",
+       "stars": 2.5
+      },
+      {
+       "name": "Box-To-Box Midfielder",
+       "stars": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 49039004,
+   "name": "William Saliba",
+   "positions": [
+    {
+     "pos": "DC",
+     "label": "Defender (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Ball-Playing Centre-Back",
+       "stars": 4.5
+      },
+      {
+       "name": "Advanced Centre-Back",
+       "stars": 4
+      },
+      {
+       "name": "Overlapping Centre-Back",
+       "stars": 4
+      },
+      {
+       "name": "Centre-Back",
+       "stars": 4
+      },
+      {
+       "name": "Wide Centre-Back",
+       "stars": 4
+      },
+      {
+       "name": "No-Nonsense Centre-Back",
+       "stars": 3.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 19242094,
+   "name": "Gabriel",
+   "positions": [
+    {
+     "pos": "DC",
+     "label": "Defender (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Ball-Playing Centre-Back",
+       "stars": 4
+      },
+      {
+       "name": "Advanced Centre-Back",
+       "stars": 4
+      },
+      {
+       "name": "No-Nonsense Centre-Back",
+       "stars": 4
+      },
+      {
+       "name": "Centre-Back",
+       "stars": 4
+      },
+      {
+       "name": "Overlapping Centre-Back",
+       "stars": 4
+      },
+      {
+       "name": "Wide Centre-Back",
+       "stars": 4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 55070299,
+   "name": "Rúben Dias",
+   "positions": [
+    {
+     "pos": "DC",
+     "label": "Defender (Center)",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Ball-Playing Centre-Back",
+       "stars": 4
+      },
+      {
+       "name": "Overlapping Centre-Back",
+       "stars": 4
+      },
+      {
+       "name": "Advanced Centre-Back",
+       "stars": 4
+      },
+      {
+       "name": "Wide Centre-Back",
+       "stars": 3.5
+      },
+      {
+       "name": "Centre-Back",
+       "stars": 3.5
+      },
+      {
+       "name": "No-Nonsense Centre-Back",
+       "stars": 3.5
+      }
+     ]
+    }
+   ],
+   "_note": "added from liverpool3-55070299-DC.png; missing from the JSON"
+  }
+ ]
+}

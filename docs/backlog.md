@@ -22,21 +22,34 @@ discussed, not done), **decided against** (said no, with the reason, so it does 
 
 ## 2. Features not built
 
-### Out-of-possession roles (parked since 2026-11-13)
+### Out-of-possession roles (data and role orders read 2026-11-14; no scoring rule found yet; code and UI open)
 
-- **Data we have:** 29 roles in `roles/fm27.json`. 28 come from the FM26 article with 2-3 key attributes each (no
-  preferable, no scoring, positions unchecked in FM27). One was read from an FM27 screenshot, "Winger", seen at AML;
-  its name needs checking in the game.
-- **Data we need (screenshots, as for in possession):**
-  1. One screenshot per role on the Out of Possession tab showing its highlights, about 30. The pixel reader already
-     knows the colours (key 232,88,182 pink; preferable 134,0,197 violet) but needs the hue-based detection added for
-     2560x1440 screenshots.
-  2. The role list at each of the 14 positions (which roles exist where, and the real names).
-  3. About 60-100 role orders for calibration, to see whether the in-possession formula fits (key 3, preferable 1,
-     unnecessary -1.5, familiarity 0.12 per point, listed at 12+, `moves_to`). Pressing and tracking roles may need
-     different weights.
-- **Code:** a scoring block per phase in the roles file; `fm-store::roles` rates both; `PlayerRoles` per phase in
-  the profile; At PA re-rates both (the projection keeps using the in-possession best role's position).
+- **Data we have:** 39 roles in `roles/fm27.json`, all read from FM27 profile screenshots (Liverpool save, 2026-11-14):
+  key (pink) and preferable (violet) attributes, and the role list the game shows at each position. The FM26 article's
+  28 roles had only 2-3 key attributes each; FM27 shows more, and ten roles the article lacked (Goalkeeper,
+  Centre-Back, Wide Centre-Back, Full-Back, Wing-Back, Defensive Midfielder, Central Midfielder, Wide Midfielder,
+  Attacking Midfielder, Centre Forward). Role counts per position: GK 3, DC 6, DR 3, WBR 3, DM 5, MC 4, MR 3, AMC 4,
+  AML 4, ST 4. The mirrored sides (DL, WBL, ML, AMR) list the same roles: checked in the role orders below. Tools and
+  raw readings: `research/roles/` (`capture-role.ps1`, `oop-highlights.txt`, `apply-oop.js`).
+- **Role orders (2026-11-14):** 80 lists from 33 Liverpool players, every position, in `research/roles/oop-orders.txt`
+  (and `role-orders-oop.json`), with a scan taken at the same moment (`fm-oop.db`, outside the repo). The order is
+  per player (Gomez at DR: Full-Back first; Araujo: Pressing Full-Back first), so it carries information.
+- **What fits (`oop-fit.js`, Kendall tau against the game's order):**
+  - Listing threshold: roles are shown at positions rated 12+ and not below (Ngumoha at ST, rated 10: "No suitable
+    best roles for this position"). Same as in possession.
+  - The in-possession formula (key 3, preferable 1, averaged) fits poorly: tau 0.51, 30 of 80 lists exact.
+  - Key attributes only (averaged): tau 0.61, 28 exact, and it holds on held-out halves (0.62 / 0.61). Any weight on
+    the preferable attributes makes it worse; summing instead of averaging is far worse (0.10).
+  - Per-role `moves_to` destinations (greedy search, as for in possession): 0.74 on the lists fitted, but 0.62-0.64
+    held out, so no real gain; several picked destinations make no sense (Winger -> AML). Not adopted.
+  - Worst positions: AMC (0.03), wingers and strikers (0.33-0.40), DC (0.44); best: DM, MR, DL, WBL (0.80-1.0).
+- **Not tried yet:** reading the star ratings too (most lists have equal stars, so the order within a star level
+  decides); attribute weights other than key/preferable (the role's full weight table may not be what the profile
+  highlights); a second save to rule out a Liverpool-only pattern.
+- **Next:** decide whether key-only (tau 0.61) is good enough to show, with a caveat, or keep digging first.
+- **Code:** a scoring block per phase in the roles file; `fm-store::roles` rates both (today it filters to the one
+  scored phase); `PlayerRoles` per phase in the profile; At PA re-rates both (the projection keeps using the
+  in-possession best role's position).
 - **UI:** a second short list on the card ("Out of possession: top 3") is my recommendation; an In / Out switch is
   the alternative. The game highlights out-of-possession roles pink and violet: using them needs two more colour
   tokens in each of the 10 themes (the theme test checks completeness), or reuse green and blue.

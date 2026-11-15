@@ -45,24 +45,6 @@
       "source": "FM27 screenshot, 2026-11-13; same as the FM26 article; unnecessary is passing only: the article also lists eccentricity, but FM27's order puts this role above Goalkeeper for eccentric keepers (13 keepers, 2026-11-13)"
     },
     {
-      "name": "Line-Holding Keeper",
-      "phase": "oop",
-      "positions": ["GK"],
-      "key": ["positioning", "concentration"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
-      "name": "Sweeper Keeper",
-      "phase": "oop",
-      "positions": ["GK"],
-      "key": ["rushing_out", "anticipation", "decisions"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
       "name": "Centre-Back",
       "phase": "ip",
       "positions": ["DC"],
@@ -121,42 +103,6 @@
       "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
     },
     {
-      "name": "Covering Centre-Back",
-      "phase": "oop",
-      "positions": ["DC"],
-      "key": ["anticipation", "pace", "marking"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
-      "name": "Stopping Centre-Back",
-      "phase": "oop",
-      "positions": ["DC"],
-      "key": ["aggression", "tackling", "strength"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
-      "name": "Covering Wide Centre-Back",
-      "phase": "oop",
-      "positions": ["DC"],
-      "key": ["anticipation", "pace", "marking"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
-      "name": "Stopping Wide Centre-Back",
-      "phase": "oop",
-      "positions": ["DC"],
-      "key": ["aggression", "tackling", "strength"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
       "name": "Full-Back",
       "phase": "ip",
       "positions": ["DL", "DR"],
@@ -173,24 +119,6 @@
       "preferable": ["dribbling", "aggression", "bravery", "composure", "concentration", "decisions", "work_rate", "acceleration", "agility", "jumping_reach", "pace", "stamina"],
       "status": "confirmed",
       "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
-    },
-    {
-      "name": "Holding Full-Back",
-      "phase": "oop",
-      "positions": ["DL", "DR"],
-      "key": ["positioning", "concentration", "marking"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
-      "name": "Pressing Full-Back",
-      "phase": "oop",
-      "positions": ["DL", "DR"],
-      "key": ["aggression", "work_rate", "anticipation"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
     },
     {
       "name": "Inside Wing-Back",
@@ -227,24 +155,6 @@
       "preferable": ["first_touch", "marking", "passing", "tackling", "anticipation", "decisions", "flair", "positioning", "balance"],
       "status": "confirmed",
       "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
-    },
-    {
-      "name": "Holding Wing-Back",
-      "phase": "oop",
-      "positions": ["WBL", "WBR"],
-      "key": ["positioning", "concentration", "marking"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
-      "name": "Pressing Wing-Back",
-      "phase": "oop",
-      "positions": ["WBL", "WBR"],
-      "key": ["aggression", "work_rate", "anticipation"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
     },
     {
       "name": "Defensive Midfielder",
@@ -292,42 +202,6 @@
       "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
     },
     {
-      "name": "Dropping Defensive Midfielder",
-      "phase": "oop",
-      "positions": ["DM"],
-      "key": ["positioning", "decisions", "anticipation"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
-      "name": "Pressing Defensive Midfielder",
-      "phase": "oop",
-      "positions": ["DM"],
-      "key": ["aggression", "work_rate", "anticipation"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
-      "name": "Screening Defensive Midfielder",
-      "phase": "oop",
-      "positions": ["DM"],
-      "key": ["positioning", "concentration", "marking"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
-      "name": "Wide Covering Defensive Midfielder",
-      "phase": "oop",
-      "positions": ["DM"],
-      "key": ["anticipation", "pace", "work_rate"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
       "name": "Central Midfielder",
       "phase": "ip",
       "positions": ["MC"],
@@ -364,33 +238,6 @@
       "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
     },
     {
-      "name": "Pressing Central Midfielder",
-      "phase": "oop",
-      "positions": ["MC"],
-      "key": ["aggression", "work_rate", "anticipation"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
-      "name": "Screening Central Midfielder",
-      "phase": "oop",
-      "positions": ["MC"],
-      "key": ["positioning", "concentration", "marking"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
-      "name": "Wide Covering Central Midfielder",
-      "phase": "oop",
-      "positions": ["MC"],
-      "key": ["anticipation", "pace", "work_rate"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
       "name": "Wide Midfielder",
       "phase": "ip",
       "positions": ["ML", "MR"],
@@ -398,24 +245,6 @@
       "preferable": ["dribbling", "first_touch", "anticipation", "composure", "off_the_ball", "vision", "acceleration", "agility"],
       "status": "confirmed",
       "source": "FM27 screenshot, 2026-11-13; differs from the FM26 article in key"
-    },
-    {
-      "name": "Tracking Wide Midfielder",
-      "phase": "oop",
-      "positions": ["ML", "MR"],
-      "key": ["marking", "work_rate", "stamina"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
-      "name": "Wide Outlet Wide Midfielder",
-      "phase": "oop",
-      "positions": ["ML", "MR"],
-      "key": ["off_the_ball", "pace", "anticipation"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
     },
     {
       "name": "Inside Winger",
@@ -483,33 +312,6 @@
       "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
     },
     {
-      "name": "Central Outlet Attacking Midfielder",
-      "phase": "oop",
-      "positions": ["AMC"],
-      "key": ["off_the_ball", "decisions", "anticipation"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
-      "name": "Splitting Outlet Attacking Midfielder",
-      "phase": "oop",
-      "positions": ["AMC"],
-      "key": ["off_the_ball", "pace", "anticipation"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
-      "name": "Tracking Attacking Midfielder",
-      "phase": "oop",
-      "positions": ["AMC"],
-      "key": ["marking", "work_rate", "stamina"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
       "name": "Wide Forward",
       "phase": "ip",
       "positions": ["AML", "AMR"],
@@ -527,43 +329,6 @@
       "preferable": ["crossing", "finishing", "long_shots", "passing", "flair", "vision", "work_rate", "balance", "pace", "stamina"],
       "status": "confirmed",
       "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
-    },
-    {
-      "name": "Inside Outlet Winger",
-      "phase": "oop",
-      "positions": ["AML", "AMR"],
-      "key": ["off_the_ball", "decisions", "anticipation"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
-      "name": "Tracking Winger",
-      "phase": "oop",
-      "positions": ["AML", "AMR"],
-      "key": ["marking", "work_rate", "stamina"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
-      "name": "Wide Outlet Winger",
-      "phase": "oop",
-      "positions": ["AML", "AMR"],
-      "key": ["off_the_ball", "pace", "anticipation"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
-    },
-    {
-      "name": "Winger",
-      "phase": "oop",
-      "positions": ["AML"],
-      "key": ["anticipation", "decisions", "teamwork", "work_rate", "acceleration"],
-      "preferable": ["marking", "aggression", "off_the_ball", "agility", "pace", "stamina"],
-      "status": "screenshot",
-      "source": "FM27 screenshot (Yan Diomande, AM (L), 2030-06-19); not in the FM26 article",
-      "_check": "positions: seen at AML only"
     },
     {
       "name": "Centre Forward",
@@ -620,31 +385,355 @@
       "source": "FM27 screenshot, 2026-11-13; same as the FM26 article"
     },
     {
-      "name": "Central Outlet Centre Forward",
+      "name": "Goalkeeper",
       "phase": "oop",
-      "positions": ["ST"],
-      "key": ["off_the_ball", "decisions", "anticipation"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+      "positions": ["GK"],
+      "key": ["aerial_reach", "command_of_area", "communication", "handling", "reflexes", "concentration", "positioning", "agility"],
+      "preferable": ["one_on_ones", "rushing_out", "anticipation", "decisions"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at GK (Alisson)"
     },
     {
-      "name": "Splitting Outlet Centre Forward",
+      "name": "Sweeper Keeper",
       "phase": "oop",
-      "positions": ["ST"],
-      "key": ["off_the_ball", "pace", "anticipation"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+      "positions": ["GK"],
+      "key": ["aerial_reach", "command_of_area", "communication", "handling", "one_on_ones", "reflexes", "rushing_out", "anticipation", "decisions", "agility"],
+      "preferable": ["eccentricity", "concentration", "positioning", "acceleration"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at GK (Alisson)"
+    },
+    {
+      "name": "Line-Holding Goalkeeper",
+      "phase": "oop",
+      "positions": ["GK"],
+      "key": ["aerial_reach", "command_of_area", "communication", "handling", "reflexes", "concentration", "positioning", "agility"],
+      "preferable": ["one_on_ones", "anticipation", "decisions"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at GK (Alisson)"
+    },
+    {
+      "name": "Centre-Back",
+      "phase": "oop",
+      "positions": ["DC"],
+      "key": ["heading", "marking", "tackling", "anticipation", "positioning", "jumping_reach", "strength"],
+      "preferable": ["aggression", "bravery", "composure", "concentration", "decisions", "pace"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at DC (Virgil van Dijk)"
+    },
+    {
+      "name": "Wide Centre-Back",
+      "phase": "oop",
+      "positions": ["DC"],
+      "key": ["heading", "marking", "tackling", "anticipation", "positioning", "jumping_reach", "strength"],
+      "preferable": ["aggression", "bravery", "concentration", "decisions", "acceleration", "agility", "pace"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at DC (Virgil van Dijk)"
+    },
+    {
+      "name": "Stopping Centre-Back",
+      "phase": "oop",
+      "positions": ["DC"],
+      "key": ["heading", "marking", "tackling", "aggression", "anticipation", "bravery", "positioning", "jumping_reach", "strength"],
+      "preferable": ["concentration", "decisions", "pace"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at DC (Virgil van Dijk)"
+    },
+    {
+      "name": "Stopping Wide Centre-Back",
+      "phase": "oop",
+      "positions": ["DC"],
+      "key": ["heading", "marking", "tackling", "aggression", "anticipation", "bravery", "positioning", "jumping_reach", "strength"],
+      "preferable": ["concentration", "decisions", "acceleration", "agility", "pace"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at DC (Virgil van Dijk)"
+    },
+    {
+      "name": "Covering Centre-Back",
+      "phase": "oop",
+      "positions": ["DC"],
+      "key": ["heading", "marking", "tackling", "anticipation", "concentration", "decisions", "positioning", "jumping_reach", "pace", "strength"],
+      "preferable": ["bravery", "acceleration"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at DC (Virgil van Dijk)"
+    },
+    {
+      "name": "Covering Wide Centre-Back",
+      "phase": "oop",
+      "positions": ["DC"],
+      "key": ["heading", "marking", "tackling", "anticipation", "concentration", "decisions", "positioning", "jumping_reach", "pace", "strength"],
+      "preferable": ["bravery", "acceleration", "agility"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at DC (Virgil van Dijk)"
+    },
+    {
+      "name": "Pressing Full-Back",
+      "phase": "oop",
+      "positions": ["DL", "DR"],
+      "key": ["marking", "tackling", "aggression", "anticipation", "positioning", "teamwork", "work_rate", "acceleration"],
+      "preferable": ["bravery", "concentration", "decisions", "agility", "pace", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at DR (Ronald Araujo); DL/DR list the same roles (checked in the role orders, 2026-11-14)"
+    },
+    {
+      "name": "Full-Back",
+      "phase": "oop",
+      "positions": ["DL", "DR"],
+      "key": ["marking", "tackling", "anticipation", "positioning", "teamwork", "acceleration"],
+      "preferable": ["aggression", "concentration", "decisions", "work_rate", "agility", "pace", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at DR (Ronald Araujo); DL/DR list the same roles (checked in the role orders, 2026-11-14)"
+    },
+    {
+      "name": "Holding Full-Back",
+      "phase": "oop",
+      "positions": ["DL", "DR"],
+      "key": ["marking", "tackling", "anticipation", "concentration", "decisions", "positioning", "acceleration"],
+      "preferable": ["teamwork", "agility", "pace"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at DR (Ronald Araujo); DL/DR list the same roles (checked in the role orders, 2026-11-14)"
+    },
+    {
+      "name": "Pressing Wing-Back",
+      "phase": "oop",
+      "positions": ["WBL", "WBR"],
+      "key": ["marking", "tackling", "aggression", "anticipation", "positioning", "teamwork", "work_rate", "acceleration", "stamina"],
+      "preferable": ["bravery", "concentration", "decisions", "agility", "pace"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at WBR (Conor Bradley); WBL/WBR list the same roles (checked in the role orders, 2026-11-14)"
+    },
+    {
+      "name": "Wing-Back",
+      "phase": "oop",
+      "positions": ["WBL", "WBR"],
+      "key": ["marking", "tackling", "anticipation", "positioning", "teamwork", "acceleration", "stamina"],
+      "preferable": ["aggression", "concentration", "decisions", "work_rate", "agility", "pace"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at WBR (Conor Bradley); WBL/WBR list the same roles (checked in the role orders, 2026-11-14)"
+    },
+    {
+      "name": "Holding Wing-Back",
+      "phase": "oop",
+      "positions": ["WBL", "WBR"],
+      "key": ["marking", "tackling", "anticipation", "concentration", "decisions", "positioning", "acceleration"],
+      "preferable": ["teamwork", "agility", "pace", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at WBR (Conor Bradley); WBL/WBR list the same roles (checked in the role orders, 2026-11-14)"
+    },
+    {
+      "name": "Defensive Midfielder",
+      "phase": "oop",
+      "positions": ["DM"],
+      "key": ["tackling", "anticipation", "decisions", "positioning", "teamwork", "work_rate"],
+      "preferable": ["marking", "aggression", "concentration", "stamina", "strength"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at DM (Wataru Endo)"
+    },
+    {
+      "name": "Screening Defensive Midfielder",
+      "phase": "oop",
+      "positions": ["DM"],
+      "key": ["marking", "tackling", "anticipation", "concentration", "decisions", "positioning"],
+      "preferable": ["teamwork", "work_rate", "stamina", "strength"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at DM (Wataru Endo)"
+    },
+    {
+      "name": "Pressing Defensive Midfielder",
+      "phase": "oop",
+      "positions": ["DM"],
+      "key": ["tackling", "aggression", "anticipation", "decisions", "positioning", "teamwork", "work_rate", "stamina"],
+      "preferable": ["marking", "concentration", "pace", "strength"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at DM (Wataru Endo)"
+    },
+    {
+      "name": "Wide Covering Defensive Midfielder",
+      "phase": "oop",
+      "positions": ["DM"],
+      "key": ["marking", "tackling", "anticipation", "decisions", "positioning", "teamwork", "work_rate", "agility", "stamina"],
+      "preferable": ["aggression", "concentration", "pace", "strength"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at DM (Wataru Endo)"
+    },
+    {
+      "name": "Dropping Defensive Midfielder",
+      "phase": "oop",
+      "positions": ["DM"],
+      "key": ["marking", "tackling", "anticipation", "concentration", "decisions", "positioning", "teamwork", "work_rate", "jumping_reach", "strength"],
+      "preferable": ["aggression", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at DM (Wataru Endo)"
+    },
+    {
+      "name": "Central Midfielder",
+      "phase": "oop",
+      "positions": ["MC"],
+      "key": ["tackling", "decisions", "teamwork", "work_rate"],
+      "preferable": ["marking", "aggression", "anticipation", "concentration", "positioning", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at MC (Alexis Mac Allister)"
+    },
+    {
+      "name": "Pressing Central Midfielder",
+      "phase": "oop",
+      "positions": ["MC"],
+      "key": ["tackling", "aggression", "anticipation", "decisions", "teamwork", "work_rate", "stamina"],
+      "preferable": ["marking", "concentration", "positioning", "pace", "strength"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at MC (Alexis Mac Allister)"
+    },
+    {
+      "name": "Wide Covering Central Midfielder",
+      "phase": "oop",
+      "positions": ["MC"],
+      "key": ["marking", "tackling", "decisions", "teamwork", "work_rate", "agility", "stamina"],
+      "preferable": ["aggression", "anticipation", "concentration", "positioning", "pace"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at MC (Alexis Mac Allister)"
+    },
+    {
+      "name": "Screening Central Midfielder",
+      "phase": "oop",
+      "positions": ["MC"],
+      "key": ["marking", "tackling", "concentration", "decisions", "positioning"],
+      "preferable": ["anticipation", "teamwork", "work_rate", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at MC (Alexis Mac Allister)"
+    },
+    {
+      "name": "Wide Midfielder",
+      "phase": "oop",
+      "positions": ["ML", "MR"],
+      "key": ["decisions", "teamwork", "work_rate", "acceleration"],
+      "preferable": ["marking", "aggression", "anticipation", "off_the_ball", "agility", "pace", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at MR (Jeremie Frimpong); ML/MR list the same roles (checked in the role orders, 2026-11-14)"
+    },
+    {
+      "name": "Tracking Wide Midfielder",
+      "phase": "oop",
+      "positions": ["ML", "MR"],
+      "key": ["aggression", "anticipation", "decisions", "teamwork", "work_rate", "acceleration", "stamina"],
+      "preferable": ["marking", "tackling", "off_the_ball", "positioning", "agility", "pace"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at MR (Jeremie Frimpong); ML/MR list the same roles (checked in the role orders, 2026-11-14)"
+    },
+    {
+      "name": "Wide Outlet Wide Midfielder",
+      "phase": "oop",
+      "positions": ["ML", "MR"],
+      "key": ["anticipation", "concentration", "decisions", "off_the_ball", "teamwork", "pace"],
+      "preferable": ["dribbling", "first_touch", "marking", "composure", "acceleration", "agility"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at MR (Jeremie Frimpong); ML/MR list the same roles (checked in the role orders, 2026-11-14)"
+    },
+    {
+      "name": "Attacking Midfielder",
+      "phase": "oop",
+      "positions": ["AMC"],
+      "key": ["anticipation", "decisions", "work_rate"],
+      "preferable": ["marking", "aggression", "off_the_ball", "teamwork", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at AMC (Florian Wirtz)"
+    },
+    {
+      "name": "Tracking Attacking Midfielder",
+      "phase": "oop",
+      "positions": ["AMC"],
+      "key": ["aggression", "anticipation", "decisions", "teamwork", "work_rate", "stamina"],
+      "preferable": ["marking", "off_the_ball", "positioning"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at AMC (Florian Wirtz)"
+    },
+    {
+      "name": "Splitting Outlet Attacking Midfielder",
+      "phase": "oop",
+      "positions": ["AMC"],
+      "key": ["anticipation", "concentration", "decisions", "off_the_ball", "teamwork", "pace"],
+      "preferable": ["first_touch", "marking", "composure", "acceleration"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at AMC (Florian Wirtz)"
+    },
+    {
+      "name": "Central Outlet Attacking Midfielder",
+      "phase": "oop",
+      "positions": ["AMC"],
+      "key": ["anticipation", "concentration", "decisions", "off_the_ball", "teamwork", "balance"],
+      "preferable": ["first_touch", "marking", "composure", "strength"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at AMC (Florian Wirtz)"
+    },
+    {
+      "name": "Winger",
+      "phase": "oop",
+      "positions": ["AML", "AMR"],
+      "key": ["anticipation", "decisions", "teamwork", "work_rate", "acceleration"],
+      "preferable": ["marking", "aggression", "off_the_ball", "agility", "pace", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at AML (Florian Wirtz); AML/AMR list the same roles (checked in the role orders, 2026-11-14)"
+    },
+    {
+      "name": "Tracking Winger",
+      "phase": "oop",
+      "positions": ["AML", "AMR"],
+      "key": ["aggression", "anticipation", "decisions", "teamwork", "work_rate", "acceleration", "stamina"],
+      "preferable": ["marking", "tackling", "off_the_ball", "positioning", "agility", "pace"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at AML (Florian Wirtz); AML/AMR list the same roles (checked in the role orders, 2026-11-14)"
+    },
+    {
+      "name": "Inside Outlet Winger",
+      "phase": "oop",
+      "positions": ["AML", "AMR"],
+      "key": ["anticipation", "concentration", "decisions", "off_the_ball", "teamwork", "balance"],
+      "preferable": ["dribbling", "first_touch", "marking", "composure", "acceleration", "strength"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at AML (Florian Wirtz); AML/AMR list the same roles (checked in the role orders, 2026-11-14)"
+    },
+    {
+      "name": "Wide Outlet Winger",
+      "phase": "oop",
+      "positions": ["AML", "AMR"],
+      "key": ["anticipation", "concentration", "decisions", "off_the_ball", "teamwork", "pace"],
+      "preferable": ["dribbling", "first_touch", "marking", "composure", "acceleration", "agility"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at AML (Florian Wirtz); AML/AMR list the same roles (checked in the role orders, 2026-11-14)"
     },
     {
       "name": "Tracking Centre Forward",
       "phase": "oop",
       "positions": ["ST"],
-      "key": ["marking", "work_rate", "stamina"],
-      "preferable": [],
-      "status": "incomplete",
-      "source": "sortitoutsi FM26 (key attributes only, no preferable)"
+      "key": ["aggression", "anticipation", "decisions", "teamwork", "work_rate", "stamina"],
+      "preferable": ["marking", "off_the_ball", "positioning"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at ST (Florian Wirtz)"
+    },
+    {
+      "name": "Centre Forward",
+      "phase": "oop",
+      "positions": ["ST"],
+      "key": ["anticipation", "decisions", "work_rate"],
+      "preferable": ["marking", "aggression", "off_the_ball", "teamwork", "stamina"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at ST (Florian Wirtz)"
+    },
+    {
+      "name": "Splitting Outlet Centre Forward",
+      "phase": "oop",
+      "positions": ["ST"],
+      "key": ["anticipation", "concentration", "decisions", "off_the_ball", "teamwork", "pace"],
+      "preferable": ["first_touch", "marking", "composure", "acceleration"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at ST (Florian Wirtz)"
+    },
+    {
+      "name": "Central Outlet Centre Forward",
+      "phase": "oop",
+      "positions": ["ST"],
+      "key": ["anticipation", "concentration", "decisions", "off_the_ball", "teamwork", "balance"],
+      "preferable": ["first_touch", "marking", "composure", "strength"],
+      "status": "confirmed",
+      "source": "FM27 profile screenshot, 2026-11-14, Liverpool save; role list read at ST (Florian Wirtz)"
     }
   ]
 }

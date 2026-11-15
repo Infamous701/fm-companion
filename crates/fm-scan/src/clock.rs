@@ -124,17 +124,41 @@ mod tests {
         f.layout.field("clock", name).unwrap().offset.get()
     }
 
+    /// The class the layout reads a clock field from.
+    fn class_of(f: &Fixture, name: &str) -> String {
+        f.layout.field("clock", name).unwrap().extra["class"].as_str().unwrap().to_string()
+    }
+
+    /// Writes a clock field into whichever of the two objects has the field's class.
+    fn put(f: &mut Fixture, (g, t): (u64, u64), name: &str, value: u32) {
+        let object = if class_of(f, name) == GRGM { g } else { t };
+        let offset = at(f, name);
+        f.w32(object + offset, value);
+    }
+
+    /// One object of each singleton class; returns (rule manager, transfer manager).
+    fn singletons(f: &mut Fixture) -> (u64, u64) {
+        let grgm = f.add_class(GRGM, 0);
+        let tm = f.add_class(TM, 0);
+        (f.add_big_object(grgm, 0x900), f.add_big_object(tm, 0x900))
+    }
+
     /// Both singletons, holding `date(2030, 171)` (2030-06-20), start date with extra high bits.
     fn world() -> Fixture {
         let mut f = Fixture::new();
-        let grgm = f.add_class(GRGM, 0);
-        let tm = f.add_class(TM, 0);
-        let g = f.add_big_object(grgm, 0x200);
-        let t = f.add_big_object(tm, 0x900);
-        f.w32(g + at(&f, "current_date"), date(2030, 171) | 0x1A00);
-        f.w32(g + at(&f, "start_date"), date(2026, 194) | 0x1A00);
-        f.w32(t + at(&f, "current_date_copy"), date(2030, 171));
+        let o = singletons(&mut f);
+        put(&mut f, o, "current_date", date(2030, 171) | 0x1A00);
+        put(&mut f, o, "start_date", date(2026, 194) | 0x1A00);
+        put(&mut f, o, "current_date_copy", date(2030, 171));
         f
+    }
+
+    #[test]
+    fn the_fm27_date_comes_from_the_transfer_manager() {
+        // Checked against the game on 2026-11-15: the rule-manager date lags a day at times.
+        let f = Fixture::new();
+        assert_eq!(class_of(&f, "current_date"), TM);
+        assert_eq!(class_of(&f, "current_date_copy"), GRGM);
     }
 
     fn run(f: &Fixture, layout: &Layout) -> GameClock {
@@ -159,12 +183,9 @@ mod tests {
     fn two_dates_that_differ_are_reported_and_the_primary_wins() {
         // The copy has moved on a day.
         let mut f = Fixture::new();
-        let grgm = f.add_class(GRGM, 0);
-        let tm = f.add_class(TM, 0);
-        let g = f.add_big_object(grgm, 0x200);
-        let t = f.add_big_object(tm, 0x900);
-        f.w32(g + at(&f, "current_date"), date(2030, 171));
-        f.w32(t + at(&f, "current_date_copy"), date(2030, 172));
+        let o = singletons(&mut f);
+        put(&mut f, o, "current_date", date(2030, 171));
+        put(&mut f, o, "current_date_copy", date(2030, 172));
         let c = run(&f, &f.layout);
         assert_eq!(c.current_iso().as_deref(), Some("2030-06-20"));
         assert!(c.problems.iter().any(|p| p.contains("differ")), "{:?}", c.problems);
@@ -172,15 +193,19 @@ mod tests {
 
     #[test]
     fn a_class_that_is_not_a_singleton_is_a_problem_not_a_guess() {
+        // Two objects of the primary date's class, one of the copy's.
         let mut f = Fixture::new();
-        let grgm = f.add_class(GRGM, 0);
-        let tm = f.add_class(TM, 0);
+        let (primary, other) = (class_of(&f, "current_date"), class_of(&f, "current_date_copy"));
+        let p = f.add_class(&primary, 0);
+        let q = f.add_class(&other, 0);
         for _ in 0..2 {
-            let g = f.add_big_object(grgm, 0x200);
-            f.w32(g + at(&f, "current_date"), date(2030, 171));
+            let a = f.add_big_object(p, 0x900);
+            let off = at(&f, "current_date");
+            f.w32(a + off, date(2030, 171));
         }
-        let t = f.add_big_object(tm, 0x900);
-        f.w32(t + at(&f, "current_date_copy"), date(2030, 171));
+        let b = f.add_big_object(q, 0x900);
+        let off = at(&f, "current_date_copy");
+        f.w32(b + off, date(2030, 171));
         let c = run(&f, &f.layout);
         assert_eq!(c.current, None);
         assert!(c.problems.iter().any(|p| p.contains("2 objects")), "{:?}", c.problems);
@@ -196,13 +221,13 @@ mod tests {
         let part_b = f.add_class(GRGM, 0x20);
         let part_c = f.add_class(GRGM, 0x40);
         let tm = f.add_class(TM, 0);
-        let g = f.add_big_object(part_a, 0x200);
+        let g = f.add_big_object(part_a, 0x900);
         f.w64(g + 0x20, part_b);
         f.w64(g + 0x40, part_c);
-        f.w32(g + at(&f, "current_date"), date(2030, 171));
-        f.w32(g + at(&f, "start_date"), date(2026, 194));
         let t = f.add_big_object(tm, 0x900);
-        f.w32(t + at(&f, "current_date_copy"), date(2030, 171));
+        put(&mut f, (g, t), "current_date", date(2030, 171));
+        put(&mut f, (g, t), "start_date", date(2026, 194));
+        put(&mut f, (g, t), "current_date_copy", date(2030, 171));
         let c = run(&f, &f.layout);
         assert_eq!(c.problems, Vec::<String>::new());
         assert_eq!(c.current_iso().as_deref(), Some("2030-06-20"));
@@ -210,14 +235,17 @@ mod tests {
 
     #[test]
     fn a_missing_class_and_a_non_date_are_problems() {
+        // Only the primary date's class exists, and it holds a non-date.
         let mut f = Fixture::new();
-        let grgm = f.add_class(GRGM, 0);
-        let g = f.add_big_object(grgm, 0x200);
-        f.w32(g + at(&f, "current_date"), 0x1234); // year 0
+        let (primary, other) = (class_of(&f, "current_date"), class_of(&f, "current_date_copy"));
+        let p = f.add_class(&primary, 0);
+        let a = f.add_big_object(p, 0x900);
+        let off = at(&f, "current_date");
+        f.w32(a + off, 0x1234); // year 0
         let c = run(&f, &f.layout);
         assert_eq!(c.current, None);
         assert!(c.problems.iter().any(|p| p.contains("not a date")), "{:?}", c.problems);
-        assert!(c.problems.iter().any(|p| p.contains(TM) && p.contains("0 objects")), "{:?}", c.problems);
+        assert!(c.problems.iter().any(|p| p.contains(&other) && p.contains("0 objects")), "{:?}", c.problems);
     }
 
     #[test]

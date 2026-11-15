@@ -1,0 +1,24 @@
+== Positions\kudus-AMR-Inside Winger.png
+  ip preferable: crossing, long_shots, passing, anticipation, flair, off_the_ball, vision, work_rate, balance, pace, stamina
+  ip key: dribbling, first_touch, technique, composure, teamwork, acceleration, agility
+== Positions\kudus-AMR-Playmaking Winger.png
+  ip key: crossing, dribbling, first_touch, passing, technique, composure, decisions, off_the_ball, teamwork, vision, acceleration
+  ip preferable: anticipation, flair, work_rate, agility, pace, stamina
+== Positions\kudus-AMR-Winger.png
+  ip key: crossing, dribbling, technique, teamwork, acceleration, agility, pace
+  ip preferable: first_touch, passing, anticipation, flair, off_the_ball, work_rate, balance, stamina
+== Positions\kudus-ML-Winger.png
+  ip key: crossing, dribbling, technique, teamwork, acceleration, agility, pace
+  ip preferable: first_touch, passing, anticipation, flair, off_the_ball, work_rate, balance, stamina
+== Positions\kudus-MR-Inside Winger.png
+  ip preferable: crossing, long_shots, passing, anticipation, flair, off_the_ball, vision, work_rate, balance, pace, stamina
+  ip key: dribbling, first_touch, technique, composure, teamwork, acceleration, agility
+== Positions\kudus-MR-Playmaking Winger.png
+  ip key: crossing, dribbling, first_touch, passing, technique, composure, decisions, off_the_ball, teamwork, vision, acceleration
+  ip preferable: anticipation, flair, work_rate, agility, pace, stamina
+== Positions\kudus-MR-Wide Midfielder.png
+  ip key: crossing, passing, technique, decisions, teamwork, work_rate, pace, stamina
+  ip preferable: dribbling, first_touch, anticipation, composure, off_the_ball, vision, acceleration, agility
+== Positions\kudus-MR-Winger.png
+  ip key: crossing, dribbling, technique, teamwork, acceleration, agility, pace
+  ip preferable: first_touch, passing, anticipation, flair, off_the_ball, work_rate, balance, stamina

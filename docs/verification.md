@@ -49,9 +49,16 @@ The layout files carry the same status field by field (`verified`, `unverified_k
 | Preferred job | Consistent | Highest entry matches the role (Sharman: Scout); matches contract job types. |
 | Hidden attributes: `gk_handling`, `gk_distribution`, `dirtiness_allowance`, `eccentricity`, `versatility`, and the 23 tactical, chairman and non-tactical ones | Unverified | Not shown in the game. Every stored byte is in range across all 121,718 staff. |
 
+## Game date
+
+| Field | Status | Evidence |
+| --- | --- | --- |
+| `clock.current_date` (TRANSFER_MANAGER + 0x7F4) | Verified | 2026-11-15, 27.0.1.0, new save: the game's top bar showed Tue 7/14/2026 (next match Stoke 7/25 "in 11 days") and this field read 2026-07-14. |
+| `clock.current_date_copy` (GAME_RULE_GROUP_MANAGER + 0x160) | Unverified | Read 2026-07-13 at the same moment. It lags a day at times (also 2030-07-02 vs 07-03 in the old save), so it is only the cross-check. It was the primary until 2026-11-15, so earlier scans of the new save store `game_date` a day early. |
+| `clock.start_date` (GAME_RULE_GROUP_MANAGER + 0x164) | Unverified | Reads 2026-07-13; the save's oldest messages are dated Mon Jul 13th. |
+
 ## Not decoded yet
 
-- In-game date, so a rewound save is not detected and `scan.game_date` is empty.
 - Loan club, second nation, club and competition nation, nation EU membership.
 - Staff tactical style, preferred formations, coaching qualification.
 

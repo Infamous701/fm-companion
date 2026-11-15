@@ -1,0 +1,120 @@
+== IP\Advanced Center Back - IP.png
+  ip preferable: dribbling, first_touch, aggression, bravery, concentration, vision, pace, stamina
+  ip key: heading, marking, passing, tackling, technique, anticipation, composure, decisions, positioning, teamwork, jumping_reach, strength
+== IP\Advanced Playmaker - IP.png
+  ip preferable: crossing, dribbling, anticipation, flair, acceleration, agility
+  ip key: first_touch, passing, technique, composure, decisions, off_the_ball, teamwork, vision
+== IP\Advanced Wing Back - IP.png
+  ip key: crossing, dribbling, technique, off_the_ball, teamwork, work_rate, acceleration, agility, pace, stamina
+  ip preferable: first_touch, marking, passing, tackling, anticipation, decisions, flair, positioning, balance
+== IP\Attacking Midfielder - IP.png
+  ip preferable: crossing, dribbling, finishing, anticipation, decisions, vision, acceleration, agility
+  ip key: first_touch, long_shots, passing, technique, composure, flair, off_the_ball
+== IP\Ball Playing Center Back - IP.png
+  ip preferable: first_touch, technique, aggression, bravery, concentration, decisions, vision, pace
+  ip key: heading, marking, passing, tackling, anticipation, composure, positioning, jumping_reach, strength
+== IP\Box to Box Midfielder - IP.png
+  ip preferable: dribbling, finishing, first_touch, long_shots, technique, aggression, anticipation, composure, decisions, positioning, acceleration, balance, pace, strength
+  ip key: passing, tackling, off_the_ball, teamwork, work_rate, stamina
+== IP\Box to Box Playmaker - IP.png
+  ip preferable: dribbling, long_shots, marking, tackling, anticipation, positioning, acceleration, agility, balance, pace
+  ip key: first_touch, passing, technique, composure, decisions, off_the_ball, teamwork, vision, work_rate, stamina
+== IP\Center Back - IP.png
+  ip key: heading, marking, tackling, anticipation, positioning, jumping_reach, strength
+  ip preferable: aggression, bravery, composure, concentration, decisions, pace
+== IP\Center Forward - IP.png
+  ip preferable: dribbling, passing, anticipation, decisions, agility, balance, jumping_reach, pace
+  ip key: finishing, first_touch, heading, technique, composure, off_the_ball, acceleration, strength
+== IP\Central Midfielder.png
+  ip key: first_touch, passing, tackling, decisions, teamwork
+  ip preferable: technique, anticipation, composure, concentration, off_the_ball, positioning, vision, work_rate, stamina
+== IP\Channel Forward - IP.png
+  ip preferable: crossing, heading, passing, anticipation, decisions, agility, balance, pace, stamina
+  ip key: dribbling, finishing, first_touch, technique, composure, off_the_ball, work_rate, acceleration
+== IP\Channel Midfielder - IP.png
+  ip key: crossing, first_touch, passing, technique, composure, off_the_ball, work_rate, acceleration
+  ip preferable: dribbling, long_shots, anticipation, decisions, flair, vision, agility, pace, stamina
+== IP\Deep Lying Forward - IP.png
+  ip preferable: dribbling, passing, anticipation, decisions, teamwork, vision, balance
+  ip key: finishing, first_touch, technique, composure, off_the_ball, strength
+== IP\Deep-Lying Playmaker - IP.png
+  ip key: first_touch, passing, technique, composure, decisions, teamwork, vision
+  ip preferable: marking, tackling, anticipation, concentration, off_the_ball, positioning, work_rate, balance, stamina
+== IP\Defensive Midfielder - IP.png
+  ip preferable: first_touch, marking, passing, aggression, composure, decisions, work_rate, stamina, strength
+  ip key: tackling, anticipation, concentration, positioning, teamwork
+== IP\False Nine - IP.png
+  ip key: dribbling, first_touch, passing, technique, composure, decisions, off_the_ball, teamwork, vision, acceleration
+  ip preferable: finishing, anticipation, flair, agility, balance
+== IP\Free Role - IP.png
+  ip preferable: crossing, finishing, anticipation, decisions, acceleration, agility
+  ip key: dribbling, first_touch, long_shots, passing, technique, composure, flair, off_the_ball, vision
+== IP\Full Back - IP.png
+  ip preferable: crossing, dribbling, passing, technique, decisions, work_rate, agility, pace, stamina
+  ip key: marking, tackling, anticipation, concentration, positioning, teamwork, acceleration
+== IP\Half Back - IP.png
+  ip preferable: first_touch, passing, aggression, bravery, composure, decisions, work_rate, stamina
+  ip key: heading, marking, tackling, anticipation, concentration, positioning, teamwork, jumping_reach, strength
+== IP\Inside Forward - IP.png
+  ip preferable: crossing, finishing, long_shots, passing, flair, vision, work_rate, balance, pace, stamina
+  ip key: dribbling, first_touch, technique, anticipation, composure, off_the_ball, acceleration, agility
+== IP\Inside Full Back - IP.png
+  ip preferable: dribbling, aggression, bravery, composure, concentration, decisions, work_rate, acceleration, agility, jumping_reach, pace, stamina
+  ip key: heading, marking, tackling, anticipation, positioning, strength
+== IP\Inside Wing Back - IP.png
+  ip preferable: first_touch, marking, technique, concentration, work_rate, agility, pace, stamina
+  ip key: passing, tackling, anticipation, composure, decisions, positioning, teamwork, acceleration
+== IP\Inside Winger - IP.png
+  ip preferable: crossing, long_shots, passing, anticipation, flair, off_the_ball, vision, work_rate, balance, pace, stamina
+  ip key: dribbling, first_touch, technique, composure, teamwork, acceleration, agility
+== IP\Midfield Playmaker - IP.png
+  ip preferable: dribbling, tackling, anticipation, flair, positioning, work_rate, agility, stamina
+  ip key: first_touch, passing, technique, composure, decisions, off_the_ball, teamwork, vision
+== IP\No Nonsense Center Back - IP.png
+  ip key: heading, marking, tackling, anticipation, positioning, jumping_reach, strength
+  ip preferable: aggression, bravery, concentration, pace
+== IP\Overlapping Center Back - IP.png
+  ip key: crossing, heading, marking, tackling, anticipation, work_rate, jumping_reach, pace, stamina, strength
+  ip preferable: dribbling, technique, aggression, bravery, composure, concentration, decisions, off_the_ball, positioning, acceleration, agility
+== IP\Playmaker Winger - IP.png
+  ip key: crossing, dribbling, first_touch, passing, technique, composure, decisions, off_the_ball, teamwork, vision, acceleration
+  ip preferable: anticipation, flair, work_rate, agility, pace, stamina
+== IP\Playmaking Wing Back - IP.png
+  ip preferable: crossing, dribbling, marking, anticipation, concentration, off_the_ball, positioning, work_rate, agility, pace, stamina
+  ip key: first_touch, passing, tackling, technique, composure, decisions, teamwork, vision, acceleration
+== IP\Poacher - IP.png
+  ip key: finishing, heading, anticipation, composure, concentration, off_the_ball, acceleration
+  ip preferable: first_touch, technique, decisions, balance
+== IP\Second Striker - IP.png
+  ip preferable: dribbling, long_shots, passing, technique, concentration, decisions, work_rate, agility, pace, stamina
+  ip key: finishing, first_touch, anticipation, composure, off_the_ball, acceleration
+== IP\Target Forward - IP.png
+  ip key: finishing, heading, aggression, bravery, composure, off_the_ball, balance, jumping_reach, strength
+  ip preferable: first_touch, anticipation, decisions, teamwork
+== IP\Wide Center Back - IP.png
+  ip preferable: dribbling, aggression, bravery, composure, concentration, decisions, work_rate, acceleration, agility, pace, stamina
+  ip key: heading, marking, tackling, anticipation, positioning, jumping_reach, strength
+== IP\Wide Central Midfielder - IP.png
+  ip preferable: crossing, dribbling, technique, anticipation, composure, concentration, off_the_ball, positioning, vision, work_rate, agility, stamina
+  ip key: first_touch, passing, tackling, decisions, teamwork
+== IP\Wide Forward - IP.png
+  ip preferable: crossing, finishing, passing, composure, flair, work_rate, balance, stamina
+  ip key: dribbling, first_touch, technique, anticipation, off_the_ball, acceleration, agility, pace
+== IP\Wide Midfielder - IP.png
+  ip key: crossing, passing, technique, decisions, teamwork, work_rate, pace, stamina
+  ip preferable: dribbling, first_touch, anticipation, composure, off_the_ball, vision, acceleration, agility
+== IP\Wing Back - IP.png
+  ip key: crossing, marking, tackling, teamwork, work_rate, acceleration, pace, stamina
+  ip preferable: dribbling, first_touch, passing, technique, anticipation, concentration, decisions, off_the_ball, positioning, agility, balance
+== IP\Winger - IP.png
+  ip key: crossing, dribbling, technique, teamwork, acceleration, agility, pace
+  ip preferable: first_touch, passing, anticipation, flair, off_the_ball, work_rate, balance, stamina
+== IP\Ball Playing Goalkeeper - IP.png
+  ip key: aerial_reach, command_of_area, communication, handling, kicking, reflexes, concentration, positioning, agility
+  ip preferable: eccentricity, one_on_ones, passing, throwing, anticipation, composure, decisions
+== IP\Goalkeeper - IP.png
+  ip key: aerial_reach, command_of_area, communication, handling, reflexes, concentration, positioning, agility
+  ip preferable: kicking, one_on_ones, throwing, anticipation, decisions
+== IP\No Nonsense Goalkeeper - IP.png
+  ip key: aerial_reach, command_of_area, communication, handling, reflexes, concentration, positioning, agility
+  ip preferable: one_on_ones, anticipation, decisions

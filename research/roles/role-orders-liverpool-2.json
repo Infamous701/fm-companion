@@ -1,0 +1,1464 @@
+{
+  "game": "FM27",
+  "save": "Liverpool",
+  "collected": "2026-11-13",
+  "players": [
+    {
+      "uid": 67228634,
+      "name": "Achraf Hakimi",
+      "positions": [
+        {
+          "pos": "DL",
+          "label": "Defender (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wing-Back",
+              "stars": 3
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Full-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Full-Back",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "DR",
+          "label": "Defender (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wing-Back",
+              "stars": 4
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 3.5
+            },
+            {
+              "name": "Inside Wing-Back",
+              "stars": 3.5
+            },
+            {
+              "name": "Full-Back",
+              "stars": 3.5
+            },
+            {
+              "name": "Inside Full-Back",
+              "stars": 3
+            }
+          ]
+        },
+        {
+          "pos": "WBL",
+          "label": "Wing-Back (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Advanced Wing-Back",
+              "stars": 3
+            },
+            {
+              "name": "Wing-Back",
+              "stars": 3
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 3
+            },
+            {
+              "name": "Inside Wing-Back",
+              "stars": 3
+            }
+          ]
+        },
+        {
+          "pos": "WBR",
+          "label": "Wing-Back (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Advanced Wing-Back",
+              "stars": 4
+            },
+            {
+              "name": "Wing-Back",
+              "stars": 4
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 3.5
+            },
+            {
+              "name": "Inside Wing-Back",
+              "stars": 3.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 2000011147,
+      "name": "Miloš Kerkez",
+      "positions": [
+        {
+          "pos": "DL",
+          "label": "Defender (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wing-Back",
+              "stars": 3
+            },
+            {
+              "name": "Inside Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Full-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Full-Back",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "DR",
+          "label": "Defender (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Full-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 2
+            },
+            {
+              "name": "Inside Full-Back",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "WBL",
+          "label": "Wing-Back (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wing-Back",
+              "stars": 3
+            },
+            {
+              "name": "Advanced Wing-Back",
+              "stars": 3
+            },
+            {
+              "name": "Inside Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "WBR",
+          "label": "Wing-Back (Right)",
+          "phase": "ip",
+          "no_roles": true
+        }
+      ]
+    },
+    {
+      "uid": 2000083915,
+      "name": "Wesley",
+      "positions": [
+        {
+          "pos": "DL",
+          "label": "Defender (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wing-Back",
+              "stars": 2
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 2
+            },
+            {
+              "name": "Inside Wing-Back",
+              "stars": 2
+            },
+            {
+              "name": "Full-Back",
+              "stars": 2
+            },
+            {
+              "name": "Inside Full-Back",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "DR",
+          "label": "Defender (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Full-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Full-Back",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "WBL",
+          "label": "Wing-Back (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Advanced Wing-Back",
+              "stars": 3
+            },
+            {
+              "name": "Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Wing-Back",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "WBR",
+          "label": "Wing-Back (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Advanced Wing-Back",
+              "stars": 3
+            },
+            {
+              "name": "Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Wing-Back",
+              "stars": 2.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 2000068585,
+      "name": "Nathaniel Brown",
+      "positions": [
+        {
+          "pos": "DL",
+          "label": "Defender (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wing-Back",
+              "stars": 3
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 3
+            },
+            {
+              "name": "Inside Wing-Back",
+              "stars": 3
+            },
+            {
+              "name": "Full-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Full-Back",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "DR",
+          "label": "Defender (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wing-Back",
+              "stars": 2
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 2
+            },
+            {
+              "name": "Inside Wing-Back",
+              "stars": 2
+            },
+            {
+              "name": "Full-Back",
+              "stars": 2
+            },
+            {
+              "name": "Inside Full-Back",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "WBL",
+          "label": "Wing-Back (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wing-Back",
+              "stars": 3
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Advanced Wing-Back",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "WBR",
+          "label": "Wing-Back (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wing-Back",
+              "stars": 2
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 2
+            },
+            {
+              "name": "Inside Wing-Back",
+              "stars": 2
+            },
+            {
+              "name": "Advanced Wing-Back",
+              "stars": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 76050675,
+      "name": "Daniel Muñoz",
+      "positions": [
+        {
+          "pos": "DL",
+          "label": "Defender (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wing-Back",
+              "stars": 2
+            },
+            {
+              "name": "Inside Full-Back",
+              "stars": 2
+            },
+            {
+              "name": "Inside Wing-Back",
+              "stars": 2
+            },
+            {
+              "name": "Full-Back",
+              "stars": 2
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "DR",
+          "label": "Defender (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wing-Back",
+              "stars": 3
+            },
+            {
+              "name": "Full-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Full-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "WBL",
+          "label": "Wing-Back (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Advanced Wing-Back",
+              "stars": 2
+            },
+            {
+              "name": "Inside Wing-Back",
+              "stars": 2
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "WBR",
+          "label": "Wing-Back (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wing-Back",
+              "stars": 3
+            },
+            {
+              "name": "Advanced Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 2.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 37063644,
+      "name": "Jurriën Timber",
+      "positions": [
+        {
+          "pos": "DL",
+          "label": "Defender (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Wing-Back",
+              "stars": 3
+            },
+            {
+              "name": "Inside Full-Back",
+              "stars": 3
+            },
+            {
+              "name": "Full-Back",
+              "stars": 3
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 3
+            },
+            {
+              "name": "Wing-Back",
+              "stars": 3
+            }
+          ]
+        },
+        {
+          "pos": "DR",
+          "label": "Defender (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Wing-Back",
+              "stars": 3
+            },
+            {
+              "name": "Full-Back",
+              "stars": 3
+            },
+            {
+              "name": "Inside Full-Back",
+              "stars": 3
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 3
+            },
+            {
+              "name": "Wing-Back",
+              "stars": 3
+            }
+          ]
+        },
+        {
+          "pos": "WBL",
+          "label": "Wing-Back (Left)",
+          "phase": "ip",
+          "no_roles": true
+        },
+        {
+          "pos": "WBR",
+          "label": "Wing-Back (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Wing-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Advanced Wing-Back",
+              "stars": 2.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 67293495,
+      "name": "Pedri",
+      "positions": [
+        {
+          "pos": "MC",
+          "label": "Midfielder (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Advanced Playmaker",
+              "stars": 4
+            },
+            {
+              "name": "Midfield Playmaker",
+              "stars": 4
+            },
+            {
+              "name": "Channel Midfielder",
+              "stars": 4
+            },
+            {
+              "name": "Attacking Midfielder",
+              "stars": 4
+            },
+            {
+              "name": "Wide Central Midfielder",
+              "stars": 4
+            },
+            {
+              "name": "Central Midfielder",
+              "stars": 4
+            }
+          ]
+        },
+        {
+          "pos": "AMC",
+          "label": "Attacking Midfielder (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Advanced Playmaker",
+              "stars": 4
+            },
+            {
+              "name": "Free Role",
+              "stars": 3.5
+            },
+            {
+              "name": "Channel Midfielder",
+              "stars": 3.5
+            },
+            {
+              "name": "Attacking Midfielder",
+              "stars": 3.5
+            },
+            {
+              "name": "Second Striker",
+              "stars": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 28120042,
+      "name": "Cole Palmer",
+      "positions": [
+        {
+          "pos": "MC",
+          "label": "Midfielder (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Attacking Midfielder",
+              "stars": 3
+            },
+            {
+              "name": "Advanced Playmaker",
+              "stars": 3
+            },
+            {
+              "name": "Channel Midfielder",
+              "stars": 3
+            },
+            {
+              "name": "Midfield Playmaker",
+              "stars": 3
+            },
+            {
+              "name": "Wide Central Midfielder",
+              "stars": 2.5
+            },
+            {
+              "name": "Central Midfielder",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "AMC",
+          "label": "Attacking Midfielder (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Attacking Midfielder",
+              "stars": 4
+            },
+            {
+              "name": "Free Role",
+              "stars": 4
+            },
+            {
+              "name": "Second Striker",
+              "stars": 4
+            },
+            {
+              "name": "Advanced Playmaker",
+              "stars": 4
+            },
+            {
+              "name": "Channel Midfielder",
+              "stars": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 49056279,
+      "name": "Rayan Cherki",
+      "positions": [
+        {
+          "pos": "MC",
+          "label": "Midfielder (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Advanced Playmaker",
+              "stars": 3.5
+            },
+            {
+              "name": "Attacking Midfielder",
+              "stars": 3
+            },
+            {
+              "name": "Channel Midfielder",
+              "stars": 3
+            },
+            {
+              "name": "Midfield Playmaker",
+              "stars": 3
+            },
+            {
+              "name": "Wide Central Midfielder",
+              "stars": 2
+            },
+            {
+              "name": "Central Midfielder",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "AMC",
+          "label": "Attacking Midfielder (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Advanced Playmaker",
+              "stars": 3.5
+            },
+            {
+              "name": "Free Role",
+              "stars": 3.5
+            },
+            {
+              "name": "Attacking Midfielder",
+              "stars": 3.5
+            },
+            {
+              "name": "Channel Midfielder",
+              "stars": 3
+            },
+            {
+              "name": "Second Striker",
+              "stars": 2.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 14229525,
+      "name": "Enzo Fernández",
+      "positions": [
+        {
+          "pos": "MC",
+          "label": "Midfielder (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Midfield Playmaker",
+              "stars": 4
+            },
+            {
+              "name": "Advanced Playmaker",
+              "stars": 4
+            },
+            {
+              "name": "Attacking Midfielder",
+              "stars": 4
+            },
+            {
+              "name": "Central Midfielder",
+              "stars": 4
+            },
+            {
+              "name": "Channel Midfielder",
+              "stars": 4
+            },
+            {
+              "name": "Wide Central Midfielder",
+              "stars": 4
+            }
+          ]
+        },
+        {
+          "pos": "AMC",
+          "label": "Attacking Midfielder (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Advanced Playmaker",
+              "stars": 3.5
+            },
+            {
+              "name": "Attacking Midfielder",
+              "stars": 3.5
+            },
+            {
+              "name": "Channel Midfielder",
+              "stars": 3
+            },
+            {
+              "name": "Free Role",
+              "stars": 3
+            },
+            {
+              "name": "Second Striker",
+              "stars": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 28124579,
+      "name": "Jamal Musiala",
+      "positions": [
+        {
+          "pos": "MC",
+          "label": "Midfielder (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Attacking Midfielder",
+              "stars": 3
+            },
+            {
+              "name": "Advanced Playmaker",
+              "stars": 3
+            },
+            {
+              "name": "Midfield Playmaker",
+              "stars": 2.5
+            },
+            {
+              "name": "Channel Midfielder",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Central Midfielder",
+              "stars": 2.5
+            },
+            {
+              "name": "Central Midfielder",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "AMC",
+          "label": "Attacking Midfielder (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Free Role",
+              "stars": 3.5
+            },
+            {
+              "name": "Attacking Midfielder",
+              "stars": 3
+            },
+            {
+              "name": "Advanced Playmaker",
+              "stars": 3
+            },
+            {
+              "name": "Second Striker",
+              "stars": 3
+            },
+            {
+              "name": "Channel Midfielder",
+              "stars": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 2000030130,
+      "name": "João Neves",
+      "positions": [
+        {
+          "pos": "MC",
+          "label": "Midfielder (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wide Central Midfielder",
+              "stars": 4
+            },
+            {
+              "name": "Central Midfielder",
+              "stars": 4
+            },
+            {
+              "name": "Midfield Playmaker",
+              "stars": 3.5
+            },
+            {
+              "name": "Channel Midfielder",
+              "stars": 3
+            },
+            {
+              "name": "Advanced Playmaker",
+              "stars": 3
+            },
+            {
+              "name": "Attacking Midfielder",
+              "stars": 3
+            }
+          ]
+        },
+        {
+          "pos": "AMC",
+          "label": "Attacking Midfielder (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Channel Midfielder",
+              "stars": 2.5
+            },
+            {
+              "name": "Advanced Playmaker",
+              "stars": 2.5
+            },
+            {
+              "name": "Second Striker",
+              "stars": 2.5
+            },
+            {
+              "name": "Free Role",
+              "stars": 2.5
+            },
+            {
+              "name": "Attacking Midfielder",
+              "stars": 2.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 67217524,
+      "name": "Rodri",
+      "positions": [
+        {
+          "pos": "DM",
+          "label": "Defensive Midfielder",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Defensive Midfielder",
+              "stars": 4.5
+            },
+            {
+              "name": "Deep-Lying Playmaker",
+              "stars": 4
+            },
+            {
+              "name": "Box-To-Box Playmaker",
+              "stars": 4
+            },
+            {
+              "name": "Half Back",
+              "stars": 4
+            },
+            {
+              "name": "Box-To-Box Midfielder",
+              "stars": 4
+            }
+          ]
+        },
+        {
+          "pos": "MC",
+          "label": "Midfielder (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Central Midfielder",
+              "stars": 3.5
+            },
+            {
+              "name": "Wide Central Midfielder",
+              "stars": 3
+            },
+            {
+              "name": "Midfield Playmaker",
+              "stars": 3
+            },
+            {
+              "name": "Advanced Playmaker",
+              "stars": 3
+            },
+            {
+              "name": "Channel Midfielder",
+              "stars": 2.5
+            },
+            {
+              "name": "Attacking Midfielder",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "DC",
+          "label": "Defender (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Advanced Centre-Back",
+              "stars": 4
+            },
+            {
+              "name": "Ball-Playing Centre-Back",
+              "stars": 3
+            },
+            {
+              "name": "Overlapping Centre-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Centre-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Centre-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "No-Nonsense Centre-Back",
+              "stars": 2.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 48042326,
+      "name": "Aurélien Tchouaméni",
+      "positions": [
+        {
+          "pos": "DM",
+          "label": "Defensive Midfielder",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Box-To-Box Midfielder",
+              "stars": 4
+            },
+            {
+              "name": "Defensive Midfielder",
+              "stars": 4
+            },
+            {
+              "name": "Half Back",
+              "stars": 3.5
+            },
+            {
+              "name": "Box-To-Box Playmaker",
+              "stars": 3
+            },
+            {
+              "name": "Deep-Lying Playmaker",
+              "stars": 3
+            }
+          ]
+        },
+        {
+          "pos": "MC",
+          "label": "Midfielder (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Central Midfielder",
+              "stars": 3
+            },
+            {
+              "name": "Wide Central Midfielder",
+              "stars": 3
+            },
+            {
+              "name": "Midfield Playmaker",
+              "stars": 2.5
+            },
+            {
+              "name": "Channel Midfielder",
+              "stars": 2.5
+            },
+            {
+              "name": "Advanced Playmaker",
+              "stars": 2.5
+            },
+            {
+              "name": "Attacking Midfielder",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "DC",
+          "label": "Defender (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Advanced Centre-Back",
+              "stars": 3.5
+            },
+            {
+              "name": "Ball-Playing Centre-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Overlapping Centre-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Centre-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "No-Nonsense Centre-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Centre-Back",
+              "stars": 2.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 28106491,
+      "name": "Declan Rice",
+      "positions": [
+        {
+          "pos": "DM",
+          "label": "Defensive Midfielder",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Defensive Midfielder",
+              "stars": 4.5
+            },
+            {
+              "name": "Box-To-Box Midfielder",
+              "stars": 4.5
+            },
+            {
+              "name": "Deep-Lying Playmaker",
+              "stars": 4
+            },
+            {
+              "name": "Box-To-Box Playmaker",
+              "stars": 4
+            },
+            {
+              "name": "Half Back",
+              "stars": 4
+            }
+          ]
+        },
+        {
+          "pos": "MC",
+          "label": "Midfielder (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Central Midfielder",
+              "stars": 4.5
+            },
+            {
+              "name": "Wide Central Midfielder",
+              "stars": 4.5
+            },
+            {
+              "name": "Midfield Playmaker",
+              "stars": 4
+            },
+            {
+              "name": "Advanced Playmaker",
+              "stars": 4
+            },
+            {
+              "name": "Channel Midfielder",
+              "stars": 4
+            },
+            {
+              "name": "Attacking Midfielder",
+              "stars": 3
+            }
+          ]
+        },
+        {
+          "pos": "DC",
+          "label": "Defender (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Advanced Centre-Back",
+              "stars": 4
+            },
+            {
+              "name": "Overlapping Centre-Back",
+              "stars": 3
+            },
+            {
+              "name": "Ball-Playing Centre-Back",
+              "stars": 3
+            },
+            {
+              "name": "Wide Centre-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Centre-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "No-Nonsense Centre-Back",
+              "stars": 2.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 48043084,
+      "name": "Boubacar Kamara",
+      "positions": [
+        {
+          "pos": "DM",
+          "label": "Defensive Midfielder",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Defensive Midfielder",
+              "stars": 3
+            },
+            {
+              "name": "Half Back",
+              "stars": 3
+            },
+            {
+              "name": "Deep-Lying Playmaker",
+              "stars": 3
+            },
+            {
+              "name": "Box-To-Box Midfielder",
+              "stars": 3
+            },
+            {
+              "name": "Box-To-Box Playmaker",
+              "stars": 3
+            }
+          ]
+        },
+        {
+          "pos": "MC",
+          "label": "Midfielder (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Central Midfielder",
+              "stars": 3
+            },
+            {
+              "name": "Wide Central Midfielder",
+              "stars": 2.5
+            },
+            {
+              "name": "Midfield Playmaker",
+              "stars": 2.5
+            },
+            {
+              "name": "Advanced Playmaker",
+              "stars": 2.5
+            },
+            {
+              "name": "Channel Midfielder",
+              "stars": 2.5
+            },
+            {
+              "name": "Attacking Midfielder",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "DC",
+          "label": "Defender (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Advanced Centre-Back",
+              "stars": 3
+            },
+            {
+              "name": "Ball-Playing Centre-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Overlapping Centre-Back",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Centre-Back",
+              "stars": 2
+            },
+            {
+              "name": "Centre-Back",
+              "stars": 2
+            },
+            {
+              "name": "No-Nonsense Centre-Back",
+              "stars": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 53095137,
+      "name": "Martin Ødegaard",
+      "positions": [
+        {
+          "pos": "DM",
+          "label": "Defensive Midfielder",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Deep-Lying Playmaker",
+              "stars": 3
+            },
+            {
+              "name": "Box-To-Box Playmaker",
+              "stars": 3
+            },
+            {
+              "name": "Box-To-Box Midfielder",
+              "stars": 2.5
+            },
+            {
+              "name": "Defensive Midfielder",
+              "stars": 2
+            },
+            {
+              "name": "Half Back",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "MC",
+          "label": "Midfielder (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Advanced Playmaker",
+              "stars": 4
+            },
+            {
+              "name": "Midfield Playmaker",
+              "stars": 4
+            },
+            {
+              "name": "Attacking Midfielder",
+              "stars": 4
+            },
+            {
+              "name": "Channel Midfielder",
+              "stars": 3.5
+            },
+            {
+              "name": "Wide Central Midfielder",
+              "stars": 3.5
+            },
+            {
+              "name": "Central Midfielder",
+              "stars": 3.5
+            }
+          ]
+        },
+        {
+          "pos": "AMC",
+          "label": "Attacking Midfielder (Center)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Advanced Playmaker",
+              "stars": 4
+            },
+            {
+              "name": "Free Role",
+              "stars": 4
+            },
+            {
+              "name": "Attacking Midfielder",
+              "stars": 4
+            },
+            {
+              "name": "Channel Midfielder",
+              "stars": 3.5
+            },
+            {
+              "name": "Second Striker",
+              "stars": 3
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

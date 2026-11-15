@@ -1,0 +1,1607 @@
+{
+ "game": "FM27",
+ "save": "Liverpool (Test G)",
+ "collected": "2026-11-14",
+ "phase": "oop",
+ "note": "Order as listed on the profile Out of Possession tab; stars not recorded.",
+ "players": [
+  {
+   "uid": 19058734,
+   "name": "Alisson",
+   "positions": [
+    {
+     "pos": "GK",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Goalkeeper"
+      },
+      {
+       "name": "Sweeper Keeper"
+      },
+      {
+       "name": "Line-Holding Goalkeeper"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 37024025,
+   "name": "Virgil van Dijk",
+   "positions": [
+    {
+     "pos": "DC",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Centre-Back"
+      },
+      {
+       "name": "Wide Centre-Back"
+      },
+      {
+       "name": "Stopping Centre-Back"
+      },
+      {
+       "name": "Stopping Wide Centre-Back"
+      },
+      {
+       "name": "Covering Centre-Back"
+      },
+      {
+       "name": "Covering Wide Centre-Back"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 78085068,
+   "name": "Ronald Araujo",
+   "positions": [
+    {
+     "pos": "DR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Pressing Full-Back"
+      },
+      {
+       "name": "Full-Back"
+      },
+      {
+       "name": "Holding Full-Back"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 28127166,
+   "name": "Conor Bradley",
+   "positions": [
+    {
+     "pos": "WBR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Pressing Wing-Back"
+      },
+      {
+       "name": "Wing-Back"
+      },
+      {
+       "name": "Holding Wing-Back"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 45030953,
+   "name": "Wataru Endo",
+   "positions": [
+    {
+     "pos": "DM",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Defensive Midfielder"
+      },
+      {
+       "name": "Screening Defensive Midfielder"
+      },
+      {
+       "name": "Pressing Defensive Midfielder"
+      },
+      {
+       "name": "Wide Covering Defensive Midfielder"
+      },
+      {
+       "name": "Dropping Defensive Midfielder"
+      }
+     ]
+    },
+    {
+     "pos": "DC",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Stopping Centre-Back"
+      },
+      {
+       "name": "Stopping Wide Centre-Back"
+      },
+      {
+       "name": "Centre-Back"
+      },
+      {
+       "name": "Wide Centre-Back"
+      },
+      {
+       "name": "Covering Wide Centre-Back"
+      },
+      {
+       "name": "Covering Centre-Back"
+      }
+     ]
+    },
+    {
+     "pos": "MC",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Central Midfielder"
+      },
+      {
+       "name": "Pressing Central Midfielder"
+      },
+      {
+       "name": "Wide Covering Central Midfielder"
+      },
+      {
+       "name": "Screening Central Midfielder"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 14157184,
+   "name": "Alexis Mac Allister",
+   "positions": [
+    {
+     "pos": "MC",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Central Midfielder"
+      },
+      {
+       "name": "Pressing Central Midfielder"
+      },
+      {
+       "name": "Wide Covering Central Midfielder"
+      },
+      {
+       "name": "Screening Central Midfielder"
+      }
+     ]
+    },
+    {
+     "pos": "DM",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Defensive Midfielder"
+      },
+      {
+       "name": "Pressing Defensive Midfielder"
+      },
+      {
+       "name": "Wide Covering Defensive Midfielder"
+      },
+      {
+       "name": "Screening Defensive Midfielder"
+      },
+      {
+       "name": "Dropping Defensive Midfielder"
+      }
+     ]
+    },
+    {
+     "pos": "AMC",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Attacking Midfielder"
+      },
+      {
+       "name": "Tracking Attacking Midfielder"
+      },
+      {
+       "name": "Central Outlet Attacking Midfielder"
+      },
+      {
+       "name": "Splitting Outlet Attacking Midfielder"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 28113828,
+   "name": "Jeremie Frimpong",
+   "positions": [
+    {
+     "pos": "MR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Wide Midfielder"
+      },
+      {
+       "name": "Tracking Wide Midfielder"
+      },
+      {
+       "name": "Wide Outlet Wide Midfielder"
+      }
+     ]
+    },
+    {
+     "pos": "DR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Pressing Full-Back"
+      },
+      {
+       "name": "Holding Full-Back"
+      },
+      {
+       "name": "Full-Back"
+      }
+     ]
+    },
+    {
+     "pos": "WBR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Pressing Wing-Back"
+      },
+      {
+       "name": "Wing-Back"
+      },
+      {
+       "name": "Holding Wing-Back"
+      }
+     ]
+    },
+    {
+     "pos": "AMR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Winger"
+      },
+      {
+       "name": "Tracking Winger"
+      },
+      {
+       "name": "Wide Outlet Winger"
+      },
+      {
+       "name": "Inside Outlet Winger"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 91193048,
+   "name": "Florian Wirtz",
+   "positions": [
+    {
+     "pos": "AMC",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Attacking Midfielder"
+      },
+      {
+       "name": "Tracking Attacking Midfielder"
+      },
+      {
+       "name": "Splitting Outlet Attacking Midfielder"
+      },
+      {
+       "name": "Central Outlet Attacking Midfielder"
+      }
+     ]
+    },
+    {
+     "pos": "AML",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Winger"
+      },
+      {
+       "name": "Tracking Winger"
+      },
+      {
+       "name": "Inside Outlet Winger"
+      },
+      {
+       "name": "Wide Outlet Winger"
+      }
+     ]
+    },
+    {
+     "pos": "ST",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Tracking Centre Forward"
+      },
+      {
+       "name": "Centre Forward"
+      },
+      {
+       "name": "Splitting Outlet Centre Forward"
+      },
+      {
+       "name": "Central Outlet Centre Forward"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 29115800,
+   "name": "Joe Gomez",
+   "positions": [
+    {
+     "pos": "DR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Full-Back"
+      },
+      {
+       "name": "Pressing Full-Back"
+      },
+      {
+       "name": "Holding Full-Back"
+      }
+     ]
+    },
+    {
+     "pos": "DL",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Full-Back"
+      },
+      {
+       "name": "Pressing Full-Back"
+      },
+      {
+       "name": "Holding Full-Back"
+      }
+     ]
+    },
+    {
+     "pos": "DC",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Wide Centre-Back"
+      },
+      {
+       "name": "Covering Wide Centre-Back"
+      },
+      {
+       "name": "Stopping Wide Centre-Back"
+      },
+      {
+       "name": "Covering Centre-Back"
+      },
+      {
+       "name": "Centre-Back"
+      },
+      {
+       "name": "Stopping Centre-Back"
+      }
+     ]
+    },
+    {
+     "pos": "WBR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Pressing Wing-Back"
+      },
+      {
+       "name": "Wing-Back"
+      },
+      {
+       "name": "Holding Wing-Back"
+      }
+     ]
+    },
+    {
+     "pos": "WBL",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Pressing Wing-Back"
+      },
+      {
+       "name": "Wing-Back"
+      },
+      {
+       "name": "Holding Wing-Back"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 2000011147,
+   "name": "Miloš Kerkez",
+   "positions": [
+    {
+     "pos": "DL",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Pressing Full-Back"
+      },
+      {
+       "name": "Full-Back"
+      },
+      {
+       "name": "Holding Full-Back"
+      }
+     ]
+    },
+    {
+     "pos": "WBL",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Pressing Wing-Back"
+      },
+      {
+       "name": "Wing-Back"
+      },
+      {
+       "name": "Holding Wing-Back"
+      }
+     ]
+    },
+    {
+     "pos": "ML",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Tracking Wide Midfielder"
+      },
+      {
+       "name": "Wide Midfielder"
+      },
+      {
+       "name": "Wide Outlet Wide Midfielder"
+      }
+     ]
+    },
+    {
+     "pos": "AML",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Tracking Winger"
+      },
+      {
+       "name": "Winger"
+      },
+      {
+       "name": "Wide Outlet Winger"
+      },
+      {
+       "name": "Inside Outlet Winger"
+      }
+     ]
+    },
+    {
+     "pos": "DR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Pressing Full-Back"
+      },
+      {
+       "name": "Full-Back"
+      },
+      {
+       "name": "Holding Full-Back"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 36096824,
+   "name": "Kostas Tsimikas",
+   "positions": [
+    {
+     "pos": "DL",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Pressing Full-Back"
+      },
+      {
+       "name": "Full-Back"
+      },
+      {
+       "name": "Holding Full-Back"
+      }
+     ]
+    },
+    {
+     "pos": "WBL",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Pressing Wing-Back"
+      },
+      {
+       "name": "Wing-Back"
+      },
+      {
+       "name": "Holding Wing-Back"
+      }
+     ]
+    },
+    {
+     "pos": "ML",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Tracking Wide Midfielder"
+      },
+      {
+       "name": "Wide Midfielder"
+      },
+      {
+       "name": "Wide Outlet Wide Midfielder"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 2000049215,
+   "name": "Luke Chambers",
+   "positions": [
+    {
+     "pos": "DL",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Pressing Full-Back"
+      },
+      {
+       "name": "Holding Full-Back"
+      },
+      {
+       "name": "Full-Back"
+      }
+     ]
+    },
+    {
+     "pos": "DC",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Covering Wide Centre-Back"
+      },
+      {
+       "name": "Stopping Wide Centre-Back"
+      },
+      {
+       "name": "Wide Centre-Back"
+      },
+      {
+       "name": "Covering Centre-Back"
+      },
+      {
+       "name": "Stopping Centre-Back"
+      },
+      {
+       "name": "Centre-Back"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 16202373,
+   "name": "Dominik Szoboszlai",
+   "positions": [
+    {
+     "pos": "MC",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Central Midfielder"
+      },
+      {
+       "name": "Pressing Central Midfielder"
+      },
+      {
+       "name": "Wide Covering Central Midfielder"
+      },
+      {
+       "name": "Screening Central Midfielder"
+      }
+     ]
+    },
+    {
+     "pos": "DM",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Pressing Defensive Midfielder"
+      },
+      {
+       "name": "Wide Covering Defensive Midfielder"
+      },
+      {
+       "name": "Defensive Midfielder"
+      },
+      {
+       "name": "Dropping Defensive Midfielder"
+      },
+      {
+       "name": "Screening Defensive Midfielder"
+      }
+     ]
+    },
+    {
+     "pos": "MR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Wide Midfielder"
+      },
+      {
+       "name": "Tracking Wide Midfielder"
+      },
+      {
+       "name": "Wide Outlet Wide Midfielder"
+      }
+     ]
+    },
+    {
+     "pos": "AMR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Inside Outlet Winger"
+      },
+      {
+       "name": "Tracking Winger"
+      },
+      {
+       "name": "Winger"
+      },
+      {
+       "name": "Wide Outlet Winger"
+      }
+     ]
+    },
+    {
+     "pos": "AMC",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Attacking Midfielder"
+      },
+      {
+       "name": "Tracking Attacking Midfielder"
+      },
+      {
+       "name": "Splitting Outlet Attacking Midfielder"
+      },
+      {
+       "name": "Central Outlet Attacking Midfielder"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 37071197,
+   "name": "Ryan Gravenberch",
+   "positions": [
+    {
+     "pos": "MC",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Wide Covering Central Midfielder"
+      },
+      {
+       "name": "Pressing Central Midfielder"
+      },
+      {
+       "name": "Central Midfielder"
+      },
+      {
+       "name": "Screening Central Midfielder"
+      }
+     ]
+    },
+    {
+     "pos": "DM",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Wide Covering Defensive Midfielder"
+      },
+      {
+       "name": "Pressing Defensive Midfielder"
+      },
+      {
+       "name": "Defensive Midfielder"
+      },
+      {
+       "name": "Dropping Defensive Midfielder"
+      },
+      {
+       "name": "Screening Defensive Midfielder"
+      }
+     ]
+    },
+    {
+     "pos": "AMC",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Tracking Attacking Midfielder"
+      },
+      {
+       "name": "Attacking Midfielder"
+      },
+      {
+       "name": "Splitting Outlet Attacking Midfielder"
+      },
+      {
+       "name": "Central Outlet Attacking Midfielder"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 2000108364,
+   "name": "James McConnell",
+   "positions": [
+    {
+     "pos": "MC",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Central Midfielder"
+      },
+      {
+       "name": "Wide Covering Central Midfielder"
+      },
+      {
+       "name": "Screening Central Midfielder"
+      },
+      {
+       "name": "Pressing Central Midfielder"
+      }
+     ]
+    },
+    {
+     "pos": "DM",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Defensive Midfielder"
+      },
+      {
+       "name": "Wide Covering Defensive Midfielder"
+      },
+      {
+       "name": "Pressing Defensive Midfielder"
+      },
+      {
+       "name": "Screening Defensive Midfielder"
+      },
+      {
+       "name": "Dropping Defensive Midfielder"
+      }
+     ]
+    },
+    {
+     "pos": "MR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Wide Midfielder"
+      },
+      {
+       "name": "Tracking Wide Midfielder"
+      },
+      {
+       "name": "Wide Outlet Wide Midfielder"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 29233143,
+   "name": "Harvey Elliott",
+   "positions": [
+    {
+     "pos": "AMC",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Tracking Attacking Midfielder"
+      },
+      {
+       "name": "Attacking Midfielder"
+      },
+      {
+       "name": "Central Outlet Attacking Midfielder"
+      },
+      {
+       "name": "Splitting Outlet Attacking Midfielder"
+      }
+     ]
+    },
+    {
+     "pos": "MC",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Central Midfielder"
+      },
+      {
+       "name": "Pressing Central Midfielder"
+      },
+      {
+       "name": "Wide Covering Central Midfielder"
+      },
+      {
+       "name": "Screening Central Midfielder"
+      }
+     ]
+    },
+    {
+     "pos": "AMR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Winger"
+      },
+      {
+       "name": "Tracking Winger"
+      },
+      {
+       "name": "Inside Outlet Winger"
+      },
+      {
+       "name": "Wide Outlet Winger"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 2000094886,
+   "name": "Jérémy Jacquet",
+   "positions": [
+    {
+     "pos": "DC",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Wide Centre-Back"
+      },
+      {
+       "name": "Centre-Back"
+      },
+      {
+       "name": "Stopping Centre-Back"
+      },
+      {
+       "name": "Covering Wide Centre-Back"
+      },
+      {
+       "name": "Stopping Wide Centre-Back"
+      },
+      {
+       "name": "Covering Centre-Back"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 61098180,
+   "name": "Calvin Ramsay",
+   "positions": [
+    {
+     "pos": "DR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Holding Full-Back"
+      },
+      {
+       "name": "Pressing Full-Back"
+      },
+      {
+       "name": "Full-Back"
+      }
+     ]
+    },
+    {
+     "pos": "WBR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Holding Wing-Back"
+      },
+      {
+       "name": "Pressing Wing-Back"
+      },
+      {
+       "name": "Wing-Back"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 2000108376,
+   "name": "Isaac Mabaya",
+   "positions": [
+    {
+     "pos": "WBR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Pressing Wing-Back"
+      },
+      {
+       "name": "Wing-Back"
+      },
+      {
+       "name": "Holding Wing-Back"
+      }
+     ]
+    },
+    {
+     "pos": "DR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Pressing Full-Back"
+      },
+      {
+       "name": "Full-Back"
+      },
+      {
+       "name": "Holding Full-Back"
+      }
+     ]
+    },
+    {
+     "pos": "DM",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Pressing Defensive Midfielder"
+      },
+      {
+       "name": "Wide Covering Defensive Midfielder"
+      },
+      {
+       "name": "Dropping Defensive Midfielder"
+      },
+      {
+       "name": "Defensive Midfielder"
+      },
+      {
+       "name": "Screening Defensive Midfielder"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 28121435,
+   "name": "Owen Beck",
+   "positions": [
+    {
+     "pos": "WBL",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Pressing Wing-Back"
+      },
+      {
+       "name": "Wing-Back"
+      },
+      {
+       "name": "Holding Wing-Back"
+      }
+     ]
+    },
+    {
+     "pos": "DL",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Pressing Full-Back"
+      },
+      {
+       "name": "Full-Back"
+      },
+      {
+       "name": "Holding Full-Back"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 28091347,
+   "name": "Freddie Woodman",
+   "positions": [
+    {
+     "pos": "GK",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Goalkeeper"
+      },
+      {
+       "name": "Line-Holding Goalkeeper"
+      },
+      {
+       "name": "Sweeper Keeper"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 28116414,
+   "name": "Vítězslav Jaroš",
+   "positions": [
+    {
+     "pos": "GK",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Goalkeeper"
+      },
+      {
+       "name": "Line-Holding Goalkeeper"
+      },
+      {
+       "name": "Sweeper Keeper"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 59138294,
+   "name": "Giorgi Mamardashvili",
+   "positions": [
+    {
+     "pos": "GK",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Goalkeeper"
+      },
+      {
+       "name": "Sweeper Keeper"
+      },
+      {
+       "name": "Line-Holding Goalkeeper"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 2000049216,
+   "name": "Harvey Davies",
+   "positions": [
+    {
+     "pos": "GK",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Line-Holding Goalkeeper"
+      },
+      {
+       "name": "Goalkeeper"
+      },
+      {
+       "name": "Sweeper Keeper"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 2000017534,
+   "name": "Fabian Mrozek",
+   "positions": [
+    {
+     "pos": "GK",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Line-Holding Goalkeeper"
+      },
+      {
+       "name": "Goalkeeper"
+      },
+      {
+       "name": "Sweeper Keeper"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 2000086809,
+   "name": "Kaide Gordon",
+   "positions": [
+    {
+     "pos": "AMR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Wide Outlet Winger"
+      },
+      {
+       "name": "Winger"
+      },
+      {
+       "name": "Inside Outlet Winger"
+      },
+      {
+       "name": "Tracking Winger"
+      }
+     ]
+    },
+    {
+     "pos": "AML",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Wide Outlet Winger"
+      },
+      {
+       "name": "Winger"
+      },
+      {
+       "name": "Inside Outlet Winger"
+      },
+      {
+       "name": "Tracking Winger"
+      }
+     ]
+    },
+    {
+     "pos": "ST",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Splitting Outlet Centre Forward"
+      },
+      {
+       "name": "Central Outlet Centre Forward"
+      },
+      {
+       "name": "Centre Forward"
+      },
+      {
+       "name": "Tracking Centre Forward"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 2000126470,
+   "name": "Víctor Muñoz",
+   "positions": [
+    {
+     "pos": "AML",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Winger"
+      },
+      {
+       "name": "Tracking Winger"
+      },
+      {
+       "name": "Wide Outlet Winger"
+      },
+      {
+       "name": "Inside Outlet Winger"
+      }
+     ]
+    },
+    {
+     "pos": "AMR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Winger"
+      },
+      {
+       "name": "Tracking Winger"
+      },
+      {
+       "name": "Wide Outlet Winger"
+      },
+      {
+       "name": "Inside Outlet Winger"
+      }
+     ]
+    },
+    {
+     "pos": "ST",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Splitting Outlet Centre Forward"
+      },
+      {
+       "name": "Centre Forward"
+      },
+      {
+       "name": "Central Outlet Centre Forward"
+      },
+      {
+       "name": "Tracking Centre Forward"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 2000399897,
+   "name": "Rio Ngumoha",
+   "positions": [
+    {
+     "pos": "AML",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Winger"
+      },
+      {
+       "name": "Wide Outlet Winger"
+      },
+      {
+       "name": "Inside Outlet Winger"
+      },
+      {
+       "name": "Tracking Winger"
+      }
+     ]
+    },
+    {
+     "pos": "AMR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Winger"
+      },
+      {
+       "name": "Wide Outlet Winger"
+      },
+      {
+       "name": "Inside Outlet Winger"
+      },
+      {
+       "name": "Tracking Winger"
+      }
+     ]
+    },
+    {
+     "pos": "ST",
+     "phase": "oop",
+     "no_roles": true
+    }
+   ]
+  },
+  {
+   "uid": 37062185,
+   "name": "Cody Gakpo",
+   "positions": [
+    {
+     "pos": "AML",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Winger"
+      },
+      {
+       "name": "Wide Outlet Winger"
+      },
+      {
+       "name": "Tracking Winger"
+      },
+      {
+       "name": "Inside Outlet Winger"
+      }
+     ]
+    },
+    {
+     "pos": "AMR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Winger"
+      },
+      {
+       "name": "Wide Outlet Winger"
+      },
+      {
+       "name": "Tracking Winger"
+      },
+      {
+       "name": "Inside Outlet Winger"
+      }
+     ]
+    },
+    {
+     "pos": "ST",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Centre Forward"
+      },
+      {
+       "name": "Splitting Outlet Centre Forward"
+      },
+      {
+       "name": "Central Outlet Centre Forward"
+      },
+      {
+       "name": "Tracking Centre Forward"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 43161651,
+   "name": "Federico Chiesa",
+   "positions": [
+    {
+     "pos": "AMR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Winger"
+      },
+      {
+       "name": "Tracking Winger"
+      },
+      {
+       "name": "Wide Outlet Winger"
+      },
+      {
+       "name": "Inside Outlet Winger"
+      }
+     ]
+    },
+    {
+     "pos": "AML",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Winger"
+      },
+      {
+       "name": "Tracking Winger"
+      },
+      {
+       "name": "Wide Outlet Winger"
+      },
+      {
+       "name": "Inside Outlet Winger"
+      }
+     ]
+    },
+    {
+     "pos": "ST",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Tracking Centre Forward"
+      },
+      {
+       "name": "Centre Forward"
+      },
+      {
+       "name": "Splitting Outlet Centre Forward"
+      },
+      {
+       "name": "Central Outlet Centre Forward"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 49056282,
+   "name": "Bradley Barcola",
+   "positions": [
+    {
+     "pos": "AML",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Winger"
+      },
+      {
+       "name": "Wide Outlet Winger"
+      },
+      {
+       "name": "Tracking Winger"
+      },
+      {
+       "name": "Inside Outlet Winger"
+      }
+     ]
+    },
+    {
+     "pos": "AMR",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Winger"
+      },
+      {
+       "name": "Wide Outlet Winger"
+      },
+      {
+       "name": "Tracking Winger"
+      },
+      {
+       "name": "Inside Outlet Winger"
+      }
+     ]
+    },
+    {
+     "pos": "ST",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Splitting Outlet Centre Forward"
+      },
+      {
+       "name": "Centre Forward"
+      },
+      {
+       "name": "Tracking Centre Forward"
+      },
+      {
+       "name": "Central Outlet Centre Forward"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 49062667,
+   "name": "Hugo Ekitiké",
+   "positions": [
+    {
+     "pos": "AML",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Winger"
+      },
+      {
+       "name": "Tracking Winger"
+      },
+      {
+       "name": "Wide Outlet Winger"
+      },
+      {
+       "name": "Inside Outlet Winger"
+      }
+     ]
+    },
+    {
+     "pos": "ST",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Centre Forward"
+      },
+      {
+       "name": "Splitting Outlet Centre Forward"
+      },
+      {
+       "name": "Central Outlet Centre Forward"
+      },
+      {
+       "name": "Tracking Centre Forward"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 93070286,
+   "name": "Alexander Isak",
+   "positions": [
+    {
+     "pos": "ST",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Centre Forward"
+      },
+      {
+       "name": "Splitting Outlet Centre Forward"
+      },
+      {
+       "name": "Central Outlet Centre Forward"
+      },
+      {
+       "name": "Tracking Centre Forward"
+      }
+     ]
+    },
+    {
+     "pos": "AML",
+     "phase": "oop",
+     "roles": [
+      {
+       "name": "Winger"
+      },
+      {
+       "name": "Wide Outlet Winger"
+      },
+      {
+       "name": "Inside Outlet Winger"
+      },
+      {
+       "name": "Tracking Winger"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

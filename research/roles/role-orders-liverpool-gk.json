@@ -1,0 +1,333 @@
+{
+ "game": "FM27",
+ "save": "Liverpool",
+ "collected": "2026-11-13",
+ "players": [
+  {
+   "uid": 55057659,
+   "name": "Ederson",
+   "positions": [
+    {
+     "pos": "GK",
+     "label": "Goalkeeper",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Ball-Playing Goalkeeper",
+       "stars": 3
+      },
+      {
+       "name": "Goalkeeper",
+       "stars": 2.5
+      },
+      {
+       "name": "No-Nonsense Goalkeeper",
+       "stars": 2.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 8718372,
+   "name": "Manuel Neuer",
+   "positions": [
+    {
+     "pos": "GK",
+     "label": "Goalkeeper",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Ball-Playing Goalkeeper",
+       "stars": 2.5
+      },
+      {
+       "name": "No-Nonsense Goalkeeper",
+       "stars": 2
+      },
+      {
+       "name": "Goalkeeper",
+       "stars": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 43094150,
+   "name": "Ivan Provedel",
+   "positions": [
+    {
+     "pos": "GK",
+     "label": "Goalkeeper",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Ball-Playing Goalkeeper",
+       "stars": 2.5
+      },
+      {
+       "name": "No-Nonsense Goalkeeper",
+       "stars": 2
+      },
+      {
+       "name": "Goalkeeper",
+       "stars": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 67201634,
+   "name": "André Onana",
+   "positions": [
+    {
+     "pos": "GK",
+     "label": "Goalkeeper",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Ball-Playing Goalkeeper",
+       "stars": 2.5
+      },
+      {
+       "name": "Goalkeeper",
+       "stars": 2
+      },
+      {
+       "name": "No-Nonsense Goalkeeper",
+       "stars": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 29156212,
+   "name": "Robert Sánchez",
+   "positions": [
+    {
+     "pos": "GK",
+     "label": "Goalkeeper",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Ball-Playing Goalkeeper",
+       "stars": 3
+      },
+      {
+       "name": "No-Nonsense Goalkeeper",
+       "stars": 2.5
+      },
+      {
+       "name": "Goalkeeper",
+       "stars": 2.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 18026122,
+   "name": "Thibaut Courtois",
+   "positions": [
+    {
+     "pos": "GK",
+     "label": "Goalkeeper",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Goalkeeper",
+       "stars": 4.5
+      },
+      {
+       "name": "Ball-Playing Goalkeeper",
+       "stars": 4.5
+      },
+      {
+       "name": "No-Nonsense Goalkeeper",
+       "stars": 4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 64016316,
+   "name": "Jan Oblak",
+   "positions": [
+    {
+     "pos": "GK",
+     "label": "Goalkeeper",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Goalkeeper",
+       "stars": 4
+      },
+      {
+       "name": "No-Nonsense Goalkeeper",
+       "stars": 3.5
+      },
+      {
+       "name": "Ball-Playing Goalkeeper",
+       "stars": 3
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 18107436,
+   "name": "Senne Lammens",
+   "positions": [
+    {
+     "pos": "GK",
+     "label": "Goalkeeper",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Goalkeeper",
+       "stars": 3
+      },
+      {
+       "name": "No-Nonsense Goalkeeper",
+       "stars": 3
+      },
+      {
+       "name": "Ball-Playing Goalkeeper",
+       "stars": 3
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 12029963,
+   "name": "Yassine Bounou",
+   "positions": [
+    {
+     "pos": "GK",
+     "label": "Goalkeeper",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Goalkeeper",
+       "stars": 3
+      },
+      {
+       "name": "No-Nonsense Goalkeeper",
+       "stars": 2.5
+      },
+      {
+       "name": "Ball-Playing Goalkeeper",
+       "stars": 2.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 67183918,
+   "name": "Álex Remiro",
+   "positions": [
+    {
+     "pos": "GK",
+     "label": "Goalkeeper",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Ball-Playing Goalkeeper",
+       "stars": 3
+      },
+      {
+       "name": "Goalkeeper",
+       "stars": 2.5
+      },
+      {
+       "name": "No-Nonsense Goalkeeper",
+       "stars": 2.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 37076355,
+   "name": "Bart Verbruggen",
+   "positions": [
+    {
+     "pos": "GK",
+     "label": "Goalkeeper",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "Ball-Playing Goalkeeper",
+       "stars": 2.5
+      },
+      {
+       "name": "Goalkeeper",
+       "stars": 2.5
+      },
+      {
+       "name": "No-Nonsense Goalkeeper",
+       "stars": 2.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 43298002,
+   "name": "Marco Carnesecchi",
+   "positions": [
+    {
+     "pos": "GK",
+     "label": "Goalkeeper",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "No-Nonsense Goalkeeper",
+       "stars": 3
+      },
+      {
+       "name": "Ball-Playing Goalkeeper",
+       "stars": 3
+      },
+      {
+       "name": "Goalkeeper",
+       "stars": 3
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "uid": 59138294,
+   "name": "Giorgi Mamardashvili",
+   "_note": "added from liverpoolgk-59138294-GK.png; missing from the JSON",
+   "positions": [
+    {
+     "pos": "GK",
+     "label": "Goalkeeper",
+     "phase": "ip",
+     "roles": [
+      {
+       "name": "No-Nonsense Goalkeeper",
+       "stars": 3
+      },
+      {
+       "name": "Goalkeeper",
+       "stars": 3
+      },
+      {
+       "name": "Ball-Playing Goalkeeper",
+       "stars": 3
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

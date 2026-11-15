@@ -1,0 +1,1393 @@
+﻿[
+ {
+  "section": "[GK] GOALKEEPER",
+  "phase": "ip",
+  "name": "Goalkeeper",
+  "key": [
+   "aerial_reach",
+   "command_of_area",
+   "communication",
+   "handling",
+   "reflexes",
+   "agility",
+   "concentration",
+   "positioning"
+  ],
+  "preferable": [
+   "kicking",
+   "one_on_ones",
+   "throwing",
+   "anticipation",
+   "decisions"
+  ],
+  "unnecessary": [
+   "eccentricity"
+  ]
+ },
+ {
+  "section": "[GK] GOALKEEPER",
+  "phase": "ip",
+  "name": "Ball-Playing Goalkeeper",
+  "key": [
+   "aerial_reach",
+   "command_of_area",
+   "communication",
+   "handling",
+   "kicking",
+   "reflexes",
+   "agility",
+   "concentration",
+   "positioning"
+  ],
+  "preferable": [
+   "eccentricity",
+   "one_on_ones",
+   "throwing",
+   "anticipation",
+   "composure",
+   "decisions",
+   "passing"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[GK] GOALKEEPER",
+  "phase": "ip",
+  "name": "No-Nonsense Goalkeeper",
+  "key": [
+   "aerial_reach",
+   "command_of_area",
+   "communication",
+   "handling",
+   "reflexes",
+   "agility",
+   "concentration",
+   "positioning"
+  ],
+  "preferable": [
+   "one_on_ones",
+   "anticipation",
+   "decisions"
+  ],
+  "unnecessary": [
+   "eccentricity",
+   "passing"
+  ]
+ },
+ {
+  "section": "[GK] GOALKEEPER",
+  "phase": "oop",
+  "name": "Line-Holding Keeper",
+  "key": [
+   "positioning",
+   "concentration"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[GK] GOALKEEPER",
+  "phase": "oop",
+  "name": "Sweeper Keeper",
+  "key": [
+   "rushing_out",
+   "anticipation",
+   "decisions"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[D] Defender Centre",
+  "phase": "ip",
+  "name": "Centre-Back",
+  "key": [
+   "heading",
+   "marking",
+   "tackling",
+   "anticipation",
+   "positioning",
+   "jumping_reach",
+   "strength"
+  ],
+  "preferable": [
+   "aggression",
+   "bravery",
+   "composure",
+   "concentration",
+   "decisions",
+   "pace"
+  ],
+  "unnecessary": [
+   "passing"
+  ]
+ },
+ {
+  "section": "[D] Defender Centre",
+  "phase": "ip",
+  "name": "Ball-Playing Centre-Back",
+  "key": [
+   "heading",
+   "marking",
+   "passing",
+   "tackling",
+   "anticipation",
+   "composure",
+   "positioning",
+   "jumping_reach",
+   "strength"
+  ],
+  "preferable": [
+   "first_touch",
+   "technique",
+   "aggression",
+   "bravery",
+   "concentration",
+   "decisions",
+   "vision",
+   "pace"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[D] Defender Centre",
+  "phase": "ip",
+  "name": "No-Nonsense Centre-Back",
+  "key": [
+   "heading",
+   "marking",
+   "tackling",
+   "anticipation",
+   "positioning",
+   "jumping_reach",
+   "strength"
+  ],
+  "preferable": [
+   "aggression",
+   "bravery",
+   "concentration",
+   "pace"
+  ],
+  "unnecessary": [
+   "passing",
+   "composure"
+  ]
+ },
+ {
+  "section": "[D] Defender Centre",
+  "phase": "ip",
+  "name": "Wide Centre-Back",
+  "key": [
+   "heading",
+   "marking",
+   "tackling",
+   "anticipation",
+   "positioning",
+   "jumping_reach",
+   "strength"
+  ],
+  "preferable": [
+   "dribbling",
+   "aggression",
+   "bravery",
+   "composure",
+   "concentration",
+   "decisions",
+   "work_rate",
+   "acceleration",
+   "agility",
+   "pace",
+   "stamina"
+  ],
+  "unnecessary": [
+   "passing"
+  ]
+ },
+ {
+  "section": "[D] Defender Centre",
+  "phase": "ip",
+  "name": "Advanced Centre-Back",
+  "key": [
+   "heading",
+   "marking",
+   "passing",
+   "tackling",
+   "technique",
+   "anticipation",
+   "composure",
+   "decisions",
+   "positioning",
+   "teamwork",
+   "jumping_reach",
+   "strength"
+  ],
+  "preferable": [
+   "dribbling",
+   "first_touch",
+   "aggression",
+   "bravery",
+   "concentration",
+   "vision",
+   "pace",
+   "stamina"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[D] Defender Centre",
+  "phase": "ip",
+  "name": "Overlapping Centre-Back",
+  "key": [
+   "crossing",
+   "heading",
+   "marking",
+   "tackling",
+   "anticipation",
+   "work_rate",
+   "jumping_reach",
+   "pace",
+   "stamina",
+   "strength"
+  ],
+  "preferable": [
+   "dribbling",
+   "technique",
+   "aggression",
+   "bravery",
+   "composure",
+   "concentration",
+   "decisions",
+   "off_the_ball",
+   "positioning",
+   "acceleration",
+   "agility"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[D] Defender Centre",
+  "phase": "oop",
+  "name": "Covering Centre-Back",
+  "key": [
+   "anticipation",
+   "pace",
+   "marking"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[D] Defender Centre",
+  "phase": "oop",
+  "name": "Stopping Centre-Back",
+  "key": [
+   "aggression",
+   "tackling",
+   "strength"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[D] Defender Centre",
+  "phase": "oop",
+  "name": "Covering Wide Centre-Back",
+  "key": [
+   "anticipation",
+   "pace",
+   "marking"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[D] Defender Centre",
+  "phase": "oop",
+  "name": "Stopping Wide Centre-Back",
+  "key": [
+   "aggression",
+   "tackling",
+   "strength"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[D] Defender Right/ Left",
+  "phase": "ip",
+  "name": "Full-Back",
+  "key": [
+   "marking",
+   "tackling",
+   "anticipation",
+   "concentration",
+   "positioning",
+   "teamwork",
+   "acceleration"
+  ],
+  "preferable": [
+   "crossing",
+   "dribbling",
+   "passing",
+   "technique",
+   "decisions",
+   "work_rate",
+   "agility",
+   "pace",
+   "stamina"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[D] Defender Right/ Left",
+  "phase": "ip",
+  "name": "Inside Full-Back",
+  "key": [
+   "heading",
+   "marking",
+   "tackling",
+   "anticipation",
+   "positioning",
+   "strength"
+  ],
+  "preferable": [
+   "dribbling",
+   "aggression",
+   "bravery",
+   "composure",
+   "concentration",
+   "decisions",
+   "work_rate",
+   "acceleration",
+   "agility",
+   "jumping_reach",
+   "pace",
+   "stamina"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[D] Defender Right/ Left",
+  "phase": "oop",
+  "name": "Holding Full-Back",
+  "key": [
+   "positioning",
+   "concentration",
+   "marking"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[D] Defender Right/ Left",
+  "phase": "oop",
+  "name": "Pressing Full-Back",
+  "key": [
+   "aggression",
+   "work_rate",
+   "anticipation"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[D/ WB] Defender/ Wing-Back (Right/ Left)",
+  "phase": "ip",
+  "name": "Inside Wing-Back",
+  "key": [
+   "passing",
+   "tackling",
+   "anticipation",
+   "composure",
+   "decisions",
+   "positioning",
+   "teamwork",
+   "acceleration"
+  ],
+  "preferable": [
+   "first_touch",
+   "marking",
+   "technique",
+   "concentration",
+   "work_rate",
+   "agility",
+   "pace",
+   "stamina"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[D/ WB] Defender/ Wing-Back (Right/ Left)",
+  "phase": "ip",
+  "name": "Playmaking Wing-Back",
+  "key": [
+   "first_touch",
+   "passing",
+   "tackling",
+   "technique",
+   "composure",
+   "decisions",
+   "positioning",
+   "teamwork",
+   "vision",
+   "acceleration"
+  ],
+  "preferable": [
+   "crossing",
+   "dribbling",
+   "marking",
+   "anticipation",
+   "concentration",
+   "off_the_ball",
+   "positioning",
+   "work_rate",
+   "agility",
+   "pace",
+   "stamina"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[D/ WB] Defender/ Wing-Back (Right/ Left)",
+  "phase": "ip",
+  "name": "Wing-Back",
+  "key": [
+   "crossing",
+   "marking",
+   "tackling",
+   "teamwork",
+   "work_rate",
+   "acceleration",
+   "pace",
+   "stamina"
+  ],
+  "preferable": [
+   "dribbling",
+   "first_touch",
+   "passing",
+   "technique",
+   "anticipation",
+   "concentration",
+   "decisions",
+   "off_the_ball",
+   "positioning",
+   "agility",
+   "balance"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[WB] Wing-Back (Right/ Left)",
+  "phase": "ip",
+  "name": "Advanced Wing-Back",
+  "key": [
+   "crossing",
+   "dribbling",
+   "technique",
+   "off_the_ball",
+   "teamwork",
+   "work_rate",
+   "acceleration",
+   "agility",
+   "pace",
+   "stamina"
+  ],
+  "preferable": [
+   "first_touch",
+   "marking",
+   "passing",
+   "tackling",
+   "anticipation",
+   "decisions",
+   "flair",
+   "positioning",
+   "balance"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[WB] Wing-Back (Right/ Left)",
+  "phase": "oop",
+  "name": "Holding Wing-Back",
+  "key": [
+   "positioning",
+   "concentration",
+   "marking"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[WB] Wing-Back (Right/ Left)",
+  "phase": "oop",
+  "name": "Pressing Wing-Back",
+  "key": [
+   "aggression",
+   "work_rate",
+   "anticipation"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[DM] Defensive Midfielder",
+  "phase": "ip",
+  "name": "Defensive Midfielder",
+  "key": [
+   "tackling",
+   "anticipation",
+   "concentration",
+   "positioning",
+   "teamwork"
+  ],
+  "preferable": [
+   "first_touch",
+   "marking",
+   "passing",
+   "aggression",
+   "composure",
+   "decisions",
+   "work_rate",
+   "stamina",
+   "strength"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[DM] Defensive Midfielder",
+  "phase": "ip",
+  "name": "Box-to-Box Midfielder",
+  "key": [
+   "passing",
+   "tackling",
+   "off_the_ball",
+   "teamwork",
+   "work_rate",
+   "stamina"
+  ],
+  "preferable": [
+   "dribbling",
+   "finishing",
+   "first_touch",
+   "long_shots",
+   "technique",
+   "aggression",
+   "anticipation",
+   "composure",
+   "decisions",
+   "positioning",
+   "acceleration",
+   "balance",
+   "pace",
+   "strength"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[DM] Defensive Midfielder",
+  "phase": "ip",
+  "name": "Box-to-Box Playmaker",
+  "key": [
+   "first_touch",
+   "passing",
+   "technique",
+   "composure",
+   "decisions",
+   "off_the_ball",
+   "teamwork",
+   "vision",
+   "work_rate",
+   "stamina"
+  ],
+  "preferable": [
+   "dribbling",
+   "marking",
+   "tackling",
+   "anticipation",
+   "positioning",
+   "acceleration",
+   "agility",
+   "balance",
+   "pace"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[DM] Defensive Midfielder",
+  "phase": "ip",
+  "name": "Deep-Lying Playmaker",
+  "key": [
+   "first_touch",
+   "passing",
+   "technique",
+   "composure",
+   "decisions",
+   "off_the_ball",
+   "teamwork",
+   "vision"
+  ],
+  "preferable": [
+   "marking",
+   "tackling",
+   "anticipation",
+   "concentration",
+   "off_the_ball",
+   "positioning",
+   "work_rate",
+   "balance",
+   "stamina"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[DM] Defensive Midfielder",
+  "phase": "ip",
+  "name": "Half-Back",
+  "key": [
+   "heading",
+   "marking",
+   "tackling",
+   "anticipation",
+   "concentration",
+   "positioning",
+   "teamwork",
+   "jumping_reach",
+   "strength"
+  ],
+  "preferable": [
+   "first_touch",
+   "passing",
+   "aggression",
+   "bravery",
+   "composure",
+   "decisions",
+   "work_rate",
+   "stamina"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[DM] Defensive Midfielder",
+  "phase": "oop",
+  "name": "Dropping Defensive Midfielder",
+  "key": [
+   "positioning",
+   "decisions",
+   "anticipation"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[DM] Defensive Midfielder",
+  "phase": "oop",
+  "name": "Pressing Defensive Midfielder",
+  "key": [
+   "aggression",
+   "work_rate",
+   "anticipation"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[DM] Defensive Midfielder",
+  "phase": "oop",
+  "name": "Screening Defensive Midfielder",
+  "key": [
+   "positioning",
+   "concentration",
+   "marking"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[DM] Defensive Midfielder",
+  "phase": "oop",
+  "name": "Wide Covering Defensive Midfielder",
+  "key": [
+   "anticipation",
+   "pace",
+   "work_rate"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[M] Midfielder (Centre)",
+  "phase": "ip",
+  "name": "Central Midfielder",
+  "key": [
+   "first_touch",
+   "passing",
+   "tackling",
+   "decisions",
+   "teamwork"
+  ],
+  "preferable": [
+   "technique",
+   "anticipation",
+   "composure",
+   "concentration",
+   "off_the_ball",
+   "positioning",
+   "vision",
+   "work_rate",
+   "stamina"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[M] Midfielder (Centre)",
+  "phase": "ip",
+  "name": "Advanced Playmaker",
+  "key": [
+   "first_touch",
+   "passing",
+   "technique",
+   "composure",
+   "decisions",
+   "off_the_ball",
+   "teamwork",
+   "vision"
+  ],
+  "preferable": [
+   "crossing",
+   "dribbling",
+   "anticipation",
+   "flair",
+   "acceleration",
+   "agility"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[M] Midfielder (Centre)",
+  "phase": "ip",
+  "name": "Midfield Playmaker",
+  "key": [
+   "first_touch",
+   "passing",
+   "technique",
+   "composure",
+   "decisions",
+   "off_the_ball",
+   "teamwork",
+   "vision"
+  ],
+  "preferable": [
+   "dribbling",
+   "tackling",
+   "anticipation",
+   "flair",
+   "positioning",
+   "work_rate",
+   "agility",
+   "stamina"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[M] Midfielder (Centre)",
+  "phase": "ip",
+  "name": "Wide Central Midfielder",
+  "key": [
+   "first_touch",
+   "passing",
+   "tackling",
+   "decisions",
+   "teamwork"
+  ],
+  "preferable": [
+   "crossing",
+   "dribbling",
+   "technique",
+   "anticipation",
+   "composure",
+   "concentration",
+   "off_the_ball",
+   "positioning",
+   "vision",
+   "work_rate",
+   "agility",
+   "stamina"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[M] Midfielder (Centre)",
+  "phase": "oop",
+  "name": "Pressing Central Midfielder",
+  "key": [
+   "aggression",
+   "work_rate",
+   "anticipation"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[M] Midfielder (Centre)",
+  "phase": "oop",
+  "name": "Screening Central Midfielder",
+  "key": [
+   "positioning",
+   "concentration",
+   "marking"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[M] Midfielder (Centre)",
+  "phase": "oop",
+  "name": "Wide Covering Central Midfielder",
+  "key": [
+   "anticipation",
+   "pace",
+   "work_rate"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[M] Midfielder (Right/ Left)",
+  "phase": "ip",
+  "name": "Wide Midfielder",
+  "key": [
+   "crossing",
+   "passing",
+   "technique",
+   "teamwork",
+   "work_rate",
+   "pace",
+   "stamina"
+  ],
+  "preferable": [
+   "dribbling",
+   "first_touch",
+   "anticipation",
+   "composure",
+   "off_the_ball",
+   "vision",
+   "acceleration",
+   "agility"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[M] Midfielder (Right/ Left)",
+  "phase": "oop",
+  "name": "Tracking Wide Midfielder",
+  "key": [
+   "marking",
+   "work_rate",
+   "stamina"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[M] Midfielder (Right/ Left)",
+  "phase": "oop",
+  "name": "Wide Outlet Wide Midfielder",
+  "key": [
+   "off_the_ball",
+   "pace",
+   "anticipation"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[M/ AM] Midfielder/ Attacking Midfielder (Right/ Left)",
+  "phase": "ip",
+  "name": "Inside Winger",
+  "key": [
+   "dribbling",
+   "first_touch",
+   "technique",
+   "composure",
+   "teamwork",
+   "acceleration",
+   "agility"
+  ],
+  "preferable": [
+   "crossing",
+   "long_shots",
+   "passing",
+   "anticipation",
+   "flair",
+   "off_the_ball",
+   "vision",
+   "work_rate",
+   "balance",
+   "pace",
+   "stamina"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[M/ AM] Midfielder/ Attacking Midfielder (Right/ Left)",
+  "phase": "ip",
+  "name": "Playmaking Winger",
+  "key": [
+   "crossing",
+   "dribbling",
+   "first_touch",
+   "passing",
+   "technique",
+   "composure",
+   "decisions",
+   "off_the_ball",
+   "teamwork",
+   "vision",
+   "acceleration"
+  ],
+  "preferable": [
+   "anticipation",
+   "flair",
+   "work_rate",
+   "agility",
+   "pace",
+   "stamina"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[M/ AM] Midfielder/ Attacking Midfielder (Right/ Left)",
+  "phase": "ip",
+  "name": "Winger",
+  "key": [
+   "crossing",
+   "dribbling",
+   "technique",
+   "teamwork",
+   "acceleration",
+   "agility",
+   "pace"
+  ],
+  "preferable": [
+   "first_touch",
+   "passing",
+   "anticipation",
+   "flair",
+   "off_the_ball",
+   "work_rate",
+   "balance",
+   "stamina"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[M/ AM] Midfielder/ Attacking Midfielder (Centre)",
+  "phase": "ip",
+  "name": "Attacking Midfielder",
+  "key": [
+   "first_touch",
+   "long_shots",
+   "passing",
+   "technique",
+   "composure",
+   "flair",
+   "off_the_ball"
+  ],
+  "preferable": [
+   "crossing",
+   "dribbling",
+   "finishing",
+   "anticipation",
+   "decisions",
+   "vision",
+   "acceleration",
+   "agility"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[AM] Attacking Midfielder (Centre)",
+  "phase": "ip",
+  "name": "Channel Midfielder",
+  "key": [
+   "crossing",
+   "first_touch",
+   "passing",
+   "technique",
+   "composure",
+   "off_the_ball",
+   "work_rate",
+   "acceleration"
+  ],
+  "preferable": [
+   "dribbling",
+   "long_shots",
+   "anticipation",
+   "decisions",
+   "flair",
+   "vision",
+   "agility",
+   "pace",
+   "stamina"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[AM] Attacking Midfielder (Centre)",
+  "phase": "ip",
+  "name": "Free Role",
+  "key": [
+   "dribbling",
+   "first_touch",
+   "long_shots",
+   "passing",
+   "technique",
+   "composure",
+   "flair",
+   "off_the_ball",
+   "vision"
+  ],
+  "preferable": [
+   "crossing",
+   "finishing",
+   "anticipation",
+   "decisions",
+   "acceleration",
+   "agility"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[AM] Attacking Midfielder (Centre)",
+  "phase": "ip",
+  "name": "Second Striker",
+  "key": [
+   "finishing",
+   "first_touch",
+   "anticipation",
+   "composure",
+   "off_the_ball",
+   "acceleration"
+  ],
+  "preferable": [
+   "dribbling",
+   "long_shots",
+   "passing",
+   "technique",
+   "concentration",
+   "decisions",
+   "work_rate",
+   "agility",
+   "pace",
+   "stamina"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[AM] Attacking Midfielder (Centre)",
+  "phase": "oop",
+  "name": "Central Outlet Attacking Midfielder",
+  "key": [
+   "off_the_ball",
+   "decisions",
+   "anticipation"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[AM] Attacking Midfielder (Centre)",
+  "phase": "oop",
+  "name": "Splitting Outlet Attacking Midfielder",
+  "key": [
+   "off_the_ball",
+   "pace",
+   "anticipation"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[AM] Attacking Midfielder (Centre)",
+  "phase": "oop",
+  "name": "Tracking Attacking Midfielder",
+  "key": [
+   "marking",
+   "work_rate",
+   "stamina"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[AM] Attacking Midfielder (Right/ Left)",
+  "phase": "ip",
+  "name": "Wide Forward",
+  "key": [
+   "dribbling",
+   "first_touch",
+   "technique",
+   "anticipation",
+   "off_the_ball",
+   "acceleration",
+   "agility",
+   "pace"
+  ],
+  "preferable": [
+   "crossing",
+   "finishing",
+   "passing",
+   "composure",
+   "flair",
+   "work_rate",
+   "balance",
+   "stamina"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[AM] Attacking Midfielder (Right/ Left)",
+  "phase": "ip",
+  "name": "Inside Forward",
+  "key": [
+   "dribbling",
+   "first_touch",
+   "technique",
+   "anticipation",
+   "composure",
+   "off_the_ball",
+   "acceleration",
+   "agility"
+  ],
+  "preferable": [
+   "crossing",
+   "finishing",
+   "long_shots",
+   "passing",
+   "flair",
+   "vision",
+   "work_rate",
+   "balance",
+   "pace",
+   "stamina"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[AM] Attacking Midfielder (Right/ Left)",
+  "phase": "oop",
+  "name": "Inside Outlet Winger",
+  "key": [
+   "off_the_ball",
+   "decisions",
+   "anticipation"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[AM] Attacking Midfielder (Right/ Left)",
+  "phase": "oop",
+  "name": "Tracking Winger",
+  "key": [
+   "marking",
+   "work_rate",
+   "stamina"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[AM] Attacking Midfielder (Right/ Left)",
+  "phase": "oop",
+  "name": "Wide Outlet Winger",
+  "key": [
+   "off_the_ball",
+   "pace",
+   "anticipation"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[ST] Striker (Centre)",
+  "phase": "ip",
+  "name": "Centre Forward",
+  "key": [
+   "finishing",
+   "first_touch",
+   "heading",
+   "technique",
+   "composure",
+   "off_the_ball",
+   "acceleration",
+   "strength"
+  ],
+  "preferable": [
+   "dribbling",
+   "passing",
+   "anticipation",
+   "decisions",
+   "agility",
+   "balance",
+   "jumping_reach",
+   "pace"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[ST] Striker (Centre)",
+  "phase": "ip",
+  "name": "Channel Forward",
+  "key": [
+   "dribbling",
+   "finishing",
+   "first_touch",
+   "technique",
+   "composure",
+   "off_the_ball",
+   "work_rate",
+   "acceleration"
+  ],
+  "preferable": [
+   "crossing",
+   "heading",
+   "passing",
+   "anticipation",
+   "decisions",
+   "agility",
+   "balance",
+   "pace",
+   "stamina"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[ST] Striker (Centre)",
+  "phase": "ip",
+  "name": "Deep-Lying Forward",
+  "key": [
+   "finishing",
+   "first_touch",
+   "technique",
+   "composure",
+   "off_the_ball",
+   "strength"
+  ],
+  "preferable": [
+   "dribbling",
+   "passing",
+   "anticipation",
+   "decisions",
+   "teamwork",
+   "vision",
+   "balance"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[ST] Striker (Centre)",
+  "phase": "ip",
+  "name": "False Nine",
+  "key": [
+   "dribbling",
+   "first_touch",
+   "passing",
+   "technique",
+   "composure",
+   "decisions",
+   "off_the_ball",
+   "teamwork",
+   "vision",
+   "acceleration"
+  ],
+  "preferable": [
+   "finishing",
+   "anticipation",
+   "flair",
+   "agility",
+   "balance"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[ST] Striker (Centre)",
+  "phase": "ip",
+  "name": "Poacher",
+  "key": [
+   "finishing",
+   "heading",
+   "anticipation",
+   "composure",
+   "concentration",
+   "off_the_ball",
+   "acceleration"
+  ],
+  "preferable": [
+   "first_touch",
+   "technique",
+   "decisions",
+   "balance"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[ST] Striker (Centre)",
+  "phase": "ip",
+  "name": "Target Forward",
+  "key": [
+   "finishing",
+   "heading",
+   "aggression",
+   "bravery",
+   "composure",
+   "off_the_ball",
+   "balance",
+   "jumping_reach",
+   "strength"
+  ],
+  "preferable": [
+   "first_touch",
+   "anticipation",
+   "decisions",
+   "teamwork"
+  ],
+  "unnecessary": []
+ },
+ {
+  "section": "[ST] Striker (Centre)",
+  "phase": "oop",
+  "name": "Central Outlet Centre Forward",
+  "key": [
+   "off_the_ball",
+   "decisions",
+   "anticipation"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[ST] Striker (Centre)",
+  "phase": "oop",
+  "name": "Splitting Outlet Centre Forward",
+  "key": [
+   "off_the_ball",
+   "pace",
+   "anticipation"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ },
+ {
+  "section": "[ST] Striker (Centre)",
+  "phase": "oop",
+  "name": "Tracking Centre Forward",
+  "key": [
+   "marking",
+   "work_rate",
+   "stamina"
+  ],
+  "preferable": [],
+  "unnecessary": []
+ }
+]

@@ -1,0 +1,1652 @@
+{
+  "game": "FM27",
+  "save": "Liverpool",
+  "collected": "2026-11-13",
+  "players": [
+    {
+      "uid": 2000454284,
+      "name": "Bruninho",
+      "positions": [
+        {
+          "pos": "AML",
+          "label": "Attacking Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Forward",
+              "stars": 1.5
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 1.5
+            },
+            {
+              "name": "Winger",
+              "stars": 1.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 1.5
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 0.5
+            }
+          ]
+        },
+        {
+          "pos": "AMR",
+          "label": "Attacking Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wide Forward",
+              "stars": 2
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 1.5
+            },
+            {
+              "name": "Winger",
+              "stars": 1.5
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 1.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 1.5
+            }
+          ]
+        },
+        {
+          "pos": "ML",
+          "label": "Midfielder (Left)",
+          "phase": "ip",
+          "no_roles": true
+        },
+        {
+          "pos": "MR",
+          "label": "Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Winger",
+              "stars": 1.5
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 1.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 1.5
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 2000414242,
+      "name": "Bradley Burrowes",
+      "positions": [
+        {
+          "pos": "AML",
+          "label": "Attacking Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Winger",
+              "stars": 1.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 1.5
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 1.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 1
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 1.5
+            }
+          ]
+        },
+        {
+          "pos": "AMR",
+          "label": "Attacking Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wide Forward",
+              "stars": 1.5
+            },
+            {
+              "name": "Winger",
+              "stars": 1.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 1.5
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 1.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 1.5
+            }
+          ]
+        },
+        {
+          "pos": "ML",
+          "label": "Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 1.5
+            },
+            {
+              "name": "Winger",
+              "stars": 1.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 1
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 1
+            }
+          ]
+        },
+        {
+          "pos": "MR",
+          "label": "Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Winger",
+              "stars": 1.5
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 1.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 1
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 2000569810,
+      "name": "Gennaro Wijks",
+      "positions": [
+        {
+          "pos": "AML",
+          "label": "Attacking Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Winger",
+              "stars": 1
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 1
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 1
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 0.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 0.5
+            }
+          ]
+        },
+        {
+          "pos": "AMR",
+          "label": "Attacking Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Winger",
+              "stars": 1
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 1
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 1
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 0.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 0.5
+            }
+          ]
+        },
+        {
+          "pos": "ML",
+          "label": "Midfielder (Left)",
+          "phase": "ip",
+          "no_roles": true
+        },
+        {
+          "pos": "MR",
+          "label": "Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Winger",
+              "stars": 1
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 1
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 1
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 37076092,
+      "name": "Noni Madueke",
+      "positions": [
+        {
+          "pos": "AML",
+          "label": "Attacking Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wide Forward",
+              "stars": 3
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "AMR",
+          "label": "Attacking Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wide Forward",
+              "stars": 3
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 3
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 3
+            },
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "ML",
+          "label": "Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "MR",
+          "label": "Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 2.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 19383256,
+      "name": "Igor Paixão",
+      "positions": [
+        {
+          "pos": "AML",
+          "label": "Attacking Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "AMR",
+          "label": "Attacking Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "ML",
+          "label": "Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "MR",
+          "label": "Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Winger",
+              "stars": 2
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 2
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 83111421,
+      "name": "Jota",
+      "positions": [
+        {
+          "pos": "AML",
+          "label": "Attacking Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "AMR",
+          "label": "Attacking Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 2
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 2
+            },
+            {
+              "name": "Winger",
+              "stars": 2
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "ML",
+          "label": "Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Winger",
+              "stars": 2
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "MR",
+          "label": "Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 2
+            },
+            {
+              "name": "Winger",
+              "stars": 2
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 2000056415,
+      "name": "Ilias Akhomach",
+      "positions": [
+        {
+          "pos": "AML",
+          "label": "Attacking Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Winger",
+              "stars": 2
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "AMR",
+          "label": "Attacking Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "ML",
+          "label": "Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 2
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2
+            },
+            {
+              "name": "Winger",
+              "stars": 2
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "MR",
+          "label": "Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 67295650,
+      "name": "Yeremy Pino",
+      "positions": [
+        {
+          "pos": "AML",
+          "label": "Attacking Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 3
+            },
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "AMR",
+          "label": "Attacking Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 3
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "ML",
+          "label": "Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 3
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "MR",
+          "label": "Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 13200568,
+      "name": "Mohammed Kudus",
+      "positions": [
+        {
+          "pos": "AML",
+          "label": "Attacking Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Winger",
+              "stars": 3
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "AMR",
+          "label": "Attacking Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Winger",
+              "stars": 3
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "ML",
+          "label": "Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "MR",
+          "label": "Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 67276482,
+      "name": "Ander Barrenetxea",
+      "positions": [
+        {
+          "pos": "AML",
+          "label": "Attacking Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "AMR",
+          "label": "Attacking Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "ML",
+          "label": "Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "MR",
+          "label": "Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 2.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 49055037,
+      "name": "Maghnes Akliouche",
+      "positions": [
+        {
+          "pos": "AML",
+          "label": "Attacking Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 3
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Winger",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "AMR",
+          "label": "Attacking Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 3
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "ML",
+          "label": "Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Winger",
+              "stars": 2
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "MR",
+          "label": "Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 3
+            },
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 2.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 45095577,
+      "name": "Ritsu Doan",
+      "positions": [
+        {
+          "pos": "AML",
+          "label": "Attacking Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "AMR",
+          "label": "Attacking Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            }
+          ]
+        },
+        {
+          "pos": "ML",
+          "label": "Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Winger",
+              "stars": 2
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 2
+            }
+          ]
+        },
+        {
+          "pos": "MR",
+          "label": "Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 2.5
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 28122642,
+      "name": "Bukayo Saka",
+      "positions": [
+        {
+          "pos": "AML",
+          "label": "Attacking Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 4.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 4
+            },
+            {
+              "name": "Winger",
+              "stars": 4
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 4
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 4
+            }
+          ]
+        },
+        {
+          "pos": "AMR",
+          "label": "Attacking Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 4.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 4.5
+            },
+            {
+              "name": "Winger",
+              "stars": 4.5
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 4.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 4
+            }
+          ]
+        },
+        {
+          "pos": "ML",
+          "label": "Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 3.5
+            },
+            {
+              "name": "Winger",
+              "stars": 3.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 3.5
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 3
+            }
+          ]
+        },
+        {
+          "pos": "MR",
+          "label": "Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 3.5
+            },
+            {
+              "name": "Winger",
+              "stars": 3.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 3.5
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 85140178,
+      "name": "Ousmane Dembélé",
+      "positions": [
+        {
+          "pos": "AML",
+          "label": "Attacking Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wide Forward",
+              "stars": 4.5
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 4.5
+            },
+            {
+              "name": "Winger",
+              "stars": 4.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 4.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 4
+            }
+          ]
+        },
+        {
+          "pos": "AMR",
+          "label": "Attacking Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wide Forward",
+              "stars": 4.5
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 4.5
+            },
+            {
+              "name": "Winger",
+              "stars": 4.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 4.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 4
+            }
+          ]
+        },
+        {
+          "pos": "ML",
+          "label": "Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 4
+            },
+            {
+              "name": "Winger",
+              "stars": 4
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 3.5
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 3
+            }
+          ]
+        },
+        {
+          "pos": "MR",
+          "label": "Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 4
+            },
+            {
+              "name": "Winger",
+              "stars": 4
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 3.5
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 3.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": 85139014,
+      "name": "Kylian Mbappé",
+      "positions": [
+        {
+          "pos": "AML",
+          "label": "Attacking Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wide Forward",
+              "stars": 4.5
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 4.5
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 4.5
+            },
+            {
+              "name": "Winger",
+              "stars": 4
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 4
+            }
+          ]
+        },
+        {
+          "pos": "AMR",
+          "label": "Attacking Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Wide Forward",
+              "stars": 4
+            },
+            {
+              "name": "Inside Forward",
+              "stars": 4
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 3.5
+            },
+            {
+              "name": "Winger",
+              "stars": 3.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 3
+            }
+          ]
+        },
+        {
+          "pos": "ML",
+          "label": "Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Winger",
+              "stars": 3.5
+            },
+            {
+              "name": "Winger",
+              "stars": 3.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 3
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 3
+            }
+          ]
+        },
+        {
+          "pos": "MR",
+          "label": "Midfielder (Right)",
+          "phase": "ip",
+          "no_roles": true
+        }
+      ]
+    },
+    {
+      "uid": 29221846,
+      "name": "Michael Olise",
+      "positions": [
+        {
+          "pos": "AML",
+          "label": "Attacking Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Forward",
+              "stars": 4.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 4
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 4
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 3
+            },
+            {
+              "name": "Winger",
+              "stars": 3
+            }
+          ]
+        },
+        {
+          "pos": "AMR",
+          "label": "Attacking Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Inside Forward",
+              "stars": 4.5
+            },
+            {
+              "name": "Playmaking Winger",
+              "stars": 4.5
+            },
+            {
+              "name": "Wide Forward",
+              "stars": 4
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 4
+            },
+            {
+              "name": "Winger",
+              "stars": 4
+            }
+          ]
+        },
+        {
+          "pos": "ML",
+          "label": "Midfielder (Left)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Playmaking Winger",
+              "stars": 4
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 4
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 3
+            },
+            {
+              "name": "Winger",
+              "stars": 3
+            }
+          ]
+        },
+        {
+          "pos": "MR",
+          "label": "Midfielder (Right)",
+          "phase": "ip",
+          "roles": [
+            {
+              "name": "Playmaking Winger",
+              "stars": 4
+            },
+            {
+              "name": "Inside Winger",
+              "stars": 4
+            },
+            {
+              "name": "Wide Midfielder",
+              "stars": 4
+            },
+            {
+              "name": "Winger",
+              "stars": 4
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -47,10 +47,10 @@
     }
   },
   "clock": {
-    "_note": "Found with fm-cli find-value on 2026-11-10 by searching the save's date (2030-06-19, -20, -21) on three consecutive days: these are the only single-instance objects whose date moved with the game. Each field names its object's RTTI class (exactly one instance must exist); the offset is from the start of that object. current_date is the primary source and current_date_copy a cross-check; the scan warns if they differ. start_date sits next to current_date and reads 2026-07-13.",
-    "current_date": { "offset": "0x160", "type": "fm_date", "class": ".?AVGAME_RULE_GROUP_MANAGER@@", "verified": false },
-    "start_date": { "offset": "0x164", "type": "fm_date", "class": ".?AVGAME_RULE_GROUP_MANAGER@@", "verified": false },
-    "current_date_copy": { "offset": "0x7F4", "type": "fm_date", "class": ".?AVTRANSFER_MANAGER@@", "verified": false }
+    "_note": "Found with fm-cli find-value on 2026-11-10 by searching the save's date (2030-06-19, -20, -21) on three consecutive days: these are the only single-instance objects whose date moved with the game. Each field names its object's RTTI class (exactly one instance must exist); the offset is from the start of that object. current_date is the primary source and current_date_copy a cross-check; the scan warns if they differ. start_date sits next to the rule-manager date and reads 2026-07-13. On 2026-11-15 (27.0.1.0, a new save) the game showed Tue 7/14/2026 08:00 (top bar; next match Stoke 7/25 'in 11 days'; newest messages headed Tue Jul 14th) while GAME_RULE_GROUP_MANAGER+0x160 read 2026-07-13 and TRANSFER_MANAGER+0x7F4 read 2026-07-14. The rule-manager date lags a day at times (also 2030-07-02 vs 07-03 in the old save; both agreed on 112 scans at 2030-06-19), so the transfer-manager date is the primary and the rule-manager date the cross-check.",
+    "current_date": { "offset": "0x7F4", "type": "fm_date", "class": ".?AVTRANSFER_MANAGER@@", "verified": true },
+    "current_date_copy": { "offset": "0x160", "type": "fm_date", "class": ".?AVGAME_RULE_GROUP_MANAGER@@", "verified": false },
+    "start_date": { "offset": "0x164", "type": "fm_date", "class": ".?AVGAME_RULE_GROUP_MANAGER@@", "verified": false }
   },
   "contract": {
     "status_flags": {

@@ -69,10 +69,7 @@ Would feed the attributes-at-PA model with a realistic target instead of PA. Pla
 
 ### 5. Out-of-possession roles
 
-Set aside by the user (2026-11-13). `roles/fm27.json` has 29 out-of-possession roles: 28 from the FM26 article with
-2-3 key attributes each (no preferable, no scoring, positions unchecked in FM27) and one read from an FM27
-screenshot ("Winger", seen at AML). Needs the same screenshot rounds as in possession. The plan, the UI options and
-the data needed are in `docs/backlog.md`.
+Set aside 2026-11-13, restarted 2026-11-14. `roles/fm27.json` now has 39 out-of-possession roles read from FM27 profile screenshots (key and preferable attributes, role lists per position). Next: role orders from the game to fit a scoring block, then code and UI. What is left, and what each step needs, is in `docs/backlog.md`.
 
 ## Attributes at PA in the app: what was built, what is left
 

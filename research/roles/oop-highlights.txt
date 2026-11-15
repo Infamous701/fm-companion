@@ -1,0 +1,117 @@
+== OOP\Goalkeeper - OOP.png
+  oop key: aerial_reach, command_of_area, communication, handling, reflexes, concentration, positioning, agility
+  oop preferable: one_on_ones, rushing_out, anticipation, decisions
+== OOP\Line-Holding Goalkeeper - OOP.png
+  oop key: aerial_reach, command_of_area, communication, handling, reflexes, concentration, positioning, agility
+  oop preferable: one_on_ones, anticipation, decisions
+== OOP\Sweeper Keeper - OOP.png
+  oop key: aerial_reach, command_of_area, communication, handling, one_on_ones, reflexes, rushing_out, anticipation, decisions, agility
+  oop preferable: eccentricity, concentration, positioning, acceleration
+== OOP\Attacking Midfielder - OOP.png
+  oop preferable: marking, aggression, off_the_ball, teamwork, stamina
+  oop key: anticipation, decisions, work_rate
+== OOP\Central Midfielder - OOP.png
+  oop preferable: marking, aggression, anticipation, concentration, positioning, stamina
+  oop key: tackling, decisions, teamwork, work_rate
+== OOP\Central Outlet Attacking Midfielder - OOP.png
+  oop preferable: first_touch, marking, composure, strength
+  oop key: anticipation, concentration, decisions, off_the_ball, teamwork, balance
+== OOP\Central Outlet Centre Forward - OOP.png
+  oop preferable: first_touch, marking, composure, strength
+  oop key: anticipation, concentration, decisions, off_the_ball, teamwork, balance
+== OOP\Centre Forward - OOP.png
+  oop preferable: marking, aggression, off_the_ball, teamwork, stamina
+  oop key: anticipation, decisions, work_rate
+== OOP\Centre-Back - OOP.png
+  oop key: heading, marking, tackling, anticipation, positioning, jumping_reach, strength
+  oop preferable: aggression, bravery, composure, concentration, decisions, pace
+== OOP\Covering Centre-Back - OOP.png
+  oop key: heading, marking, tackling, anticipation, concentration, decisions, positioning, jumping_reach, pace, strength
+  oop preferable: bravery, acceleration
+== OOP\Covering Wide Centre-Back - OOP.png
+  oop key: heading, marking, tackling, anticipation, concentration, decisions, positioning, jumping_reach, pace, strength
+  oop preferable: bravery, acceleration, agility
+== OOP\Defensive Midfielder - OOP.png
+  oop preferable: marking, aggression, concentration, stamina, strength
+  oop key: tackling, anticipation, decisions, positioning, teamwork, work_rate
+== OOP\Dropping Defensive Midfielder - OOP.png
+  oop key: marking, tackling, anticipation, concentration, decisions, positioning, teamwork, work_rate, jumping_reach, strength
+  oop preferable: aggression, stamina
+== OOP\Full-Back - OOP.png
+  oop key: marking, tackling, anticipation, positioning, teamwork, acceleration
+  oop preferable: aggression, concentration, decisions, work_rate, agility, pace, stamina
+== OOP\Holding Full-Back - OOP.png
+  oop key: marking, tackling, anticipation, concentration, decisions, positioning, acceleration
+  oop preferable: teamwork, agility, pace
+== OOP\Holding Wing-Back - OOP.png
+  oop key: marking, tackling, anticipation, concentration, decisions, positioning, acceleration
+  oop preferable: teamwork, agility, pace, stamina
+== OOP\Inside Outlet Winger - OOP.png
+  oop preferable: dribbling, first_touch, marking, composure, acceleration, strength
+  oop key: anticipation, concentration, decisions, off_the_ball, teamwork, balance
+== OOP\Pressing Central Midfielder - OOP.png
+  oop preferable: marking, concentration, positioning, pace, strength
+  oop key: tackling, aggression, anticipation, decisions, teamwork, work_rate, stamina
+== OOP\Pressing Defensive Midfielder - OOP.png
+  oop preferable: marking, concentration, pace, strength
+  oop key: tackling, aggression, anticipation, decisions, positioning, teamwork, work_rate, stamina
+== OOP\Pressing Full-Back - OOP.png
+  oop key: marking, tackling, aggression, anticipation, positioning, teamwork, work_rate, acceleration
+  oop preferable: bravery, concentration, decisions, agility, pace, stamina
+== OOP\Pressing Wing-Back - OOP.png
+  oop key: marking, tackling, aggression, anticipation, positioning, teamwork, work_rate, acceleration, stamina
+  oop preferable: bravery, concentration, decisions, agility, pace
+== OOP\Screening Central Midfielder - OOP.png
+  oop key: marking, tackling, concentration, decisions, positioning
+  oop preferable: anticipation, teamwork, work_rate, stamina
+== OOP\Screening Defensive Midfielder - OOP.png
+  oop key: marking, tackling, anticipation, concentration, decisions, positioning
+  oop preferable: teamwork, work_rate, stamina, strength
+== OOP\Splitting Outlet Attacking Midfielder - OOP.png
+  oop preferable: first_touch, marking, composure, acceleration
+  oop key: anticipation, concentration, decisions, off_the_ball, teamwork, pace
+== OOP\Splitting Outlet Centre Forward - OOP.png
+  oop preferable: first_touch, marking, composure, acceleration
+  oop key: anticipation, concentration, decisions, off_the_ball, teamwork, pace
+== OOP\Stopping Centre-Back - OOP.png
+  oop key: heading, marking, tackling, aggression, anticipation, bravery, positioning, jumping_reach, strength
+  oop preferable: concentration, decisions, pace
+== OOP\Stopping Wide Centre-Back - OOP.png
+  oop key: heading, marking, tackling, aggression, anticipation, bravery, positioning, jumping_reach, strength
+  oop preferable: concentration, decisions, acceleration, agility, pace
+== OOP\Tracking Attacking Midfielder - OOP.png
+  oop preferable: marking, off_the_ball, positioning
+  oop key: aggression, anticipation, decisions, teamwork, work_rate, stamina
+== OOP\Tracking Centre Forward - OOP.png
+  oop preferable: marking, off_the_ball, positioning
+  oop key: aggression, anticipation, decisions, teamwork, work_rate, stamina
+== OOP\Tracking Wide Midfielder - OOP.png
+  oop preferable: marking, tackling, off_the_ball, positioning, agility, pace
+  oop key: aggression, anticipation, decisions, teamwork, work_rate, acceleration, stamina
+== OOP\Tracking Winger - OOP.png
+  oop preferable: marking, tackling, off_the_ball, positioning, agility, pace
+  oop key: aggression, anticipation, decisions, teamwork, work_rate, acceleration, stamina
+== OOP\Wide Centre-Back - OOP.png
+  oop key: heading, marking, tackling, anticipation, positioning, jumping_reach, strength
+  oop preferable: aggression, bravery, concentration, decisions, acceleration, agility, pace
+== OOP\Wide Covering Central Midfielder - OOP.png
+  oop key: marking, tackling, decisions, teamwork, work_rate, agility, stamina
+  oop preferable: aggression, anticipation, concentration, positioning, pace
+== OOP\Wide Covering Defensive Midfielder - OOP.png
+  oop key: marking, tackling, anticipation, decisions, positioning, teamwork, work_rate, agility, stamina
+  oop preferable: aggression, concentration, pace, strength
+== OOP\Wide Midfielder - OOP.png
+  oop preferable: marking, aggression, anticipation, off_the_ball, agility, pace, stamina
+  oop key: decisions, teamwork, work_rate, acceleration
+== OOP\Wide Outlet Wide Midfielder - OOP.png
+  oop preferable: dribbling, first_touch, marking, composure, acceleration, agility
+  oop key: anticipation, concentration, decisions, off_the_ball, teamwork, pace
+== OOP\Wide Outlet Winger - OOP.png
+  oop preferable: dribbling, first_touch, marking, composure, acceleration, agility
+  oop key: anticipation, concentration, decisions, off_the_ball, teamwork, pace
+== OOP\Wing-Back - OOP.png
+  oop key: marking, tackling, anticipation, positioning, teamwork, acceleration, stamina
+  oop preferable: aggression, concentration, decisions, work_rate, agility, pace
+== OOP\Winger - OOP.png
+  oop preferable: marking, aggression, off_the_ball, agility, pace, stamina
+  oop key: anticipation, decisions, teamwork, work_rate, acceleration

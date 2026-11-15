@@ -123,12 +123,14 @@ fn fm27_marks_the_checked_staff_attributes_verified() {
     assert!(!u.contains(&"person.job_preferences".to_string()));
     let x5: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes.")).collect();
     let plain: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes_plain.")).collect();
-    assert_eq!((x5.len(), plain.len(), u.len()), (5, 23, 41));
+    assert_eq!((x5.len(), plain.len(), u.len()), (5, 23, 40));
     // personality: adaptability was checked in the game, the other seven were not
     let pers: Vec<&String> = u.iter().filter(|f| f.starts_with("person.personality.")).collect();
     assert_eq!(pers.len(), 7);
     assert!(!u.contains(&"person.personality.adaptability".to_string()));
-    for f in ["clock.current_date", "clock.current_date_copy", "clock.start_date"] {
+    // The current date was checked against the game's top bar (2026-11-15); the other two were not.
+    assert!(!u.contains(&"clock.current_date".to_string()));
+    for f in ["clock.current_date_copy", "clock.start_date"] {
         assert!(u.contains(&f.to_string()), "{f}");
     }
     for f in ["player.guide_value", "player.transfer_value", "player.morale"] {
