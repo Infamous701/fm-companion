@@ -40,7 +40,7 @@ pub use user::{
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");
 /// The schema version this build understands.
-pub const SCHEMA_VERSION: i64 = 5;
+pub const SCHEMA_VERSION: i64 = 6;
 
 /// Migrations in order: `(version it upgrades to, SQL)`. Each runs in its own transaction and
 /// sets `schema_version` itself. An existing database is upgraded in place on open.
@@ -49,6 +49,7 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (3, include_str!("../../../db/migrations/003_indexes.sql")),
     (4, include_str!("../../../db/migrations/004_club_first_team.sql")),
     (5, include_str!("../../../db/migrations/005_listed_for_loan.sql")),
+    (6, include_str!("../../../db/migrations/006_club_is_women.sql")),
 ];
 
 /// Fills `club.first_team_players` and `club.first_team_avg_ca` from the contracts. A scan runs it

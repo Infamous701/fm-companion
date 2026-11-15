@@ -11,6 +11,7 @@ import { PanelResizer } from "../components/PanelResizer";
 import { PlayerProfileView } from "../components/PlayerProfileView";
 import { Pager } from "../components/Pager";
 import { Popover } from "../components/Popover";
+import { Rating } from "../components/Rating";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { isFilterList, type MyClub } from "../lib/filters";
@@ -24,7 +25,7 @@ import { isWidthOrNull, OVERLAY_BELOW, panelWidth } from "../lib/panelWidth";
 import { clampPage, PAGE_SIZE, pageCount, pageForKey, stepProfile } from "../lib/paging";
 import { loadJson, saveJson } from "../lib/persist";
 import { startPointerDrag } from "../lib/pointerDrag";
-import { abilityBand, positionGroup } from "../lib/ratings";
+import { positionGroup } from "../lib/ratings";
 import { highPositions, POSITION_KEYS, positionsTitle } from "../lib/positions";
 import { useColumnLayout } from "../lib/useColumnLayout";
 import { defaultWidthOf, extraKeys, headingOf as fieldHeading, showValue } from "../lib/fieldColumns";
@@ -39,15 +40,6 @@ import { columnOffer, groupFields, menuFields, searchFields, shownIn } from "../
 import { playerSets, setState, toggleSet, type ColumnSet } from "../lib/columnSets";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-function Rating({ n }: { n: number }) {
-  return (
-    <span className={`rating ${abilityBand(n)}`}>
-      <b>{n}</b>
-      <i style={{ width: `${Math.min(100, (n / 200) * 100)}%` }} />
-    </span>
-  );
-}
 
 interface Column {
   key: string;

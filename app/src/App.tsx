@@ -5,6 +5,8 @@ import { describeScan } from "./lib/scanBar";
 import type { PlayersAsk, PlayersRequest } from "./lib/search";
 import { applyTheme, loadTheme, saveTheme, watchSystemTheme, type Theme } from "./lib/theme";
 import { Players } from "./views/Players";
+import { Clubs } from "./views/Clubs";
+import { Staff } from "./views/Staff";
 import { Summary } from "./views/Summary";
 import { Verify } from "./views/Verify";
 
@@ -50,11 +52,13 @@ function Shell() {
         </div>
       )}
 
-      <main className={view === "players" ? "page wide" : "page"}>
+      <main className={view === "players" || view === "staff" || view === "clubs" ? "page wide" : "page"}>
         {/* kept mounted, so the filters and the page survive a visit to another screen */}
         <div className="players-view" hidden={view !== "players"}>
           <Players request={request} />
         </div>
+        {view === "staff" && <Staff />}
+        {view === "clubs" && <Clubs />}
         {view === "verify" && <Verify />}
         {view === "summary" && <Summary />}
       </main>

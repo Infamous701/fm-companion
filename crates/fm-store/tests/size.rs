@@ -40,7 +40,7 @@ fn synthetic() -> ScanData {
         .map(|u| Competition { uid: u, name: format!("League {u}"), short_name: None, nation_uid: Some(u % NATIONS + 1) })
         .collect();
     d.clubs = (1..=CLUBS)
-        .map(|u| Club { uid: u, name: format!("Club {u}"), short_name: Some(format!("C{u}")), nation_uid: Some(u % NATIONS + 1) })
+        .map(|u| Club { uid: u, name: format!("Club {u}"), short_name: Some(format!("C{u}")), nation_uid: Some(u % NATIONS + 1), is_women: Some(u % 7 == 0) })
         .collect();
     d.teams = (0..TEAMS)
         .map(|i| Team {

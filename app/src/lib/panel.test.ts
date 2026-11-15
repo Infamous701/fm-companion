@@ -20,7 +20,7 @@ describe("panel sections", () => {
   const keysOf = (t: string) => sections.find((s) => s.title === t)?.defs.map((x) => x.key) ?? [];
 
   it("follow the order of the sheet, leaving out the empty ones", () => {
-    expect(titles).toEqual(["Player", "Ability", "Contract", "Availability", "Technical", "Set Pieces", "Physical", "Position ratings", "Personality (hidden)", "More"]);
+    expect(titles).toEqual(["Player", "Ability", "Contract", "Availability", "Technical", "Set Pieces", "Physical", "Position ratings", "Personality", "More"]);
   });
 
   it("put each field where the sheet did", () => {
@@ -76,10 +76,58 @@ describe("active filters per section", () => {
   });
 });
 
+describe("panel sections for staff", () => {
+  const STAFF: FieldDef[] = [
+    d("name", "text"), d("age"), d("nation", "text"), d("female", "bool"), d("nation_code", "text"),
+    d("ca"), d("pa"), d("current_reputation"), d("world_reputation"), d("home_reputation"),
+    d("preferred_job"), d("job_type"), d("has_contract", "bool"), d("club", "text"), d("club_uid"), d("division", "text"), d("wage"), d("expires", "date"),
+    d("attr.coaching_attacking"), d("attr.determination"), d("attr.judging_player_ability"), d("attr.physiotherapy"), d("attr.patience"),
+    d("personality.ambition", "number", "Personality"),
+  ];
+  const sections = buildSections(STAFF, "staff");
+  const keysOf = (t: string) => sections.find((s) => s.title === t)?.defs.map((x) => x.key) ?? [];
+
+  it("has a Person, Ability, Job and Contract section, then the staff attribute groups, and no player sections", () => {
+    const titles = sections.map((s) => s.title);
+    expect(titles.slice(0, 4)).toEqual(["Person", "Ability", "Job", "Contract"]);
+    expect(titles).toContain("Coaching");
+    expect(titles).toContain("Knowledge");
+    for (const player of ["Player", "Availability", "Position ratings", "Technical"]) expect(titles).not.toContain(player);
+  });
+
+  it("lists Personality directly above the hidden attributes, both without a note in the title", () => {
+    const titles = sections.map((s) => s.title);
+    expect(titles.indexOf("Hidden")).toBeGreaterThan(-1);
+    expect(titles.indexOf("Personality")).toBe(titles.indexOf("Hidden") - 1);
+    expect(keysOf("Hidden")).toEqual(["attr.patience"]);
+  });
+
+  it("puts each field in the right section", () => {
+    expect(keysOf("Person")).toEqual(["name", "age", "nation"]);
+    expect(keysOf("Job")).toEqual(["preferred_job", "job_type"]);
+    expect(keysOf("Contract")).toEqual(["club", "division", "has_contract", "wage", "expires"]);
+    expect(keysOf("Coaching")).toContain("attr.coaching_attacking");
+    expect(keysOf("Mental")).toContain("attr.determination");
+  });
+
+  it("does not offer the hidden fields, and leaves nothing behind in More that has a place", () => {
+    const all = sections.flatMap((s) => s.defs.map((x) => x.key));
+    expect(all).not.toContain("female");
+    expect(all).not.toContain("nation_code");
+    expect(all).not.toContain("club_uid");
+    expect(keysOf("More")).not.toContain("ca");
+  });
+
+  it("leaves the player sections as they were", () => {
+    expect(buildSections(CATALOGUE).map((s) => s.title)).toEqual(buildSections(CATALOGUE, "player").map((s) => s.title));
+  });
+});
+
 describe("open and folded sections", () => {
-  it("start with quick filters, player and ability open", () => {
-    expect(DEFAULT_OPEN).toEqual([QUICK_SECTION, "Player", "Ability"]);
+  it("start with quick filters, player (or person, for staff) and ability open", () => {
+    expect(DEFAULT_OPEN).toEqual([QUICK_SECTION, "Player", "Person", "Ability", "Club", "Squad"]);
     expect(isOpen({}, "Player")).toBe(true);
+    expect(isOpen({}, "Person")).toBe(true);
     expect(isOpen({}, "Mental")).toBe(false);
   });
 
@@ -95,5 +143,20 @@ describe("open and folded sections", () => {
     expect(isOpenMap({ Player: "yes" })).toBe(false);
     expect(isOpenMap([true])).toBe(false);
     expect(isOpenMap(null)).toBe(false);
+  });
+});
+
+describe("panel sections for clubs", () => {
+  const club = [
+    d("club_uid"), d("name", "text"), d("short_name", "text"), d("division", "text"), d("reputation"),
+    d("first_team_players"), d("first_team_avg_ca"),
+  ];
+
+  it("are a Club and a Squad section, with nothing else", () => {
+    const sections = buildSections(club, "club");
+    expect(sections.map((s) => [s.title, s.defs.map((x) => x.key)])).toEqual([
+      ["Club", ["name", "short_name", "division", "reputation"]],
+      ["Squad", ["first_team_players", "first_team_avg_ca"]],
+    ]);
   });
 });

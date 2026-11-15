@@ -115,8 +115,8 @@ pub fn sample() -> ScanData {
             nation_uid: None,
         }],
         clubs: vec![
-            Club { uid: 100, name: "Manchester City".into(), short_name: Some("Man City".into()), nation_uid: None },
-            Club { uid: 101, name: "Real Madrid C.F.".into(), short_name: Some("Real Madrid".into()), nation_uid: None },
+            Club { uid: 100, name: "Manchester City".into(), short_name: Some("Man City".into()), nation_uid: None, is_women: Some(false) },
+            Club { uid: 101, name: "Real Madrid C.F.".into(), short_name: Some("Real Madrid".into()), nation_uid: None, is_women: None },
         ],
         teams: vec![
             Team { key: 0x1000, club_uid: 100, team_type: 0, reputation: Some(9277), competition_uid: Some(500) },

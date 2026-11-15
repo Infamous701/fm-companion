@@ -1,15 +1,15 @@
 // The filter panel's sections: which fields go where, how many filters are active in each, and which
 // sections start open. Pure, so it is unit-tested; the panel only draws what this returns.
 
-import type { FieldDef, Filter } from "../bindings";
-import { PLAYER_GROUPS } from "./groups";
+import type { FieldDef, Filter, Subject } from "../bindings";
+import { PLAYER_GROUPS, STAFF_GROUPS } from "./groups";
 import { attributeSections, selectableFields } from "./sheet";
 
 /** The first section: one-click filters, which are not fields. */
 export const QUICK_SECTION = "Quick filters";
 
 /** Sections that start open; the rest start folded. */
-export const DEFAULT_OPEN = [QUICK_SECTION, "Player", "Ability"];
+export const DEFAULT_OPEN = [QUICK_SECTION, "Player", "Person", "Ability", "Club", "Squad"];
 
 /** Fields placed by hand, by section; everything else in the catalogue goes under "More". */
 const LAYOUT: { title: string; keys: string[] }[] = [
@@ -17,6 +17,20 @@ const LAYOUT: { title: string; keys: string[] }[] = [
   { title: "Ability", keys: ["ca", "pa", "best_position", "current_reputation", "world_reputation", "home_reputation"] },
   { title: "Contract", keys: ["club", "division", "has_contract", "value", "wage", "expires", "release_clause"] },
   { title: "Availability", keys: ["listing", "listed_by_request", "not_for_sale"] },
+];
+
+/** The same for staff: no positions or listing, a Job section, and the staff attribute groups below. */
+const STAFF_LAYOUT: { title: string; keys: string[] }[] = [
+  { title: "Person", keys: ["name", "age", "nation", "female"] },
+  { title: "Ability", keys: ["ca", "pa", "current_reputation", "world_reputation", "home_reputation"] },
+  { title: "Job", keys: ["preferred_job", "job_type"] },
+  { title: "Contract", keys: ["club", "division", "has_contract", "wage", "expires"] },
+];
+
+/** And for clubs: the club itself, its reputation, and its first team. No attributes or positions. */
+const CLUB_LAYOUT: { title: string; keys: string[] }[] = [
+  { title: "Club", keys: ["name", "short_name", "division", "reputation"] },
+  { title: "Squad", keys: ["first_team_players", "first_team_avg_ca"] },
 ];
 
 /** Positions in the order the game lists them (the position ratings section). */
@@ -31,7 +45,9 @@ export interface Section {
 }
 
 /** The sections for a list of fields (the catalogue), in display order; empty ones are left out. */
-export function buildSections(all: FieldDef[]): Section[] {
+export function buildSections(all: FieldDef[], subject: Subject = "player"): Section[] {
+  const staff = subject === "staff";
+  const club = subject === "club";
   const defs = selectableFields(all);
   const byKey = new Map(defs.map((d) => [d.key, d]));
   const placed = new Set<string>();
@@ -41,10 +57,17 @@ export function buildSections(all: FieldDef[]): Section[] {
       placed.add(d.key);
       return true;
     });
-  const out: Section[] = LAYOUT.map((s) => ({ title: s.title, defs: pick(s.keys) }));
-  for (const g of attributeSections(PLAYER_GROUPS)) out.push({ title: g.title, defs: pick(g.keys.map((k) => `attr.${k}`)) });
-  out.push({ title: "Position ratings", defs: pick(POSITION_ORDER.map((p) => `pos.${p}`)) });
-  out.push({ title: "Personality (hidden)", defs: defs.filter((d) => d.group === "Personality" && pick([d.key]).length) });
+  const out: Section[] = (club ? CLUB_LAYOUT : staff ? STAFF_LAYOUT : LAYOUT).map((s) => ({ title: s.title, defs: pick(s.keys) }));
+  // staff: Personality goes above the hidden attributes, so it is placed first and the group is added after it
+  const personality = (): Section => ({ title: "Personality", defs: defs.filter((d) => d.group === "Personality" && pick([d.key]).length) });
+  if (!club) {
+    for (const g of attributeSections(staff ? STAFF_GROUPS : PLAYER_GROUPS)) {
+      if (g.hiddenInGame && staff) out.push(personality());
+      out.push({ title: g.hiddenInGame ? "Hidden" : g.title, defs: pick(g.keys.map((k) => `attr.${k}`)) });
+    }
+  }
+  if (!staff && !club) out.push({ title: "Position ratings", defs: pick(POSITION_ORDER.map((p) => `pos.${p}`)) });
+  if (!staff && !club) out.push(personality());
   out.push({ title: "More", defs: defs.filter((d) => !placed.has(d.key) && !COVERED.has(d.key)) });
   return out.filter((s) => s.defs.length > 0);
 }

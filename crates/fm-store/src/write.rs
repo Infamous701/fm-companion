@@ -256,9 +256,9 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         for c in &data.competitions {
             st.execute(params![c.uid, c.name, c.short_name, c.nation_uid])?;
         }
-        let mut st = tx.prepare("INSERT INTO club (club_uid, name, short_name, nation_uid) VALUES (?1, ?2, ?3, ?4)")?;
+        let mut st = tx.prepare("INSERT INTO club (club_uid, name, short_name, nation_uid, is_women) VALUES (?1, ?2, ?3, ?4, ?5)")?;
         for c in &data.clubs {
-            st.execute(params![c.uid, c.name, c.short_name, c.nation_uid])?;
+            st.execute(params![c.uid, c.name, c.short_name, c.nation_uid, c.is_women])?;
         }
     }
 

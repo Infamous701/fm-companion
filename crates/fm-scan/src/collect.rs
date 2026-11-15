@@ -46,6 +46,8 @@ pub struct ClubInfo {
     pub uid: u32,
     pub name: String,
     pub short_name: Option<String>,
+    /// Whether the game marks the club as a women's club; `None` when the layout has no such field.
+    pub is_women: Option<bool>,
     pub address: u64,
 }
 
@@ -178,6 +180,8 @@ pub fn collect(
     let shape = ClubShape::from_layout(layout)?;
     let text = layout.abi("string_text")?.get();
     let club_short = layout.field("club", "short_name")?.offset.get();
+    // a layout without the field (FM26) leaves clubs without a gender
+    let club_is_women = layout.field("club", "is_women").ok().map(|f| f.offset.get());
 
     let mut clubs = Vec::new();
     let mut club_at: HashMap<u64, u32> = HashMap::new();
@@ -208,8 +212,13 @@ pub fn collect(
                 })
                 .unwrap_or_default();
             let short_name = strings::indirect(mem, p + club_short, text, NAME_MAX);
+            let is_women = club_is_women.and_then(|o| match mem.read_vec(p + o, 1).ok()?[0] {
+                0 => Some(false),
+                1 => Some(true),
+                _ => None,
+            });
             club_at.insert(p, uid);
-            clubs.push(ClubInfo { uid, name, short_name, address: p });
+            clubs.push(ClubInfo { uid, name, short_name, is_women, address: p });
             club_teams.push((uid, teams));
         }
     }
@@ -397,6 +406,9 @@ mod tests {
         let no_uid = f.add_club(club_vt, team_vt, "Nameless FC", 1); // uid 0
         let shapeless = f.add_object(club_vt); // no teams, no name
         let _ = (no_uid, shapeless);
+        // the game marks PSV as a women's club (a value other than 0 or 1 would read as unknown)
+        let is_women_at = o(&f, "club", "is_women");
+        f.w8(psv + is_women_at, 1);
 
         let ajax_vec = f.mem_u64(ajax + o(&f, "club", "teams_begin"));
         let team_a1 = f.mem_u64(ajax_vec);
@@ -453,6 +465,7 @@ mod tests {
             c.clubs.iter().map(|k| (k.uid, k.name.as_str(), k.short_name.as_deref())).collect();
         assert_eq!(clubs, vec![(100, "Ajax", Some("AJA")), (101, "PSV", None)]);
         assert_eq!((r.club_objects, r.clubs_kept, r.clubs_without_uid, r.clubs_not_shaped), (4, 2, 1, 1));
+        assert_eq!(c.clubs.iter().map(|k| k.is_women).collect::<Vec<_>>(), vec![Some(false), Some(true)]);
 
         // teams: 3 from vectors, 1 added from a contract; every team's club is collected
         assert_eq!((r.teams_from_clubs, r.teams_from_contracts), (3, 1));

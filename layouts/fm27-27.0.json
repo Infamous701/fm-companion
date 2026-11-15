@@ -80,5 +80,13 @@
     "name": { "offset": "0x20" },
     "short_name": { "offset": "0x28" },
     "nationality": { "offset": "0x30", "type": "indirect_string" }
+  },
+  "club": {
+    "is_women": {
+      "offset": "0xB9",
+      "type": "u8",
+      "verified": true,
+      "_note": "Found 2026-11-14 by comparing Arsenal, Chelsea and F.C. Barcelona with their women's clubs (fm-cli probe --club-uid A --club-uid B): the byte at club+0xB9 is 0 for the men's club and 1 for the women's, and no other plain byte differs apart from ids and dates. Checked on every club object with fm-cli probe --club-byte 0xB9 (FM27 27.0.0.0, 36,813 clubs): only the values 0 (32,497) and 1 (4,316) occur. Against the gender of each club's players in the database it matched for all 7,544 clubs with players (6,030 male, 1,515 female) and against the gender of the first team's competition for all 12,281 clubs without players, with no mismatch. Not compared with the game's own screens, and not checked on FM26."
+    }
   }
 }

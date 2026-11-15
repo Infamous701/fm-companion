@@ -12,6 +12,7 @@ The layout files carry the same status field by field (`verified`, `unverified_k
 | What | Status | Evidence |
 | --- | --- | --- |
 | Players, staff, human managers, clubs, teams | Verified | Matched by RTTI type name (`ACTUAL_PLAYER@db`, `ACTUAL_NON_PLAYER@db`, `HUMAN_NON_PLAYER@db`, `CLUB@db`, `TEAM@db`); the layout's class offsets agree with the game for all of them. |
+| Club gender (women's club) | Consistent | The byte at club+0xB9 (`club.is_women`). Found 2026-11-14 by comparing Arsenal, Chelsea and F.C. Barcelona with their women's clubs, then read on every club object (36,813): only 0 (32,497) and 1 (4,316) occur. A scan of the game sets it for 4,296 of 36,353 clubs and it agrees with the gender of the players for all 7,545 clubs that have players, and (earlier check) with the first team's competition for 12,281 clubs without players. Not compared with the game's own screens; FM26 not checked. |
 | Club, team, competition links | Consistent | 204,003 of 217,617 players resolve contract → team → club → competition; no pointer failed the RTTI class check. |
 
 ## Players

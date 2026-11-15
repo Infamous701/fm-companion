@@ -180,11 +180,15 @@ fn upgrading_a_database_that_holds_a_scan_fills_the_club_first_team_columns() {
             .map(|c| (c.name, c.first_team_players, c.first_team_avg_ca))
             .collect();
         assert_eq!(before[0], ("Manchester City".to_string(), 2, Some(157.0)));
+        // the gender the scan read is stored; a club the scan could not read stays NULL
+        assert_eq!(count(&s, "SELECT is_women FROM club WHERE club_uid = 100"), 0);
+        assert_eq!(count(&s, "SELECT COUNT(*) FROM club WHERE is_women IS NULL"), 1);
         // Put the file back as version 3 left it: no such columns (and none of version 5's).
         let c = s.connection();
         c.execute_batch(
             "ALTER TABLE club DROP COLUMN first_team_players;
              ALTER TABLE club DROP COLUMN first_team_avg_ca;
+             ALTER TABLE club DROP COLUMN is_women;
              ALTER TABLE contract DROP COLUMN listed_for_loan;
              UPDATE schema_version SET version = 3;",
         )
@@ -439,6 +443,23 @@ fn club_lists() {
 }
 
 #[test]
+fn clubs_filter_by_the_games_women_flag() {
+    let mut d = data();
+    d.clubs[0].is_women = Some(false);
+    d.clubs[1].is_women = Some(true);
+    let mut s = Store::open_in_memory().unwrap();
+    s.write_scan(&d).unwrap();
+    let uids = |s: &Store, v: bool| -> Vec<u32> {
+        s.list_clubs(&q(vec![f("female", Op::Eq, Value::Bool(v))])).unwrap().rows.iter().map(|c| c.uid).collect()
+    };
+    assert_eq!((uids(&s, true), uids(&s, false)), (vec![101], vec![100]));
+    // a club the scan could not read counts as a men's club (an older database before its rescan)
+    d.clubs[1].is_women = None;
+    s.write_scan(&d).unwrap();
+    assert_eq!((uids(&s, true), uids(&s, false)), (vec![], vec![100, 101]));
+}
+
+#[test]
 fn a_club_with_two_first_teams_is_listed_once() {
     let mut d = data();
     d.teams.push(fm_store::Team { key: 0x1002, club_uid: 100, team_type: 0, reputation: Some(1), competition_uid: None });
@@ -503,6 +524,10 @@ fn suggestions_for_pickers() {
     assert_eq!(s.suggest(Subject::Player, "club", "city", 10).unwrap(), vec!["Manchester City"]);
     assert_eq!(s.suggest(Subject::Player, "name", "smith", 10).unwrap().len(), 3);
     assert_eq!(s.suggest(Subject::Player, "name", "ha", 10).unwrap(), vec!["Erling Haaland"], "a later word starts with ha");
+    // a name box offers only people in its own list: a player is not suggested in Staff, nor a staff member in Players
+    assert_eq!(s.suggest(Subject::Staff, "name", "sharman", 10).unwrap(), vec!["James Sharman"]);
+    assert!(s.suggest(Subject::Staff, "name", "haaland", 10).unwrap().is_empty());
+    assert!(s.suggest(Subject::Player, "name", "sharman", 10).unwrap().is_empty());
     // a list that was cut short says how many matched in all
     let cut = s.suggest_page(Subject::Player, "name", "smith", 2).unwrap();
     assert_eq!((cut.values.len(), cut.total), (2, 3));
@@ -821,7 +846,7 @@ fn upgrading_a_version_4_database_adds_the_loan_column_as_false() {
         s.write_scan(&data()).unwrap();
         // the file as version 4 left it: no such column
         s.connection()
-            .execute_batch("ALTER TABLE contract DROP COLUMN listed_for_loan; UPDATE schema_version SET version = 4;")
+            .execute_batch("ALTER TABLE club DROP COLUMN is_women; ALTER TABLE contract DROP COLUMN listed_for_loan; UPDATE schema_version SET version = 4;")
             .unwrap();
     }
     let s = Store::open(&db.0).unwrap();
@@ -1069,4 +1094,18 @@ fn every_page_of_a_multi_column_sort_matches_the_full_list() {
             assert_eq!(names(&page).into_iter().map(String::from).collect::<Vec<_>>(), want);
         }
     }
+}
+
+#[test]
+fn a_record_with_the_placeholder_birth_date_is_in_no_list() {
+    // the game keeps the platform profile (an Xbox profile name) as a person born 1900-01-01
+    let s = store();
+    let before = s.list_staff(&q(vec![])).unwrap().total;
+    s.connection().execute("UPDATE person SET birth_date = '1900-01-01' WHERE person_uid = 11", []).unwrap();
+    let staff = s.list_staff(&q(vec![])).unwrap();
+    assert_eq!(staff.total, before - 1);
+    assert!(staff.rows.iter().all(|r| r.uid != 11));
+    assert!(s.suggest(Subject::Staff, "name", "mazz", 10).unwrap().is_empty());
+    assert!(s.search_people("Mazzocchetti", 10).unwrap().is_empty());
+    assert_eq!(s.suggest(Subject::Staff, "name", "sharman", 10).unwrap(), vec!["James Sharman"]);
 }

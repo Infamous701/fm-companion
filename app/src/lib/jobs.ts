@@ -1,7 +1,56 @@
-// Job names matched to FM's screens by the user. Everything else stays a number: the pairing of the
-// other codes is consistent in the data (contract code <-> preferred-job index) but not named by FM yet.
-const PREFERRED_JOB: Record<number, string> = { 1: "Assistant Manager", 4: "Scout" };
-const CONTRACT_JOB: Record<number, string> = { 20: "Assistant Manager", 14: "Scout" };
+// Job names matched to FM's screens by the user (2026-11-14: one person per preferred index, checked in FM).
+// Preferred job: the index (0-14) of the highest entry of the staff member's job table. Index 8 covers the
+// board roles; FM shows Chairperson (Khaldoon Al Mubarak) and President (Florentino Pérez) under it.
+const PREFERRED_JOB: Record<number, string> = {
+  0: "Head Coach",
+  1: "Assistant Manager",
+  2: "Coach",
+  3: "Physio",
+  4: "Scout",
+  5: "Goalkeeper Coach",
+  6: "Fitness Coach",
+  7: "Set Piece Coach",
+  8: "Chairperson",
+  9: "General Manager",
+  10: "Head of Youth Development",
+  11: "Loan Manager",
+  12: "Performance Analyst",
+  13: "Sports Scientist",
+  14: "Technical Director",
+};
+// Contract job type: named only where FM showed it (2, 14, 20, 88 and the block below) or where every person with the code (at least
+// 2,900 each) has the same preferred job, so the preferred job's name is the code's name too. The other
+// codes stay numbers; they pair with a preferred job only 43-93% of the time.
+const CONTRACT_JOB: Record<number, string> = {
+  20: "Assistant Manager",
+  14: "Scout",
+  2: "Coach", // Willy Caballero, Coach at Manchester City (preferred job Assistant Manager)
+  88: "Technical Director", // João Portilha (preferred job Technical Director too)
+  // matched in FM on 2026-11-14, one person per code (the person is the one to look up again if a name looks wrong)
+  4: "Chairperson", // Khaldoon Al Mubarak
+  16: "Head Coach", // Enzo Maresca
+  60: "Performance Analyst", // Mark Leyland
+  48: "Sports Scientist", // Barry Hamilton
+  6: "Director", // Simon Pearce
+  58: "Recruitment Analyst", // Chris Baker
+  10: "General Manager", // Hugo Viana
+  64: "Head of Youth Development", // Thomas Krücken
+  86: "Loan Manager", // James Walker
+  46: "Doctor", // Eduardo Mauri
+  38: "Chief Doctor", // Max Sala
+  62: "Head Performance Analyst", // Harry Dunn
+  44: "Chief Scout", // Gary Worthington
+  40: "Head of Sports Science", // Christopher Elderkin
+  8: "Managing Director", // Ferran Soriano
+  66: "Owner", // Sheikh Mansour
+  70: "President", // Florentino Pérez
+  24: "General Manager", // Miguel Ribeiro
+  12: "Physio",
+  50: "Physio",
+  22: "Set Piece Coach",
+  26: "Fitness Coach",
+  34: "Goalkeeper Coach",
+};
 
 export const preferredJobName = (i: number | null | undefined): string | undefined =>
   i == null ? undefined : PREFERRED_JOB[i];
@@ -12,3 +61,10 @@ export const contractJobName = (c: number | null | undefined): string | undefine
  *  shows the field for staff, and for a player-and-staff person only when it is something other than 1. */
 export const showContractJob = (kind: string, c: number | null | undefined): boolean =>
   c != null && !(kind !== "staff" && c === 1);
+
+/** The job a staff list shows: the job on the contract (its name if known, else the code), or nothing without a contract.
+ *  The preferred job is a different thing (Willy Caballero is a Coach at Manchester City but prefers Assistant Manager). */
+export function staffJobLabel(contract: number | null | undefined): string {
+  if (contract == null) return "";
+  return contractJobName(contract) ?? `Job type ${contract}`;
+}

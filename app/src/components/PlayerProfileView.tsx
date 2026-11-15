@@ -81,7 +81,7 @@ export function ProfileHeader({
           </Fact>
           {extra}
           {showContractJob(p.kind, c.job_type) && (
-            <Fact label="Contract job type">{c.job_type}{contractJobName(c.job_type) ? ` (${contractJobName(c.job_type)})` : ""}</Fact>
+            <Fact label="Job">{contractJobName(c.job_type) ?? `Job type ${c.job_type}`}</Fact>
           )}
           {(c.transfer_listed || c.listed_for_loan || c.listed_by_request || c.not_for_sale || c.release_clause_set) && (
             <Fact label="Status">

@@ -456,7 +456,7 @@ fn to_scan_data(
         clubs: c
             .clubs
             .iter()
-            .map(|k| Club { uid: k.uid, name: k.name.clone(), short_name: k.short_name.clone(), nation_uid: None })
+            .map(|k| Club { uid: k.uid, name: k.name.clone(), short_name: k.short_name.clone(), nation_uid: None, is_women: k.is_women })
             .collect(),
         teams: c
             .teams

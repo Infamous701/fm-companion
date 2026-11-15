@@ -14,7 +14,10 @@ discussed, not done), **decided against** (said no, with the reason, so it does 
 
 | Item | Notes |
 |---|---|
-| Staff and club lists, club profile (build step 5) | Plan file in CLAUDE.md. Staff and club results are not in the top-bar search yet. |
+| Club profile (the rest of build step 5) | Plan file in CLAUDE.md. The staff and club lists are built (fixed columns; rows of the club list open nothing yet); the club_profile command exists, no screen yet. Proposed: a club list (club, division, reputation, first-team players, average CA) and a club profile in the drawer (teams, squad, staff; a person opens with a back arrow). Verify: a club's squad against FM's squad screen (needs the game). |
+| Staff and clubs in the top-bar search | Staff and club results are not in the search yet. |
+| Staff list: the full Players feature set | Resizable and movable columns, a column picker (staff attributes as columns), saved views, the one-line filter box. The first version has fixed columns, the filter panel, sorting and paging. Needs `list_staff` to return extra columns (it returns none today). |
+| Names for contract job types | All 15 preferred jobs are named (matched in FM on 2026-11-14) and shown in the staff profile. The Staff list's Job column is the contract job only, and every code in the data is named. 12, 22, 26, 34 and 50 are named from a 100% pairing with the preferred job, the rest from one person per code checked in FM. No Preferred job column in the list yet. Preferred 8 is named "Chairperson", but Florentino Pérez (President) has it too. |
 | `fm-input`, milestone 5; Mac support | In `docs/design.md`; not started. |
 
 ## 2. Features not built

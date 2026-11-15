@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex};
 
 use fm_layout::LayoutSet;
 use fm_store::{
-    DbSummary, FieldDef, Page, PersonHit, PlaceHit, PlayerProfile, PlayerRow, Preset, PresetDef, Query, StaffProfile, Store, Subject, Suggested, VerificationCounts, VerificationEntry,
-    VerificationResult,
+    ClubProfile, ClubRow, DbSummary, FieldDef, Page, PersonHit, PlaceHit, PlayerProfile, PlayerRow, Preset, PresetDef, Query, StaffProfile, StaffRow, Store,
+    Subject, Suggested, VerificationCounts, VerificationEntry, VerificationResult,
 };
 use serde::Serialize;
 use tauri::{Emitter, Manager};
@@ -185,6 +185,16 @@ fn list_players(state: tauri::State<AppState>, query: Query) -> Result<Page<Play
 }
 
 #[tauri::command]
+fn list_staff(state: tauri::State<AppState>, query: Query) -> Result<Page<StaffRow>, String> {
+    with_store(&state, |s| db(s.list_staff(&query)))
+}
+
+#[tauri::command]
+fn list_clubs(state: tauri::State<AppState>, query: Query) -> Result<Page<ClubRow>, String> {
+    with_store(&state, |s| db(s.list_clubs(&query)))
+}
+
+#[tauri::command]
 fn field_catalogue(state: tauri::State<AppState>, subject: Subject) -> Result<Vec<FieldDef>, String> {
     with_store(&state, |s| db(s.field_catalogue(subject)))
 }
@@ -219,6 +229,12 @@ fn player_profile(state: tauri::State<AppState>, uid: u32) -> Result<Option<Play
 #[tauri::command]
 fn staff_profile(state: tauri::State<AppState>, uid: u32) -> Result<Option<StaffProfile>, String> {
     with_store(&state, |s| db(s.staff_profile(uid)))
+}
+
+/// A club, by its unique id: its teams, squad and staff.
+#[tauri::command]
+fn club_profile(state: tauri::State<AppState>, uid: u32) -> Result<Option<ClubProfile>, String> {
+    with_store(&state, |s| db(s.club_profile(uid)))
 }
 
 /// The setting that holds the folder the user chose for pictures ("" or missing: find it automatically).
@@ -404,6 +420,8 @@ pub fn run() {
             search_players,
             search_places,
             list_players,
+            list_staff,
+            list_clubs,
             field_catalogue,
             suggest,
             presets,
@@ -411,6 +429,7 @@ pub fn run() {
             preset_delete,
             player_profile,
             staff_profile,
+            club_profile,
             person_photo,
             photos_status,
             photos_pick_folder,

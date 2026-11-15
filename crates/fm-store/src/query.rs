@@ -339,6 +339,9 @@ const STAFF_COLS: &[Col] = &[
 ];
 
 const CLUB_COLS: &[Col] = &[
+    // The game's own women's-club flag, under the same key as people's gender so that the global Gender
+    // setting applies. A club whose scan did not read it (NULL) counts as a men's club.
+    coln("female", "Women's club", "Club", Bool, "IFNULL(c.is_women, 0)"),
     coln("club_uid", "Club id (internal)", "Club", Number, "c.club_uid"),
     coln("name", "Name", "Club", Text, "c.name COLLATE NOCASE"),
     col("short_name", "Short name", "Club", Text, "c.short_name"),
@@ -617,6 +620,9 @@ fn condition(field: &str, expr: &str, kind: FieldKind, f: &Filter, params: &mut 
     }
 }
 
+/// The birth date of the game's records that are not people (see [`apply_filters`]).
+pub(crate) const PLACEHOLDER_BIRTH_DATE: &str = "1900-01-01";
+
 /// A SQL statement under construction.
 #[derive(Clone)]
 struct Built {
@@ -713,6 +719,14 @@ fn lookup(conn: &Connection, sp: &Spec, field: &str) -> Result<Target> {
 
 /// Adds every filter of `q` to `b`.
 fn apply_filters(conn: &Connection, sp: &Spec, today: &str, q: &Query, b: &mut Built) -> Result<()> {
+    // The game keeps a record for the platform profile (an Xbox profile name, say) as a person born on the placeholder
+    // date: it is not a player or a member of staff, so no list shows it.
+    if sp.subject != Subject::Club {
+        b.wheres.push(format!(
+            "NOT EXISTS (SELECT 1 FROM person np WHERE np.person_uid = {} AND np.birth_date = '{PLACEHOLDER_BIRTH_DATE}')",
+            sp.uid
+        ));
+    }
     let mut alias = 0;
     for f in &q.filters {
         match lookup(conn, sp, &f.field)? {
@@ -1181,9 +1195,15 @@ impl Store {
             (Subject::Player, "best_position") => ("player", "best_position", "0"),
             _ => return invalid(format!("'{field}' is not a text field with suggestions")),
         };
+        // a name is suggested only if the person is in the list being filtered (a player is not offered in the Staff list)
+        let scope = match (subject, field) {
+            (Subject::Staff, "name") => " AND EXISTS (SELECT 1 FROM staff WHERE staff.person_uid = person.person_uid) AND COALESCE(person.birth_date, '') <> '1900-01-01'",
+            (Subject::Player, "name") => " AND EXISTS (SELECT 1 FROM player WHERE player.person_uid = person.person_uid) AND COALESCE(person.birth_date, '') <> '1900-01-01'",
+            _ => "",
+        };
         let sql = format!(
             "SELECT {column} AS v FROM {table}
-             WHERE {column} LIKE ?1 ESCAPE '\\' OR {column} LIKE ?2 ESCAPE '\\'
+             WHERE ({column} LIKE ?1 ESCAPE '\\' OR {column} LIKE ?2 ESCAPE '\\'){scope}
              GROUP BY {column}
              ORDER BY (lower({column}) = lower(?3)) DESC, ({column} LIKE ?1 ESCAPE '\\') DESC,
                       MAX({fame}) DESC, {column} COLLATE NOCASE
@@ -1201,7 +1221,7 @@ impl Store {
         } else {
             let count = format!(
                 "SELECT COUNT(DISTINCT {column}) FROM {table}
-                 WHERE {column} LIKE ?1 ESCAPE '\\' OR {column} LIKE ?2 ESCAPE '\\'"
+                 WHERE ({column} LIKE ?1 ESCAPE '\\' OR {column} LIKE ?2 ESCAPE '\\'){scope}"
             );
             self.conn.query_row(&count, rusqlite::params![format!("{escaped}%"), format!("% {escaped}%")], |r| r.get::<_, u32>(0))?
         };

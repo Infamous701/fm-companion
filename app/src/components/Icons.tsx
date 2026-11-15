@@ -9,8 +9,10 @@ import {
   ChevronsLeft,
   ChevronsRight,
   ArrowDown,
+  ArrowLeft,
   ArrowUp,
   Bookmark,
+  Briefcase,
   EyeOff,
   PanelLeftClose,
   Pin,
@@ -25,6 +27,7 @@ import {
   RefreshCw,
   Search,
   Rows3,
+  Shield,
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
@@ -37,6 +40,8 @@ import {
 const icon = (Glyph: LucideIcon, size: number) => () => <Glyph size={size} strokeWidth={1.8} aria-hidden="true" />;
 
 export const PlayersIcon = icon(Users, 18);
+export const StaffIcon = icon(Briefcase, 18);
+export const ClubsIcon = icon(Shield, 18);
 /** The neutral silhouette shown where a person has no photo. */
 export const SilhouetteIcon = icon(UserRound, 56);
 export const VerifyIcon = icon(ShieldCheck, 18);
@@ -80,3 +85,4 @@ export const ChevronIcon = icon(ChevronRight, 14);
 export const HistoryIcon = icon(History, 14);
 export const InfoIcon = icon(Info, 14);
 export const TrashIcon = icon(Trash2, 12);
+export const BackIcon = icon(ArrowLeft, 16);

@@ -45,7 +45,7 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
   const { money } = useApp();
   const [find, setFind] = useState("");
   const root = useRef<HTMLElement>(null);
-  const sections = useMemo(() => buildSections(defs), [defs]);
+  const sections = useMemo(() => buildSections(defs, subject), [defs, subject]);
   const [remembered, setRemembered] = useState<Record<string, boolean>>(() => loadJson("panel.sections", {}, isOpenMap));
   const searching = find.trim() !== "";
 
@@ -110,7 +110,8 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
         }}
       />
 
-      {!searching && (
+      {/* the quick filters are about players (listed, loans, contracts, My team) */}
+      {!searching && subject === "player" && (
         <Section title={QUICK_SECTION} open={isOpen(remembered, QUICK_SECTION)} count={quickOn} onToggle={(o) => setOpen(QUICK_SECTION, o)}>
           <div className="fp-quick" role="group" aria-label="Quick filters">
             {QUICK_FILTERS.map((q) => {

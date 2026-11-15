@@ -6,13 +6,15 @@ import type { PlayersAsk } from "../lib/search";
 import { CurrencyPicker } from "./CurrencyPicker";
 import { SearchBar } from "./SearchBar";
 import icon from "../assets/fmc-icon.png";
-import { DatabaseIcon, PlayersIcon, RefreshIcon, VerifyIcon } from "./Icons";
+import { ClubsIcon, DatabaseIcon, PlayersIcon, RefreshIcon, StaffIcon, VerifyIcon } from "./Icons";
 import { ThemePicker } from "./ThemePicker";
 
-export type View = "players" | "verify" | "summary";
+export type View = "players" | "staff" | "clubs" | "verify" | "summary";
 
 const LINKS: { view: View; label: string; icon: ReactNode }[] = [
   { view: "players", label: "Players", icon: <PlayersIcon /> },
+  { view: "staff", label: "Staff", icon: <StaffIcon /> },
+  { view: "clubs", label: "Clubs", icon: <ClubsIcon /> },
   { view: "verify", label: "Verify data", icon: <VerifyIcon /> },
   { view: "summary", label: "Database", icon: <DatabaseIcon /> },
 ];

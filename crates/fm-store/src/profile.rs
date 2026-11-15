@@ -324,6 +324,7 @@ impl Store {
              LEFT JOIN verification v ON v.person_uid = pe.person_uid
              WHERE (pe.person_uid = ?1 OR pe.display_name LIKE ?2 ESCAPE '\\')
                AND (?7 = 0 OR pl.person_uid IS NOT NULL)
+               AND COALESCE(pe.birth_date, '') <> '1900-01-01'
              ORDER BY (pe.person_uid = ?1) DESC,
                       CASE WHEN lower(pe.display_name) = lower(?4) THEN 0
                            WHEN pe.display_name LIKE ?5 ESCAPE '\\'

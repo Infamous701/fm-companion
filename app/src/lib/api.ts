@@ -4,6 +4,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AppSummary,
+  ClubProfile,
+  ClubRow,
   FieldDef,
   LayoutStatus,
   Page,
@@ -17,6 +19,7 @@ import type {
   Query,
   ScanStatus,
   StaffProfile,
+  StaffRow,
   Subject,
   Suggested,
   VerificationCounts,
@@ -43,6 +46,8 @@ export const api = {
   searchPlayers: (text: string) => call<PersonHit[]>("search_players", { text }),
   searchPlaces: (text: string) => call<PlaceHit[]>("search_places", { text }),
   listPlayers: (query: Query) => call<Page<PlayerRow>>("list_players", { query }),
+  listStaff: (query: Query) => call<Page<StaffRow>>("list_staff", { query }),
+  listClubs: (query: Query) => call<Page<ClubRow>>("list_clubs", { query }),
   fieldCatalogue: (subject: Subject) => call<FieldDef[]>("field_catalogue", { subject }),
   suggest: (subject: Subject, field: string, prefix: string) => call<Suggested>("suggest", { subject, field, prefix }),
   presets: (subject: Subject) => call<Preset[]>("presets", { subject }),
@@ -50,6 +55,7 @@ export const api = {
   presetDelete: (id: number) => call<boolean>("preset_delete", { id }),
   playerProfile: (uid: number) => call<PlayerProfile | null>("player_profile", { uid }),
   staffProfile: (uid: number) => call<StaffProfile | null>("staff_profile", { uid }),
+  clubProfile: (uid: number) => call<ClubProfile | null>("club_profile", { uid }),
   /** The photo the game uses for this person, as a data URL; null when the game's pictures have none. */
   personPhoto: (uid: number) => call<string | null>("person_photo", { uid }),
   photosStatus: () => call<PhotosStatus>("photos_status"),

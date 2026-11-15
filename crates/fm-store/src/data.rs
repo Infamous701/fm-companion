@@ -59,6 +59,8 @@ pub struct Club {
     pub name: String,
     pub short_name: Option<String>,
     pub nation_uid: Option<u32>,
+    /// A women's club, as the game marks it; `None` when the scan could not read it.
+    pub is_women: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

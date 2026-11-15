@@ -26,10 +26,8 @@ export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
           <Fact label="Reputation">
             <ReputationBars home={sp.home_reputation} current={sp.current_reputation} world={sp.world_reputation} />
           </Fact>
-          <Fact label="Preferred job (index)">
-            {sp.preferred_job ?? "none"}
-            {preferredJobName(sp.preferred_job) ? ` (${preferredJobName(sp.preferred_job)})` : ""}{" "}
-            <span className="muted small">only Scout and Assistant Manager have been matched to a name in FM</span>
+          <Fact label="Preferred job">
+            {preferredJobName(sp.preferred_job) ?? "none"}
           </Fact>
         </dl>
       </section>

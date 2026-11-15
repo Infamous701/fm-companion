@@ -27,7 +27,7 @@ staff and clubs. Windows first, Mac later.
 - Classes are recognised by MSVC RTTI type name (`class_names` in the layout), with the class
   offset as a cross-check. MSVC RTTI and FM string conventions live in the layout's `abi` block.
 - Milestone 2 (desktop app) is under way. Done: the in-game date is read (`layout.clock`, stored in
-  `scan.game_date`); `fm-store` has migrations (schema version 5) and the whole read side
+  `scan.game_date`); `fm-store` has migrations (schema version 6; `club.is_women` is read from the game, and the Clubs tab follows the Gender setting) and the whole read side
   (filtered, sorted, paged player/staff/club lists, profiles, shortlist, saved filters, settings and
   verification marks; filters are built in Rust from a whitelist, never from UI SQL); and the app
   scaffold (`app/`: Tauri 2 shell `app/src-tauri` = crate `fm-app`, React + TypeScript + Vite UI)
@@ -56,7 +56,10 @@ staff and clubs. Windows first, Mac later.
   `lib/themeCss.test.ts` checks every theme is complete, readable and that no colour sits outside the tokens), a top bar with the links and the scan status pill, fonts
   bundled from `@fontsource-variable` (Hanken Grotesk for text, Sofia Sans Condensed for headings and figures) so
   the app works offline, design tokens at the
-  top of `app/src/styles.css`. Per-viewer choices (theme, filters, columns) are kept in local storage. Next: step 5 of the plan (staff and club lists, club profile):
+  top of `app/src/styles.css`. Per-viewer choices (theme, filters, columns) are kept in local storage. Step 5 of the plan (staff and club lists, club profile) is
+  under way: the Staff tab is built (`views/Staff.tsx`: fixed columns from `lib/staffColumns.ts`, sortable, the filter panel with a
+  staff layout (`lib/panel.ts`, no player quick filters), filter chips, a pager, and the staff profile in the drawer; the Tauri
+  commands `list_staff`, `list_clubs` and `club_profile` exist). The Clubs tab is built (`views/Clubs.tsx`, `lib/clubColumns.ts`: fixed columns, filter panel with Club and Squad sections; rows open nothing yet). Next: the club profile (teams, squad, staff; a person opens with a back arrow). The plan:
   `%USERPROFILE%\.claude\plans\read-claude-md-and-docs-design-md-valiant-grove.md`.
 - Search and global settings (top bar). One search box (`components/SearchBar.tsx`, logic in `lib/search.ts`;
   `/` or Ctrl+K focuses it) does both jobs: a line that parses cleanly as filters previews as chips and Enter adds
