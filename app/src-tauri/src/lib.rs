@@ -369,6 +369,15 @@ fn scan_status(state: tauri::State<AppState>) -> ScanStatus {
     state.scan.snapshot()
 }
 
+/// Shows the main window. It starts hidden, so no blank white window is seen while the page loads; the UI calls
+/// this once its first screen has been drawn (and a timer in `setup` does it anyway if the UI never does).
+#[tauri::command]
+fn show_window(app: tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+    }
+}
+
 /// Starts a scan; `false` if one is already running.
 #[tauri::command]
 fn scan_start(app: tauri::AppHandle) -> bool {
@@ -416,6 +425,12 @@ pub fn run() {
             app.manage(AppState { db_path, log, layouts_dir, store: Mutex::new(store), scan: ScanState::default(), photos });
             // The data should be the game's current data whenever the app opens: scan now if FM is running.
             start_scan(app.handle());
+            // the window starts hidden until the UI has drawn its first screen; never leave it hidden for good
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(6));
+                show_window(handle);
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -447,7 +462,8 @@ pub fn run() {
             setting_get,
             setting_set,
             scan_status,
-            scan_start
+            scan_start,
+            show_window
         ])
         .build(tauri::generate_context!())
         .expect("error while building the FM Companion app");

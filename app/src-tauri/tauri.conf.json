@@ -16,6 +16,8 @@
         "width": 1280,
         "height": 800,
         "maximized": true,
+        "visible": false,
+        "backgroundColor": "#0a0f0c",
         "minWidth": 900,
         "minHeight": 600
       }

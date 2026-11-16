@@ -73,6 +73,8 @@ export const api = {
 
   settingGet: (key: string) => call<string | null>("setting_get", { key }),
   scanStatus: () => call<ScanStatus>("scan_status"),
+  /** Shows the main window, which starts hidden so no blank window shows while the page loads. */
+  showWindow: () => call<void>("show_window"),
   scanStart: () => call<boolean>("scan_start"),
 
   settingSet: (key: string, value: string) => call<void>("setting_set", { key, value }),

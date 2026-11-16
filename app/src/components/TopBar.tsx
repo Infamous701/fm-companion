@@ -40,31 +40,35 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
   }, []);
   return (
     <header className="topnav">
-      <div className="brand">
-        <img className="brand-mark" src={icon} alt="" width={36} height={36} />
-        <div className="brand-name">
-          FM
-          <span>Companion</span>
+      <div className="top-left">
+        <div className="brand">
+          <img className="brand-mark" src={icon} alt="" width={36} height={36} />
+          <div className="brand-name">
+            FM
+            <span>Companion</span>
+          </div>
         </div>
+        <nav className="top-links" aria-label="Main">
+          {LINKS.map((l) => (
+            <button
+              key={l.view}
+              className={view === l.view ? "top-link active" : "top-link"}
+              aria-current={view === l.view ? "page" : undefined}
+              onClick={() => onView(l.view)}
+            >
+              {l.icon}
+              {l.label}
+            </button>
+          ))}
+        </nav>
       </div>
-      <nav className="top-links" aria-label="Main">
-        {LINKS.map((l) => (
-          <button
-            key={l.view}
-            className={view === l.view ? "top-link active" : "top-link"}
-            aria-current={view === l.view ? "page" : undefined}
-            onClick={() => onView(l.view)}
-          >
-            {l.icon}
-            {l.label}
-          </button>
-        ))}
-      </nav>
       <SearchBar onRequest={onRequest} view={view} />
-      <ScanPill />
-      <button className="btn icon quiet" onClick={() => setSettingsOpen(true)} aria-label="Settings" title="Settings (Ctrl+,)">
-        <SettingsIcon />
-      </button>
+      <div className="top-right">
+        <ScanPill />
+        <button className="btn icon quiet" onClick={() => setSettingsOpen(true)} aria-label="Settings" title="Settings (Ctrl+,)">
+          <SettingsIcon />
+        </button>
+      </div>
       {settingsOpen && <SettingsDialog theme={theme} onTheme={onTheme} onClose={() => setSettingsOpen(false)} />}
     </header>
   );

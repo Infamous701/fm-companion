@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { StartScreen } from "./components/StartScreen";
 import { TopBar, type View } from "./components/TopBar";
 import { AppProvider, useApp } from "./lib/context";
 import { describeScan } from "./lib/scanBar";
@@ -28,6 +29,8 @@ function Shell() {
   const [clubOpen, setClubOpen] = useState<OpenRequest | null>(null);
   const nonce = useRef(0);
   const { scan, rescan } = useApp();
+  // the start screen covers the app until it has what it needs, then is gone
+  const [starting, setStarting] = useState(true);
   /** The search box asks for a player, filters, a member of staff or a club, and takes the user to that screen. */
   const onSearch = (r: SearchAsk) => {
     nonce.current += 1;
@@ -53,6 +56,7 @@ function Shell() {
 
   return (
     <div className="app">
+      {starting && <StartScreen onFinished={() => setStarting(false)} />}
       <TopBar view={view} onView={setView} theme={theme} onTheme={setTheme} onRequest={onSearch} />
 
       {problem?.tone === "problem" && (

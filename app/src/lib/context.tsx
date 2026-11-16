@@ -22,6 +22,8 @@ interface AppContextValue {
   rescan: () => void;
   /** Goes up whenever a scan has stored new data, so screens read it again. */
   dataVersion: number;
+  /** The saved settings have been read (or could not be, and the defaults apply): the start screen waits for it. */
+  settingsLoaded: boolean;
 }
 
 const AppContext = createContext<AppContextValue>({
@@ -34,6 +36,7 @@ const AppContext = createContext<AppContextValue>({
   scan: null,
   rescan: () => {},
   dataVersion: 0,
+  settingsLoaded: false,
 });
 
 export function useApp(): AppContextValue {
@@ -46,6 +49,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [layout, setLayout] = useState<LayoutStatus | null>(null);
   const [scan, setScan] = useState<ScanStatus | null>(null);
   const [dataVersion, setDataVersion] = useState(0);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,6 +64,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       } catch {
         /* settings are a convenience: the defaults are fine if they cannot be read */
       }
+      if (!cancelled) setSettingsLoaded(true);
       try {
         const l = await api.layoutStatus();
         if (!cancelled) setLayout(l);
@@ -120,8 +125,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const unverified = useMemo(() => new Unverified(layout?.unverified ?? []), [layout]);
   const value = useMemo(
-    () => ({ money, setMoney, gender, setGender, unverified, layout, scan, rescan, dataVersion }),
-    [money, setMoney, gender, setGender, unverified, layout, scan, rescan, dataVersion],
+    () => ({ money, setMoney, gender, setGender, unverified, layout, scan, rescan, dataVersion, settingsLoaded }),
+    [money, setMoney, gender, setGender, unverified, layout, scan, rescan, dataVersion, settingsLoaded],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
