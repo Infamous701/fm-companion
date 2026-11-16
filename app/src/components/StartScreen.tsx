@@ -7,6 +7,7 @@ import { describeScan } from "../lib/scanBar";
 import { describeStartup, greeting } from "../lib/startup";
 import { pickTip } from "../lib/tips";
 import { CheckIcon } from "./Icons";
+import { PitchArt } from "./PitchArt";
 
 /** How long it takes to fade out (the same as the CSS). */
 const FADE_MS = 300;
@@ -90,6 +91,7 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
       aria-label="FM Companion is starting"
       onClick={() => !welcome && view.ready && setEntered(true)}
     >
+      <PitchArt />
       <div className="start-card">
         <img className="start-mark" src={icon} alt="" width={88} height={88} />
         <div className="start-name">

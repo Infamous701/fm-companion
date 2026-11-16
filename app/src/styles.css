@@ -2471,12 +2471,74 @@ table.list td .sub.clip {
   transition: opacity 0.3s ease;
 }
 
+/* The backdrop: a pitch seen from the stands (tilted back, fading into the dark).
+   Everything is the accent colour, faint, so it suits every theme. */
+.splash-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--accent);
+}
+
+.splash-svg {
+  position: absolute;
+  left: 50%;
+  bottom: -6vh;
+  width: max(1700px, 118vw);
+  transform: translateX(-50%) perspective(1600px) rotateX(52deg);
+  transform-origin: 50% 100%;
+  /* the far end of the pitch fades into the dark */
+  mask-image: linear-gradient(to top, black 45%, transparent 100%);
+}
+
+.splash-stripes rect {
+  fill: currentColor;
+  opacity: 0.05;
+}
+
+.splash-stripes {
+  animation: fade 1.4s ease-out both;
+}
+
+.splash-lines {
+  stroke: currentColor;
+  stroke-width: 3;
+  opacity: 0.22;
+}
+
+.splash-spots circle {
+  fill: currentColor;
+  opacity: 0.3;
+}
+
+/* The lines paint themselves in, a step at a time; the spots go down last. Where motion is reduced, animations are
+   switched off and everything simply shows, since the resting state is the finished drawing (the hidden start is
+   only the animation's first frame, held through its delay). */
+.splash-lines > * {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: splash-draw 1.3s cubic-bezier(0.45, 0, 0.2, 1) calc(var(--step, 0) * 200ms + 150ms) backwards;
+}
+
+@keyframes splash-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+.splash-spots {
+  animation: fade 0.6s ease-out 2s backwards;
+}
+
 .start.leaving {
   opacity: 0;
   pointer-events: none;
 }
 
 .start-card {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2556,6 +2618,7 @@ table.list td .sub.clip {
 /* the bottom of the screen: a tip */
 .start-foot {
   position: absolute;
+  z-index: 1;
   left: 0;
   right: 0;
   bottom: 28px;

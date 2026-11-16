@@ -4,7 +4,8 @@ Everything we have discussed and not built, set aside, left unchecked or decided
 order itself is in `docs/design.md`; the research behind some items is in `docs/research.md`, which is kept in step
 with this file.
 
-Last updated 2026-11-14, after PR #8 (role ratings, attributes at potential, the Best roles card).
+Last updated 2026-11-16: start screen extras added (section 2). Before that 2026-11-14, after PR #8 (role ratings,
+attributes at potential, the Best roles card).
 
 **Status words:** **next** (the plan says so), **deferred** (wanted, not now), **parked** (set aside on purpose),
 **open** (a question we have not answered), **unchecked** (built, but not seen or measured), **skipped** (offered or
@@ -15,7 +16,7 @@ discussed, not done), **decided against** (said no, with the reason, so it does 
 | Item | Notes |
 |---|---|
 | Club profile (the rest of build step 5) | Plan file in CLAUDE.md. The staff and club lists are built (fixed columns; rows of the club list open nothing yet); the club_profile command exists, no screen yet. Proposed: a club list (club, division, reputation, first-team players, average CA) and a club profile in the drawer (teams, squad, staff; a person opens with a back arrow). Verify: a club's squad against FM's squad screen (needs the game). |
-| Staff list: the one-line filter box | Columns (picker, sets, move, resize, heading menu) and saved views are built, shared with Players. Filters typed in the top-bar search box still go to Players only. |
+| Staff list: the one-line filter box | Done (2026-11-16): on the Staff screen, filters and `col` typed in the top-bar search box read the staff field list and go to the Staff list (elsewhere they go to Players). Columns (picker, sets, move, resize, heading menu) and saved views were already shared with Players. Row can move to section 7 when that is next tidied. |
 | Names for contract job types | All 15 preferred jobs are named (matched in FM on 2026-11-14) and shown in the staff profile. The Staff list's Job column is the contract job only, and every code in the data is named. 12, 22, 26, 34 and 50 are named from a 100% pairing with the preferred job, the rest from one person per code checked in FM. No Preferred job column in the list yet. Preferred 8 is named "Chairperson", but Florentino Pérez (President) has it too. |
 | `fm-input`, milestone 5; Mac support | In `docs/design.md`; not started. |
 
@@ -101,6 +102,29 @@ on the finances, not stored: the app shows the balance.
   how strong the steer is would be our choice, not measured. It would have to be labelled an estimate.
 - **Growth forecast (future):** expected CA in about four years with a range, and the chance of reaching PA. Full
   plan and caveats in `docs/research.md` (item 1).
+
+### Start screen extras (offered 2026-11-16, deferred by the user)
+
+The start screen (`components/StartScreen.tsx`) has the greeting, the steps, a tip and the drawn pitch
+(`components/PitchArt.tsx`). Three additions were liked and set aside:
+
+- **Quick-start buttons (deferred):** beside Get started, shortcuts such as My squad, Wonderkids and Free agents, each
+  opening the Players list with that quick filter (`lib/quick.ts`). Not on the first-run welcome (the database is
+  empty, so they would open empty lists); they appear once the first scan has written its data (a scan writes all or
+  nothing). My squad is greyed out, with the same note as the My team filter, when the scan found no club for the
+  manager. On later launches they open the last scan's data while a new scan runs, and the lists refresh after it.
+- **The manager's club badge (deferred):** large and faint over the centre circle. The badge comes from the user's
+  logo pack, not the game: pack `config.xml` files map `graphics/pictures/club/<id>/logo` to a file, the same format
+  `app/src-tauri/src/photos.rs` already reads for portraits (the lookup would collect club logos in the same pass and a
+  command would return one; read from the folder each time, nothing copied). Checked 2026-11-16 on the user's
+  folder: the TCM26 Megapack has about 70,000 such mappings, including Liverpool (676 -> `TCM1_676.png`). The game's
+  built-in badges sit inside its archives and cannot be read, so without a pack the club's name is shown faintly
+  instead; on a first run (no club known) neither. The same lookup could later give badges to the club profile and
+  the Clubs list.
+- **Formation dots (deferred, needs research first):** the user's eleven on the pitch in the last-used shape. The
+  scanner does not read tactics: formations are under "Not decoded yet" in `docs/verification.md`, and no layout
+  covers them. It needs the club's tactic found in FM27's memory, added to the layout file and checked against the
+  game, before any UI.
 
 ## 3. Research still open
 
