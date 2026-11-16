@@ -3,7 +3,6 @@ import type { AppSummary } from "../bindings";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { formatDate, formatDuration, formatNumber, formatScanTime, formatSize } from "../lib/format";
-import { PhotosCard } from "../components/PhotosCard";
 
 type Load<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: T };
 
@@ -32,7 +31,6 @@ export function Summary() {
         </section>
       )}
       {summary.state === "ready" && <SummaryCards data={summary.value} />}
-      <PhotosCard />
     </>
   );
 }

@@ -3,6 +3,7 @@ import type { PhotosStatus } from "../bindings";
 import { api } from "../lib/api";
 import { describePhotos } from "../lib/photosStatus";
 import { forgetPhotos } from "./PersonPhoto";
+import { InfoTip } from "./parts";
 
 /**
  * Where the pictures in profiles come from: the game's own graphics folder, found automatically or chosen
@@ -66,7 +67,8 @@ export function PhotosCard() {
       </p>
       {v.folder && (
         <p className="muted">
-          Pictures are read from <code>{v.folder}</code>, where the game keeps them. Nothing is copied.
+          Pictures are read from <code>{v.folder}</code>{" "}
+          <InfoTip text="This is the game's own graphics folder. The app only reads the pictures from it: it never copies, moves or changes them." />
         </p>
       )}
       <div className="photos-actions">

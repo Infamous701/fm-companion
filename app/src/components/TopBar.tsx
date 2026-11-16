@@ -1,13 +1,12 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Theme } from "../lib/theme";
 import { useApp } from "../lib/context";
 import { describeScan } from "../lib/scanBar";
 import type { SearchAsk } from "../lib/search";
-import { CurrencyPicker } from "./CurrencyPicker";
 import { SearchBar } from "./SearchBar";
 import icon from "../assets/fmc-icon.png";
-import { ClubsIcon, DatabaseIcon, PlayersIcon, RefreshIcon, StaffIcon, VerifyIcon } from "./Icons";
-import { ThemePicker } from "./ThemePicker";
+import { ClubsIcon, DatabaseIcon, PlayersIcon, RefreshIcon, SettingsIcon, StaffIcon, VerifyIcon } from "./Icons";
+import { SettingsDialog } from "./SettingsDialog";
 
 export type View = "players" | "staff" | "clubs" | "verify" | "summary";
 
@@ -19,7 +18,7 @@ const LINKS: { view: View; label: string; icon: ReactNode }[] = [
   { view: "summary", label: "Database", icon: <DatabaseIcon /> },
 ];
 
-/** The brand, the links to every screen, the money setting, the theme and the connection to the game. */
+/** The brand, the links to every screen, the search, the connection to the game, and the settings (a gear, or Ctrl+,). */
 export function TopBar({ view, onView, theme, onTheme, onRequest }: {
   view: View;
   onView: (v: View) => void;
@@ -27,6 +26,18 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
   onTheme: (t: Theme) => void;
   onRequest: (r: SearchAsk) => void;
 }) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // Ctrl+, opens the settings, as in most desktop apps
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "," && (e.ctrlKey || e.metaKey) && !e.altKey) {
+        e.preventDefault();
+        setSettingsOpen(true);
+      }
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, []);
   return (
     <header className="topnav">
       <div className="brand">
@@ -50,9 +61,11 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
         ))}
       </nav>
       <SearchBar onRequest={onRequest} view={view} />
-      <CurrencyPicker />
-      <ThemePicker theme={theme} onChange={onTheme} />
       <ScanPill />
+      <button className="btn icon quiet" onClick={() => setSettingsOpen(true)} aria-label="Settings" title="Settings (Ctrl+,)">
+        <SettingsIcon />
+      </button>
+      {settingsOpen && <SettingsDialog theme={theme} onTheme={onTheme} onClose={() => setSettingsOpen(false)} />}
     </header>
   );
 }

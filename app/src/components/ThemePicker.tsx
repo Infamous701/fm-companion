@@ -17,7 +17,7 @@ function Swatch({ id }: { id: Theme }) {
 }
 
 /** The colour theme: a button that opens a list, grouped, with a swatch beside each name. */
-export function ThemePicker({ theme, onChange }: { theme: Theme; onChange: (t: Theme) => void }) {
+export function ThemePicker({ theme, onChange, showLabel = true }: { theme: Theme; onChange: (t: Theme) => void; showLabel?: boolean }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -68,7 +68,7 @@ export function ThemePicker({ theme, onChange }: { theme: Theme; onChange: (t: T
   let index = -1;
   return (
     <div className="dd-field">
-      <span className="dd-label">Theme</span>
+      {showLabel && <span className="dd-label">Theme</span>}
     <div className="dd" ref={root}>
       <button
         ref={trigger}

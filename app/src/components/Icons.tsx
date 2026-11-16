@@ -27,6 +27,7 @@ import {
   RefreshCw,
   Search,
   Rows3,
+  Settings,
   Shield,
   ShieldCheck,
   SlidersHorizontal,
@@ -86,3 +87,4 @@ export const HistoryIcon = icon(History, 14);
 export const InfoIcon = icon(Info, 14);
 export const TrashIcon = icon(Trash2, 12);
 export const BackIcon = icon(ArrowLeft, 16);
+export const SettingsIcon = icon(Settings, 18);

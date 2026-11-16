@@ -580,13 +580,6 @@ progress::-webkit-progress-value {
   transition: width 0.4s;
 }
 
-/* the money and gender settings in the top bar: three labelled dropdowns side by side */
-.currency {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
 /* a labelled dropdown (currency, wages, gender, theme): a button that opens a list, as wide as the button */
 .dd-field {
   display: flex;
@@ -2463,6 +2456,113 @@ table.list td .sub.clip {
   padding: 48px 16px;
   text-align: center;
   color: var(--muted);
+}
+
+/* the settings dialog: centred over the page, above the profile drawer */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: var(--scrim);
+  animation: fade 0.2s ease-out both;
+}
+
+.modal {
+  position: fixed;
+  z-index: 71;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  width: min(860px, 94vw);
+  max-height: min(720px, 92vh);
+  transform: translate(-50%, -50%);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  animation: fade 0.2s ease-out both;
+}
+
+.modal:focus {
+  outline: none;
+}
+
+.modal-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px 12px 22px;
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-bar h2 {
+  margin: 0;
+}
+
+.modal-bar .spacer {
+  flex: 1;
+}
+
+.modal-body {
+  overflow-y: auto;
+  padding: 4px 22px 18px;
+}
+
+.set-section h3 {
+  margin: 18px 0 2px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.set-row:last-child {
+  border-bottom: 0;
+}
+
+.set-text {
+  min-width: 0;
+}
+
+.set-title {
+  font-weight: 600;
+}
+
+.set-hint {
+  margin-top: 2px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.set-control {
+  flex: none;
+}
+
+/* the photos card sits in the dialog without its own box */
+.modal .card {
+  margin-top: 10px;
+  padding: 0;
+  background: none;
+  border: 0;
+  animation: none;
+}
+
+.modal .card h2 {
+  display: none;
 }
 
 /* the profile that slides in beside the list */

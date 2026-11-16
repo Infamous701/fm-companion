@@ -69,7 +69,8 @@ staff and clubs. Windows first, Mac later.
   world reputation, then PA), plus club and nation shortcuts (`search_places`). Enter with nothing picked lists all
   matches in Players; an arrowed row opens the profile. Recent players and searches are kept per save in local
   storage (`lib/history.ts`). Currency, wage period (`/wk`, `/mo`, `/yr`; `lib/money.ts`) and Gender (both, male,
-  female; `lib/gender.ts`, applied to the list query, never a chip) are global settings saved in the database.
+  female; `lib/gender.ts`, applied to the list query, never a chip) are global settings saved in the database, changed in the Settings dialog
+  (`components/SettingsDialog.tsx`: a gear at the right of the top bar, or Ctrl+,; it also holds the theme and the Photos folder).
   The filter panel's text boxes use their own suggestion list (`components/Suggest.tsx`, the `suggest` command:
   any word, closest first, then better known, up to 30 with an "and N more" line). Several text values mean
   "contains any of them" (`Op::Contains` takes a list); nations and positions stay exact. Icons are Lucide
@@ -79,7 +80,7 @@ staff and clubs. Windows first, Mac later.
   Shift+Enter filters Players instead); nations still filter Players. Clubs follow the Gender setting. The recent list
   mixes players, staff and clubs (`opened`; an older players-only history is read as players).
 - Photos: the profile header shows the picture the game uses, read from the game's own graphics folder; nothing
-  is copied or stored. The folder is, in order: the one chosen in the Database view's Photos card (saved in the
+  is copied or stored. The folder is, in order: the one chosen in the Settings dialog's Pictures section (saved in the
   `graphics_dir` setting; a folder above `graphics` steps into it), `FM_GRAPHICS`, then the newest
   `Documents\Sports Interactive\Football Manager NN\graphics` (OneDrive too).
   `app/src-tauri/src/photos.rs` builds an ID -> file lookup from every pack `config.xml`
