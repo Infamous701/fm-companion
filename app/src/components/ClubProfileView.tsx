@@ -12,6 +12,7 @@ import { tabForKey } from "../lib/tabs";
 import { teamLabels } from "../lib/teamType";
 import { NavProvider } from "../lib/nav";
 import { Badge, ListBadge, ListPhoto } from "./Badge";
+import { Star } from "./Star";
 import { BackIcon, SortDownIcon, SortUpIcon } from "./Icons";
 import { PlayerProfileView } from "./PlayerProfileView";
 import { Rating, ReputationBar } from "./Rating";
@@ -258,6 +259,7 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
                   {players.map((p) => (
                     <tr key={p.uid} onClick={() => setPerson({ kind: "player", uid: p.uid })}>
                       <td>
+                        <Star uid={p.uid} name={p.name} />
                         <ListPhoto uid={p.uid} name={p.name} />
                         <ListBadge kind="nation" uid={p.nation_uid} name={p.nation} />
                         {p.name}
@@ -292,6 +294,7 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
                 {staff.map((s) => (
                   <tr key={s.uid} onClick={() => setPerson({ kind: "staff", uid: s.uid })}>
                     <td>
+                      <Star uid={s.uid} name={s.name} />
                       <ListPhoto uid={s.uid} name={s.name} />
                       <ListBadge kind="nation" uid={s.nation_uid} name={s.nation} />
                       {s.name}

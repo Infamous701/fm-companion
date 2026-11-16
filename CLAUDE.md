@@ -26,8 +26,8 @@ staff and clubs. Windows first, Mac later.
   Scan history is still provisional: delete `fm-companion.db` and rescan once, so history starts clean.
 - Classes are recognised by MSVC RTTI type name (`class_names` in the layout), with the class
   offset as a cross-check. MSVC RTTI and FM string conventions live in the layout's `abi` block.
-- Milestone 2 (desktop app) is under way. Done: the in-game date is read (`layout.clock`, stored in
-  `scan.game_date`); `fm-store` has migrations (schema version 9; `club.is_women` is read from the game, and the Clubs tab follows the Gender setting; version 7 adds first-team average PA, average age and the head coach, computed per scan in `CLUB_FIRST_TEAM_SQL`; version 8 adds the club details read from the game: nation, league nation, professional status, facility levels, balance; version 9 replaces the single shortlist with named lists per save, `shortlist_list` and `shortlist_entry`, and a note per person, `person_note`) and the whole read side
+- Milestone 2 (desktop app) is complete as planned in `docs/design.md` (2026-11-17; the shortlists were its last item). Built: the in-game date is read (`layout.clock`, stored in
+  `scan.game_date`); `fm-store` has migrations (schema version 10; `club.is_women` is read from the game, and the Clubs tab follows the Gender setting; version 7 adds first-team average PA, average age and the head coach, computed per scan in `CLUB_FIRST_TEAM_SQL`; version 8 adds the club details read from the game: nation, league nation, professional status, facility levels, balance; version 9 replaces the single shortlist with named lists per save, `shortlist_list` and `shortlist_entry`, and a note per person, `person_note`; version 10 gives every save one default list) and the whole read side
   (filtered, sorted, paged player/staff/club lists, profiles, shortlist, saved filters, settings and
   verification marks; filters are built in Rust from a whitelist, never from UI SQL); and the app
   scaffold (`app/`: Tauri 2 shell `app/src-tauri` = crate `fm-app`, React + TypeScript + Vite UI)
@@ -86,8 +86,9 @@ staff and clubs. Windows first, Mac later.
   The filter fields `shortlisted` (any list), `list.<id>` (one list,
   named in the field list) and `note` start from the lists or notes, so they cost well under a millisecond. Every
   list member is held in the window (`lib/shortlists.tsx`, the `shortlist_entries` command; logic in `lib/shortlist.ts`),
-  so every star agrees. The star (`components/Star.tsx`) sits before the name in the Players and Staff lists (shown on
-  row hover unless filled) and in the profile header: a click puts someone on no list on the default list; a click
+  so every star agrees. The star (`components/Star.tsx`) sits before the name in the Players and Staff lists and the club
+  profile's squad tables (shown on row hover unless filled) and in the profile header (the search dropdown has none: its
+  rows are buttons, and a star is one too): a click puts someone on no list on the default list; a click
   on someone who is on the default list and nowhere else takes them off it; on anyone else, or on a right-click, it
   opens the list menu (tick lists, default first and tagged, New list, Remove from all lists). S does the same in a
   profile. The note (`components/NoteBox.tsx`) is
