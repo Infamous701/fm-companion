@@ -32,11 +32,10 @@ const roles: PlayerRoles = {
     { position: "MR", rating: 12, roles: [role("Playmaking Winger", 16.32)] },
   ],
   best: { name: "Free Role", position: "AMC", score: 17.7 },
-  close: 0.3,
 };
 
 describe("rolesFor", () => {
-  const atPaRoles = { ...roles, close: 0.5 };
+  const atPaRoles = { ...roles }; // a different object, so toBe tells the two apart
   it("ranks today's roles, or the projected ones when the At PA view is on and exists", () => {
     expect(rolesFor({ roles, at_pa: null }, false)).toBe(roles);
     expect(rolesFor({ roles, at_pa: null }, true)).toBe(roles);

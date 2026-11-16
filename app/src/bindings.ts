@@ -363,11 +363,7 @@ export type PlayerRoles = {
 /**
  * Positions he is rated at least `min_position_rating` at, best rated first.
  */
-positions: Array<PositionRoles>, best: BestRole, 
-/**
- * Scores closer than this are near-ties.
- */
-close: number, };
+positions: Array<PositionRoles>, best: BestRole, };
 
 export type StaffProfile = { person: PersonView, ca: number, pa: number, home_reputation: number | null, current_reputation: number | null, world_reputation: number | null, preferred_job: number | null, attributes: Array<NamedValue>, };
 

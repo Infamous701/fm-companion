@@ -13,7 +13,8 @@
 //! where `familiarity` is his rating at the position, or at the role's `moves_to` position if that is
 //! higher. Roles are listed only at positions rated `min_position_rating` or more. The score is a
 //! weighted average of attributes on the 1-20 scale, so it reads like an attribute. Scores closer than
-//! `close` are near-ties: the order the game lists such roles in is not predictable from attributes.
+//! the file's `scoring.close` (0.3) are near-ties: the order the game lists such roles in is not
+//! predictable from attributes. That is a research finding only; nothing here reads it.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -40,7 +41,6 @@ struct Scoring {
     unnecessary: f64,
     familiarity: Familiarity,
     min_position_rating: i64,
-    close: f64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -71,7 +71,7 @@ struct Model {
 fn load(json: &str) -> Result<Model, String> {
     let file: File = serde_json::from_str(json).map_err(|e| e.to_string())?;
     let s = &file.scoring;
-    if s.key * file.roles.len() as f64 <= 0.0 || s.preferable < 0.0 || s.min_position_rating < 1 || s.close < 0.0 {
+    if s.key * file.roles.len() as f64 <= 0.0 || s.preferable < 0.0 || s.min_position_rating < 1 {
         return Err("bad scoring numbers".into());
     }
     let roles: Vec<RoleDef> = file.roles.into_iter().filter(|r| r.phase == file.scoring.phase).collect();
@@ -130,8 +130,6 @@ pub struct PlayerRoles {
     /// Positions he is rated at least `min_position_rating` at, best rated first.
     pub positions: Vec<PositionRoles>,
     pub best: BestRole,
-    /// Scores closer than this are near-ties.
-    pub close: f64,
 }
 
 /// Rates the in-possession roles from attributes (1-20) and position ratings (1-20, all positions).
@@ -181,7 +179,7 @@ pub fn rate(attributes: &HashMap<String, f64>, ratings: &HashMap<String, i64>) -
             _ => Some((p, r)),
         })
         .map(|(p, r)| BestRole { name: r.name.clone(), position: p.position.clone(), score: r.score })?;
-    Some(PlayerRoles { positions: out, best, close: s.close })
+    Some(PlayerRoles { positions: out, best })
 }
 
 #[cfg(test)]

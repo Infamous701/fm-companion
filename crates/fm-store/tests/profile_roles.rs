@@ -52,7 +52,6 @@ fn profile_has_role_ratings_with_the_best_role() {
     assert_eq!((roles.best.name.as_str(), roles.best.position.as_str()), (want["name"].as_str().unwrap(), want["position"].as_str().unwrap()));
     assert!((roles.best.score - want["score"].as_f64().unwrap()).abs() < 1e-9);
     assert!(roles.positions.iter().all(|pr| pr.rating >= 12));
-    assert!(roles.close > 0.0);
 }
 
 #[test]
