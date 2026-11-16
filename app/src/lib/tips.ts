@@ -1,21 +1,64 @@
-// One-line tips for the start screen. Each describes something the app really does.
+// One-line tips for the start screen. Each describes something the app really does. Pure; unit-tested.
+//
+// Every tip has an id (kept when a tip is reworded slightly; a new id when it says something new) and the date it was
+// added. The start screen shows tips the user has not seen yet first, newest first, so a new feature's tip comes up on
+// the next start instead of by chance; once every tip has been seen they come round in a shuffled order.
 
-export const TIPS: string[] = [
-  "Press / or Ctrl+K to search players, staff and clubs from anywhere.",
-  "Type filters straight into the search box, like pa 150- age -21 pos st, and press Enter.",
-  "Right-click a column heading to add another column right after it.",
-  "Shift+click a column heading to sort by a second column.",
-  "Save the filters, sort and columns you like together as a View.",
-  "Press [ and ] to turn pages, and Ctrl+Home or Ctrl+End to jump to the first or last.",
-  "With a profile open, the ↑ and ↓ keys step through the list, across pages.",
-  "Drag the edge of the filter panel to make it wider or narrower.",
-  "Open a club to see its squad and staff, one team at a time.",
-  "Press Ctrl+, to open the settings: theme, currency, wages, gender and pictures.",
-  "Drag a column heading to move it, and its right edge to resize it.",
+export interface Tip {
+  id: string;
+  text: string;
+  /** yyyy-mm-dd; on the same date, a tip further down the list counts as newer. */
+  added: string;
+}
+
+export const TIPS: Tip[] = [
+  { id: "search-keys", added: "2026-11-16", text: "Press / or Ctrl+K to search players, staff and clubs from anywhere." },
+  { id: "typed-filters", added: "2026-11-16", text: "Type filters straight into the search box, like pa 150- age -21 pos st, and press Enter." },
+  { id: "heading-menu", added: "2026-11-16", text: "Right-click a column heading to add another column right after it." },
+  { id: "second-sort", added: "2026-11-16", text: "Shift+click a column heading to sort by a second column." },
+  { id: "views", added: "2026-11-16", text: "Save the filters, sort and columns you like together as a View." },
+  { id: "paging-keys", added: "2026-11-16", text: "Press [ and ] to turn pages, and Ctrl+Home or Ctrl+End to jump to the first or last." },
+  { id: "profile-arrows", added: "2026-11-16", text: "With a profile open, the ↑ and ↓ keys step through the list, across pages." },
+  { id: "panel-width", added: "2026-11-16", text: "Drag the edge of the filter panel to make it wider or narrower." },
+  { id: "club-teams", added: "2026-11-16", text: "Open a club to see its squad and staff, one team at a time." },
+  { id: "settings-key", added: "2026-11-16", text: "Press Ctrl+, to open the settings: theme, currency, wages, gender and pictures." },
+  { id: "move-columns", added: "2026-11-16", text: "Drag a column heading to move it, and its right edge to resize it." },
+  {
+    id: "staff-typed-filters",
+    added: "2026-11-16",
+    text: "On the Staff screen, filters typed in the search box go to the Staff list, like ca 140- or col world_reputation.",
+  },
+  { id: "staff-my-team", added: "2026-11-16", text: "The My Team quick filter on the Staff screen lists everyone employed at your club, in all its teams." },
+  { id: "pictures-off", added: "2026-11-16", text: "Club badges, flags and photos in the lists can be turned off in Settings (Ctrl+,), under Pictures." },
+  {
+    id: "pictures-folder",
+    added: "2026-11-16",
+    text: "Badges, flags and photos come from your own logo and face packs; choose their folder in Settings under Pictures.",
+  },
+  { id: "search-clubs", added: "2026-11-16", text: "Search finds staff and clubs too: pick a club to open its profile, or Shift+Enter to list its players." },
+  { id: "tip-arrows", added: "2026-11-16", text: "Use the ‹ › arrows beside a tip, or the ← → keys, to read the other tips." },
 ];
 
-/** A tip for `random` (a number from 0 up to but not including 1, as `Math.random()` gives). */
-export function pickTip(random: number): string {
-  const i = Math.min(TIPS.length - 1, Math.max(0, Math.floor(random * TIPS.length)));
-  return TIPS[i];
+/**
+ * The order to show the tips in: those not seen yet first, newest first (a later date, then further down the list);
+ * then the seen ones in an order shuffled by `random` (a function giving numbers from 0 up to 1, like `Math.random`).
+ * Every tip appears exactly once.
+ */
+export function tipOrder(tips: Tip[], seen: ReadonlySet<string>, random: () => number): Tip[] {
+  const newest = (a: [Tip, number], b: [Tip, number]) => (a[0].added === b[0].added ? b[1] - a[1] : a[0].added < b[0].added ? 1 : -1);
+  const indexed = tips.map((t, i) => [t, i] as [Tip, number]);
+  const unseen = indexed.filter(([t]) => !seen.has(t.id)).sort(newest).map(([t]) => t);
+  const old = indexed.filter(([t]) => seen.has(t.id)).map(([t]) => t);
+  // Fisher-Yates
+  for (let i = old.length - 1; i > 0; i--) {
+    const j = Math.min(i, Math.floor(random() * (i + 1)));
+    [old[i], old[j]] = [old[j], old[i]];
+  }
+  return [...unseen, ...old];
+}
+
+/** The ids worth remembering: those of tips that still exist (a removed tip's id is dropped), plus the one just shown. */
+export function markSeen(seen: readonly string[], id: string, tips: Tip[] = TIPS): string[] {
+  const live = new Set(tips.map((t) => t.id));
+  return [...new Set([...seen, id])].filter((s) => live.has(s));
 }

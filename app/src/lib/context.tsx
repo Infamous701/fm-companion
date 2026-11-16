@@ -14,6 +14,12 @@ interface AppContextValue {
   /** Whose records every list shows. */
   gender: Gender;
   setGender: (g: Gender) => void;
+  /** Club badges, flags and league logos on list rows and in the search (Settings; on unless turned off). */
+  listBadges: boolean;
+  setListBadges: (on: boolean) => void;
+  /** Small round photos on list rows, in squad tables and in the search (Settings; on unless turned off). */
+  listPhotos: boolean;
+  setListPhotos: (on: boolean) => void;
   unverified: Unverified;
   layout: LayoutStatus | null;
   /** What the scan of the game is doing, and how the last one ended. */
@@ -31,6 +37,10 @@ const AppContext = createContext<AppContextValue>({
   setMoney: () => {},
   gender: DEFAULT_GENDER,
   setGender: () => {},
+  listBadges: true,
+  setListBadges: () => {},
+  listPhotos: true,
+  setListPhotos: () => {},
   unverified: new Unverified([]),
   layout: null,
   scan: null,
@@ -46,6 +56,8 @@ export function useApp(): AppContextValue {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [money, setMoneyState] = useState<MoneySetting>(DEFAULT_MONEY);
   const [gender, setGenderState] = useState<Gender>(DEFAULT_GENDER);
+  const [listBadges, setListBadgesState] = useState(true);
+  const [listPhotos, setListPhotosState] = useState(true);
   const [layout, setLayout] = useState<LayoutStatus | null>(null);
   const [scan, setScan] = useState<ScanStatus | null>(null);
   const [dataVersion, setDataVersion] = useState(0);
@@ -61,6 +73,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!cancelled) setMoneyState(moneyFromSettings((k) => values.get(k)));
         const g = await api.settingGet("gender");
         if (!cancelled && isGender(g)) setGenderState(g);
+        const b = await api.settingGet("list_badges");
+        if (!cancelled && b === "off") setListBadgesState(false);
+        const ph = await api.settingGet("list_photos");
+        if (!cancelled && ph === "off") setListPhotosState(false);
       } catch {
         /* settings are a convenience: the defaults are fine if they cannot be read */
       }
@@ -116,6 +132,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })();
   }, []);
 
+  const setListBadges = useCallback((on: boolean) => {
+    setListBadgesState(on);
+    api.settingSet("list_badges", on ? "on" : "off").catch(() => {
+      /* not saved: it applies for this session */
+    });
+  }, []);
+
+  const setListPhotos = useCallback((on: boolean) => {
+    setListPhotosState(on);
+    api.settingSet("list_photos", on ? "on" : "off").catch(() => {
+      /* not saved: it applies for this session */
+    });
+  }, []);
+
   const setGender = useCallback((g: Gender) => {
     setGenderState(g);
     api.settingSet("gender", g).catch(() => {
@@ -125,8 +155,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const unverified = useMemo(() => new Unverified(layout?.unverified ?? []), [layout]);
   const value = useMemo(
-    () => ({ money, setMoney, gender, setGender, unverified, layout, scan, rescan, dataVersion, settingsLoaded }),
-    [money, setMoney, gender, setGender, unverified, layout, scan, rescan, dataVersion, settingsLoaded],
+    () => ({ money, setMoney, gender, setGender, listBadges, setListBadges, listPhotos, setListPhotos, unverified, layout, scan, rescan, dataVersion, settingsLoaded }),
+    [money, setMoney, gender, setGender, listBadges, setListBadges, listPhotos, setListPhotos, unverified, layout, scan, rescan, dataVersion, settingsLoaded],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

@@ -13,9 +13,9 @@ export interface ClubColumn {
 
 /** Every column, in table order. The club's name is always shown. */
 export const CLUB_COLUMNS: readonly ClubColumn[] = [
-  { key: "name", label: "Club", width: 240 },
-  { key: "nation", label: "Nation", width: 150 },
-  { key: "division", label: "Division", width: 220 },
+  { key: "name", label: "Club", width: 262 },
+  { key: "nation", label: "Nation", width: 172 },
+  { key: "division", label: "Division", width: 242 },
   { key: "reputation", label: "Reputation", width: 120, numeric: true, firstDesc: true },
   { key: "reputation_level", label: "Level", width: 120, firstDesc: true },
   { key: "first_team_players", label: "Players", width: 90, numeric: true, firstDesc: true },

@@ -86,7 +86,18 @@ staff and clubs. Windows first, Mac later.
   `app/src-tauri/src/photos.rs` builds an ID -> file lookup from every pack `config.xml`
   (`to="graphics/pictures/person/<id>/portrait"`, regens as `r-<id>`; first mapping wins), in the background at
   start (about 10 s), and rebuilds it on a miss at most every 30 s so a re-run regen tool shows up. No mapping =
-  a neutral silhouette (the game's own generated faces are not readable). Real-folder check:
+  a neutral silhouette (the game's own generated faces are not readable). The same lookup reads logo packs:
+  club badges (`club/<id>/logo`), competition logos (`comp/<id>/logo`) and nation flags (`nation/<id>/flag`), keyed by
+  the game IDs the database stores (`PictureKind`). They are served at a `pic` address (`pic://club/676`; the window sees
+  `http://pic.localhost/club%2F676`; registered in `lib.rs`, allowed for images only in the CSP; a 404 when no pack has
+  one), so a list page's dozens load in parallel and are cached by the window (`lib/pictures.ts`,
+  `components/Badge.tsx`, which draws nothing until loaded and nothing on a 404). Shown in the player/staff profile
+  header (flag, club badge, league logo), the club profile header, and (`ListBadge`, the "Badges in lists" setting,
+  `list_badges` in the database) the Players, Staff and Clubs lists, the club profile's squad tables and the search.
+  Photos go to the same places through the same address (`person/<id>`; `ListPhoto`, round, initials underneath until
+  it loads; "Photos in lists", `list_photos`). A miss from the `pic` address never rebuilds the lookup (a rebuild takes
+  about 2 s and held a page's photos up); only a profile's `person_photo` does.
+  Configs are searched 8 levels deep (logo packs nest deeper than face packs). Real-folder check:
   `cargo test -p fm-app --release --lib photos::tests::real_graphics -- --ignored --nocapture`.
 - The app writes `app.log` (start, window close, exit, panics) to `%APPDATA%\dev.fmcompanion.app\`.
   Env overrides: `FM_DB`, `FM_LAYOUTS`, `FM_GRAPHICS`. A UI can be driven and screenshotted without touching the mouse
@@ -148,6 +159,10 @@ staff and clubs. Windows first, Mac later.
   been run against the game.
 - Name branches after the work, e.g. `claude/color-themes` or `claude/staff-list`, not random
   words. If a session hands you a generated branch name, rename it before opening a pull request.
+- Every new user-facing feature: check whether it deserves a start-screen tip (`app/src/lib/tips.ts`), and add one
+  if a user could miss it (a shortcut, a hidden gesture, a setting, a screen-specific behaviour). One sentence,
+  ending in a full stop, saying what to do and where; true of the app as built. Say in the report which tip was
+  added, or why none was. Remove or reword a tip when the feature it describes changes.
 
 ## Commands
 

@@ -10,6 +10,7 @@ import { countByTeam, initialTeam, membersOf, type TeamKey } from "../lib/squads
 import { clickSquadSort, DEFAULT_SORT, positionRank, sortSquad, type SquadSort } from "../lib/squadSort";
 import { tabForKey } from "../lib/tabs";
 import { teamLabels } from "../lib/teamType";
+import { Badge, ListBadge, ListPhoto } from "./Badge";
 import { BackIcon, SortDownIcon, SortUpIcon } from "./Icons";
 import { PlayerProfileView } from "./PlayerProfileView";
 import { Rating, ReputationBar } from "./Rating";
@@ -76,10 +77,25 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
   return (
     <>
       <header className="card club-head">
-        <h1>{club.name}</h1>
-        <p className="muted">
-          {[club.nation, club.division ?? "No division", statusWord(club.professional_status)].filter(Boolean).join(" · ")}
-        </p>
+        <div className="club-title">
+          <Badge kind="club" uid={club.uid} name={club.name} className="pic-club-lg" />
+          <div>
+            <h1>{club.name}</h1>
+            <p className="muted club-sub">
+              {club.nation && (
+                <span>
+                  <Badge kind="nation" uid={club.nation_uid} name={club.nation} className="pic-inline" />
+                  {club.nation}
+                </span>
+              )}
+              <span>
+                <Badge kind="competition" uid={club.division ? club.competition_uid : null} name={club.division} className="pic-inline" />
+                {club.division ?? "No division"}
+              </span>
+              {statusWord(club.professional_status) && <span>{statusWord(club.professional_status)}</span>}
+            </p>
+          </div>
+        </div>
 
         <div className="club-tiles">
           <div title="The first team's reputation, and the level the game shows for it">
@@ -240,7 +256,11 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
                 <tbody>
                   {players.map((p) => (
                     <tr key={p.uid} onClick={() => setPerson({ kind: "player", uid: p.uid })}>
-                      <td>{p.name}</td>
+                      <td>
+                        <ListPhoto uid={p.uid} name={p.name} />
+                        <ListBadge kind="nation" uid={p.nation_uid} name={p.nation} />
+                        {p.name}
+                      </td>
                       <td>{p.best_position ?? ""}</td>
                       <td className="num">{p.age ?? ""}</td>
                       <td className="num">
@@ -270,7 +290,11 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
               <tbody>
                 {staff.map((s) => (
                   <tr key={s.uid} onClick={() => setPerson({ kind: "staff", uid: s.uid })}>
-                    <td>{s.name}</td>
+                    <td>
+                      <ListPhoto uid={s.uid} name={s.name} />
+                      <ListBadge kind="nation" uid={s.nation_uid} name={s.nation} />
+                      {s.name}
+                    </td>
                     <td>{staffJobLabel(s.job_type)}</td>
                     <td className="num">{s.age ?? ""}</td>
                     <td className="num">

@@ -62,6 +62,8 @@ pub struct NamedValue {
 pub struct ContractView {
     pub club: Option<String>,
     pub club_uid: Option<u32>,
+    /// The game's ID of the team's league (for its picture).
+    pub competition_uid: Option<u32>,
     pub team_type: Option<i64>,
     pub division: Option<String>,
     /// Whole pounds.
@@ -90,6 +92,8 @@ pub struct PersonView {
     pub is_female: bool,
     pub nation: Option<String>,
     pub nation_code: Option<String>,
+    /// The game's ID of the nation (for its flag).
+    pub nation_uid: Option<u32>,
     /// `false`: someone else has the same display name.
     pub name_is_unique: bool,
     /// The eight hidden personality values, in the game's order; empty when not read.
@@ -215,6 +219,8 @@ pub struct PersonHit {
     pub age: Option<i64>,
     pub is_female: bool,
     pub club: Option<String>,
+    /// The game's ID of the club (for its badge).
+    pub club_uid: Option<u32>,
     /// The job of a member of staff (the contract's job type; see the UI's job names).
     pub job_type: Option<i64>,
     pub ca: i64,
@@ -375,7 +381,7 @@ impl Store {
         let (today, _) = self.reference_date()?;
         let sql = expand(
             "SELECT pe.person_uid, pe.display_name, pe.kind, {age}, pe.is_female, cl.name,
-                    COALESCE(pl.current_ability, st.current_ability, 0), v.result, co.job_type
+                    COALESCE(pl.current_ability, st.current_ability, 0), v.result, co.job_type, co.club_uid
              FROM person pe
              LEFT JOIN player pl ON pl.person_uid = pe.person_uid
              LEFT JOIN staff st ON st.person_uid = pe.person_uid
@@ -411,6 +417,7 @@ impl Store {
                     age: r.get(3)?,
                     is_female: r.get(4)?,
                     club: r.get(5)?,
+                    club_uid: r.get(9)?,
                     job_type: r.get(8)?,
                     ca: r.get(6)?,
                     verification: r.get(7)?,
@@ -427,7 +434,7 @@ impl Store {
             "SELECT pe.display_name, pe.first_name, pe.last_name, pe.common_name, pe.kind, pe.birth_date,
                     pe.is_female, pe.name_is_unique, {{age}}, n.name, n.short_name,
                     pe.adaptability, pe.ambition, pe.loyalty, pe.pressure, pe.professionalism,
-                    pe.sportsmanship, pe.temperament, pe.controversy
+                    pe.sportsmanship, pe.temperament, pe.controversy, pe.nation_uid
              FROM person pe LEFT JOIN nation n ON n.nation_uid = pe.nation_uid
              WHERE pe.person_uid = ?1"
         );
@@ -456,6 +463,7 @@ impl Store {
                     is_female: r.get(6)?,
                     nation: r.get(9)?,
                     nation_code: r.get(10)?,
+                    nation_uid: r.get(19)?,
                     name_is_unique: r.get(7)?,
                     personality: if personality.len() == PERSONALITY.len() { personality } else { Vec::new() },
                     contract: None,
@@ -469,7 +477,7 @@ impl Store {
             .query_row(
                 "SELECT cl.name, co.club_uid, t.team_type, comp.name, co.weekly_wage, co.expires_on,
                         co.squad_number, co.job_type, co.transfer_listed, co.listed_by_request,
-                        co.not_for_sale, co.release_clause_set, co.listed_for_loan
+                        co.not_for_sale, co.release_clause_set, co.listed_for_loan, t.competition_uid
                  FROM contract co
                  LEFT JOIN club cl ON cl.club_uid = co.club_uid
                  LEFT JOIN team t ON t.team_id = co.team_id
@@ -480,6 +488,7 @@ impl Store {
                     Ok(ContractView {
                         club: r.get(0)?,
                         club_uid: r.get(1)?,
+                        competition_uid: r.get(13)?,
                         team_type: r.get(2)?,
                         division: r.get(3)?,
                         wage: r.get(4)?,

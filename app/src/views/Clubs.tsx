@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { FieldDef, Filter, Page, Sort, ClubRow } from "../bindings";
 import { OpenClub } from "../components/ClubProfileView";
+import { ListBadge } from "../components/Badge";
 import { Drawer } from "../components/Drawer";
 import { FilterChips } from "../components/FilterChips";
 import { FilterPanel } from "../components/FilterPanel";
@@ -155,9 +156,19 @@ export function Clubs({ open, onOpened }: { open?: OpenRequest | null; onOpened?
   const cell = (c: ClubColumn, r: ClubRow) => {
     switch (c.key) {
       case "name":
-        return r.name;
+        return (
+          <>
+            <ListBadge kind="club" uid={r.uid} name={r.name} />
+            {r.name}
+          </>
+        );
       case "division":
-        return r.division ?? "";
+        return (
+          <>
+            <ListBadge kind="competition" uid={r.division ? r.competition_uid : null} name={r.division} />
+            {r.division ?? ""}
+          </>
+        );
       case "reputation":
         return r.reputation == null ? "" : <ReputationBar n={r.reputation} />;
       case "first_team_players":
@@ -173,7 +184,12 @@ export function Clubs({ open, onOpened }: { open?: OpenRequest | null; onOpened?
       case "captain":
         return r.captain ?? "";
       case "nation":
-        return r.nation ?? "";
+        return (
+          <>
+            <ListBadge kind="nation" uid={r.nation_uid} name={r.nation} />
+            {r.nation ?? ""}
+          </>
+        );
       case "reputation_level":
         return reputationLevelWord(r.reputation_level);
       case "professional_status":

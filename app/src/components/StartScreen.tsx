@@ -5,8 +5,9 @@ import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { describeScan } from "../lib/scanBar";
 import { describeStartup, greeting } from "../lib/startup";
-import { pickTip } from "../lib/tips";
-import { CheckIcon } from "./Icons";
+import { loadJson, saveJson } from "../lib/persist";
+import { markSeen, tipOrder, TIPS } from "../lib/tips";
+import { CheckIcon, PageNextIcon, PagePrevIcon } from "./Icons";
 import { PitchArt } from "./PitchArt";
 
 /** How long it takes to fade out (the same as the CSS). */
@@ -29,8 +30,20 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
   const [leaving, setLeaving] = useState(false);
   const [stuck, setStuck] = useState(false);
   const [forced, setForced] = useState(false);
-  // a tip for this start, picked once
-  const [tip] = useState(() => pickTip(Math.random()));
+  // the tips in the order to show them (unseen first, newest first), worked out once per start; the arrows step
+  // through them all
+  const [tips] = useState(() =>
+    tipOrder(TIPS, new Set(loadJson<string[]>("tips.seen", [], (v): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string"))), Math.random),
+  );
+  const [tipAt, setTipAt] = useState(0);
+  const tip = tips[tipAt];
+  // a tip on screen counts as seen (kept on this computer)
+  useEffect(() => {
+    if (!tip) return;
+    const seen = loadJson<string[]>("tips.seen", [], (v): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string"));
+    saveJson("tips.seen", markSeen(seen, tip.id));
+  }, [tip]);
+  const stepTip = (delta: 1 | -1) => setTipAt((i) => (i + delta + tips.length) % tips.length);
   const finished = useRef(onFinished);
   finished.current = onFinished;
 
@@ -63,9 +76,15 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
   }, [go]);
 
   // A key press goes in: on the first-run welcome only Enter or Escape (carrying on without data), otherwise any key
+  // but the left and right arrows, which step through the tips
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || ["Shift", "Control", "Alt", "Meta"].includes(e.key)) return;
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        stepTip(e.key === "ArrowLeft" ? -1 : 1);
+        return;
+      }
       if (welcome) {
         if (e.key === "Escape" || e.key === "Enter") skip();
       } else if (view.ready) setEntered(true);
@@ -173,11 +192,25 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
         )}
       </div>
       {/* at the bottom of the screen: a tip */}
-      <div className="start-foot">
-        <p className="start-tip">
-          <span>Tip</span> {tip}
-        </p>
-      </div>
+      {tip && (
+        <div className="start-foot">
+          {/* the arrows only browse: a click on them must not count as "go in" */}
+          <div className="start-tip-row" onClick={(e) => e.stopPropagation()}>
+            <button className="btn quiet icon start-tip-step" onClick={() => stepTip(-1)} aria-label="Previous tip" title="Previous tip (←)">
+              <PagePrevIcon />
+            </button>
+            <p className="start-tip" aria-live="polite">
+              <span>Tip</span> {tip.text}
+            </p>
+            <button className="btn quiet icon start-tip-step" onClick={() => stepTip(1)} aria-label="Next tip" title="Next tip (→)">
+              <PageNextIcon />
+            </button>
+          </div>
+          <p className="start-tip-count muted">
+            {tipAt + 1} of {tips.length}
+          </p>
+        </div>
+      )}
     </div>
   );
 }

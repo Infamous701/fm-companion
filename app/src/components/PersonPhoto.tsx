@@ -2,12 +2,16 @@ import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { initials } from "../lib/initials";
 import { createPhotoCache } from "../lib/photoCache";
+import { forgetBadges } from "./Badge";
 import { SilhouetteIcon } from "./Icons";
 
 const photos = createPhotoCache((uid) => api.personPhoto(uid));
 
-/** The pictures folder changed: photos read from the old one must not be shown again. */
-export const forgetPhotos = () => photos.clear();
+/** The pictures folder changed: photos (and badges) read from the old one must not be shown again. */
+export const forgetPhotos = () => {
+  photos.clear();
+  forgetBadges();
+};
 
 /**
  * The picture the game shows for this person, read from its own graphics folder. Without one: their initials, in the

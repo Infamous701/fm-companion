@@ -9,6 +9,7 @@ import { formatNumber } from "../lib/format";
 import { addOpened, addSearch, emptyHistory, historyKey, personMeta, readHistory, type History, type Recent } from "../lib/history";
 import { staffJobLabel } from "../lib/jobs";
 import { loadJson, saveJson } from "../lib/persist";
+import { ListBadge, ListPhoto } from "./Badge";
 import { CloseIcon, HistoryIcon, SearchIcon, TrashIcon } from "./Icons";
 import { classify, clubMeta, countText, filterTrouble, nameFilter, SEARCH_CAP, visibleClubs, visibleHits, visiblePlaces, type SearchAsk } from "../lib/search";
 import { selectableFields } from "../lib/sheet";
@@ -461,8 +462,14 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                   onMouseEnter={() => setActive(i)}
                   onClick={() => openPlayer(h)}
                 >
-                  <span className="gsearch-name">{h.name}</span>
-                  <span className="gsearch-meta muted">{personMeta(h.age, h.club)}</span>
+                  <span className="gsearch-name">
+                    <ListPhoto uid={h.uid} name={h.name} />
+                    {h.name}
+                  </span>
+                  <span className="gsearch-meta muted">
+                    <ListBadge kind="club" uid={h.club_uid} name={h.club} />
+                    {personMeta(h.age, h.club)}
+                  </span>
                   <span className="gsearch-ca">{h.ca}</span>
                 </button>
               ))}
@@ -490,8 +497,14 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                     onMouseEnter={() => setActive(i)}
                     onClick={() => openStaff(h)}
                   >
-                    <span className="gsearch-name">{h.name}</span>
-                    <span className="gsearch-meta muted">{personMeta(staffJobLabel(h.job_type), h.club)}</span>
+                    <span className="gsearch-name">
+                      <ListPhoto uid={h.uid} name={h.name} />
+                      {h.name}
+                    </span>
+                    <span className="gsearch-meta muted">
+                      <ListBadge kind="club" uid={h.club_uid} name={h.club} />
+                      {personMeta(staffJobLabel(h.job_type), h.club)}
+                    </span>
                     <span className="gsearch-ca">{h.ca}</span>
                   </button>
                 );
@@ -518,7 +531,10 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                     onMouseEnter={() => setActive(i)}
                   >
                     <button role="option" aria-selected={i === active} className="gsearch-split-main" title={p.name} onClick={() => openClub(p)}>
-                      <span className="gsearch-name">{p.name}</span>
+                      <span className="gsearch-name">
+                        <ListBadge kind="club" uid={p.uid} name={p.name} />
+                        {p.name}
+                      </span>
                       <span className="gsearch-meta muted">{clubMeta(p)}</span>
                     </button>
                     <button className="gsearch-side" title={`List the players at ${p.name} (Shift+Enter)`} onClick={() => filterBy(p)}>
@@ -547,7 +563,10 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                     onMouseEnter={() => setActive(i)}
                     onClick={() => filterBy(p)}
                   >
-                    <span className="gsearch-name">{p.name}</span>
+                    <span className="gsearch-name">
+                      <ListBadge kind="nation" uid={p.uid} name={p.name} />
+                      {p.name}
+                    </span>
                     <span className="gsearch-meta muted">Nation</span>
                   </button>
                 );

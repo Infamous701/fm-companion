@@ -10,6 +10,7 @@ import { contractJobName, showContractJob } from "../lib/jobs";
 import { preferredFoot } from "../lib/foot";
 import { abilityBand, isTopRating, ratingBand } from "../lib/ratings";
 import { SHIRT_PATH, SHIRT_VIEWBOX } from "../lib/shirt";
+import { Badge } from "./Badge";
 import { CopyButton } from "./CopyButton";
 import { PersonPhoto } from "./PersonPhoto";
 import { PositionList } from "./PositionList";
@@ -74,7 +75,10 @@ export function ProfileHeader({
         )}
       </h2>
       <p className="chips">
-        <span title={p.nation_code ?? undefined}>{p.nation ?? "Unknown nation"}</span>
+        <span title={p.nation_code ?? undefined}>
+          <Badge kind="nation" uid={p.nation_uid} name={p.nation} className="pic-inline" />
+          {p.nation ?? "Unknown nation"}
+        </span>
         <span title={`${p.age ?? "?"} years old`}>
           {p.age ?? "?"} <span className="muted">({formatDate(p.birth_date)})</span>
         </span>
@@ -86,8 +90,15 @@ export function ProfileHeader({
       {c ? (
         <dl className="facts">
           <Fact label="Club">
+            <Badge kind="club" uid={c.club_uid} name={c.club} className="pic-inline" />
             {c.club ?? "(no club)"}
-            {c.division ? <span className="muted"> · {c.division}</span> : null}
+            {c.division ? (
+              <span className="muted">
+                {" · "}
+                <Badge kind="competition" uid={c.competition_uid} name={c.division} className="pic-inline" />
+                {c.division}
+              </span>
+            ) : null}
           </Fact>
           {value}
           <Fact label="Contract">

@@ -28,7 +28,7 @@ function Row({ title, hint, children }: { title: string; hint: string; children:
  * button or a click outside closes it.
  */
 export function SettingsDialog({ theme, onTheme, onClose }: { theme: Theme; onTheme: (t: Theme) => void; onClose: () => void }) {
-  const { money, setMoney, gender, setGender } = useApp();
+  const { money, setMoney, gender, setGender, listBadges, setListBadges, listPhotos, setListPhotos } = useApp();
   const root = useRef<HTMLDivElement>(null);
 
   // Escape closes (a dropdown that is open closes first: it handles Escape itself and stops it here), and the
@@ -98,6 +98,32 @@ export function SettingsDialog({ theme, onTheme, onClose }: { theme: Theme; onTh
 
           <section className="set-section" aria-label="Pictures">
             <h3>Pictures</h3>
+            <Row title="Photos in lists" hint="Small round photos of players and staff in the lists, squads and search, from the game's graphics folder.">
+              <Dropdown
+                label="Photos in lists"
+                showLabel={false}
+                width="8rem"
+                value={listPhotos ? "on" : "off"}
+                options={[
+                  { value: "on", label: "Show" },
+                  { value: "off", label: "Hide" },
+                ]}
+                onChange={(v) => setListPhotos(v === "on")}
+              />
+            </Row>
+            <Row title="Badges in lists" hint="Club badges, flags and league logos beside the names in the lists and the search, from your logo packs.">
+              <Dropdown
+                label="Badges in lists"
+                showLabel={false}
+                width="8rem"
+                value={listBadges ? "on" : "off"}
+                options={[
+                  { value: "on", label: "Show" },
+                  { value: "off", label: "Hide" },
+                ]}
+                onChange={(v) => setListBadges(v === "on")}
+              />
+            </Row>
             <PhotosCard />
           </section>
         </div>

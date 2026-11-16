@@ -68,11 +68,17 @@ chosen: string | null,
  */
 mapped: number | null, };
 
+export type PictureKind = "person" | "club" | "competition" | "nation";
+
 export type PersonHit = { uid: number, name: string, 
 /**
  * `player`, `player_staff` or `staff`.
  */
 kind: string, age: number | null, is_female: boolean, club: string | null, 
+/**
+ * The game's ID of the club (for its badge).
+ */
+club_uid: number | null, 
 /**
  * The job of a member of staff (the contract's job type; see the UI's job names).
  */
@@ -180,11 +186,19 @@ value: number | null, not_for_sale: boolean,
  */
 wage: number | null, expires: string | null, 
 /**
+ * The game's IDs of the nation and of the team's league (for their pictures).
+ */
+nation_uid: number | null, competition_uid: number | null, 
+/**
  * The values of the query's `columns`, by key; a key is missing when the value is NULL.
  */
 extra: { [key in string]?: Value }, };
 
 export type StaffRow = { uid: number, name: string, age: number | null, is_female: boolean, nation: string | null, nation_code: string | null, club: string | null, club_uid: number | null, division: string | null, ca: number, pa: number, preferred_job: number | null, job_type: number | null, wage: number | null, expires: string | null, 
+/**
+ * The game's IDs of the nation and of the team's league (for their pictures).
+ */
+nation_uid: number | null, competition_uid: number | null, 
 /**
  * The values of the query's `columns`, by key; a key is missing when the value is NULL.
  */
@@ -228,6 +242,10 @@ captain_uid: number | null, captain: string | null, vice_captain_uid: number | n
  */
 reputation_level: number | null, 
 /**
+ * The game's IDs of the club's nation and of its first team's league (for their pictures).
+ */
+nation_uid: number | null, competition_uid: number | null, 
+/**
  * The values of the query's `columns`, by key; a key is missing when the value is NULL.
  */
 extra: { [key in string]?: Value }, };
@@ -238,6 +256,10 @@ export type FieldDef = { key: string, label: string, group: string, kind: FieldK
 
 export type PersonView = { uid: number, name: string, first_name: string | null, last_name: string | null, common_name: string | null, kind: string, birth_date: string | null, age: number | null, is_female: boolean, nation: string | null, nation_code: string | null, 
 /**
+ * The game's ID of the nation (for its flag).
+ */
+nation_uid: number | null, 
+/**
  * `false`: someone else has the same display name.
  */
 name_is_unique: boolean, 
@@ -246,7 +268,11 @@ name_is_unique: boolean,
  */
 personality: Array<NamedValue>, contract: ContractView | null, verification: VerificationMark | null, };
 
-export type ContractView = { club: string | null, club_uid: number | null, team_type: number | null, division: string | null, 
+export type ContractView = { club: string | null, club_uid: number | null, 
+/**
+ * The game's ID of the team's league (for its picture).
+ */
+competition_uid: number | null, team_type: number | null, division: string | null, 
 /**
  * Whole pounds.
  */

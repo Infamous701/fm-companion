@@ -1,4 +1,4 @@
-//! Player and staff photos, found the way the game finds them.
+//! Player and staff photos, and club badges, competition logos and nation flags, found the way the game finds them.
 //!
 //! FM keeps pictures in `Documents/Sports Interactive/Football Manager NN/graphics`. A picture pack
 //! has a `config.xml` that maps each picture to a place in the game's resource system, e.g.
@@ -7,6 +7,10 @@
 //! `from` is a file next to the config (without its extension); the number in `to` is the person's
 //! unique ID, the same ID the scanner stores. Nothing is copied or stored: the file is read where it
 //! is, when a profile asks for it.
+//!
+//! Logo packs use the same mechanism: `graphics/pictures/club/676/logo` (a club's badge),
+//! `graphics/pictures/comp/11/logo` (a competition's), `graphics/pictures/nation/765/flag` (a nation's flag), keyed
+//! by the game's own IDs, which the scanner stores too.
 //!
 //! The lookup is built once from every config under the graphics folder. When two configs map the
 //! same ID, the first one (in path order) wins. A person with no mapping has no photo, and a mapping
@@ -18,21 +22,36 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// How many folder levels, the graphics folder itself included, are searched for a `config.xml`:
-/// `graphics/sortitoutsi_cutout_megapack/sortitoutsi/faces/config.xml` is the fourth.
-const CONFIG_DEPTH: usize = 4;
+/// `graphics/sortitoutsi_cutout_megapack/sortitoutsi/faces/config.xml` is the fourth; logo packs go deeper
+/// (`graphics/Megapack TCM26/Logos TCM26/Men/Europe/England/Clubs/config.xml` is the seventh).
+const CONFIG_DEPTH: usize = 8;
 /// A miss rebuilds the lookup only if it is older than this, so a profile for someone with no photo
 /// does not rescan the folders every time.
 const REBUILD_AFTER: Duration = Duration::from_secs(30);
 /// Pictures are small; anything bigger than this is not a portrait.
 const MAX_PICTURE_BYTES: u64 = 4 * 1024 * 1024;
 
+/// What a picture is of; each kind is keyed by the game's ID for that kind of thing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum PictureKind {
+    /// A player's or staff member's portrait (`pictures/person/<id>/portrait`).
+    Person,
+    /// A club's badge (`pictures/club/<id>/logo`).
+    Club,
+    /// A competition's logo (`pictures/comp/<id>/logo`).
+    Competition,
+    /// A nation's flag (`pictures/nation/<id>/flag`; packs also map a federation crest as `logo`).
+    Nation,
+}
+
 #[derive(Default)]
 struct Index {
-    paths: HashMap<u32, PathBuf>,
+    paths: HashMap<(PictureKind, u32), PathBuf>,
     built: Option<Instant>,
     /// The `Root::generation` it was built for; a lookup for an older folder is stale.
     generation: u64,
@@ -105,7 +124,8 @@ impl Photos {
         };
         let mapped = match self.index.try_lock() {
             Ok(index) if index.built.is_some() && index.generation == r.generation => {
-                Some(u32::try_from(index.paths.len()).unwrap_or(u32::MAX))
+                let people = index.paths.keys().filter(|(k, _)| *k == PictureKind::Person).count();
+                Some(u32::try_from(people).unwrap_or(u32::MAX))
             }
             _ => None,
         };
@@ -133,15 +153,32 @@ impl Photos {
 
     /// The photo of this person as a `data:` URL, or `None` if the game's pictures have none for them.
     pub fn data_url(&self, uid: u32) -> Option<String> {
+        self.picture(PictureKind::Person, uid)
+    }
+
+    /// The picture of this person, club, competition or nation as a `data:` URL, or `None` if the packs
+    /// have none for it.
+    pub fn picture(&self, kind: PictureKind, uid: u32) -> Option<String> {
+        let (bytes, mime) = self.picture_bytes(kind, uid, true)?;
+        Some(format!("data:{mime};base64,{}", base64(&bytes)))
+    }
+
+    /// The picture's file contents and its media type, for serving it as an image (the `pic` address).
+    ///
+    /// `rebuild_on_miss`: a miss rebuilds the lookup (at most every 30 s), so a picture added since shows up. A single
+    /// profile asks for that; list rows do not: a page has several people and clubs with no picture, and a rebuild takes
+    /// about 2 s with big packs and holds every other picture up meanwhile.
+    pub fn picture_bytes(&self, kind: PictureKind, uid: u32, rebuild_on_miss: bool) -> Option<(Vec<u8>, &'static str)> {
         let mut index = self.index.lock().ok()?;
         let folder = self.current(&mut index)?;
-        if let Some(url) = index.paths.get(&uid).and_then(|p| read_picture(p)) {
-            return Some(url);
+        let key = (kind, uid);
+        if let Some(found) = index.paths.get(&key).and_then(|p| read_picture_bytes(p)) {
+            return Some(found);
         }
         // Not found: the mapping may be newer than the lookup (a regen tool was run since).
-        if index.built.is_some_and(|b| b.elapsed() >= REBUILD_AFTER) {
+        if rebuild_on_miss && index.built.is_some_and(|b| b.elapsed() >= REBUILD_AFTER) {
             *index = build_index(&folder, index.generation);
-            return index.paths.get(&uid).and_then(|p| read_picture(p));
+            return index.paths.get(&key).and_then(|p| read_picture_bytes(p));
         }
         None
     }
@@ -230,11 +267,30 @@ fn collect_configs(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Adds the person portraits of one config to `out`: ID -> the picture file, without its extension
-/// yet. Records for anything else (kits, logos, a person's other pictures) are skipped, and so is a
-/// `from` that would leave the pack's folder. The first mapping of an ID is kept.
-fn parse_config(text: &str, dir: &Path, out: &mut HashMap<u32, PathBuf>) {
-    const TO_PREFIX: &str = "graphics/pictures/person/";
+/// What a `to` maps: person portraits (an ID may carry the regen prefix `r-`), club and competition logos,
+/// nation flags. Anything else (kits, a person's small icon, a nation's crest) is not used.
+fn picture_of(to: &str) -> Option<(PictureKind, u32)> {
+    let rest = to.strip_prefix("graphics/pictures/")?;
+    let mut parts = rest.split('/');
+    let (group, id, name) = (parts.next()?, parts.next()?, parts.next()?);
+    if parts.next().is_some() {
+        return None;
+    }
+    let kind = match (group, name) {
+        ("person", "portrait") => PictureKind::Person,
+        ("club", "logo") => PictureKind::Club,
+        ("comp", "logo") => PictureKind::Competition,
+        ("nation", "flag") => PictureKind::Nation,
+        _ => return None,
+    };
+    let id = if kind == PictureKind::Person { id.strip_prefix("r-").unwrap_or(id) } else { id };
+    Some((kind, id.parse().ok()?))
+}
+
+/// Adds the pictures of one config to `out`: (kind, ID) -> the picture file, without its extension yet.
+/// Records for anything else are skipped, and so is a `from` that would leave the pack's folder. The first
+/// mapping of a (kind, ID) is kept.
+fn parse_config(text: &str, dir: &Path, out: &mut HashMap<(PictureKind, u32), PathBuf>) {
     let mut rest = text;
     while let Some(at) = rest.find("<record from=\"") {
         rest = &rest[at + "<record from=\"".len()..];
@@ -251,17 +307,35 @@ fn parse_config(text: &str, dir: &Path, out: &mut HashMap<u32, PathBuf>) {
         let to = &to_rest[..to_end];
         rest = &to_rest[to_end..];
 
-        let Some(person) = to.strip_prefix(TO_PREFIX).and_then(|t| t.strip_suffix("/portrait")) else { continue };
-        let Ok(uid) = person.strip_prefix("r-").unwrap_or(person).parse::<u32>() else { continue };
+        let Some(key) = picture_of(to) else { continue };
         if from.is_empty() || from.contains("..") || from.contains(':') || from.starts_with('/') || from.starts_with('\\') {
             continue;
         }
-        out.entry(uid).or_insert_with(|| dir.join(from));
+        out.entry(key).or_insert_with(|| dir.join(from));
     }
 }
 
-/// Reads the picture at `stem` plus a known extension, as a `data:` URL.
-fn read_picture(stem: &Path) -> Option<String> {
+/// Which picture a `pic` address asks for: `person/7458500`, `club/676`, `comp/11` or `nation/765` (also with the
+/// slash percent-encoded, as the window's address helper writes it, and with a leading slash). A regen's ID is asked
+/// for as the plain number the database stores (the packs' `r-` prefix is dropped when the lookup is built).
+pub fn picture_for_path(path: &str) -> Option<(PictureKind, u32)> {
+    let path = path.trim_start_matches('/').replace("%2F", "/").replace("%2f", "/");
+    let (group, id) = path.split_once('/')?;
+    let kind = match group {
+        "person" => PictureKind::Person,
+        "club" => PictureKind::Club,
+        "comp" => PictureKind::Competition,
+        "nation" => PictureKind::Nation,
+        _ => return None,
+    };
+    if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    Some((kind, id.parse().ok()?))
+}
+
+/// Reads the picture at `stem` plus a known extension: its bytes and media type.
+fn read_picture_bytes(stem: &Path) -> Option<(Vec<u8>, &'static str)> {
     for ext in ["png", "jpg", "jpeg"] {
         let mut name = stem.as_os_str().to_owned();
         name.push(".");
@@ -279,7 +353,7 @@ fn read_picture(stem: &Path) -> Option<String> {
         } else {
             continue;
         };
-        return Some(format!("data:{mime};base64,{}", base64(&bytes)));
+        return Some((bytes, mime));
     }
     None
 }
@@ -312,6 +386,18 @@ mod tests {
     const PNG: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
 
     #[test]
+    fn a_pic_address_names_a_club_competition_or_nation_and_nothing_else() {
+        assert_eq!(picture_for_path("/club/676"), Some((PictureKind::Club, 676)));
+        assert_eq!(picture_for_path("club%2F676"), Some((PictureKind::Club, 676)), "the slash as the address helper encodes it");
+        assert_eq!(picture_for_path("/comp%2f11"), Some((PictureKind::Competition, 11)));
+        assert_eq!(picture_for_path("nation/765"), Some((PictureKind::Nation, 765)));
+        assert_eq!(picture_for_path("person%2F2002075319"), Some((PictureKind::Person, 2002075319)), "a regen, by its plain ID");
+        for bad in ["person/r-5", "club/", "club/12a", "club/-1", "club/1/2", "kits/1", "", "/", "club/../1"] {
+            assert_eq!(picture_for_path(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
     fn base64_matches_the_standard_examples() {
         assert_eq!(base64(b""), "");
         assert_eq!(base64(b"f"), "Zg==");
@@ -337,8 +423,30 @@ mod tests {
             &mut out,
         );
         assert_eq!(out.len(), 2);
-        assert_eq!(out[&7458500], dir.join("face_7458500"));
-        assert_eq!(out[&2002075319], dir.join("Albania/PP11Albania0001"));
+        assert_eq!(out[&(PictureKind::Person, 7458500)], dir.join("face_7458500"));
+        assert_eq!(out[&(PictureKind::Person, 2002075319)], dir.join("Albania/PP11Albania0001"));
+    }
+
+    #[test]
+    fn a_logo_pack_maps_club_badges_competition_logos_and_nation_flags_apart_from_people() {
+        let dir = Path::new("g/logos");
+        let mut out = HashMap::new();
+        parse_config(
+            r#"<record from="TCM1_676" to="graphics/pictures/club/676/logo"/>
+               <record from="TCM2_11" to="graphics/pictures/comp/11/logo"/>
+               <record from="TCM3_765" to="graphics/pictures/nation/765/logo"/>
+               <record from="europe/eng" to="graphics/pictures/nation/765/flag"/>
+               <record from="europe/eng_small" to="graphics/pictures/nation/765/icon"/>
+               <record from="face_676" to="graphics/pictures/person/676/portrait"/>
+               <record from="r_club" to="graphics/pictures/club/r-5/logo"/>"#,
+            dir,
+            &mut out,
+        );
+        assert_eq!(out[&(PictureKind::Club, 676)], dir.join("TCM1_676"));
+        assert_eq!(out[&(PictureKind::Competition, 11)], dir.join("TCM2_11"));
+        assert_eq!(out[&(PictureKind::Nation, 765)], dir.join("europe/eng"), "the flag, not the federation crest");
+        assert_eq!(out[&(PictureKind::Person, 676)], dir.join("face_676"), "the same number as a club is someone else");
+        assert_eq!(out.len(), 4, "crests, small icons and a club ID with the regen prefix are not used");
     }
 
     #[test]
@@ -347,7 +455,7 @@ mod tests {
         let text = |f: &str| format!(r#"<record from="{f}" to="graphics/pictures/person/5/portrait"/>"#);
         parse_config(&text("first"), Path::new("a"), &mut out);
         parse_config(&text("second"), Path::new("b"), &mut out);
-        assert_eq!(out[&5], Path::new("a").join("first"));
+        assert_eq!(out[&(PictureKind::Person, 5)], Path::new("a").join("first"));
     }
 
     #[test]
@@ -359,7 +467,7 @@ mod tests {
             &mut out,
         );
         assert_eq!(out.len(), 1);
-        assert_eq!(out[&6], Path::new("d").join("b"));
+        assert_eq!(out[&(PictureKind::Person, 6)], Path::new("d").join("b"));
     }
 
     #[test]
@@ -397,14 +505,31 @@ mod tests {
         println!("graphics: {}", root.display());
         let t = Instant::now();
         let index = build_index(&root, 0);
-        println!("lookup built in {:.2?}: {} people mapped", t.elapsed(), index.paths.len());
-        let regens = index.paths.keys().filter(|k| **k >= 2_000_000_000).count();
+        let count = |kind| index.paths.keys().filter(|(k, _)| *k == kind).count();
+        println!(
+            "lookup built in {:.2?}: {} people, {} clubs, {} competitions, {} nations mapped",
+            t.elapsed(),
+            count(PictureKind::Person),
+            count(PictureKind::Club),
+            count(PictureKind::Competition),
+            count(PictureKind::Nation)
+        );
+        let regens = index.paths.keys().filter(|(k, id)| *k == PictureKind::Person && *id >= 2_000_000_000).count();
         println!("  of which ids from 2,000,000,000 up (regens and newgens): {regens}");
         let photos = Photos::new(Some(root.display().to_string()), None, None);
         for (name, uid) in [("Messi", 7_458_500u32), ("Mile Svilar", 18_087_914), ("Mbappé", 85_139_014), ("a regen", 2_002_075_319)] {
             let t = Instant::now();
             let url = photos.data_url(uid);
             println!("  {name} ({uid}): {} in {:.2?}", url.as_ref().map(|u| format!("{} chars, {}", u.len(), &u[..22])).unwrap_or("none".into()), t.elapsed());
+        }
+        for (name, kind, uid) in [
+            ("Liverpool badge", PictureKind::Club, 676u32),
+            ("Premier League logo", PictureKind::Competition, 11),
+            ("England flag", PictureKind::Nation, 765),
+            ("Brazil flag", PictureKind::Nation, 1651),
+        ] {
+            let url = photos.picture(kind, uid);
+            println!("  {name}: {}", url.as_ref().map(|u| format!("{} chars, {}", u.len(), &u[..22])).unwrap_or("none".into()));
         }
     }
 

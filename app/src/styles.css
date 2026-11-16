@@ -986,6 +986,119 @@ h2 {
   object-fit: cover;
 }
 
+/* Club badges, competition logos and nation flags from the user's logo packs (components/Badge.tsx). Nothing is drawn
+   when a pack has no picture, so the name beside it stands alone. */
+.pic {
+  flex: none;
+  object-fit: contain;
+}
+
+/* beside a name in running text: about the height of the letters */
+.pic-inline {
+  width: 1.35em;
+  height: 1.35em;
+  margin-right: 6px;
+  vertical-align: -0.3em;
+}
+
+/* flags are wider than tall, and get a hairline so a white flag shows on a light theme */
+.pic-inline.pic-nation {
+  width: 1.5em;
+  height: 1em;
+  vertical-align: -0.12em;
+  object-fit: cover;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+/* not shown until it has arrived (no blank square, no jump), and never when there is none */
+.pic:not(.loaded) {
+  display: none;
+}
+
+/* in a list cell or a search row: small, before the name */
+.pic-cell {
+  width: 18px;
+  height: 18px;
+  margin-right: 6px;
+  vertical-align: -4px;
+}
+
+.pic-cell.pic-nation {
+  width: 21px;
+  height: 14px;
+  vertical-align: -2px;
+  object-fit: cover;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+/* a person's photo in a row: small and round, initials underneath until (or unless) the photo arrives */
+.row-photo {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-right: 8px;
+  overflow: hidden;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: var(--accent-soft);
+}
+
+.row-initials {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+}
+
+.row-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.row-photo img.loaded {
+  opacity: 1;
+}
+
+table.list.dense .row-photo {
+  width: 22px;
+  height: 22px;
+}
+
+/* the club profile: the badge large beside the name */
+.club-title {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.pic-club-lg {
+  width: 72px;
+  height: 72px;
+}
+
+.club-title h1 {
+  margin-bottom: 4px;
+}
+
+.club-sub {
+  margin: 0;
+}
+
+.club-sub > span + span::before {
+  content: " · ";
+}
+
 /* No photo: the initials in the theme's accent, like the squad-number shirt beside the name. */
 .person-photo .initials {
   display: grid;
@@ -2596,6 +2709,17 @@ table.list td .sub.clip {
   font-size: 0.88rem;
   text-align: center;
   color: var(--muted);
+}
+
+.start-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.start-tip-count {
+  margin: 0;
+  font-size: 0.75rem;
 }
 
 .start-tip span {

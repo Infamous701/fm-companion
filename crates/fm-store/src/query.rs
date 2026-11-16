@@ -177,6 +177,9 @@ pub struct PlayerRow {
     /// Whole pounds.
     pub wage: Option<i64>,
     pub expires: Option<String>,
+    /// The game's IDs of the nation and of the team's league (for their pictures).
+    pub nation_uid: Option<u32>,
+    pub competition_uid: Option<u32>,
     /// The values of the query's `columns`, by key; a key is missing when the value is NULL.
     pub extra: BTreeMap<String, Value>,
 }
@@ -199,6 +202,9 @@ pub struct StaffRow {
     pub job_type: Option<i64>,
     pub wage: Option<i64>,
     pub expires: Option<String>,
+    /// The game's IDs of the nation and of the team's league (for their pictures).
+    pub nation_uid: Option<u32>,
+    pub competition_uid: Option<u32>,
     /// The values of the query's `columns`, by key; a key is missing when the value is NULL.
     pub extra: BTreeMap<String, Value>,
 }
@@ -239,6 +245,9 @@ pub struct ClubRow {
     pub vice_captain: Option<String>,
     /// The game's reputation level: 0 Obscure, 1 Local, 2 Regional, 3 National, 4 Continental, 5 Worldwide.
     pub reputation_level: Option<i64>,
+    /// The game's IDs of the club's nation and of its first team's league (for their pictures).
+    pub nation_uid: Option<u32>,
+    pub competition_uid: Option<u32>,
     /// The values of the query's `columns`, by key; a key is missing when the value is NULL.
     pub extra: BTreeMap<String, Value>,
 }
@@ -481,7 +490,8 @@ const PLAYER_SPEC: Spec = Spec {
     uid: "pl.person_uid",
     select: "pe.person_uid, pe.display_name, pe.kind, {age}, pe.is_female, n.name, n.short_name,
              cl.name, co.club_uid, comp.name, t.team_type, pl.best_position, pl.current_ability,
-             pl.potential_ability, pl.value, IFNULL(co.not_for_sale, 0), co.weekly_wage, co.expires_on",
+             pl.potential_ability, pl.value, IFNULL(co.not_for_sale, 0), co.weekly_wage, co.expires_on,
+             pe.nation_uid, t.competition_uid",
     attributes: Some(("player_attribute", "player")),
     positions: true,
     personality: true,
@@ -496,7 +506,7 @@ const STAFF_SPEC: Spec = Spec {
     uid: "st.person_uid",
     select: "pe.person_uid, pe.display_name, {age}, pe.is_female, n.name, n.short_name, cl.name,
              co.club_uid, comp.name, st.current_ability, st.potential_ability, st.preferred_job,
-             co.job_type, co.weekly_wage, co.expires_on",
+             co.job_type, co.weekly_wage, co.expires_on, pe.nation_uid, t.competition_uid",
     attributes: Some(("staff_attribute", "staff")),
     positions: false,
     personality: true,
@@ -513,7 +523,8 @@ const CLUB_SPEC: Spec = Spec {
              c.first_team_avg_pa, c.first_team_avg_age, c.head_coach_uid, hc.display_name,
              cn.name, cn.short_name, c.professional_status, c.training_facilities, c.youth_facilities,
              c.academy_coaching, c.youth_recruitment, c.balance,
-             cap.person_uid, cap.display_name, vc.person_uid, vc.display_name, c.reputation_level",
+             cap.person_uid, cap.display_name, vc.person_uid, vc.display_name, c.reputation_level,
+             c.nation_uid, ft.competition_uid",
     attributes: None,
     positions: false,
     personality: false,
@@ -1139,6 +1150,8 @@ impl Store {
                 not_for_sale: r.get(15)?,
                 wage: r.get(16)?,
                 expires: r.get(17)?,
+                nation_uid: r.get(18)?,
+                competition_uid: r.get(19)?,
                 extra: BTreeMap::new(),
             })
         })
@@ -1162,6 +1175,8 @@ impl Store {
                 job_type: r.get(12)?,
                 wage: r.get(13)?,
                 expires: r.get(14)?,
+                nation_uid: r.get(15)?,
+                competition_uid: r.get(16)?,
                 extra: BTreeMap::new(),
             })
         })
@@ -1194,6 +1209,8 @@ impl Store {
                 vice_captain_uid: r.get(21)?,
                 vice_captain: r.get(22)?,
                 reputation_level: r.get(23)?,
+                nation_uid: r.get(24)?,
+                competition_uid: r.get(25)?,
                 extra: BTreeMap::new(),
             })
         })

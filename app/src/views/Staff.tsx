@@ -3,6 +3,7 @@ import type { FieldDef, Filter, Page, Sort, StaffProfile, StaffRow } from "../bi
 import { ColumnsMenu } from "../components/ColumnsMenu";
 import { Drawer } from "../components/Drawer";
 import { EmptyList } from "../components/EmptyList";
+import { ListBadge, ListPhoto } from "../components/Badge";
 import { FilterChips } from "../components/FilterChips";
 import { FilterPanel } from "../components/FilterPanel";
 import { HeaderMenu } from "../components/HeaderMenu";
@@ -55,17 +56,37 @@ interface Column {
 function builtInCell(key: string, money: Parameters<typeof formatWage>[1]): (r: StaffRow) => ReactNode {
   switch (key) {
     case "name":
-      return (r) => <span className="cell-name">{r.name}</span>;
+      return (r) => (
+        <>
+          <ListPhoto uid={r.uid} name={r.name} />
+          <span className="cell-name">{r.name}</span>
+        </>
+      );
     case "age":
       return (r) => r.age ?? "";
     case "female":
       return (r) => (r.is_female ? "Female" : "Male");
     case "nation":
-      return (r) => r.nation ?? "";
+      return (r) => (
+        <>
+          <ListBadge kind="nation" uid={r.nation_uid} name={r.nation} />
+          {r.nation ?? ""}
+        </>
+      );
     case "club":
-      return (r) => r.club ?? "";
+      return (r) => (
+        <>
+          <ListBadge kind="club" uid={r.club_uid} name={r.club} />
+          {r.club ?? ""}
+        </>
+      );
     case "division":
-      return (r) => <span className="sub">{r.division ?? ""}</span>;
+      return (r) => (
+        <span className="sub">
+          <ListBadge kind="competition" uid={r.division ? r.competition_uid : null} name={r.division} />
+          {r.division ?? ""}
+        </span>
+      );
     case "job_type":
       return (r) => staffJobLabel(r.job_type);
     case "preferred_job":

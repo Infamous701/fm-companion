@@ -19,7 +19,7 @@ use tauri::{Emitter, Manager};
 use ts_rs::TS;
 
 pub use applog::AppLog;
-pub use photos::{PhotosSource, PhotosStatus};
+pub use photos::{PhotosSource, PhotosStatus, PictureKind};
 pub use sync::{FinishKind, ScanFinished, ScanState, ScanStatus};
 
 pub const DB_FILE: &str = "fm-companion.db";
@@ -387,6 +387,32 @@ fn scan_start(app: tauri::AppHandle) -> bool {
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        // Photos, club badges, competition logos and nation flags as plain image addresses (pic://club/676, which the window
+        // sees as http://pic.localhost/club%2F676 on Windows): a list page shows dozens, and the window then fetches them
+        // side by side and caches them itself, instead of each crossing as a long data: text. Read from the user's
+        // logo packs, never copied; a picture no pack has is a 404, and the page shows the name alone.
+        .register_asynchronous_uri_scheme_protocol("pic", |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            let path = request.uri().path().to_string();
+            std::thread::spawn(move || {
+                let found = photos::picture_for_path(&path).and_then(|(kind, uid)| {
+                    let state = app.try_state::<AppState>()?;
+                    // list rows: a miss does not rebuild the lookup (see picture_bytes)
+                    state.photos.picture_bytes(kind, uid, false)
+                });
+                let response = match found {
+                    Some((bytes, mime)) => tauri::http::Response::builder()
+                        .status(200)
+                        .header("Content-Type", mime)
+                        .header("Cache-Control", "max-age=3600")
+                        .body(bytes),
+                    None => tauri::http::Response::builder().status(404).body(Vec::new()),
+                };
+                if let Ok(r) = response {
+                    responder.respond(r);
+                }
+            });
+        })
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             let log = AppLog::open(&data_dir);

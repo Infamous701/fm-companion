@@ -39,6 +39,7 @@ import { useColumnDrag } from "../lib/useColumnDrag";
 import { useSavedViews } from "../lib/useSavedViews";
 import { playerSets, toggleSet, type ColumnSet } from "../lib/columnSets";
 import { EmptyList } from "../components/EmptyList";
+import { ListBadge, ListPhoto } from "../components/Badge";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -57,7 +58,12 @@ const COLUMNS: Column[] = [
   {
     key: "name",
     label: "Name",
-    cell: (p) => <span className="cell-name">{p.name}</span>,
+    cell: (p) => (
+      <>
+        <ListPhoto uid={p.uid} name={p.name} />
+        <span className="cell-name">{p.name}</span>
+      </>
+    ),
   },
   { key: "age", label: "Age", numeric: true, cell: (p) => (p.age == null ? "" : p.age) },
   // the game's gender flag (the stored field is "is female"; the top-bar Gender setting filters by it)
@@ -65,17 +71,32 @@ const COLUMNS: Column[] = [
   {
     key: "nation",
     label: "Nation",
-    cell: (p) => text(p.nation ?? p.nation_code),
+    cell: (p) => (
+      <>
+        <ListBadge kind="nation" uid={p.nation_uid} name={p.nation} />
+        {text(p.nation ?? p.nation_code)}
+      </>
+    ),
   },
   {
     key: "club",
     label: "Club",
-    cell: (p) => text(p.club),
+    cell: (p) => (
+      <>
+        <ListBadge kind="club" uid={p.club_uid} name={p.club} />
+        {text(p.club)}
+      </>
+    ),
   },
   {
     key: "division",
     label: "Division",
-    cell: (p) => <span className="sub">{text(p.division)}</span>,
+    cell: (p) => (
+      <span className="sub">
+        <ListBadge kind="competition" uid={p.division ? p.competition_uid : null} name={p.division} />
+        {text(p.division)}
+      </span>
+    ),
   },
   {
     key: "best_position",

@@ -11,12 +11,12 @@ export const FALLBACK_WIDTH = 120;
 
 /** Widths (px) before the user changes anything: enough for the usual content. */
 export const DEFAULT_WIDTHS: Record<string, number> = {
-  name: 210,
+  name: 244,
   age: 80,
   female: 95,
-  nation: 150,
-  club: 190,
-  division: 230,
+  nation: 172,
+  club: 212,
+  division: 252,
   // room for three position badges (every position rated 18 or more: 98% of players have one to three)
   best_position: 150,
   ca: 120,
