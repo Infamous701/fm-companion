@@ -21,6 +21,11 @@ interface ShortlistsValue {
   set: (uid: number, list: number, on: boolean) => Promise<void>;
   /** Off every list. */
   clear: (uid: number) => Promise<void>;
+  /** Several people at once. Each gives how many changed (new on the list, moved, entries removed), or null if it failed. */
+  addMany: (uids: number[], list: number) => Promise<number | null>;
+  moveMany: (uids: number[], from: number, to: number) => Promise<number | null>;
+  /** Off one list, or with null off every list. */
+  removeMany: (uids: number[], list: number | null) => Promise<number | null>;
   /** Off the default list (what the star does for someone who is on it and nowhere else). */
   removeDefault: (uid: number) => Promise<void>;
   /** Makes another list the default, the one a star adds to. */
@@ -43,6 +48,9 @@ const Ctx = createContext<ShortlistsValue>({
   addDefault: async () => {},
   set: async () => {},
   clear: async () => {},
+  addMany: async () => null,
+  moveMany: async () => null,
+  removeMany: async () => null,
   removeDefault: async () => {},
   setDefault: async () => {},
   create: async () => null,
@@ -107,6 +115,9 @@ export function ShortlistsProvider({ children }: { children: ReactNode }) {
       addDefault: (uid) => change(async () => void (await api.shortlistSet(uid, null, true)), undefined),
       set: (uid, list, on) => change(async () => void (await api.shortlistSet(uid, list, on)), undefined),
       clear: (uid) => change(async () => void (await api.shortlistClear(uid)), undefined),
+      addMany: (uids, list) => change<number | null>(() => api.shortlistAddMany(uids, list), null),
+      moveMany: (uids, from, to) => change<number | null>(() => api.shortlistMove(uids, from, to), null),
+      removeMany: (uids, list) => change<number | null>(() => api.shortlistRemoveMany(uids, list), null),
       removeDefault: (uid) => change(async () => void (await api.shortlistSet(uid, null, false)), undefined),
       setDefault: (id) => change(async () => void (await api.shortlistSetDefault(id)), undefined),
       create: (name, uid) =>

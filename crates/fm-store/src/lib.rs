@@ -33,7 +33,7 @@ pub use query::{
 };
 pub use roles::{BestRole, PlayerRoles, PositionRoles, RoleRating};
 pub use user::{
-    PersonLists, Preset, PresetDef, Shortlist, ShortlistEntry, MAX_LIST_NAME, MAX_NOTE, VerificationCounts, VerificationEntry, VerificationMark,
+    PersonLists, Preset, PresetDef, Shortlist, ShortlistEntry, MAX_BULK, MAX_LIST_NAME, MAX_NOTE, VerificationCounts, VerificationEntry, VerificationMark,
     VerificationResult,
 };
 

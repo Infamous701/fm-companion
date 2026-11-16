@@ -13,6 +13,8 @@ export const MAX_NOTE = 2000;
 export const SHORTLISTED = "shortlisted";
 export const LIST_PREFIX = "list.";
 export const NOTE = "note";
+/** The field for when someone went on the list shown (the first list they went on, when none is chosen). */
+export const ADDED = "added";
 
 export const listKey = (id: number) => `${LIST_PREFIX}${id}`;
 
@@ -112,4 +114,18 @@ export interface ListScope {
   lead?: ReactNode;
   /** Leave out the "N players" text of the count row (the Shortlists screen shows the counts in its tabs). */
   hideCount?: boolean;
+  /** Tick boxes before the names, and a bar to add, move or remove the ticked people. */
+  selectable?: boolean;
+  /** The list the table shows (null: everyone on any list); what a bulk move or remove acts on. */
+  listId?: number | null;
+}
+
+/**
+ * A table's columns when its screen starts: the saved ones, plus any of the screen's default extra columns that were
+ * never offered before (a column added to the defaults in a later version reaches people who already saved a layout).
+ * `offered` is the extras the saved layout has already had a chance to show or hide.
+ */
+export function withNewExtras(saved: readonly string[], extras: readonly string[], offered: readonly string[]): string[] {
+  const fresh = extras.filter((k) => !offered.includes(k) && !saved.includes(k));
+  return [...saved, ...fresh];
 }

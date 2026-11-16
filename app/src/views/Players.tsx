@@ -43,7 +43,10 @@ import { EmptyList } from "../components/EmptyList";
 import { ListBadge, ListPhoto } from "../components/Badge";
 import { Star } from "../components/Star";
 import { useShortlists } from "../lib/shortlists";
-import { usesShortlist, type ListScope } from "../lib/shortlist";
+import { usesShortlist, withNewExtras, type ListScope } from "../lib/shortlist";
+import { useSelection } from "../lib/useSelection";
+import { SelectAllBox, SelectionBar } from "../components/SelectionBar";
+import { collectUids, pageState } from "../lib/selection";
 
 const NO_FILTERS: Filter[] = [];
 
@@ -170,8 +173,18 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
   const [genderNew] = useState(() => !loadJson(`${store}.genderColumn`, false, (v): v is boolean => typeof v === "boolean"));
   const [shown, setShown] = useState<string[]>(() => {
     const saved = loadJson(`${store}.columns`, defaultShown, isKeys);
-    return genderNew && !saved.includes("female") ? insertAfter(saved, "female", "age") : saved;
+    const base = genderNew && !saved.includes("female") ? insertAfter(saved, "female", "age") : saved;
+    return scope ? withNewExtras(base, scope.extraColumns, loadJson(`${store}.offered`, [], isKeys)) : base;
   });
+  // a scoped table remembers which extra columns it has offered, so a hidden one is not brought back
+  useEffect(() => {
+    if (!scope) return;
+    saveJson(`${store}.offered`, scope.extraColumns);
+    saveJson(`${store}.columns`, shown);
+    // once, when the table opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const sel = useSelection(lockedKey);
   const [density, setDensity] = useState<"comfortable" | "compact">(() => loadJson(`${store}.density`, "comfortable", isDensity));
   const [pageNo, setPageNo] = useState(0);
   // after the profile arrow crosses to another page: which row of that page to open once it has loaded
@@ -509,7 +522,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
           />
         )}
 
-        <div className="list-main">
+        <div className={sel.selected.size > 0 ? "list-main selecting" : "list-main"}>
           {defs && (
             <>
               <FilterChips
@@ -540,7 +553,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
             </section>
           )}
 
-      <div className="list-meta">
+      <div className={scope?.lead ? "list-meta scoped" : "list-meta"}>
         {scope?.lead}
         {!scope?.hideCount && (
           <>
@@ -550,32 +563,56 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
             <span className="muted">{!fetching && page ? `player${total === 1 ? "" : "s"}${usable.length > 0 ? " match" : ""}` : ""}</span>
           </>
         )}
-        <span style={{ flex: 1 }} />
-        <button
-          className="btn quiet"
-          onClick={() => {
-            const next = density === "comfortable" ? "compact" : "comfortable";
-            setDensity(next);
-            saveJson(`${store}.density`, next);
-          }}
-          title="Row height"
-        >
-          <DensityIcon /> {density === "comfortable" ? "Comfortable" : "Compact"}
-        </button>
-        <ViewsButton views={views} />
-        <ColumnsMenu
-          shown={shown}
-          order={layout.order}
-          labelOf={labelOf}
-          fields={menu.fields}
-          groups={menu.groups}
-          names={menu.names}
-          sets={sets}
-          onToggle={toggleColumn}
-          onClickSet={clickSet}
-          onMove={layout.move}
-          onReset={resetColumns}
-        />
+        <span className="list-spacer" style={{ flex: 1 }} />
+        {scope?.selectable && (
+          <SelectionBar
+            selected={sel.selected}
+            total={total}
+            current={scope.listId ?? null}
+            notice={sel.notice}
+            nameOf={(uid) => rows.find((r) => r.uid === uid)?.name}
+            onSelectAll={async () =>
+              sel.addAll(
+                await collectUids(total, async (offset, limit) =>
+                  (await api.listPlayers({ filters: withGender([...usable, ...locked], gender), sort: null, then_by: [], offset, limit, columns: [] })).rows.map((r) => r.uid),
+                ),
+              )
+            }
+            onClear={sel.clear}
+            onDone={(text) => {
+              sel.clear();
+              sel.notify(text);
+            }}
+            onDismiss={sel.dismiss}
+          />
+        )}
+        <div className={scope?.selectable && (sel.selected.size > 0 || sel.notice !== null) ? "list-tools hidden" : "list-tools"}>
+          <button
+            className="btn quiet"
+            onClick={() => {
+              const next = density === "comfortable" ? "compact" : "comfortable";
+              setDensity(next);
+              saveJson(`${store}.density`, next);
+            }}
+            title="Row height"
+          >
+            <DensityIcon /> {density === "comfortable" ? "Comfortable" : "Compact"}
+          </button>
+          <ViewsButton views={views} />
+          <ColumnsMenu
+            shown={shown}
+            order={layout.order}
+            labelOf={labelOf}
+            fields={menu.fields}
+            groups={menu.groups}
+            names={menu.names}
+            sets={sets}
+            onToggle={toggleColumn}
+            onClickSet={clickSet}
+            onMove={layout.move}
+            onReset={resetColumns}
+          />
+        </div>
       </div>
 
       <div className={drag.resizing ? "table-card resizing" : drag.dragKey ? "table-card moving" : "table-card"}>
@@ -592,6 +629,14 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
               onSort={sortBy}
               onSetWidth={layout.setWidth}
               onMenu={setHeaderMenu}
+              pinnedLead={
+                scope?.selectable ? (
+                  <SelectAllBox
+                    state={pageState(sel.selected, rows.map((r) => r.uid))}
+                    onToggle={() => (pageState(sel.selected, rows.map((r) => r.uid)) === "all" ? sel.removeAll(rows.map((r) => r.uid)) : sel.addAll(rows.map((r) => r.uid)))}
+                  />
+                ) : undefined
+              }
             />
             <tbody>
               {/* before the first page has arrived: grey rows where the players will be */}
@@ -618,6 +663,16 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
                       key={c.key}
                       className={`${c.numeric ? "num" : ""}${c.key === PINNED ? " pin" : ""}${drag.dragKey === c.key ? " dim" : ""}`.trim() || undefined}
                     >
+                      {scope?.selectable && c.key === PINNED && (
+                        <input
+                          type="checkbox"
+                          className="row-check"
+                          checked={sel.selected.has(p.uid)}
+                          onChange={() => sel.toggle(p.uid)}
+                          onClick={(e) => e.stopPropagation()}
+                          aria-label={`Select ${p.name}`}
+                        />
+                      )}
                       {c.cell(p, fmt, fmtWage)}
                     </td>
                   ))}

@@ -772,6 +772,37 @@ enum Target {
     Personality(&'static str),
     /// On a shortlist of the current save (true / false): any list (`shortlisted`) or one (`list.<id>`).
     List(Option<i64>),
+    /// The date someone went on a list: on the given list, or (with none) the first time they went on any list.
+    Added(Option<i64>),
+}
+
+/// The list a query is about: the one named by a `list.<id>` = true filter, if any. The `added` field is the date on
+/// that list.
+fn list_context(filters: &[Filter]) -> Option<i64> {
+    filters
+        .iter()
+        .filter(|f| f.op == Op::Eq && f.value == Value::Bool(true))
+        .find_map(|f| f.field.strip_prefix("list.").and_then(|id| id.parse::<i64>().ok()).filter(|n| *n > 0))
+}
+
+/// The expression for the `added` field: the date (yyyy-mm-dd) the person went on `list`, or the earliest date they
+/// went on any list of the current save.
+fn added_expr(sp: &Spec, list: Option<i64>) -> String {
+    match list {
+        Some(id) => format!(
+            "(SELECT date(se.added_at) FROM shortlist_entry se WHERE se.list_id = {id} AND se.person_uid = {})",
+            sp.uid
+        ),
+        None => format!(
+            concat!(
+                "(SELECT date(MIN(se.added_at)) FROM shortlist_entry se JOIN shortlist_list sl ON sl.list_id = se.list_id ",
+                "WHERE se.person_uid = {} AND sl.save_id = ",
+                current_save!(),
+                ")"
+            ),
+            sp.uid
+        ),
+    }
 }
 
 impl Target {
@@ -781,7 +812,7 @@ impl Target {
     }
 }
 
-fn lookup(conn: &Connection, sp: &Spec, field: &str) -> Result<Target> {
+fn lookup(conn: &Connection, sp: &Spec, field: &str, list: Option<i64>) -> Result<Target> {
     if let Some(name) = field.strip_prefix("attr.") {
         let Some((table, applies_to)) = sp.attributes else {
             return invalid(format!("'{field}': this list has no attributes"));
@@ -826,6 +857,12 @@ fn lookup(conn: &Connection, sp: &Spec, field: &str) -> Result<Target> {
             .map(|p| Target::Personality(p))
             .ok_or_else(|| StoreError::Invalid(format!("unknown personality '{name}'")));
     }
+    if field == "added" {
+        if sp.subject == Subject::Club {
+            return invalid("clubs are not on shortlists");
+        }
+        return Ok(Target::Added(list));
+    }
     if field == "shortlisted" || field.starts_with("list.") {
         if sp.subject == Subject::Club {
             return invalid(format!("'{field}': clubs are not on shortlists"));
@@ -847,6 +884,7 @@ fn lookup(conn: &Connection, sp: &Spec, field: &str) -> Result<Target> {
 
 /// Adds every filter of `q` to `b`.
 fn apply_filters(conn: &Connection, sp: &Spec, today: &str, q: &Query, b: &mut Built) -> Result<()> {
+    let list = list_context(&q.filters);
     // The game keeps a record for the platform profile (an Xbox profile name, say) as a person born on the placeholder
     // date: it is not a player or a member of staff, so no list shows it.
     if sp.subject != Subject::Club {
@@ -857,7 +895,7 @@ fn apply_filters(conn: &Connection, sp: &Spec, today: &str, q: &Query, b: &mut B
     }
     let mut alias = 0;
     for f in &q.filters {
-        match lookup(conn, sp, &f.field)? {
+        match lookup(conn, sp, &f.field, list)? {
             Target::Column(c) if c.note_side => {
                 // the same test on the note itself, inside "is among the people with such a note"
                 let cond = condition(&f.field, "pn.note", c.kind, f, &mut b.where_params)?;
@@ -890,6 +928,11 @@ fn apply_filters(conn: &Connection, sp: &Spec, today: &str, q: &Query, b: &mut B
                 let expr = format!("pe.{p}");
                 let cond = condition(&f.field, &expr, Number, f, &mut b.where_params)?;
                 b.exprs.push(expr);
+                b.wheres.push(cond);
+            }
+            Target::Added(l) => {
+                let expr = added_expr(sp, l);
+                let cond = condition(&f.field, &expr, Date, f, &mut b.where_params)?;
                 b.wheres.push(cond);
             }
             Target::List(list) => {
@@ -938,7 +981,15 @@ struct Ordering {
 ///
 /// Sorting by an attribute or position joins that table (inner), so a person who has no such row
 /// is not listed; the game gives every player every attribute and position.
-fn order_by(conn: &Connection, sp: &Spec, today: &str, sort: Option<&Sort>, then_by: &[Sort], b: &mut Built) -> Result<Ordering> {
+fn order_by(
+    conn: &Connection,
+    sp: &Spec,
+    today: &str,
+    sort: Option<&Sort>,
+    then_by: &[Sort],
+    list: Option<i64>,
+    b: &mut Built,
+) -> Result<Ordering> {
     if sort.is_none() && !then_by.is_empty() {
         return invalid("then_by needs a sort to follow");
     }
@@ -969,10 +1020,11 @@ fn order_by(conn: &Connection, sp: &Spec, today: &str, sort: Option<&Sort>, then
         if levels[..i].iter().any(|earlier| earlier.field == s.field) {
             return invalid(format!("sort field '{}' is used twice", s.field));
         }
-        let (expr, nullable, indexed) = match lookup(conn, sp, &s.field)? {
+        let (expr, nullable, indexed) = match lookup(conn, sp, &s.field, list)? {
             Target::Column(c) => (expand(c.expr, today), !c.not_null, is_indexed_column(sp.subject, c.key)),
             Target::Personality(p) => (format!("pe.{p}"), true, false),
             Target::List(list) => (Target::list_expr(sp, list), false, false),
+            Target::Added(l) => (added_expr(sp, l), true, false),
             Target::Joined { table, key_column, key, value_column } => {
                 let alias = format!("jsort{i}");
                 b.joins.push(format!(
@@ -1019,14 +1071,14 @@ macro_rules! extras {
 extras!(PlayerRow, StaffRow, ClubRow);
 
 /// The asked-for columns, checked and looked up (repeats dropped), before any SQL runs.
-fn resolve_columns(conn: &Connection, sp: &Spec, keys: &[String]) -> Result<Vec<(String, Target)>> {
+fn resolve_columns(conn: &Connection, sp: &Spec, keys: &[String], list: Option<i64>) -> Result<Vec<(String, Target)>> {
     if keys.len() > MAX_COLUMNS {
         return invalid(format!("at most {MAX_COLUMNS} columns"));
     }
     let mut out: Vec<(String, Target)> = Vec::new();
     for k in keys {
         if !out.iter().any(|(seen, _)| seen == k) {
-            out.push((k.clone(), lookup(conn, sp, k)?));
+            out.push((k.clone(), lookup(conn, sp, k, list)?));
         }
     }
     Ok(out)
@@ -1073,6 +1125,7 @@ fn fill_extras<T: Extras>(conn: &Connection, sp: &Spec, today: &str, wanted: Vec
             Target::Column(c) => plain.push((field, expand(c.expr, today), c.kind)),
             Target::Personality(p) => plain.push((field, format!("pe.{p}"), Number)),
             Target::List(list) => plain.push((field, Target::list_expr(sp, list), Bool)),
+            Target::Added(l) => plain.push((field, added_expr(sp, l), Date)),
             Target::Joined { table, key_column, key, value_column } => match tall.iter_mut().find(|t| t.table == table) {
                 Some(t) => t.keys.push((key, field)),
                 None => tall.push(Tall { table, key_column, value_column, keys: vec![(key, field)] }),
@@ -1147,7 +1200,8 @@ impl Store {
         }
         let sp = spec(subject);
         let (today, _) = self.reference_date()?;
-        let wanted = resolve_columns(&self.conn, sp, &q.columns)?;
+        let list = list_context(&q.filters);
+        let wanted = resolve_columns(&self.conn, sp, &q.columns, list)?;
 
         let mut b = Built::new();
         apply_filters(&self.conn, sp, &today, q, &mut b)?;
@@ -1163,7 +1217,7 @@ impl Store {
         let total: i64 = self.conn.query_row(&count_sql, params_from_iter(count_params), |r| r.get(0))?;
 
         let filtered = b.clone();
-        let ordering = order_by(&self.conn, sp, &today, q.sort.as_ref(), &q.then_by, &mut b)?;
+        let ordering = order_by(&self.conn, sp, &today, q.sort.as_ref(), &q.then_by, list, &mut b)?;
         let order = ordering.sql;
         // A sort by several columns on an indexed first column would otherwise sort every row that matches (the
         // database cannot use the index for the later columns). So first ask, with the first sort alone (fast),
@@ -1171,7 +1225,7 @@ impl Store {
         // on it, and the rows that are not are left out of the multi-column sort.
         if let Some((expr, desc)) = &ordering.first {
             let mut cut = filtered;
-            let one = order_by(&self.conn, sp, &today, q.sort.as_ref(), &[], &mut cut)?;
+            let one = order_by(&self.conn, sp, &today, q.sort.as_ref(), &[], list, &mut cut)?;
             let mut exprs = cut.exprs.clone();
             exprs.push(expr.clone());
             let cut_sql = format!(
@@ -1340,6 +1394,8 @@ impl Store {
         }
         if subject != Subject::Club {
             out.push(FieldDef { key: "shortlisted".into(), label: "On a shortlist".into(), group: "Shortlist".into(), kind: Bool });
+            // (on the Shortlists screen it is the date on the list shown; elsewhere the first time on any list)
+            out.push(FieldDef { key: "added".into(), label: "Added".into(), group: "Shortlist".into(), kind: Date });
             for l in self.shortlists()? {
                 out.push(FieldDef { key: format!("list.{}", l.id), label: l.name, group: "Shortlists".into(), kind: Bool });
             }

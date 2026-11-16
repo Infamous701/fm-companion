@@ -5251,10 +5251,6 @@ table.list td .star:focus-visible {
 }
 
 .sl-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 18px;
   padding: 10px 16px 0;
 }
 
@@ -5317,4 +5313,165 @@ table.list td .star:focus-visible {
   flex: none;
   margin-left: 6px;
   color: var(--accent);
+}
+
+/* the count row of the table on the Shortlists screen: the tabs on the left, the list's name in the middle, the toolbar
+   on the right (three columns, the outer two equal, so the name is centred on the table) */
+.list-tools {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.list-meta.scoped,
+.sl-head {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  column-gap: 16px;
+}
+
+.list-meta.scoped .list-spacer {
+  display: none;
+}
+
+.sl-left {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+  justify-self: start;
+}
+
+.list-meta.scoped .sl-title,
+.sl-head .sl-title {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+}
+
+.list-meta.scoped .list-tools {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+
+/* ---- ticking people on the Shortlists screen: the box before a name, and the bar that acts on the ticked ---- */
+.row-check {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0 8px 0 0;
+  padding: 0;
+  vertical-align: -2px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* like the star: only on the row under the pointer, until something is ticked (then all of them show) */
+table.list td .row-check:not(:checked) {
+  opacity: 0;
+}
+
+table.list tbody tr:hover td .row-check,
+table.list td .row-check:focus-visible,
+.list-main.selecting table.list td .row-check {
+  opacity: 1;
+}
+
+/* the actions of the ticked rows take the toolbar's place on the right of the title row while anything is ticked */
+.sel-bar {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.list-tools.hidden {
+  display: none;
+}
+
+/* the row keeps the toolbar's height when only the notice shows, so the table below does not move */
+.list-meta.scoped {
+  min-height: 37px;
+}
+
+.sel-count {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+}
+
+.sel-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 2px;
+  background: var(--border);
+}
+
+.sel-notice {
+  color: var(--text);
+}
+
+/* "Move 3 people to Next?": one line, cut short (the whole question is its tooltip) rather than wrapping */
+.sel-question {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sel-problem {
+  color: var(--bad);
+  font-size: 0.85rem;
+}
+
+/* the list's name above the table: a button that renames it, or the box it turns into */
+/* the pencil beside the list's name: the only thing that starts a rename */
+.sl-title-edit {
+  margin-left: 4px;
+  padding: 4px;
+  color: var(--muted);
+}
+
+.sl-title-edit:hover,
+.sl-title-edit:focus-visible {
+  color: var(--text);
+}
+
+/* the tick-all box in the heading above the names: always shown (the row boxes show on hover or once something is ticked) */
+.head-check {
+  opacity: 1;
+}
+
+.sl-title.editing {
+  position: relative;
+}
+
+.sl-title.editing input {
+  width: 22ch;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+
+.sl-title-problem {
+  position: absolute;
+  top: 100%;
+  left: 26px;
+  color: var(--bad);
+  font-family: var(--font-body, inherit);
+  font-size: 0.8rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
 }

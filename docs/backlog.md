@@ -4,7 +4,7 @@ Everything we have discussed and not built, set aside, left unchecked or decided
 order itself is in `docs/design.md`; the research behind some items is in `docs/research.md`, which is kept in step
 with this file.
 
-Last updated 2026-11-16: sections 1 and 7 brought up to date with PRs #13-#18; start screen extras added (section 2). Before that 2026-11-15, out-of-possession roles
+Last updated 2026-11-17: shortlist undo and later ideas added (section 2). Before that 2026-11-16: sections 1 and 7 brought up to date with PRs #13-#18; start screen extras added (section 2). Before that 2026-11-15, out-of-possession roles
 parked (section 2), and 2026-11-14, after PR #8 (role ratings, attributes at potential, the Best roles card).
 
 **Status words:** **next** (the plan says so), **deferred** (wanted, not now), **parked** (set aside on purpose),
@@ -111,6 +111,20 @@ on the finances, not stored: the app shows the balance.
   how strong the steer is would be our choice, not measured. It would have to be labelled an estimate.
 - **Growth forecast (future):** expected CA in about four years with a range, and the chance of reaching PA. Full
   plan and caveats in `docs/research.md` (item 1).
+
+### Shortlists: undo and later ideas (offered 2026-11-17, deferred by the user)
+
+- **Undo for the bulk actions (deferred):** Add to, Move to and Remove now ask first (an inline question in the title row).
+  The idea kept for later is an **Undo** link in the confirmation sentence for about 8 seconds ("Moved 3 people to
+  Next · Undo"), also covering the star's "Remove from all lists". What each undo needs:
+  - *Move:* move the same people back from the target to the source (the store's `shortlist_move` already does it).
+  - *Add:* take off only the people who were new to the list; the app must note who they were before the action (the
+    provider already holds who is on which list), since the store only reports a count.
+  - *Remove:* put them back on the list with their original "Added" dates, which needs a store function that takes
+    the dates (a plain add would stamp today). Read the dates before removing.
+  - A new list made by the action stays (or is removed with the undo, if it is still empty).
+- **Not built, offered the same day:** a compare view for two or three people (starting from ticked rows), copying a
+  list's names to the clipboard, and keyboard movement in the lists panel (Up / Down, `N` for a new list).
 
 ### Start screen extras (offered 2026-11-16, deferred by the user)
 

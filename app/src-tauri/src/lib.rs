@@ -346,6 +346,24 @@ fn shortlist_set(state: tauri::State<AppState>, uid: u32, list: Option<i64>, on:
     with_store(&state, |s| db(s.shortlist_set(uid, list, on)))
 }
 
+/// Puts several people on a list in one step. Returns how many were newly added.
+#[tauri::command]
+fn shortlist_add_many(state: tauri::State<AppState>, uids: Vec<u32>, list: i64) -> Result<usize, String> {
+    with_store(&state, |s| db(s.shortlist_add_many(&uids, list)))
+}
+
+/// Takes several people off one list (or, with no list, off every list). Returns how many entries were removed.
+#[tauri::command]
+fn shortlist_remove_many(state: tauri::State<AppState>, uids: Vec<u32>, list: Option<i64>) -> Result<usize, String> {
+    with_store(&state, |s| db(s.shortlist_remove_many(&uids, list)))
+}
+
+/// Moves several people from one list to another in one step. Returns how many were moved.
+#[tauri::command]
+fn shortlist_move(state: tauri::State<AppState>, uids: Vec<u32>, from: i64, to: i64) -> Result<usize, String> {
+    with_store(&state, |s| db(s.shortlist_move(&uids, from, to)))
+}
+
 /// Takes a person off every list. Returns how many they were on.
 #[tauri::command]
 fn shortlist_clear(state: tauri::State<AppState>, uid: u32) -> Result<usize, String> {
@@ -549,6 +567,9 @@ pub fn run() {
             shortlist_set_default,
             shortlist_set,
             shortlist_clear,
+            shortlist_add_many,
+            shortlist_remove_many,
+            shortlist_move,
             person_lists,
             note_set,
             setting_get,

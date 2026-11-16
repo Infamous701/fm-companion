@@ -98,7 +98,19 @@ staff and clubs. Windows first, Mac later.
   or Staff table on the right: the same components as those screens, given a `scope` (`ListScope` in `lib/shortlist.ts`):
   their own saved filters, sort, columns and widths under `shortlist.players` / `shortlist.staff`, a locked filter for
   the selected list (not shown as a chip), the note as a default column, and the table's own filter panel folded
-  away by default. The picked list and tab are remembered. Compare view: not built (the backlog's next idea).
+  away by default. The picked list and tab are remembered. The list's name is centred above the table (in the count row:
+  tabs left, name middle, toolbar right) and renames the list when its pencil is clicked (only the pencil; Enter or leaving the box saves, Escape
+  cancels). The tables have a tick box before each name (`scope.selectable`) and, while rows are ticked, a tick-all box in the Name
+  heading (the page; a dash when only some is ticked) and, while rows are ticked, the actions
+  (in the title row, taking the toolbar's place on the right, so the table does not move; `components/SelectionBar.tsx`, logic in `lib/selection.ts`; "Select all N" ticks everyone the table matches, up to 2,000)
+  to add them to another list, move them (from the list
+  shown) or remove them (from all lists when looking at all of them); each asks first, in place in the same row
+  ("Move 3 people from Shortlist to Next?" with Move and Cancel; Enter goes ahead, Escape cancels; a new list is made
+  only on confirm; names are used for up to three people), and the store does each as one step (`shortlist_add_many`,
+  `shortlist_move`, `shortlist_remove_many`). Undo is deferred (`docs/backlog.md`). The `added` field is the date someone went on the
+  list the table shows (the `list.<id>` filter names it; with none, the first time on any list); it and the note are
+  default columns there, and a column added to the defaults later reaches a saved layout once (`withNewExtras`).
+  Compare view: not built (the backlog's next idea).
 - Photos: the profile header shows the picture the game uses, read from the game's own graphics folder; nothing
   is copied or stored. The folder is, in order: the one chosen in the Settings dialog's Pictures section (saved in the
   `graphics_dir` setting; a folder above `graphics` steps into it), `FM_GRAPHICS`, then the newest

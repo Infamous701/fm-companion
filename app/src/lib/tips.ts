@@ -46,6 +46,12 @@ export const TIPS: Tip[] = [
   { id: "shortlist-search", added: "2026-11-17", text: "Type short in the search box to list your shortlisted players, or short:january for one list." },
   { id: "default-list", added: "2026-11-17", text: "On the Shortlists screen, pin another list to make it the default one that the star adds to." },
   { id: "shortlists-screen", added: "2026-11-17", text: "Open Shortlists in the top bar to see one list at a time, with your notes beside each name." },
+  { id: "shortlist-rename", added: "2026-11-17", text: "On the Shortlists screen, click the pencil beside the list's name above the table to rename it." },
+  {
+    id: "shortlist-bulk",
+    added: "2026-11-17",
+    text: "On the Shortlists screen, tick people (the box before a name) to add, move or remove them in one go; sort by Added to see the newest first.",
+  },
   { id: "notes", added: "2026-11-17", text: "Write a note on anyone in the Note box of their profile; it is saved as you type." },
 ];
 

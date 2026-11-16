@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Sort } from "../bindings";
 import { PINNED, widthOf } from "../lib/columns";
 import { sortLevel } from "../lib/sorting";
@@ -29,6 +30,7 @@ export function TableHead({
   onSort,
   onSetWidth,
   onMenu,
+  pinnedLead,
 }: {
   columns: HeadColumn[];
   widths: Record<string, number>;
@@ -39,6 +41,8 @@ export function TableHead({
   onSort: (key: string, additive: boolean) => void;
   onSetWidth: (key: string, width: number) => void;
   onMenu: (at: HeaderMenuAt) => void;
+  /** Goes before the heading of the pinned (name) column: the Shortlists screen puts its tick-all box there. */
+  pinnedLead?: ReactNode;
 }) {
   return (
     <>
@@ -74,6 +78,7 @@ export function TableHead({
                 }}
                 title={`${c.short ? `${c.label}: click` : "Click"} to sort, Shift+click to add as another sort${pinned ? "" : ", drag to move"}`}
               >
+                {pinned && pinnedLead}
                 {/* the whole header sorts; the button is there for the keyboard (its click reaches the header) */}
                 <button className="th-button" aria-label={c.short ? c.label : undefined}>
                   <span className="th-text">{c.short ?? headingOf(c)}</span>

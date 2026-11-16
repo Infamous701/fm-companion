@@ -1016,6 +1016,7 @@ fn lists_filter_sort_and_show_shortlists_and_notes() {
         vec![
             ("note", "Note"),
             ("shortlisted", "On a shortlist"),
+            ("added", "Added"),
             (format!("list.{def}").as_str(), "Shortlist"),
             (format!("list.{jan}").as_str(), "January"),
             (format!("list.{gk}").as_str(), "Goalkeepers"),
@@ -1484,4 +1485,103 @@ fn a_version_9_database_gets_a_default_list_in_every_save() {
     assert_eq!(count(&s, &format!("SELECT COUNT(*) FROM shortlist_list WHERE save_id = {second}")), 1);
     // and never two defaults in one save
     assert!(s.connection().execute("UPDATE shortlist_list SET is_default = 1 WHERE list_id = 9", []).is_err());
+}
+
+#[test]
+fn several_people_can_be_added_moved_and_removed_in_one_step() {
+    let mut s = Store::open_in_memory().unwrap();
+    s.write_scan(&data()).unwrap();
+    let default = default_id(&s);
+    let jan = s.shortlist_create("January").unwrap();
+    let on = |s: &Store, list: i64| -> Vec<u32> { s.shortlist_entries().unwrap().into_iter().filter(|e| e.list == list).map(|e| e.uid).collect() };
+
+    // add: only new people are counted; a person who is not in the database is skipped; staff too
+    assert_eq!(s.shortlist_add_many(&[1, 2, 10, 999], jan).unwrap(), 3);
+    assert_eq!(s.shortlist_add_many(&[2, 5], jan).unwrap(), 1, "2 was already on it");
+    assert_eq!(on(&s, jan), vec![1, 2, 5, 10]);
+    assert!(invalid(s.shortlist_add_many(&[], jan)).contains("nobody"));
+    assert!(invalid(s.shortlist_add_many(&vec![1; fm_store::MAX_BULK + 1], jan)).contains("at most"));
+    assert!(invalid(s.shortlist_add_many(&[1], 9999)).contains("no list"));
+
+    // move: only people who are on the source list; they come off it and go on the target
+    s.shortlist_add_many(&[3], default).unwrap();
+    assert_eq!(s.shortlist_move(&[1, 3, 5], jan, default).unwrap(), 2, "3 was not on January");
+    assert_eq!(on(&s, jan), vec![2, 10]);
+    assert_eq!(on(&s, default), vec![1, 3, 5]);
+    assert!(invalid(s.shortlist_move(&[1], jan, jan)).contains("different"));
+    assert!(invalid(s.shortlist_move(&[1], jan, 9999)).contains("no list"));
+    // a move onto a list the person is already on does not duplicate or fail
+    s.shortlist_add_many(&[2], default).unwrap();
+    assert_eq!(s.shortlist_move(&[2], jan, default).unwrap(), 1);
+    assert_eq!(on(&s, jan), vec![10]);
+    assert_eq!(on(&s, default), vec![1, 2, 3, 5]);
+
+    // remove: from one list, or from every list
+    s.shortlist_add_many(&[1, 10], jan).unwrap();
+    assert_eq!(s.shortlist_remove_many(&[1, 2, 77], Some(default)).unwrap(), 2);
+    assert_eq!(on(&s, default), vec![3, 5]);
+    assert_eq!(s.shortlist_remove_many(&[1, 10, 3], None).unwrap(), 3, "1 and 10 on January, 3 on the default");
+    assert_eq!(on(&s, jan), Vec::<u32>::new());
+    assert_eq!(on(&s, default), vec![5]);
+
+    // another save cannot touch this one's lists
+    let mut other = data();
+    other.manager_name = "Someone Else".into();
+    s.write_scan(&other).unwrap();
+    assert!(invalid(s.shortlist_add_many(&[1], jan)).contains("no list"));
+    assert!(invalid(s.shortlist_move(&[1], jan, default)).contains("no list"));
+    assert!(invalid(s.shortlist_remove_many(&[5], Some(default))).contains("no list"));
+}
+
+#[test]
+fn the_date_someone_was_added_is_a_field_for_one_list_or_for_any() {
+    let s = store();
+    let jan = s.shortlist_create("January").unwrap();
+    let gk = s.shortlist_create("Goalkeepers").unwrap();
+    for (uid, list) in [(2, jan), (5, jan), (2, gk), (10, jan)] {
+        s.shortlist_set(uid, Some(list), true).unwrap();
+    }
+    // known dates: 2 went on January on the 3rd and on Goalkeepers on the 1st; 5 on the 10th; 10 (staff) on the 7th
+    s.connection()
+        .execute_batch(&format!(
+            "UPDATE shortlist_entry SET added_at = '2030-06-03 09:00:00' WHERE list_id = {jan} AND person_uid = 2;
+             UPDATE shortlist_entry SET added_at = '2030-06-01 18:30:00' WHERE list_id = {gk} AND person_uid = 2;
+             UPDATE shortlist_entry SET added_at = '2030-06-10 12:00:00' WHERE list_id = {jan} AND person_uid = 5;
+             UPDATE shortlist_entry SET added_at = '2030-06-07 08:00:00' WHERE list_id = {jan} AND person_uid = 10;"
+        ))
+        .unwrap();
+    let yes = Value::Bool(true);
+    let added = |p: &fm_store::Page<fm_store::PlayerRow>, uid: u32| p.rows.iter().find(|r| r.uid == uid).and_then(|r| r.extra.get("added").cloned());
+    let with_added = |filters: Vec<Filter>, sort: Option<Sort>| Query { filters, sort, columns: vec!["added".into()], ..Query::default() };
+
+    // on one list (named by a list filter): the date on that list
+    let on_jan = s.list_players(&with_added(vec![f(&format!("list.{jan}"), Op::Eq, yes.clone())], None)).unwrap();
+    assert_eq!((added(&on_jan, 2), added(&on_jan, 5)), (Some(txt("2030-06-03")), Some(txt("2030-06-10"))));
+    let on_gk = s.list_players(&with_added(vec![f(&format!("list.{gk}"), Op::Eq, yes.clone())], None)).unwrap();
+    assert_eq!(added(&on_gk, 2), Some(txt("2030-06-01")), "the same person, the other list");
+    // on any list (or none named): the earliest
+    let any = s.list_players(&with_added(vec![f("shortlisted", Op::Eq, yes.clone())], None)).unwrap();
+    assert_eq!((added(&any, 2), added(&any, 5)), (Some(txt("2030-06-01")), Some(txt("2030-06-10"))));
+    let all = s.list_players(&with_added(vec![], None)).unwrap();
+    assert_eq!(added(&all, 1), None, "never shortlisted");
+    assert_eq!(added(&all, 2), Some(txt("2030-06-01")));
+
+    // sort: newest first on one list; oldest first overall, people with no date last
+    let newest = s
+        .list_players(&with_added(vec![f(&format!("list.{jan}"), Op::Eq, yes.clone())], Some(Sort { field: "added".into(), desc: true })))
+        .unwrap();
+    assert_eq!(newest.rows.iter().map(|r| r.uid).collect::<Vec<_>>(), vec![5, 2]);
+    let oldest = s.list_players(&with_added(vec![], Some(Sort { field: "added".into(), desc: false }))).unwrap();
+    assert_eq!(oldest.rows.iter().map(|r| r.uid).take(2).collect::<Vec<_>>(), vec![2, 5]);
+    assert!(oldest.rows.iter().skip(2).all(|r| added(&oldest, r.uid).is_none()), "undated people come last");
+
+    // filter by date (on the list shown), and for staff
+    let since = s.list_players(&q(vec![f(&format!("list.{jan}"), Op::Eq, yes.clone()), f("added", Op::Gte, txt("2030-06-05"))])).unwrap();
+    assert_eq!(names(&since), vec!["Olivia Smith"]);
+    let staff = s
+        .list_staff(&Query { filters: vec![f(&format!("list.{jan}"), Op::Eq, yes.clone())], columns: vec!["added".into()], ..Query::default() })
+        .unwrap();
+    assert_eq!((staff.rows.len(), staff.rows[0].extra.get("added")), (1, Some(&txt("2030-06-07"))));
+    assert!(invalid(s.list_players(&q(vec![f("added", Op::Gte, txt("soon"))]))).contains("date"));
+    assert!(invalid(s.list_clubs(&q(vec![f("added", Op::Gte, txt("2030-06-05"))]))).contains("clubs"));
 }

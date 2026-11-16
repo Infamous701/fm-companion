@@ -100,6 +100,19 @@ pub struct PersonLists {
     pub note: Option<String>,
 }
 
+/// The most people one bulk change on a list may name.
+pub const MAX_BULK: usize = 2000;
+
+fn bulk_check(uids: &[u32]) -> Result<()> {
+    if uids.is_empty() {
+        return invalid("nobody was named");
+    }
+    if uids.len() > MAX_BULK {
+        return invalid(format!("at most {MAX_BULK} people at a time"));
+    }
+    Ok(())
+}
+
 /// A list name as stored: trimmed, 1 to [`MAX_LIST_NAME`] characters.
 fn list_name(name: &str) -> Result<String> {
     let n = name.trim();
@@ -341,6 +354,75 @@ impl Store {
                AND list_id IN (SELECT list_id FROM shortlist_list WHERE save_id = ?2)",
             params![uid, save],
         )?)
+    }
+
+    /// Puts several people on a list in one step (people already on it stay as they are; anyone who is not in the
+    /// database is skipped). Returns how many were newly added.
+    pub fn shortlist_add_many(&self, uids: &[u32], list: i64) -> Result<usize> {
+        let save = self.need_save()?;
+        self.need_list(save, list)?;
+        bulk_check(uids)?;
+        let tx = self.conn.unchecked_transaction()?;
+        let mut added = 0;
+        {
+            let mut st = tx.prepare(
+                "INSERT INTO shortlist_entry (list_id, person_uid)
+                 SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM person WHERE person_uid = ?2)
+                 ON CONFLICT DO NOTHING",
+            )?;
+            for &u in uids {
+                added += st.execute(params![list, u])?;
+            }
+        }
+        tx.commit()?;
+        Ok(added)
+    }
+
+    /// Takes several people off one list, or (with no list) off every list of the current save, in one step.
+    /// Returns how many entries were removed.
+    pub fn shortlist_remove_many(&self, uids: &[u32], list: Option<i64>) -> Result<usize> {
+        let save = self.need_save()?;
+        if let Some(l) = list {
+            self.need_list(save, l)?;
+        }
+        bulk_check(uids)?;
+        let tx = self.conn.unchecked_transaction()?;
+        let mut removed = 0;
+        for &u in uids {
+            removed += match list {
+                Some(l) => tx.execute("DELETE FROM shortlist_entry WHERE list_id = ?1 AND person_uid = ?2", params![l, u])?,
+                None => tx.execute(
+                    "DELETE FROM shortlist_entry WHERE person_uid = ?1
+                       AND list_id IN (SELECT list_id FROM shortlist_list WHERE save_id = ?2)",
+                    params![u, save],
+                )?,
+            };
+        }
+        tx.commit()?;
+        Ok(removed)
+    }
+
+    /// Moves several people from one list to another in one step: each who is on `from` comes off it and goes on `to`
+    /// (people not on `from` are left alone). Returns how many were moved.
+    pub fn shortlist_move(&self, uids: &[u32], from: i64, to: i64) -> Result<usize> {
+        let save = self.need_save()?;
+        self.need_list(save, from)?;
+        self.need_list(save, to)?;
+        if from == to {
+            return invalid("choose a different list to move them to");
+        }
+        bulk_check(uids)?;
+        let tx = self.conn.unchecked_transaction()?;
+        let mut moved = 0;
+        for &u in uids {
+            let off = tx.execute("DELETE FROM shortlist_entry WHERE list_id = ?1 AND person_uid = ?2", params![from, u])?;
+            if off > 0 {
+                tx.execute("INSERT INTO shortlist_entry (list_id, person_uid) VALUES (?1, ?2) ON CONFLICT DO NOTHING", params![to, u])?;
+                moved += 1;
+            }
+        }
+        tx.commit()?;
+        Ok(moved)
     }
 
     /// The current save's lists this person is on, and the note on them.

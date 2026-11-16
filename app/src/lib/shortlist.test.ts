@@ -11,6 +11,7 @@ import {
   starAction,
   starTitle,
   usesShortlist,
+  withNewExtras,
 } from "./shortlist";
 
 const list = (id: number, name: string, is_default = false): Shortlist => ({ id, name, players: 0, staff: 0, gone: 0, created_at: "2026-11-17 10:00:00", is_default });
@@ -111,5 +112,18 @@ describe("list names", () => {
     expect(key("jan")).toBe('"jan" could be January targets, Jan backups');
     expect(key("")).toBe('there is no shortlist called ""');
     expect(resolveListName("x", DEFS.slice(0, 2))).toEqual({ error: "there are no shortlists yet" });
+  });
+});
+
+describe("a scoped table's extra columns", () => {
+  it("adds a new default extra column to a saved layout once, and never brings back one that was hidden", () => {
+    const saved = ["name", "age", "note"];
+    // "added" is new: it joins the saved columns; "note" is already there
+    expect(withNewExtras(saved, ["added", "note"], [])).toEqual(["name", "age", "note", "added"]);
+    // both were offered before (and "added" hidden since): the saved layout stands
+    expect(withNewExtras(saved, ["added", "note"], ["added", "note"])).toEqual(saved);
+    // a layout that was never saved starts with the defaults, which already hold the extras
+    expect(withNewExtras(["name", "added", "note"], ["added", "note"], [])).toEqual(["name", "added", "note"]);
+    expect(withNewExtras(saved, [], [])).toEqual(saved);
   });
 });

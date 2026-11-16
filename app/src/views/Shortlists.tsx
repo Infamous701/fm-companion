@@ -6,7 +6,8 @@ import { useApp } from "../lib/context";
 import { formatNumber } from "../lib/format";
 import { withGender } from "../lib/gender";
 import { loadJson, saveJson } from "../lib/persist";
-import { listKey, listNameProblem, MAX_LIST_NAME, NOTE, SHORTLISTED, type ListScope } from "../lib/shortlist";
+import { ADDED, listKey, listNameProblem, MAX_LIST_NAME, NOTE, SHORTLISTED, type ListScope } from "../lib/shortlist";
+import type { Shortlist } from "../bindings";
 import { useShortlists } from "../lib/shortlists";
 import { tabForKey } from "../lib/tabs";
 import { Players } from "./Players";
@@ -17,8 +18,8 @@ const TABS: readonly Tab[] = ["players", "staff"];
 const isTab = (v: unknown): v is Tab => v === "players" || v === "staff";
 const isIdOrNull = (v: unknown): v is number | null => v === null || (typeof v === "number" && Number.isInteger(v));
 
-/** The note is the one column added to the usual ones here: the point of a shortlist is what you wrote about them. */
-const EXTRA_COLUMNS = [NOTE];
+/** Two columns are added to the usual ones here: when they went on the list, and what you wrote about them. */
+const EXTRA_COLUMNS = [ADDED, NOTE];
 
 /**
  * Your shortlists: the save's lists on the left, and on the right the usual Players or Staff table showing who is on
@@ -67,52 +68,53 @@ export function Shortlists() {
   // nobody is on the chosen list at all (not only hidden by the Gender setting): there is no table, only a message
   const nobody = list !== null && (tab === "players" ? list.players : list.staff) === 0;
 
-  // the heading and the Players | Staff tabs: they go at the start of the table's count row, so one row sits above
-  // the table's headings; with nobody on the list there is no table, and they stand on a row of their own
+  // the tabs (left) and the list's name (centre): they go in the table's count row, so one row sits above the table's
+  // headings; with nobody on the list there is no table, and they stand on a row of their own
   const lead = (
     <>
-      <h2 className="sl-title">
-        <StarIcon filled size={18} /> {list ? list.name : "All shortlisted"}
-      </h2>
-      <div className="card-tabs sl-tabs" role="tablist" aria-label="Who to show">
-        {TABS.map((t) => {
-          const on = t === tab;
-          const n = count(t);
-          return (
-            <button
-              key={t}
-              ref={(el) => {
-                tabRefs.current[t] = el;
-              }}
-              role="tab"
-              aria-selected={on}
-              tabIndex={on ? 0 : -1}
-              className={on ? "on" : undefined}
-              onClick={() => setTab(t)}
-              onKeyDown={(e) => {
-                const next = tabForKey(TABS, t, e.key);
-                if (next) {
-                  e.preventDefault();
-                  setTab(next);
-                  tabRefs.current[next]?.focus();
-                }
-              }}
-            >
-              {t === "players" ? "Players" : "Staff"}
-              {n !== null && <span className="tab-count">{formatNumber(n)}</span>}
-            </button>
-          );
-        })}
+      <div className="sl-left">
+        <div className="card-tabs sl-tabs" role="tablist" aria-label="Who to show">
+          {TABS.map((t) => {
+            const on = t === tab;
+            const n = count(t);
+            return (
+              <button
+                key={t}
+                ref={(el) => {
+                  tabRefs.current[t] = el;
+                }}
+                role="tab"
+                aria-selected={on}
+                tabIndex={on ? 0 : -1}
+                className={on ? "on" : undefined}
+                onClick={() => setTab(t)}
+                onKeyDown={(e) => {
+                  const next = tabForKey(TABS, t, e.key);
+                  if (next) {
+                    e.preventDefault();
+                    setTab(next);
+                    tabRefs.current[next]?.focus();
+                  }
+                }}
+              >
+                {t === "players" ? "Players" : "Staff"}
+                {n !== null && <span className="tab-count">{formatNumber(n)}</span>}
+              </button>
+            );
+          })}
+        </div>
+        {list && list.gone > 0 && (
+          <span className="muted small" title="They are not in the latest scan, so they are not listed here. They stay on the list.">
+            {list.gone} left the game
+          </span>
+        )}
       </div>
-      {list && list.gone > 0 && (
-        <span className="muted small" title="They are not in the latest scan, so they are not listed here. They stay on the list.">
-          {list.gone} left the game
-        </span>
-      )}
+      <ListTitle key={list?.id ?? "all"} list={list} />
     </>
   );
-  const playersScope: ListScope = { store: "shortlist.players", locked, extraColumns: EXTRA_COLUMNS, lead, hideCount: true };
-  const staffScope: ListScope = { store: "shortlist.staff", locked, extraColumns: EXTRA_COLUMNS, lead, hideCount: true };
+  const scoped = { locked, extraColumns: EXTRA_COLUMNS, lead, hideCount: true, selectable: true, listId: selected };
+  const playersScope: ListScope = { store: "shortlist.players", ...scoped };
+  const staffScope: ListScope = { store: "shortlist.staff", ...scoped };
 
   return (
     <div className="sl-layout">
@@ -137,6 +139,103 @@ export function Shortlists() {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * The list's name above the table, with a pencil beside it: click the pencil (only the pencil) to rename the list in
+ * place: Enter or leaving the box saves, Escape cancels.
+ * "All shortlisted" is not a list, so it is only a heading.
+ */
+function ListTitle({ list }: { list: Shortlist | null }) {
+  const sl = useShortlists();
+  const [text, setText] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const cancelled = useRef(false);
+
+  if (!list) {
+    return (
+      <h2 className="sl-title">
+        <StarIcon filled size={18} /> All shortlisted
+      </h2>
+    );
+  }
+  const close = () => {
+    setText(null);
+    setProblem(null);
+  };
+  /** Saves the new name: false if it cannot be used (the reason is shown and the box stays open). */
+  const commit = async (value: string): Promise<boolean> => {
+    if (value.trim() === list.name) {
+      close();
+      return true;
+    }
+    const p = listNameProblem(value, sl.lists, list.id);
+    if (p) {
+      setProblem(p);
+      return false;
+    }
+    if (await sl.rename(list.id, value.trim())) {
+      close();
+      return true;
+    }
+    return false;
+  };
+
+  if (text === null) {
+    return (
+      <h2 className="sl-title">
+        <StarIcon filled size={18} /> {list.name}
+        <button
+          className="btn quiet icon sl-title-edit"
+          title="Rename this list"
+          aria-label={`Rename ${list.name}`}
+          onClick={() => {
+            cancelled.current = false;
+            setText(list.name);
+          }}
+        >
+          <RenameIcon />
+        </button>
+      </h2>
+    );
+  }
+  return (
+    <h2 className="sl-title editing">
+      <StarIcon filled size={18} />
+      <input
+        autoFocus
+        aria-label={`New name for ${list.name}`}
+        aria-invalid={problem !== null}
+        maxLength={MAX_LIST_NAME}
+        value={text}
+        onFocus={(e) => e.currentTarget.select()}
+        onChange={(e) => {
+          setText(e.target.value);
+          setProblem(null);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            void commit(e.currentTarget.value);
+          } else if (e.key === "Escape") {
+            e.stopPropagation();
+            cancelled.current = true;
+            close();
+          }
+        }}
+        onBlur={(e) => {
+          // leaving the box saves a name that works, and drops one that does not
+          if (cancelled.current) return;
+          void commit(e.currentTarget.value).then((ok) => ok || close());
+        }}
+      />
+      {problem && (
+        <span className="sl-title-problem" role="alert">
+          {problem}
+        </span>
+      )}
+    </h2>
   );
 }
 

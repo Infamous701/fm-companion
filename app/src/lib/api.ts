@@ -85,6 +85,11 @@ export const api = {
   shortlistSetDefault: (id: number) => call<void>("shortlist_set_default", { id }),
   /** Puts a person on a list (`on`) or takes them off; `list` null is the default list. The list's id. */
   shortlistSet: (uid: number, list: number | null, on: boolean) => call<number>("shortlist_set", { uid, list, on }),
+  /** Several people at once: put on a list (how many were new), off a list or, with null, off every list (how many
+   *  entries went), moved from one list to another (how many moved). */
+  shortlistAddMany: (uids: number[], list: number) => call<number>("shortlist_add_many", { uids, list }),
+  shortlistRemoveMany: (uids: number[], list: number | null) => call<number>("shortlist_remove_many", { uids, list }),
+  shortlistMove: (uids: number[], from: number, to: number) => call<number>("shortlist_move", { uids, from, to }),
   /** Takes a person off every list; how many they were on. */
   shortlistClear: (uid: number) => call<number>("shortlist_clear", { uid }),
   personLists: (uid: number) => call<PersonLists>("person_lists", { uid }),
