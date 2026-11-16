@@ -7,8 +7,10 @@ import { filterToToggles, LISTING_FIELD, TOGGLE_LABEL, togglesToFilter, type Tog
 import { attributeLabel } from "../lib/groups";
 import { activeCount, buildSections, clearSection, isOpen, isOpenMap, POSITION_ORDER, QUICK_SECTION, sectionOfField } from "../lib/panel";
 import { loadJson, saveJson } from "../lib/persist";
-import { isActive, isAvailable, QUICK_FILTERS, toggleQuick } from "../lib/quick";
+import { isActive, isAvailable, QUICK_FILTERS, STAFF_QUICK_FILTERS, toggleQuick } from "../lib/quick";
 import { boundValue, boxText, findFilter, withBound, withOnly, type Bound } from "../lib/sheet";
+import { isJobField, JOB_OPTIONS, jobOfFilter } from "../lib/jobs";
+import { Dropdown } from "./Dropdown";
 import { ChevronIcon, CollapseIcon, SlidersIcon } from "./Icons";
 import { PositionPitch } from "./PositionPitch";
 import { titleCase } from "../lib/titleCase";
@@ -21,7 +23,7 @@ type Update = (fn: (filters: Filter[]) => Filter[]) => void;
 const APPLY_AFTER_MS = 350;
 
 /** Names the panel shows instead of the catalogue's: the acronyms scouts search by. */
-const SHEET_NAMES: Record<string, string> = { ca: "Current ability (CA)", pa: "Potential ability (PA)" };
+const SHEET_NAMES: Record<string, string> = { ca: "Current ability (CA)", pa: "Potential ability (PA)", preferred_job: "Preferred job", job_type: "Job" };
 
 /**
  * The filters of a list, beside its results: one collapsible section per category, each with the number
@@ -80,7 +82,10 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
 
   const active = (key: string) => filters.some((f) => f.field === key);
   const quick = { today, myClubUid };
-  const quickOn = today === "" ? 0 : QUICK_FILTERS.filter((q) => isActive(q, quick, filters)).length;
+  // players: listings, loans, contracts, My team (several need the in-game date); staff: My team only
+  const quickList = subject === "staff" ? STAFF_QUICK_FILTERS : QUICK_FILTERS;
+  const quickReady = subject === "staff" || today !== "";
+  const quickOn = quickReady ? quickList.filter((q) => isActive(q, quick, filters)).length : 0;
 
   return (
     <aside className="filter-panel" ref={root} aria-label="Filters">
@@ -110,12 +115,11 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
         }}
       />
 
-      {/* the quick filters are about players (listed, loans, contracts, My team) */}
-      {!searching && subject === "player" && (
+      {!searching && (subject === "player" || subject === "staff") && (
         <Section title={QUICK_SECTION} open={isOpen(remembered, QUICK_SECTION)} count={quickOn} onToggle={(o) => setOpen(QUICK_SECTION, o)}>
           <div className="fp-quick" role="group" aria-label="Quick filters">
-            {QUICK_FILTERS.map((q) => {
-              const usable = today !== "" && isAvailable(q, quick);
+            {quickList.map((q) => {
+              const usable = quickReady && isAvailable(q, quick);
               return (
                 <button
                   key={q.id}
@@ -213,6 +217,7 @@ function label(d: FieldDef): string {
 function FieldBoxes({ subject, def, filters, update }: { subject: Subject; def: FieldDef; filters: Filter[]; update: Update }): ReactNode {
   if (def.key === "best_position") return <PositionPicker def={def} filters={filters} update={update} />;
   if (def.key === LISTING_FIELD) return <ListingToggles filters={filters} update={update} />;
+  if (isJobField(def.key)) return <JobSelect field={def.key} filters={filters} update={update} />;
   switch (def.kind) {
     case "number":
     case "date":
@@ -228,6 +233,31 @@ function FieldBoxes({ subject, def, filters, update }: { subject: Subject; def: 
     case "text":
       return <TextBox subject={subject} def={def} filters={filters} update={update} />;
   }
+}
+
+/** A job filter as a choice of job names (Any = no filter); a name with several codes matches all of them. */
+function JobSelect({ field, filters, update }: { field: "preferred_job" | "job_type"; filters: Filter[]; update: Update }) {
+  const current = filters.find((f) => f.field === field);
+  const chosen = current ? jobOfFilter(field, current.value) : null;
+  const options = [{ value: "", label: "Any" }, ...JOB_OPTIONS[field].map((o) => ({ value: o.name, label: o.name }))];
+  return (
+    <Dropdown
+      label={field === "job_type" ? "Job" : "Preferred job"}
+      value={chosen?.name ?? ""}
+      options={options}
+      width="190px"
+      showLabel={false}
+      onChange={(name) => {
+        const o = JOB_OPTIONS[field].find((x) => x.name === name);
+        const filter: Filter | null = !o
+          ? null
+          : o.codes.length === 1
+            ? { field, op: "eq", value: o.codes[0] }
+            : { field, op: "in", value: o.codes };
+        update((f) => withOnly(f, field, filter));
+      }}
+    />
+  );
 }
 
 /** Runs `fn` once typing has paused; `now` runs it at once (Enter, leaving the box). */

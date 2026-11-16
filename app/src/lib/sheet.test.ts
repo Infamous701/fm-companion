@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { FieldDef, Filter } from "../bindings";
 import { DEFAULT_MONEY } from "./money";
 import { PLAYER_GROUPS, allKeys } from "./groups";
-import { attributeSections, boundValue, boxText, selectableFields, SET_PIECE_KEYS, withBound, withOnly } from "./sheet";
+import { attributeSections, boundValue, boxText, columnFields, selectableFields, SET_PIECE_KEYS, withBound, withOnly } from "./sheet";
 
 const f = (field: string, op: Filter["op"], value: Filter["value"]): Filter => ({ field, op, value });
 
@@ -42,6 +42,15 @@ describe("filter sheet", () => {
     expect(boxText(value, 4_347_826, DEFAULT_MONEY)).toBe("5M");
     expect(boxText(age, 21, DEFAULT_MONEY)).toBe("21");
     expect(boxText(age, undefined, DEFAULT_MONEY)).toBe("");
+  });
+});
+
+describe("fields the Columns menu offers", () => {
+  it("are the sheet's, plus gender, which is not a filter there but can be a column", () => {
+    const d = (key: string): FieldDef => ({ key, label: key, kind: "bool", group: "g" });
+    const defs = [d("ca"), d("female"), d("kind"), d("left_foot")];
+    expect(selectableFields(defs).map((x) => x.key)).toEqual(["ca"]);
+    expect(columnFields(defs).map((x) => x.key)).toEqual(["ca", "female"]);
   });
 });
 

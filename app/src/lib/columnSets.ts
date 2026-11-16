@@ -3,7 +3,7 @@
 // unit-tested.
 
 import type { FieldDef } from "../bindings";
-import { GK_TECHNICAL_KEYS, PLAYER_GROUPS } from "./groups";
+import { GK_TECHNICAL_KEYS, PLAYER_GROUPS, STAFF_GROUPS } from "./groups";
 import { attributeSections } from "./sheet";
 
 export interface ColumnSet {
@@ -35,6 +35,23 @@ export function playerSets(defs: FieldDef[]): ColumnSet[] {
   });
   sets.push({ id: "personality", label: "Personality", keys: defs.filter((d) => d.group === "Personality").map((d) => d.key) });
   sets.push({ id: "positions", label: "Position ratings", keys: defs.filter((d) => d.key.startsWith("pos.")).map((d) => d.key) });
+  return sets.filter((s) => s.keys.length > 0);
+}
+
+/**
+ * The sets for the staff table, in the order of the staff filter panel: Coaching, Mental, Knowledge, Personality,
+ * Medical, Scouting (not the hidden group). Only fields the database has; empty sets are dropped.
+ */
+export function staffSets(defs: FieldDef[]): ColumnSet[] {
+  const known = new Set(defs.map((d) => d.key));
+  const sets: ColumnSet[] = STAFF_GROUPS.filter((g) => !g.hiddenInGame).map((g) => ({
+    id: g.title.toLowerCase().replace(/ /g, "-"),
+    label: g.title,
+    keys: g.keys.map((k) => `attr.${k}`).filter((k) => known.has(k)),
+  }));
+  const personality = { id: "personality", label: "Personality", keys: defs.filter((d) => d.group === "Personality").map((d) => d.key) };
+  const medical = sets.findIndex((s) => s.label === "Medical");
+  sets.splice(medical >= 0 ? medical : sets.length, 0, personality);
   return sets.filter((s) => s.keys.length > 0);
 }
 

@@ -29,8 +29,10 @@ const STAFF_LAYOUT: { title: string; keys: string[] }[] = [
 
 /** And for clubs: the club itself, its reputation, and its first team. No attributes or positions. */
 const CLUB_LAYOUT: { title: string; keys: string[] }[] = [
-  { title: "Club", keys: ["name", "short_name", "division", "reputation"] },
-  { title: "Squad", keys: ["first_team_players", "first_team_avg_ca"] },
+  { title: "Club", keys: ["name", "short_name", "nation", "division", "reputation", "reputation_level", "professional_status", "head_coach", "captain"] },
+  { title: "Squad", keys: ["first_team_players", "first_team_avg_ca", "first_team_avg_pa", "first_team_avg_age"] },
+  { title: "Facilities", keys: ["training_facilities", "youth_facilities", "academy_coaching", "youth_recruitment"] },
+  { title: "Finances", keys: ["balance"] },
 ];
 
 /** Positions in the order the game lists them (the position ratings section). */
@@ -58,12 +60,12 @@ export function buildSections(all: FieldDef[], subject: Subject = "player"): Sec
       return true;
     });
   const out: Section[] = (club ? CLUB_LAYOUT : staff ? STAFF_LAYOUT : LAYOUT).map((s) => ({ title: s.title, defs: pick(s.keys) }));
-  // staff: Personality goes above the hidden attributes, so it is placed first and the group is added after it
   const personality = (): Section => ({ title: "Personality", defs: defs.filter((d) => d.group === "Personality" && pick([d.key]).length) });
   if (!club) {
     for (const g of attributeSections(staff ? STAFF_GROUPS : PLAYER_GROUPS)) {
-      if (g.hiddenInGame && staff) out.push(personality());
       out.push({ title: g.hiddenInGame ? "Hidden" : g.title, defs: pick(g.keys.map((k) => `attr.${k}`)) });
+      // staff: Personality right after Knowledge, as on the staff profile
+      if (staff && g.title === "Knowledge") out.push(personality());
     }
   }
   if (!staff && !club) out.push({ title: "Position ratings", defs: pick(POSITION_ORDER.map((p) => `pos.${p}`)) });

@@ -1,27 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { FieldDef, PersonHit, PlaceHit } from "../bindings";
+import type { FieldDef, Filter, PersonHit, PlaceHit } from "../bindings";
 import { suggestFields, tokenize } from "../lib/command";
 import { useApp } from "../lib/context";
 import { api } from "../lib/api";
 import { chipsFor, fieldLabel } from "../lib/filters";
-import { GENDERS } from "../lib/gender";
-import { addPlayer, addSearch, emptyHistory, historyKey, isHistory, type History, type RecentPlayer } from "../lib/history";
+import { GENDERS, type Gender } from "../lib/gender";
+import { formatNumber } from "../lib/format";
+import { addOpened, addSearch, emptyHistory, historyKey, personMeta, readHistory, type History, type Recent } from "../lib/history";
+import { staffJobLabel } from "../lib/jobs";
 import { loadJson, saveJson } from "../lib/persist";
-import { HistoryIcon, SearchIcon, TrashIcon } from "./Icons";
-import { classify, filterTrouble, nameFilter, visibleHits, type PlayersAsk } from "../lib/search";
+import { CloseIcon, HistoryIcon, SearchIcon, TrashIcon } from "./Icons";
+import { classify, clubMeta, countText, filterTrouble, nameFilter, SEARCH_CAP, visibleClubs, visibleHits, visiblePlaces, type SearchAsk } from "../lib/search";
 import { selectableFields } from "../lib/sheet";
 import { useDebounced } from "../lib/useDebounced";
 
 /**
- * One box for finding things. Type a name (or #id) and the matching players are listed; type filters
- * ("pa 150- age -21 pos st") and Enter adds them to the Players list. `/` or Ctrl+K focuses it.
+ * One box for finding things. Type a name (or #id) and the matching players, staff, clubs and nations are listed;
+ * type filters ("pa 150- age -21 pos st") and Enter adds them to the Players list (or, on the Staff screen, to the
+ * Staff list). `/` or Ctrl+K focuses it.
  */
-export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void }) {
-  const { money, gender, dataVersion } = useApp();
+export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: (r: SearchAsk) => void; view?: string }) {
+  const { money, gender, setGender, dataVersion } = useApp();
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [defs, setDefs] = useState<FieldDef[]>([]);
   const [hits, setHits] = useState<PersonHit[] | null>(null);
+  const [staffHits, setStaffHits] = useState<PersonHit[]>([]);
   const [places, setPlaces] = useState<PlaceHit[]>([]);
   const [active, setActive] = useState(-1);
   const [tried, setTried] = useState(false);
@@ -31,15 +35,27 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
   const input = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
 
+  // typed filters ("ca 140-") read the field list of the screen being looked at, and go to that list
+  const forStaff = screen === "staff";
   useEffect(() => {
-    api.fieldCatalogue("player").then((d) => setDefs(selectableFields(d))).catch(() => {});
-  }, [dataVersion]);
+    let cancelled = false;
+    api
+      .fieldCatalogue(forStaff ? "staff" : "player")
+      .then((d) => !cancelled && setDefs(selectableFields(d)))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [dataVersion, forStaff]);
+  /** Typed filters (and `col` fields) go to the Staff list when that is the screen, else to Players. */
+  const sendFilters = (filters: Filter[], columns: string[]) =>
+    onRequest(forStaff ? { kind: "staffFilters", filters, columns } : { kind: "filters", filters, columns });
 
   useEffect(() => {
     api.summary().then((s) => setSaveId(s.summary.latest_scan?.save_id ?? null)).catch(() => {});
   }, [dataVersion]);
   useEffect(() => {
-    setHistory(loadJson(historyKey(saveId), emptyHistory(), isHistory));
+    setHistory(readHistory(loadJson<unknown>(historyKey(saveId), null, (_v): _v is unknown => true)));
   }, [saveId]);
   const remember = (fn: (h: History) => History) => {
     setHistory((h) => {
@@ -71,12 +87,14 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
   useEffect(() => {
     if (query === "") {
       setHits(null);
+      setStaffHits([]);
       setPlaces([]);
       return;
     }
     let cancelled = false;
     api.searchPlayers(query).then((h) => !cancelled && setHits(h)).catch(() => !cancelled && setHits([]));
-    // clubs and nations with that name: shortcuts to filter the list by them
+    api.searchStaff(query).then((h) => !cancelled && setStaffHits(h)).catch(() => !cancelled && setStaffHits([]));
+    // clubs (to open) and nations (to filter the list by) with that name
     api.searchPlaces(query).then((p) => !cancelled && setPlaces(p)).catch(() => !cancelled && setPlaces([]));
     return () => {
       cancelled = true;
@@ -88,9 +106,19 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
   const nameText = intent.mode === "name" ? intent.text : "";
   // a name shorter than two characters is not looked up (the database needs two)
   const tooShort = intent.mode === "name" && nameText.length < 2 && !/^\d+$/.test(nameText);
-  // club and nation shortcuts follow the player rows, so the arrow keys walk through both
-  const placeRows = intent.mode === "name" && !tooShort && !/^\d+$/.test(nameText) ? places : [];
-  const itemCount = text.trim() === "" ? history.players.length + history.searches.length : rows.length + placeRows.length;
+  // staff, clubs and nations follow the player rows, so the arrow keys walk through them all in that order
+  const staffView = useMemo(() => visibleHits(staffHits, gender, "staff"), [staffHits, gender]);
+  const staffRows = intent.mode === "name" && !tooShort && view ? staffView.shown : [];
+  const named = intent.mode === "name" && !tooShort && !/^\d+$/.test(nameText);
+  const clubView = useMemo(() => visibleClubs(places, gender), [places, gender]);
+  // a club's ID finds it too; nations are only looked up by name
+  const clubRows = intent.mode === "name" && !tooShort ? clubView.shown : [];
+  const nationRows = named ? visiblePlaces(places, gender).filter((p) => p.kind === "nation") : [];
+  const shownPlaces = [...clubRows, ...nationRows];
+  const firstStaff = rows.length;
+  const firstClub = firstStaff + staffRows.length;
+  const firstNation = firstClub + clubRows.length;
+  const itemCount = text.trim() === "" ? history.opened.length + history.searches.length : firstNation + nationRows.length;
 
   // the word being typed, if it looks like the start of a field name: offered for Tab
   const words = tokenize(text);
@@ -111,26 +139,48 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
     close();
   };
 
-  const openPlayer = (h: RecentPlayer) => {
-    onRequest({ kind: "open", uid: h.uid });
-    remember((x) => addPlayer(x, h));
+  const done = () => {
     clear();
     input.current?.blur();
   };
+  /** Opens something and puts it at the top of the recent list. */
+  const openRecent = (r: Recent) => {
+    onRequest(r.kind === "player" ? { kind: "open", uid: r.uid } : { kind: r.kind, uid: r.uid });
+    remember((x) => addOpened(x, r));
+    done();
+  };
+  const openPlayer = (h: PersonHit) => openRecent({ kind: "player", uid: h.uid, name: h.name, meta: personMeta(h.age, h.club), ca: h.ca });
+  const openStaff = (h: PersonHit) =>
+    openRecent({ kind: "staff", uid: h.uid, name: h.name, meta: personMeta(staffJobLabel(h.job_type), h.club), ca: h.ca });
+  const openClub = (p: PlaceHit) => openRecent({ kind: "club", uid: p.uid, name: p.name, meta: clubMeta(p), ca: null });
   const seeAll = () => {
     onRequest({ kind: "filters", filters: [nameFilter(nameText)] });
     remember((x) => addSearch(x, text));
     clear();
     input.current?.blur();
   };
-  const openPlace = (p: PlaceHit) => {
+  /** Staff at a club: a filter on the Staff list. */
+  const staffAt = (p: PlaceHit) => {
+    onRequest({ kind: "staffFilters", filters: [{ field: "club", op: "eq", value: p.name }] });
+    done();
+  };
+  /** Every member of staff, or every club, whose name matches: the Staff or Clubs list filtered by name. */
+  const seeAllStaff = () => {
+    onRequest({ kind: "staffFilters", filters: [nameFilter(nameText)] });
+    done();
+  };
+  const seeAllClubs = () => {
+    onRequest({ kind: "clubFilters", filters: [nameFilter(nameText)] });
+    done();
+  };
+  /** Players at a club, or of a nation: a filter on the Players list. */
+  const filterBy = (p: PlaceHit) => {
     onRequest({ kind: "filters", filters: [{ field: p.kind, op: "eq", value: p.name }] });
-    clear();
-    input.current?.blur();
+    done();
   };
   const addFilters = () => {
     if (intent.mode !== "filter") return;
-    onRequest({ kind: "filters", filters: intent.parsed.filters, columns: intent.parsed.columns });
+    sendFilters(intent.parsed.filters, intent.parsed.columns);
     remember((x) => addSearch(x, text));
     clear();
     input.current?.blur();
@@ -138,32 +188,43 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
   /** A recent search again: a line of filters adds them, anything else lists the matching players. */
   const runSearch = (q: string) => {
     const i = classify(q, defs, money);
-    if (i.mode === "filter") onRequest({ kind: "filters", filters: i.parsed.filters, columns: i.parsed.columns });
+    if (i.mode === "filter") sendFilters(i.parsed.filters, i.parsed.columns);
     else if (i.mode === "name") onRequest({ kind: "filters", filters: [nameFilter(i.text)] });
     else return;
     remember((x) => addSearch(x, q));
     clear();
     input.current?.blur();
   };
-  // with nothing typed, the dropdown lists the recent players, then the recent searches
+  // with nothing typed, the dropdown lists what was opened recently, then the recent searches
   const emptyBox = text.trim() === "";
-  const recentCount = history.players.length + history.searches.length;
+  const recentCount = history.opened.length + history.searches.length;
   const pickRecent = (i: number) => {
-    if (i < history.players.length) openPlayer(history.players[i]);
-    else if (history.searches[i - history.players.length]) runSearch(history.searches[i - history.players.length]);
+    if (i < history.opened.length) openRecent(history.opened[i]);
+    else if (history.searches[i - history.opened.length]) runSearch(history.searches[i - history.opened.length]);
   };
 
-  const submit = () => {
+  /** The row at `i` in the arrow-key order: players, staff, clubs, nations. `alt` (Shift+Enter) lists a club's players. */
+  const pick = (i: number, alt = false) => {
+    if (rows[i]) openPlayer(rows[i]);
+    else if (staffRows[i - firstStaff]) openStaff(staffRows[i - firstStaff]);
+    else if (clubRows[i - firstClub]) (alt ? filterBy : openClub)(clubRows[i - firstClub]);
+    else if (nationRows[i - firstNation]) filterBy(nationRows[i - firstNation]);
+    else return false;
+    return true;
+  };
+
+  const submit = (alt = false) => {
     setTried(true);
     if (emptyBox) {
       if (active >= 0) pickRecent(active);
     } else if (intent.mode === "filter") addFilters();
     else if (intent.mode === "name") {
-      // a result picked with the arrow keys opens; otherwise Enter lists everything that matches
+      // a result picked with the arrow keys opens; otherwise Enter lists every player that matches
       // (an ID is the exception: it can only mean one person)
-      if (active >= 0 && rows[active]) openPlayer(rows[active]);
-      else if (active >= rows.length && placeRows[active - rows.length]) openPlace(placeRows[active - rows.length]);
-      else if (/^\d+$/.test(nameText) && rows.length > 0) openPlayer(rows[0]);
+      if (active >= 0 && pick(active, alt)) return;
+      if (/^\d+$/.test(nameText) && rows.length > 0) openPlayer(rows[0]);
+      else if (/^\d+$/.test(nameText) && staffRows.length > 0) openStaff(staffRows[0]);
+      else if (/^\d+$/.test(nameText) && clubRows.length > 0) openClub(clubRows[0]);
       else if (!tooShort) seeAll();
     }
   };
@@ -183,7 +244,11 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
   const previewColumns = intent.mode === "filter" ? intent.parsed.columns.map((k) => fieldLabel(byKey.get(k)?.label ?? k)) : [];
   // for an empty result: what is wrong with a filter that was typed, or that the Gender setting hides the matches
   const trouble = filterTrouble(text, defs, intent.mode === "name" ? intent.parsed : null);
-  const hiddenByGender = gender !== "both" && !!hits && visibleHits(hits, "both").total > 0;
+  // players the search found that only the Gender setting hides
+  const hiddenByGender = gender !== "both" && hits ? visibleHits(hits, "both").total : 0;
+  // players found that the Gender setting hides, while others are shown
+  const playersHidden = view ? hiddenByGender - view.total : 0;
+  const staffHidden = gender !== "both" ? visibleHits(staffHits, "both", "staff").total - staffView.total : 0;
 
   return (
     <div
@@ -202,10 +267,10 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
           className="gsearch-input"
           type="text"
           role="combobox"
-          aria-label="Search players or type filters"
+          aria-label="Search players, staff and clubs, or type filters"
           aria-expanded={showDropdown}
           aria-controls="gsearch-list"
-          placeholder="Search players, or type filters…"
+          placeholder="Search players, staff, clubs, or type filters…"
           value={text}
           spellCheck={false}
           autoComplete="off"
@@ -217,7 +282,7 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
             setTried(false);
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter") submit();
+            if (e.key === "Enter") submit(e.shiftKey);
             else if (e.key === "Escape") {
               if (text === "") input.current?.blur();
               else clear();
@@ -233,6 +298,22 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
             }
           }}
         />
+        {text !== "" && (
+          <button
+            type="button"
+            className="gsearch-x"
+            aria-label="Clear the search"
+            title="Clear (Esc)"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              clear();
+              setOpen(true);
+              input.current?.focus();
+            }}
+          >
+            <CloseIcon />
+          </button>
+        )}
         <kbd className="gsearch-key" aria-hidden="true">
           /
         </kbd>
@@ -243,7 +324,7 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
           <div className="gsearch-head gsearch-head-row">
             <span className="gsearch-head-label">
               <HistoryIcon />
-              {history.players.length > 0 ? "Recently opened" : "Recent searches"}
+              {history.opened.length > 0 ? "Recently opened" : "Recent searches"}
             </span>
             <button
               className="gsearch-clear"
@@ -256,9 +337,9 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
               Clear
             </button>
           </div>
-          {history.players.map((p, i) => (
+          {history.opened.map((p, i) => (
             <button
-              key={p.uid}
+              key={`${p.kind}:${p.uid}`}
               role="option"
               aria-selected={i === active}
               className={i === active ? "gsearch-row active" : "gsearch-row"}
@@ -267,13 +348,13 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
             >
               <span className="gsearch-name">
                 {p.name}
-                {p.is_female && <span className="sub"> · W</span>}
+                {p.kind !== "player" && <span className="gsearch-kind">{p.kind === "staff" ? "Staff" : "Club"}</span>}
               </span>
-              <span className="gsearch-meta muted">{[p.age != null ? `${p.age}` : null, p.club].filter(Boolean).join(" · ")}</span>
-              <span className="gsearch-ca">{p.ca}</span>
+              <span className="gsearch-meta muted">{p.meta}</span>
+              <span className="gsearch-ca">{p.ca ?? ""}</span>
             </button>
           ))}
-          {history.searches.length > 0 && history.players.length > 0 && (
+          {history.searches.length > 0 && history.opened.length > 0 && (
             <div className="gsearch-head">
               <span className="gsearch-head-label">
                 <HistoryIcon />
@@ -282,7 +363,7 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
             </div>
           )}
           {history.searches.map((q, j) => {
-            const i = history.players.length + j;
+            const i = history.opened.length + j;
             return (
               <button
                 key={q}
@@ -337,7 +418,14 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
 
           {intent.mode === "name" && (
             <>
-              <div className="gsearch-head">Players</div>
+              <SectionHead
+                title="Players"
+                see={
+                  view && view.total > 0
+                    ? { count: countText(view.total, view.capped), what: "players", onClick: seeAll, enter: active < 0 }
+                    : undefined
+                }
+              />
               {tooShort && <p className="gsearch-note muted">Keep typing: a name needs two letters.</p>}
               {!tooShort && !view && <p className="gsearch-note muted">Searching…</p>}
               {!tooShort && view && rows.length === 0 && (
@@ -345,7 +433,10 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
                   <p className="gsearch-note">No players match “{nameText}”.</p>
                   {hiddenByGender ? (
                     <p className="gsearch-note muted small">
-                      There are matches, but the Gender setting in the top bar is on {GENDERS[gender]}. Switch it to Both to see them.
+                      {formatNumber(hiddenByGender)} {hiddenByGender === 1 ? "matches" : "match"} with Gender set to Both (it is set to {GENDERS[gender]}).{" "}
+                      <button type="button" className="btn quiet" onMouseDown={(e) => e.preventDefault()} onClick={() => setGender("both")}>
+                        Show both
+                      </button>
                     </p>
                   ) : trouble.length > 0 ? (
                     <ul className="cmd-errors shown gsearch-errors" role="alert">
@@ -353,7 +444,7 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
                         <li key={e}>{e}</li>
                       ))}
                     </ul>
-                  ) : placeRows.length > 0 ? null : (
+                  ) : staffRows.length > 0 || shownPlaces.length > 0 ? null : (
                     <p className="gsearch-note muted small">
                       Try a surname, a <code>#ID</code>, filters such as <code>pa 150- age -21</code>, or columns
                       such as <code>col fin,dri,pac</code>.
@@ -370,45 +461,142 @@ export function SearchBar({ onRequest }: { onRequest: (r: PlayersAsk) => void })
                   onMouseEnter={() => setActive(i)}
                   onClick={() => openPlayer(h)}
                 >
-                  <span className="gsearch-name">
-                    {h.name}
-                    {h.is_female && <span className="sub"> · W</span>}
-                  </span>
-                  <span className="gsearch-meta muted">
-                    {[h.age != null ? `${h.age}` : null, h.club].filter(Boolean).join(" · ")}
-                  </span>
+                  <span className="gsearch-name">{h.name}</span>
+                  <span className="gsearch-meta muted">{personMeta(h.age, h.club)}</span>
                   <span className="gsearch-ca">{h.ca}</span>
                 </button>
               ))}
-              {placeRows.length > 0 && <div className="gsearch-head">Filter Players by</div>}
-              {placeRows.map((p, j) => {
-                const i = rows.length + j;
+              {rows.length > 0 && playersHidden > 0 && <GenderHint n={playersHidden} more gender={gender} onShowBoth={() => setGender("both")} />}
+
+              {(staffRows.length > 0 || (view && staffHidden > 0)) && (
+                <SectionHead
+                  title="Staff"
+                  sep
+                  see={
+                    staffRows.length > 0 && staffView.total > staffRows.length
+                      ? { count: countText(staffView.total, staffHits.length >= SEARCH_CAP), what: "staff", onClick: seeAllStaff }
+                      : undefined
+                  }
+                />
+              )}
+              {staffRows.map((h, j) => {
+                const i = firstStaff + j;
                 return (
                   <button
-                    key={`${p.kind}:${p.name}`}
+                    key={`staff:${h.uid}`}
                     role="option"
                     aria-selected={i === active}
                     className={i === active ? "gsearch-row active" : "gsearch-row"}
                     onMouseEnter={() => setActive(i)}
-                    onClick={() => openPlace(p)}
+                    onClick={() => openStaff(h)}
                   >
-                    <span className="gsearch-name">{p.name}</span>
-                    <span className="gsearch-meta muted">{p.kind === "club" ? "Club" : "Nation"}</span>
+                    <span className="gsearch-name">{h.name}</span>
+                    <span className="gsearch-meta muted">{personMeta(staffJobLabel(h.job_type), h.club)}</span>
+                    <span className="gsearch-ca">{h.ca}</span>
                   </button>
                 );
               })}
-              {view && view.total > 0 && (
-                <button className={active < 0 ? "gsearch-all default" : "gsearch-all"} onClick={seeAll}>
-                  See all {view.capped ? `${view.total}+` : view.total} results in Players
-                  <span className="muted small"> · Enter</span>
-                </button>
+              {view && staffHidden > 0 && <GenderHint n={staffHidden} more={staffRows.length > 0} gender={gender} onShowBoth={() => setGender("both")} />}
+
+              {(clubRows.length > 0 || (intent.mode === "name" && !tooShort && clubView.hidden > 0)) && (
+                <SectionHead
+                  title="Clubs"
+                  sep
+                  see={
+                    clubRows.length > 0 && clubView.total > clubRows.length
+                      ? { count: countText(clubView.total, clubView.capped), what: "clubs", onClick: seeAllClubs }
+                      : undefined
+                  }
+                />
               )}
+              {clubRows.map((p, j) => {
+                const i = firstClub + j;
+                return (
+                  <div
+                    key={`club:${p.uid}`}
+                    className={i === active ? "gsearch-row gsearch-split active" : "gsearch-row gsearch-split"}
+                    onMouseEnter={() => setActive(i)}
+                  >
+                    <button role="option" aria-selected={i === active} className="gsearch-split-main" title={p.name} onClick={() => openClub(p)}>
+                      <span className="gsearch-name">{p.name}</span>
+                      <span className="gsearch-meta muted">{clubMeta(p)}</span>
+                    </button>
+                    <button className="gsearch-side" title={`List the players at ${p.name} (Shift+Enter)`} onClick={() => filterBy(p)}>
+                      Players at this club
+                    </button>
+                    <button className="gsearch-side" title={`List the staff at ${p.name}`} onClick={() => staffAt(p)}>
+                      Staff at this club
+                    </button>
+                  </div>
+                );
+              })}
+
+              {intent.mode === "name" && !tooShort && clubView.hidden > 0 && (
+                <GenderHint n={clubView.hidden} more={clubRows.length > 0} gender={gender} onShowBoth={() => setGender("both")} />
+              )}
+
+              {nationRows.length > 0 && <SectionHead title="Filter Players by nation" sep />}
+              {nationRows.map((p, j) => {
+                const i = firstNation + j;
+                return (
+                  <button
+                    key={`nation:${p.uid}`}
+                    role="option"
+                    aria-selected={i === active}
+                    className={i === active ? "gsearch-row active" : "gsearch-row"}
+                    onMouseEnter={() => setActive(i)}
+                    onClick={() => filterBy(p)}
+                  >
+                    <span className="gsearch-name">{p.name}</span>
+                    <span className="gsearch-meta muted">Nation</span>
+                  </button>
+                );
+              })}
               {parsedHint(intent.parsed, tried)}
             </>
           )}
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * A section's heading, with a line above it (`sep`) for every section after the first, and on the right the link
+ * that lists every match on that tab. `enter`: Enter does this (nothing is picked with the arrow keys).
+ */
+function SectionHead({
+  title,
+  sep,
+  see,
+}: {
+  title: string;
+  sep?: boolean;
+  see?: { count: string; what: string; onClick: () => void; enter?: boolean };
+}) {
+  return (
+    <div className={sep ? "gsearch-head gsearch-head-row sep" : "gsearch-head gsearch-head-row"}>
+      <span className="gsearch-head-label">{title}</span>
+      {see && (
+        <button type="button" className={see.enter ? "gsearch-see default" : "gsearch-see"} title={`List all ${see.count} matching ${see.what}`} onClick={see.onClick}>
+          See all {see.count}
+          {see.enter !== undefined && <kbd className="gsearch-enter">Enter</kbd>}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Matches of a section that only the Gender setting hides, with a button to show both. */
+function GenderHint({ n, more, gender, onShowBoth }: { n: number; more: boolean; gender: Gender; onShowBoth: () => void }) {
+  return (
+    <p className="gsearch-note muted small">
+      {more ? `${formatNumber(n)} more` : `${formatNumber(n)} ${n === 1 ? "matches" : "match"}`} with Gender set to Both (it is set to{" "}
+      {GENDERS[gender]}).{" "}
+      <button type="button" className="btn quiet" onMouseDown={(e) => e.preventDefault()} onClick={onShowBoth}>
+        Show both
+      </button>
+    </p>
   );
 }
 

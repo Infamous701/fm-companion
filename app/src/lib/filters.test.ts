@@ -103,6 +103,16 @@ describe("chips", () => {
   const eur = DEFAULT_MONEY;
   const f = (field: string, op: FilterRow["op"], value: Filter["value"]): Filter => ({ field, op, value });
 
+  it("name a job filter's job", () => {
+    const job = def("job_type", "number", "Contract job type");
+    const pref = def("preferred_job", "number", "Preferred job (index)");
+    expect(describeFilter(f("job_type", "eq", 16), job, eur)).toBe("Job: Head Coach");
+    expect(describeFilter(f("job_type", "in", [12, 50]), job, eur)).toBe("Job: Physio");
+    expect(describeFilter(f("preferred_job", "eq", 4), pref, eur)).toBe("Preferred job: Scout");
+    // a code without a name keeps the plain form
+    expect(describeFilter(f("job_type", "eq", 999), job, eur)).toBe("Contract job type = 999");
+  });
+
   it("describe a filter as a short phrase", () => {
     expect(describeFilter(f("ca", "gte", 150), defs.get("ca")!, gbp)).toBe("CA ≥ 150");
     expect(describeFilter(f("ca", "between", [140, 160]), defs.get("ca")!, gbp)).toBe("CA 140–160");

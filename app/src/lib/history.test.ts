@@ -1,23 +1,34 @@
 import { describe, expect, it } from "vitest";
-import type { PersonHit } from "../bindings";
-import { addPlayer, addSearch, emptyHistory, HISTORY_LIMIT, historyKey, isEmpty, isHistory } from "./history";
+import { addOpened, addSearch, emptyHistory, HISTORY_LIMIT, historyKey, isEmpty, isHistory, personMeta, readHistory, type Recent } from "./history";
 
-const hit = (uid: number): PersonHit =>
-  ({ uid, name: `P${uid}`, kind: "player", age: 20, is_female: false, club: "FC", ca: 100, verification: null }) as PersonHit;
+const player = (uid: number): Recent => ({ kind: "player", uid, name: `P${uid}`, meta: "20 · FC", ca: 100 });
 
-describe("recent players", () => {
-  it("puts the newest first and does not repeat a player", () => {
+describe("recently opened", () => {
+  it("puts the newest first and does not repeat one", () => {
     let h = emptyHistory();
-    h = addPlayer(h, hit(1));
-    h = addPlayer(h, hit(2));
-    h = addPlayer(h, hit(1));
-    expect(h.players.map((p) => p.uid)).toEqual([1, 2]);
+    h = addOpened(h, player(1));
+    h = addOpened(h, player(2));
+    h = addOpened(h, player(1));
+    expect(h.opened.map((p) => p.uid)).toEqual([1, 2]);
+  });
+  it("mixes players, staff and clubs, and tells apart the same id of another kind", () => {
+    let h = emptyHistory();
+    h = addOpened(h, player(7));
+    h = addOpened(h, { kind: "club", uid: 7, name: "Arsenal", meta: "England", ca: null });
+    h = addOpened(h, { kind: "staff", uid: 9, name: "Pep", meta: "Manager · City", ca: 160 });
+    expect(h.opened.map((r) => `${r.kind}:${r.uid}`)).toEqual(["staff:9", "club:7", "player:7"]);
   });
   it("keeps only the latest few", () => {
     let h = emptyHistory();
-    for (let i = 0; i < HISTORY_LIMIT + 3; i++) h = addPlayer(h, hit(i));
-    expect(h.players).toHaveLength(HISTORY_LIMIT);
-    expect(h.players[0].uid).toBe(HISTORY_LIMIT + 2);
+    for (let i = 0; i < HISTORY_LIMIT + 3; i++) h = addOpened(h, player(i));
+    expect(h.opened).toHaveLength(HISTORY_LIMIT);
+    expect(h.opened[0].uid).toBe(HISTORY_LIMIT + 2);
+  });
+  it("writes the grey text from the parts that are known", () => {
+    expect(personMeta(24, "Arsenal")).toBe("24 · Arsenal");
+    expect(personMeta(null, "Arsenal")).toBe("Arsenal");
+    expect(personMeta("Head Coach", null)).toBe("Head Coach");
+    expect(personMeta(null, null)).toBe("");
   });
 });
 
@@ -45,9 +56,16 @@ describe("history storage", () => {
     expect(historyKey(null)).toBe("search.history.none");
   });
   it("recognises its own shape only", () => {
-    expect(isHistory(addPlayer(emptyHistory(), hit(1)))).toBe(true);
-    expect(isHistory({ players: [], searches: [1] })).toBe(false);
+    expect(isHistory(addOpened(emptyHistory(), player(1)))).toBe(true);
+    expect(isHistory({ opened: [], searches: [1] })).toBe(false);
+    expect(isHistory({ opened: [{ kind: "team", uid: 1, name: "x", meta: "", ca: null }], searches: [] })).toBe(false);
     expect(isHistory(null)).toBe(false);
     expect(isEmpty(emptyHistory())).toBe(true);
+  });
+  it("reads the earlier players-only shape as recent players", () => {
+    const old = { players: [{ uid: 5, name: "Saka", age: 24, club: "Arsenal", ca: 160, is_female: false }, { bad: 1 }], searches: ["saka"] };
+    expect(readHistory(old)).toEqual({ opened: [{ kind: "player", uid: 5, name: "Saka", meta: "24 · Arsenal", ca: 160 }], searches: ["saka"] });
+    expect(readHistory("junk")).toEqual(emptyHistory());
+    expect(readHistory({ players: [], searches: [2] })).toEqual(emptyHistory());
   });
 });

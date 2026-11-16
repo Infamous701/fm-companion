@@ -113,15 +113,16 @@ pub fn sample() -> ScanData {
             name: "Premier League".into(),
             short_name: Some("Premier League".into()),
             nation_uid: None,
+            reputation: Some(7322),
         }],
         clubs: vec![
-            Club { uid: 100, name: "Manchester City".into(), short_name: Some("Man City".into()), nation_uid: None, is_women: Some(false) },
-            Club { uid: 101, name: "Real Madrid C.F.".into(), short_name: Some("Real Madrid".into()), nation_uid: None, is_women: None },
+            Club { uid: 100, name: "Manchester City".into(), short_name: Some("Man City".into()), is_women: Some(false), ..Club::default() },
+            Club { uid: 101, name: "Real Madrid C.F.".into(), short_name: Some("Real Madrid".into()), is_women: None, ..Club::default() },
         ],
         teams: vec![
-            Team { key: 0x1000, club_uid: 100, team_type: 0, reputation: Some(9277), competition_uid: Some(500) },
-            Team { key: 0x1001, club_uid: 100, team_type: 3, reputation: Some(5000), competition_uid: None },
-            Team { key: 0x2000, club_uid: 101, team_type: 0, reputation: Some(9900), competition_uid: None },
+            Team { key: 0x1000, club_uid: 100, team_type: 0, reputation: Some(9277), competition_uid: Some(500), ..Team::default() },
+            Team { key: 0x1001, club_uid: 100, team_type: 3, reputation: Some(5000), competition_uid: None, ..Team::default() },
+            Team { key: 0x2000, club_uid: 101, team_type: 0, reputation: Some(9900), competition_uid: None, ..Team::default() },
         ],
         people: vec![
             player(1, "Erling Haaland", Some(786), Some(0x1000), 194, 195),

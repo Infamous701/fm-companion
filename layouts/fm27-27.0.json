@@ -87,6 +87,83 @@
       "type": "u8",
       "verified": true,
       "_note": "Found 2026-11-14 by comparing Arsenal, Chelsea and F.C. Barcelona with their women's clubs (fm-cli probe --club-uid A --club-uid B): the byte at club+0xB9 is 0 for the men's club and 1 for the women's, and no other plain byte differs apart from ids and dates. Checked on every club object with fm-cli probe --club-byte 0xB9 (FM27 27.0.0.0, 36,813 clubs): only the values 0 (32,497) and 1 (4,316) occur. Against the gender of each club's players in the database it matched for all 7,544 clubs with players (6,030 male, 1,515 female) and against the gender of the first team's competition for all 12,281 clubs without players, with no mismatch. Not compared with the game's own screens, and not checked on FM26."
+    },
+    "nation": {
+      "offset": "0xE8",
+      "type": "pointer",
+      "verified": true,
+      "_note": "The club's own nation, the one the game shows under the club's name. Checked 2026-11-15 (27.0.1.0) on Swansea City (Wales), FC Vaduz (Liechtenstein), Toronto FC (Canada), Derry City (Northern Ireland) and Berwick Rangers (England): the game's header matched this field, not +0xD8 or +0xF0."
+    },
+    "league_nation": {
+      "offset": "0xD8",
+      "type": "pointer",
+      "verified": true,
+      "_note": "The nation whose league the club plays in: Swansea and Cardiff England, Vaduz Switzerland, Toronto the USA, Berwick Scotland, Derry the Republic of Ireland (2026-11-15). +0xF0 is a third nation pointer whose meaning is not known (Swansea England, Vaduz Liechtenstein)."
+    },
+    "professional_status": {
+      "offset": "0x16A",
+      "type": "u8",
+      "verified": true,
+      "_note": "1 professional, 2 semi-professional, 3 amateur. Found 2026-11-15 as the only byte that is constant within and different between three professional (Arsenal, Newcastle, Napoli), three semi-professional (Corby Town, Hendon, Stafford Rangers) and three amateur clubs (Avarta, Cappellen, Jevnaker), all read off the game's club header. Over every club object: 1 = 5,918, 2 = 13,445, 3 = 17,438, other = 12."
+    },
+    "info": {
+      "offset": "0x100",
+      "type": "pointer",
+      "_note": "The club-info object (the field map's cluo.Cint); it starts with the club's three-letter code and holds the facility levels (section club_info)."
+    },
+    "finance": {
+      "offset": "0x150",
+      "type": "pointer",
+      "_note": "The CLUB_FINANCE object (RTTI .?AVCLUB_FINANCE@db@@; the field map's cluo.Cfin), section club_finance."
+    }
+  },
+  "club_info": {
+    "_note": "Fields of the club-info object at club.info. Levels 1-20; 255 means None (no youth set-up). Found 2026-11-15 (27.0.1.0) by comparing Man City, Barnsley, Walsall and Hornchurch with the game's Facilities page, then checked on about 25 clubs across every value. The game shows words; their bands are in the app (lib/clubLevels.ts). +0x128 is the game's Youth Level (1, 2, 3; 0 = None).",
+    "training_facilities": { "offset": "0x120", "type": "u8", "verified": true },
+    "youth_facilities": { "offset": "0x12B", "type": "u8", "verified": true },
+    "academy_coaching": {
+      "offset": "0x12C",
+      "type": "u8",
+      "verified": true,
+      "_note": "The game's Academy Coaching follows this byte for every club checked but one: C.D. Eldense stores 9 and shows Good (9 is Average for Bahia, Cremonese and Nashville), so the game's word may also take something else into account."
+    },
+    "youth_recruitment": { "offset": "0x12D", "type": "u8", "verified": true }
+  },
+  "competition": {
+    "reputation": {
+      "offset": "0x162",
+      "type": "u16",
+      "verified": true,
+      "_note": "The competition's reputation, 0-10,000 (the field map's cmpo.Crep). Found 2026-11-15 (27.0.1.0) as the only u16 that falls from the Premier League (7322) through League One (5097), League Two (4335), the National League (3535) to the Isthmian League (1293); Serie A 7117, LaLiga 7247, Eredivisie 6047, JD Cymru Premier 1693. The game shows no number for it; it is checked through the reputation level it explains: with it, the level of all 61 clubs read off the game comes out right (lib.rs CLUB_FIRST_TEAM_SQL)."
+    }
+  },
+  "club_finance": {
+    "balance": {
+      "offset": "0xC",
+      "type": "i32",
+      "verified": true,
+      "_note": "The club's bank balance in pounds. Liverpool's read 185,579,075 when the game's Finances screen showed EUR 216,032,810 (2026-11-15; the game's euro rate 1.164). Man City £478M, Barnsley £1.5M, Walsall £0.67M, Hornchurch £0.22M."
+    }
+  },
+  "team": {
+    "players_begin": {
+      "offset": "0x38",
+      "type": "pointer",
+      "verified": true,
+      "_note": "The team's squad: a vector of pointers to person objects (their start, class part 0). Checked 2026-11-15 on FM27 27.0.1.0 (Liverpool save): every player contract at Arsenal names the first team (team_type 0), but the three teams' lists hold 25, 23 and 14 people (62 in all, the club's 62 player contracts), and the first team's 25 are exactly the 25 on the game's Arsenal Squad screen. An under-21 entry is an ACTUAL_PLAYER object. The scan places a player in the team whose list holds him when his contract names another team of the same club."
+    },
+    "players_end": { "offset": "0x40", "type": "pointer", "verified": true },
+    "captain": {
+      "offset": "0x88",
+      "type": "pointer",
+      "verified": true,
+      "_note": "The team's captain: a pointer to the person (the same part the scanner keys people by). Checked 2026-11-15 (27.0.1.0) against the game's club overview: Man City Rúben Dias, Newcastle Dan Burn, Arsenal Martin Ødegaard."
+    },
+    "vice_captain": {
+      "offset": "0x90",
+      "type": "pointer",
+      "verified": true,
+      "_note": "The vice captain, as captain. Newcastle Joelinton, Arsenal Bukayo Saka; NULL for Man City, whose overview shows 'Not Available'."
     }
   }
 }

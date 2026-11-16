@@ -1,49 +1,137 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { FieldDef, Filter, Page, Sort, StaffProfile, StaffRow } from "../bindings";
+import { ColumnsMenu } from "../components/ColumnsMenu";
 import { Drawer } from "../components/Drawer";
+import { EmptyList } from "../components/EmptyList";
 import { FilterChips } from "../components/FilterChips";
 import { FilterPanel } from "../components/FilterPanel";
-import { SlidersIcon, SortDownIcon, SortUpIcon } from "../components/Icons";
+import { HeaderMenu } from "../components/HeaderMenu";
+import { DensityIcon, SlidersIcon } from "../components/Icons";
 import { Pager } from "../components/Pager";
 import { PanelResizer } from "../components/PanelResizer";
 import { Rating } from "../components/Rating";
 import { StaffProfileView } from "../components/StaffProfileView";
+import { DropLine, TableHead, type HeaderMenuAt } from "../components/TableHead";
+import { ViewsButton } from "../components/ViewsMenu";
 import { api } from "../lib/api";
+import { columnOffer, groupFields, menuFields } from "../lib/columnMenu";
+import { PINNED, totalWidth } from "../lib/columns";
+import { staffSets, toggleSet, type ColumnSet } from "../lib/columnSets";
+import { mergeFilters } from "../lib/command";
 import { useApp } from "../lib/context";
-import { isFilterList } from "../lib/filters";
+import { defaultWidthOf, extraKeys, headingOf as fieldHeading, showValue } from "../lib/fieldColumns";
+import { isFilterList, type MyClub } from "../lib/filters";
 import { formatDate, formatNumber } from "../lib/format";
 import { withGender } from "../lib/gender";
-import { staffJobLabel } from "../lib/jobs";
+import { preferredJobName, staffJobLabel } from "../lib/jobs";
 import { WAGE_PERIODS, formatWage } from "../lib/money";
 import { isWidthOrNull, OVERLAY_BELOW, panelWidth } from "../lib/panelWidth";
-import { PAGE_SIZE, clampPage, pageCount, pageForKey } from "../lib/paging";
+import { PAGE_SIZE, clampPage, pageCount, pageForKey, stepProfile } from "../lib/paging";
 import { loadJson, saveJson } from "../lib/persist";
+import type { OpenRequest } from "../lib/search";
+import { columnFields, selectableFields } from "../lib/sheet";
+import { shortHeading } from "../lib/shortNames";
 import { LOADING_BAR_DELAY, SKELETON_ROWS, skeletonWidth } from "../lib/skeleton";
-import { clickSort, parseSavedSorts, querySorts, sortLevel } from "../lib/sorting";
-import { STAFF_COLUMNS, STAFF_DEFAULT_SORT, staffTableWidth, type StaffColumn } from "../lib/staffColumns";
+import { clickSort, parseSavedSorts, querySorts, sortsOf } from "../lib/sorting";
+import { STAFF_COLUMNS, STAFF_DEFAULT_SORT } from "../lib/staffColumns";
+import { useColumnDrag } from "../lib/useColumnDrag";
+import { useColumnLayout } from "../lib/useColumnLayout";
 import { useDelayedFlag } from "../lib/useDelayedFlag";
+import { useSavedViews } from "../lib/useSavedViews";
+import { applyColumns, viewDef } from "../lib/views";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+interface Column {
+  key: string;
+  label: string;
+  /** A shorter heading for the table (the full `label` is the tooltip). */
+  short?: string;
+  numeric?: boolean;
+  cell: (r: StaffRow) => ReactNode;
+}
+
+/** The standard columns' cells (the rest come from the field list, with their values in the row's `extra`). */
+function builtInCell(key: string, money: Parameters<typeof formatWage>[1]): (r: StaffRow) => ReactNode {
+  switch (key) {
+    case "name":
+      return (r) => <span className="cell-name">{r.name}</span>;
+    case "age":
+      return (r) => r.age ?? "";
+    case "female":
+      return (r) => (r.is_female ? "Female" : "Male");
+    case "nation":
+      return (r) => r.nation ?? "";
+    case "club":
+      return (r) => r.club ?? "";
+    case "division":
+      return (r) => <span className="sub">{r.division ?? ""}</span>;
+    case "job_type":
+      return (r) => staffJobLabel(r.job_type);
+    case "preferred_job":
+      return (r) => preferredJobName(r.preferred_job) ?? "";
+    case "ca":
+      return (r) => <Rating n={r.ca} />;
+    case "pa":
+      return (r) => <Rating n={r.pa} />;
+    case "wage":
+      return (r) => (r.wage == null ? "" : formatWage(r.wage, money));
+    case "expires":
+      return (r) => (r.expires ? formatDate(r.expires) : "");
+    default:
+      return () => "";
+  }
+}
+
+const ALL_KEYS = STAFF_COLUMNS.map((c) => c.key);
+const BUILT_IN: ReadonlySet<string> = new Set(ALL_KEYS);
+/** The standard columns' starting widths (a field added as a column gets one from its kind). */
+const STAFF_WIDTHS: Record<string, number> = Object.fromEntries(STAFF_COLUMNS.map((c) => [c.key, c.width]));
+const isKeys = (v: unknown): v is string[] => Array.isArray(v) && v.every((k) => typeof k === "string");
 
 /** `pageNo` is the page these rows belong to (the screen may already have moved on to another). */
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; page: Page<StaffRow>; pageNo: number };
 
 /**
- * The staff of the save: a filter panel, filter chips, a sortable table with fixed columns, and a profile in a side
- * panel. The same pieces as the players list, with the staff fields and no player-only quick filters.
+ * The staff of the save: a filter panel, filter chips, a sortable table, and a profile in a side panel. The table
+ * works as the players table does: any staff field can be a column (the Columns menu, a heading's right-click menu,
+ * the + on a filter chip), columns move and resize, and filters, sort and columns can be saved as a view.
  */
-export function Staff() {
-  const { gender, dataVersion } = useApp();
+export function Staff({ open, onOpened }: { open?: OpenRequest | null; onOpened?: () => void } = {}) {
+  const { gender, setGender, dataVersion, money } = useApp();
   const [defs, setDefs] = useState<FieldDef[] | null>(null);
   const [filters, setFiltersState] = useState<Filter[]>(() => loadJson("staff.filters", [], isFilterList));
   const [sorts, setSortsState] = useState<Sort[]>(
     () => parseSavedSorts(loadJson<unknown>("staff.sort", null, (_v): _v is unknown => true)) ?? [STAFF_DEFAULT_SORT],
   );
+  const [shown, setShownState] = useState<string[]>(() => loadJson("staff.columns", ALL_KEYS, isKeys));
+  const setShown = (next: string[]) => {
+    setShownState(next);
+    saveJson("staff.columns", next);
+  };
   const [pageNo, setPageNo] = useState(0);
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [fetching, setFetching] = useState(false);
   const slowLoad = useDelayedFlag(fetching, LOADING_BAR_DELAY);
   const [openUid, setOpenUid] = useState<number | null>(null);
+  // after the profile arrow crosses to another page: which row of that page to open once it has loaded
+  const [pendingOpen, setPendingOpen] = useState<"first" | "last" | null>(null);
+  // columns a search-box request asked to show, waiting for the field list
+  const [pendingColumns, setPendingColumns] = useState<string[]>([]);
+  // a profile, filters or columns the search box asked for (also when the screen opens because of it)
+  useEffect(() => {
+    if (!open) return;
+    setOpenUid(open.uid);
+    if (open.filters.length > 0) updateFilters((list) => mergeFilters(list, open.filters));
+    if (open.columns && open.columns.length > 0) setPendingColumns((p) => [...p, ...(open.columns ?? [])]);
+    onOpened?.();
+    // onOpened is a new function on every render; the request is told apart by its nonce
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open?.nonce]);
+  // row height, as on the players list (kept separately)
+  const [density, setDensity] = useState<"comfortable" | "compact">(() =>
+    loadJson("staff.density", "comfortable", (v): v is "comfortable" | "compact" => v === "comfortable" || v === "compact"),
+  );
   const [panelShown, setPanelShown] = useState(() => loadJson("staff.panel", window.innerWidth >= 1100, (v): v is boolean => typeof v === "boolean"));
   const [focus, setFocus] = useState<{ field: string } | null>(null);
 
@@ -65,6 +153,7 @@ export function Staff() {
   const updateFilters = useCallback((fn: (list: Filter[]) => Filter[]) => {
     setFiltersState(fn);
     setPageNo(0);
+    setPendingOpen(null);
   }, []);
   const setFilters = (f: Filter[]) => updateFilters(() => f);
   useEffect(() => saveJson("staff.filters", filters), [filters]);
@@ -72,11 +161,76 @@ export function Staff() {
     setSortsState(list);
     saveJson("staff.sort", list);
     setPageNo(0);
+    setPendingOpen(null);
   };
 
+  // the club the save’s manager works for (the "My team" quick filter), from the latest scan
+  const [myClub, setMyClub] = useState<MyClub | null>(null);
   useEffect(() => {
     api.fieldCatalogue("staff").then(setDefs).catch((e) => setLoad({ state: "error", message: message(e) }));
+    api
+      .summary()
+      .then((s) => {
+        const scan = s.summary.latest_scan;
+        setMyClub(scan?.my_club_uid != null ? { uid: scan.my_club_uid, name: scan.my_club } : null);
+      })
+      .catch(() => {});
   }, [dataVersion]);
+
+  // the columns: the standard ones, then every other field made from its definition (its value in the row's `extra`)
+  const allKeys = useMemo(() => [...ALL_KEYS, ...extraKeys(shown, BUILT_IN)], [shown]);
+  const layout = useColumnLayout(allKeys, "staff");
+  const tableRef = useRef<HTMLTableElement>(null);
+  const fieldDefs = useMemo(() => new Map(columnFields(defs ?? []).filter((d) => !BUILT_IN.has(d.key)).map((d) => [d.key, d])), [defs]);
+  const byKey = useMemo(() => {
+    const m = new Map<string, Column>(
+      STAFF_COLUMNS.map((c) => [c.key, { key: c.key, label: c.label, numeric: c.numeric, cell: builtInCell(c.key, money) }]),
+    );
+    for (const d of fieldDefs.values()) {
+      m.set(d.key, {
+        key: d.key,
+        label: fieldHeading(d),
+        short: shortHeading(d.key) ?? undefined,
+        numeric: d.kind === "number",
+        cell: (r) => {
+          const v = showValue(d, r.extra[d.key]);
+          if (v.flag) return <span className={`yn ${v.flag}`}>{v.text}</span>;
+          return v.band ? <span className={`rated ${v.band}${v.top ? " top" : ""}`}>{v.text}</span> : v.text;
+        },
+      });
+    }
+    return m;
+  }, [fieldDefs, money]);
+  // columns a search-box line asked for (`col ...`), added once the field list is here
+  useEffect(() => {
+    if (!defs || pendingColumns.length === 0) return;
+    const wanted = pendingColumns.filter((k) => byKey.has(k));
+    setPendingColumns([]);
+    if (wanted.length === 0) return;
+    setShown([...shown, ...wanted.filter((k) => !shown.includes(k))]);
+    wanted.forEach((k) => layout.add(k));
+    // setShown only saves and sets state
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defs, pendingColumns, byKey]);
+  const widths = useMemo(() => {
+    const w: Record<string, number> = {};
+    for (const d of fieldDefs.values()) w[d.key] = defaultWidthOf(d);
+    return { ...w, ...STAFF_WIDTHS, ...layout.widths };
+  }, [fieldDefs, layout.widths]);
+  // the columns to ask the backend for (a saved field that no longer exists would only make the list fail)
+  const wantedKey = useMemo(() => extraKeys(shown, BUILT_IN).filter((k) => fieldDefs.has(k)).join(","), [shown, fieldDefs]);
+  const columns = useMemo(
+    () => layout.order.filter((k) => k === PINNED || shown.includes(k)).flatMap((k) => byKey.get(k) ?? []),
+    [layout.order, shown, byKey],
+  );
+  const tableMin = totalWidth(columns.map((c) => c.key), widths);
+  const drag = useColumnDrag(
+    tableRef,
+    layout,
+    widths,
+    columns.map((c) => c.key),
+  );
+  const headingOf = (c: { key: string; label: string }) => (c.key === "wage" ? `Wage ${WAGE_PERIODS[money.period].suffix}` : c.label);
 
   // a stored filter on a field that no longer exists would only make the list fail
   const known = useMemo(() => new Set((defs ?? []).map((d) => d.key)), [defs]);
@@ -88,20 +242,32 @@ export function Staff() {
     setLoad((l) => (l.state === "ready" ? l : { state: "loading" }));
     setFetching(true);
     api
-      .listStaff({ filters: withGender(usable, gender), ...querySorts(sorts), offset: pageNo * PAGE_SIZE, limit: PAGE_SIZE })
+      .listStaff({
+        filters: withGender(usable, gender),
+        ...querySorts(sorts),
+        offset: pageNo * PAGE_SIZE,
+        limit: PAGE_SIZE,
+        columns: wantedKey ? wantedKey.split(",") : [],
+      })
       .then((page) => !cancelled && setLoad({ state: "ready", page, pageNo }))
       .catch((e) => !cancelled && setLoad({ state: "error", message: message(e) }))
       .finally(() => !cancelled && setFetching(false));
     return () => {
       cancelled = true;
     };
-  }, [defs, usable, gender, sorts, pageNo, dataVersion]);
+  }, [defs, usable, gender, sorts, pageNo, dataVersion, wantedKey]);
 
   const page = load.state === "ready" ? load.page : null;
   const rows = page?.rows ?? [];
   const total = page?.total ?? 0;
   const pages = pageCount(total, PAGE_SIZE);
   const goToPage = (p: number) => setPageNo(clampPage(p, pages));
+  // rows that really belong to the page shown (while another loads, the old rows stay on screen)
+  const settled = load.state === "ready" && load.pageNo === pageNo && !fetching;
+  // fewer rows than before (a rescan, a changed filter): stay inside the list
+  useEffect(() => {
+    if (settled && pageNo > pages - 1) setPageNo(clampPage(pageNo, pages));
+  }, [settled, pageNo, pages]);
 
   // [ and ] turn the page, Ctrl+Home / Ctrl+End go to the first / last (not while typing, not behind the profile)
   useEffect(() => {
@@ -118,41 +284,79 @@ export function Staff() {
     return () => window.removeEventListener("keydown", onKey);
   }, [pageNo, pages, openUid]);
 
-  const { money } = useApp();
-  const wageHeading = `Wage ${WAGE_PERIODS[money.period].suffix}`;
-  const heading = (c: StaffColumn) => (c.key === "wage" ? wageHeading : c.label);
-  const cell = (c: StaffColumn, r: StaffRow) => {
-    switch (c.key) {
-      case "name":
-        return r.name;
-      case "age":
-        return r.age ?? "";
-      case "nation":
-        return r.nation ?? "";
-      case "club":
-        return r.club ?? "";
-      case "division":
-        return r.division ?? "";
-      case "job_type":
-        return staffJobLabel(r.job_type);
-      case "ca":
-        return <Rating n={r.ca} />;
-      case "pa":
-        return <Rating n={r.pa} />;
-      case "wage":
-        return r.wage == null ? "" : formatWage(r.wage, money);
-      case "expires":
-        return r.expires ? formatDate(r.expires) : "";
-      default:
-        return "";
-    }
+  /** A click on a heading; with Shift, as another level of the sort (up to three). */
+  const sortBy = (key: string, additive: boolean) =>
+    setSorts(clickSort(sorts, key, additive, STAFF_COLUMNS.find((c) => c.key === key)?.firstDesc === true || fieldDefs.get(key)?.kind === "number"));
+
+  const toggleColumn = (key: string) => {
+    const next = shown.includes(key) ? shown.filter((k) => k !== key) : [...shown, key];
+    setShown(next);
+    if (next.includes(key)) layout.add(key);
+  };
+  const addColumns = (keys: string[]) => {
+    setShown([...shown, ...keys.filter((k) => !shown.includes(k))]);
+    keys.forEach((k) => layout.add(k));
+  };
+  /** Back to the default columns, order and widths. */
+  const resetColumns = () => {
+    setShown(ALL_KEYS);
+    layout.reset(ALL_KEYS);
   };
 
-  const openIndex = rows.findIndex((r) => r.uid === openUid);
-  const flip = (delta: -1 | 1) => {
-    const next = rows[openIndex + delta];
-    if (next) setOpenUid(next.uid);
+  // the Columns menu: every field that can be a column (the heading is the column's own where it has one), in groups
+  const menu = useMemo(() => {
+    const all = columnFields(defs ?? []);
+    const fields = menuFields(all, PINNED, (d) => byKey.get(d.key)?.label ?? fieldHeading(d), (d) => shortHeading(d.key));
+    return { fields, groups: groupFields(fields), names: new Map(all.map((d) => [d.key, d.label] as const)) };
+  }, [defs, byKey]);
+  const sets = useMemo(() => staffSets(selectableFields(defs ?? [])), [defs]);
+  const clickSet = (set: ColumnSet) => {
+    const next = toggleSet(shown, set);
+    setShown(next);
+    for (const k of next) if (!shown.includes(k)) layout.add(k);
   };
+  const labelOf = useCallback((k: string) => byKey.get(k), [byKey]);
+
+  // the menu a right-click on a column heading opens
+  const [headerMenu, setHeaderMenu] = useState<HeaderMenuAt | null>(null);
+  const closeHeaderMenu = useCallback(() => setHeaderMenu(null), []);
+  const notShown = useMemo(() => menu.fields.filter((f) => !shown.includes(f.key)), [menu, shown]);
+  const addAfterHeader = (key: string, afterKey: string) => {
+    if (!shown.includes(key)) setShown([...shown, key]);
+    layout.addAfter(key, afterKey);
+  };
+
+  // saved views: the filters, sort and columns kept together under a name
+  const current = useMemo(() => viewDef(filters, sorts, shown, layout.order), [filters, sorts, shown, layout.order]);
+  const views = useSavedViews("staff", current, STAFF_DEFAULT_SORT, (def) => {
+    setFilters(def.filters);
+    setSorts(sortsOf(def).length > 0 ? sortsOf(def) : [STAFF_DEFAULT_SORT]);
+    const cols = applyColumns(def.columns, layout.order, new Set(byKey.keys()));
+    if (cols) {
+      setShown(cols.shown);
+      layout.replaceOrder(cols.order);
+    }
+  });
+
+  const openIndex = rows.findIndex((r) => r.uid === openUid);
+  /** The profile arrows: the next row, or the first / last row of the next / previous page. */
+  const stepFor = (delta: -1 | 1) => (settled && pendingOpen === null ? stepProfile(delta, openIndex, rows.length, pageNo, pages) : null);
+  const flip = (delta: -1 | 1) => {
+    const s = stepFor(delta);
+    if (!s) return;
+    if (s.kind === "row") setOpenUid(rows[s.index].uid);
+    else {
+      setPendingOpen(s.open);
+      setPageNo(s.page);
+    }
+  };
+  // the page we crossed to has loaded: open its first or last member of staff
+  useEffect(() => {
+    if (pendingOpen === null || !settled) return;
+    const row = pendingOpen === "first" ? rows[0] : rows[rows.length - 1];
+    if (row) setOpenUid(row.uid);
+    setPendingOpen(null);
+  }, [pendingOpen, settled, rows]);
 
   return (
     <>
@@ -169,7 +373,7 @@ export function Staff() {
           </button>
         )}
         {defs && panelShown && (
-          <FilterPanel subject="staff" defs={defs} filters={usable} update={updateFilters} today="" myClubUid={null} focus={focus} onHide={() => showPanel(false)} />
+          <FilterPanel subject="staff" defs={defs} filters={usable} update={updateFilters} today="" myClubUid={myClub?.uid ?? null} focus={focus} onHide={() => showPanel(false)} />
         )}
         {defs && panelShown && sideBySide && (
           <PanelResizer
@@ -193,6 +397,10 @@ export function Staff() {
               defs={defs}
               filters={usable}
               onChange={setFilters}
+              myClub={myClub}
+              offerColumn={(field) => columnOffer(field, shown, menu.fields)}
+              onAddColumn={toggleColumn}
+              onAddColumns={addColumns}
               onEdit={(field) => {
                 showPanel(true);
                 setFocus({ field });
@@ -212,85 +420,115 @@ export function Staff() {
               {fetching || !page ? "Searching…" : formatNumber(total)}
             </span>
             <span className="muted">{!fetching && page ? `staff${usable.length > 0 ? " match" : ""}` : ""}</span>
+            <span style={{ flex: 1 }} />
+            <button
+              className="btn quiet"
+              onClick={() => {
+                const next = density === "comfortable" ? "compact" : "comfortable";
+                setDensity(next);
+                saveJson("staff.density", next);
+              }}
+              title="Row height"
+            >
+              <DensityIcon /> {density === "comfortable" ? "Comfortable" : "Compact"}
+            </button>
+            <ViewsButton views={views} />
+            <ColumnsMenu
+              shown={shown}
+              order={layout.order}
+              labelOf={labelOf}
+              fields={menu.fields}
+              groups={menu.groups}
+              names={menu.names}
+              sets={sets}
+              onToggle={toggleColumn}
+              onClickSet={clickSet}
+              onMove={layout.move}
+              onReset={resetColumns}
+            />
           </div>
 
-          {slowLoad && <div className="load-bar" role="progressbar" aria-label="Loading staff" />}
-          <div className={fetching && page ? "table-scroll stale" : "table-scroll"} aria-busy={fetching}>
-            <table className="list fixed" style={{ minWidth: staffTableWidth() }}>
-              <colgroup>
-                {STAFF_COLUMNS.map((c) => (
-                  <col key={c.key} style={{ width: c.width }} />
-                ))}
-                <col />
-              </colgroup>
-              <thead>
-                <tr>
-                  {STAFF_COLUMNS.map((c) => {
-                    const level = sortLevel(sorts, c.key);
-                    const mine = level > 0 ? sorts[level - 1] : null;
-                    return (
-                      <th
-                        key={c.key}
-                        className={`${c.numeric ? "num" : ""}${c.key === "name" ? " pin" : ""}`.trim() || undefined}
-                        aria-sort={mine ? (mine.desc ? "descending" : "ascending") : "none"}
-                        data-col={c.key}
-                        onClick={(e) => setSorts(clickSort(sorts, c.key, e.shiftKey, c.firstDesc === true))}
-                        title="Click to sort, Shift+click to add as another sort"
-                      >
-                        <button className="th-button">
-                          <span className="th-text">{heading(c)}</span>
-                          <span className="sort-mark" aria-hidden="true">
-                            {mine ? mine.desc ? <SortDownIcon /> : <SortUpIcon /> : null}
-                            {mine && sorts.length > 1 && <span className="sort-level">{level}</span>}
-                          </span>
-                        </button>
-                      </th>
-                    );
-                  })}
-                  <th className="filler" aria-hidden="true" />
-                </tr>
-              </thead>
-              <tbody>
-                {load.state === "loading" &&
-                  Array.from({ length: SKELETON_ROWS }, (_, r) => (
-                    <tr key={`skeleton-${r}`} className="skeleton-row" aria-hidden="true">
-                      {STAFF_COLUMNS.map((c, ci) => (
-                        <td key={c.key} className={`${c.numeric ? "num" : ""}${c.key === "name" ? " pin" : ""}`.trim() || undefined}>
-                          <span className="skeleton" style={{ width: `${skeletonWidth(r, ci)}%` }} />
+          <div className={drag.resizing ? "table-card resizing" : drag.dragKey ? "table-card moving" : "table-card"}>
+            {slowLoad && <div className="load-bar" role="progressbar" aria-label="Loading staff" />}
+            <div className={fetching && page ? "table-scroll stale" : "table-scroll"} aria-busy={fetching}>
+              <table ref={tableRef} className={density === "compact" ? "list fixed dense" : "list fixed"} style={{ minWidth: tableMin }}>
+                <TableHead
+                  columns={columns}
+                  widths={widths}
+                  sorts={sorts}
+                  drag={drag}
+                  headingOf={headingOf}
+                  onSort={sortBy}
+                  onSetWidth={layout.setWidth}
+                  onMenu={setHeaderMenu}
+                />
+                <tbody>
+                  {load.state === "loading" &&
+                    Array.from({ length: SKELETON_ROWS }, (_, r) => (
+                      <tr key={`skeleton-${r}`} className="skeleton-row" aria-hidden="true">
+                        {columns.map((c, ci) => (
+                          <td key={c.key} className={`${c.numeric ? "num" : ""}${c.key === PINNED ? " pin" : ""}`.trim() || undefined}>
+                            <span className="skeleton" style={{ width: `${skeletonWidth(r, ci)}%` }} />
+                          </td>
+                        ))}
+                        <td className="filler" />
+                      </tr>
+                    ))}
+                  {rows.map((r, i) => (
+                    <tr
+                      key={r.uid}
+                      className={r.uid === openUid ? "selected" : undefined}
+                      style={{ animationDelay: `${Math.min(i, 14) * 18}ms` }}
+                      onClick={() => setOpenUid(r.uid)}
+                    >
+                      {columns.map((c) => (
+                        <td
+                          key={c.key}
+                          className={`${c.numeric ? "num" : ""}${c.key === PINNED ? " pin" : ""}${drag.dragKey === c.key ? " dim" : ""}`.trim() || undefined}                        >
+                          {c.cell(r)}
                         </td>
                       ))}
-                      <td className="filler" />
+                      <td className="filler" aria-hidden="true" />
                     </tr>
                   ))}
-                {rows.map((r, i) => (
-                  <tr
-                    key={r.uid}
-                    className={r.uid === openUid ? "selected" : undefined}
-                    style={{ animationDelay: `${Math.min(i, 14) * 18}ms` }}
-                    onClick={() => setOpenUid(r.uid)}
-                  >
-                    {STAFF_COLUMNS.map((c) => (
-                      <td key={c.key} className={`${c.numeric ? "num" : ""}${c.key === "name" ? " pin" : ""}`.trim() || undefined}>
-                        {cell(c, r)}
-                      </td>
-                    ))}
-                    <td className="filler" aria-hidden="true" />
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {page && rows.length === 0 && <div className="empty">No staff match these filters.</div>}
+                </tbody>
+              </table>
+              {page && rows.length === 0 && (
+                <EmptyList
+                  noun="staff"
+                  gender={gender}
+                  queryKey={JSON.stringify(usable)}
+                  countAll={() => api.listStaff({ filters: withGender(usable, "both"), sort: null, then_by: [], offset: 0, limit: 1, columns: [] }).then((p) => p.total)}
+                  onShowBoth={() => setGender("both")}
+                />
+              )}
+            </div>
+            <Pager page={pageNo} pages={pages} total={total} size={PAGE_SIZE} busy={fetching} onPage={goToPage} />
           </div>
-          <Pager page={pageNo} pages={pages} total={total} size={PAGE_SIZE} busy={fetching} onPage={goToPage} />
         </div>
       </div>
+
+      {headerMenu && (
+        <HeaderMenu
+          at={headerMenu}
+          notShown={notShown}
+          names={menu.names}
+          labelOf={(k) => byKey.get(k)?.label}
+          onAddAfter={addAfterHeader}
+          onHide={toggleColumn}
+          onReset={resetColumns}
+          onClose={closeHeaderMenu}
+        />
+      )}
+
+      <DropLine drag={drag} />
 
       {openUid !== null && (
         <Drawer
           title="Staff profile"
           onClose={() => setOpenUid(null)}
-          onPrev={openIndex > 0 ? () => flip(-1) : undefined}
-          onNext={openIndex >= 0 && openIndex < rows.length - 1 ? () => flip(1) : undefined}
+          onPrev={stepFor(-1) ? () => flip(-1) : undefined}
+          onNext={stepFor(1) ? () => flip(1) : undefined}
         >
           <OpenStaff uid={openUid} />
         </Drawer>

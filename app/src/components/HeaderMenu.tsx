@@ -1,0 +1,87 @@
+import { useState } from "react";
+import { PINNED } from "../lib/columns";
+import type { MenuField } from "../lib/columnMenu";
+import { ColumnPicker } from "./ColumnPicker";
+import { ContextMenu } from "./ContextMenu";
+import { AddItemIcon, HideItemIcon, ResetItemIcon } from "./Icons";
+import type { HeaderMenuAt } from "./TableHead";
+
+/**
+ * The menu a right-click on a column heading opens: add a column straight after it (then a picker of the fields
+ * not shown yet), hide it (not Name), or reset the columns.
+ */
+export function HeaderMenu({
+  at,
+  notShown,
+  names,
+  labelOf,
+  onAddAfter,
+  onHide,
+  onReset,
+  onClose,
+}: {
+  at: HeaderMenuAt;
+  notShown: MenuField[];
+  names: ReadonlyMap<string, string>;
+  labelOf: (key: string) => string | undefined;
+  onAddAfter: (key: string, afterKey: string) => void;
+  onHide: (key: string) => void;
+  onReset: () => void;
+  onClose: () => void;
+}) {
+  const [picking, setPicking] = useState(false);
+  return (
+    <ContextMenu x={at.x} y={at.y} label="Column" onClose={onClose}>
+      {!picking ? (
+        <>
+          <button className="ctx-item" role="menuitem" autoFocus onClick={() => setPicking(true)}>
+            <span className="ctx-lead">
+              <AddItemIcon />
+            </span>
+            Add column…
+          </button>
+          {at.key !== PINNED && (
+            <button
+              className="ctx-item"
+              role="menuitem"
+              onClick={() => {
+                onHide(at.key);
+                onClose();
+              }}
+            >
+              <span className="ctx-lead">
+                <HideItemIcon />
+              </span>
+              Hide column
+            </button>
+          )}
+          <div className="ctx-sep" role="separator" />
+          <button
+            className="ctx-item"
+            role="menuitem"
+            title="The default columns, in the default order and widths"
+            onClick={() => {
+              onReset();
+              onClose();
+            }}
+          >
+            <span className="ctx-lead">
+              <ResetItemIcon />
+            </span>
+            Reset columns
+          </button>
+        </>
+      ) : (
+        <ColumnPicker
+          fields={notShown}
+          names={names}
+          after={labelOf(at.key)}
+          onPick={(key) => {
+            onAddAfter(key, at.key);
+            onClose();
+          }}
+        />
+      )}
+    </ContextMenu>
+  );
+}

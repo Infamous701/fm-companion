@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./target/release/fm-cli.exe db *)",
+      "Bash(./target/release/fm-cli.exe probe *)",
+      "Bash(./target/release/fm-cli.exe scan --db *)",
+      "Bash(cargo build *)",
+      "Bash(cargo test *)",
+      "Bash(cargo clippy *)",
+      "Bash(npm test)",
+      "PowerShell(npm test)",
+      "PowerShell(.\\research\\roles\\capture-role.ps1 *)",
+      "PowerShell(& .\\research\\roles\\capture-role.ps1 *)",
+      "PowerShell(Get-CimInstance *)",
+      "PowerShell(Get-Process *)"
+    ]
+  }
+}

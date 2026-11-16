@@ -12,13 +12,15 @@ export interface DropdownOption<T extends string> {
  * itself, so it cannot be themed). The list is exactly as wide as the field. Keys: Arrow Down opens it,
  * the arrows, Home and End move, Enter or Space chooses, Escape closes.
  */
-export function Dropdown<T extends string>({ label, value, options, onChange, width }: {
+export function Dropdown<T extends string>({ label, value, options, onChange, width, showLabel = true }: {
   label: string;
   value: T;
   options: DropdownOption<T>[];
   onChange: (value: T) => void;
   /** The field's width (a CSS length), wide enough for the longest option. */
   width: string;
+  /** Draw the label beside the field; off where the field already sits in a labelled row (it is still read out). */
+  showLabel?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -68,7 +70,7 @@ export function Dropdown<T extends string>({ label, value, options, onChange, wi
 
   return (
     <div className="dd-field">
-      <span className="dd-label">{label}</span>
+      {showLabel && <span className="dd-label">{label}</span>}
       <div className="dd" ref={root} style={{ "--dd-w": width } as CSSProperties}>
         <button
           ref={trigger}

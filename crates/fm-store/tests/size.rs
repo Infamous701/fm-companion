@@ -37,10 +37,10 @@ fn synthetic() -> ScanData {
         .map(|u| Nation { uid: u, name: format!("Nation {u}"), short_name: Some(format!("N{u}")), is_eu: None })
         .collect();
     d.competitions = (1..=COMPETITIONS)
-        .map(|u| Competition { uid: u, name: format!("League {u}"), short_name: None, nation_uid: Some(u % NATIONS + 1) })
+        .map(|u| Competition { uid: u, name: format!("League {u}"), short_name: None, nation_uid: Some(u % NATIONS + 1), reputation: Some((u % 10_000) as u16) })
         .collect();
     d.clubs = (1..=CLUBS)
-        .map(|u| Club { uid: u, name: format!("Club {u}"), short_name: Some(format!("C{u}")), nation_uid: Some(u % NATIONS + 1), is_women: Some(u % 7 == 0) })
+        .map(|u| Club { uid: u, name: format!("Club {u}"), short_name: Some(format!("C{u}")), nation_uid: Some(u % NATIONS + 1), is_women: Some(u % 7 == 0), ..Club::default() })
         .collect();
     d.teams = (0..TEAMS)
         .map(|i| Team {
@@ -49,6 +49,7 @@ fn synthetic() -> ScanData {
             team_type: if i < CLUBS { 0 } else { 3 },
             reputation: Some((i % 10_000) as u16),
             competition_uid: Some(i % COMPETITIONS + 1),
+            ..Team::default()
         })
         .collect();
     let person = |uid: u32, kind: PersonKind| Person {

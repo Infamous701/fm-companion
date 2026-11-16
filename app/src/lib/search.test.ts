@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FieldDef, PersonHit } from "../bindings";
-import { classify, DROPDOWN_LIMIT, filterTrouble, nameFilter, SEARCH_CAP, visibleHits } from "./search";
+import { classify, CLUB_LIMIT, clubMeta, countText, DROPDOWN_LIMIT, filterTrouble, nameFilter, SEARCH_CAP, STAFF_LIMIT, visibleClubs, visibleHits, visiblePlaces } from "./search";
 import type { MoneySetting } from "./money";
 
 const d = (key: string, label: string, kind: FieldDef["kind"] = "number") => ({ key, label, kind }) as unknown as FieldDef;
@@ -53,6 +53,39 @@ describe("visible hits", () => {
   it("follows the global gender", () => {
     expect(visibleHits(hits, "male").shown.map((h) => h.uid)).toEqual([1]);
     expect(visibleHits(hits, "female").shown.map((h) => h.uid)).toEqual([3, 4]);
+  });
+  it("keeps staff only for the staff section (people who are both count in each)", () => {
+    expect(visibleHits(hits, "both", "staff").shown.map((h) => h.uid)).toEqual([2, 3]);
+    expect(visibleHits(hits, "female", "staff").shown.map((h) => h.uid)).toEqual([3]);
+    const many = Array.from({ length: 10 }, (_, i) => hit(i, "staff"));
+    expect(visibleHits(many, "both", "staff").shown).toHaveLength(STAFF_LIMIT);
+    expect(visibleHits(many, "both", "staff").total).toBe(10);
+  });
+  it("keeps clubs of the chosen gender and every nation", () => {
+    const places = [
+      { kind: "club", uid: 1, name: "Arsenal", is_female: false, nation: "England", division: "Premier League" },
+      { kind: "club", uid: 2, name: "Arsenal Women", is_female: true, nation: "England", division: "WSL" },
+      { kind: "nation", uid: 3, name: "Argentina", is_female: null, nation: null, division: null },
+    ];
+    expect(visiblePlaces(places, "both").map((p) => p.uid)).toEqual([1, 2, 3]);
+    expect(visiblePlaces(places, "male").map((p) => p.uid)).toEqual([1, 3]);
+    expect(visiblePlaces(places, "female").map((p) => p.uid)).toEqual([2, 3]);
+  });
+  it("lists a few clubs, counts them, and counts the ones the Gender setting hides", () => {
+    const club = (uid: number, is_female = false) => ({ kind: "club", uid, name: `C${uid}`, is_female, nation: null, division: null });
+    const places = [...Array.from({ length: 8 }, (_, i) => club(i)), club(20, true), { kind: "nation", uid: 9, name: "N", is_female: null, nation: null, division: null }];
+    const v = visibleClubs(places, "male");
+    expect(v.shown).toHaveLength(CLUB_LIMIT);
+    expect([v.total, v.hidden, v.capped]).toEqual([8, 1, false]);
+    expect(visibleClubs(places, "both").hidden).toBe(0);
+    expect(visibleClubs(Array.from({ length: SEARCH_CAP }, (_, i) => club(i)), "both").capped).toBe(true);
+  });
+  it("describes a club by side, nation and division", () => {
+    const p = { kind: "club", uid: 1, name: "Arsenal", is_female: false, nation: "England", division: "Premier League" };
+    expect(clubMeta(p)).toBe("England · Premier League");
+    expect(clubMeta({ ...p, is_female: true, division: null })).toBe("Women · England");
+    expect(countText(12, false)).toBe("12");
+    expect(countText(50, true)).toBe("50+");
   });
   it("lists a few and counts them all", () => {
     const many = Array.from({ length: 20 }, (_, i) => hit(i, "player"));

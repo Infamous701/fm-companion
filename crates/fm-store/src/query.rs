@@ -214,6 +214,31 @@ pub struct ClubRow {
     /// People with a first-team contract.
     pub first_team_players: i64,
     pub first_team_avg_ca: Option<f64>,
+    pub first_team_avg_pa: Option<f64>,
+    /// Years, with a fraction, at the latest scan's in-game date.
+    pub first_team_avg_age: Option<f64>,
+    /// The first team's head coach (contract job Head Coach), if the club has one.
+    pub head_coach_uid: Option<u32>,
+    pub head_coach: Option<String>,
+    /// The club's own nation (the one the game shows under its name) and its short code.
+    pub nation: Option<String>,
+    pub nation_code: Option<String>,
+    /// 1 professional, 2 semi-professional, 3 amateur.
+    pub professional_status: Option<i64>,
+    /// Facility levels 1-20, 0 for the game's "None".
+    pub training_facilities: Option<i64>,
+    pub youth_facilities: Option<i64>,
+    pub academy_coaching: Option<i64>,
+    pub youth_recruitment: Option<i64>,
+    /// Bank balance in pounds.
+    pub balance: Option<i64>,
+    /// The first team's captain and vice captain, if they are people in the database.
+    pub captain_uid: Option<u32>,
+    pub captain: Option<String>,
+    pub vice_captain_uid: Option<u32>,
+    pub vice_captain: Option<String>,
+    /// The game's reputation level: 0 Obscure, 1 Local, 2 Regional, 3 National, 4 Continental, 5 Worldwide.
+    pub reputation_level: Option<i64>,
     /// The values of the query's `columns`, by key; a key is missing when the value is NULL.
     pub extra: BTreeMap<String, Value>,
 }
@@ -347,8 +372,20 @@ const CLUB_COLS: &[Col] = &[
     col("short_name", "Short name", "Club", Text, "c.short_name"),
     col("division", "Division", "Club", Text, "comp.name"),
     col("reputation", "Reputation", "Club", Number, "ft.reputation"),
+    col("reputation_level", "Reputation level", "Club", Number, "c.reputation_level"),
     coln("first_team_players", "First-team players", "Squad", Number, "c.first_team_players"),
     col("first_team_avg_ca", "First-team average CA", "Squad", Number, "c.first_team_avg_ca"),
+    col("first_team_avg_pa", "First-team average PA", "Squad", Number, "c.first_team_avg_pa"),
+    col("first_team_avg_age", "First-team average age", "Squad", Number, "c.first_team_avg_age"),
+    col("head_coach", "Head coach", "Club", Text, "hc.display_name COLLATE NOCASE"),
+    col("nation", "Nation", "Club", Text, "cn.name"),
+    col("captain", "Captain", "Club", Text, "cap.display_name COLLATE NOCASE"),
+    col("professional_status", "Professional status", "Club", Number, "c.professional_status"),
+    col("balance", "Balance", "Finances", Number, "c.balance"),
+    col("training_facilities", "Training facilities", "Facilities", Number, "c.training_facilities"),
+    col("youth_facilities", "Youth facilities", "Facilities", Number, "c.youth_facilities"),
+    col("academy_coaching", "Academy coaching", "Facilities", Number, "c.academy_coaching"),
+    col("youth_recruitment", "Youth recruitment", "Facilities", Number, "c.youth_recruitment"),
 ];
 
 pub(crate) const PERSONALITY: [&str; 8] = [
@@ -394,6 +431,26 @@ const CLUB_JOINS: &[Join] = &[
     Join {
         alias: "comp",
         sql: "LEFT JOIN competition comp ON comp.competition_uid = ft.competition_uid",
+        needs: &["ft"],
+    },
+    Join {
+        alias: "hc",
+        sql: "LEFT JOIN person hc ON hc.person_uid = c.head_coach_uid",
+        needs: &[],
+    },
+    Join {
+        alias: "cn",
+        sql: "LEFT JOIN nation cn ON cn.nation_uid = c.nation_uid",
+        needs: &[],
+    },
+    Join {
+        alias: "cap",
+        sql: "LEFT JOIN person cap ON cap.person_uid = ft.captain_uid",
+        needs: &["ft"],
+    },
+    Join {
+        alias: "vc",
+        sql: "LEFT JOIN person vc ON vc.person_uid = ft.vice_captain_uid",
         needs: &["ft"],
     },
 ];
@@ -452,7 +509,11 @@ const CLUB_SPEC: Spec = Spec {
     base: "club c",
     joins: CLUB_JOINS,
     uid: "c.club_uid",
-    select: "c.club_uid, c.name, c.short_name, comp.name, ft.reputation, c.first_team_players, c.first_team_avg_ca",
+    select: "c.club_uid, c.name, c.short_name, comp.name, ft.reputation, c.first_team_players, c.first_team_avg_ca,
+             c.first_team_avg_pa, c.first_team_avg_age, c.head_coach_uid, hc.display_name,
+             cn.name, cn.short_name, c.professional_status, c.training_facilities, c.youth_facilities,
+             c.academy_coaching, c.youth_recruitment, c.balance,
+             cap.person_uid, cap.display_name, vc.person_uid, vc.display_name, c.reputation_level",
     attributes: None,
     positions: false,
     personality: false,
@@ -1116,6 +1177,23 @@ impl Store {
                 reputation: r.get(4)?,
                 first_team_players: r.get(5)?,
                 first_team_avg_ca: r.get(6)?,
+                first_team_avg_pa: r.get(7)?,
+                first_team_avg_age: r.get(8)?,
+                head_coach_uid: r.get(9)?,
+                head_coach: r.get(10)?,
+                nation: r.get(11)?,
+                nation_code: r.get(12)?,
+                professional_status: r.get(13)?,
+                training_facilities: r.get(14)?,
+                youth_facilities: r.get(15)?,
+                academy_coaching: r.get(16)?,
+                youth_recruitment: r.get(17)?,
+                balance: r.get(18)?,
+                captain_uid: r.get(19)?,
+                captain: r.get(20)?,
+                vice_captain_uid: r.get(21)?,
+                vice_captain: r.get(22)?,
+                reputation_level: r.get(23)?,
                 extra: BTreeMap::new(),
             })
         })

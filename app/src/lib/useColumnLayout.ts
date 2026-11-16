@@ -3,15 +3,15 @@ import { clampWidth, insertAfter, isOrder, isWidths, moveBefore, normalizeOrder,
 import { loadJson, saveJson } from "./persist";
 
 /**
- * The players table's column order and widths, kept in local storage. `allKeys` is every column the table
- * has, in its default order; a saved order is made to fit it.
+ * A list table's column order and widths, kept in local storage under `prefix` ("players", "staff"). `allKeys` is
+ * every column the table has, in its default order; a saved order is made to fit it.
  */
-export function useColumnLayout(allKeys: string[]) {
-  const [order, setOrder] = useState<string[]>(() => normalizeOrder(loadJson("players.columnOrder", [], isOrder), allKeys));
-  const [widths, setWidths] = useState<Record<string, number>>(() => loadJson("players.columnWidths", {}, isWidths));
+export function useColumnLayout(allKeys: string[], prefix = "players") {
+  const [order, setOrder] = useState<string[]>(() => normalizeOrder(loadJson(`${prefix}.columnOrder`, [], isOrder), allKeys));
+  const [widths, setWidths] = useState<Record<string, number>>(() => loadJson(`${prefix}.columnWidths`, {}, isWidths));
 
-  useEffect(() => saveJson("players.columnOrder", order), [order]);
-  useEffect(() => saveJson("players.columnWidths", widths), [widths]);
+  useEffect(() => saveJson(`${prefix}.columnOrder`, order), [order, prefix]);
+  useEffect(() => saveJson(`${prefix}.columnWidths`, widths), [widths, prefix]);
 
   const setWidth = useCallback((key: string, width: number) => setWidths((w) => ({ ...w, [key]: clampWidth(width) })), []);
   const move = useCallback((key: string, beforeKey: string | null) => setOrder((o) => moveBefore(o, key, beforeKey)), []);

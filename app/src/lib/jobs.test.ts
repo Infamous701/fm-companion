@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contractJobName, preferredJobName, showContractJob, staffJobLabel } from "./jobs";
+import { contractJobName, preferredJobName, showContractJob, staffJobLabel, JOB_OPTIONS, jobOfFilter } from "./jobs";
 
 describe("contract job type", () => {
   it("is hidden on a player, whose type is always 1", () => {
@@ -58,5 +58,24 @@ describe("the job in a staff list", () => {
     expect(staffJobLabel(55)).toBe("Job type 55");
     expect(staffJobLabel(null)).toBe("");
     expect(staffJobLabel(undefined)).toBe("");
+  });
+});
+
+describe("job filter options", () => {
+  it("list each job name once, alphabetically, with every code that has it", () => {
+    const contract = JOB_OPTIONS.job_type;
+    const names = contract.map((o) => o.name);
+    expect(new Set(names).size).toBe(names.length);
+    expect([...names].sort((a, b) => a.localeCompare(b))).toEqual(names);
+    expect(contract.find((o) => o.name === "Physio")?.codes).toEqual([12, 50]);
+    expect(contract.find((o) => o.name === "Head Coach")?.codes).toEqual([16]);
+    expect(JOB_OPTIONS.preferred_job.find((o) => o.name === "Scout")?.codes).toEqual([4]);
+  });
+
+  it("know which job a filter value is", () => {
+    expect(jobOfFilter("job_type", 16)?.name).toBe("Head Coach");
+    expect(jobOfFilter("job_type", [50, 12])?.name).toBe("Physio");
+    expect(jobOfFilter("job_type", [12])).toBeNull(); // not all of Physio's codes
+    expect(jobOfFilter("preferred_job", 99)).toBeNull();
   });
 });

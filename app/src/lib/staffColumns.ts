@@ -15,10 +15,14 @@ export interface StaffColumn {
 export const STAFF_COLUMNS: readonly StaffColumn[] = [
   { key: "name", label: "Name", width: 215 },
   { key: "age", label: "Age", width: 60, numeric: true },
+  // the game's gender flag; sorts men first (the stored value is "is female")
+  { key: "female", label: "Gender", width: 90 },
   { key: "nation", label: "Nation", width: 125 },
   { key: "club", label: "Club", width: 190 },
   { key: "division", label: "Division", width: 170 },
   { key: "job_type", label: "Job", width: 140 },
+  // the job the person wants most (the highest of the game's job preferences), which may differ from the contract's
+  { key: "preferred_job", label: "Preferred job", width: 160 },
   { key: "ca", label: "CA", width: 100, numeric: true, firstDesc: true },
   { key: "pa", label: "PA", width: 100, numeric: true, firstDesc: true },
   { key: "wage", label: "Wage", width: 100, numeric: true, firstDesc: true },

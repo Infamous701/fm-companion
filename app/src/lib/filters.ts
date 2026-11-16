@@ -3,6 +3,7 @@
 // is wrong. The backend checks everything again, so this only exists to give good messages early.
 
 import type { FieldDef, FieldKind, Filter, Op, Value } from "../bindings";
+import { isJobField, jobOfFilter } from "./jobs";
 import { formatDate } from "./format";
 import { describeListing, listingValues } from "./listing";
 import { formatMoney, formatWage, unitsPerPound, type MoneySetting } from "./money";
@@ -38,7 +39,7 @@ const OPS: Record<FieldKind, Op[]> = {
 export const opsFor = (kind: FieldKind): Op[] => OPS[kind];
 
 /** Fields whose stored value is pounds; the user types them in the chosen currency. */
-const MONEY_FIELDS = new Set(["value", "wage"]);
+const MONEY_FIELDS = new Set(["value", "wage", "balance"]);
 export const isMoneyField = (key: string): boolean => MONEY_FIELDS.has(key);
 
 /** "5m" -> 5_000_000, "350k" -> 350_000, "1,200" -> 1200, "1.5m" -> 1_500_000. `null` if not a number. */
@@ -201,6 +202,10 @@ export function describeFilter(f: Filter, def: FieldDef, money: MoneySetting, my
   const u = unit ? ` ${unit}` : "";
   const v = f.value;
   if (def.key === "female" && f.op === "eq" && typeof v === "boolean") return v ? "Gender: Female" : "Gender: Male";
+  if (isJobField(def.key) && (f.op === "eq" || f.op === "in")) {
+    const job = jobOfFilter(def.key, v);
+    if (job) return `${def.key === "job_type" ? "Job" : "Preferred job"}: ${job.name}`;
+  }
   if (def.kind === "bool" && f.op === "eq" && typeof v === "boolean") return v ? name : `Not: ${name}`;
   if (f.op === "between" && Array.isArray(v)) return `${name} ${showValue(v[0], def, money)}–${showValue(v[1], def, money)}${u}`;
   if (f.op === "in" && Array.isArray(v)) return `${name} in ${v.map((x) => showValue(x, def, money)).join(", ")}`;

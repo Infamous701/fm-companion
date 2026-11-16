@@ -175,6 +175,16 @@ pub struct TeamView {
     pub team_type: i64,
     pub reputation: Option<i64>,
     pub division: Option<String>,
+    /// Players in this team (the team whose squad lists them).
+    pub players: i64,
+}
+
+/// Which team a player of the club is in.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SquadPlace {
+    pub uid: u32,
+    pub team_id: i64,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -182,14 +192,17 @@ pub struct TeamView {
 pub struct ClubProfile {
     pub club: ClubRow,
     pub teams: Vec<TeamView>,
-    /// Everyone with a contract at the club (any team), best first, at most `SQUAD_LIMIT`.
+    /// Everyone with a contract at the club (any team), best first. The UI shows one team at a time.
     pub players: Vec<PlayerRow>,
+    /// The team of each person in `players` and `staff` who has one (unique ids are shared by players and staff).
+    pub squads: Vec<SquadPlace>,
     pub players_total: i64,
     pub staff: Vec<StaffRow>,
     pub staff_total: i64,
 }
 
-const SQUAD_LIMIT: u32 = 100;
+/// Everyone: the largest club has about 200 players (Boca Juniors, 207) and 100 staff.
+const SQUAD_LIMIT: u32 = crate::query::MAX_LIMIT;
 
 /// One match of [`Store::search_people`].
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -202,6 +215,8 @@ pub struct PersonHit {
     pub age: Option<i64>,
     pub is_female: bool,
     pub club: Option<String>,
+    /// The job of a member of staff (the contract's job type; see the UI's job names).
+    pub job_type: Option<i64>,
     pub ca: i64,
     /// The user's verification mark (`match` or `mismatch`), if there is one.
     pub verification: Option<String>,
@@ -213,7 +228,22 @@ pub struct PersonHit {
 pub struct PlaceHit {
     /// `club` or `nation`.
     pub kind: String,
+    /// The club's or the nation's unique ID.
+    pub uid: u32,
     pub name: String,
+    /// For a club: a women's club. None for a nation.
+    pub is_female: Option<bool>,
+    /// For a club: its nation and its first team's division.
+    pub nation: Option<String>,
+    pub division: Option<String>,
+}
+
+/// Whom a name search looks among.
+#[derive(Clone, Copy)]
+enum Who {
+    Everyone = 0,
+    Players = 1,
+    Staff = 2,
 }
 
 /// The most hits one search returns.
@@ -271,42 +301,72 @@ impl Store {
     /// then the text anywhere), then world reputation (the best known first), then potential
     /// ability. A name needs at least two characters.
     pub fn search_people(&self, text: &str, limit: u32) -> Result<Vec<PersonHit>> {
-        self.search(text, limit, false)
+        self.search(text, limit, Who::Everyone)
     }
 
     /// The same search, for players only (people who are only staff are left out before the limit
     /// applies, so they cannot crowd players out).
     pub fn search_players(&self, text: &str, limit: u32) -> Result<Vec<PersonHit>> {
-        self.search(text, limit, true)
+        self.search(text, limit, Who::Players)
     }
 
-    /// Clubs and nations with a word that starts with `text` ("united" finds Manchester United), at
-    /// most `each` of each, the whole-name and name-prefix matches first. Needs two characters.
-    pub fn search_places(&self, text: &str, each: u32) -> Result<Vec<PlaceHit>> {
+    /// The same search, for staff only (people who are both count as staff).
+    pub fn search_staff(&self, text: &str, limit: u32) -> Result<Vec<PersonHit>> {
+        self.search(text, limit, Who::Staff)
+    }
+
+    /// Clubs whose name contains `text` (or whose id it is), at most `clubs`: the id match first, then
+    /// the closest name (the whole name; a word that starts with the text; the text anywhere), then the best known
+    /// (the first team's reputation, as the Clubs list sorts). Then nations with a word that starts with `text`,
+    /// at most `nations`. A name needs two characters.
+    pub fn search_places(&self, text: &str, clubs: u32, nations: u32) -> Result<Vec<PlaceHit>> {
         let text = text.trim();
-        if text.chars().count() < 2 {
+        let uid: i64 = text.parse::<u32>().map(i64::from).unwrap_or(-1);
+        if uid < 0 && text.chars().count() < 2 {
             return Ok(Vec::new());
         }
         let escaped = text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
-        let (starts, word_starts) = (format!("{escaped}%"), format!("% {escaped}%"));
+        let (anywhere, starts, word_starts) = (format!("%{escaped}%"), format!("{escaped}%"), format!("% {escaped}%"));
         let mut out = Vec::new();
-        for (kind, table) in [("club", "club"), ("nation", "nation")] {
-            let sql = format!(
-                "SELECT DISTINCT name FROM {table}
-                 WHERE name LIKE ?1 ESCAPE '\\' OR name LIKE ?2 ESCAPE '\\'
-                 ORDER BY (lower(name) = lower(?3)) DESC, (name LIKE ?1 ESCAPE '\\') DESC, name COLLATE NOCASE
-                 LIMIT ?4"
-            );
-            let mut st = self.conn.prepare(&sql)?;
-            let names = st
-                .query_map(params![starts, word_starts, text, each.clamp(1, 10)], |r| r.get::<_, String>(0))?
-                .collect::<rusqlite::Result<Vec<_>>>()?;
-            out.extend(names.into_iter().map(|name| PlaceHit { kind: kind.into(), name }));
+        let mut st = self.conn.prepare(
+            "SELECT c.club_uid, c.name, IFNULL(c.is_women, 0), cn.name, comp.name
+             FROM club c
+             LEFT JOIN team ft ON ft.team_id = (SELECT MIN(team_id) FROM team WHERE club_uid = c.club_uid AND team_type = 0)
+             LEFT JOIN competition comp ON comp.competition_uid = ft.competition_uid
+             LEFT JOIN nation cn ON cn.nation_uid = c.nation_uid
+             WHERE c.club_uid = ?1 OR (length(?4) >= 2 AND c.name LIKE ?2 ESCAPE '\\')
+             ORDER BY (c.club_uid = ?1) DESC,
+                      CASE WHEN lower(c.name) = lower(?4) THEN 0
+                           WHEN c.name LIKE ?5 ESCAPE '\\' OR c.name LIKE ?6 ESCAPE '\\' THEN 1
+                           ELSE 2 END,
+                      COALESCE(ft.reputation, 0) DESC, c.name COLLATE NOCASE, c.club_uid
+             LIMIT ?3",
+        )?;
+        let hits = st
+            .query_map(params![uid, anywhere, clubs.clamp(1, MAX_HITS), text, starts, word_starts], |r| {
+                Ok(PlaceHit { kind: "club".into(), uid: r.get(0)?, name: r.get(1)?, is_female: r.get(2)?, nation: r.get(3)?, division: r.get(4)? })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        out.extend(hits);
+        if uid >= 0 {
+            return Ok(out);
         }
+        let mut st = self.conn.prepare(
+            "SELECT nation_uid, name FROM nation
+             WHERE name LIKE ?1 ESCAPE '\\' OR name LIKE ?2 ESCAPE '\\'
+             ORDER BY (lower(name) = lower(?3)) DESC, (name LIKE ?1 ESCAPE '\\') DESC, name COLLATE NOCASE, nation_uid
+             LIMIT ?4",
+        )?;
+        let hits = st
+            .query_map(params![starts, word_starts, text, nations.clamp(1, 10)], |r| {
+                Ok(PlaceHit { kind: "nation".into(), uid: r.get(0)?, name: r.get(1)?, is_female: None, nation: None, division: None })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        out.extend(hits);
         Ok(out)
     }
 
-    fn search(&self, text: &str, limit: u32, players_only: bool) -> Result<Vec<PersonHit>> {
+    fn search(&self, text: &str, limit: u32, who: Who) -> Result<Vec<PersonHit>> {
         let text = text.trim();
         let uid: i64 = text.parse::<u32>().map(i64::from).unwrap_or(-1);
         if uid < 0 && text.chars().count() < 2 {
@@ -315,7 +375,7 @@ impl Store {
         let (today, _) = self.reference_date()?;
         let sql = expand(
             "SELECT pe.person_uid, pe.display_name, pe.kind, {age}, pe.is_female, cl.name,
-                    COALESCE(pl.current_ability, st.current_ability, 0), v.result
+                    COALESCE(pl.current_ability, st.current_ability, 0), v.result, co.job_type
              FROM person pe
              LEFT JOIN player pl ON pl.person_uid = pe.person_uid
              LEFT JOIN staff st ON st.person_uid = pe.person_uid
@@ -323,7 +383,8 @@ impl Store {
              LEFT JOIN club cl ON cl.club_uid = co.club_uid
              LEFT JOIN verification v ON v.person_uid = pe.person_uid
              WHERE (pe.person_uid = ?1 OR pe.display_name LIKE ?2 ESCAPE '\\')
-               AND (?7 = 0 OR pl.person_uid IS NOT NULL)
+               AND (?7 <> 1 OR pl.person_uid IS NOT NULL)
+               AND (?7 <> 2 OR st.person_uid IS NOT NULL)
                AND COALESCE(pe.birth_date, '') <> '1900-01-01'
              ORDER BY (pe.person_uid = ?1) DESC,
                       CASE WHEN lower(pe.display_name) = lower(?4) THEN 0
@@ -342,7 +403,7 @@ impl Store {
         let word_starts = format!("% {escaped}%");
         let mut st = self.conn.prepare(&sql)?;
         let rows = st
-            .query_map(params![uid, pattern, limit.clamp(1, MAX_HITS), text, starts, word_starts, players_only], |r| {
+            .query_map(params![uid, pattern, limit.clamp(1, MAX_HITS), text, starts, word_starts, who as i64], |r| {
                 Ok(PersonHit {
                     uid: r.get(0)?,
                     name: r.get(1)?,
@@ -350,6 +411,7 @@ impl Store {
                     age: r.get(3)?,
                     is_female: r.get(4)?,
                     club: r.get(5)?,
+                    job_type: r.get(8)?,
                     ca: r.get(6)?,
                     verification: r.get(7)?,
                 })
@@ -617,22 +679,39 @@ impl Store {
         };
 
         let mut st = self.conn.prepare(
-            "SELECT t.team_id, t.team_type, t.reputation, comp.name
+            "SELECT t.team_id, t.team_type, t.reputation, comp.name,
+                    (SELECT COUNT(*) FROM contract co JOIN player pl ON pl.person_uid = co.person_uid
+                     WHERE co.team_id = t.team_id AND co.club_uid = t.club_uid)
              FROM team t LEFT JOIN competition comp ON comp.competition_uid = t.competition_uid
              WHERE t.club_uid = ?1 ORDER BY t.team_type, t.team_id",
         )?;
         let teams = st
             .query_map(params![club_uid], |r| {
-                Ok(TeamView { team_id: r.get(0)?, team_type: r.get(1)?, reputation: r.get(2)?, division: r.get(3)? })
+                Ok(TeamView {
+                    team_id: r.get(0)?,
+                    team_type: r.get(1)?,
+                    reputation: r.get(2)?,
+                    division: r.get(3)?,
+                    players: r.get(4)?,
+                })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
 
         let players = self.list_players(&by_uid)?;
+        let mut team_of = self.conn.prepare("SELECT team_id FROM contract WHERE person_uid = ?1 AND team_id IS NOT NULL")?;
+        let mut squads = Vec::new();
         let staff = self.list_staff(&by_uid)?;
+        let uids = players.rows.iter().map(|p| p.uid).chain(staff.rows.iter().map(|s| s.uid));
+        for uid in uids {
+            if let Some(team_id) = team_of.query_row(params![uid], |r| r.get::<_, i64>(0)).optional()? {
+                squads.push(SquadPlace { uid, team_id });
+            }
+        }
         Ok(Some(ClubProfile {
             club,
             teams,
             players: players.rows,
+            squads,
             players_total: players.total,
             staff: staff.rows,
             staff_total: staff.total,

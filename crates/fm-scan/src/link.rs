@@ -75,6 +75,8 @@ pub struct Competition {
     pub uid: Option<u32>,
     pub name: Option<String>,
     pub short_name: Option<String>,
+    /// The competition's reputation (0-10,000), if the layout has `competition.reputation`.
+    pub reputation: Option<u16>,
 }
 
 /// How far a person's chain resolves, from the cheap pass (no strings read).
@@ -123,6 +125,7 @@ struct Offsets {
     club_short: u64,
     comp_name: u64,
     comp_short: u64,
+    comp_reputation: Option<u64>,
     uid: u64,
 }
 
@@ -168,6 +171,7 @@ impl<'a> Linker<'a> {
             club_short: f("club", "short_name")?,
             comp_name: f("competition", "name")?,
             comp_short: f("competition", "short_name")?,
+            comp_reputation: layout.field("competition", "reputation").ok().map(|x| x.offset.get()),
             uid: f("object", "unique_id")?,
         };
         Ok(Linker {
@@ -321,6 +325,7 @@ impl<'a> Linker<'a> {
                 uid: self.uid(c),
                 name: self.string(c, self.o.comp_name),
                 short_name: self.string(c, self.o.comp_short),
+                reputation: self.o.comp_reputation.and_then(|o| self.mem.read_u16(c + o).ok()).filter(|&r| r <= 10_000),
             });
         Team {
             address,

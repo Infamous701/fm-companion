@@ -39,9 +39,10 @@ pub struct CompetitionInfo {
     pub uid: u32,
     pub name: String,
     pub short_name: Option<String>,
+    pub reputation: Option<u16>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ClubInfo {
     pub uid: u32,
     pub name: String,
@@ -49,6 +50,97 @@ pub struct ClubInfo {
     /// Whether the game marks the club as a women's club; `None` when the layout has no such field.
     pub is_women: Option<bool>,
     pub address: u64,
+    /// The club's own nation (the one the game shows under its name), and the nation whose league it plays
+    /// in (Swansea: Wales and England). Read through `club.nation` / `club.league_nation`; `None` when the
+    /// layout has no such field or the nation has no name.
+    pub nation: Option<NationInfo>,
+    pub league_nation: Option<NationInfo>,
+    /// 1 professional, 2 semi-professional, 3 amateur (`club.professional_status`); other values are `None`.
+    pub professional_status: Option<u8>,
+    /// Facility levels from the club-info object (`club.info` -> `club_info.*`): 1-20, or 0 for "None"
+    /// (the game stores 255); other values are `None`.
+    pub training_facilities: Option<u8>,
+    pub youth_facilities: Option<u8>,
+    pub academy_coaching: Option<u8>,
+    pub youth_recruitment: Option<u8>,
+    /// The bank balance in pounds (`club.finance` -> `club_finance.balance`), negative in debt.
+    pub balance: Option<i64>,
+}
+
+/// The club fields read beyond the name and teams, with the layout's offsets (each optional: FM26 has none).
+struct ClubExtras {
+    nation: Option<u64>,
+    league_nation: Option<u64>,
+    professional_status: Option<u64>,
+    info: Option<u64>,
+    training: Option<u64>,
+    youth_facilities: Option<u64>,
+    coaching: Option<u64>,
+    recruitment: Option<u64>,
+    finance: Option<u64>,
+    balance: Option<u64>,
+    nation_name: u64,
+    nation_code: u64,
+    uid: u64,
+    text: u64,
+}
+
+impl ClubExtras {
+    fn from_layout(layout: &Layout) -> Result<ClubExtras, LayoutError> {
+        let opt = |s: &str, n: &str| layout.field(s, n).ok().map(|f| f.offset.get());
+        Ok(ClubExtras {
+            nation: opt("club", "nation"),
+            league_nation: opt("club", "league_nation"),
+            professional_status: opt("club", "professional_status"),
+            info: opt("club", "info"),
+            training: opt("club_info", "training_facilities"),
+            youth_facilities: opt("club_info", "youth_facilities"),
+            coaching: opt("club_info", "academy_coaching"),
+            recruitment: opt("club_info", "youth_recruitment"),
+            finance: opt("club", "finance"),
+            balance: opt("club_finance", "balance"),
+            nation_name: layout.field("nation", "name")?.offset.get(),
+            nation_code: layout.field("nation", "short_name")?.offset.get(),
+            uid: layout.field("object", "unique_id")?.offset.get(),
+            text: layout.abi("string_text")?.get(),
+        })
+    }
+
+    /// The nation object the pointer at `club + off` leads to: its uid, name and short code.
+    fn nation_at(&self, mem: &dyn ProcessMemory, club: u64, off: Option<u64>) -> Option<NationInfo> {
+        let n = mem.read_u64(club + off?).ok().filter(|&n| n != 0)?;
+        let uid = mem.read_u32(n + self.uid).ok().filter(|&u| u != 0 && u != u32::MAX)?;
+        let name = strings::indirect(mem, n + self.nation_name, self.text, NAME_MAX)?;
+        let code = strings::indirect(mem, n + self.nation_code, self.text, NAME_MAX);
+        Some(NationInfo { uid, name, code })
+    }
+
+    /// The byte at `ptr_field` -> `off` of the club (a sub-object's field).
+    fn sub_u8(&self, mem: &dyn ProcessMemory, club: u64, ptr_field: Option<u64>, off: Option<u64>) -> Option<u8> {
+        let obj = mem.read_u64(club + ptr_field?).ok().filter(|&o| o != 0)?;
+        mem.read_u8(obj + off?).ok()
+    }
+
+    fn read(&self, mem: &dyn ProcessMemory, club: u64, into: &mut ClubInfo) {
+        into.nation = self.nation_at(mem, club, self.nation);
+        into.league_nation = self.nation_at(mem, club, self.league_nation);
+        into.professional_status = self.professional_status.and_then(|o| mem.read_u8(club + o).ok()).filter(|v| (1..=3).contains(v));
+        // facility levels run 1-20; the game stores "None" as 255 (a club without a youth set-up)
+        let level = |v: Option<u8>| match v {
+            Some(255) => Some(0),
+            Some(v @ 1..=20) => Some(v),
+            _ => None,
+        };
+        into.training_facilities = level(self.sub_u8(mem, club, self.info, self.training));
+        into.youth_facilities = level(self.sub_u8(mem, club, self.info, self.youth_facilities));
+        into.academy_coaching = level(self.sub_u8(mem, club, self.info, self.coaching));
+        into.youth_recruitment = level(self.sub_u8(mem, club, self.info, self.recruitment));
+        into.balance = (|| {
+            let fin = mem.read_u64(club + self.finance?).ok().filter(|&o| o != 0)?;
+            let raw = mem.read_u32(fin + self.balance?).ok()?;
+            Some(i64::from(raw as i32))
+        })();
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,6 +151,9 @@ pub struct TeamInfo {
     pub team_type: u8,
     pub reputation: Option<u16>,
     pub competition_uid: Option<u32>,
+    /// The captain and vice captain (`team.captain`, `team.vice_captain`), when they are people the scan read.
+    pub captain_uid: Option<u32>,
+    pub vice_captain_uid: Option<u32>,
 }
 
 /// A contract, cleaned: placeholders removed, its team placed or dropped.
@@ -100,6 +195,10 @@ pub struct CollectReport {
     pub teams_unreadable: usize,
     /// Contracts whose team could not be placed at a collected club (kept, without team/club).
     pub contracts_unlinked: usize,
+    /// Players whose contract names one team of their club but who are listed in another team's
+    /// squad (an under-21 or under-18 player whose contract points to the first team): placed in
+    /// the team that lists them.
+    pub placed_by_squad: usize,
     pub competitions_without_name: usize,
     pub nations_without_name: usize,
 }
@@ -121,11 +220,50 @@ struct Teams {
     list: Vec<TeamInfo>,
     club_of: HashMap<u64, u32>,
     competitions: BTreeMap<u32, CompetitionInfo>,
+    /// `team.players_begin` and `team.players_end`, if the layout has them.
+    squad: Option<(u64, u64)>,
+    /// Person object (its start, class part 0) -> the teams whose squad lists it.
+    member_of: HashMap<u64, Vec<u64>>,
+    /// `team.captain` and `team.vice_captain`, if the layout has them.
+    captain_offsets: (Option<u64>, Option<u64>),
+    /// The captain and vice captain pointers of each team in `list` (person slots), resolved to people later.
+    captain_slots: Vec<(Option<u64>, Option<u64>)>,
 }
 
+/// More entries than any squad holds: a longer list is not a squad and is ignored.
+const SQUAD_MAX: u64 = 400;
+
 impl Teams {
+    /// Records the people the team's squad list points to. An unreadable or implausible list is
+    /// skipped: the contract's own team is then kept for everyone.
+    fn read_squad(&mut self, mem: &dyn ProcessMemory, team: u64) {
+        let Some((begin_off, end_off)) = self.squad else { return };
+        let (Ok(begin), Ok(end)) = (mem.read_u64(team + begin_off), mem.read_u64(team + end_off)) else { return };
+        if begin == 0 || end < begin || (end - begin) % 8 != 0 || (end - begin) / 8 > SQUAD_MAX {
+            return;
+        }
+        let Ok(bytes) = mem.read_vec(begin, (end - begin) as usize) else { return };
+        for slot in bytes.as_chunks::<8>().0 {
+            let person = u64::from_le_bytes(*slot);
+            if person != 0 {
+                self.member_of.entry(person).or_default().push(team);
+            }
+        }
+    }
+
+    /// The team a person belongs to: the contract's team, unless that team's squad does not list
+    /// them and another collected team of the same club does.
+    fn placed(&self, person: u64, contract_team: u64) -> Option<u64> {
+        let lists = self.member_of.get(&person)?;
+        if lists.contains(&contract_team) {
+            return None;
+        }
+        let club = self.club_of.get(&contract_team)?;
+        lists.iter().copied().find(|t| self.club_of.get(t) == Some(club))
+    }
+
     /// Adds the team at `address` as a team of `club_uid`. `false` if it cannot be read.
-    fn add(&mut self, linker: &Linker, address: u64, club_uid: u32, report: &mut CollectReport) -> bool {
+    fn add(&mut self, mem: &dyn ProcessMemory, linker: &Linker, address: u64, club_uid: u32, report: &mut CollectReport) -> bool {
         if self.club_of.contains_key(&address) {
             return true;
         }
@@ -134,11 +272,12 @@ impl Teams {
             report.teams_unreadable += 1;
             return false;
         };
+        self.read_squad(mem, address);
         let competition_uid = match t.competition {
             None => None,
             Some(c) => match (c.uid, c.name) {
                 (Some(uid), Some(name)) => {
-                    self.competitions.entry(uid).or_insert(CompetitionInfo { uid, name, short_name: c.short_name });
+                    self.competitions.entry(uid).or_insert(CompetitionInfo { uid, name, short_name: c.short_name, reputation: c.reputation });
                     Some(uid)
                 }
                 _ => {
@@ -148,12 +287,16 @@ impl Teams {
             },
         };
         self.club_of.insert(address, club_uid);
+        let slot = |off: Option<u64>| off.and_then(|o| mem.read_u64(address + o).ok()).filter(|&p| p != 0);
+        self.captain_slots.push((slot(self.captain_offsets.0), slot(self.captain_offsets.1)));
         self.list.push(TeamInfo {
             address,
             club_uid,
             team_type,
             reputation: t.reputation,
             competition_uid,
+            captain_uid: None,
+            vice_captain_uid: None,
         });
         true
     }
@@ -182,6 +325,7 @@ pub fn collect(
     let club_short = layout.field("club", "short_name")?.offset.get();
     // a layout without the field (FM26) leaves clubs without a gender
     let club_is_women = layout.field("club", "is_women").ok().map(|f| f.offset.get());
+    let extras = ClubExtras::from_layout(layout)?;
 
     let mut clubs = Vec::new();
     let mut club_at: HashMap<u64, u32> = HashMap::new();
@@ -218,23 +362,32 @@ pub fn collect(
                 _ => None,
             });
             club_at.insert(p, uid);
-            clubs.push(ClubInfo { uid, name, short_name, is_women, address: p });
+            let mut info = ClubInfo { uid, name, short_name, is_women, address: p, ..ClubInfo::default() };
+            extras.read(mem, p, &mut info);
+            clubs.push(info);
             club_teams.push((uid, teams));
         }
     }
     report.clubs_kept = clubs.len();
 
     let mut teams = Teams::default();
+    // A layout without the squad list keeps every contract's own team.
+    if let (Ok(b), Ok(e)) = (layout.field("team", "players_begin"), layout.field("team", "players_end")) {
+        teams.squad = Some((b.offset.get(), e.offset.get()));
+    }
+    let team_opt = |n: &str| layout.field("team", n).ok().map(|f| f.offset.get());
+    teams.captain_offsets = (team_opt("captain"), team_opt("vice_captain"));
     for (club_uid, list) in &club_teams {
         for &t in list {
-            if teams.add(&linker, t, *club_uid, &mut report) {
+            if teams.add(mem, &linker, t, *club_uid, &mut report) {
                 report.teams_from_clubs += 1;
             }
         }
     }
 
     // ---- people
-    let mut contract_of = |p: u64, report: &mut CollectReport| -> Option<ContractInfo> {
+    // `p` is the person's slot, `start` the start of its object (what squad lists point to).
+    let mut contract_of = |p: u64, start: u64, report: &mut CollectReport| -> Option<ContractInfo> {
         let f = match linker.contract_fields(p) {
             Ok(Some(f)) => f,
             Ok(None) => return None,
@@ -254,7 +407,7 @@ pub fn collect(
                     .filter(|c| c.class_ok != Some(false))
                     .and_then(|c| club_at.get(&c.address).copied());
                 match club {
-                    Some(club_uid) if resolved.class_ok != Some(false) && teams.add(&linker, t, club_uid, report) => {
+                    Some(club_uid) if resolved.class_ok != Some(false) && teams.add(mem, &linker, t, club_uid, report) => {
                         report.teams_from_contracts += 1;
                         (Some(t), Some(club_uid))
                     }
@@ -264,6 +417,15 @@ pub fn collect(
                     }
                 }
             }
+        };
+        // The contract names the club's first team for youth players too; the squad lists say
+        // which team they are in.
+        let team = match team.and_then(|t| teams.placed(start, t)) {
+            Some(squad_team) => {
+                report.placed_by_squad += 1;
+                Some(squad_team)
+            }
+            None => team,
         };
         Some(ContractInfo {
             team,
@@ -284,7 +446,7 @@ pub fn collect(
         match decode_player(mem, layout, r) {
             Ok(rec) => {
                 seen.insert(rec.uid);
-                let c = contract_of(r.p, &mut report);
+                let c = contract_of(r.p, r.p - r.class_offset, &mut report);
                 players.push((rec, c));
             }
             Err(_) => report.decode_failed += 1,
@@ -302,11 +464,24 @@ pub fn collect(
         match decode_staff(mem, layout, r) {
             Ok(rec) => {
                 seen.insert(rec.uid);
-                let c = contract_of(r.p, &mut report);
+                let c = contract_of(r.p, r.p - r.class_offset, &mut report);
                 staff.push((rec, c));
             }
             Err(_) => report.decode_failed += 1,
         }
+    }
+
+    // ---- captains: a team's pointers lead to a person's slot; keep the ones that are people this scan read
+    let read: HashSet<u32> = players.iter().map(|(p, _)| p.uid).chain(staff.iter().map(|(s, _)| s.uid)).collect();
+    let uid_of: HashMap<u64, u32> = player_refs
+        .iter()
+        .map(|r| (r.p, r.uid))
+        .chain(staff_refs.iter().map(|r| (r.p, r.uid)))
+        .filter(|(_, u)| read.contains(u))
+        .collect();
+    for (t, (cap, vice)) in teams.list.iter_mut().zip(&teams.captain_slots) {
+        t.captain_uid = cap.and_then(|p| uid_of.get(&p).copied());
+        t.vice_captain_uid = vice.and_then(|p| uid_of.get(&p).copied());
     }
 
     // ---- nations: every one a person refers to; one without a name is dropped from the person
@@ -329,6 +504,12 @@ pub fn collect(
     }
     for (rec, _) in &mut staff {
         place(&mut rec.nation_uid, &rec.nation, &rec.nation_code, &mut report);
+    }
+    // the clubs' own nations and league nations (read with their names, so always placeable)
+    for c in &clubs {
+        for n in [&c.nation, &c.league_nation].into_iter().flatten() {
+            nations.entry(n.uid).or_insert_with(|| n.clone());
+        }
     }
 
     Ok(Collected {
@@ -384,7 +565,13 @@ mod tests {
     struct World {
         f: Fixture,
         team_a1: u64,
+        /// Ajax's second team (from its club vector).
+        team_a2: u64,
+        /// PSV's only team.
+        team_p1: u64,
         extra_team: u64,
+        /// The player class's vtable.
+        player: u64,
     }
 
     /// Two clubs (Ajax with two teams, PSV with one), a competition on Ajax's first team, one
@@ -443,7 +630,8 @@ mod tests {
         contract(&mut f, s1, team_a1, date(2029, 181), 255);
         f.add_person("staff", staff, 1, 90, 90, "Same", "Uid"); // uid of player 1
 
-        World { f, team_a1, extra_team }
+        let team_a2 = f.mem_u64(ajax_vec + 8);
+        World { f, team_a1, team_a2, team_p1, extra_team, player }
     }
 
     fn run(w: &World) -> Collected {
@@ -475,7 +663,7 @@ mod tests {
         assert!(c.teams.iter().any(|t| t.address == w.extra_team && t.club_uid == 100));
 
         // competitions: Eredivisie kept; the nameless one dropped from its team
-        assert_eq!(c.competitions, vec![CompetitionInfo { uid: 500, name: "Eredivisie".into(), short_name: None }]);
+        assert_eq!(c.competitions, vec![CompetitionInfo { uid: 500, name: "Eredivisie".into(), short_name: None, reputation: Some(0) }]);
         assert_eq!(r.competitions_without_name, 1);
         let a1 = c.teams.iter().find(|t| t.address == w.team_a1).unwrap();
         assert_eq!(a1.competition_uid, Some(500));
@@ -509,6 +697,126 @@ mod tests {
         // personality bytes are read (zero in the fixture, one per layout key)
         assert_eq!(c.players[0].0.personality.len(), 8);
         assert_eq!(c.players[0].0.personality[0].0, "adaptability");
+    }
+
+    /// Points `team`'s squad list at the given people (their slots).
+    fn squad(f: &mut Fixture, team: u64, people: &[u64]) {
+        let start = f.layout.class_offset("player").unwrap().get();
+        let list = f.alloc(people.len() * 8);
+        for (i, &p) in people.iter().enumerate() {
+            f.w64(list + i as u64 * 8, p - start);
+        }
+        let (b, e) = (o(f, "team", "players_begin"), o(f, "team", "players_end"));
+        f.w64(team + b, list);
+        f.w64(team + e, list + people.len() as u64 * 8);
+    }
+
+    #[test]
+    fn a_youth_player_is_placed_in_the_team_whose_squad_lists_him() {
+        // As in the game, every contract names the club's first team; the squad lists say who is where.
+        let mut w = world();
+        let player = w.player;
+        let f = &mut w.f;
+        let expires = (2030 << 16) | 181;
+        let senior = f.add_person("player", player, 20, 150, 160, "First", "Team");
+        let youth = f.add_person("player", player, 21, 90, 140, "Young", "Player");
+        let extra = f.add_person("player", player, 22, 80, 120, "Other", "Squad");
+        for p in [senior, youth, extra] {
+            contract(f, p, w.team_a1, expires, 30);
+        }
+        squad(f, w.team_a1, &[senior]);
+        squad(f, w.team_a2, &[youth]);
+        squad(f, w.extra_team, &[extra]); // Ajax's team that no club vector lists
+
+        let c = run(&w);
+        let team = |uid: u32| c.players.iter().find(|(p, _)| p.uid == uid).unwrap().1.as_ref().unwrap().team;
+        assert_eq!(team(20), Some(w.team_a1), "listed in his contract's team: unchanged");
+        assert_eq!(team(21), Some(w.team_a2), "listed only in the youth team: placed there");
+        assert_eq!(team(22), Some(w.extra_team), "any collected team of the same club counts");
+        assert_eq!(team(1), Some(w.team_a1), "listed nowhere: the contract's team");
+        assert_eq!(c.report.placed_by_squad, 2);
+    }
+
+    #[test]
+    fn reads_the_clubs_nation_status_facilities_and_balance() {
+        let mut w = world();
+        let f = &mut w.f;
+        let ajax = f.mem_u64(w.team_a1 + o(f, "team", "club"));
+        // two nations: the club's own and the league's (as Swansea: Wales, playing in England)
+        let nation = |f: &mut Fixture, uid: u32, name: &str, code: &str| {
+            let n = f.alloc(0x100);
+            set_uid(f, n, uid);
+            f.indirect_string(n + o(f, "nation", "name"), name);
+            f.indirect_string(n + o(f, "nation", "short_name"), code);
+            n
+        };
+        let wales = nation(f, 801, "Wales", "WAL");
+        let england = nation(f, 802, "England", "ENG");
+        let (club_nation, league_nation) = (o(f, "club", "nation"), o(f, "club", "league_nation"));
+        f.w64(ajax + club_nation, wales);
+        f.w64(ajax + league_nation, england);
+        let status = o(f, "club", "professional_status");
+        f.w8(ajax + status, 2);
+        // the club-info object: training 20, youth facilities 12, academy coaching "None" (255), recruitment 21 (not a level)
+        let info = f.alloc(0x200);
+        let info_at = o(f, "club", "info");
+        f.w64(ajax + info_at, info);
+        for (field, v) in [("training_facilities", 20u8), ("youth_facilities", 12), ("academy_coaching", 255), ("youth_recruitment", 21)] {
+            let at = o(f, "club_info", field);
+            f.w8(info + at, v);
+        }
+        // the finance object: in debt
+        let fin = f.alloc(0x100);
+        let fin_at = o(f, "club", "finance");
+        f.w64(ajax + fin_at, fin);
+        let bal = o(f, "club_finance", "balance");
+        f.w32(fin + bal, (-1_250_000i32) as u32);
+
+        let c = run(&w);
+        let a = c.clubs.iter().find(|k| k.uid == 100).unwrap();
+        assert_eq!(a.nation.as_ref().map(|n| (n.uid, n.name.as_str(), n.code.as_deref())), Some((801, "Wales", Some("WAL"))));
+        assert_eq!(a.league_nation.as_ref().map(|n| n.name.as_str()), Some("England"));
+        assert_eq!(a.professional_status, Some(2));
+        assert_eq!((a.training_facilities, a.youth_facilities, a.academy_coaching, a.youth_recruitment), (Some(20), Some(12), Some(0), None));
+        assert_eq!(a.balance, Some(-1_250_000));
+        // both nations are in the nation list, even though no person is from them
+        assert!(c.nations.iter().any(|n| n.uid == 801) && c.nations.iter().any(|n| n.uid == 802));
+        // PSV has none of these set: no nation, status unknown (0 is not a status), no info or finance object
+        let p = c.clubs.iter().find(|k| k.uid == 101).unwrap();
+        assert_eq!((p.nation.is_none(), p.professional_status, p.training_facilities, p.balance), (true, None, None, None));
+    }
+
+    #[test]
+    fn a_teams_captain_is_a_person_the_scan_read() {
+        let mut w = world();
+        let player = w.player;
+        let f = &mut w.f;
+        let skipper = f.add_person("player", player, 40, 160, 170, "Cap", "Tain");
+        contract(f, skipper, w.team_a1, (2030 << 16) | 181, 4);
+        let not_a_person = f.alloc(0x100);
+        let (cap, vice) = (o(f, "team", "captain"), o(f, "team", "vice_captain"));
+        f.w64(w.team_a1 + cap, skipper);
+        f.w64(w.team_a1 + vice, not_a_person);
+        let c = run(&w);
+        let a1 = c.teams.iter().find(|t| t.address == w.team_a1).unwrap();
+        assert_eq!((a1.captain_uid, a1.vice_captain_uid), (Some(40), None), "a pointer to something else is no captain");
+        // a team with neither set has neither
+        let a2 = c.teams.iter().find(|t| t.address == w.team_a2).unwrap();
+        assert_eq!((a2.captain_uid, a2.vice_captain_uid), (None, None));
+    }
+
+    #[test]
+    fn a_squad_list_of_another_club_does_not_move_a_player() {
+        let mut w = world();
+        let player = w.player;
+        let p = w.f.add_person("player", player, 30, 100, 120, "Ajax", "Man");
+        contract(&mut w.f, p, w.team_a1, (2030 << 16) | 181, 7);
+        squad(&mut w.f, w.team_p1, &[p]); // PSV lists him; his contract is Ajax's
+
+        let c = run(&w);
+        let got = c.players.iter().find(|(r, _)| r.uid == 30).unwrap().1.as_ref().unwrap();
+        assert_eq!((got.team, got.club_uid), (Some(w.team_a1), Some(100)));
+        assert_eq!(c.report.placed_by_squad, 0);
     }
 
     #[test]

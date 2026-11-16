@@ -25,7 +25,7 @@ pub use data::{
 pub use profile::{
     AtPa, ClubProfile, ContractView, DbSummary, NamedValue, PersonHit, PersonView, PlaceHit, PlayerProfile,
     ProjectedValue, ScanInfo,
-    StaffProfile, TeamView, MAX_HITS,
+    SquadPlace, StaffProfile, TeamView, MAX_HITS,
 };
 pub use query::{
     ClubRow, FieldDef, FieldKind, Filter, Op, Page, PlayerRow, Query, Sort, StaffRow, Subject, Suggested, Value,
@@ -40,7 +40,7 @@ pub use user::{
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");
 /// The schema version this build understands.
-pub const SCHEMA_VERSION: i64 = 6;
+pub const SCHEMA_VERSION: i64 = 8;
 
 /// Migrations in order: `(version it upgrades to, SQL)`. Each runs in its own transaction and
 /// sets `schema_version` itself. An existing database is upgraded in place on open.
@@ -50,11 +50,14 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (4, include_str!("../../../db/migrations/004_club_first_team.sql")),
     (5, include_str!("../../../db/migrations/005_listed_for_loan.sql")),
     (6, include_str!("../../../db/migrations/006_club_is_women.sql")),
+    (7, include_str!("../../../db/migrations/007_club_squad_stats.sql")),
+    (8, include_str!("../../../db/migrations/008_club_details.sql")),
 ];
 
-/// Fills `club.first_team_players` and `club.first_team_avg_ca` from the contracts. A scan runs it
-/// after the people are loaded and the indexes rebuilt; the store runs it once when it upgrades a
-/// database to version 4.
+/// Fills the club's first-team columns from the contracts: size, average CA and PA, average age at the
+/// latest scan's in-game date (today's if it has none), and the head coach (the first team's staff member
+/// with contract job 16, Head Coach; the best by CA if there are several). A scan runs it after the people
+/// are loaded and the indexes rebuilt; the store runs it once after upgrading a database past version 4 or 7.
 pub(crate) const CLUB_FIRST_TEAM_SQL: &str = "
 UPDATE club SET
   first_team_players = (SELECT COUNT(*) FROM contract co
@@ -64,7 +67,52 @@ UPDATE club SET
   first_team_avg_ca  = (SELECT AVG(pl.current_ability) FROM contract co
                         JOIN player pl ON pl.person_uid = co.person_uid
                         JOIN team t ON t.team_id = co.team_id AND t.team_type = 0
-                        WHERE co.club_uid = club.club_uid)";
+                        WHERE co.club_uid = club.club_uid),
+  first_team_avg_pa  = (SELECT AVG(pl.potential_ability) FROM contract co
+                        JOIN player pl ON pl.person_uid = co.person_uid
+                        JOIN team t ON t.team_id = co.team_id AND t.team_type = 0
+                        WHERE co.club_uid = club.club_uid),
+  first_team_avg_age = (SELECT AVG((julianday(COALESCE((SELECT game_date FROM scan WHERE game_date IS NOT NULL
+                                                        ORDER BY scan_id DESC LIMIT 1), date('now')))
+                                    - julianday(pe.birth_date)) / 365.2425)
+                        FROM contract co
+                        JOIN player pl ON pl.person_uid = co.person_uid
+                        JOIN person pe ON pe.person_uid = co.person_uid
+                        JOIN team t ON t.team_id = co.team_id AND t.team_type = 0
+                        WHERE co.club_uid = club.club_uid AND pe.birth_date IS NOT NULL),
+  head_coach_uid     = (SELECT co.person_uid FROM contract co
+                        JOIN staff st ON st.person_uid = co.person_uid
+                        JOIN team t ON t.team_id = co.team_id AND t.team_type = 0
+                        WHERE co.club_uid = club.club_uid AND co.job_type = 16
+                        ORDER BY st.current_ability DESC, co.person_uid LIMIT 1);
+
+-- The reputation level the game shows (0 Obscure, 1 Local, 2 Regional, 3 National, 4 Continental, 5 Worldwide).
+-- Read off FM27 for 61 clubs (2026-11-15), all reproduced by this rule: Continental and Worldwide are fixed
+-- reputations (Krasnodar 7300 National, LOSC 7350 Continental; Chelsea 8150 Continental, Napoli 8250 Worldwide);
+-- below that the level is the first team's reputation over the best league reputation of the country whose league
+-- the club plays in (same gender): National from 0.642 (Cambridge 0.635 Regional, Bristol Rovers 0.649 National),
+-- Regional from 0.406 (Hornchurch 0.396, Braintree 0.417), Local from 0.188 (Leighton 0.164, Corby 0.212).
+WITH tops AS (
+  SELECT c.league_nation_uid AS ln, IFNULL(c.is_women, 0) AS w, MAX(comp.reputation) AS top
+  FROM club c
+  JOIN team t ON t.club_uid = c.club_uid AND t.team_type = 0
+  JOIN competition comp ON comp.competition_uid = t.competition_uid
+  WHERE c.league_nation_uid IS NOT NULL AND comp.reputation IS NOT NULL
+  GROUP BY 1, 2)
+UPDATE club SET reputation_level = (
+  SELECT CASE
+           WHEN ft.reputation >= 8200 THEN 5
+           WHEN ft.reputation >= 7325 THEN 4
+           WHEN tp.top IS NULL OR tp.top = 0 THEN NULL
+           WHEN ft.reputation >= 0.642 * tp.top THEN 3
+           WHEN ft.reputation >= 0.406 * tp.top THEN 2
+           WHEN ft.reputation >= 0.188 * tp.top THEN 1
+           ELSE 0
+         END
+  FROM team ft
+  LEFT JOIN tops tp ON tp.ln = club.league_nation_uid AND tp.w = IFNULL(club.is_women, 0)
+  WHERE ft.team_id = (SELECT MIN(team_id) FROM team WHERE club_uid = club.club_uid AND team_type = 0)
+    AND ft.reputation IS NOT NULL)";
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -131,17 +179,22 @@ impl Store {
             return Err(StoreError::NewerSchema { found: version, supported: SCHEMA_VERSION });
         }
         // Upgrade an older database in place, one migration (and one transaction) at a time.
+        // The club columns added at versions 4 and 7 are derived from the contracts of a scan already
+        // stored: fill them once, after the last migration (version 4's columns alone would not take the SQL).
+        let mut club_stats = false;
         for (to, sql) in MIGRATIONS.iter().filter(|(to, _)| *to > version) {
             let tx = conn.unchecked_transaction()?;
             tx.execute_batch(sql)?;
-            if *to == 4 {
-                // The new club columns are derived from the contracts of a scan already stored.
-                tx.execute_batch(CLUB_FIRST_TEAM_SQL)?;
-            }
+            club_stats |= *to == 4 || *to == 7 || *to == 8;
             let now: i64 = tx.query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))?;
             if now != *to {
                 return Err(StoreError::Invalid(format!("migration to version {to} left the schema at {now}")));
             }
+            tx.commit()?;
+        }
+        if club_stats {
+            let tx = conn.unchecked_transaction()?;
+            tx.execute_batch(CLUB_FIRST_TEAM_SQL)?;
             tx.commit()?;
         }
         let version: i64 = conn.query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))?;

@@ -165,10 +165,112 @@ fn a_version_1_database_is_upgraded_in_place() {
     assert_eq!(count(&s, "SELECT version FROM schema_version"), fm_store::SCHEMA_VERSION);
 }
 
+/// A club's derived first-team columns, for comparing a scan with an upgrade.
+type ClubStats = (String, i64, Option<f64>, Option<f64>, Option<f64>, Option<u32>);
+fn stats(c: fm_store::ClubRow) -> ClubStats {
+    (c.name, c.first_team_players, c.first_team_avg_ca, c.first_team_avg_pa, c.first_team_avg_age, c.head_coach_uid)
+}
+
+#[test]
+fn a_scan_computes_the_first_teams_average_pa_and_age_and_its_head_coach() {
+    let mut d = data();
+    // James Sharman (10) is a scout at Manchester City's first team; make him its head coach
+    d.people.iter_mut().find(|p| p.uid == 10).unwrap().contract.as_mut().unwrap().job_type = Some(16);
+    let db = TempDb::new("club-stats");
+    let mut s = Store::open(&db.0).unwrap();
+    s.write_scan(&d).unwrap();
+    let city = s.list_clubs(&Query::default()).unwrap().rows.into_iter().find(|c| c.uid == 100).unwrap();
+    // first team: Haaland (PA 195, born 2000-07-21) and Olivia Smith (PA 130, born 2004-08-05), at 2030-06-21
+    assert_eq!(city.first_team_avg_pa, Some(162.5));
+    let age = city.first_team_avg_age.unwrap();
+    assert!((age - 27.90).abs() < 0.01, "{age}");
+    assert_eq!((city.head_coach_uid, city.head_coach.as_deref()), (Some(10), Some("James Sharman")));
+    // the columns sort and filter like the others
+    let one = |f: Filter| s.list_clubs(&q(vec![f])).unwrap().total;
+    let both = |a: Filter, b: Filter| s.list_clubs(&q(vec![a, b])).unwrap().total;
+    assert_eq!(both(f("first_team_avg_pa", Op::Gte, num(160)), f("first_team_avg_pa", Op::Lte, num(170))), 1, "City 162.5, not Madrid 197");
+    assert_eq!(one(f("head_coach", Op::Contains, txt("sharman"))), 1);
+    // no head coach: nothing, not a scout
+    let mut s2 = Store::open(&TempDb::new("club-stats-2").0).unwrap();
+    s2.write_scan(&data()).unwrap();
+    let city = s2.list_clubs(&Query::default()).unwrap().rows.into_iter().find(|c| c.uid == 100).unwrap();
+    assert_eq!((city.head_coach_uid, city.head_coach), (None, None));
+}
+
+#[test]
+fn the_reputation_level_is_fixed_at_the_top_and_relative_to_the_leagues_country_below() {
+    // City (Premier League, 7322) plays in country 769; its first team's reputation decides its level
+    let level = |city_rep: u16| {
+        let mut d = data();
+        d.clubs.iter_mut().find(|c| c.uid == 100).unwrap().league_nation_uid = Some(769);
+        d.teams.iter_mut().find(|t| t.key == 0x1000).unwrap().reputation = Some(city_rep);
+        let db = TempDb::new(&format!("rep-level-{city_rep}"));
+        let mut s = Store::open(&db.0).unwrap();
+        s.write_scan(&d).unwrap();
+        let clubs = s.list_clubs(&Query::default()).unwrap().rows;
+        let get = |uid: u32| clubs.iter().find(|c| c.uid == uid).unwrap().reputation_level;
+        (get(100), get(101))
+    };
+    // fixed: Worldwide from 8200, Continental from 7325, whatever the country
+    assert_eq!(level(8250).0, Some(5));
+    assert_eq!(level(7350).0, Some(4));
+    // relative to the country's best league (7322): National from 0.642, Regional 0.406, Local 0.188
+    assert_eq!(level(7300).0, Some(3));
+    assert_eq!(level(4750).0, Some(3)); // 0.649, Bristol Rovers in the game
+    assert_eq!(level(4650).0, Some(2)); // 0.635, Cambridge United
+    assert_eq!(level(2900).0, Some(1)); // 0.396, Hornchurch
+    assert_eq!(level(1200).0, Some(0)); // 0.164, Leighton Town
+    // Real Madrid (9900, no league country read) still gets the fixed level
+    assert_eq!(level(5000).1, Some(5));
+}
+
+#[test]
+fn a_scan_stores_the_clubs_details_and_the_list_shows_them() {
+    let mut d = data();
+    {
+        let city = d.clubs.iter_mut().find(|c| c.uid == 100).unwrap();
+        city.nation_uid = Some(786);
+        city.league_nation_uid = Some(769);
+        city.professional_status = Some(1);
+        city.training_facilities = Some(20);
+        city.youth_facilities = Some(19);
+        city.academy_coaching = Some(17);
+        city.youth_recruitment = Some(0);
+        city.balance = Some(-2_500_000);
+    }
+    {
+        let first = d.teams.iter_mut().find(|t| t.key == 0x1000).unwrap();
+        first.captain_uid = Some(1); // Haaland
+        first.vice_captain_uid = Some(5); // Olivia Smith
+    }
+    let db = TempDb::new("club-details");
+    let mut s = Store::open(&db.0).unwrap();
+    s.write_scan(&d).unwrap();
+    let clubs = s.list_clubs(&Query::default()).unwrap().rows;
+    let city = clubs.iter().find(|c| c.uid == 100).unwrap();
+    assert_eq!((city.nation.as_deref(), city.nation_code.as_deref()), (Some("Norway"), Some("NOR")));
+    assert_eq!(city.professional_status, Some(1));
+    assert_eq!((city.training_facilities, city.youth_facilities, city.academy_coaching, city.youth_recruitment), (Some(20), Some(19), Some(17), Some(0)));
+    assert_eq!(city.balance, Some(-2_500_000));
+    assert_eq!(count(&s, "SELECT league_nation_uid FROM club WHERE club_uid = 100"), 769);
+    assert_eq!((city.captain_uid, city.captain.as_deref()), (Some(1), Some("Erling Haaland")));
+    assert_eq!((city.vice_captain_uid, city.vice_captain.as_deref()), (Some(5), Some("Olivia Smith")));
+    // a club the scan read nothing for has nothing
+    let madrid = clubs.iter().find(|c| c.uid == 101).unwrap();
+    assert_eq!((madrid.nation.clone(), madrid.training_facilities, madrid.balance), (None, None, None));
+    // the fields filter and sort like the others
+    let one = |f: Filter| s.list_clubs(&q(vec![f])).unwrap().total;
+    assert_eq!(one(f("nation", Op::Contains, txt("norw"))), 1);
+    assert_eq!(one(f("training_facilities", Op::Gte, num(18))), 1);
+    assert_eq!(one(f("balance", Op::Lte, num(0))), 1);
+    assert_eq!(one(f("captain", Op::Contains, txt("haaland"))), 1);
+    assert_eq!((madrid.captain.clone(), madrid.vice_captain.clone()), (None, None));
+}
+
 #[test]
 fn upgrading_a_database_that_holds_a_scan_fills_the_club_first_team_columns() {
     let db = TempDb::new("migrate-clubs");
-    let before: Vec<(String, i64, Option<f64>)>;
+    let before: Vec<ClubStats>;
     {
         let mut s = Store::open(&db.0).unwrap();
         s.write_scan(&data()).unwrap();
@@ -177,17 +279,28 @@ fn upgrading_a_database_that_holds_a_scan_fills_the_club_first_team_columns() {
             .unwrap()
             .rows
             .into_iter()
-            .map(|c| (c.name, c.first_team_players, c.first_team_avg_ca))
+            .map(stats)
             .collect();
-        assert_eq!(before[0], ("Manchester City".to_string(), 2, Some(157.0)));
+        assert_eq!((before[0].0.as_str(), before[0].1, before[0].2), ("Manchester City", 2, Some(157.0)));
         // the gender the scan read is stored; a club the scan could not read stays NULL
         assert_eq!(count(&s, "SELECT is_women FROM club WHERE club_uid = 100"), 0);
         assert_eq!(count(&s, "SELECT COUNT(*) FROM club WHERE is_women IS NULL"), 1);
-        // Put the file back as version 3 left it: no such columns (and none of version 5's).
+        // Put the file back as version 3 left it: no such columns (and none of versions 5-7's).
         let c = s.connection();
         c.execute_batch(
             "ALTER TABLE club DROP COLUMN first_team_players;
              ALTER TABLE club DROP COLUMN first_team_avg_ca;
+             ALTER TABLE club DROP COLUMN first_team_avg_pa;
+             ALTER TABLE club DROP COLUMN first_team_avg_age;
+             ALTER TABLE club DROP COLUMN head_coach_uid;
+             ALTER TABLE club DROP COLUMN league_nation_uid;
+             ALTER TABLE club DROP COLUMN professional_status;
+             ALTER TABLE club DROP COLUMN academy_coaching;
+             ALTER TABLE club DROP COLUMN youth_recruitment;
+             ALTER TABLE team DROP COLUMN captain_uid;
+             ALTER TABLE team DROP COLUMN vice_captain_uid;
+             ALTER TABLE club DROP COLUMN reputation_level;
+             ALTER TABLE competition DROP COLUMN reputation;
              ALTER TABLE club DROP COLUMN is_women;
              ALTER TABLE contract DROP COLUMN listed_for_loan;
              UPDATE schema_version SET version = 3;",
@@ -196,12 +309,12 @@ fn upgrading_a_database_that_holds_a_scan_fills_the_club_first_team_columns() {
     }
     let s = Store::open(&db.0).unwrap();
     assert_eq!(count(&s, "SELECT version FROM schema_version"), fm_store::SCHEMA_VERSION);
-    let after: Vec<(String, i64, Option<f64>)> = s
+    let after: Vec<ClubStats> = s
         .list_clubs(&Query::default())
         .unwrap()
         .rows
         .into_iter()
-        .map(|c| (c.name, c.first_team_players, c.first_team_avg_ca))
+        .map(stats)
         .collect();
     assert_eq!(after, before, "the upgrade computed what a scan computes");
 }
@@ -462,7 +575,7 @@ fn clubs_filter_by_the_games_women_flag() {
 #[test]
 fn a_club_with_two_first_teams_is_listed_once() {
     let mut d = data();
-    d.teams.push(fm_store::Team { key: 0x1002, club_uid: 100, team_type: 0, reputation: Some(1), competition_uid: None });
+    d.teams.push(fm_store::Team { key: 0x1002, club_uid: 100, team_type: 0, reputation: Some(1), competition_uid: None, ..fm_store::Team::default() });
     let mut s = Store::open_in_memory().unwrap();
     s.write_scan(&d).unwrap();
     assert_eq!(s.list_clubs(&Query::default()).unwrap().total, 2);
@@ -611,6 +724,19 @@ fn club_profiles() {
     assert_eq!(c.teams.iter().map(|t| (t.team_type, t.division.as_deref())).collect::<Vec<_>>(), vec![(0, Some("Premier League")), (3, None)]);
     // everyone with a contract at the club, best first (first team and reserves)
     assert_eq!((c.players_total, c.players.iter().map(|p| p.name.as_str()).collect::<Vec<_>>()), (3, vec!["Erling Haaland", "Olivia Smith", "john smith"]));
+    // each team's player count, and each player's team, agree: 2 in the first team, 1 in the reserves
+    assert_eq!(c.teams.iter().map(|t| t.players).collect::<Vec<_>>(), vec![2, 1]);
+    let placed = |uid: u32| c.squads.iter().any(|s| s.uid == uid);
+    assert!(c.players.iter().all(|p| placed(p.uid)), "every player's team is given");
+    assert!(c.staff.iter().all(|s| placed(s.uid)), "and every staff member's");
+    assert_eq!(c.squads.len(), c.players.len() + c.staff.len());
+    let team_of = |name: &str| {
+        let uid = c.players.iter().find(|p| p.name == name).unwrap().uid;
+        let id = c.squads.iter().find(|s| s.uid == uid).unwrap().team_id;
+        c.teams.iter().find(|t| t.team_id == id).unwrap().team_type
+    };
+    assert_eq!(c.teams.iter().map(|t| t.players).sum::<i64>(), c.players_total);
+    assert_eq!(team_of("Erling Haaland"), 0);
     assert_eq!((c.staff_total, c.staff[0].name.as_str()), (1, "James Sharman"));
     assert!(s.club_profile(999).unwrap().is_none());
 }
@@ -633,6 +759,11 @@ fn searching_for_people() {
     assert!(s.search_players("sharman", 50).unwrap().is_empty());
     assert!(s.search_players("ma", 50).unwrap().iter().all(|p| p.name != "James Sharman"));
     assert_eq!(s.search_players("smith", 50).unwrap().len(), 3);
+    // staff only leaves players out, and carries the job
+    let staff = s.search_staff("sharman", 50).unwrap();
+    assert_eq!(names(&staff), vec!["James Sharman"]);
+    assert!(staff[0].job_type.is_some());
+    assert!(s.search_staff("haaland", 50).unwrap().is_empty());
 
     // by the id FM shows on a profile; an id match comes first
     let by_id = hits("10");
@@ -659,14 +790,22 @@ fn searching_for_people() {
 #[test]
 fn searching_for_clubs_and_nations() {
     let s = store();
-    let places = |t: &str| s.search_places(t, 3).unwrap().into_iter().map(|p| format!("{}:{}", p.kind, p.name)).collect::<Vec<_>>();
+    let places = |t: &str| s.search_places(t, 3, 3).unwrap().into_iter().map(|p| format!("{}:{}", p.kind, p.name)).collect::<Vec<_>>();
     assert_eq!(places("manchester"), vec!["club:Manchester City"]);
     assert_eq!(places("CITY"), vec!["club:Manchester City"], "a later word counts, and case is ignored");
     assert_eq!(places("nor"), vec!["nation:Norway"]);
     assert_eq!(places("real"), vec!["club:Real Madrid C.F."]);
     assert!(places("m").is_empty(), "two characters at least");
+    assert_eq!(places("drid"), vec!["club:Real Madrid C.F."], "a club's name is matched anywhere");
+    assert_eq!(places("100"), vec!["club:Manchester City"], "a club's id finds it, and no nation");
     assert!(places("zzz").is_empty());
     assert!(places("%%").is_empty(), "wildcards are literal");
+    // a club carries its id (to open its profile) and whether it is a women's club; a nation has no gender
+    let city = &s.search_places("manchester", 3, 3).unwrap()[0];
+    assert_eq!((city.uid, city.is_female), (100, Some(false)));
+    assert_eq!(s.search_places("nor", 3, 3).unwrap()[0].is_female, None);
+    // what a club row carries besides its name
+    assert!(city.division.is_some(), "the first team's division");
 }
 
 #[test]
@@ -759,6 +898,8 @@ fn presets_round_trip_and_must_be_runnable() {
     let bad = PresetDef { filters: vec![f("nope", Op::Eq, num(1))], sort: None, columns: vec![], then_by: vec![] };
     assert!(invalid(s.preset_save("Broken", Subject::Player, &bad)).contains("unknown field"));
     assert!(invalid(s.preset_save("  ", Subject::Player, &def)).contains("name"));
+    // a name another list uses is refused (it would replace that list's view)
+    assert!(invalid(s.preset_save("Cheap staff", Subject::Player, &def)).contains("Staff list already has"));
     assert_eq!(s.presets(None).unwrap().len(), before);
 
     assert!(s.preset_delete(id2).unwrap());
@@ -846,7 +987,15 @@ fn upgrading_a_version_4_database_adds_the_loan_column_as_false() {
         s.write_scan(&data()).unwrap();
         // the file as version 4 left it: no such column
         s.connection()
-            .execute_batch("ALTER TABLE club DROP COLUMN is_women; ALTER TABLE contract DROP COLUMN listed_for_loan; UPDATE schema_version SET version = 4;")
+            .execute_batch(
+                "ALTER TABLE club DROP COLUMN is_women; ALTER TABLE contract DROP COLUMN listed_for_loan;
+                 ALTER TABLE club DROP COLUMN first_team_avg_pa; ALTER TABLE club DROP COLUMN first_team_avg_age;
+                 ALTER TABLE club DROP COLUMN head_coach_uid; ALTER TABLE club DROP COLUMN league_nation_uid;
+                 ALTER TABLE club DROP COLUMN professional_status; ALTER TABLE club DROP COLUMN academy_coaching;
+                 ALTER TABLE club DROP COLUMN youth_recruitment; ALTER TABLE team DROP COLUMN captain_uid;
+                 ALTER TABLE team DROP COLUMN vice_captain_uid; ALTER TABLE club DROP COLUMN reputation_level;
+                 ALTER TABLE competition DROP COLUMN reputation; UPDATE schema_version SET version = 4;",
+            )
             .unwrap();
     }
     let s = Store::open(&db.0).unwrap();

@@ -175,8 +175,13 @@ fn search_players(state: tauri::State<AppState>, text: String) -> Result<Vec<Per
 }
 
 #[tauri::command]
+fn search_staff(state: tauri::State<AppState>, text: String) -> Result<Vec<PersonHit>, String> {
+    with_store(&state, |s| db(s.search_staff(&text, fm_store::MAX_HITS)))
+}
+
+#[tauri::command]
 fn search_places(state: tauri::State<AppState>, text: String) -> Result<Vec<PlaceHit>, String> {
-    with_store(&state, |s| db(s.search_places(&text, 3)))
+    with_store(&state, |s| db(s.search_places(&text, fm_store::MAX_HITS, 3)))
 }
 
 #[tauri::command]
@@ -418,6 +423,7 @@ pub fn run() {
             layout_status_cmd,
             search_people,
             search_players,
+            search_staff,
             search_places,
             list_players,
             list_staff,

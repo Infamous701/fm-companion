@@ -44,6 +44,7 @@ export const api = {
 
   searchPeople: (text: string) => call<PersonHit[]>("search_people", { text }),
   searchPlayers: (text: string) => call<PersonHit[]>("search_players", { text }),
+  searchStaff: (text: string) => call<PersonHit[]>("search_staff", { text }),
   searchPlaces: (text: string) => call<PlaceHit[]>("search_places", { text }),
   listPlayers: (query: Query) => call<Page<PlayerRow>>("list_players", { query }),
   listStaff: (query: Query) => call<Page<StaffRow>>("list_staff", { query }),

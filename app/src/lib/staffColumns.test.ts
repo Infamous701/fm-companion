@@ -20,6 +20,17 @@ describe("the staff list's columns", () => {
     expect(first("name")).toBeUndefined();
   });
 
+  it("show the gender after the age", () => {
+    const keys = STAFF_COLUMNS.map((c) => c.key);
+    expect(keys.indexOf("female")).toBe(keys.indexOf("age") + 1);
+    expect(STAFF_COLUMNS.find((c) => c.key === "female")?.label).toBe("Gender");
+  });
+
+  it("show the preferred job after the contract job", () => {
+    const keys = STAFF_COLUMNS.map((c) => c.key);
+    expect(keys.indexOf("preferred_job")).toBe(keys.indexOf("job_type") + 1);
+  });
+
   it("add up to the width the table needs", () => {
     expect(staffTableWidth()).toBe(STAFF_COLUMNS.reduce((n, c) => n + c.width, 0));
     expect(staffTableWidth([{ key: "a", label: "A", width: 10 }, { key: "b", label: "B", width: 5 }])).toBe(15);

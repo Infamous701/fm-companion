@@ -1,7 +1,7 @@
 // The search box in the top bar. What is typed is either filters ("pa 150- age -21") or a name to look
 // up ("odegaard", "#85139014", "p:smith"). Pure; unit-tested.
 
-import type { FieldDef, Filter, PersonHit } from "../bindings";
+import type { FieldDef, Filter, PersonHit, PlaceHit } from "../bindings";
 import { parseCommand, resolveField, tokenize, type Parsed } from "./command";
 import type { Gender } from "./gender";
 import type { MoneySetting } from "./money";
@@ -13,6 +13,21 @@ export type PlayersAsk =
   | { kind: "filters"; filters: Filter[]; columns?: string[] };
 export type PlayersRequest = PlayersAsk & { nonce: number };
 
+/** What the search box can ask for: something on the Players screen, or a profile on the Staff or Clubs screen. */
+export type SearchAsk =
+  | PlayersAsk
+  | { kind: "staff"; uid: number }
+  /** Add these filters to the Staff list ("Staff at this club", "See all staff", or a typed line), and show these
+   *  fields as columns (keys; none when the line had no `col` term). */
+  | { kind: "staffFilters"; filters: Filter[]; columns?: string[] }
+  | { kind: "club"; uid: number }
+  /** Add these filters to the Clubs list ("See all clubs"). */
+  | { kind: "clubFilters"; filters: Filter[] };
+
+/** What the Staff or Clubs screen is asked for: a profile to open, or filters to add. `nonce` makes the same one
+ *  twice still count. */
+export type OpenRequest = { uid: number | null; filters: Filter[]; columns?: string[]; nonce: number };
+
 export type Intent =
   | { mode: "empty" }
   | { mode: "filter"; parsed: Parsed }
@@ -21,6 +36,12 @@ export type Intent =
 
 /** The most results the dropdown lists. */
 export const DROPDOWN_LIMIT = 8;
+
+/** The most staff the dropdown lists, under the players. */
+export const STAFF_LIMIT = 4;
+
+/** The most clubs the dropdown lists, under the staff. */
+export const CLUB_LIMIT = 5;
 
 /** The most the database returns for one search (`MAX_HITS` in fm-store). */
 export const SEARCH_CAP = 50;
@@ -39,15 +60,39 @@ export function classify(line: string, defs: FieldDef[], money: MoneySetting): I
 }
 
 /**
- * The hits to list: players only for now (the staff and club screens come later), and only the gender
- * chosen in the top bar. `total` is how many matched; `capped` says the database stopped at its limit.
+ * The hits to list: players (or staff: people who are both count in each), and only the gender chosen in the top
+ * bar. `total` is how many matched; `capped` says the database stopped at its limit.
  */
-export function visibleHits(hits: PersonHit[], gender: Gender): { shown: PersonHit[]; total: number; capped: boolean } {
+export function visibleHits(
+  hits: PersonHit[],
+  gender: Gender,
+  who: "players" | "staff" = "players",
+): { shown: PersonHit[]; total: number; capped: boolean } {
   const ok = hits.filter(
-    (h) => (h.kind === "player" || h.kind === "player_staff") && (gender === "both" || h.is_female === (gender === "female")),
+    (h) => (h.kind === "player_staff" || h.kind === (who === "players" ? "player" : "staff")) && (gender === "both" || h.is_female === (gender === "female")),
   );
-  return { shown: ok.slice(0, DROPDOWN_LIMIT), total: ok.length, capped: hits.length >= SEARCH_CAP };
+  return { shown: ok.slice(0, who === "players" ? DROPDOWN_LIMIT : STAFF_LIMIT), total: ok.length, capped: hits.length >= SEARCH_CAP };
 }
+
+/** Clubs of the chosen gender, and every nation (a nation has both). */
+export const visiblePlaces = (places: PlaceHit[], gender: Gender): PlaceHit[] =>
+  places.filter((p) => p.is_female == null || gender === "both" || p.is_female === (gender === "female"));
+
+/**
+ * The club rows: the first few of the chosen gender, how many there are, how many the Gender setting hides, and
+ * whether the database stopped at its limit. Nations are left out (they have their own rows).
+ */
+export function visibleClubs(places: PlaceHit[], gender: Gender): { shown: PlaceHit[]; total: number; hidden: number; capped: boolean } {
+  const all = places.filter((p) => p.kind === "club");
+  const ok = visiblePlaces(all, gender);
+  return { shown: ok.slice(0, CLUB_LIMIT), total: ok.length, hidden: all.length - ok.length, capped: all.length >= SEARCH_CAP };
+}
+
+/** The grey text of a club row: women's side, nation, division (the parts that are known). */
+export const clubMeta = (p: PlaceHit): string => [p.is_female ? "Women" : null, p.nation, p.division].filter(Boolean).join(" · ");
+
+/** "12", or "50+" when the database stopped at its limit. */
+export const countText = (n: number, capped: boolean): string => (capped ? `${n}+` : `${n}`);
 
 /**
  * What is wrong with a line that starts like a filter ("pa high", "age"), so a mistyped filter is not

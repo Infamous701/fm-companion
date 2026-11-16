@@ -646,6 +646,9 @@ progress::-webkit-progress-value {
   left: 0;
   right: 0;
   z-index: 60;
+  /* a long list (the job filter) scrolls */
+  max-height: 320px;
+  overflow-y: auto;
   padding: 6px;
   background: var(--raised);
   border: 1px solid var(--border-strong);
@@ -3573,9 +3576,6 @@ table.list td .sub.clip {
   margin: 0 auto;
 }
 
-.gsearch-all.default {
-  background: var(--accent-soft);
-}
 
 .gsearch-box {
   display: flex;
@@ -3670,6 +3670,49 @@ table.list td .sub.clip {
   justify-content: space-between;
 }
 
+/* every section after the first starts under a line */
+.gsearch-head.sep {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+/* "See all 49+" on the right of a section's heading */
+.gsearch-see {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.8rem;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.gsearch-see:hover,
+.gsearch-see:focus-visible {
+  text-decoration: underline;
+}
+
+/* what Enter does while nothing is picked */
+.gsearch-see.default {
+  background: var(--accent-soft);
+}
+
+.gsearch-enter {
+  padding: 0 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.7rem;
+}
+
 .gsearch-head-label {
   display: inline-flex;
   align-items: center;
@@ -3723,8 +3766,8 @@ table.list td .sub.clip {
   cursor: pointer;
 }
 
-.gsearch-row.active,
-.gsearch-row:hover {
+/* one highlighted row: the pointer moves the highlight (onMouseEnter), so hover needs no style of its own */
+.gsearch-row.active {
   background: var(--accent-soft);
 }
 
@@ -3747,18 +3790,89 @@ table.list td .sub.clip {
   font-weight: 700;
 }
 
-.gsearch-all {
-  width: 100%;
-  margin-top: 4px;
-  padding: 7px 8px;
+/* a club row: the row opens the club; the button on the right lists its players instead */
+.gsearch-split {
+  align-items: center;
+  padding: 0;
+  cursor: default;
+}
+
+.gsearch-split-main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 8px;
   border: 0;
-  border-top: 1px solid var(--border);
   background: transparent;
-  color: var(--accent);
+  color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
+
+/* a long club name is cut short so it never runs under the buttons (the full name is the row's tooltip) */
+.gsearch-split-main .gsearch-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gsearch-side {
+  flex: none;
+  margin-right: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.gsearch-side:last-child {
+  margin-right: 6px;
+}
+
+/* the clear button at the end of the search box, while something is typed */
+.gsearch-x {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.gsearch-x:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.gsearch-side:hover {
+  border-color: var(--accent);
+}
+
+/* "Staff" or "Club" after a recent item's name */
+.gsearch-kind {
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 500;
+  vertical-align: 1px;
+}
+
 
 .gsearch-filter,
 .gsearch-suggest,
@@ -4085,4 +4199,172 @@ table.list th.dragging .col-resize {
   color: var(--muted);
   font-size: 0.7rem;
   letter-spacing: 0.06em;
+}
+
+/* Club profile: Players | Staff tabs, styled as the card's heading */
+.card-tabs {
+  display: flex;
+  gap: 22px;
+  margin: 0 0 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.card-tabs button {
+  margin-bottom: -1px;
+  padding: 0 0 6px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.3rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.card-tabs button:hover {
+  color: var(--text);
+}
+
+.card-tabs button.on {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+.card-tabs .tab-count {
+  margin-left: 4px;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+/* Club profile: the team buttons and the selected team's line, above the Players | Staff tabs */
+.team-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.team-chips button {
+  padding: 3px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--sunken);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.team-chips button:hover {
+  color: var(--text);
+}
+
+.team-chips button.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.team-line {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.team-line strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* A name that opens a profile, inside text (the club profile's head coach) */
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration-color: var(--accent);
+}
+
+/* Club profile header: number tiles, then labelled rows of facts with equal columns */
+.club-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 6px;
+  margin: 14px 0 6px;
+  text-align: center;
+}
+
+.club-tiles > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 4px 5px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.club-tiles .tile-value {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.club-tiles small {
+  color: var(--muted);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+}
+
+.club-group {
+  margin-top: 14px;
+}
+
+.club-group h3 {
+  margin: 0 0 6px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.club-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.club-facts dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.club-facts dd {
+  margin: 0;
+}
+
+/* An empty list's note that the Gender setting hides matches */
+.empty .empty-hint {
+  margin: 8px 0 0;
+  font-size: 0.9rem;
 }

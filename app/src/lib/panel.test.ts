@@ -95,10 +95,11 @@ describe("panel sections for staff", () => {
     for (const player of ["Player", "Availability", "Position ratings", "Technical"]) expect(titles).not.toContain(player);
   });
 
-  it("lists Personality directly above the hidden attributes, both without a note in the title", () => {
+  it("lists the attributes as the staff profile does: Personality after Knowledge, Hidden last", () => {
     const titles = sections.map((s) => s.title);
-    expect(titles.indexOf("Hidden")).toBeGreaterThan(-1);
-    expect(titles.indexOf("Personality")).toBe(titles.indexOf("Hidden") - 1);
+    const order = ["Coaching", "Mental", "Knowledge", "Personality", "Medical", "Scouting", "Hidden"];
+    expect(titles.filter((t) => order.includes(t))).toEqual(order.filter((t) => titles.includes(t)));
+    expect(titles.indexOf("Personality")).toBe(titles.indexOf("Knowledge") + 1);
     expect(keysOf("Hidden")).toEqual(["attr.patience"]);
   });
 
@@ -149,14 +150,18 @@ describe("open and folded sections", () => {
 describe("panel sections for clubs", () => {
   const club = [
     d("club_uid"), d("name", "text"), d("short_name", "text"), d("division", "text"), d("reputation"),
-    d("first_team_players"), d("first_team_avg_ca"),
+    d("first_team_players"), d("first_team_avg_ca"), d("first_team_avg_pa"), d("first_team_avg_age"), d("head_coach", "text"),
+    d("nation", "text"), d("professional_status"), d("balance"), d("training_facilities"), d("youth_facilities"),
+    d("academy_coaching"), d("youth_recruitment"), d("captain", "text"), d("reputation_level"),
   ];
 
   it("are a Club and a Squad section, with nothing else", () => {
     const sections = buildSections(club, "club");
     expect(sections.map((s) => [s.title, s.defs.map((x) => x.key)])).toEqual([
-      ["Club", ["name", "short_name", "division", "reputation"]],
-      ["Squad", ["first_team_players", "first_team_avg_ca"]],
+      ["Club", ["name", "short_name", "nation", "division", "reputation", "reputation_level", "professional_status", "head_coach", "captain"]],
+      ["Squad", ["first_team_players", "first_team_avg_ca", "first_team_avg_pa", "first_team_avg_age"]],
+      ["Facilities", ["training_facilities", "youth_facilities", "academy_coaching", "youth_recruitment"]],
+      ["Finances", ["balance"]],
     ]);
   });
 });

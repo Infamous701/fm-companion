@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { Preset } from "../bindings";
-import { CheckIcon, TrashIcon } from "./Icons";
+import type { useSavedViews } from "../lib/useSavedViews";
+import { CheckIcon, TrashIcon, ViewsIcon } from "./Icons";
+import { Popover } from "./Popover";
 
 /**
  * The saved views, as the contents of a popover: click one to apply it, save the table as it is under a name
@@ -92,5 +94,28 @@ export function ViewsMenu({ views, activeId, error, onApply, onSave, onDelete }:
       </form>
       {error && <p className="field-error" role="alert">{error}</p>}
     </>
+  );
+}
+
+/** The Views button of a list table and its menu (`views` from `useSavedViews`). */
+export function ViewsButton({ views }: { views: ReturnType<typeof useSavedViews> }) {
+  return (
+    <span className="anchor">
+      <button className="btn quiet" onClick={() => views.setOpen((o) => !o)} aria-expanded={views.open}>
+        <ViewsIcon /> Views
+      </button>
+      {views.open && (
+        <Popover align="right" label="Views" onClose={() => views.setOpen(false)}>
+          <ViewsMenu
+            views={views.views}
+            activeId={views.activeId}
+            error={views.error}
+            onApply={views.applyView}
+            onSave={views.save}
+            onDelete={views.remove}
+          />
+        </Popover>
+      )}
+    </span>
   );
 }

@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TopBar, type View } from "./components/TopBar";
 import { AppProvider, useApp } from "./lib/context";
 import { describeScan } from "./lib/scanBar";
-import type { PlayersAsk, PlayersRequest } from "./lib/search";
+import type { OpenRequest, PlayersRequest, SearchAsk } from "./lib/search";
 import { applyTheme, loadTheme, saveTheme, watchSystemTheme, type Theme } from "./lib/theme";
 import { Players } from "./views/Players";
 import { Clubs } from "./views/Clubs";
@@ -22,11 +22,25 @@ function Shell() {
   const [view, setView] = useState<View>("players");
   const [theme, setTheme] = useState<Theme>(loadTheme);
   const [request, setRequest] = useState<PlayersRequest | null>(null);
+  // a staff or club profile the search box asked for; cleared once the screen has opened it, so a later visit
+  // to the screen does not open it again
+  const [staffOpen, setStaffOpen] = useState<OpenRequest | null>(null);
+  const [clubOpen, setClubOpen] = useState<OpenRequest | null>(null);
+  const nonce = useRef(0);
   const { scan, rescan } = useApp();
-  /** The search box asks the Players screen to open a player or add filters, and takes the user there. */
-  const toPlayers = (r: PlayersAsk) => {
-    setRequest((prev) => ({ ...r, nonce: (prev?.nonce ?? 0) + 1 }) as PlayersRequest);
-    setView("players");
+  /** The search box asks for a player, filters, a member of staff or a club, and takes the user to that screen. */
+  const onSearch = (r: SearchAsk) => {
+    nonce.current += 1;
+    if (r.kind === "staff" || r.kind === "staffFilters") {
+      setStaffOpen(r.kind === "staff" ? { uid: r.uid, filters: [], nonce: nonce.current } : { uid: null, filters: r.filters, columns: r.columns, nonce: nonce.current });
+      setView("staff");
+    } else if (r.kind === "club" || r.kind === "clubFilters") {
+      setClubOpen(r.kind === "club" ? { uid: r.uid, filters: [], nonce: nonce.current } : { uid: null, filters: r.filters, nonce: nonce.current });
+      setView("clubs");
+    } else {
+      setRequest({ ...r, nonce: nonce.current } as PlayersRequest);
+      setView("players");
+    }
   };
   const problem = describeScan(scan);
 
@@ -39,7 +53,7 @@ function Shell() {
 
   return (
     <div className="app">
-      <TopBar view={view} onView={setView} theme={theme} onTheme={setTheme} onRequest={toPlayers} />
+      <TopBar view={view} onView={setView} theme={theme} onTheme={setTheme} onRequest={onSearch} />
 
       {problem?.tone === "problem" && (
         <div className="banner" role="alert">
@@ -57,8 +71,8 @@ function Shell() {
         <div className="players-view" hidden={view !== "players"}>
           <Players request={request} />
         </div>
-        {view === "staff" && <Staff />}
-        {view === "clubs" && <Clubs />}
+        {view === "staff" && <Staff open={staffOpen} onOpened={() => setStaffOpen(null)} />}
+        {view === "clubs" && <Clubs open={clubOpen} onOpened={() => setClubOpen(null)} />}
         {view === "verify" && <Verify />}
         {view === "summary" && <Summary />}
       </main>

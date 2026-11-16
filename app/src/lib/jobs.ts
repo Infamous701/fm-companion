@@ -68,3 +68,26 @@ export function staffJobLabel(contract: number | null | undefined): string {
   if (contract == null) return "";
   return contractJobName(contract) ?? `Job type ${contract}`;
 }
+
+/** A job a filter dropdown offers: its name and every code that has it (a name can cover several codes). */
+export type JobOption = { name: string; codes: number[] };
+
+const options = (table: Record<number, string>): JobOption[] => {
+  const by = new Map<string, number[]>();
+  for (const [code, name] of Object.entries(table)) by.set(name, [...(by.get(name) ?? []), Number(code)]);
+  return [...by.entries()].map(([name, codes]) => ({ name, codes: codes.sort((a, b) => a - b) })).sort((a, b) => a.name.localeCompare(b.name));
+};
+
+/** The jobs to choose from, by field: \`preferred_job\` (the index) and \`job_type\` (the contract's code). */
+export const JOB_OPTIONS: Record<"preferred_job" | "job_type", JobOption[]> = {
+  preferred_job: options(PREFERRED_JOB),
+  job_type: options(CONTRACT_JOB),
+};
+
+export const isJobField = (key: string): key is "preferred_job" | "job_type" => key === "preferred_job" || key === "job_type";
+
+/** The job a filter's value names (one code, or the codes of one name), or null. */
+export function jobOfFilter(key: "preferred_job" | "job_type", value: unknown): JobOption | null {
+  const codes = (Array.isArray(value) ? value : [value]).map(Number).sort((a, b) => a - b);
+  return JOB_OPTIONS[key].find((o) => o.codes.length === codes.length && o.codes.every((c, i) => c === codes[i])) ?? null;
+}

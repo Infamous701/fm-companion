@@ -1,11 +1,11 @@
-// Saved views: the filters, sort and columns of the players table, kept together under a name. These are the
+// Saved views: the filters, sort and columns of a list table (players, staff), kept together under a name. These are the
 // steps between the table's state and a stored `PresetDef`. Pure; unit-tested.
 
 import type { Filter, PresetDef, Sort } from "../bindings";
 import { PINNED } from "./columns";
 import { querySorts, sortsOf } from "./sorting";
 
-/** The sort the table starts with (and what a view saved with no sort gives back). */
+/** The sort the players table starts with (and what a view saved with no sort gives back). */
 export const DEFAULT_SORT: Sort = { field: "pa", desc: true };
 
 /** The view for the table as it is: the shown columns in the order the table shows them (Name first). */
@@ -34,12 +34,12 @@ export function applyColumns(
 
 /**
  * Whether the table is showing exactly this view. A view with no columns (an older one) is compared on its
- * filters and sort alone, and one with no sort on the default sort.
+ * filters and sort alone, and one with no sort on the table's default sort.
  */
-export function isView(view: PresetDef, current: PresetDef): boolean {
+export function isView(view: PresetDef, current: PresetDef, defaultSort: Sort = DEFAULT_SORT): boolean {
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   if (!same(view.filters, current.filters)) return false;
-  const sortsOrDefault = (def: PresetDef) => (sortsOf(def).length > 0 ? sortsOf(def) : [DEFAULT_SORT]);
+  const sortsOrDefault = (def: PresetDef) => (sortsOf(def).length > 0 ? sortsOf(def) : [defaultSort]);
   if (!same(sortsOrDefault(view), sortsOrDefault(current))) return false;
   const columns = view.columns ?? [];
   return columns.length === 0 || same(columns, current.columns ?? []);

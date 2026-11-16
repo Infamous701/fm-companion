@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Theme } from "../lib/theme";
 import { useApp } from "../lib/context";
 import { describeScan } from "../lib/scanBar";
-import type { PlayersAsk } from "../lib/search";
+import type { SearchAsk } from "../lib/search";
 import { CurrencyPicker } from "./CurrencyPicker";
 import { SearchBar } from "./SearchBar";
 import icon from "../assets/fmc-icon.png";
@@ -25,7 +25,7 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
   onView: (v: View) => void;
   theme: Theme;
   onTheme: (t: Theme) => void;
-  onRequest: (r: PlayersAsk) => void;
+  onRequest: (r: SearchAsk) => void;
 }) {
   return (
     <header className="topnav">
@@ -49,7 +49,7 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
           </button>
         ))}
       </nav>
-      <SearchBar onRequest={onRequest} />
+      <SearchBar onRequest={onRequest} view={view} />
       <CurrencyPicker />
       <ThemePicker theme={theme} onChange={onTheme} />
       <ScanPill />

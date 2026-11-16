@@ -27,7 +27,7 @@ staff and clubs. Windows first, Mac later.
 - Classes are recognised by MSVC RTTI type name (`class_names` in the layout), with the class
   offset as a cross-check. MSVC RTTI and FM string conventions live in the layout's `abi` block.
 - Milestone 2 (desktop app) is under way. Done: the in-game date is read (`layout.clock`, stored in
-  `scan.game_date`); `fm-store` has migrations (schema version 6; `club.is_women` is read from the game, and the Clubs tab follows the Gender setting) and the whole read side
+  `scan.game_date`); `fm-store` has migrations (schema version 8; `club.is_women` is read from the game, and the Clubs tab follows the Gender setting; version 7 adds first-team average PA, average age and the head coach, computed per scan in `CLUB_FIRST_TEAM_SQL`; version 8 adds the club details read from the game: nation, league nation, professional status, facility levels, balance) and the whole read side
   (filtered, sorted, paged player/staff/club lists, profiles, shortlist, saved filters, settings and
   verification marks; filters are built in Rust from a whitelist, never from UI SQL); and the app
   scaffold (`app/`: Tauri 2 shell `app/src-tauri` = crate `fm-app`, React + TypeScript + Vite UI)
@@ -57,7 +57,9 @@ staff and clubs. Windows first, Mac later.
   bundled from `@fontsource-variable` (Hanken Grotesk for text, Sofia Sans Condensed for headings and figures) so
   the app works offline, design tokens at the
   top of `app/src/styles.css`. Per-viewer choices (theme, filters, columns) are kept in local storage. Step 5 of the plan (staff and club lists, club profile) is
-  under way: the Staff tab is built (`views/Staff.tsx`: fixed columns from `lib/staffColumns.ts`, sortable, the filter panel with a
+  under way: the Staff tab is built (`views/Staff.tsx`: standard columns from `lib/staffColumns.ts`, plus any staff field as a column
+  and saved views, with the same shared pieces as Players: `lib/useColumnDrag.ts`, `components/TableHead.tsx`,
+  `ColumnsMenu.tsx`, `HeaderMenu.tsx`, `lib/useSavedViews.ts`; layout kept under `staff.*`; sortable, the filter panel with a
   staff layout (`lib/panel.ts`, no player quick filters), filter chips, a pager, and the staff profile in the drawer; the Tauri
   commands `list_staff`, `list_clubs` and `club_profile` exist). The Clubs tab is built (`views/Clubs.tsx`, `lib/clubColumns.ts`: fixed columns, filter panel with Club and Squad sections; rows open nothing yet). Next: the club profile (teams, squad, staff; a person opens with a back arrow). The plan:
   `%USERPROFILE%\.claude\plans\read-claude-md-and-docs-design-md-valiant-grove.md`.
@@ -72,7 +74,10 @@ staff and clubs. Windows first, Mac later.
   any word, closest first, then better known, up to 30 with an "and N more" line). Several text values mean
   "contains any of them" (`Op::Contains` takes a list); nations and positions stay exact. Icons are Lucide
   (`components/Icons.tsx` is the only importer of `lucide-react`). Names in the filter panel are Title Case
-  (`lib/titleCase.ts`). Staff and club results are not in the search yet (step 5).
+  (`lib/titleCase.ts`). The search also lists staff (job and club; `search_staff`; a pick opens the Staff tab
+  with the profile in the drawer) and clubs (a pick opens the club profile on the Clubs tab; "Players at this club" or
+  Shift+Enter filters Players instead); nations still filter Players. Clubs follow the Gender setting. The recent list
+  mixes players, staff and clubs (`opened`; an older players-only history is read as players).
 - Photos: the profile header shows the picture the game uses, read from the game's own graphics folder; nothing
   is copied or stored. The folder is, in order: the one chosen in the Database view's Photos card (saved in the
   `graphics_dir` setting; a folder above `graphics` steps into it), `FM_GRAPHICS`, then the newest

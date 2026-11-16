@@ -251,14 +251,31 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
             st.execute(params![n.uid, n.name, n.short_name, n.is_eu])?;
         }
         let mut st = tx.prepare(
-            "INSERT INTO competition (competition_uid, name, short_name, nation_uid) VALUES (?1, ?2, ?3, ?4)",
+            "INSERT INTO competition (competition_uid, name, short_name, nation_uid, reputation) VALUES (?1, ?2, ?3, ?4, ?5)",
         )?;
         for c in &data.competitions {
-            st.execute(params![c.uid, c.name, c.short_name, c.nation_uid])?;
+            st.execute(params![c.uid, c.name, c.short_name, c.nation_uid, c.reputation])?;
         }
-        let mut st = tx.prepare("INSERT INTO club (club_uid, name, short_name, nation_uid, is_women) VALUES (?1, ?2, ?3, ?4, ?5)")?;
+        let mut st = tx.prepare(
+            "INSERT INTO club (club_uid, name, short_name, nation_uid, is_women, league_nation_uid, professional_status,
+                               training_facilities, youth_facilities, academy_coaching, youth_recruitment, balance)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+        )?;
         for c in &data.clubs {
-            st.execute(params![c.uid, c.name, c.short_name, c.nation_uid, c.is_women])?;
+            st.execute(params![
+                c.uid,
+                c.name,
+                c.short_name,
+                c.nation_uid,
+                c.is_women,
+                c.league_nation_uid,
+                c.professional_status,
+                c.training_facilities,
+                c.youth_facilities,
+                c.academy_coaching,
+                c.youth_recruitment,
+                c.balance
+            ])?;
         }
     }
 
@@ -266,14 +283,15 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
     let mut team_ids: HashMap<u64, (i64, u32)> = HashMap::with_capacity(data.teams.len());
     {
         let mut st = tx.prepare(
-            "INSERT INTO team (team_id, club_uid, team_type, reputation, competition_uid) VALUES (?1, ?2, ?3, ?4, ?5)",
+            "INSERT INTO team (team_id, club_uid, team_type, reputation, competition_uid, captain_uid, vice_captain_uid)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         )?;
         for (i, t) in data.teams.iter().enumerate() {
             let id = i as i64 + 1;
             if team_ids.insert(t.key, (id, t.club_uid)).is_some() {
                 return Err(StoreError::Invalid(format!("team key {:#x} appears twice", t.key)));
             }
-            st.execute(params![id, t.club_uid, t.team_type, t.reputation, t.competition_uid])?;
+            st.execute(params![id, t.club_uid, t.team_type, t.reputation, t.competition_uid, t.captain_uid, t.vice_captain_uid])?;
         }
     }
 

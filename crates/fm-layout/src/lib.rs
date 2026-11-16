@@ -25,6 +25,8 @@ pub enum FieldType {
     U8,
     U16,
     U32,
+    /// A signed 32-bit integer (money, which can be negative).
+    I32,
     Pointer,
     FmDate,
     NestedString,
@@ -43,6 +45,7 @@ impl FieldType {
             "u8" => FieldType::U8,
             "u16" => FieldType::U16,
             "u32" => FieldType::U32,
+            "i32" => FieldType::I32,
             "pointer" => FieldType::Pointer,
             "fm_date" => FieldType::FmDate,
             "nested_string" => FieldType::NestedString,
@@ -59,6 +62,7 @@ impl FieldType {
             FieldType::U8 => "u8",
             FieldType::U16 => "u16",
             FieldType::U32 => "u32",
+            FieldType::I32 => "i32",
             FieldType::Pointer => "pointer",
             FieldType::FmDate => "fm_date",
             FieldType::NestedString => "nested_string",
@@ -74,7 +78,7 @@ impl FieldType {
         match self {
             FieldType::U8 => Some(8),
             FieldType::U16 => Some(16),
-            FieldType::U32 => Some(32),
+            FieldType::U32 | FieldType::I32 => Some(32),
             _ => None,
         }
     }

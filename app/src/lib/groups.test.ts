@@ -32,7 +32,9 @@ describe("attribute groups", () => {
 
   it("mark only the groups FM does not show as hidden", () => {
     expect(PLAYER_GROUPS.filter((g) => g.hiddenInGame).map((g) => g.title)).toEqual(["Hidden"]);
-    expect(STAFF_GROUPS.filter((g) => g.hiddenInGame).map((g) => g.title)).toEqual(["Hidden in the game"]);
+    expect(STAFF_GROUPS.filter((g) => g.hiddenInGame).map((g) => g.title)).toEqual(["Hidden"]);
+    // in the order of the staff profile and filter panel (Personality, not a group here, goes after Knowledge)
+    expect(STAFF_GROUPS.map((g) => g.title)).toEqual(["Coaching", "Mental", "Knowledge", "Medical", "Scouting", "Hidden"]);
     // 21 staff attributes are on FM's profile; the rest are hidden
     expect(STAFF_GROUPS.filter((g) => !g.hiddenInGame).flatMap((g) => g.keys)).toHaveLength(21);
   });

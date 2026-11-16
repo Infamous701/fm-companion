@@ -51,19 +51,33 @@ pub struct Competition {
     pub name: String,
     pub short_name: Option<String>,
     pub nation_uid: Option<u32>,
+    /// The competition's reputation, 0-10,000.
+    pub reputation: Option<u16>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Club {
     pub uid: u32,
     pub name: String,
     pub short_name: Option<String>,
+    /// The club's own nation (the one the game shows under its name).
     pub nation_uid: Option<u32>,
     /// A women's club, as the game marks it; `None` when the scan could not read it.
     pub is_women: Option<bool>,
+    /// The nation whose league the club plays in (Swansea: Wales, in England's).
+    pub league_nation_uid: Option<u32>,
+    /// 1 professional, 2 semi-professional, 3 amateur.
+    pub professional_status: Option<u8>,
+    /// Facility levels 1-20, 0 for the game's "None".
+    pub training_facilities: Option<u8>,
+    pub youth_facilities: Option<u8>,
+    pub academy_coaching: Option<u8>,
+    pub youth_recruitment: Option<u8>,
+    /// Bank balance in pounds.
+    pub balance: Option<i64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Team {
     /// The scanner's own handle for this team (e.g. its address), unique within the scan.
     /// Contracts refer to teams by it; the store assigns the database `team_id`.
@@ -72,6 +86,9 @@ pub struct Team {
     pub team_type: u8,
     pub reputation: Option<u16>,
     pub competition_uid: Option<u32>,
+    /// The team's captain and vice captain (person uids).
+    pub captain_uid: Option<u32>,
+    pub vice_captain_uid: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -76,6 +76,14 @@ export const QUICK_FILTERS: QuickFilter[] = [
   },
 ];
 
+/** The staff list's quick filters: only "My team" (the others are about players' listings and potential). */
+export const STAFF_QUICK_FILTERS: QuickFilter[] = [
+  {
+    ...QUICK_FILTERS[0],
+    hint: "Staff employed by your club, in all its teams",
+  },
+];
+
 const same = (a: Filter, b: Filter) =>
   a.field === b.field && a.op === b.op && JSON.stringify(a.value) === JSON.stringify(b.value);
 

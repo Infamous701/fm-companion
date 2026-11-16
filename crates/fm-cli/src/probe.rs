@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use anyhow::{bail, Context, Result};
-use fm_scan::{class_of, classify, collect_candidates, find_players, strings, Linker, RttiAbi};
+use fm_scan::{class_of, classify, collect_candidates, find_players, find_staff, strings, Linker, RttiAbi};
 
 use crate::session::Session;
 
@@ -39,11 +39,18 @@ pub struct Args {
     club_uid: Vec<u32>,
 
     /// Read the byte at this offset (hex) of every club object and count the values; with `--out`, write
-    /// `uid,value` for every club to that file. Used to check a field across the whole game.
+    /// `uid,value` for every club to that file. Used to check a field across the whole game. A path such as
+    /// `0x100>0x120` follows the pointer at club+0x100 and reads the byte at +0x120 of its target.
     #[arg(long)]
     club_byte: Option<String>,
 
-    /// File for `--club-byte`.
+    /// Write `kind,uid,bytes` for every player and member of staff: the bytes from this offset (hex) of the person
+    /// part (the part names and the gender flags are read from), `--len` of them as hex. Needs `--out`. Used to
+    /// compare a field over everyone.
+    #[arg(long, requires = "out")]
+    person_bytes: Option<String>,
+
+    /// File for `--club-byte` or `--person-bytes`.
     #[arg(long)]
     out: Option<PathBuf>,
 
@@ -62,26 +69,51 @@ fn printable(s: &str) -> bool {
 
 /// Counts the values of one byte over every club object, and optionally writes them to a file.
 fn club_byte(s: &Session, layout: &fm_layout::Layout, range: &std::ops::Range<u64>, off: &str, out: Option<&std::path::Path>) -> Result<()> {
-    let off = u64::from_str_radix(off.trim_start_matches("0x").trim_start_matches("0X"), 16)
-        .with_context(|| format!("'{off}' is not a hex offset"))?;
+    let label = off.to_string();
+    // a ":2" or ":4" suffix reads a little-endian u16 or u32 instead of a byte
+    let (off, width) = match off.rsplit_once(':') {
+        Some((path, w)) => (path, w.trim().parse::<usize>().ok().filter(|w| [1, 2, 4].contains(w)).context("the width after ':' must be 1, 2 or 4")?),
+        None => (off, 1),
+    };
+    let hops = off
+        .split('>')
+        .map(|h| {
+            let h = h.trim();
+            u64::from_str_radix(h.trim_start_matches("0x").trim_start_matches("0X"), 16).with_context(|| format!("'{h}' is not a hex offset"))
+        })
+        .collect::<Result<Vec<u64>>>()?;
+    let (last, pointers) = hops.split_last().context("no offset given")?;
+    // follow each pointer in turn (an unreadable or null one skips the club), then read the byte
+    let at = |p: u64| -> Option<u64> {
+        let mut a = p;
+        for &h in pointers {
+            a = s.mem.read_u64(a + h).ok().filter(|&v| v != 0)?;
+        }
+        Some(a + last)
+    };
     let regions = s.data_regions()?;
     let cands = collect_candidates(s.mem.as_ref(), &regions, range.clone(), CHUNK_BYTES);
     let classes = classify(s.mem.as_ref(), layout, range, &cands)?.classes;
     let club_class = layout.class_names.get("club").context("the layout has no club class name")?;
     let linker = Linker::new(s.mem.as_ref(), layout, range.clone())?;
-    let mut counts = std::collections::BTreeMap::<u8, usize>::new();
+    let mut counts = std::collections::BTreeMap::<u32, usize>::new();
     let mut lines = String::from("uid,value\n");
     for c in classes.iter().filter(|c| &c.info.type_name == club_class) {
         for &p in cands.by_target.get(&c.info.vtable).into_iter().flatten() {
-            let (Some(uid), Ok(b)) = (linker.uid(p), s.mem.read_vec(p + off, 1)) else {
-                continue;
-            };
-            *counts.entry(b[0]).or_default() += 1;
-            lines.push_str(&format!("{uid},{}\n", b[0]));
+            let Some(uid) = linker.uid(p) else { continue };
+            let Some(Ok(b)) = at(p).map(|a| s.mem.read_vec(a, width)) else { continue };
+            let v = b.iter().rev().fold(0u32, |acc, &x| (acc << 8) | u32::from(x));
+            *counts.entry(v).or_default() += 1;
+            lines.push_str(&format!("{uid},{v}\n"));
         }
     }
-    for (v, n) in &counts {
-        println!("club +0x{off:X} = {v:#04x}: {n} clubs");
+    // a wide value has too many distinct values to list one by one
+    if width == 1 || counts.len() <= 40 {
+        for (v, n) in &counts {
+            println!("club {label} = {v:#04x} ({v}): {n} clubs");
+        }
+    } else {
+        println!("club {label}: {} distinct values over {} clubs", counts.len(), counts.values().sum::<usize>());
     }
     if let Some(path) = out {
         std::fs::write(path, lines).with_context(|| format!("writing {}", path.display()))?;
@@ -100,6 +132,28 @@ pub fn run(args: &Args) -> Result<()> {
 
     if let Some(off) = &args.club_byte {
         return club_byte(&s, layout, &range, off, args.out.as_deref());
+    }
+    if let (Some(off), Some(out)) = (&args.person_bytes, &args.out) {
+        let off = u64::from_str_radix(off.trim_start_matches("0x").trim_start_matches("0X"), 16).with_context(|| format!("'{off}' is not a hex offset"))?;
+        let regions = s.data_regions()?;
+        let cands = collect_candidates(s.mem.as_ref(), &regions, range.clone(), CHUNK_BYTES);
+        let classes = classify(s.mem.as_ref(), layout, &range, &cands)?.classes;
+        let mut lines = String::from("kind,uid,bytes
+");
+        let mut n = 0;
+        for (kind, refs) in [("player", find_players(s.mem.as_ref(), layout, &cands, &classes)?), ("staff", find_staff(s.mem.as_ref(), layout, &cands, &classes)?)] {
+            for r in refs {
+                let Ok(b) = s.mem.read_vec(r.p + off, args.len) else { continue };
+                let hex: Vec<String> = b.iter().map(|x| format!("{x:02x}")).collect();
+                lines.push_str(&format!("{kind},{},{}
+", r.uid, hex.join(" ")));
+                n += 1;
+            }
+        }
+        std::fs::write(out, lines).with_context(|| format!("writing {}", out.display()))?;
+        println!("wrote {n} people to {}
+(read-only; nothing was written to the game)", out.display());
+        return Ok(());
     }
 
     let mut targets: Vec<u64> = Vec::new();

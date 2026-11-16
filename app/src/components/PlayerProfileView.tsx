@@ -19,6 +19,22 @@ import { RolesCard } from "./RolesCard";
 import { AttributeGroup, Fact, Money, UnverifiedBadge } from "./parts";
 
 /** Name, id, age, nation, height, club and contract: the top of any profile. */
+/** Current and potential ability as two tiles under the photo (players and staff). */
+export function AbilityTiles({ ca, pa }: { ca: number; pa: number }) {
+  return (
+    <div className="ability-tiles" title="Current and potential ability. Not shown in the game (only in the editor).">
+      <div>
+        <span className={`rated ${abilityBand(ca)}`}>{ca}</span>
+        <small>CA</small>
+      </div>
+      <div>
+        <span className={`rated ${abilityBand(pa)}`}>{pa}</span>
+        <small>PA</small>
+      </div>
+    </div>
+  );
+}
+
 export function ProfileHeader({
   p,
   heightCm,
@@ -108,28 +124,8 @@ export function ProfileHeader({
   );
 }
 
-export function Personality({ p }: { p: PersonView }) {
-  const { unverified } = useApp();
-  if (p.personality.length === 0) return null;
-  return (
-    <section className="card">
-      <h2>Personality</h2>
-      <p className="muted small">Hidden in the game, except Adaptability on a staff profile.</p>
-      <ul className="personality">
-        {p.personality.map((v) => (
-          <li key={v.name}>
-            <span className="attr-name">{v.name[0]?.toUpperCase() + v.name.slice(1)}</span>
-            <span className="attr-val">{v.value}</span>
-            {unverified.personality(v.name) && <UnverifiedBadge />}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** The hidden personality values as one more attribute column. */
-function PersonalityGroup({ p }: { p: PersonView }) {
+/** The hidden personality values as one more attribute column (no unverified badges: they are not shown in the game). */
+export function PersonalityGroup({ p }: { p: PersonView }) {
   if (p.personality.length === 0) return null;
   return (
     <div className="attr-group">
@@ -206,18 +202,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
         p={pr.person}
         heightCm={pr.height_cm}
         foot={preferredFoot(pr.left_foot, pr.right_foot)}
-        under={
-          <div className="ability-tiles" title="Current and potential ability. Not shown in the game (only in the editor).">
-            <div>
-              <span className={`rated ${abilityBand(pr.ca)}`}>{pr.ca}</span>
-              <small>CA</small>
-            </div>
-            <div>
-              <span className={`rated ${abilityBand(pr.pa)}`}>{pr.pa}</span>
-              <small>PA</small>
-            </div>
-          </div>
-        }
+        under={<AbilityTiles ca={pr.ca} pa={pr.pa} />}
         value={
             <Fact label="Value">
               {pr.person.contract?.not_for_sale ? (

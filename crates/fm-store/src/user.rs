@@ -198,6 +198,20 @@ impl Store {
             Subject::Staff => self.list_staff(&q).map(|_| ())?,
             Subject::Club => self.list_clubs(&q).map(|_| ())?,
         }
+        // Names are unique over every list: the same name on another list would replace that list's view.
+        let other: Option<String> = self
+            .conn
+            .query_row("SELECT target FROM filter_preset WHERE name = ?1 AND target <> ?2", params![name, subject.as_str()], |r| r.get(0))
+            .optional()?;
+        if let Some(target) = other {
+            let list = match target.as_str() {
+                "player" => "Players",
+                "staff" => "Staff",
+                "club" => "Clubs",
+                t => t,
+            };
+            return invalid(format!("the {list} list already has a view called \"{name}\": choose another name"));
+        }
         let json = serde_json::to_string(def).map_err(|e| StoreError::Invalid(e.to_string()))?;
         self.conn.execute(
             "INSERT INTO filter_preset (name, target, definition) VALUES (?1, ?2, ?3)

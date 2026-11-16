@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FieldDef } from "../bindings";
 import { PLAYER_GROUPS } from "./groups";
-import { playerSets, setState, toggleSet, type ColumnSet } from "./columnSets";
+import { playerSets, setState, staffSets, toggleSet, type ColumnSet } from "./columnSets";
 
 const def = (key: string): FieldDef => ({ key, label: key, group: "G", kind: "number" });
 const group = (title: string) => PLAYER_GROUPS.find((g) => g.title === title)!.keys;
@@ -62,5 +62,14 @@ describe("clicking a set", () => {
   });
   it("takes all of it away when all is shown, and nothing else", () => {
     expect(toggleSet(["name", "attr.a", "ca", "attr.b", "attr.c"], set)).toEqual(["name", "ca"]);
+  });
+});
+
+describe("staff column sets", () => {
+  it("follows the staff filter panel's order (Personality before Medical), without the hidden group", () => {
+    const defs = [def("attr.coaching_attacking"), def("attr.authority"), def("attr.physiotherapy"), def("attr.business"), { ...def("personality.ambition"), group: "Personality" }];
+    const sets = staffSets(defs);
+    expect(sets.map((s) => s.label)).toEqual(["Coaching", "Mental", "Personality", "Medical"]);
+    expect(sets[0].keys).toEqual(["attr.coaching_attacking"]);
   });
 });

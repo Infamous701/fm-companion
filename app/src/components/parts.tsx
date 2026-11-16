@@ -26,14 +26,13 @@ export function UnverifiedBadge({ title }: { title?: string }) {
   );
 }
 
-/** Stored pounds shown in the chosen currency, with the stored amount on hover and beside it. */
-/** An amount in the chosen currency, with the game's own pounds after it (`original={false}` leaves that out; it stays in the tooltip). */
+/** An amount in the chosen currency, with the game's own pounds after it (`original={false}` leaves that out). */
 export function Money({ pounds, suffix, wage, original = true }: { pounds: number; suffix?: string; wage?: boolean; original?: boolean }) {
   const { money } = useApp();
   const converted = wage ? formatWage(pounds, money) : formatMoney(pounds, money);
   const unit = wage ? WAGE_PERIODS[money.period].suffix : suffix;
   return (
-    <span title={`Stored by the game as ${formatPounds(pounds)}${wage ? " a week" : ""}`}>
+    <span>
       {converted}
       {unit ? ` ${unit}` : ""}
       {original && (money.currency !== "GBP" || (wage && money.period !== "week")) && (

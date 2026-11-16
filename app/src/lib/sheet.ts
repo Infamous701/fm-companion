@@ -102,6 +102,12 @@ export const HIDDEN_FIELDS = new Set(["left_foot", "right_foot", "pos.SW", "nati
 /** The fields to offer in the sheet and the command bar. */
 export const selectableFields = (defs: FieldDef[]): FieldDef[] => defs.filter((d) => !HIDDEN_FIELDS.has(d.key));
 
+/** Hidden from the sheet but fine as a column: gender (the top-bar setting filters by it; a column only shows it). */
+export const COLUMN_ONLY_FIELDS: ReadonlySet<string> = new Set(["female"]);
+
+/** The fields the Columns menu offers: the selectable ones, plus those that may be columns only. */
+export const columnFields = (defs: FieldDef[]): FieldDef[] => defs.filter((d) => !HIDDEN_FIELDS.has(d.key) || COLUMN_ONLY_FIELDS.has(d.key));
+
 /** The attributes the sheet shows in their own "Set Pieces" section, after Technical. */
 export const SET_PIECE_KEYS = ["corners", "free_kicks", "long_throws", "penalty_taking"];
 

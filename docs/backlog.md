@@ -15,8 +15,7 @@ discussed, not done), **decided against** (said no, with the reason, so it does 
 | Item | Notes |
 |---|---|
 | Club profile (the rest of build step 5) | Plan file in CLAUDE.md. The staff and club lists are built (fixed columns; rows of the club list open nothing yet); the club_profile command exists, no screen yet. Proposed: a club list (club, division, reputation, first-team players, average CA) and a club profile in the drawer (teams, squad, staff; a person opens with a back arrow). Verify: a club's squad against FM's squad screen (needs the game). |
-| Staff and clubs in the top-bar search | Staff and club results are not in the search yet. |
-| Staff list: the full Players feature set | Resizable and movable columns, a column picker (staff attributes as columns), saved views, the one-line filter box. The first version has fixed columns, the filter panel, sorting and paging. Needs `list_staff` to return extra columns (it returns none today). |
+| Staff list: the one-line filter box | Columns (picker, sets, move, resize, heading menu) and saved views are built, shared with Players. Filters typed in the top-bar search box still go to Players only. |
 | Names for contract job types | All 15 preferred jobs are named (matched in FM on 2026-11-14) and shown in the staff profile. The Staff list's Job column is the contract job only, and every code in the data is named. 12, 22, 26, 34 and 50 are named from a 100% pairing with the preferred job, the rest from one person per code checked in FM. No Preferred job column in the list yet. Preferred 8 is named "Chairperson", but Florentino Pérez (President) has it too. |
 | `fm-input`, milestone 5; Mac support | In `docs/design.md`; not started. |
 
@@ -53,6 +52,34 @@ discussed, not done), **decided against** (said no, with the reason, so it does 
 - **UI:** a second short list on the card ("Out of possession: top 3") is my recommendation; an In / Out switch is
   the alternative. The game highlights out-of-possession roles pink and violet: using them needs two more colour
   tokens in each of the 10 themes (the theme test checks completeness), or reuse green and blue.
+
+### Club details from the game (steps 1-3 done 2026-11-15)
+
+Step 1 added first-team average PA, average age and the head coach (contract job 16), derived from data already
+read. Step 2 read new fields from the game (FM27 layout, all checked against the game's screens; evidence in
+`layouts/fm27-27.0.json` and `docs/verification.md`): the club's nation and the nation whose league it plays in,
+professional status, training and youth facilities, academy coaching, youth recruitment and the balance. The app
+shows the game's words for the levels (`app/src/lib/clubLevels.ts`); the Clubs table has them in its Columns menu.
+
+Step 3: the captain and vice captain are read (`team.captain` +0x88, `team.vice_captain` +0x90, pointers to the
+person; checked on Man City, Newcastle and Arsenal); only 1,988 of 36,353 first teams have one in the game's data.
+**Team personality** ("Highly Ambitious", "Determined") is not stored: for 13 clubs in five personality groups no
+byte of the club object, anything it points to, or the first-team object separates the groups, so the game works it
+out from the squad (like "Rich" for the finances); the first team's average personality (ambition, professionalism,
+determination, loyalty, pressure, temperament) does not separate the groups either (Determined clubs span the lowest
+and some of the highest averages), so the game probably uses the squad's leaders (the hierarchy, not read); not shown.
+**Reputation level**: done (below). Also open: C.D. Eldense shows Good for a stored 9 (Average for three other clubs), so the game's word may take
+something else into account. "Rich" etc. is the game's verdict
+on the finances, not stored: the app shows the balance.
+
+- **Reputation level: done (2026-11-15).** The game's word (Obscure ... Worldwide) is fixed at the top and relative
+  below: Continental from a first-team reputation of 7325, Worldwide from 8200, whatever the country; under that, the
+  reputation over the best league reputation (`competition.reputation`, +0x162, found the same day) of the country
+  whose league the club plays in, same gender: National from 0.642, Regional from 0.406, Local from 0.188, else
+  Obscure. Computed per scan (`club.reputation_level`, lib.rs `CLUB_FIRST_TEAM_SQL`); it reproduces the game's word for
+  all 61 clubs read off the game (England, Italy, Spain, France, Russia, Belgium, Netherlands, Denmark, Norway,
+  Greece, Wales, Scotland, Northern Ireland, Liechtenstein's FC Vaduz, the USA and Canada), and Chelsea Women. The
+  cut-offs are midpoints between the nearest clubs read on either side, so a club right at a cut-off may differ.
 
 ### Attributes at PA
 

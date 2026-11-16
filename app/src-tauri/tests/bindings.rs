@@ -54,6 +54,7 @@ fn generate() -> String {
         StaffProfile::decl(),
         ClubProfile::decl(),
         TeamView::decl(),
+        SquadPlace::decl(),
         // the user's own data
         VerificationResult::decl(),
         VerificationMark::decl(),

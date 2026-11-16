@@ -180,6 +180,10 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
         r.teams_from_clubs, r.teams_from_contracts, r.teams_unreadable, r.contracts_unlinked
     )));
     progress(Progress::Line(format!(
+        "             squads: {} people placed in the team whose squad lists them (their contract names another)",
+        r.placed_by_squad
+    )));
+    progress(Progress::Line(format!(
         "             {} competitions and {} nations without a name",
         r.competitions_without_name, r.nations_without_name
     )));
@@ -451,12 +455,25 @@ fn to_scan_data(
         competitions: c
             .competitions
             .iter()
-            .map(|k| Competition { uid: k.uid, name: k.name.clone(), short_name: k.short_name.clone(), nation_uid: None })
+            .map(|k| Competition { uid: k.uid, name: k.name.clone(), short_name: k.short_name.clone(), nation_uid: None, reputation: k.reputation })
             .collect(),
         clubs: c
             .clubs
             .iter()
-            .map(|k| Club { uid: k.uid, name: k.name.clone(), short_name: k.short_name.clone(), nation_uid: None, is_women: k.is_women })
+            .map(|k| Club {
+                uid: k.uid,
+                name: k.name.clone(),
+                short_name: k.short_name.clone(),
+                nation_uid: k.nation.as_ref().map(|n| n.uid),
+                is_women: k.is_women,
+                league_nation_uid: k.league_nation.as_ref().map(|n| n.uid),
+                professional_status: k.professional_status,
+                training_facilities: k.training_facilities,
+                youth_facilities: k.youth_facilities,
+                academy_coaching: k.academy_coaching,
+                youth_recruitment: k.youth_recruitment,
+                balance: k.balance,
+            })
             .collect(),
         teams: c
             .teams
@@ -467,6 +484,8 @@ fn to_scan_data(
                 team_type: t.team_type,
                 reputation: t.reputation,
                 competition_uid: t.competition_uid,
+                captain_uid: t.captain_uid,
+                vice_captain_uid: t.vice_captain_uid,
             })
             .collect(),
         people,

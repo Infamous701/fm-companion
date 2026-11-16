@@ -1,10 +1,16 @@
-import { useEffect, useState } from "react";
-import type { ClubProfile, PlayerProfile, StaffProfile } from "../bindings";
+import { useEffect, useRef, useState } from "react";
+import type { ClubProfile, PlayerProfile, StaffProfile, TeamView } from "../bindings";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { formatNumber } from "../lib/format";
-import { teamTypeName } from "../lib/teamType";
-import { BackIcon } from "./Icons";
+import { staffJobLabel } from "../lib/jobs";
+import { LEVEL_KIND, levelWord, reputationLevelWord, statusWord } from "../lib/clubLevels";
+import { formatMoney } from "../lib/money";
+import { countByTeam, initialTeam, membersOf, type TeamKey } from "../lib/squads";
+import { clickSquadSort, DEFAULT_SORT, positionRank, sortSquad, type SquadSort } from "../lib/squadSort";
+import { tabForKey } from "../lib/tabs";
+import { teamLabels } from "../lib/teamType";
+import { BackIcon, SortDownIcon, SortUpIcon } from "./Icons";
 import { PlayerProfileView } from "./PlayerProfileView";
 import { Rating, ReputationBar } from "./Rating";
 import { StaffProfileView } from "./StaffProfileView";
@@ -13,9 +19,32 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 type Person = { kind: "player" | "staff"; uid: number };
 
-/** A club's teams, squad and staff. Clicking a person opens their profile in place, with a back arrow to the club. */
+const SQUAD_TABS = ["players", "staff"] as const;
+type SquadTab = (typeof SQUAD_TABS)[number];
+
+/** The facility levels the header shows, in the game's order. */
+const FACILITY_FACTS: ["training_facilities" | "youth_facilities" | "academy_coaching" | "youth_recruitment", string][] = [
+  ["training_facilities", "Training"],
+  ["youth_facilities", "Youth facilities"],
+  ["academy_coaching", "Academy coaching"],
+  ["youth_recruitment", "Youth recruitment"],
+];
+
+const plural = (n: number, one: string, many: string) => `${formatNumber(n)} ${n === 1 ? one : many}`;
+
+/** A club's teams, players and staff in one card: team buttons pick the team (the first team at first), tabs pick
+ *  players or staff. Clicking a person opens their profile in place, with a back arrow to the club. */
 export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
+  const { money } = useApp();
   const [person, setPerson] = useState<Person | null>(null);
+  const [team, setTeam] = useState<TeamKey>(() => initialTeam(cp.teams));
+  // kept while switching teams and while a person is open (this component stays mounted)
+  const [tab, setTab] = useState<SquadTab>("players");
+  const tabRefs = useRef<Partial<Record<SquadTab, HTMLButtonElement | null>>>({});
+  const teamRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  // one sort per tab, kept across teams
+  const [playerSort, setPlayerSort] = useState<SquadSort>(DEFAULT_SORT);
+  const [staffSort, setStaffSort] = useState<SquadSort>(DEFAULT_SORT);
   const { club } = cp;
 
   if (person) {
@@ -29,116 +58,241 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
     );
   }
 
+  const playerCount = countByTeam(cp.players, cp.squads, cp.teams);
+  const staffCount = countByTeam(cp.staff, cp.squads, cp.teams);
+  const labels = teamLabels(cp.teams.map((t) => t.team_type));
+  const rows: { key: TeamKey; team?: TeamView; label: string }[] = cp.teams.map((t, i) => ({ key: t.team_id, team: t, label: labels[i] }));
+  if ((playerCount.get(null) ?? 0) + (staffCount.get(null) ?? 0) > 0) rows.push({ key: null, label: "No team" });
+  const selectedRow = rows.find((r) => r.key === team);
+
+  const players = sortSquad(membersOf(cp.players, cp.squads, cp.teams, team), playerSort, (p, k) =>
+    k === "name" ? p.name : k === "pos" ? (p.best_position ? positionRank(p.best_position) : null) : k === "age" ? p.age : k === "pa" ? p.pa : p.ca,
+  );
+  const staff = sortSquad(membersOf(cp.staff, cp.squads, cp.teams, team), staffSort, (s, k) =>
+    k === "name" ? s.name : k === "job" ? staffJobLabel(s.job_type) : k === "age" ? s.age : k === "pa" ? s.pa : s.ca,
+  );
+  const where = selectedRow?.label ?? "No team";
+
   return (
     <>
-      <header className="card">
+      <header className="card club-head">
         <h1>{club.name}</h1>
-        <p className="muted">{club.division ?? "No division"}</p>
-        <dl className="facts">
-          <div className="fact">
-            <dt>Reputation</dt>
-            <dd>{club.reputation == null ? "—" : <ReputationBar n={club.reputation} />}</dd>
+        <p className="muted">
+          {[club.nation, club.division ?? "No division", statusWord(club.professional_status)].filter(Boolean).join(" · ")}
+        </p>
+
+        <div className="club-tiles">
+          <div title="The first team's reputation, and the level the game shows for it">
+            <span className="tile-value">{club.reputation == null ? "—" : <ReputationBar n={club.reputation} />}</span>
+            <small>{reputationLevelWord(club.reputation_level) || "Reputation"}</small>
           </div>
-          <div className="fact">
-            <dt>First-team players</dt>
-            <dd>
-              {club.first_team_players}
-              {club.first_team_avg_ca != null && (
-                <>
-                  {" "}
-                  · average CA <Rating n={Math.round(club.first_team_avg_ca)} />
-                </>
-              )}
-            </dd>
+          <div title="Players in the first team">
+            <span className="tile-value">{club.first_team_players}</span>
+            <small>First team</small>
           </div>
-        </dl>
+          <div title="The first team's average current ability">
+            <span className="tile-value">{club.first_team_avg_ca == null ? "—" : <Rating n={Math.round(club.first_team_avg_ca)} />}</span>
+            <small>Avg CA</small>
+          </div>
+          <div title="The first team's average potential ability">
+            <span className="tile-value">{club.first_team_avg_pa == null ? "—" : <Rating n={Math.round(club.first_team_avg_pa)} />}</span>
+            <small>Avg PA</small>
+          </div>
+          <div title="The first team's average age, at the in-game date">
+            <span className="tile-value">{club.first_team_avg_age == null ? "—" : club.first_team_avg_age.toFixed(1)}</span>
+            <small>Avg age</small>
+          </div>
+          <div>
+            <span className="tile-value">{club.balance == null ? "—" : formatMoney(club.balance, money)}</span>
+            <small>Balance</small>
+          </div>
+        </div>
+
+        <div className="club-group">
+          <h3>People</h3>
+          <dl className="club-facts">
+            {(
+              [
+                ["Head coach", "staff", club.head_coach_uid, club.head_coach],
+                ["Captain", "player", club.captain_uid, club.captain],
+                ["Vice captain", "player", club.vice_captain_uid, club.vice_captain],
+              ] as const
+            ).map(([label, kind, uid, name]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>
+                  {uid != null && name ? (
+                    <button className="link-button" onClick={() => setPerson({ kind, uid })}>
+                      {name}
+                    </button>
+                  ) : (
+                    "—"
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        {FACILITY_FACTS.some(([k]) => club[k] != null) && (
+          <div className="club-group">
+            <h3>Facilities</h3>
+            <dl className="club-facts">
+              {FACILITY_FACTS.map(([k, label]) => (
+                <div key={k}>
+                  <dt>{label}</dt>
+                  <dd title={club[k] == null ? undefined : club[k] === 0 ? "None" : `${club[k]} of 20`}>{levelWord(LEVEL_KIND[k], club[k]) || "—"}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
       </header>
 
-      {cp.teams.length > 0 && (
-        <section className="card">
-          <h2>Teams</h2>
-          <table className="list">
-            <tbody>
-              {cp.teams.map((t) => (
-                <tr key={t.team_id}>
-                  <td>{teamTypeName(t.team_type)}</td>
-                  <td>{t.division ?? ""}</td>
-                  <td className="num">{t.reputation == null ? "" : <ReputationBar n={t.reputation} />}</td>
+      <section className="card squad-card">
+        {rows.length > 1 && (
+          <div className="team-chips" role="radiogroup" aria-label="Team">
+            {rows.map((r, i) => {
+              const on = r.key === team;
+              return (
+                <button
+                  key={r.key ?? "none"}
+                  ref={(el) => {
+                    teamRefs.current[i] = el;
+                  }}
+                  role="radio"
+                  aria-checked={on}
+                  tabIndex={on ? 0 : -1}
+                  className={on ? "on" : undefined}
+                  title={`${r.team?.division ?? "No division"}: ${plural(playerCount.get(r.key) ?? 0, "player", "players")}, ${plural(staffCount.get(r.key) ?? 0, "staff", "staff")}`}
+                  onClick={() => setTeam(r.key)}
+                  onKeyDown={(e) => {
+                    // radio-group keys: left/up and right/down move and wrap, Home and End jump
+                    const key = e.key === "ArrowDown" ? "ArrowRight" : e.key === "ArrowUp" ? "ArrowLeft" : e.key;
+                    const to = tabForKey(rows.map((_, j) => j), i, key);
+                    if (to === null) return;
+                    e.preventDefault();
+                    setTeam(rows[to].key);
+                    teamRefs.current[to]?.focus();
+                  }}
+                >
+                  {r.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <p className="team-line">
+          <strong>{selectedRow?.label ?? "No team"}</strong>
+          {selectedRow?.team?.division && <> · {selectedRow.team.division}</>}
+          {selectedRow?.team?.reputation != null && (
+            <>
+              {" "}
+              · reputation <ReputationBar n={selectedRow.team.reputation} />
+            </>
+          )}
+        </p>
+        <div className="card-tabs" role="tablist" aria-label={`${club.name}, ${where}`}>
+          {SQUAD_TABS.map((t) => {
+            const on = t === tab;
+            return (
+              <button
+                key={t}
+                ref={(el) => {
+                  tabRefs.current[t] = el;
+                }}
+                id={`squad-tab-${t}`}
+                role="tab"
+                aria-selected={on}
+                aria-controls="squad-panel"
+                tabIndex={on ? 0 : -1}
+                className={on ? "on" : undefined}
+                onClick={() => setTab(t)}
+                onKeyDown={(e) => {
+                  const next = tabForKey(SQUAD_TABS, t, e.key);
+                  if (next) {
+                    e.preventDefault();
+                    setTab(next);
+                    tabRefs.current[next]?.focus();
+                  }
+                }}
+              >
+                {t === "players" ? "Players" : "Staff"} <span className="tab-count">{formatNumber(t === "players" ? players.length : staff.length)}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div id="squad-panel" role="tabpanel" aria-labelledby={`squad-tab-${tab}`}>
+          {tab === "players" ? (
+            players.length === 0 ? (
+              <p className="muted">No players in {where}.</p>
+            ) : (
+              <table className="list">
+                <thead>
+                  <tr>
+                    <SortTh label="Name" k="name" sort={playerSort} onSort={setPlayerSort} />
+                    <SortTh label="Pos" k="pos" sort={playerSort} onSort={setPlayerSort} />
+                    <SortTh label="Age" k="age" sort={playerSort} onSort={setPlayerSort} num />
+                    <SortTh label="CA" k="ca" sort={playerSort} onSort={setPlayerSort} num />
+                    <SortTh label="PA" k="pa" sort={playerSort} onSort={setPlayerSort} num />
+                  </tr>
+                </thead>
+                <tbody>
+                  {players.map((p) => (
+                    <tr key={p.uid} onClick={() => setPerson({ kind: "player", uid: p.uid })}>
+                      <td>{p.name}</td>
+                      <td>{p.best_position ?? ""}</td>
+                      <td className="num">{p.age ?? ""}</td>
+                      <td className="num">
+                        <Rating n={p.ca} />
+                      </td>
+                      <td className="num">
+                        <Rating n={p.pa} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )
+          ) : staff.length === 0 ? (
+            <p className="muted">No staff in {where}.</p>
+          ) : (
+            <table className="list">
+              <thead>
+                <tr>
+                  <SortTh label="Name" k="name" sort={staffSort} onSort={setStaffSort} />
+                  <SortTh label="Job" k="job" sort={staffSort} onSort={setStaffSort} />
+                  <SortTh label="Age" k="age" sort={staffSort} onSort={setStaffSort} num />
+                  <SortTh label="CA" k="ca" sort={staffSort} onSort={setStaffSort} num />
+                  <SortTh label="PA" k="pa" sort={staffSort} onSort={setStaffSort} num />
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
-
-      <section className="card">
-        <h2>Players</h2>
-        <p className="muted small">
-          {cp.players_total > cp.players.length
-            ? `The best ${cp.players.length} of ${formatNumber(cp.players_total)}, by current ability.`
-            : `${formatNumber(cp.players_total)} with a contract, by current ability.`}
-        </p>
-        <table className="list">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Pos</th>
-              <th className="num">Age</th>
-              <th className="num">CA</th>
-              <th className="num">PA</th>
-            </tr>
-          </thead>
-          <tbody>
-            {cp.players.map((p) => (
-              <tr key={p.uid} onClick={() => setPerson({ kind: "player", uid: p.uid })}>
-                <td>{p.name}</td>
-                <td>{p.best_position ?? ""}</td>
-                <td className="num">{p.age ?? ""}</td>
-                <td className="num">
-                  <Rating n={p.ca} />
-                </td>
-                <td className="num">
-                  <Rating n={p.pa} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {cp.players.length === 0 && <p className="muted">No players with a contract.</p>}
-      </section>
-
-      <section className="card">
-        <h2>Staff</h2>
-        <p className="muted small">
-          {cp.staff_total > cp.staff.length
-            ? `The best ${cp.staff.length} of ${formatNumber(cp.staff_total)}, by current ability.`
-            : `${formatNumber(cp.staff_total)} with a contract, by current ability.`}
-        </p>
-        <table className="list">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th className="num">Age</th>
-              <th className="num">CA</th>
-            </tr>
-          </thead>
-          <tbody>
-            {cp.staff.map((s) => (
-              <tr key={s.uid} onClick={() => setPerson({ kind: "staff", uid: s.uid })}>
-                <td>{s.name}</td>
-                <td className="num">{s.age ?? ""}</td>
-                <td className="num">
-                  <Rating n={s.ca} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {cp.staff.length === 0 && <p className="muted">No staff with a contract.</p>}
+              </thead>
+              <tbody>
+                {staff.map((s) => (
+                  <tr key={s.uid} onClick={() => setPerson({ kind: "staff", uid: s.uid })}>
+                    <td>{s.name}</td>
+                    <td>{staffJobLabel(s.job_type)}</td>
+                    <td className="num">{s.age ?? ""}</td>
+                    <td className="num">
+                      <Rating n={s.ca} />
+                    </td>
+                    <td className="num">
+                      <Rating n={s.pa} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {cp.players_total + cp.staff_total > cp.players.length + cp.staff.length && (
+            <p className="muted small">Not everyone at this club could be loaded: the list is capped.</p>
+          )}
+        </div>
       </section>
     </>
   );
 }
+
 
 function OpenPerson({ person }: { person: Person }) {
   const { dataVersion } = useApp();
@@ -197,5 +351,20 @@ export function OpenClub({ uid }: { uid: number }) {
       {profile === null && <p className="muted">This club is no longer in the database.</p>}
       {profile && profile.club.uid === uid && <ClubProfileView key={uid} profile={profile} />}
     </>
+  );
+}
+
+/** A table heading that sorts its column: click to sort, click again to reverse. */
+function SortTh({ label, k, sort, onSort, num }: { label: string; k: string; sort: SquadSort; onSort: (s: SquadSort) => void; num?: boolean }) {
+  const on = sort.key === k;
+  return (
+    <th className={num ? "num" : undefined} aria-sort={on ? (sort.desc ? "descending" : "ascending") : "none"}>
+      <button className="th-button" title="Click to sort, again to reverse" onClick={() => onSort(clickSquadSort(sort, k))}>
+        <span className="th-text">{label}</span>
+        <span className="sort-mark" aria-hidden="true">
+          {on ? sort.desc ? <SortDownIcon /> : <SortUpIcon /> : null}
+        </span>
+      </button>
+    </th>
   );
 }

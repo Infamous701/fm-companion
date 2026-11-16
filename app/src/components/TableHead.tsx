@@ -1,0 +1,116 @@
+import type { Sort } from "../bindings";
+import { PINNED, widthOf } from "../lib/columns";
+import { sortLevel } from "../lib/sorting";
+import type { ColumnDrag } from "../lib/useColumnDrag";
+import { SortDownIcon, SortUpIcon } from "./Icons";
+
+/** What a list table's heading needs to know about a column. */
+export interface HeadColumn {
+  key: string;
+  label: string;
+  /** A shorter heading for the table (the full label is the tooltip). */
+  short?: string;
+  numeric?: boolean;
+}
+
+/** Where a right-click (or the menu key) on a heading asked for the column menu. */
+export type HeaderMenuAt = { key: string; x: number; y: number };
+
+/**
+ * The column widths and the heading row of a list table (players, staff): click to sort (Shift for another
+ * level), drag to move, drag or double-click the right edge to resize or fit, right-click for the column menu.
+ */
+export function TableHead({
+  columns,
+  widths,
+  sorts,
+  drag,
+  headingOf,
+  onSort,
+  onSetWidth,
+  onMenu,
+}: {
+  columns: HeadColumn[];
+  widths: Record<string, number>;
+  sorts: Sort[];
+  drag: ColumnDrag;
+  /** The heading text when it is not the label (the wage column names its period). */
+  headingOf: (c: HeadColumn) => string;
+  onSort: (key: string, additive: boolean) => void;
+  onSetWidth: (key: string, width: number) => void;
+  onMenu: (at: HeaderMenuAt) => void;
+}) {
+  return (
+    <>
+      <colgroup>
+        {columns.map((c) => (
+          <col key={c.key} style={{ width: widthOf(widths, c.key) }} />
+        ))}
+        <col />
+      </colgroup>
+      <thead>
+        <tr>
+          {columns.map((c) => {
+            const pinned = c.key === PINNED;
+            // this column's place in the sort, if it is one of them (1 to 3)
+            const level = sortLevel(sorts, c.key);
+            const mine = level > 0 ? sorts[level - 1] : null;
+            return (
+              <th
+                key={c.key}
+                className={`${c.numeric ? "num" : ""}${pinned ? " pin" : ""}${drag.dragKey === c.key ? " dragging" : ""}`.trim() || undefined}
+                aria-sort={mine ? (mine.desc ? "descending" : "ascending") : "none"}
+                data-col={c.key}
+                onPointerDown={(e) => drag.startMove(e, c.key)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  // from the keyboard (the menu key) there is no pointer: open it under the heading
+                  const r = e.currentTarget.getBoundingClientRect();
+                  const fromKeyboard = e.clientX === 0 && e.clientY === 0;
+                  onMenu({ key: c.key, x: fromKeyboard ? r.left : e.clientX, y: fromKeyboard ? r.bottom : e.clientY });
+                }}
+                onClick={(e) => {
+                  if (!drag.justMoved.current) onSort(c.key, e.shiftKey);
+                }}
+                title={`${c.short ? `${c.label}: click` : "Click"} to sort, Shift+click to add as another sort${pinned ? "" : ", drag to move"}`}
+              >
+                {/* the whole header sorts; the button is there for the keyboard (its click reaches the header) */}
+                <button className="th-button" aria-label={c.short ? c.label : undefined}>
+                  <span className="th-text">{c.short ?? headingOf(c)}</span>
+                  <span className="sort-mark" aria-hidden="true">
+                    {mine ? mine.desc ? <SortDownIcon /> : <SortUpIcon /> : null}
+                    {mine && sorts.length > 1 && <span className="sort-level">{level}</span>}
+                  </span>
+                </button>
+                <span
+                  className="col-resize"
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label={`Resize ${headingOf(c)}`}
+                  title="Drag to resize, double-click to fit"
+                  tabIndex={0}
+                  onPointerDown={(e) => drag.startResize(e, c.key)}
+                  onDoubleClick={() => drag.fitColumn(c.key)}
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => {
+                    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+                    e.preventDefault();
+                    const step = (e.shiftKey ? 40 : 10) * (e.key === "ArrowRight" ? 1 : -1);
+                    onSetWidth(c.key, widthOf(widths, c.key) + step);
+                  }}
+                />
+              </th>
+            );
+          })}
+          <th className="filler" aria-hidden="true" />
+        </tr>
+      </thead>
+    </>
+  );
+}
+
+/** The glowing line that shows where a dragged column would land. */
+export function DropLine({ drag }: { drag: ColumnDrag }) {
+  if (drag.dragKey === null || !drag.drop) return null;
+  return <div className="drop-line" style={{ left: drag.drop.x, top: drag.drop.top, height: drag.drop.height }} aria-hidden="true" />;
+}

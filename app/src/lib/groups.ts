@@ -56,10 +56,10 @@ export const STAFF_GROUPS: Group[] = [
     title: "Knowledge",
     keys: ["judging_player_ability", "judging_player_potential", "judging_staff_ability", "negotiating", "tactical_knowledge"],
   },
-  { title: "Scouting", keys: ["analysing_data"] },
   { title: "Medical", keys: ["physiotherapy", "sports_science"] },
+  { title: "Scouting", keys: ["analysing_data"] },
   {
-    title: "Hidden in the game",
+    title: "Hidden",
     keys: [
       "business", "buying_players", "defensive_line", "depth", "directness", "dirtiness_allowance",
       "eccentricity", "fluidity", "flexibility", "free_roles", "gk_distribution", "gk_handling",

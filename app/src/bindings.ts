@@ -72,7 +72,11 @@ export type PersonHit = { uid: number, name: string,
 /**
  * `player`, `player_staff` or `staff`.
  */
-kind: string, age: number | null, is_female: boolean, club: string | null, ca: number, 
+kind: string, age: number | null, is_female: boolean, club: string | null, 
+/**
+ * The job of a member of staff (the contract's job type; see the UI's job names).
+ */
+job_type: number | null, ca: number, 
 /**
  * The user's verification mark (`match` or `mismatch`), if there is one.
  */
@@ -82,7 +86,19 @@ export type PlaceHit = {
 /**
  * `club` or `nation`.
  */
-kind: string, name: string, };
+kind: string, 
+/**
+ * The club's or the nation's unique ID.
+ */
+uid: number, name: string, 
+/**
+ * For a club: a women's club. None for a nation.
+ */
+is_female: boolean | null, 
+/**
+ * For a club: its nation and its first team's division.
+ */
+nation: string | null, division: string | null, };
 
 export type DbSummary = { schema_version: number, latest_scan: ScanInfo | null, scans: number, history_rows: number, people: number, players: number, staff: number, clubs: number, teams: number, 
 /**
@@ -178,7 +194,39 @@ export type ClubRow = { uid: number, name: string, short_name: string | null, di
 /**
  * People with a first-team contract.
  */
-first_team_players: number, first_team_avg_ca: number | null, 
+first_team_players: number, first_team_avg_ca: number | null, first_team_avg_pa: number | null, 
+/**
+ * Years, with a fraction, at the latest scan's in-game date.
+ */
+first_team_avg_age: number | null, 
+/**
+ * The first team's head coach (contract job Head Coach), if the club has one.
+ */
+head_coach_uid: number | null, head_coach: string | null, 
+/**
+ * The club's own nation (the one the game shows under its name) and its short code.
+ */
+nation: string | null, nation_code: string | null, 
+/**
+ * 1 professional, 2 semi-professional, 3 amateur.
+ */
+professional_status: number | null, 
+/**
+ * Facility levels 1-20, 0 for the game's "None".
+ */
+training_facilities: number | null, youth_facilities: number | null, academy_coaching: number | null, youth_recruitment: number | null, 
+/**
+ * Bank balance in pounds.
+ */
+balance: number | null, 
+/**
+ * The first team's captain and vice captain, if they are people in the database.
+ */
+captain_uid: number | null, captain: string | null, vice_captain_uid: number | null, vice_captain: string | null, 
+/**
+ * The game's reputation level: 0 Obscure, 1 Local, 2 Regional, 3 National, 4 Continental, 5 Worldwide.
+ */
+reputation_level: number | null, 
 /**
  * The values of the query's `columns`, by key; a key is missing when the value is NULL.
  */
@@ -299,11 +347,21 @@ export type StaffProfile = { person: PersonView, ca: number, pa: number, home_re
 
 export type ClubProfile = { club: ClubRow, teams: Array<TeamView>, 
 /**
- * Everyone with a contract at the club (any team), best first, at most `SQUAD_LIMIT`.
+ * Everyone with a contract at the club (any team), best first. The UI shows one team at a time.
  */
-players: Array<PlayerRow>, players_total: number, staff: Array<StaffRow>, staff_total: number, };
+players: Array<PlayerRow>, 
+/**
+ * The team of each person in `players` and `staff` who has one (unique ids are shared by players and staff).
+ */
+squads: Array<SquadPlace>, players_total: number, staff: Array<StaffRow>, staff_total: number, };
 
-export type TeamView = { team_id: number, team_type: number, reputation: number | null, division: string | null, };
+export type TeamView = { team_id: number, team_type: number, reputation: number | null, division: string | null, 
+/**
+ * Players in this team (the team whose squad lists them).
+ */
+players: number, };
+
+export type SquadPlace = { uid: number, team_id: number, };
 
 export type VerificationResult = "match" | "mismatch";
 

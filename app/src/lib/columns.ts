@@ -13,6 +13,7 @@ export const FALLBACK_WIDTH = 120;
 export const DEFAULT_WIDTHS: Record<string, number> = {
   name: 210,
   age: 80,
+  female: 95,
   nation: 150,
   club: 190,
   division: 230,
