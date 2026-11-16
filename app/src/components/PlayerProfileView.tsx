@@ -5,6 +5,7 @@ import { marksFor, pickedRole, rolesFor, topRoles } from "../lib/roles";
 import { GK_TECHNICAL_KEYS, PLAYER_GROUPS, attributeLabel, type Group } from "../lib/groups";
 import { attributeSections } from "../lib/sheet";
 import { useApp } from "../lib/context";
+import { useNav } from "../lib/nav";
 import { formatDate } from "../lib/format";
 import { contractJobName, showContractJob } from "../lib/jobs";
 import { preferredFoot } from "../lib/foot";
@@ -43,6 +44,7 @@ export function ProfileHeader({
   under,
   value,
   extra,
+  afterExtra,
 }: {
   p: PersonView;
   heightCm?: number | null;
@@ -53,8 +55,11 @@ export function ProfileHeader({
   value?: ReactNode;
   /** More facts (reputation), after the contract. */
   extra?: ReactNode;
+  /** Shown after `extra` in place of the contract job (the staff profile puts the job before the reputation). */
+  afterExtra?: ReactNode;
 }) {
   const c = p.contract;
+  const nav = useNav();
   return (
     <section className="card profile-card">
       <div className="profile-side">
@@ -90,8 +95,21 @@ export function ProfileHeader({
       {c ? (
         <dl className="facts">
           <Fact label="Club">
-            <Badge kind="club" uid={c.club_uid} name={c.club} className="pic-inline" />
-            {c.club ?? "(no club)"}
+            {nav.openClub && c.club_uid != null && c.club ? (
+              <button
+                className="link-button"
+                title={`Open ${c.club}'s profile`}
+                onClick={() => nav.openClub?.(c.club_uid as number)}
+              >
+                <Badge kind="club" uid={c.club_uid} name={c.club} className="pic-inline" />
+                {c.club}
+              </button>
+            ) : (
+              <>
+                <Badge kind="club" uid={c.club_uid} name={c.club} className="pic-inline" />
+                {c.club ?? "(no club)"}
+              </>
+            )}
             {c.division ? (
               <span className="muted">
                 {" · "}
@@ -107,9 +125,12 @@ export function ProfileHeader({
             {formatDate(c.expires)}
           </Fact>
           {extra}
-          {showContractJob(p.kind, c.job_type) && (
-            <Fact label="Job">{contractJobName(c.job_type) ?? `Job type ${c.job_type}`}</Fact>
-          )}
+          {/* the contract job, unless the caller places it itself (the staff profile does) */}
+          {afterExtra !== undefined
+            ? afterExtra
+            : showContractJob(p.kind, c.job_type) && (
+                <Fact label="Job">{contractJobName(c.job_type) ?? `Job type ${c.job_type}`}</Fact>
+              )}
           {(c.transfer_listed || c.listed_for_loan || c.listed_by_request || c.not_for_sale || c.release_clause_set) && (
             <Fact label="Status">
               {[
@@ -127,7 +148,13 @@ export function ProfileHeader({
       ) : (
         <>
           <p className="muted">No contract.</p>
-          {(value || extra) && <dl className="facts">{value}{extra}</dl>}
+          {(value || extra || afterExtra) && (
+            <dl className="facts">
+              {value}
+              {extra}
+              {afterExtra}
+            </dl>
+          )}
         </>
       )}
       </div>

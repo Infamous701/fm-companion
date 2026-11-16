@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { StartScreen } from "./components/StartScreen";
+import { NavProvider } from "./lib/nav";
 import { TopBar, type View } from "./components/TopBar";
 import { AppProvider, useApp } from "./lib/context";
 import { describeScan } from "./lib/scanBar";
@@ -70,16 +71,18 @@ function Shell() {
         </div>
       )}
 
+      <NavProvider value={{ openClub: (uid) => onSearch({ kind: "club", uid }) }}>
       <main className={view === "players" || view === "staff" || view === "clubs" ? "page wide" : "page"}>
         {/* kept mounted, so the filters and the page survive a visit to another screen */}
         <div className="players-view" hidden={view !== "players"}>
-          <Players request={request} />
+          <Players request={request} active={view === "players"} />
         </div>
         {view === "staff" && <Staff open={staffOpen} onOpened={() => setStaffOpen(null)} />}
         {view === "clubs" && <Clubs open={clubOpen} onOpened={() => setClubOpen(null)} />}
         {view === "verify" && <Verify />}
         {view === "summary" && <Summary />}
       </main>
+      </NavProvider>
     </div>
   );
 }

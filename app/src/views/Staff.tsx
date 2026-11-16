@@ -11,6 +11,7 @@ import { DensityIcon, SlidersIcon } from "../components/Icons";
 import { Pager } from "../components/Pager";
 import { PanelResizer } from "../components/PanelResizer";
 import { Rating } from "../components/Rating";
+import { WithClubProfile } from "../components/ClubProfileView";
 import { StaffProfileView } from "../components/StaffProfileView";
 import { DropLine, TableHead, type HeaderMenuAt } from "../components/TableHead";
 import { ViewsButton } from "../components/ViewsMenu";
@@ -582,7 +583,11 @@ function OpenStaff({ uid }: { uid: number }) {
       )}
       {profile === undefined && !error && <p className="muted">Loading…</p>}
       {profile === null && <p className="muted">This member of staff is no longer in the database.</p>}
-      {profile && profile.person.uid === uid && <StaffProfileView profile={profile} />}
+      {profile && profile.person.uid === uid && (
+        <WithClubProfile key={uid} name={profile.person.name}>
+          <StaffProfileView profile={profile} />
+        </WithClubProfile>
+      )}
     </>
   );
 }

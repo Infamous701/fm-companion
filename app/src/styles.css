@@ -4805,6 +4805,12 @@ table.list th.dragging .col-resize {
   font-weight: 600;
 }
 
+/* the back button above a profile opened from another (a person from a club, a club from a person): room around it */
+.back-button {
+  margin: 6px 2px 4px;
+  padding: 6px 14px;
+}
+
 /* A name that opens a profile, inside text (the club profile's head coach) */
 .link-button {
   padding: 0;

@@ -1,7 +1,7 @@
 import type { StaffProfile } from "../bindings";
 import { STAFF_GROUPS } from "../lib/groups";
 import { useApp } from "../lib/context";
-import { preferredJobName } from "../lib/jobs";
+import { contractJobName, preferredJobName, showContractJob } from "../lib/jobs";
 import { AttributeGroup, Fact } from "./parts";
 import { AbilityTiles, PersonalityGroup, ProfileHeader } from "./PlayerProfileView";
 import { ReputationBars } from "./ReputationBars";
@@ -14,6 +14,9 @@ export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
   const before = ["Coaching", "Mental", "Knowledge"].flatMap(group);
   const after = ["Medical", "Scouting"].flatMap(group);
   const hidden = STAFF_GROUPS.filter((g) => g.hiddenInGame);
+  // the contract job comes before the reputation, the preferred job after it
+  const contract = sp.person.contract;
+  const job = contract && showContractJob(sp.person.kind, contract.job_type) ? contractJobName(contract.job_type) ?? `Job type ${contract.job_type}` : null;
 
   return (
     <>
@@ -23,12 +26,13 @@ export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
         extra={
           <>
             <Fact label="Gender">{sp.person.is_female ? "Female" : "Male"}</Fact>
-            <Fact label="Preferred job">{preferredJobName(sp.preferred_job) ?? "none"}</Fact>
+            {job && <Fact label="Job">{job}</Fact>}
             <Fact label="Reputation">
               <ReputationBars home={sp.home_reputation} current={sp.current_reputation} world={sp.world_reputation} />
             </Fact>
           </>
         }
+        afterExtra={<Fact label="Preferred job">{preferredJobName(sp.preferred_job) ?? "none"}</Fact>}
       />
 
       <section className="card">

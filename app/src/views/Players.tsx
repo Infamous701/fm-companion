@@ -9,6 +9,7 @@ import { Drawer } from "../components/Drawer";
 import { FilterChips } from "../components/FilterChips";
 import { FilterPanel } from "../components/FilterPanel";
 import { PanelResizer } from "../components/PanelResizer";
+import { WithClubProfile } from "../components/ClubProfileView";
 import { PlayerProfileView } from "../components/PlayerProfileView";
 import { Pager } from "../components/Pager";
 import { Rating } from "../components/Rating";
@@ -140,7 +141,7 @@ const isDensity = (v: unknown): v is "comfortable" | "compact" => v === "comfort
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; page: Page<PlayerRow>; pageNo: number };
 
 /** Players of the save: quick filters, filter chips, a sortable table, and a profile in a side panel. */
-export function Players({ request }: { request: PlayersRequest | null }) {
+export function Players({ request, active = true }: { request: PlayersRequest | null; active?: boolean }) {
   const { money, gender, setGender, dataVersion } = useApp();
   const [defs, setDefs] = useState<FieldDef[] | null>(null);
   const [today, setToday] = useState<string>("");
@@ -166,6 +167,10 @@ export function Players({ request }: { request: PlayersRequest | null }) {
   // the loading bar only appears once a load has taken a moment
   const slowLoad = useDelayedFlag(fetching, LOADING_BAR_DELAY);
   const [openUid, setOpenUid] = useState<number | null>(null);
+  // the screen stays mounted behind the others: a profile left open would still answer the arrow keys there
+  useEffect(() => {
+    if (!active) setOpenUid(null);
+  }, [active]);
   const [panelShown, setPanelShown] = useState(() => loadJson("players.panel", window.innerWidth >= 1100, (v): v is boolean => typeof v === "boolean"));
   // the field a chip click asked the panel to show (a fresh object each time, so the same field again refocuses)
   const [focus, setFocus] = useState<{ field: string } | null>(null);
@@ -659,7 +664,11 @@ function OpenPlayer({ uid }: { uid: number }) {
       )}
       {profile === undefined && !error && <p className="muted">Loading…</p>}
       {profile === null && <p className="muted">This player is no longer in the database.</p>}
-      {profile && profile.person.uid === uid && <PlayerProfileView profile={profile} />}
+      {profile && profile.person.uid === uid && (
+        <WithClubProfile key={uid} name={profile.person.name}>
+          <PlayerProfileView profile={profile} />
+        </WithClubProfile>
+      )}
     </>
   );
 }

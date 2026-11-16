@@ -36,6 +36,7 @@ export const TIPS: Tip[] = [
     text: "Badges, flags and photos come from your own logo and face packs; choose their folder in Settings under Pictures.",
   },
   { id: "search-clubs", added: "2026-11-16", text: "Search finds staff and clubs too: pick a club to open its profile, or Shift+Enter to list its players." },
+  { id: "club-link", added: "2026-11-16", text: "In a player's profile, click the club's name to open that club's profile." },
   { id: "tip-arrows", added: "2026-11-16", text: "Use the ‹ › arrows beside a tip, or the ← → keys, to read the other tips." },
 ];
 

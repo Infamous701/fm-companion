@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ClubProfile, PlayerProfile, StaffProfile, TeamView } from "../bindings";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
@@ -10,6 +10,7 @@ import { countByTeam, initialTeam, membersOf, type TeamKey } from "../lib/squads
 import { clickSquadSort, DEFAULT_SORT, positionRank, sortSquad, type SquadSort } from "../lib/squadSort";
 import { tabForKey } from "../lib/tabs";
 import { teamLabels } from "../lib/teamType";
+import { NavProvider } from "../lib/nav";
 import { Badge, ListBadge, ListPhoto } from "./Badge";
 import { BackIcon, SortDownIcon, SortUpIcon } from "./Icons";
 import { PlayerProfileView } from "./PlayerProfileView";
@@ -51,7 +52,7 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
   if (person) {
     return (
       <>
-        <button className="btn quiet" onClick={() => setPerson(null)}>
+        <button className="btn quiet back-button" onClick={() => setPerson(null)}>
           <BackIcon /> {club.name}
         </button>
         <OpenPerson person={person} />
@@ -342,13 +343,48 @@ function OpenPerson({ person }: { person: Person }) {
       )}
       {profile === undefined && !error && <p className="muted">Loading…</p>}
       {profile === null && <p className="muted">This person is no longer in the database.</p>}
-      {profile && person.kind === "player" && <PlayerProfileView profile={profile as PlayerProfile} />}
-      {profile && person.kind === "staff" && <StaffProfileView profile={profile as StaffProfile} />}
+      {/* inside a club profile the club is already on screen: its name is not a link */}
+      <NavProvider value={{}}>
+        {profile && person.kind === "player" && <PlayerProfileView profile={profile as PlayerProfile} />}
+        {profile && person.kind === "staff" && <StaffProfileView profile={profile as StaffProfile} />}
+      </NavProvider>
     </>
   );
 }
 
 /** Loads a club's profile (re-loaded after a scan). */
+/**
+ * A person's profile in a drawer, where the club's name opens that club's profile in place, with a back button to
+ * the person (as a person opens from a club's squad). The person's profile stays mounted underneath, so going back
+ * finds it as it was. Give it a `key` of the person, so stepping to another person starts again at their profile.
+ */
+export function WithClubProfile({ name, children }: { name: string; children: ReactNode }) {
+  const [clubUid, setClubUid] = useState<number | null>(null);
+  // with a club shown, the drawer's ↑ ↓ (previous / next person) must not move on to another person underneath: they
+  // scroll the club's profile instead
+  useEffect(() => {
+    if (clubUid === null) return;
+    const hold = (e: KeyboardEvent) => {
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") e.stopPropagation();
+    };
+    window.addEventListener("keydown", hold, true);
+    return () => window.removeEventListener("keydown", hold, true);
+  }, [clubUid]);
+  return (
+    <NavProvider value={{ openClub: setClubUid }}>
+      {clubUid !== null && (
+        <>
+          <button className="btn quiet back-button" onClick={() => setClubUid(null)}>
+            <BackIcon /> {name}
+          </button>
+          <OpenClub uid={clubUid} />
+        </>
+      )}
+      <div hidden={clubUid !== null}>{children}</div>
+    </NavProvider>
+  );
+}
+
 export function OpenClub({ uid }: { uid: number }) {
   const { dataVersion } = useApp();
   const [profile, setProfile] = useState<ClubProfile | null | undefined>(undefined);
