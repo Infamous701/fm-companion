@@ -156,11 +156,11 @@ The start screen (`components/StartScreen.tsx`) has the greeting, the steps, a t
 
 ## 5. Housekeeping
 
-- [ ] README: credit sortitoutsi.net and edgardavids8 ("FM26: Important Attributes for Every Role", content 75078)
-      for the base role lists.
-- [ ] `docs/verification.md`: game 27.0.1.0 works with the `fm27-27.0` layout.
-- [ ] `PlayerRoles.close` (0.3) is still sent with every profile and nothing in the UI uses it. Remove it with the
-      next change to the Rust types and bindings.
+- [x] README: credit sortitoutsi.net and edgardavids8 ("FM26: Important Attributes for Every Role", content 75078)
+      for the base role lists. Done 2026-11-16.
+- [x] `docs/verification.md`: game 27.0.1.0 works with the `fm27-27.0` layout. Done 2026-11-16 (the header).
+- [x] `PlayerRoles.close` (0.3) was sent with every profile and nothing in the UI used it. Removed 2026-11-16 (#20);
+      the 0.3 stays in `roles/fm27.json` as a research finding (near-ties in the game's role order).
 - [ ] The database holds scans of two different saves (Aveley and Liverpool). CLAUDE.md already says scan history is
       provisional: delete `fm-companion.db` and rescan once.
 - [ ] The remote branch `ccr-cd1bc86e-rzieq3` (2026-11-13) holds two commits adding

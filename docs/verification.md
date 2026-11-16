@@ -1,6 +1,8 @@
 # What has been checked against the game
 
-FM27, `game_plugin.dll` 27.0.0.0, layout `fm27-27.0`, one save ("G Infamous", Aveley). Checked on 2026-11-10.
+FM27, layout `fm27-27.0`. First checked on 2026-11-10 with `game_plugin.dll` 27.0.0.0 and one save ("G Infamous",
+Aveley). From 2026-11-15 the game is version 27.0.1.0 and a new save (Liverpool): the same layout works unchanged,
+full scans succeed, and the rows dated 2026-11-15 were checked on it. Rows dated earlier were checked on 27.0.0.0.
 The layout files carry the same status field by field (`verified`, `unverified_keys`, `_note`); this page is the summary.
 
 **Verified** means a value read by the scanner was compared with what FM shows and matched.
