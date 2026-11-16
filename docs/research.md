@@ -69,7 +69,7 @@ Would feed the attributes-at-PA model with a realistic target instead of PA. Pla
 
 ### 5. Out-of-possession roles
 
-Set aside 2026-11-13, restarted 2026-11-14. `roles/fm27.json` now has 39 out-of-possession roles read from FM27 profile screenshots (key and preferable attributes, role lists per position). Next: role orders from the game to fit a scoring block, then code and UI. What is left, and what each step needs, is in `docs/backlog.md`.
+Set aside 2026-11-13, restarted 2026-11-14, parked 2026-11-15. `roles/fm27.json` has 39 out-of-possession roles read from FM27 profile screenshots (key and preferable attributes, role lists per position). 164 role orders (80 Liverpool, 84 Arsenal) were collected; no scoring rule holds on the second club: the best rules fitted on Liverpool reach Kendall tau 0.52-0.57 on Arsenal (0.80 for in possession on a held-out club). Only the 12+ listing threshold and an Outlet penalty hold on both. Not shown in the app. Evidence, and what reopening it needs, in `docs/backlog.md`; data and scripts in `research/roles/`.
 
 ## Attributes at PA in the app: what was built, what is left
 

@@ -4,8 +4,8 @@ Everything we have discussed and not built, set aside, left unchecked or decided
 order itself is in `docs/design.md`; the research behind some items is in `docs/research.md`, which is kept in step
 with this file.
 
-Last updated 2026-11-16: start screen extras added (section 2). Before that 2026-11-14, after PR #8 (role ratings,
-attributes at potential, the Best roles card).
+Last updated 2026-11-16: sections 1 and 7 brought up to date with PRs #13-#18; start screen extras added (section 2). Before that 2026-11-15, out-of-possession roles
+parked (section 2), and 2026-11-14, after PR #8 (role ratings, attributes at potential, the Best roles card).
 
 **Status words:** **next** (the plan says so), **deferred** (wanted, not now), **parked** (set aside on purpose),
 **open** (a question we have not answered), **unchecked** (built, but not seen or measured), **skipped** (offered or
@@ -15,14 +15,12 @@ discussed, not done), **decided against** (said no, with the reason, so it does 
 
 | Item | Notes |
 |---|---|
-| Club profile (the rest of build step 5) | Plan file in CLAUDE.md. The staff and club lists are built (fixed columns; rows of the club list open nothing yet); the club_profile command exists, no screen yet. Proposed: a club list (club, division, reputation, first-team players, average CA) and a club profile in the drawer (teams, squad, staff; a person opens with a back arrow). Verify: a club's squad against FM's squad screen (needs the game). |
-| Staff list: the one-line filter box | Done (2026-11-16): on the Staff screen, filters and `col` typed in the top-bar search box read the staff field list and go to the Staff list (elsewhere they go to Players). Columns (picker, sets, move, resize, heading menu) and saved views were already shared with Players. Row can move to section 7 when that is next tidied. |
 | Names for contract job types | All 15 preferred jobs are named (matched in FM on 2026-11-14) and shown in the staff profile. The Staff list's Job column is the contract job only, and every code in the data is named. 12, 22, 26, 34 and 50 are named from a 100% pairing with the preferred job, the rest from one person per code checked in FM. No Preferred job column in the list yet. Preferred 8 is named "Chairperson", but Florentino Pérez (President) has it too. |
 | `fm-input`, milestone 5; Mac support | In `docs/design.md`; not started. |
 
 ## 2. Features not built
 
-### Out-of-possession roles (data and role orders read 2026-11-14; no scoring rule found yet; code and UI open)
+### Out-of-possession roles (parked 2026-11-15: no scoring rule holds on a second club; not shown in the app)
 
 - **Data we have:** 39 roles in `roles/fm27.json`, all read from FM27 profile screenshots (Liverpool save, 2026-11-14):
   key (pink) and preferable (violet) attributes, and the role list the game shows at each position. The FM26 article's
@@ -43,16 +41,27 @@ discussed, not done), **decided against** (said no, with the reason, so it does 
   - Per-role `moves_to` destinations (greedy search, as for in possession): 0.74 on the lists fitted, but 0.62-0.64
     held out, so no real gain; several picked destinations make no sense (Winger -> AML). Not adopted.
   - Worst positions: AMC (0.03), wingers and strikers (0.33-0.40), DC (0.44); best: DM, MR, DL, WBL (0.80-1.0).
-- **Not tried yet:** reading the star ratings too (most lists have equal stars, so the order within a star level
-  decides); attribute weights other than key/preferable (the role's full weight table may not be what the profile
-  highlights); a second save to rule out a Liverpool-only pattern.
-- **Next:** decide whether key-only (tau 0.61) is good enough to show, with a caveat, or keep digging first.
-- **Code:** a scoring block per phase in the roles file; `fm-store::roles` rates both (today it filters to the one
-  scored phase); `PlayerRoles` per phase in the profile; At PA re-rates both (the projection keeps using the
-  in-possession best role's position).
-- **UI:** a second short list on the card ("Out of possession: top 3") is my recommendation; an In / Out switch is
-  the alternative. The game highlights out-of-possession roles pink and violet: using them needs two more colour
-  tokens in each of the 10 themes (the theme test checks completeness), or reuse green and blue.
+- **Second round (2026-11-15), all figures held out:**
+  - Offsets per role type (`oop-prior.js`, leave one player out on Liverpool): Outlet -0.75 and Holding +0.5 took tau
+    from 0.61 to 0.72; one offset per role type 0.725; one per role 0.716.
+  - "Unnecessary" penalties at DC and GK (`oop-unnecessary.js`): the game does not highlight unnecessary attributes
+    and the FM26 article lists none out of possession, so they were searched. Held out they made it worse (0.45 to
+    0.28) and the picks made no sense (crossing on Line-Holding Goalkeeper).
+  - **A second club:** 84 lists from 21 Arsenal players in the same save (10 at DC, 4 at GK), captured by Claude Code
+    driving the game window, in `research/roles/oop-orders-arsenal.txt`; scan of the same moment `fm-oop2.db` and
+    `raw-2026-07-14.csv`, outside the repo. Every rule fitted on Liverpool, scored on Arsenal (`oop-arsenal-test.js`):
+    key average 0.52, + Outlet only 0.565, + Outlet and Holding 0.55, one offset per role type 0.57, one per role 0.47.
+    Raw 0-100 attributes instead of 1-20 change nothing (0.52-0.57). DC stays 0.44, GK 0.17.
+  - What holds on both clubs: the 12+ listing threshold, and Outlet roles rank lower than their key attributes say.
+    The Holding bonus was a Liverpool pattern (it hurts Arsenal's full-backs).
+- **Decision:** not shown in the app. About 0.55 on a club never fitted means the order would often be wrong; in
+  possession reached 0.80 on a held-out club. The game uses something we do not read (perhaps a full weight table
+  per role that the highlights do not show).
+- **To reopen it needs** a source for the weights (like the FM26 article was for in possession), or many more lists
+  (several hundred) to fit per-attribute weights. Stars stay ruled out (section 6).
+- **If it is ever built:** a scoring block per phase in the roles file; `fm-store::roles` rates both (today it filters
+  to the one scored phase); `PlayerRoles` per phase in the profile; a second short list on the card ("Out of
+  possession: top 3").
 
 ### Club details from the game (steps 1-3 done 2026-11-15)
 
@@ -114,13 +123,11 @@ The start screen (`components/StartScreen.tsx`) has the greeting, the steps, a t
   nothing). My squad is greyed out, with the same note as the My team filter, when the scan found no club for the
   manager. On later launches they open the last scan's data while a new scan runs, and the lists refresh after it.
 - **The manager's club badge (deferred):** large and faint over the centre circle. The badge comes from the user's
-  logo pack, not the game: pack `config.xml` files map `graphics/pictures/club/<id>/logo` to a file, the same format
-  `app/src-tauri/src/photos.rs` already reads for portraits (the lookup would collect club logos in the same pass and a
-  command would return one; read from the folder each time, nothing copied). Checked 2026-11-16 on the user's
-  folder: the TCM26 Megapack has about 70,000 such mappings, including Liverpool (676 -> `TCM1_676.png`). The game's
-  built-in badges sit inside its archives and cannot be read, so without a pack the club's name is shown faintly
-  instead; on a first run (no club known) neither. The same lookup could later give badges to the club profile and
-  the Clubs list.
+  logo pack, not the game. Since PR #17 the picture lookup (`app/src-tauri/src/photos.rs`) already reads club logos
+  and serves them at `pic://club/<id>` (`components/Badge.tsx`), so only the start-screen placement is left. Checked
+  2026-11-16 on the user's folder: the TCM26 Megapack has about 70,000 such mappings, including Liverpool (676 ->
+  `TCM1_676.png`). The game's built-in badges sit inside its archives and cannot be read, so without a pack the
+  club's name is shown faintly instead; on a first run (no club known) neither.
 - **Formation dots (deferred, needs research first):** the user's eleven on the pitch in the last-used shape. The
   scanner does not read tactics: formations are under "Not decoded yet" in `docs/verification.md`, and no layout
   covers them. It needs the club's tactic found in FM27's memory, added to the layout file and checked against the
@@ -156,7 +163,9 @@ The start screen (`components/StartScreen.tsx`) has the greeting, the steps, a t
       next change to the Rust types and bindings.
 - [ ] The database holds scans of two different saves (Aveley and Liverpool). CLAUDE.md already says scan history is
       provisional: delete `fm-companion.db` and rescan once.
-- [ ] The remote branch `ccr-cd1bc86e-rzieq3` predates this work; find out what it is, then keep or delete it.
+- [ ] The remote branch `ccr-cd1bc86e-rzieq3` (2026-11-13) holds two commits adding
+      `docs/genie-scout-default-weights.json` (Genie Scout's default rating coefficients, with a Winger tab), not on
+      `main` and used by nothing. Keep it as reference data (merge the file) or delete the branch: the user decides.
 
 ## 6. Decided against or skipped
 
@@ -186,6 +195,15 @@ The start screen (`components/StartScreen.tsx`) has the greeting, the steps, a t
 
 ## 7. Closed recently
 
+- PRs #13-#18 merged 2026-11-15/16:
+  - Club profile (the rest of build step 5, #13): opens from a Clubs list row, a search pick or the club link in a
+    player or staff profile (#18, with a back button to the person). It has team buttons (First team, U21, U18...),
+    Players | Staff tabs and sortable squad tables; a person opens from a squad with a back arrow. Checked against the
+    game: Arsenal's first team is the 25 on the Squad screen, and all 82 staff match on name, age, team and job.
+  - Staff list: filters and `col` typed in the top-bar search box go to the Staff list on the Staff screen.
+  - Settings dialog (#14), start screen and a centred search box (#15), the pitch backdrop (#16), badges, flags and
+    photos across the app, and unseen tips first (#17).
+- The merged branches `claude/badges-headers` and `claude/club-link` are deleted, locally and on GitHub.
 - PR #8 merged 2026-11-14: role ratings, attributes at potential, the Best roles card, `fm-cli raw-attributes`.
 - The merged branches (`claude/role-ratings`, `claude/potential-projection`, `claude/attributes-at-pa`,
   `claude/profile-roles`) are deleted, locally and on GitHub; `aveley-raw.csv` is out of the repo.

@@ -57,11 +57,11 @@ staff and clubs. Windows first, Mac later.
   bundled from `@fontsource-variable` (Hanken Grotesk for text, Sofia Sans Condensed for headings and figures) so
   the app works offline, design tokens at the
   top of `app/src/styles.css`. Per-viewer choices (theme, filters, columns) are kept in local storage. Step 5 of the plan (staff and club lists, club profile) is
-  under way: the Staff tab is built (`views/Staff.tsx`: standard columns from `lib/staffColumns.ts`, plus any staff field as a column
+  built: the Staff tab is built (`views/Staff.tsx`: standard columns from `lib/staffColumns.ts`, plus any staff field as a column
   and saved views, with the same shared pieces as Players: `lib/useColumnDrag.ts`, `components/TableHead.tsx`,
   `ColumnsMenu.tsx`, `HeaderMenu.tsx`, `lib/useSavedViews.ts`; layout kept under `staff.*`; sortable, the filter panel with a
   staff layout (`lib/panel.ts`, no player quick filters), filter chips, a pager, and the staff profile in the drawer; the Tauri
-  commands `list_staff`, `list_clubs` and `club_profile` exist). The Clubs tab is built (`views/Clubs.tsx`, `lib/clubColumns.ts`: fixed columns, filter panel with Club and Squad sections; rows open nothing yet). Next: the club profile (teams, squad, staff; a person opens with a back arrow). The plan:
+  commands `list_staff`, `list_clubs` and `club_profile` exist). The Clubs tab is built (`views/Clubs.tsx`, `lib/clubColumns.ts`: fixed columns, filter panel with Club and Squad sections). The club profile is built (`components/ClubProfileView.tsx`, in the drawer from a Clubs row, a search pick or the club link in a person's profile: team buttons, Players | Staff tabs, sortable squad tables (`lib/squadSort.ts`); a person opens from a squad with a back arrow). Step 5 is done; what is next is in `docs/backlog.md` section 1. The plan:
   `%USERPROFILE%\.claude\plans\read-claude-md-and-docs-design-md-valiant-grove.md`.
 - Search and global settings (top bar). One search box (`components/SearchBar.tsx`, logic in `lib/search.ts`;
   `/` or Ctrl+K focuses it) does both jobs: a line that parses cleanly as filters previews as chips and Enter adds

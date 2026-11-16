@@ -1,0 +1,89 @@
+# Out-of-possession role lists in the order FM27 shows them on the profile, Arsenal players in the Liverpool save
+# "Test G" (2026-11-15, in-game 2026-07-14, game 27.0.1.0). Captured by Claude Code driving the game window
+# (profile -> Out of Possession -> each position dot) and read from the screenshots. Scan of the same moment:
+# fm-oop2.db (a copy of fm-companion.db, scan 64), kept outside the repo. Same format as oop-orders.txt.
+# This club was never used to fit anything: it is the held-out check for the Liverpool fit.
+29111433 | David Raya | GK | Goalkeeper; Sweeper Keeper; Line-Holding Goalkeeper
+49040115 | Illan Meslier | GK | Goalkeeper; Sweeper Keeper; Line-Holding Goalkeeper
+67157624 | Kepa Arrizabalaga | GK | Goalkeeper; Line-Holding Goalkeeper; Sweeper Keeper
+2000047223 | Remy Mitchell | GK | Line-Holding Goalkeeper; Sweeper Keeper; Goalkeeper
+19242094 | Gabriel | DC | Wide Centre-Back; Stopping Centre-Back; Centre-Back; Stopping Wide Centre-Back; Covering Centre-Back; Covering Wide Centre-Back
+29141472 | Benjamin White | DC | Wide Centre-Back; Covering Wide Centre-Back; Stopping Wide Centre-Back; Centre-Back; Stopping Centre-Back; Covering Centre-Back
+29141472 | Benjamin White | DR | Full-Back; Holding Full-Back; Pressing Full-Back
+29141472 | Benjamin White | DM | Dropping Defensive Midfielder; Screening Defensive Midfielder; Defensive Midfielder; Wide Covering Defensive Midfielder; Pressing Defensive Midfielder
+29141472 | Benjamin White | WBR | Wing-Back; Holding Wing-Back; Pressing Wing-Back
+29141827 | Ezri Konsa | DC | Covering Wide Centre-Back; Wide Centre-Back; Covering Centre-Back; Centre-Back; Stopping Wide Centre-Back; Stopping Centre-Back
+29141827 | Ezri Konsa | DR | Full-Back; Holding Full-Back; Pressing Full-Back
+49039004 | William Saliba | DC | Centre-Back; Wide Centre-Back; Stopping Centre-Back; Stopping Wide Centre-Back; Covering Centre-Back; Covering Wide Centre-Back
+49039004 | William Saliba | DR | Holding Full-Back; Pressing Full-Back; Full-Back
+2000030816 | Cristhian Mosquera | DC | Stopping Wide Centre-Back; Wide Centre-Back; Stopping Centre-Back; Centre-Back; Covering Centre-Back; Covering Wide Centre-Back
+2000030816 | Cristhian Mosquera | DR | Full-Back; Pressing Full-Back; Holding Full-Back
+2000030816 | Cristhian Mosquera | WBR | Pressing Wing-Back; Wing-Back; Holding Wing-Back
+37063644 | Jurriën Timber | DC | Covering Wide Centre-Back; Stopping Wide Centre-Back; Wide Centre-Back; Covering Centre-Back; Stopping Centre-Back; Centre-Back
+37063644 | Jurriën Timber | DL | Full-Back; Holding Full-Back; Pressing Full-Back
+37063644 | Jurriën Timber | DR | Full-Back; Holding Full-Back; Pressing Full-Back
+37063644 | Jurriën Timber | DM | Dropping Defensive Midfielder; Screening Defensive Midfielder; Defensive Midfielder; Pressing Defensive Midfielder; Wide Covering Defensive Midfielder
+37063644 | Jurriën Timber | WBR | Holding Wing-Back; Pressing Wing-Back; Wing-Back
+43424738 | Riccardo Calafiori | DC | Wide Centre-Back; Stopping Wide Centre-Back; Covering Wide Centre-Back; Centre-Back; Stopping Centre-Back; Covering Centre-Back
+43424738 | Riccardo Calafiori | DL | Full-Back; Holding Full-Back; Pressing Full-Back
+43424738 | Riccardo Calafiori | WBL | Holding Wing-Back; Pressing Wing-Back; Wing-Back
+86066853 | Piero Hincapié | DC | Stopping Wide Centre-Back; Stopping Centre-Back; Wide Centre-Back; Centre-Back; Covering Wide Centre-Back; Covering Centre-Back
+86066853 | Piero Hincapié | DL | Pressing Full-Back; Full-Back; Holding Full-Back
+86066853 | Piero Hincapié | WBL | Pressing Wing-Back; Wing-Back; Holding Wing-Back
+2000030816 | Cristhian Mosquera | DL | Pressing Full-Back; Full-Back; Holding Full-Back
+2000283274 | Myles Lewis-Skelly | DL | Pressing Full-Back; Holding Full-Back; Full-Back
+2000283274 | Myles Lewis-Skelly | WBL | Pressing Wing-Back; Holding Wing-Back; Wing-Back
+2000283274 | Myles Lewis-Skelly | DM | Wide Covering Defensive Midfielder; Pressing Defensive Midfielder; Defensive Midfielder; Dropping Defensive Midfielder; Screening Defensive Midfielder
+2000283274 | Myles Lewis-Skelly | MC | Central Midfielder; Pressing Central Midfielder; Wide Covering Central Midfielder; Screening Central Midfielder
+19297055 | Bruno Guimarães | DM | Pressing Defensive Midfielder; Defensive Midfielder; Wide Covering Defensive Midfielder; Dropping Defensive Midfielder; Screening Defensive Midfielder
+19297055 | Bruno Guimarães | MC | Pressing Central Midfielder; Central Midfielder; Wide Covering Central Midfielder; Screening Central Midfielder
+19297055 | Bruno Guimarães | AMC | Tracking Attacking Midfielder; Attacking Midfielder; Central Outlet Attacking Midfielder; Splitting Outlet Attacking Midfielder
+28106491 | Declan Rice | DC | Centre-Back; Stopping Centre-Back; Covering Wide Centre-Back; Wide Centre-Back; Covering Centre-Back; Stopping Wide Centre-Back
+28106491 | Declan Rice | DM | Defensive Midfielder; Screening Defensive Midfielder; Pressing Defensive Midfielder; Wide Covering Defensive Midfielder; Dropping Defensive Midfielder
+28106491 | Declan Rice | DR | Full-Back; Pressing Full-Back; Holding Full-Back
+28106491 | Declan Rice | MC | Central Midfielder; Pressing Central Midfielder; Screening Central Midfielder; Wide Covering Central Midfielder
+67211760 | Mikel Merino | DC | Stopping Centre-Back; Centre-Back; Wide Centre-Back; Stopping Wide Centre-Back; Covering Centre-Back; Covering Wide Centre-Back
+67211760 | Mikel Merino | DM | Pressing Defensive Midfielder; Dropping Defensive Midfielder; Defensive Midfielder; Screening Defensive Midfielder; Wide Covering Defensive Midfielder
+67211760 | Mikel Merino | MC | Pressing Central Midfielder; Central Midfielder; Screening Central Midfielder; Wide Covering Central Midfielder
+67211760 | Mikel Merino | AMC | Tracking Attacking Midfielder; Attacking Midfielder; Central Outlet Attacking Midfielder; Splitting Outlet Attacking Midfielder
+67211760 | Mikel Merino | ST | Tracking Centre Forward; Centre Forward; Central Outlet Centre Forward; Splitting Outlet Centre Forward
+67246385 | Martín Zubimendi | DM | Screening Defensive Midfielder; Defensive Midfielder; Pressing Defensive Midfielder; Wide Covering Defensive Midfielder; Dropping Defensive Midfielder
+67246385 | Martín Zubimendi | DR | Full-Back; Holding Full-Back; Pressing Full-Back
+67246385 | Martín Zubimendi | MC | Central Midfielder; Screening Central Midfielder; Pressing Central Midfielder; Wide Covering Central Midfielder
+53095137 | Martin Ødegaard | DM | Pressing Defensive Midfielder; Defensive Midfielder; Wide Covering Defensive Midfielder; Screening Defensive Midfielder; Dropping Defensive Midfielder
+53095137 | Martin Ødegaard | MC | Central Midfielder; Wide Covering Central Midfielder; Pressing Central Midfielder; Screening Central Midfielder
+53095137 | Martin Ødegaard | MR | Wide Midfielder; Wide Outlet Wide Midfielder; Tracking Wide Midfielder
+53095137 | Martin Ødegaard | AMC | Attacking Midfielder; Central Outlet Attacking Midfielder; Tracking Attacking Midfielder; Splitting Outlet Attacking Midfielder
+53095137 | Martin Ødegaard | AMR | Inside Outlet Winger; Winger; Wide Outlet Winger; Tracking Winger
+91151081 | Kai Havertz | MC | Pressing Central Midfielder; Central Midfielder; Wide Covering Central Midfielder; Screening Central Midfielder
+91151081 | Kai Havertz | ML | Wide Midfielder; Tracking Wide Midfielder; Wide Outlet Wide Midfielder
+91151081 | Kai Havertz | MR | Wide Midfielder; Tracking Wide Midfielder; Wide Outlet Wide Midfielder
+91151081 | Kai Havertz | AMC | Attacking Midfielder; Tracking Attacking Midfielder; Central Outlet Attacking Midfielder; Splitting Outlet Attacking Midfielder
+91151081 | Kai Havertz | AML | Inside Outlet Winger; Winger; Tracking Winger; Wide Outlet Winger
+91151081 | Kai Havertz | AMR | Inside Outlet Winger; Winger; Tracking Winger; Wide Outlet Winger
+91151081 | Kai Havertz | ST | Centre Forward; Tracking Centre Forward; Central Outlet Centre Forward; Splitting Outlet Centre Forward
+29156522 | Ebere Eze | MC | Wide Covering Central Midfielder; Pressing Central Midfielder; Central Midfielder; Screening Central Midfielder
+29156522 | Ebere Eze | ML | Wide Midfielder; Wide Outlet Wide Midfielder; Tracking Wide Midfielder
+29156522 | Ebere Eze | MR | Wide Midfielder; Wide Outlet Wide Midfielder; Tracking Wide Midfielder
+29156522 | Ebere Eze | AMC | Attacking Midfielder; Central Outlet Attacking Midfielder; Splitting Outlet Attacking Midfielder; Tracking Attacking Midfielder
+29156522 | Ebere Eze | AML | Inside Outlet Winger; Winger; Wide Outlet Winger; Tracking Winger
+29156522 | Ebere Eze | AMR | Inside Outlet Winger; Winger; Wide Outlet Winger; Tracking Winger
+36152916 | Christos Tzolis | ML | Wide Midfielder; Tracking Wide Midfielder; Wide Outlet Wide Midfielder
+36152916 | Christos Tzolis | MR | Wide Midfielder; Tracking Wide Midfielder; Wide Outlet Wide Midfielder
+36152916 | Christos Tzolis | AMC | Attacking Midfielder; Tracking Attacking Midfielder; Splitting Outlet Attacking Midfielder; Central Outlet Attacking Midfielder
+36152916 | Christos Tzolis | AML | Winger; Tracking Winger; Wide Outlet Winger; Inside Outlet Winger
+36152916 | Christos Tzolis | AMR | Winger; Tracking Winger; Wide Outlet Winger; Inside Outlet Winger
+36152916 | Christos Tzolis | ST | Centre Forward; Tracking Centre Forward; Splitting Outlet Centre Forward; Central Outlet Centre Forward
+37076092 | Noni Madueke | MC | Pressing Central Midfielder; Wide Covering Central Midfielder; Central Midfielder; Screening Central Midfielder
+37076092 | Noni Madueke | ML | Wide Midfielder; Wide Outlet Wide Midfielder; Tracking Wide Midfielder
+37076092 | Noni Madueke | MR | Wide Midfielder; Wide Outlet Wide Midfielder; Tracking Wide Midfielder
+37076092 | Noni Madueke | AMC | Splitting Outlet Attacking Midfielder; Attacking Midfielder; Central Outlet Attacking Midfielder; Tracking Attacking Midfielder
+37076092 | Noni Madueke | AML | Winger; Wide Outlet Winger; Inside Outlet Winger; Tracking Winger
+37076092 | Noni Madueke | AMR | Winger; Wide Outlet Winger; Inside Outlet Winger; Tracking Winger
+2000283271 | Ethan Nwaneri | MC | Wide Covering Central Midfielder; Pressing Central Midfielder; Central Midfielder; Screening Central Midfielder
+2000283271 | Ethan Nwaneri | ML | Wide Midfielder; Tracking Wide Midfielder; Wide Outlet Wide Midfielder
+2000283271 | Ethan Nwaneri | MR | Wide Midfielder; Tracking Wide Midfielder; Wide Outlet Wide Midfielder
+2000283271 | Ethan Nwaneri | AMC | Splitting Outlet Attacking Midfielder; Central Outlet Attacking Midfielder; Tracking Attacking Midfielder; Attacking Midfielder
+2000283271 | Ethan Nwaneri | AML | Winger; Tracking Winger; Wide Outlet Winger; Inside Outlet Winger
+2000283271 | Ethan Nwaneri | AMR | Winger; Tracking Winger; Wide Outlet Winger; Inside Outlet Winger
+2000283271 | Ethan Nwaneri | ST | Tracking Centre Forward; Splitting Outlet Centre Forward; Central Outlet Centre Forward; Centre Forward
