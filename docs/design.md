@@ -162,7 +162,7 @@ The schema has 19 tables in four groups, plus four views the UI queries. The ful
 | People | `player_attribute` | One row per player per attribute | Yes |
 | People | `staff`, `staff_attribute` | Ability, reputation, preferred job, attributes | Yes |
 | History | `person_snapshot` | Ability, potential, value and club per person per scan, written only on change | No |
-| User data | `shortlist`, `filter_preset`, `setting` | The user's own data | No |
+| User data | `shortlist_list`, `shortlist_entry`, `person_note`, `filter_preset`, `setting`, `verification` | The user's own data | No |
 | Internal | `schema_version` | Migration bookkeeping | No |
 
 The choices that matter:

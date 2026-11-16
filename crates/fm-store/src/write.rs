@@ -168,6 +168,21 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         params![data.manager_name],
         |r| r.get(0),
     )?;
+    // Every save has a default shortlist, the one a star adds to: made with the save, and again if it is ever missing.
+    // (Nothing on any list is touched.)
+    tx.execute(
+        "INSERT INTO shortlist_list (save_id, name, is_default)
+         SELECT ?1, 'Shortlist', 1
+         WHERE NOT EXISTS (SELECT 1 FROM shortlist_list WHERE save_id = ?1 AND is_default = 1)
+           AND NOT EXISTS (SELECT 1 FROM shortlist_list WHERE save_id = ?1 AND name = 'Shortlist' COLLATE NOCASE)",
+        params![save_id],
+    )?;
+    tx.execute(
+        "UPDATE shortlist_list SET is_default = 1
+         WHERE list_id = (SELECT MIN(list_id) FROM shortlist_list WHERE save_id = ?1)
+           AND NOT EXISTS (SELECT 1 FROM shortlist_list WHERE save_id = ?1 AND is_default = 1)",
+        params![save_id],
+    )?;
 
     // A save loaded from an earlier point: history after this in-game date no longer happened.
     let snapshots_rewound = match &data.game_date {

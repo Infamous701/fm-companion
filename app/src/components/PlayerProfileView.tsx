@@ -13,6 +13,8 @@ import { abilityBand, isTopRating, ratingBand } from "../lib/ratings";
 import { SHIRT_PATH, SHIRT_VIEWBOX } from "../lib/shirt";
 import { Badge } from "./Badge";
 import { CopyButton } from "./CopyButton";
+import { NoteBox } from "./NoteBox";
+import { Star } from "./Star";
 import { PersonPhoto } from "./PersonPhoto";
 import { PositionList } from "./PositionList";
 import { PositionRatings } from "./PositionRatings";
@@ -68,6 +70,7 @@ export function ProfileHeader({
       </div>
       <div className="profile-main">
       <h2>
+        <Star uid={p.uid} name={p.name} hotkey size={18} />
         {p.name}
         <CopyButton text={p.name} label="Copy name" /> <span className="person-id">ID {p.uid}</span>
         {c?.squad_number != null && (
@@ -157,6 +160,7 @@ export function ProfileHeader({
           )}
         </>
       )}
+      <NoteBox uid={p.uid} name={p.name} />
       </div>
     </section>
   );

@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex};
 
 use fm_layout::LayoutSet;
 use fm_store::{
-    ClubProfile, ClubRow, DbSummary, FieldDef, Page, PersonHit, PlaceHit, PlayerProfile, PlayerRow, Preset, PresetDef, Query, StaffProfile, StaffRow, Store,
-    Subject, Suggested, VerificationCounts, VerificationEntry, VerificationResult,
+    ClubProfile, ClubRow, DbSummary, FieldDef, Page, PersonHit, PersonLists, PlaceHit, PlayerProfile, PlayerRow, Preset, PresetDef, Query,
+    Shortlist, ShortlistEntry, StaffProfile, StaffRow, Store, Subject, Suggested, VerificationCounts, VerificationEntry, VerificationResult,
 };
 use serde::Serialize;
 use tauri::{Emitter, Manager};
@@ -307,6 +307,62 @@ fn verification_clear(state: tauri::State<AppState>, uid: u32) -> Result<bool, S
     with_store(&state, |s| db(s.verification_clear(uid)))
 }
 
+// ---- shortlists and notes (per save: the save of the latest complete scan)
+
+#[tauri::command]
+fn shortlists(state: tauri::State<AppState>) -> Result<Vec<Shortlist>, String> {
+    with_store(&state, |s| db(s.shortlists()))
+}
+
+#[tauri::command]
+fn shortlist_entries(state: tauri::State<AppState>) -> Result<Vec<ShortlistEntry>, String> {
+    with_store(&state, |s| db(s.shortlist_entries()))
+}
+
+#[tauri::command]
+fn shortlist_create(state: tauri::State<AppState>, name: String) -> Result<i64, String> {
+    with_store(&state, |s| db(s.shortlist_create(&name)))
+}
+
+#[tauri::command]
+fn shortlist_rename(state: tauri::State<AppState>, id: i64, name: String) -> Result<(), String> {
+    with_store(&state, |s| db(s.shortlist_rename(id, &name)))
+}
+
+#[tauri::command]
+fn shortlist_delete(state: tauri::State<AppState>, id: i64) -> Result<bool, String> {
+    with_store(&state, |s| db(s.shortlist_delete(id)))
+}
+
+/// Makes another list the save's default (the one a star adds to).
+#[tauri::command]
+fn shortlist_set_default(state: tauri::State<AppState>, id: i64) -> Result<(), String> {
+    with_store(&state, |s| db(s.shortlist_set_default(id)))
+}
+
+/// Puts a person on a list or takes them off; no list means the default one. Returns the list's id.
+#[tauri::command]
+fn shortlist_set(state: tauri::State<AppState>, uid: u32, list: Option<i64>, on: bool) -> Result<i64, String> {
+    with_store(&state, |s| db(s.shortlist_set(uid, list, on)))
+}
+
+/// Takes a person off every list. Returns how many they were on.
+#[tauri::command]
+fn shortlist_clear(state: tauri::State<AppState>, uid: u32) -> Result<usize, String> {
+    with_store(&state, |s| db(s.shortlist_clear(uid)))
+}
+
+#[tauri::command]
+fn person_lists(state: tauri::State<AppState>, uid: u32) -> Result<PersonLists, String> {
+    with_store(&state, |s| db(s.person_lists(uid)))
+}
+
+/// Sets the note on a person; empty removes it.
+#[tauri::command]
+fn note_set(state: tauri::State<AppState>, uid: u32, note: String) -> Result<(), String> {
+    with_store(&state, |s| db(s.note_set(uid, &note)))
+}
+
 #[tauri::command]
 fn verification_counts(state: tauri::State<AppState>) -> Result<VerificationCounts, String> {
     with_store(&state, |s| db(s.verification_counts()))
@@ -485,6 +541,16 @@ pub fn run() {
             verification_clear,
             verification_counts,
             verifications,
+            shortlists,
+            shortlist_entries,
+            shortlist_create,
+            shortlist_rename,
+            shortlist_delete,
+            shortlist_set_default,
+            shortlist_set,
+            shortlist_clear,
+            person_lists,
+            note_set,
             setting_get,
             setting_set,
             scan_status,

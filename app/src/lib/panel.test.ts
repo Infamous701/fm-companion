@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FieldDef, Filter } from "../bindings";
-import { activeCount, buildSections, clearSection, DEFAULT_OPEN, isOpen, isOpenMap, QUICK_SECTION, sectionOfField } from "./panel";
+import { activeCount, buildSections, clearSection, DEFAULT_OPEN, isOpen, isOpenMap, QUICK_SECTION, sectionOfField, SHORTLIST_SECTION } from "./panel";
 
 const d = (key: string, kind: FieldDef["kind"] = "number", group = "g"): FieldDef => ({ key, label: key, kind, group });
 const CATALOGUE: FieldDef[] = [
@@ -163,5 +163,25 @@ describe("panel sections for clubs", () => {
       ["Facilities", ["training_facilities", "youth_facilities", "academy_coaching", "youth_recruitment"]],
       ["Finances", ["balance"]],
     ]);
+  });
+});
+
+describe("the Shortlists section", () => {
+  const f = (key: string, label: string, kind: FieldDef["kind"], group = "g"): FieldDef => ({ key, label, kind, group });
+  const defs: FieldDef[] = [
+    f("name", "Name", "text"),
+    f("note", "Note", "text", "Shortlist"),
+    f("shortlisted", "On a shortlist", "bool", "Shortlist"),
+    f("list.3", "Shortlist", "bool", "Shortlists"),
+    f("list.7", "January targets", "bool", "Shortlists"),
+  ];
+  it("holds on any list, each list in order, then the note, for players and staff", () => {
+    for (const subject of ["player", "staff"] as const) {
+      const s = buildSections(defs, subject).find((x) => x.title === SHORTLIST_SECTION);
+      expect(s?.defs.map((d) => d.key)).toEqual(["shortlisted", "list.3", "list.7", "note"]);
+    }
+  });
+  it("is left out when the field list has none of it", () => {
+    expect(buildSections([f("name", "Name", "text")]).some((s) => s.title === SHORTLIST_SECTION)).toBe(false);
   });
 });

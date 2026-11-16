@@ -4898,3 +4898,423 @@ table.list th.dragging .col-resize {
   margin: 8px 0 0;
   font-size: 0.9rem;
 }
+
+/* ---- shortlists: the star beside a name, its list menu, and the note in a profile ---- */
+
+/* the star: faint and empty until hovered; filled in the accent colour when the person is on a list */
+.star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 2px;
+  margin-right: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--faint);
+  vertical-align: -2px;
+  cursor: pointer;
+  transition: color 0.12s, opacity 0.12s, transform 0.12s;
+}
+
+.star:hover {
+  color: var(--text);
+}
+
+.star:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.star.on {
+  color: var(--accent);
+}
+
+.star:active {
+  transform: scale(0.88);
+}
+
+/* in a list the empty star only shows on the row under the pointer (or when focused), so 50 rows are not 50 stars */
+table.list td .star:not(.on) {
+  opacity: 0;
+}
+
+table.list tbody tr:hover td .star,
+table.list td .star:focus-visible {
+  opacity: 1;
+}
+
+.profile-main h2 .star {
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+
+/* the list menu */
+.ctx-title {
+  padding: 4px 10px 6px;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.ctx-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctx-count {
+  min-width: 2ch;
+  text-align: right;
+  margin-left: 16px;
+  color: var(--faint);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ctx-item[aria-checked="true"] .ctx-lead {
+  color: var(--accent);
+}
+
+.tick-box {
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: 1px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+}
+
+.ctx-new {
+  display: flex;
+  gap: 6px;
+  padding: 4px 6px;
+}
+
+.ctx-input {
+  width: 200px;
+}
+
+.ctx-note {
+  max-width: 280px;
+  margin: 4px 10px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.ctx-note.bad {
+  color: var(--bad);
+}
+
+/* the note under a profile's facts */
+.note-box {
+  margin-top: 12px;
+}
+
+.note-label {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.note-label .small {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.note-input {
+  min-height: 2.6em;
+  resize: vertical;
+  line-height: 1.4;
+}
+
+.note-problem {
+  margin: 4px 0 0;
+  color: var(--bad);
+  font-size: 0.82rem;
+}
+
+/* ---- the Shortlists screen: the lists on the left, the usual Players or Staff table on the right ---- */
+
+.sl-layout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+.sl-lists {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 12px;
+  border-right: 1px solid var(--border);
+  background: var(--sunken);
+}
+
+/* a list: its whole width picks it; the count sits in a fixed column on the right, and rename / make default / delete
+   appear over that column on the row under the pointer, so nothing shifts when they do */
+.sl-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+}
+
+.sl-row:hover {
+  background: var(--accent-soft);
+}
+
+.sl-row.on {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.sl-row.on .sl-name {
+  font-weight: 600;
+}
+
+/* (the "All shortlisted" button sits straight in the column, so it must not grow along it) */
+.sl-row.all {
+  flex: none;
+  width: 100%;
+}
+
+.sl-row.all,
+.sl-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sl-pick {
+  flex: 1;
+  min-width: 0;
+  /* room for the right-hand column */
+  padding-right: 96px;
+}
+
+/* (the "All shortlisted" button is styled after the rule above, which clears its background: say its states again) */
+.sl-row.all:hover {
+  background: var(--accent-soft);
+}
+
+.sl-row.all.on {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  font-weight: 600;
+}
+
+/* the mark on the default list: a filled pin in the middle cell of the row's three cells (rename | make default |
+   delete), where the other rows have their "make default" button, so the two line up; it shows at rest too */
+.sl-default {
+  display: inline-flex;
+  color: var(--accent);
+  pointer-events: none;
+}
+
+.sl-slot {
+  position: absolute;
+  top: 0;
+  right: 6px;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 86px;
+  /* clicks on the count go to the row; only the buttons take them */
+  pointer-events: none;
+}
+
+.sl-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sl-count {
+  min-width: 2ch;
+  padding-right: 6px;
+  text-align: right;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  transition: opacity 0.12s;
+}
+
+/* three equal cells, the same on every row: rename | make default (the pin mark on the default list) | delete (empty on
+   the default list, which cannot be deleted) */
+.sl-acts {
+  position: absolute;
+  right: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 28px);
+  align-items: center;
+  justify-items: center;
+}
+
+.sl-acts .sl-act {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* hidden at rest; only the buttons take clicks */
+  visibility: hidden;
+  pointer-events: auto;
+}
+
+/* under the pointer, or with the keyboard on the row: the buttons replace the count */
+.sl-row:hover .sl-acts .sl-act,
+.sl-row:focus-within .sl-acts .sl-act {
+  visibility: visible;
+}
+
+.sl-row:hover .sl-count,
+.sl-row:focus-within .sl-count {
+  opacity: 0;
+}
+
+.sl-rule {
+  height: 1px;
+  margin: 8px 6px;
+  background: var(--border);
+}
+
+.sl-none {
+  margin: 4px 10px;
+}
+
+.sl-edit {
+  display: flex;
+  gap: 6px;
+  padding: 2px 4px;
+}
+
+.sl-edit input {
+  flex: 1;
+  min-width: 0;
+}
+
+.sl-confirm {
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--raised);
+}
+
+.sl-confirm p {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+}
+
+.sl-confirm-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.sl-problem {
+  margin: 6px 10px 0;
+  color: var(--bad);
+  font-size: 0.82rem;
+}
+
+.sl-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.sl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 18px;
+  padding: 10px 16px 0;
+}
+
+.sl-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text);
+  font-size: 1.5rem;
+}
+
+.sl-title svg {
+  color: var(--accent);
+}
+
+.sl-tabs {
+  margin: 0;
+  gap: 16px;
+  border-bottom: 0;
+}
+
+/* in the table's count row: the heading, the tabs, then the count, all on one baseline */
+.list-meta .sl-title,
+.sl-head .sl-title {
+  font-size: 1.3rem;
+}
+
+.sl-tabs button {
+  padding: 0 0 2px;
+  font-size: 1.1rem;
+}
+
+.list-meta .sl-tabs {
+  margin-right: 8px;
+}
+
+/* the table under the heading fills what is left, as it does on its own screen */
+.sl-main > .list-layout {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.sl-empty {
+  padding: 40px 28px;
+}
+
+.sl-empty p {
+  margin: 0 0 6px;
+}
+
+.sl-empty svg {
+  vertical-align: -2px;
+}
+
+/* the pin after the default list's name in the star's menu */
+.ctx-default {
+  display: inline-flex;
+  flex: none;
+  margin-left: 6px;
+  color: var(--accent);
+}

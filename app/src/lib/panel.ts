@@ -4,9 +4,12 @@
 import type { FieldDef, Filter, Subject } from "../bindings";
 import { PLAYER_GROUPS, STAFF_GROUPS } from "./groups";
 import { attributeSections, selectableFields } from "./sheet";
+import { listIdOf, NOTE, SHORTLISTED } from "./shortlist";
 
 /** The first section: one-click filters, which are not fields. */
 export const QUICK_SECTION = "Quick filters";
+/** The section with the save's shortlists and the note. */
+export const SHORTLIST_SECTION = "Shortlists";
 
 /** Sections that start open; the rest start folded. */
 export const DEFAULT_OPEN = [QUICK_SECTION, "Player", "Person", "Ability", "Club", "Squad"];
@@ -60,6 +63,8 @@ export function buildSections(all: FieldDef[], subject: Subject = "player"): Sec
       return true;
     });
   const out: Section[] = (club ? CLUB_LAYOUT : staff ? STAFF_LAYOUT : LAYOUT).map((s) => ({ title: s.title, defs: pick(s.keys) }));
+  // the save's shortlists: on any list, on each one, and the note
+  if (!club) out.push({ title: SHORTLIST_SECTION, defs: pick([SHORTLISTED, ...defs.filter((d) => listIdOf(d.key) !== null).map((d) => d.key), NOTE]) });
   const personality = (): Section => ({ title: "Personality", defs: defs.filter((d) => d.group === "Personality" && pick([d.key]).length) });
   if (!club) {
     for (const g of attributeSections(staff ? STAFF_GROUPS : PLAYER_GROUPS)) {

@@ -27,7 +27,7 @@ staff and clubs. Windows first, Mac later.
 - Classes are recognised by MSVC RTTI type name (`class_names` in the layout), with the class
   offset as a cross-check. MSVC RTTI and FM string conventions live in the layout's `abi` block.
 - Milestone 2 (desktop app) is under way. Done: the in-game date is read (`layout.clock`, stored in
-  `scan.game_date`); `fm-store` has migrations (schema version 8; `club.is_women` is read from the game, and the Clubs tab follows the Gender setting; version 7 adds first-team average PA, average age and the head coach, computed per scan in `CLUB_FIRST_TEAM_SQL`; version 8 adds the club details read from the game: nation, league nation, professional status, facility levels, balance) and the whole read side
+  `scan.game_date`); `fm-store` has migrations (schema version 9; `club.is_women` is read from the game, and the Clubs tab follows the Gender setting; version 7 adds first-team average PA, average age and the head coach, computed per scan in `CLUB_FIRST_TEAM_SQL`; version 8 adds the club details read from the game: nation, league nation, professional status, facility levels, balance; version 9 replaces the single shortlist with named lists per save, `shortlist_list` and `shortlist_entry`, and a note per person, `person_note`) and the whole read side
   (filtered, sorted, paged player/staff/club lists, profiles, shortlist, saved filters, settings and
   verification marks; filters are built in Rust from a whitelist, never from UI SQL); and the app
   scaffold (`app/`: Tauri 2 shell `app/src-tauri` = crate `fm-app`, React + TypeScript + Vite UI)
@@ -79,6 +79,26 @@ staff and clubs. Windows first, Mac later.
   with the profile in the drawer) and clubs (a pick opens the club profile on the Clubs tab; "Players at this club" or
   Shift+Enter filters Players instead); nations still filter Players. Clubs follow the Gender setting. The recent list
   mixes players, staff and clubs (`opened`; an older players-only history is read as players).
+- Shortlists (milestone 2's last item; built, 2026-11-17): several named lists per save and one note per
+  person (schema versions 9 and 10; `fm-store` `user.rs`). Lists hold players and staff together. Every save has
+  exactly one default list (`shortlist_list.is_default`, a unique partial index): a scan makes it, called "Shortlist",
+  with the save; it cannot be deleted but can be renamed, and another list can be made the default (`shortlist_set_default`).
+  The filter fields `shortlisted` (any list), `list.<id>` (one list,
+  named in the field list) and `note` start from the lists or notes, so they cost well under a millisecond. Every
+  list member is held in the window (`lib/shortlists.tsx`, the `shortlist_entries` command; logic in `lib/shortlist.ts`),
+  so every star agrees. The star (`components/Star.tsx`) sits before the name in the Players and Staff lists (shown on
+  row hover unless filled) and in the profile header: a click puts someone on no list on the default list; a click
+  on someone who is on the default list and nowhere else takes them off it; on anyone else, or on a right-click, it
+  opens the list menu (tick lists, default first and tagged, New list, Remove from all lists). S does the same in a
+  profile. The note (`components/NoteBox.tsx`) is
+  under the profile's facts and saves as you type. The search box reads `short`, `!short` and `short:<list name>`;
+  the filter panel has a Shortlists section. The Shortlists screen (`views/Shortlists.tsx`, a top-bar link) has the
+  save's lists on the left (pick, make, rename, make default, delete with a confirmation, not on the default; "All
+  shortlisted" on top, then the default tagged "Default") and the Players
+  or Staff table on the right: the same components as those screens, given a `scope` (`ListScope` in `lib/shortlist.ts`):
+  their own saved filters, sort, columns and widths under `shortlist.players` / `shortlist.staff`, a locked filter for
+  the selected list (not shown as a chip), the note as a default column, and the table's own filter panel folded
+  away by default. The picked list and tab are remembered. Compare view: not built (the backlog's next idea).
 - Photos: the profile header shows the picture the game uses, read from the game's own graphics folder; nothing
   is copied or stored. The folder is, in order: the one chosen in the Settings dialog's Pictures section (saved in the
   `graphics_dir` setting; a folder above `graphics` steps into it), `FM_GRAPHICS`, then the newest

@@ -38,6 +38,15 @@ export const TIPS: Tip[] = [
   { id: "search-clubs", added: "2026-11-16", text: "Search finds staff and clubs too: pick a club to open its profile, or Shift+Enter to list its players." },
   { id: "club-link", added: "2026-11-16", text: "In a player's profile, click the club's name to open that club's profile." },
   { id: "tip-arrows", added: "2026-11-16", text: "Use the ‹ › arrows beside a tip, or the ← → keys, to read the other tips." },
+  {
+    id: "shortlist-star",
+    added: "2026-11-17",
+    text: "Click the star beside a name, or press S in a profile, to shortlist someone on your default list; right-click the star to choose another list.",
+  },
+  { id: "shortlist-search", added: "2026-11-17", text: "Type short in the search box to list your shortlisted players, or short:january for one list." },
+  { id: "default-list", added: "2026-11-17", text: "On the Shortlists screen, pin another list to make it the default one that the star adds to." },
+  { id: "shortlists-screen", added: "2026-11-17", text: "Open Shortlists in the top bar to see one list at a time, with your notes beside each name." },
+  { id: "notes", added: "2026-11-17", text: "Write a note on anyone in the Note box of their profile; it is saved as you type." },
 ];
 
 /**

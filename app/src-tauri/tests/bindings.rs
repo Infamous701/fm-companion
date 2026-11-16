@@ -61,6 +61,8 @@ fn generate() -> String {
         VerificationMark::decl(),
         VerificationEntry::decl(),
         VerificationCounts::decl(),
+        Shortlist::decl(),
+        PersonLists::decl(),
         ShortlistEntry::decl(),
         PresetDef::decl(),
         Preset::decl(),

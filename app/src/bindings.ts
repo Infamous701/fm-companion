@@ -397,11 +397,31 @@ export type VerificationEntry = { uid: number, name: string | null, kind: string
 
 export type VerificationCounts = { matches: number, mismatches: number, };
 
-export type ShortlistEntry = { uid: number, 
+export type Shortlist = { id: number, name: string, 
 /**
- * `None` when the person is no longer in the latest scan.
+ * People on it who are players (or player-staff) in the latest scan.
  */
-name: string | null, kind: string | null, club: string | null, note: string | null, added_at: string, };
+players: number, 
+/**
+ * People on it who are staff in the latest scan.
+ */
+staff: number, 
+/**
+ * People on it who are not in the latest scan (they left the game).
+ */
+gone: number, created_at: string, 
+/**
+ * The save's default list, the one a star adds to. Exactly one list of a save is.
+ */
+is_default: boolean, };
+
+export type PersonLists = { 
+/**
+ * List ids, oldest list first.
+ */
+lists: Array<number>, note: string | null, };
+
+export type ShortlistEntry = { uid: number, list: number, };
 
 export type PresetDef = { filters: Array<Filter>, sort: Sort | null, 
 /**

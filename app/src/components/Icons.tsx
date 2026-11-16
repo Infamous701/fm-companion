@@ -17,6 +17,8 @@ import {
   PanelLeftClose,
   Pin,
   Plus,
+  Pencil,
+  ListPlus,
   RotateCcw,
   Columns3,
   Copy,
@@ -29,6 +31,7 @@ import {
   Rows3,
   Settings,
   Shield,
+  Star,
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
@@ -88,3 +91,22 @@ export const InfoIcon = icon(Info, 14);
 export const TrashIcon = icon(Trash2, 12);
 export const BackIcon = icon(ArrowLeft, 16);
 export const SettingsIcon = icon(Settings, 18);
+/** The shortlist star: filled when the person is on a list. */
+export function StarIcon({ filled = false, size = 15 }: { filled?: boolean; size?: number }) {
+  return <Star size={size} strokeWidth={1.8} fill={filled ? "currentColor" : "none"} aria-hidden="true" />;
+}
+/** "New list" in the shortlist menu. */
+export const NewListIcon = icon(ListPlus, 14);
+/** One size for the icons of a shortlist row (rename, make default, delete) and the default list's pin, so they match.
+ *  16 is what an icon button draws its icon at, whatever size it is given (the button style sets it). */
+const ROW_ICON = 16;
+/** Rename a shortlist. */
+export const RenameIcon = icon(Pencil, ROW_ICON);
+/** "Make this list the default" on a shortlist (an outline pin: the action). */
+export const DefaultListIcon = icon(Pin, ROW_ICON);
+/** Delete a shortlist (the shared TrashIcon is smaller, for the search history and the Views menu). */
+export const RowTrashIcon = icon(Trash2, ROW_ICON);
+/** The mark on the default list (a filled pin: the state). */
+export function DefaultMarkIcon({ size = ROW_ICON }: { size?: number }) {
+  return <Pin size={size} strokeWidth={1.8} fill="currentColor" aria-hidden="true" />;
+}

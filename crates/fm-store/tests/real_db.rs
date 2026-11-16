@@ -77,6 +77,29 @@ fn read_side_speed() {
     time("sort by pace desc, no filter", || players(vec![], Some(Sort { field: "attr.pace".into(), desc: true })));
     time("sort by age, filter CA >= 100", || players(vec![f("ca", Op::Gte, num(100))], Some(Sort { field: "age".into(), desc: false })));
 
+    // shortlists: a temporary list of the best 30 players, deleted again afterwards
+    let list = s.shortlist_create("timing test (deleted after the run)").unwrap();
+    let best = s.list_players(&Query { limit: 30, ..Query::default() }).unwrap();
+    for r in &best.rows {
+        s.shortlist_set(r.uid, Some(list), true).unwrap();
+    }
+    s.note_set(best.rows[0].uid, "timing test").unwrap();
+    let on = |field: &str| f(field, Op::Eq, Value::Bool(true));
+    let this = format!("list.{list}");
+    time("on a shortlist (any list)", || players(vec![on("shortlisted")], None));
+    time("on one shortlist", || players(vec![on(&this)], None));
+    time("on one shortlist, sorted by age", || players(vec![on(&this)], Some(Sort { field: "age".into(), desc: false })));
+    time("not on one shortlist", || players(vec![f(&this, Op::Eq, Value::Bool(false))], None));
+    time("note contains 'timing'", || players(vec![f("note", Op::Contains, Value::Text("timing".into()))], None));
+    time("50 rows with shortlisted, list and note columns", || {
+        let cols = vec!["shortlisted".to_string(), this.clone(), "note".to_string()];
+        let page = s.list_players(&Query { columns: cols, ..Query::default() }).unwrap();
+        format!("{} rows", page.rows.len())
+    });
+    time("shortlists with counts", || format!("{} lists", s.shortlists().unwrap().len()));
+    s.note_set(best.rows[0].uid, "").unwrap();
+    s.shortlist_delete(list).unwrap();
+
     // extra columns: every attribute the database knows (up to 30), a few positions and fixed fields
     let mut extra: Vec<String> = s
         .field_catalogue(Subject::Player)

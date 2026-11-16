@@ -288,24 +288,57 @@ struct Col {
     /// it can be answered as "is in the set of contracts matching", starting from the small side
     /// (the club, the division) instead of from every player.
     contract_side: bool,
+    /// The user's note: a filter on it is answered as "is among the people whose note matches", starting from
+    /// the few notes instead of looking up every player's.
+    note_side: bool,
 }
 
 const fn col(key: &'static str, label: &'static str, group: &'static str, kind: FieldKind, expr: &'static str) -> Col {
-    Col { key, label, group, kind, expr, not_null: false, contract_side: false }
+    Col { key, label, group, kind, expr, not_null: false, contract_side: false, note_side: false }
 }
 
 /// A column that is never NULL (see [`Col::not_null`]).
 const fn coln(key: &'static str, label: &'static str, group: &'static str, kind: FieldKind, expr: &'static str) -> Col {
-    Col { key, label, group, kind, expr, not_null: true, contract_side: false }
+    Col { key, label, group, kind, expr, not_null: true, contract_side: false, note_side: false }
 }
 
 /// A contract column (see [`Col::contract_side`]).
 const fn colc(key: &'static str, label: &'static str, group: &'static str, kind: FieldKind, expr: &'static str) -> Col {
-    Col { key, label, group, kind, expr, not_null: false, contract_side: true }
+    Col { key, label, group, kind, expr, not_null: false, contract_side: true, note_side: false }
 }
+
+/// The note column (see [`Col::note_side`]).
+const NOTE_COL: Col =
+    Col { key: "note", label: "Note", group: "Shortlist", kind: Text, expr: NOTE_EXPR, not_null: false, contract_side: false, note_side: true };
 
 
 use FieldKind::{Bool, Date, Number, Text};
+
+/// The save of the latest complete scan, as SQL: shortlists and notes are per save.
+macro_rules! current_save {
+    () => {
+        "(SELECT save_id FROM scan WHERE status = 'complete' ORDER BY scan_id DESC LIMIT 1)"
+    };
+}
+
+/// The user's note on the person (see `person_note`), for players and staff alike.
+const NOTE_EXPR: &str =
+    concat!("(SELECT pn.note FROM person_note pn WHERE pn.person_uid = pe.person_uid AND pn.save_id = ", current_save!(), ")");
+
+/// The ids of the people on a shortlist of the current save: any of its lists, or the list `id`. The id
+/// is a number parsed by [`lookup`], so it is safe in the SQL; a list that does not exist (deleted since a
+/// view was saved, say) has nobody on it.
+fn list_members(list: Option<i64>) -> String {
+    match list {
+        None => concat!(
+            "SELECT se.person_uid FROM shortlist_entry se JOIN shortlist_list sl ON sl.list_id = se.list_id
+             WHERE sl.save_id = ",
+            current_save!()
+        )
+        .to_string(),
+        Some(id) => format!("SELECT se.person_uid FROM shortlist_entry se WHERE se.list_id = {id}"),
+    }
+}
 
 const PLAYER_COLS: &[Col] = &[
     coln("name", "Name", "Identity", Text, "pe.display_name COLLATE NOCASE"),
@@ -349,6 +382,7 @@ const PLAYER_COLS: &[Col] = &[
               WHEN IFNULL(co.listed_for_loan, 0) THEN 'loan'
               ELSE 'none' END",
     ),
+    NOTE_COL,
 ];
 
 const STAFF_COLS: &[Col] = &[
@@ -370,6 +404,7 @@ const STAFF_COLS: &[Col] = &[
     colc("division", "Division", "Contract", Text, "comp.name"),
     colc("wage", "Weekly wage, pounds", "Contract", Number, "co.weekly_wage"),
     colc("expires", "Contract expires", "Contract", Date, "co.expires_on"),
+    NOTE_COL,
 ];
 
 const CLUB_COLS: &[Col] = &[
@@ -735,6 +770,15 @@ enum Target {
     Joined { table: &'static str, key_column: &'static str, key: Sql, value_column: &'static str },
     /// A personality column of `person`.
     Personality(&'static str),
+    /// On a shortlist of the current save (true / false): any list (`shortlisted`) or one (`list.<id>`).
+    List(Option<i64>),
+}
+
+impl Target {
+    /// The value expression of a [`Target::List`] for a row: true when the person is on the list.
+    fn list_expr(sp: &Spec, list: Option<i64>) -> String {
+        format!("({} IN ({}))", sp.uid, list_members(list))
+    }
 }
 
 fn lookup(conn: &Connection, sp: &Spec, field: &str) -> Result<Target> {
@@ -782,6 +826,18 @@ fn lookup(conn: &Connection, sp: &Spec, field: &str) -> Result<Target> {
             .map(|p| Target::Personality(p))
             .ok_or_else(|| StoreError::Invalid(format!("unknown personality '{name}'")));
     }
+    if field == "shortlisted" || field.starts_with("list.") {
+        if sp.subject == Subject::Club {
+            return invalid(format!("'{field}': clubs are not on shortlists"));
+        }
+        return match field.strip_prefix("list.") {
+            None => Ok(Target::List(None)),
+            Some(id) => match id.parse::<i64>() {
+                Ok(n) if n > 0 && id.bytes().all(|c| c.is_ascii_digit()) => Ok(Target::List(Some(n))),
+                _ => invalid(format!("'{field}': a list is named by its number")),
+            },
+        };
+    }
     sp.cols
         .iter()
         .find(|c| c.key == field)
@@ -802,6 +858,15 @@ fn apply_filters(conn: &Connection, sp: &Spec, today: &str, q: &Query, b: &mut B
     let mut alias = 0;
     for f in &q.filters {
         match lookup(conn, sp, &f.field)? {
+            Target::Column(c) if c.note_side => {
+                // the same test on the note itself, inside "is among the people with such a note"
+                let cond = condition(&f.field, "pn.note", c.kind, f, &mut b.where_params)?;
+                b.wheres.push(format!(
+                    concat!("{uid} IN (SELECT pn.person_uid FROM person_note pn WHERE pn.save_id = ", current_save!(), " AND {cond})"),
+                    uid = sp.uid,
+                    cond = cond
+                ));
+            }
             Target::Column(c) => {
                 let expr = expand(c.expr, today);
                 let cond = condition(&f.field, &expr, c.kind, f, &mut b.where_params)?;
@@ -826,6 +891,16 @@ fn apply_filters(conn: &Connection, sp: &Spec, today: &str, q: &Query, b: &mut B
                 let cond = condition(&f.field, &expr, Number, f, &mut b.where_params)?;
                 b.exprs.push(expr);
                 b.wheres.push(cond);
+            }
+            Target::List(list) => {
+                // "is (not) in the list's members": the database starts from the few people on the list.
+                let on = match (f.op, &f.value) {
+                    (Op::Eq, Value::Bool(v)) => *v,
+                    (Op::Ne, Value::Bool(v)) => !*v,
+                    (Op::Eq | Op::Ne, _) => return invalid(format!("filter on '{}': needs true or false", f.field)),
+                    (op, _) => return invalid(format!("filter on '{}': {op:?} is not supported for Bool fields", f.field)),
+                };
+                b.wheres.push(format!("{} {}IN ({})", sp.uid, if on { "" } else { "NOT " }, list_members(list)));
             }
             Target::Joined { table, key_column, key, value_column } => {
                 alias += 1;
@@ -897,6 +972,7 @@ fn order_by(conn: &Connection, sp: &Spec, today: &str, sort: Option<&Sort>, then
         let (expr, nullable, indexed) = match lookup(conn, sp, &s.field)? {
             Target::Column(c) => (expand(c.expr, today), !c.not_null, is_indexed_column(sp.subject, c.key)),
             Target::Personality(p) => (format!("pe.{p}"), true, false),
+            Target::List(list) => (Target::list_expr(sp, list), false, false),
             Target::Joined { table, key_column, key, value_column } => {
                 let alias = format!("jsort{i}");
                 b.joins.push(format!(
@@ -996,6 +1072,7 @@ fn fill_extras<T: Extras>(conn: &Connection, sp: &Spec, today: &str, wanted: Vec
         match target {
             Target::Column(c) => plain.push((field, expand(c.expr, today), c.kind)),
             Target::Personality(p) => plain.push((field, format!("pe.{p}"), Number)),
+            Target::List(list) => plain.push((field, Target::list_expr(sp, list), Bool)),
             Target::Joined { table, key_column, key, value_column } => match tall.iter_mut().find(|t| t.table == table) {
                 Some(t) => t.keys.push((key, field)),
                 None => tall.push(Tall { table, key_column, value_column, keys: vec![(key, field)] }),
@@ -1259,6 +1336,12 @@ impl Store {
                     group: "Personality".into(),
                     kind: Number,
                 });
+            }
+        }
+        if subject != Subject::Club {
+            out.push(FieldDef { key: "shortlisted".into(), label: "On a shortlist".into(), group: "Shortlist".into(), kind: Bool });
+            for l in self.shortlists()? {
+                out.push(FieldDef { key: format!("list.{}", l.id), label: l.name, group: "Shortlists".into(), kind: Bool });
             }
         }
         Ok(out)

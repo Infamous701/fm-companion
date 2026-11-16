@@ -41,6 +41,11 @@ import { useSavedViews } from "../lib/useSavedViews";
 import { playerSets, toggleSet, type ColumnSet } from "../lib/columnSets";
 import { EmptyList } from "../components/EmptyList";
 import { ListBadge, ListPhoto } from "../components/Badge";
+import { Star } from "../components/Star";
+import { useShortlists } from "../lib/shortlists";
+import { usesShortlist, type ListScope } from "../lib/shortlist";
+
+const NO_FILTERS: Filter[] = [];
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -61,6 +66,7 @@ const COLUMNS: Column[] = [
     label: "Name",
     cell: (p) => (
       <>
+        <Star uid={p.uid} name={p.name} />
         <ListPhoto uid={p.uid} name={p.name} />
         <span className="cell-name">{p.name}</span>
       </>
@@ -141,24 +147,32 @@ const isDensity = (v: unknown): v is "comfortable" | "compact" => v === "comfort
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; page: Page<PlayerRow>; pageNo: number };
 
 /** Players of the save: quick filters, filter chips, a sortable table, and a profile in a side panel. */
-export function Players({ request, active = true }: { request: PlayersRequest | null; active?: boolean }) {
+export function Players({ request, active = true, scope }: { request: PlayersRequest | null; active?: boolean; scope?: ListScope }) {
   const { money, gender, setGender, dataVersion } = useApp();
+  // on the Shortlists screen: own saved layout, a list that always applies, and the note column on by default
+  const store = scope?.store ?? "players";
+  const locked = scope?.locked ?? NO_FILTERS;
+  const lockedKey = JSON.stringify(locked);
+  const defaultShown = useMemo(() => [...ALL_KEYS, ...(scope?.extraColumns ?? [])], [scope?.extraColumns]);
+  const shortlists = useShortlists();
+  // the field list names each shortlist (list.<id>): read again when a list is made, renamed or deleted
+  const listNames = shortlists.lists.map((l) => `${l.id}:${l.name}`).join("\n");
   const [defs, setDefs] = useState<FieldDef[] | null>(null);
   const [today, setToday] = useState<string>("");
   // the club the save’s manager works for (the "My team" quick filter), from the latest scan
   const [myClub, setMyClub] = useState<MyClub | null>(null);
-  const [filters, setFiltersState] = useState<Filter[]>(() => loadJson("players.filters", [], isFilterList));
+  const [filters, setFiltersState] = useState<Filter[]>(() => loadJson(`${store}.filters`, [], isFilterList));
   // up to three sorts, the first the main one (what is saved may be the single sort an older version kept)
   const [sorts, setSortsState] = useState<Sort[]>(
-    () => parseSavedSorts(loadJson<unknown>("players.sort", null, (_v): _v is unknown => true)) ?? [DEFAULT_SORT],
+    () => parseSavedSorts(loadJson<unknown>(`${store}.sort`, null, (_v): _v is unknown => true)) ?? [DEFAULT_SORT],
   );
   // Gender became a standard column (2026-11-15): a layout saved before then gets it once, after Age
-  const [genderNew] = useState(() => !loadJson("players.genderColumn", false, (v): v is boolean => typeof v === "boolean"));
+  const [genderNew] = useState(() => !loadJson(`${store}.genderColumn`, false, (v): v is boolean => typeof v === "boolean"));
   const [shown, setShown] = useState<string[]>(() => {
-    const saved = loadJson("players.columns", ALL_KEYS, isKeys);
+    const saved = loadJson(`${store}.columns`, defaultShown, isKeys);
     return genderNew && !saved.includes("female") ? insertAfter(saved, "female", "age") : saved;
   });
-  const [density, setDensity] = useState<"comfortable" | "compact">(() => loadJson("players.density", "comfortable", isDensity));
+  const [density, setDensity] = useState<"comfortable" | "compact">(() => loadJson(`${store}.density`, "comfortable", isDensity));
   const [pageNo, setPageNo] = useState(0);
   // after the profile arrow crosses to another page: which row of that page to open once it has loaded
   const [pendingOpen, setPendingOpen] = useState<"first" | "last" | null>(null);
@@ -171,7 +185,7 @@ export function Players({ request, active = true }: { request: PlayersRequest | 
   useEffect(() => {
     if (!active) setOpenUid(null);
   }, [active]);
-  const [panelShown, setPanelShown] = useState(() => loadJson("players.panel", window.innerWidth >= 1100, (v): v is boolean => typeof v === "boolean"));
+  const [panelShown, setPanelShown] = useState(() => loadJson(`${store}.panel`, !scope && window.innerWidth >= 1100, (v): v is boolean => typeof v === "boolean"));
   // the field a chip click asked the panel to show (a fresh object each time, so the same field again refocuses)
   const [focus, setFocus] = useState<{ field: string } | null>(null);
 
@@ -181,13 +195,13 @@ export function Players({ request, active = true }: { request: PlayersRequest | 
   const headingOf = (c: Column) => (c.key === "wage" ? `Wage ${WAGE_PERIODS[money.period].suffix}` : c.label);
   // column order and widths (saved), the header being dragged and where it would land, the one being resized
   const allKeys = useMemo(() => [...ALL_KEYS, ...extraKeys(shown, BUILT_IN)], [shown]);
-  const layout = useColumnLayout(allKeys);
+  const layout = useColumnLayout(allKeys, store);
   // the one-time Gender upgrade: place it after Age in a saved order too, and remember it was done
   useEffect(() => {
     if (!genderNew) return;
     layout.addAfter("female", "age");
-    saveJson("players.columns", shown);
-    saveJson("players.genderColumn", true);
+    saveJson(`${store}.columns`, shown);
+    saveJson(`${store}.genderColumn`, true);
     // once, on the first render after the upgrade
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -264,10 +278,10 @@ export function Players({ request, active = true }: { request: PlayersRequest | 
     if (wanted.length === 0) return;
     const next = [...shown, ...wanted.filter((k) => !shown.includes(k))];
     setShown(next);
-    saveJson("players.columns", next);
+    saveJson(`${store}.columns`, next);
     wanted.forEach((k) => layout.add(k));
   }, [defs, pendingColumns, byKey, shown, layout]);
-  useEffect(() => saveJson("players.filters", filters), [filters]);
+  useEffect(() => saveJson(`${store}.filters`, filters), [filters]);
   // the panel's width: what the user dragged it to, else a width that suits this window
   const [remembered, setRemembered] = useState<number | null>(() => loadJson("panel.width", null, isWidthOrNull));
   const [viewport, setViewport] = useState(window.innerWidth);
@@ -280,17 +294,19 @@ export function Players({ request, active = true }: { request: PlayersRequest | 
   const sideBySide = viewport >= OVERLAY_BELOW;
   const showPanel = (shown: boolean) => {
     setPanelShown(shown);
-    saveJson("players.panel", shown);
+    saveJson(`${store}.panel`, shown);
   };
   const setSorts = (list: Sort[]) => {
     setSortsState(list);
-    saveJson("players.sort", list);
+    saveJson(`${store}.sort`, list);
     setPageNo(0);
     setPendingOpen(null);
   };
 
   useEffect(() => {
     api.fieldCatalogue("player").then(setDefs).catch((e) => setLoad({ state: "error", message: message(e) }));
+  }, [dataVersion, listNames]);
+  useEffect(() => {
     // the in-game date, for "contract ends within a year"
     api
       .summary()
@@ -305,6 +321,14 @@ export function Players({ request, active = true }: { request: PlayersRequest | 
   // a stored filter on a field that no longer exists would only make the list fail
   const known = useMemo(() => new Set((defs ?? []).map((d) => d.key)), [defs]);
   const usable = useMemo(() => (defs ? filters.filter((f) => known.has(f.field) && f.field !== "female") : []), [defs, filters, known]);
+  // a list filtered by a shortlist or a note reads again when one changes
+  const shortlistTick = usesShortlist(usable) || locked.length > 0 ? shortlists.version : 0;
+  // another list was picked on the Shortlists screen: back to the first page, with no profile left open
+  useEffect(() => {
+    setPageNo(0);
+    setPendingOpen(null);
+    setOpenUid(null);
+  }, [lockedKey]);
 
   useEffect(() => {
     if (!defs) return;
@@ -313,7 +337,7 @@ export function Players({ request, active = true }: { request: PlayersRequest | 
     setFetching(true);
     api
       .listPlayers({
-        filters: withGender(usable, gender),
+        filters: withGender([...usable, ...locked], gender),
         ...querySorts(sorts),
         offset: pageNo * PAGE_SIZE,
         limit: PAGE_SIZE,
@@ -325,7 +349,9 @@ export function Players({ request, active = true }: { request: PlayersRequest | 
     return () => {
       cancelled = true;
     };
-  }, [defs, usable, gender, sorts, pageNo, dataVersion, wantedKey]);
+    // (`locked` is told apart by lockedKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defs, usable, lockedKey, gender, sorts, pageNo, dataVersion, wantedKey, shortlistTick]);
 
   const page = load.state === "ready" ? load.page : null;
   const rows = page?.rows ?? [];
@@ -348,7 +374,7 @@ export function Players({ request, active = true }: { request: PlayersRequest | 
   const toggleColumn = (key: string) => {
     const next = shown.includes(key) ? shown.filter((k) => k !== key) : [...shown, key];
     setShown(next);
-    saveJson("players.columns", next);
+    saveJson(`${store}.columns`, next);
     if (next.includes(key)) layout.add(key);
   };
 
@@ -360,7 +386,7 @@ export function Players({ request, active = true }: { request: PlayersRequest | 
     const cols = applyColumns(def.columns, layout.order, new Set(byKey.keys()));
     if (cols) {
       setShown(cols.shown);
-      saveJson("players.columns", cols.shown);
+      saveJson(`${store}.columns`, cols.shown);
       layout.replaceOrder(cols.order);
     }
   });
@@ -382,7 +408,7 @@ export function Players({ request, active = true }: { request: PlayersRequest | 
   const clickSet = (set: ColumnSet) => {
     const next = toggleSet(shown, set);
     setShown(next);
-    saveJson("players.columns", next);
+    saveJson(`${store}.columns`, next);
     for (const k of next) if (!shown.includes(k)) layout.add(k);
   };
   // the menu a right-click on a column heading opens: for which column, and where
@@ -394,14 +420,14 @@ export function Players({ request, active = true }: { request: PlayersRequest | 
   const addAfterHeader = (key: string, afterKey: string) => {
     const next = shown.includes(key) ? shown : [...shown, key];
     setShown(next);
-    saveJson("players.columns", next);
+    saveJson(`${store}.columns`, next);
     layout.addAfter(key, afterKey);
   };
   /** Back to the default columns, order and widths. */
   const resetColumns = () => {
-    setShown(ALL_KEYS);
-    saveJson("players.columns", ALL_KEYS);
-    layout.reset(ALL_KEYS);
+    setShown(defaultShown);
+    saveJson(`${store}.columns`, defaultShown);
+    layout.reset(defaultShown);
   };
   const labelOf = useCallback((k: string) => byKey.get(k), [byKey]);
 
@@ -496,7 +522,7 @@ export function Players({ request, active = true }: { request: PlayersRequest | 
                 onAddColumns={(fields) => {
                   const next = [...shown, ...fields.filter((k) => !shown.includes(k))];
                   setShown(next);
-                  saveJson("players.columns", next);
+                  saveJson(`${store}.columns`, next);
                   fields.forEach((k) => layout.add(k));
                 }}
                 onEdit={(field) => {
@@ -515,17 +541,22 @@ export function Players({ request, active = true }: { request: PlayersRequest | 
           )}
 
       <div className="list-meta">
-        <span className="count" aria-live="polite">
-          {fetching || !page ? "Searching…" : formatNumber(total)}
-        </span>
-        <span className="muted">{!fetching && page ? `player${total === 1 ? "" : "s"}${usable.length > 0 ? " match" : ""}` : ""}</span>
+        {scope?.lead}
+        {!scope?.hideCount && (
+          <>
+            <span className="count" aria-live="polite">
+              {fetching || !page ? "Searching…" : formatNumber(total)}
+            </span>
+            <span className="muted">{!fetching && page ? `player${total === 1 ? "" : "s"}${usable.length > 0 ? " match" : ""}` : ""}</span>
+          </>
+        )}
         <span style={{ flex: 1 }} />
         <button
           className="btn quiet"
           onClick={() => {
             const next = density === "comfortable" ? "compact" : "comfortable";
             setDensity(next);
-            saveJson("players.density", next);
+            saveJson(`${store}.density`, next);
           }}
           title="Row height"
         >
@@ -599,8 +630,8 @@ export function Players({ request, active = true }: { request: PlayersRequest | 
             <EmptyList
                 noun="players"
                 gender={gender}
-                queryKey={JSON.stringify(usable)}
-                countAll={() => api.listPlayers({ filters: withGender(usable, "both"), sort: null, then_by: [], offset: 0, limit: 1, columns: [] }).then((p) => p.total)}
+                queryKey={JSON.stringify(usable) + lockedKey}
+                countAll={() => api.listPlayers({ filters: withGender([...usable, ...locked], "both"), sort: null, then_by: [], offset: 0, limit: 1, columns: [] }).then((p) => p.total)}
                 onShowBoth={() => setGender("both")}
               />
           )}

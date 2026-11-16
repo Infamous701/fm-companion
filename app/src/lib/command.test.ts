@@ -252,3 +252,47 @@ describe("columns to show (col ...)", () => {
     expect(p.errors.length).toBeGreaterThan(0);
   });
 });
+
+describe("shortlists (short ...)", () => {
+  const withLists: FieldDef[] = [
+    ...DEFS,
+    d("shortlisted", "On a shortlist", "bool", "Shortlist"),
+    d("note", "Note", "text", "Shortlist"),
+    d("list.3", "Shortlist", "bool", "Shortlists"),
+    d("list.7", "January targets", "bool", "Shortlists"),
+  ];
+  const parse = (line: string) => parseCommand(line, withLists, gbp);
+
+  it("reads short as on any list, and !short as on none", () => {
+    expect(parse("short").filters).toEqual([{ field: "shortlisted", op: "eq", value: true }]);
+    expect(parse("shortlist").filters).toEqual([{ field: "shortlisted", op: "eq", value: true }]);
+    expect(parse("!short").filters).toEqual([{ field: "shortlisted", op: "eq", value: false }]);
+    expect(parse("short no").filters).toEqual([{ field: "shortlisted", op: "eq", value: false }]);
+    expect(parse("short age -21").filters).toEqual([
+      { field: "shortlisted", op: "eq", value: true },
+      { field: "age", op: "lte", value: 21 },
+    ]);
+  });
+
+  it("reads short:name as on that list, with a unique start or quotes", () => {
+    expect(parse("short:january").filters).toEqual([{ field: "list.7", op: "eq", value: true }]);
+    expect(parse('short:"january targets"').filters).toEqual([{ field: "list.7", op: "eq", value: true }]);
+    expect(parse("short:jan pa 150-").filters).toEqual([
+      { field: "list.7", op: "eq", value: true },
+      { field: "pa", op: "gte", value: 150 },
+    ]);
+    expect(parse("!short:jan").filters).toEqual([{ field: "list.7", op: "eq", value: false }]);
+    expect(parse("short != jan").filters).toEqual([{ field: "list.7", op: "eq", value: false }]);
+    expect(parse("short:yes").filters).toEqual([{ field: "shortlisted", op: "eq", value: true }]);
+  });
+
+  it("says when no list has that name", () => {
+    const p = parse("short:wonderkids");
+    expect(p.filters).toEqual([]);
+    expect(p.errors).toEqual(['Shortlist: there is no shortlist called "wonderkids"']);
+  });
+
+  it("reads a note as text", () => {
+    expect(parse("note loan").filters).toEqual([{ field: "note", op: "contains", value: "loan" }]);
+  });
+});

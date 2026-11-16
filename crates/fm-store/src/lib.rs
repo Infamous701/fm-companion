@@ -33,14 +33,14 @@ pub use query::{
 };
 pub use roles::{BestRole, PlayerRoles, PositionRoles, RoleRating};
 pub use user::{
-    Preset, PresetDef, ShortlistEntry, VerificationCounts, VerificationEntry, VerificationMark,
+    PersonLists, Preset, PresetDef, Shortlist, ShortlistEntry, MAX_LIST_NAME, MAX_NOTE, VerificationCounts, VerificationEntry, VerificationMark,
     VerificationResult,
 };
 
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");
 /// The schema version this build understands.
-pub const SCHEMA_VERSION: i64 = 8;
+pub const SCHEMA_VERSION: i64 = 10;
 
 /// Migrations in order: `(version it upgrades to, SQL)`. Each runs in its own transaction and
 /// sets `schema_version` itself. An existing database is upgraded in place on open.
@@ -52,6 +52,8 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (6, include_str!("../../../db/migrations/006_club_is_women.sql")),
     (7, include_str!("../../../db/migrations/007_club_squad_stats.sql")),
     (8, include_str!("../../../db/migrations/008_club_details.sql")),
+    (9, include_str!("../../../db/migrations/009_shortlists.sql")),
+    (10, include_str!("../../../db/migrations/010_default_shortlist.sql")),
 ];
 
 /// Fills the club's first-team columns from the contracts: size, average CA and PA, average age at the

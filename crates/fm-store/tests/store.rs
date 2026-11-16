@@ -8,7 +8,8 @@ fn a_new_database_gets_the_schema() {
     let s = Store::open_in_memory().unwrap();
     assert_eq!(count(&s, "SELECT version FROM schema_version"), SCHEMA_VERSION);
     for t in ["save", "scan", "attribute", "nation", "club", "team", "person", "contract", "player", "player_attribute",
-              "staff", "staff_attribute", "person_snapshot", "shortlist", "setting"] {
+              "staff", "staff_attribute", "person_snapshot", "shortlist_list", "shortlist_entry", "person_note",
+              "setting"] {
         assert_eq!(count(&s, &format!("SELECT COUNT(*) FROM sqlite_master WHERE name = '{t}'")), 1, "{t}");
     }
     // Foreign keys are on for this connection.
@@ -35,9 +36,9 @@ fn a_newer_schema_is_refused() {
     let db = TempDb::new("newer");
     {
         let s = Store::open(&db.0).unwrap();
-        s.connection().execute("UPDATE schema_version SET version = 9", []).unwrap();
+        s.connection().execute("UPDATE schema_version SET version = 11", []).unwrap();
     }
-    assert!(matches!(Store::open(&db.0), Err(StoreError::NewerSchema { found: 9, supported: 8 })));
+    assert!(matches!(Store::open(&db.0), Err(StoreError::NewerSchema { found: 11, supported: 10 })));
 }
 
 #[test]
@@ -112,9 +113,8 @@ fn display_names_shared_by_two_people_are_not_unique() {
 fn a_second_scan_replaces_current_state_and_keeps_user_data() {
     let mut s = Store::open_in_memory().unwrap();
     let first = s.write_scan(&sample()).unwrap();
-    s.connection()
-        .execute("INSERT INTO shortlist (save_id, person_uid, note) VALUES (?1, 1, 'watch')", [first.save_id])
-        .unwrap();
+    s.shortlist_set(1, None, true).unwrap();
+    s.note_set(1, "watch").unwrap();
     s.connection().execute("INSERT INTO setting (key, value) VALUES ('currency', 'EUR')", []).unwrap();
 
     let mut smaller = sample();
@@ -125,7 +125,8 @@ fn a_second_scan_replaces_current_state_and_keeps_user_data() {
     assert_ne!(second.scan_id, first.scan_id);
     assert_eq!(count(&s, "SELECT COUNT(*) FROM person"), 5);
     assert_eq!(count(&s, "SELECT COUNT(*) FROM scan"), 2);
-    assert_eq!(count(&s, "SELECT COUNT(*) FROM shortlist"), 1);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM shortlist_entry"), 1);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM person_note"), 1);
     assert_eq!(count(&s, "SELECT COUNT(*) FROM setting"), 1);
     // With uid 3 gone, "john smith" is now unique.
     assert_eq!(count(&s, "SELECT COUNT(*) FROM person WHERE name_is_unique = 0"), 0);

@@ -13,6 +13,7 @@ import { ListBadge, ListPhoto } from "./Badge";
 import { CloseIcon, HistoryIcon, SearchIcon, TrashIcon } from "./Icons";
 import { classify, clubMeta, countText, filterTrouble, nameFilter, SEARCH_CAP, visibleClubs, visibleHits, visiblePlaces, type SearchAsk } from "../lib/search";
 import { selectableFields } from "../lib/sheet";
+import { useShortlists } from "../lib/shortlists";
 import { useDebounced } from "../lib/useDebounced";
 
 /**
@@ -38,6 +39,9 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
 
   // typed filters ("ca 140-") read the field list of the screen being looked at, and go to that list
   const forStaff = screen === "staff";
+  // the field list names each shortlist ("short:january"): read again when one is made, renamed or deleted
+  const { lists } = useShortlists();
+  const listNames = lists.map((l) => `${l.id}:${l.name}`).join("\n");
   useEffect(() => {
     let cancelled = false;
     api
@@ -47,7 +51,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
     return () => {
       cancelled = true;
     };
-  }, [dataVersion, forStaff]);
+  }, [dataVersion, forStaff, listNames]);
   /** Typed filters (and `col` fields) go to the Staff list when that is the screen, else to Players. */
   const sendFilters = (filters: Filter[], columns: string[]) =>
     onRequest(forStaff ? { kind: "staffFilters", filters, columns } : { kind: "filters", filters, columns });

@@ -1,4 +1,4 @@
-//! The user's own data: shortlist, saved filters, settings and verification marks. A scan never
+//! The user's own data: shortlists, notes, saved filters, settings and verification marks. A scan never
 //! touches any of it (the tables are not in the write path's "replace current state" list).
 
 use rusqlite::{params, OptionalExtension};
@@ -57,18 +57,59 @@ pub struct VerificationCounts {
     pub mismatches: i64,
 }
 
-// ---- shortlist and presets
+// ---- shortlists, notes and presets
 
+/// The longest list name, in characters.
+pub const MAX_LIST_NAME: usize = 60;
+/// The longest note, in characters.
+pub const MAX_NOTE: usize = 2000;
+/// The name of the list a person goes on when no list is named and the save has none yet.
+const DEFAULT_LIST: &str = "Shortlist";
+
+/// One of the save's shortlists.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Shortlist {
+    pub id: i64,
+    pub name: String,
+    /// People on it who are players (or player-staff) in the latest scan.
+    pub players: i64,
+    /// People on it who are staff in the latest scan.
+    pub staff: i64,
+    /// People on it who are not in the latest scan (they left the game).
+    pub gone: i64,
+    pub created_at: String,
+    /// The save's default list, the one a star adds to. Exactly one list of a save is.
+    pub is_default: bool,
+}
+
+/// One person on one list.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct ShortlistEntry {
     pub uid: u32,
-    /// `None` when the person is no longer in the latest scan.
-    pub name: Option<String>,
-    pub kind: Option<String>,
-    pub club: Option<String>,
+    pub list: i64,
+}
+
+/// The lists one person is on, and the note on them.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct PersonLists {
+    /// List ids, oldest list first.
+    pub lists: Vec<i64>,
     pub note: Option<String>,
-    pub added_at: String,
+}
+
+/// A list name as stored: trimmed, 1 to [`MAX_LIST_NAME`] characters.
+fn list_name(name: &str) -> Result<String> {
+    let n = name.trim();
+    if n.is_empty() {
+        return invalid("a list needs a name");
+    }
+    if n.chars().count() > MAX_LIST_NAME {
+        return invalid(format!("a list name can be at most {MAX_LIST_NAME} characters"));
+    }
+    Ok(n.to_string())
 }
 
 /// A saved view: the filters, the sort, and the columns the table shows (in the order it shows them).
@@ -119,71 +160,222 @@ impl Store {
         }
     }
 
-    pub fn shortlist_add(&self, uid: u32, note: Option<&str>) -> Result<()> {
-        let save = self.need_save()?;
-        let exists: bool = self
+    fn need_person(&self, uid: u32) -> Result<()> {
+        let exists = self
             .conn
-            .query_row("SELECT 1 FROM person WHERE person_uid = ?1", params![uid], |_| Ok(true))
+            .query_row("SELECT 1 FROM person WHERE person_uid = ?1", params![uid], |_| Ok(()))
             .optional()?
-            .unwrap_or(false);
-        if !exists {
-            return invalid(format!("nobody has id {uid}"));
-        }
-        self.conn.execute(
-            "INSERT INTO shortlist (save_id, person_uid, note) VALUES (?1, ?2, ?3)
-             ON CONFLICT (save_id, person_uid) DO UPDATE SET note = excluded.note",
-            params![save, uid, note],
-        )?;
-        Ok(())
+            .is_some();
+        if exists { Ok(()) } else { invalid(format!("nobody has id {uid}")) }
     }
 
-    pub fn shortlist_remove(&self, uid: u32) -> Result<bool> {
-        let save = self.need_save()?;
-        let n = self.conn.execute(
-            "DELETE FROM shortlist WHERE save_id = ?1 AND person_uid = ?2",
-            params![save, uid],
-        )?;
-        Ok(n > 0)
+    /// A list of the current save, by id; refused if it is another save's or does not exist.
+    fn need_list(&self, save: i64, id: i64) -> Result<()> {
+        let ok = self
+            .conn
+            .query_row("SELECT 1 FROM shortlist_list WHERE list_id = ?1 AND save_id = ?2", params![id, save], |_| Ok(()))
+            .optional()?
+            .is_some();
+        if ok { Ok(()) } else { invalid(format!("there is no list {id}")) }
     }
 
-    pub fn shortlist(&self) -> Result<Vec<ShortlistEntry>> {
+    fn name_taken(&self, save: i64, name: &str, except: Option<i64>) -> Result<bool> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT 1 FROM shortlist_list WHERE save_id = ?1 AND name = ?2 COLLATE NOCASE AND list_id IS NOT ?3",
+                params![save, name, except],
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some())
+    }
+
+    /// The current save's shortlists, oldest first (the first is the default list), with how many
+    /// players and staff are on each.
+    pub fn shortlists(&self) -> Result<Vec<Shortlist>> {
         let Some(save) = self.current_save_id()? else { return Ok(Vec::new()) };
         let mut st = self.conn.prepare(
-            "SELECT s.person_uid, p.display_name, p.kind, cl.name, s.note, s.added_at
-             FROM shortlist s
-             LEFT JOIN person p ON p.person_uid = s.person_uid
-             LEFT JOIN contract co ON co.person_uid = s.person_uid
-             LEFT JOIN club cl ON cl.club_uid = co.club_uid
-             WHERE s.save_id = ?1 ORDER BY s.added_at DESC, s.person_uid",
+            "SELECT l.list_id, l.name, l.created_at,
+                    (SELECT COUNT(*) FROM shortlist_entry e JOIN player p ON p.person_uid = e.person_uid
+                     WHERE e.list_id = l.list_id),
+                    (SELECT COUNT(*) FROM shortlist_entry e JOIN staff s ON s.person_uid = e.person_uid
+                     WHERE e.list_id = l.list_id),
+                    (SELECT COUNT(*) FROM shortlist_entry e
+                     WHERE e.list_id = l.list_id
+                       AND NOT EXISTS (SELECT 1 FROM person pe WHERE pe.person_uid = e.person_uid)),
+                    l.is_default
+             FROM shortlist_list l WHERE l.save_id = ?1 ORDER BY l.is_default DESC, l.list_id",
         )?;
         let rows = st
             .query_map(params![save], |r| {
-                Ok(ShortlistEntry {
-                    uid: r.get(0)?,
+                Ok(Shortlist {
+                    id: r.get(0)?,
                     name: r.get(1)?,
-                    kind: r.get(2)?,
-                    club: r.get(3)?,
-                    note: r.get(4)?,
-                    added_at: r.get(5)?,
+                    created_at: r.get(2)?,
+                    players: r.get(3)?,
+                    staff: r.get(4)?,
+                    gone: r.get(5)?,
+                    is_default: r.get(6)?,
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(rows)
     }
 
-    /// Which of `uids` are on the shortlist (for the stars in a list).
-    pub fn shortlisted(&self, uids: &[u32]) -> Result<Vec<u32>> {
+    /// Everyone on the current save's lists, one entry per person and list (for the stars: a few hundred at most
+    /// in practice), by list then person.
+    pub fn shortlist_entries(&self) -> Result<Vec<ShortlistEntry>> {
         let Some(save) = self.current_save_id()? else { return Ok(Vec::new()) };
-        let mut st = self
+        let mut st = self.conn.prepare(
+            "SELECT e.person_uid, e.list_id FROM shortlist_entry e JOIN shortlist_list l ON l.list_id = e.list_id
+             WHERE l.save_id = ?1 ORDER BY e.list_id, e.person_uid",
+        )?;
+        let rows = st
+            .query_map(params![save], |r| Ok(ShortlistEntry { uid: r.get(0)?, list: r.get(1)? }))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
+    /// Makes a list for the current save; the name must not be one of its lists already (ignoring case).
+    pub fn shortlist_create(&self, name: &str) -> Result<i64> {
+        let save = self.need_save()?;
+        let name = list_name(name)?;
+        if self.name_taken(save, &name, None)? {
+            return invalid(format!("there is already a list called {name}"));
+        }
+        self.conn.execute("INSERT INTO shortlist_list (save_id, name) VALUES (?1, ?2)", params![save, name])?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    pub fn shortlist_rename(&self, id: i64, name: &str) -> Result<()> {
+        let save = self.need_save()?;
+        self.need_list(save, id)?;
+        let name = list_name(name)?;
+        if self.name_taken(save, &name, Some(id))? {
+            return invalid(format!("there is already a list called {name}"));
+        }
+        self.conn.execute("UPDATE shortlist_list SET name = ?1 WHERE list_id = ?2", params![name, id])?;
+        Ok(())
+    }
+
+    /// Deletes a list and its entries (people's notes stay). False if there was no such list. The default list
+    /// cannot be deleted: make another list the default first.
+    pub fn shortlist_delete(&self, id: i64) -> Result<bool> {
+        let save = self.need_save()?;
+        let is_default: Option<bool> = self
             .conn
-            .prepare("SELECT 1 FROM shortlist WHERE save_id = ?1 AND person_uid = ?2")?;
-        let mut out = Vec::new();
-        for &u in uids {
-            if st.query_row(params![save, u], |_| Ok(())).optional()?.is_some() {
-                out.push(u);
+            .query_row("SELECT is_default FROM shortlist_list WHERE list_id = ?1 AND save_id = ?2", params![id, save], |r| r.get(0))
+            .optional()?;
+        match is_default {
+            None => Ok(false),
+            Some(true) => invalid("the default list cannot be deleted: make another list the default first"),
+            Some(false) => {
+                self.conn.execute("DELETE FROM shortlist_list WHERE list_id = ?1 AND save_id = ?2", params![id, save])?;
+                Ok(true)
             }
         }
-        Ok(out)
+    }
+
+    /// The save's default list. A scan makes it with the save, so it is always there; if it is ever missing (a
+    /// database edited by hand) the save's oldest list becomes the default, or one called "Shortlist" is made.
+    fn default_list(&self, save: i64) -> Result<i64> {
+        let found = |c: &rusqlite::Connection| -> rusqlite::Result<Option<i64>> {
+            c.query_row("SELECT list_id FROM shortlist_list WHERE save_id = ?1 AND is_default = 1", params![save], |r| r.get(0)).optional()
+        };
+        if let Some(id) = found(&self.conn)? {
+            return Ok(id);
+        }
+        self.conn.execute(
+            "UPDATE shortlist_list SET is_default = 1 WHERE list_id = (SELECT MIN(list_id) FROM shortlist_list WHERE save_id = ?1)",
+            params![save],
+        )?;
+        if let Some(id) = found(&self.conn)? {
+            return Ok(id);
+        }
+        self.conn.execute("INSERT INTO shortlist_list (save_id, name, is_default) VALUES (?1, ?2, 1)", params![save, DEFAULT_LIST])?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    /// Makes another list the save's default, the one a star adds to. The old default becomes an ordinary list
+    /// (which can then be deleted). Making the default the default again changes nothing.
+    pub fn shortlist_set_default(&self, id: i64) -> Result<()> {
+        let save = self.need_save()?;
+        self.need_list(save, id)?;
+        // two steps in one transaction: the unique index allows only one default per save at any moment
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute("UPDATE shortlist_list SET is_default = 0 WHERE save_id = ?1 AND is_default = 1", params![save])?;
+        tx.execute("UPDATE shortlist_list SET is_default = 1 WHERE list_id = ?1", params![id])?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Puts a person on a list (`on`) or takes them off. With no list, the default list. Returns the id of the list
+    /// changed. Idempotent.
+    pub fn shortlist_set(&self, uid: u32, list: Option<i64>, on: bool) -> Result<i64> {
+        let save = self.need_save()?;
+        let id = match list {
+            Some(id) => {
+                self.need_list(save, id)?;
+                id
+            }
+            None => self.default_list(save)?,
+        };
+        if on {
+            self.need_person(uid)?;
+            self.conn.execute(
+                "INSERT INTO shortlist_entry (list_id, person_uid) VALUES (?1, ?2) ON CONFLICT DO NOTHING",
+                params![id, uid],
+            )?;
+        } else {
+            self.conn.execute("DELETE FROM shortlist_entry WHERE list_id = ?1 AND person_uid = ?2", params![id, uid])?;
+        }
+        Ok(id)
+    }
+
+    /// Takes a person off every list of the current save. Returns how many lists they were on.
+    pub fn shortlist_clear(&self, uid: u32) -> Result<usize> {
+        let save = self.need_save()?;
+        Ok(self.conn.execute(
+            "DELETE FROM shortlist_entry WHERE person_uid = ?1
+               AND list_id IN (SELECT list_id FROM shortlist_list WHERE save_id = ?2)",
+            params![uid, save],
+        )?)
+    }
+
+    /// The current save's lists this person is on, and the note on them.
+    pub fn person_lists(&self, uid: u32) -> Result<PersonLists> {
+        let Some(save) = self.current_save_id()? else { return Ok(PersonLists::default()) };
+        let mut st = self.conn.prepare(
+            "SELECT e.list_id FROM shortlist_entry e JOIN shortlist_list l ON l.list_id = e.list_id
+             WHERE e.person_uid = ?1 AND l.save_id = ?2 ORDER BY e.list_id",
+        )?;
+        let lists = st.query_map(params![uid, save], |r| r.get(0))?.collect::<rusqlite::Result<Vec<i64>>>()?;
+        let note = self
+            .conn
+            .query_row("SELECT note FROM person_note WHERE save_id = ?1 AND person_uid = ?2", params![save, uid], |r| r.get(0))
+            .optional()?;
+        Ok(PersonLists { lists, note })
+    }
+
+    /// Sets the note on a person for the current save; empty (or only spaces) removes it.
+    pub fn note_set(&self, uid: u32, note: &str) -> Result<()> {
+        let save = self.need_save()?;
+        let note = note.trim_end();
+        if note.trim().is_empty() {
+            self.conn.execute("DELETE FROM person_note WHERE save_id = ?1 AND person_uid = ?2", params![save, uid])?;
+            return Ok(());
+        }
+        if note.chars().count() > MAX_NOTE {
+            return invalid(format!("a note can be at most {MAX_NOTE} characters"));
+        }
+        self.need_person(uid)?;
+        self.conn.execute(
+            "INSERT INTO person_note (save_id, person_uid, note) VALUES (?1, ?2, ?3)
+             ON CONFLICT (save_id, person_uid) DO UPDATE SET note = excluded.note, updated_at = datetime('now')",
+            params![save, uid, note],
+        )?;
+        Ok(())
     }
 
     pub fn preset_save(&self, name: &str, subject: Subject, def: &PresetDef) -> Result<i64> {

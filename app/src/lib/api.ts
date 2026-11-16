@@ -10,6 +10,7 @@ import type {
   LayoutStatus,
   Page,
   PersonHit,
+  PersonLists,
   PhotosStatus,
   PlaceHit,
   PlayerProfile,
@@ -18,6 +19,8 @@ import type {
   PresetDef,
   Query,
   ScanStatus,
+  ShortlistEntry,
+  Shortlist,
   StaffProfile,
   StaffRow,
   Subject,
@@ -70,6 +73,23 @@ export const api = {
   verificationClear: (uid: number) => call<boolean>("verification_clear", { uid }),
   verificationCounts: () => call<VerificationCounts>("verification_counts"),
   verifications: () => call<VerificationEntry[]>("verifications"),
+
+  // shortlists and notes, for the save of the latest scan
+  shortlists: () => call<Shortlist[]>("shortlists"),
+  /** Everyone on the save's lists, one entry per person and list. */
+  shortlistEntries: () => call<ShortlistEntry[]>("shortlist_entries"),
+  shortlistCreate: (name: string) => call<number>("shortlist_create", { name }),
+  shortlistRename: (id: number, name: string) => call<void>("shortlist_rename", { id, name }),
+  shortlistDelete: (id: number) => call<boolean>("shortlist_delete", { id }),
+  /** Makes another list the save's default (the one a star adds to). */
+  shortlistSetDefault: (id: number) => call<void>("shortlist_set_default", { id }),
+  /** Puts a person on a list (`on`) or takes them off; `list` null is the default list. The list's id. */
+  shortlistSet: (uid: number, list: number | null, on: boolean) => call<number>("shortlist_set", { uid, list, on }),
+  /** Takes a person off every list; how many they were on. */
+  shortlistClear: (uid: number) => call<number>("shortlist_clear", { uid }),
+  personLists: (uid: number) => call<PersonLists>("person_lists", { uid }),
+  /** Sets the note on a person; empty removes it. */
+  noteSet: (uid: number, note: string) => call<void>("note_set", { uid, note }),
 
   settingGet: (key: string) => call<string | null>("setting_get", { key }),
   scanStatus: () => call<ScanStatus>("scan_status"),

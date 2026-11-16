@@ -4,6 +4,11 @@ import { ColumnsMenu } from "../components/ColumnsMenu";
 import { Drawer } from "../components/Drawer";
 import { EmptyList } from "../components/EmptyList";
 import { ListBadge, ListPhoto } from "../components/Badge";
+import { Star } from "../components/Star";
+import { useShortlists } from "../lib/shortlists";
+import { usesShortlist, type ListScope } from "../lib/shortlist";
+
+const NO_FILTERS: Filter[] = [];
 import { FilterChips } from "../components/FilterChips";
 import { FilterPanel } from "../components/FilterPanel";
 import { HeaderMenu } from "../components/HeaderMenu";
@@ -59,6 +64,7 @@ function builtInCell(key: string, money: Parameters<typeof formatWage>[1]): (r: 
     case "name":
       return (r) => (
         <>
+          <Star uid={r.uid} name={r.name} />
           <ListPhoto uid={r.uid} name={r.name} />
           <span className="cell-name">{r.name}</span>
         </>
@@ -119,17 +125,25 @@ type Load = { state: "loading" } | { state: "error"; message: string } | { state
  * works as the players table does: any staff field can be a column (the Columns menu, a heading's right-click menu,
  * the + on a filter chip), columns move and resize, and filters, sort and columns can be saved as a view.
  */
-export function Staff({ open, onOpened }: { open?: OpenRequest | null; onOpened?: () => void } = {}) {
+export function Staff({ open, onOpened, scope }: { open?: OpenRequest | null; onOpened?: () => void; scope?: ListScope } = {}) {
   const { gender, setGender, dataVersion, money } = useApp();
+  // on the Shortlists screen: own saved layout, a list that always applies, and the note column on by default
+  const store = scope?.store ?? "staff";
+  const locked = scope?.locked ?? NO_FILTERS;
+  const lockedKey = JSON.stringify(locked);
+  const defaultShown = useMemo(() => [...ALL_KEYS, ...(scope?.extraColumns ?? [])], [scope?.extraColumns]);
+  const shortlists = useShortlists();
+  // the field list names each shortlist (list.<id>): read again when a list is made, renamed or deleted
+  const listNames = shortlists.lists.map((l) => `${l.id}:${l.name}`).join("\n");
   const [defs, setDefs] = useState<FieldDef[] | null>(null);
-  const [filters, setFiltersState] = useState<Filter[]>(() => loadJson("staff.filters", [], isFilterList));
+  const [filters, setFiltersState] = useState<Filter[]>(() => loadJson(`${store}.filters`, [], isFilterList));
   const [sorts, setSortsState] = useState<Sort[]>(
-    () => parseSavedSorts(loadJson<unknown>("staff.sort", null, (_v): _v is unknown => true)) ?? [STAFF_DEFAULT_SORT],
+    () => parseSavedSorts(loadJson<unknown>(`${store}.sort`, null, (_v): _v is unknown => true)) ?? [STAFF_DEFAULT_SORT],
   );
-  const [shown, setShownState] = useState<string[]>(() => loadJson("staff.columns", ALL_KEYS, isKeys));
+  const [shown, setShownState] = useState<string[]>(() => loadJson(`${store}.columns`, defaultShown, isKeys));
   const setShown = (next: string[]) => {
     setShownState(next);
-    saveJson("staff.columns", next);
+    saveJson(`${store}.columns`, next);
   };
   const [pageNo, setPageNo] = useState(0);
   const [load, setLoad] = useState<Load>({ state: "loading" });
@@ -152,9 +166,9 @@ export function Staff({ open, onOpened }: { open?: OpenRequest | null; onOpened?
   }, [open?.nonce]);
   // row height, as on the players list (kept separately)
   const [density, setDensity] = useState<"comfortable" | "compact">(() =>
-    loadJson("staff.density", "comfortable", (v): v is "comfortable" | "compact" => v === "comfortable" || v === "compact"),
+    loadJson(`${store}.density`, "comfortable", (v): v is "comfortable" | "compact" => v === "comfortable" || v === "compact"),
   );
-  const [panelShown, setPanelShown] = useState(() => loadJson("staff.panel", window.innerWidth >= 1100, (v): v is boolean => typeof v === "boolean"));
+  const [panelShown, setPanelShown] = useState(() => loadJson(`${store}.panel`, !scope && window.innerWidth >= 1100, (v): v is boolean => typeof v === "boolean"));
   const [focus, setFocus] = useState<{ field: string } | null>(null);
 
   // the panel's width is shared with the players list: what the user dragged it to, else one that suits the window
@@ -169,7 +183,7 @@ export function Staff({ open, onOpened }: { open?: OpenRequest | null; onOpened?
   const sideBySide = viewport >= OVERLAY_BELOW;
   const showPanel = (shown: boolean) => {
     setPanelShown(shown);
-    saveJson("staff.panel", shown);
+    saveJson(`${store}.panel`, shown);
   };
 
   const updateFilters = useCallback((fn: (list: Filter[]) => Filter[]) => {
@@ -178,10 +192,10 @@ export function Staff({ open, onOpened }: { open?: OpenRequest | null; onOpened?
     setPendingOpen(null);
   }, []);
   const setFilters = (f: Filter[]) => updateFilters(() => f);
-  useEffect(() => saveJson("staff.filters", filters), [filters]);
+  useEffect(() => saveJson(`${store}.filters`, filters), [filters]);
   const setSorts = (list: Sort[]) => {
     setSortsState(list);
-    saveJson("staff.sort", list);
+    saveJson(`${store}.sort`, list);
     setPageNo(0);
     setPendingOpen(null);
   };
@@ -190,6 +204,8 @@ export function Staff({ open, onOpened }: { open?: OpenRequest | null; onOpened?
   const [myClub, setMyClub] = useState<MyClub | null>(null);
   useEffect(() => {
     api.fieldCatalogue("staff").then(setDefs).catch((e) => setLoad({ state: "error", message: message(e) }));
+  }, [dataVersion, listNames]);
+  useEffect(() => {
     api
       .summary()
       .then((s) => {
@@ -201,7 +217,7 @@ export function Staff({ open, onOpened }: { open?: OpenRequest | null; onOpened?
 
   // the columns: the standard ones, then every other field made from its definition (its value in the row's `extra`)
   const allKeys = useMemo(() => [...ALL_KEYS, ...extraKeys(shown, BUILT_IN)], [shown]);
-  const layout = useColumnLayout(allKeys, "staff");
+  const layout = useColumnLayout(allKeys, store);
   const tableRef = useRef<HTMLTableElement>(null);
   const fieldDefs = useMemo(() => new Map(columnFields(defs ?? []).filter((d) => !BUILT_IN.has(d.key)).map((d) => [d.key, d])), [defs]);
   const byKey = useMemo(() => {
@@ -257,6 +273,14 @@ export function Staff({ open, onOpened }: { open?: OpenRequest | null; onOpened?
   // a stored filter on a field that no longer exists would only make the list fail
   const known = useMemo(() => new Set((defs ?? []).map((d) => d.key)), [defs]);
   const usable = useMemo(() => (defs ? filters.filter((f) => known.has(f.field) && f.field !== "female") : []), [defs, filters, known]);
+  // a list filtered by a shortlist or a note reads again when one changes
+  const shortlistTick = usesShortlist(usable) || locked.length > 0 ? shortlists.version : 0;
+  // another list was picked on the Shortlists screen: back to the first page, with no profile left open
+  useEffect(() => {
+    setPageNo(0);
+    setPendingOpen(null);
+    setOpenUid(null);
+  }, [lockedKey]);
 
   useEffect(() => {
     if (!defs) return;
@@ -265,7 +289,7 @@ export function Staff({ open, onOpened }: { open?: OpenRequest | null; onOpened?
     setFetching(true);
     api
       .listStaff({
-        filters: withGender(usable, gender),
+        filters: withGender([...usable, ...locked], gender),
         ...querySorts(sorts),
         offset: pageNo * PAGE_SIZE,
         limit: PAGE_SIZE,
@@ -277,7 +301,9 @@ export function Staff({ open, onOpened }: { open?: OpenRequest | null; onOpened?
     return () => {
       cancelled = true;
     };
-  }, [defs, usable, gender, sorts, pageNo, dataVersion, wantedKey]);
+    // (`locked` is told apart by lockedKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defs, usable, lockedKey, gender, sorts, pageNo, dataVersion, wantedKey, shortlistTick]);
 
   const page = load.state === "ready" ? load.page : null;
   const rows = page?.rows ?? [];
@@ -321,8 +347,8 @@ export function Staff({ open, onOpened }: { open?: OpenRequest | null; onOpened?
   };
   /** Back to the default columns, order and widths. */
   const resetColumns = () => {
-    setShown(ALL_KEYS);
-    layout.reset(ALL_KEYS);
+    setShown(defaultShown);
+    layout.reset(defaultShown);
   };
 
   // the Columns menu: every field that can be a column (the heading is the column's own where it has one), in groups
@@ -438,17 +464,22 @@ export function Staff({ open, onOpened }: { open?: OpenRequest | null; onOpened?
           )}
 
           <div className="list-meta">
-            <span className="count" aria-live="polite">
-              {fetching || !page ? "Searching…" : formatNumber(total)}
-            </span>
-            <span className="muted">{!fetching && page ? `staff${usable.length > 0 ? " match" : ""}` : ""}</span>
+            {scope?.lead}
+            {!scope?.hideCount && (
+              <>
+                <span className="count" aria-live="polite">
+                  {fetching || !page ? "Searching…" : formatNumber(total)}
+                </span>
+                <span className="muted">{!fetching && page ? `staff${usable.length > 0 ? " match" : ""}` : ""}</span>
+              </>
+            )}
             <span style={{ flex: 1 }} />
             <button
               className="btn quiet"
               onClick={() => {
                 const next = density === "comfortable" ? "compact" : "comfortable";
                 setDensity(next);
-                saveJson("staff.density", next);
+                saveJson(`${store}.density`, next);
               }}
               title="Row height"
             >
@@ -519,8 +550,8 @@ export function Staff({ open, onOpened }: { open?: OpenRequest | null; onOpened?
                 <EmptyList
                   noun="staff"
                   gender={gender}
-                  queryKey={JSON.stringify(usable)}
-                  countAll={() => api.listStaff({ filters: withGender(usable, "both"), sort: null, then_by: [], offset: 0, limit: 1, columns: [] }).then((p) => p.total)}
+                  queryKey={JSON.stringify(usable) + lockedKey}
+                  countAll={() => api.listStaff({ filters: withGender([...usable, ...locked], "both"), sort: null, then_by: [], offset: 0, limit: 1, columns: [] }).then((p) => p.total)}
                   onShowBoth={() => setGender("both")}
                 />
               )}

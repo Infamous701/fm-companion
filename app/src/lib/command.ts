@@ -10,12 +10,14 @@
 // Yes/no fields stand alone ("contract") or take a yes or no; "!contract" means not. Gender is not a term:
 // it is the global setting in the top bar. Listing: "listed" (for transfer or loan), "listed none",
 // "listed transfer,loan", or just "loan" / "transfer" / "!loan". Columns: "col fin,dri,pac" shows those fields as
-// columns (alone, or among filters: "pa 150- col fin,dri"). Pure; unit-tested.
+// columns (alone, or among filters: "pa 150- col fin,dri"). Shortlists: "short" (on any list), "!short", or
+// "short:january" (on the list called that; a unique start of the name will do). Pure; unit-tested.
 
 import type { FieldDef, Filter, Op } from "../bindings";
 import { parseValue } from "./filters";
 import { isListingWord, LISTING_FIELD, standaloneListing, wordsToValues } from "./listing";
 import type { MoneySetting } from "./money";
+import { resolveListName, SHORTLISTED } from "./shortlist";
 
 const ALIASES: Record<string, string> = {
   pos: "best_position",
@@ -26,6 +28,9 @@ const ALIASES: Record<string, string> = {
   rep: "current_reputation",
   height: "height",
   foot: "right_foot",
+  short: SHORTLISTED,
+  shortlist: SHORTLISTED,
+  shortlists: SHORTLISTED,
 };
 
 /** Lower case, letters and digits only. */
@@ -215,7 +220,13 @@ export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting
         const t = answer.toLowerCase();
         if (["yes", "true", "y", "1"].includes(t)) yes = true;
         else if (["no", "false", "n", "0"].includes(t)) yes = false;
-        else {
+        else if (def.key === SHORTLISTED) {
+          // "short:january": on that list ("!short:january", "short != january": not on it)
+          const list = resolveListName(answer, defs);
+          if ("error" in list) errors.push(`Shortlist: ${list.error}`);
+          else filters.push({ field: list.def.key, op: "eq", value: !(negate || op === "!=") });
+          continue;
+        } else {
           errors.push(`${fieldName(def)}: use yes or no`);
           continue;
         }

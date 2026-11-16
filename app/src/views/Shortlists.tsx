@@ -1,0 +1,312 @@
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import type { Filter } from "../bindings";
+import { DefaultListIcon, DefaultMarkIcon, NewListIcon, RenameIcon, RowTrashIcon, StarIcon } from "../components/Icons";
+import { api } from "../lib/api";
+import { useApp } from "../lib/context";
+import { formatNumber } from "../lib/format";
+import { withGender } from "../lib/gender";
+import { loadJson, saveJson } from "../lib/persist";
+import { listKey, listNameProblem, MAX_LIST_NAME, NOTE, SHORTLISTED, type ListScope } from "../lib/shortlist";
+import { useShortlists } from "../lib/shortlists";
+import { tabForKey } from "../lib/tabs";
+import { Players } from "./Players";
+import { Staff } from "./Staff";
+
+type Tab = "players" | "staff";
+const TABS: readonly Tab[] = ["players", "staff"];
+const isTab = (v: unknown): v is Tab => v === "players" || v === "staff";
+const isIdOrNull = (v: unknown): v is number | null => v === null || (typeof v === "number" && Number.isInteger(v));
+
+/** The note is the one column added to the usual ones here: the point of a shortlist is what you wrote about them. */
+const EXTRA_COLUMNS = [NOTE];
+
+/**
+ * Your shortlists: the save's lists on the left, and on the right the usual Players or Staff table showing who is on
+ * the selected list (or on any list). The tables are the ones of the Players and Staff screens, with their own saved
+ * filters, sort and columns, and the note as a column.
+ */
+export function Shortlists() {
+  const sl = useShortlists();
+  const [pickedList, setPickedList] = useState<number | null>(() => loadJson("shortlists.selected", null, isIdOrNull));
+  const [tab, setTabState] = useState<Tab>(() => loadJson("shortlists.tab", "players", isTab));
+  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
+
+  // a list that was deleted since it was picked: back to "all shortlisted"
+  const selected = pickedList !== null && sl.lists.some((l) => l.id === pickedList) ? pickedList : null;
+  const list = sl.lists.find((l) => l.id === selected) ?? null;
+  const pick = (id: number | null) => {
+    setPickedList(id);
+    saveJson("shortlists.selected", id);
+  };
+  const setTab = (t: Tab) => {
+    setTabState(t);
+    saveJson("shortlists.tab", t);
+  };
+
+  // the filter that always applies to the table: on this list, or on any list
+  const locked = useMemo<Filter[]>(
+    () => [{ field: selected === null ? SHORTLISTED : listKey(selected), op: "eq", value: true }],
+    [selected],
+  );
+  // how many players and staff the table will show for the list (or for all lists), counted as the table counts them,
+  // so the Gender setting applies; the tabs carry these numbers
+  const { gender, dataVersion } = useApp();
+  const [totals, setTotals] = useState<Record<Tab, number | null>>({ players: null, staff: null });
+  useEffect(() => {
+    let cancelled = false;
+    const ask = { sort: null, then_by: [], offset: 0, limit: 1, columns: [] };
+    const filters = withGender(locked, gender);
+    Promise.all([api.listPlayers({ filters, ...ask }), api.listStaff({ filters, ...ask })])
+      .then(([p, s]) => !cancelled && setTotals({ players: p.total, staff: s.total }))
+      .catch(() => !cancelled && setTotals({ players: null, staff: null }));
+    return () => {
+      cancelled = true;
+    };
+  }, [locked, gender, dataVersion, sl.version]);
+  const count = (t: Tab) => totals[t];
+  // nobody is on the chosen list at all (not only hidden by the Gender setting): there is no table, only a message
+  const nobody = list !== null && (tab === "players" ? list.players : list.staff) === 0;
+
+  // the heading and the Players | Staff tabs: they go at the start of the table's count row, so one row sits above
+  // the table's headings; with nobody on the list there is no table, and they stand on a row of their own
+  const lead = (
+    <>
+      <h2 className="sl-title">
+        <StarIcon filled size={18} /> {list ? list.name : "All shortlisted"}
+      </h2>
+      <div className="card-tabs sl-tabs" role="tablist" aria-label="Who to show">
+        {TABS.map((t) => {
+          const on = t === tab;
+          const n = count(t);
+          return (
+            <button
+              key={t}
+              ref={(el) => {
+                tabRefs.current[t] = el;
+              }}
+              role="tab"
+              aria-selected={on}
+              tabIndex={on ? 0 : -1}
+              className={on ? "on" : undefined}
+              onClick={() => setTab(t)}
+              onKeyDown={(e) => {
+                const next = tabForKey(TABS, t, e.key);
+                if (next) {
+                  e.preventDefault();
+                  setTab(next);
+                  tabRefs.current[next]?.focus();
+                }
+              }}
+            >
+              {t === "players" ? "Players" : "Staff"}
+              {n !== null && <span className="tab-count">{formatNumber(n)}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {list && list.gone > 0 && (
+        <span className="muted small" title="They are not in the latest scan, so they are not listed here. They stay on the list.">
+          {list.gone} left the game
+        </span>
+      )}
+    </>
+  );
+  const playersScope: ListScope = { store: "shortlist.players", locked, extraColumns: EXTRA_COLUMNS, lead, hideCount: true };
+  const staffScope: ListScope = { store: "shortlist.staff", locked, extraColumns: EXTRA_COLUMNS, lead, hideCount: true };
+
+  return (
+    <div className="sl-layout">
+      <ListsPanel selected={selected} onPick={pick} />
+      <div className="sl-main">
+        {nobody ? (
+          <>
+            <div className="sl-head">{lead}</div>
+            <div className="sl-empty">
+              <p>
+                No {tab === "players" ? "players" : "staff"} on <strong>{list?.name}</strong> yet.
+              </p>
+              <p className="muted">
+                Click the <StarIcon size={14} /> beside a name, or press S in a profile, then choose this list.
+              </p>
+            </div>
+          </>
+        ) : tab === "players" ? (
+          <Players request={null} scope={playersScope} />
+        ) : (
+          <Staff scope={staffScope} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The save's lists: pick one, make one, rename or delete one. */
+function ListsPanel({ selected, onPick }: { selected: number | null; onPick: (id: number | null) => void }) {
+  const sl = useShortlists();
+  const [renaming, setRenaming] = useState<{ id: number; text: string } | null>(null);
+  const [deleting, setDeleting] = useState<number | null>(null);
+  const [adding, setAdding] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const add = async () => {
+    const p = listNameProblem(adding, sl.lists);
+    if (p) return setProblem(p);
+    const id = await sl.create(adding.trim());
+    if (id !== null) {
+      setAdding("");
+      setProblem(null);
+      onPick(id);
+    }
+  };
+  const rename = async () => {
+    if (!renaming) return;
+    const p = listNameProblem(renaming.text, sl.lists, renaming.id);
+    if (p) return setProblem(p);
+    if (await sl.rename(renaming.id, renaming.text.trim())) {
+      setRenaming(null);
+      setProblem(null);
+    }
+  };
+  const enter = (run: () => void, cancel: () => void) => (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      run();
+    } else if (e.key === "Escape") {
+      e.stopPropagation();
+      cancel();
+    }
+  };
+
+  return (
+    <nav className="sl-lists" aria-label="Your shortlists">
+      <button className={selected === null ? "sl-row all on" : "sl-row all"} aria-current={selected === null ? "true" : undefined} onClick={() => onPick(null)}>
+        <span className="sl-name">All shortlisted</span>
+      </button>
+      <div className="sl-rule" />
+      {sl.lists.map((l) => {
+        const on = l.id === selected;
+        if (renaming?.id === l.id) {
+          return (
+            <div className="sl-edit" key={l.id}>
+              <input
+                autoFocus
+                aria-label={`New name for ${l.name}`}
+                maxLength={MAX_LIST_NAME}
+                value={renaming.text}
+                onChange={(e) => {
+                  setRenaming({ id: l.id, text: e.target.value });
+                  setProblem(null);
+                }}
+                onKeyDown={enter(rename, () => {
+                  setRenaming(null);
+                  setProblem(null);
+                })}
+              />
+              <button className="btn" onClick={() => void rename()}>
+                Save
+              </button>
+            </div>
+          );
+        }
+        if (deleting === l.id) {
+          return (
+            <div className="sl-confirm" key={l.id} role="alertdialog" aria-label={`Delete ${l.name}?`}>
+              <p>
+                Delete <strong>{l.name}</strong>? Nobody is deleted, and notes stay.
+              </p>
+              <div className="sl-confirm-buttons">
+                <button
+                  className="btn"
+                  onClick={async () => {
+                    setDeleting(null);
+                    await sl.remove(l.id);
+                  }}
+                >
+                  Delete
+                </button>
+                <button className="btn quiet" onClick={() => setDeleting(null)}>
+                  Keep
+                </button>
+              </div>
+            </div>
+          );
+        }
+        return (
+          <div className={on ? "sl-row on" : "sl-row"} key={l.id}>
+            <button
+              className="sl-pick"
+              aria-current={on ? "true" : undefined}
+              onClick={() => onPick(l.id)}
+              title={`${l.name}${l.is_default ? " (the default list: the star adds people here)" : ""}: ${l.players} players, ${l.staff} staff${l.gone > 0 ? `, ${l.gone} left the game` : ""}`}
+            >
+              <span className="sl-name">{l.name}</span>
+            </button>
+            {/* the count, and over it (on hover or keyboard focus) the buttons: rename, make default, delete */}
+            <div className="sl-slot">
+              <span className="sl-count">{formatNumber(l.players + l.staff)}</span>
+              <span className="sl-acts">
+                <button
+                  className="btn quiet icon sl-act"
+                  aria-label={`Rename ${l.name}`}
+                  title="Rename"
+                  onClick={() => {
+                    setRenaming({ id: l.id, text: l.name });
+                    setProblem(null);
+                  }}
+                >
+                  <RenameIcon />
+                </button>
+                {/* the default list shows its pin in the middle cell (always) and has no delete cell: another list
+                    has to become the default first */}
+                {l.is_default ? (
+                  <>
+                    <span className="sl-default" role="img" aria-label="Default list">
+                      <DefaultMarkIcon />
+                    </span>
+                    <span />
+                  </>
+                ) : (
+                  <>
+                    <button
+                      className="btn quiet icon sl-act"
+                      aria-label={`Make ${l.name} the default list`}
+                      title="Make this the default list: the star adds people to it"
+                      onClick={() => void sl.setDefault(l.id)}
+                    >
+                      <DefaultListIcon />
+                    </button>
+                    <button className="btn quiet icon sl-act" aria-label={`Delete ${l.name}`} title="Delete" onClick={() => setDeleting(l.id)}>
+                      <RowTrashIcon />
+                    </button>
+                  </>
+                )}
+              </span>
+            </div>
+          </div>
+        );
+      })}
+      <div className="sl-rule" />
+      <div className="sl-edit">
+        <input
+          aria-label="Name of a new list"
+          placeholder="New list…"
+          maxLength={MAX_LIST_NAME}
+          value={adding}
+          onChange={(e) => {
+            setAdding(e.target.value);
+            setProblem(null);
+          }}
+          onKeyDown={enter(add, () => setAdding(""))}
+        />
+        <button className="btn icon" onClick={() => void add()} aria-label="Make the list" title="Make the list">
+          <NewListIcon />
+        </button>
+      </div>
+      {(problem ?? sl.error) && (
+        <p className="sl-problem" role="alert">
+          {problem ?? sl.error}
+        </p>
+      )}
+    </nav>
+  );
+}

@@ -137,6 +137,14 @@ fn invalid(r: Result<impl std::fmt::Debug, StoreError>) -> String {
 
 // ---- migrations
 
+/// Takes a database back from version 9 to 8: the single shortlist table instead of the lists and notes.
+const UNDO_9: &str = "
+    DROP TABLE shortlist_entry; DROP TABLE shortlist_list; DROP TABLE person_note;
+    CREATE TABLE shortlist (save_id INTEGER NOT NULL REFERENCES save(save_id) ON DELETE CASCADE,
+        person_uid INTEGER NOT NULL, note TEXT, added_at TEXT NOT NULL DEFAULT (datetime('now')),
+        PRIMARY KEY (save_id, person_uid)) WITHOUT ROWID;
+    UPDATE schema_version SET version = 8;";
+
 #[test]
 fn a_version_1_database_is_upgraded_in_place() {
     let db = TempDb::new("migrate");
@@ -287,6 +295,7 @@ fn upgrading_a_database_that_holds_a_scan_fills_the_club_first_team_columns() {
         assert_eq!(count(&s, "SELECT COUNT(*) FROM club WHERE is_women IS NULL"), 1);
         // Put the file back as version 3 left it: no such columns (and none of versions 5-7's).
         let c = s.connection();
+        c.execute_batch(UNDO_9).unwrap();
         c.execute_batch(
             "ALTER TABLE club DROP COLUMN first_team_players;
              ALTER TABLE club DROP COLUMN first_team_avg_ca;
@@ -831,40 +840,220 @@ fn the_summary() {
 
 // ---- user data
 
+/// (id, name, players, staff, gone) of each shortlist: the default first, then oldest first.
+fn lists(s: &Store) -> Vec<(i64, String, i64, i64, i64)> {
+    s.shortlists().unwrap().into_iter().map(|l| (l.id, l.name, l.players, l.staff, l.gone)).collect()
+}
+
+/// The id of the save's default list.
+fn default_id(s: &Store) -> i64 {
+    let d: Vec<i64> = s.shortlists().unwrap().into_iter().filter(|l| l.is_default).map(|l| l.id).collect();
+    assert_eq!(d.len(), 1, "exactly one default list");
+    d[0]
+}
+
 #[test]
-fn the_shortlist_is_per_save_and_survives_rescans() {
+fn shortlists_are_named_per_save_and_survive_rescans() {
     let mut s = Store::open_in_memory().unwrap();
-    assert!(invalid(s.shortlist_add(1, None)).contains("no scan"), "nothing to attach it to yet");
+    assert!(invalid(s.shortlist_set(1, None, true)).contains("no scan"), "nothing to attach it to yet");
+    assert!(s.shortlists().unwrap().is_empty());
     s.write_scan(&data()).unwrap();
 
-    s.shortlist_add(2, Some("watch")).unwrap();
-    s.shortlist_add(5, None).unwrap();
-    s.shortlist_add(2, Some("watch closely")).unwrap(); // adding again updates the note
-    assert!(invalid(s.shortlist_add(999, None)).contains("nobody"));
-    let l = s.shortlist().unwrap();
-    assert_eq!(l.len(), 2);
-    let m = l.iter().find(|e| e.uid == 2).unwrap();
-    assert_eq!((m.name.as_deref(), m.club.as_deref(), m.note.as_deref()), (Some("Kylian Mbappé"), Some("Real Madrid C.F."), Some("watch closely")));
-    assert_eq!(s.shortlisted(&[1, 2, 3, 5]).unwrap(), vec![2, 5]);
+    // every save has a default list from its first scan, called "Shortlist"; the star with no list named adds to it
+    let default = default_id(&s);
+    assert_eq!(lists(&s), vec![(default, "Shortlist".into(), 0, 0, 0)]);
+    assert_eq!(s.shortlist_set(2, None, true).unwrap(), default);
+    assert_eq!(s.shortlist_set(2, None, true).unwrap(), default, "adding again changes nothing");
+    assert_eq!(lists(&s)[0].2, 1);
+    // a rescan does not make another
+    s.write_scan(&data()).unwrap();
+    assert_eq!(lists(&s), vec![(default, "Shortlist".into(), 1, 0, 0)]);
 
-    // a rescan replaces people but not the shortlist; someone who left the game shows without a name
+    // named lists: trimmed, unique per save ignoring case, at most 60 characters
+    let jan = s.shortlist_create("  January targets ").unwrap();
+    assert!(invalid(s.shortlist_create("january TARGETS")).contains("already"));
+    assert!(invalid(s.shortlist_create("   ")).contains("name"));
+    assert!(invalid(s.shortlist_create(&"x".repeat(61))).contains("60"));
+    s.shortlist_set(2, Some(jan), true).unwrap();
+    s.shortlist_set(5, Some(jan), true).unwrap();
+    s.shortlist_set(10, Some(jan), true).unwrap(); // staff too
+    s.shortlist_set(20, Some(jan), true).unwrap(); // a player-coach counts as a player
+    assert!(invalid(s.shortlist_set(999, Some(jan), true)).contains("nobody"));
+    assert!(invalid(s.shortlist_set(1, Some(9999), true)).contains("no list"));
+    assert_eq!(lists(&s), vec![(default, "Shortlist".into(), 1, 0, 0), (jan, "January targets".into(), 3, 1, 0)]);
+
+    // the star keeps adding to the default list
+    assert_eq!(s.shortlist_set(1, None, true).unwrap(), default);
+    assert_eq!(s.person_lists(2).unwrap().lists, vec![default, jan]);
+    assert_eq!(s.person_lists(3).unwrap(), fm_store::PersonLists::default());
+
+    // rename: the same rules; to its own name in another case is fine
+    s.shortlist_rename(jan, "Winter window").unwrap();
+    s.shortlist_rename(jan, "WINTER window").unwrap();
+    assert!(invalid(s.shortlist_rename(jan, "shortlist")).contains("already"));
+    assert!(invalid(s.shortlist_rename(9999, "x")).contains("no list"));
+    assert_eq!(lists(&s)[1].1, "WINTER window");
+
+    // off one list, off every list
+    s.shortlist_set(2, Some(jan), false).unwrap();
+    s.shortlist_set(2, Some(jan), false).unwrap(); // already off: no error
+    assert_eq!(s.person_lists(2).unwrap().lists, vec![default]);
+    assert_eq!(s.shortlist_clear(5).unwrap(), 1);
+    assert_eq!(s.shortlist_clear(5).unwrap(), 0);
+
+    // notes: one per person, whichever lists; trailing space dropped; empty removes it
+    s.note_set(2, "Left foot weak  \n").unwrap();
+    assert_eq!(s.person_lists(2).unwrap().note.as_deref(), Some("Left foot weak"));
+    s.note_set(3, "not on a list, still fine").unwrap();
+    assert_eq!(s.person_lists(3).unwrap().note.as_deref(), Some("not on a list, still fine"));
+    s.note_set(3, "  ").unwrap();
+    assert_eq!(s.person_lists(3).unwrap().note, None);
+    assert!(invalid(s.note_set(2, &"x".repeat(2001))).contains("2000"));
+    assert!(invalid(s.note_set(999, "who?")).contains("nobody"));
+
+    // a rescan replaces people but not lists or notes; someone who left the game counts as gone
     let mut next = data();
-    next.people.retain(|p| p.uid != 5);
+    next.people.retain(|p| p.uid != 1);
     s.write_scan(&next).unwrap();
-    let l = s.shortlist().unwrap();
-    assert_eq!(l.len(), 2);
-    assert_eq!(l.iter().find(|e| e.uid == 5).unwrap().name, None);
-    assert_eq!(l.iter().find(|e| e.uid == 2).unwrap().name.as_deref(), Some("Kylian Mbappé"));
+    assert_eq!(lists(&s), vec![(default, "Shortlist".into(), 1, 0, 1), (jan, "WINTER window".into(), 1, 1, 0)]);
+    assert_eq!(s.person_lists(2).unwrap().note.as_deref(), Some("Left foot weak"));
 
-    assert!(s.shortlist_remove(5).unwrap());
-    assert!(!s.shortlist_remove(5).unwrap());
-    assert_eq!(s.shortlist().unwrap().len(), 1);
+    // the default list cannot be deleted, but it can be renamed
+    assert!(invalid(s.shortlist_delete(default)).contains("default"));
+    s.shortlist_rename(default, "Targets").unwrap();
+    assert_eq!(lists(&s)[0].1, "Targets");
 
-    // another save has its own shortlist
+    // another list can become the default: the star then adds to it, and the old default is an ordinary list
+    s.shortlist_set_default(jan).unwrap();
+    s.shortlist_set_default(jan).unwrap(); // again: nothing changes
+    assert_eq!(default_id(&s), jan);
+    assert_eq!(lists(&s).iter().map(|l| l.0).collect::<Vec<_>>(), vec![jan, default], "the default is listed first");
+    assert_eq!(s.shortlist_set(3, None, true).unwrap(), jan);
+    assert_eq!(s.shortlist_set(3, None, false).unwrap(), jan, "and takes people off the default");
+    assert!(invalid(s.shortlist_set_default(9999)).contains("no list"));
+    assert!(invalid(s.shortlist_delete(jan)).contains("default"));
+
+    // deleting a list deletes its entries, not the notes
+    assert!(s.shortlist_delete(default).unwrap());
+    assert!(!s.shortlist_delete(default).unwrap());
+    assert_eq!(s.person_lists(2).unwrap(), fm_store::PersonLists { lists: vec![], note: Some("Left foot weak".into()) });
+    assert_eq!(lists(&s), vec![(jan, "WINTER window".into(), 1, 1, 0)]);
+
+    // another save has its own default list, lists and notes, and cannot touch this one's
     let mut other = data();
     other.manager_name = "Someone Else".into();
     s.write_scan(&other).unwrap();
-    assert_eq!(s.shortlist().unwrap().len(), 0);
+    let theirs = default_id(&s);
+    assert_ne!(theirs, jan);
+    assert_eq!(lists(&s), vec![(theirs, "Shortlist".into(), 0, 0, 0)]);
+    assert_eq!(s.person_lists(2).unwrap(), fm_store::PersonLists::default());
+    assert!(invalid(s.shortlist_set(2, Some(jan), true)).contains("no list"));
+    assert!(invalid(s.shortlist_rename(jan, "mine")).contains("no list"));
+    assert!(invalid(s.shortlist_set_default(jan)).contains("no list"));
+    assert!(!s.shortlist_delete(jan).unwrap());
+    assert!(s.shortlist_create("January").is_ok(), "the name is free in this save");
+}
+
+#[test]
+fn lists_filter_sort_and_show_shortlists_and_notes() {
+    let s = store();
+    let jan = s.shortlist_create("January").unwrap();
+    let gk = s.shortlist_create("Goalkeepers").unwrap();
+    for uid in [2, 5, 10] {
+        s.shortlist_set(uid, Some(jan), true).unwrap();
+    }
+    s.shortlist_set(4, Some(gk), true).unwrap();
+    s.note_set(5, "Ask about a loan").unwrap();
+    s.note_set(1, "Too expensive").unwrap();
+    let entries: Vec<(u32, i64)> = s.shortlist_entries().unwrap().into_iter().map(|e| (e.uid, e.list)).collect();
+    assert_eq!(entries, vec![(2, jan), (5, jan), (10, jan), (4, gk)]);
+    let yes = Value::Bool(true);
+    let no = Value::Bool(false);
+
+    // on any list, on one list, not on a list; the count agrees
+    let any = s.list_players(&q(vec![f("shortlisted", Op::Eq, yes.clone())])).unwrap();
+    assert_eq!((names(&any), any.total), (vec!["Kylian Mbappé", "Olivia Smith", "john smith"], 3));
+    let one = s.list_players(&q(vec![f(&format!("list.{jan}"), Op::Eq, yes.clone())])).unwrap();
+    assert_eq!((names(&one), one.total), (vec!["Kylian Mbappé", "Olivia Smith"], 2));
+    let not = s.list_players(&q(vec![f(&format!("list.{jan}"), Op::Ne, yes.clone())])).unwrap();
+    assert_eq!(not.total, 4);
+    assert_eq!(s.list_players(&q(vec![f("shortlisted", Op::Eq, no)])).unwrap().total, 3);
+    let staff = s.list_staff(&q(vec![f(&format!("list.{jan}"), Op::Eq, yes.clone())])).unwrap();
+    assert_eq!((staff.rows.len(), staff.rows[0].name.as_str()), (1, "James Sharman"));
+    // a list that no longer exists has nobody on it (a saved view can outlive its list)
+    assert_eq!(s.list_players(&q(vec![f("list.9999", Op::Eq, yes.clone())])).unwrap().total, 0);
+    // with other filters
+    let young = s.list_players(&q(vec![f("shortlisted", Op::Eq, yes.clone()), f("age", Op::Lte, num(21))])).unwrap();
+    assert_eq!(names(&young), vec!["john smith"]);
+
+    // notes: a filter, and a sort (no note last)
+    let note = s.list_players(&q(vec![f("note", Op::Contains, txt("loan"))])).unwrap();
+    assert_eq!(names(&note), vec!["Olivia Smith"]);
+    let by_note = s.list_players(&sorted(vec![], "note", false)).unwrap();
+    assert_eq!(names(&by_note)[..2], ["Olivia Smith", "Erling Haaland"]);
+
+    // columns: the list flags and the note come back in `extra`; a sort by a list puts its people first
+    let cols = Query {
+        columns: vec!["shortlisted".into(), format!("list.{gk}"), "note".into()],
+        ..sorted(vec![], &format!("list.{gk}"), true)
+    };
+    let page = s.list_players(&cols).unwrap();
+    assert_eq!(page.rows[0].name, "john smith");
+    let row = |uid: u32| page.rows.iter().find(|r| r.uid == uid).unwrap();
+    assert_eq!(row(5).extra.get("shortlisted"), Some(&yes));
+    assert_eq!(row(5).extra.get(&format!("list.{gk}")), Some(&Value::Bool(false)));
+    assert_eq!(row(5).extra.get("note"), Some(&txt("Ask about a loan")));
+    assert_eq!(row(3).extra.get("shortlisted"), Some(&Value::Bool(false)));
+    assert_eq!(row(3).extra.get("note"), None);
+
+    // the catalogue offers them for players and staff, named, not for clubs
+    let cat = s.field_catalogue(Subject::Player).unwrap();
+    let lists: Vec<(&str, &str)> =
+        cat.iter().filter(|d| d.group.starts_with("Shortlist")).map(|d| (d.key.as_str(), d.label.as_str())).collect();
+    let def = default_id(&s);
+    assert_eq!(
+        lists,
+        vec![
+            ("note", "Note"),
+            ("shortlisted", "On a shortlist"),
+            (format!("list.{def}").as_str(), "Shortlist"),
+            (format!("list.{jan}").as_str(), "January"),
+            (format!("list.{gk}").as_str(), "Goalkeepers"),
+        ]
+    );
+    assert!(s.field_catalogue(Subject::Club).unwrap().iter().all(|d| !d.group.starts_with("Shortlist")));
+
+    // refused: clubs, a bad list name, an operator a yes/no field does not take, a value that is not yes/no
+    assert!(invalid(s.list_clubs(&q(vec![f("shortlisted", Op::Eq, yes.clone())]))).contains("clubs"));
+    for bad in ["list.x", "list.-1", "list.0", "list.1; DROP TABLE player", "list.+1", "list."] {
+        assert!(invalid(s.list_players(&q(vec![f(bad, Op::Eq, yes.clone())]))).contains("number"), "{bad}");
+    }
+    assert!(invalid(s.list_players(&q(vec![f("shortlisted", Op::Gte, yes.clone())]))).contains("not supported"));
+    assert!(invalid(s.list_players(&q(vec![f("shortlisted", Op::Eq, num(1))]))).contains("true or false"));
+}
+
+#[test]
+fn a_version_8_shortlist_moves_into_a_list_called_shortlist() {
+    let db = TempDb::new("migrate-shortlist");
+    {
+        let mut s = Store::open(&db.0).unwrap();
+        s.write_scan(&data()).unwrap();
+        // back to version 8, with the old single shortlist holding two people, one with a note
+        s.connection().execute_batch(UNDO_9).unwrap();
+        s.connection()
+            .execute_batch(
+                "INSERT INTO shortlist (save_id, person_uid, note) SELECT save_id, 2, 'watch' FROM save;
+                 INSERT INTO shortlist (save_id, person_uid, note) SELECT save_id, 5, NULL FROM save;",
+            )
+            .unwrap();
+    }
+    let s = Store::open(&db.0).unwrap();
+    assert_eq!(count(&s, "SELECT version FROM schema_version"), fm_store::SCHEMA_VERSION);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'shortlist'"), 0);
+    let l = s.shortlists().unwrap();
+    assert_eq!((l.len(), l[0].name.as_str(), l[0].players, l[0].is_default), (1, "Shortlist", 2, true));
+    assert_eq!(s.person_lists(2).unwrap().note.as_deref(), Some("watch"));
+    assert_eq!(s.person_lists(5).unwrap().note, None);
 }
 
 #[test]
@@ -985,6 +1174,7 @@ fn upgrading_a_version_4_database_adds_the_loan_column_as_false() {
     {
         let mut s = Store::open(&db.0).unwrap();
         s.write_scan(&data()).unwrap();
+        s.connection().execute_batch(UNDO_9).unwrap();
         // the file as version 4 left it: no such column
         s.connection()
             .execute_batch(
@@ -1257,4 +1447,41 @@ fn a_record_with_the_placeholder_birth_date_is_in_no_list() {
     assert!(s.suggest(Subject::Staff, "name", "mazz", 10).unwrap().is_empty());
     assert!(s.search_people("Mazzocchetti", 10).unwrap().is_empty());
     assert_eq!(s.suggest(Subject::Staff, "name", "sharman", 10).unwrap(), vec!["James Sharman"]);
+}
+
+#[test]
+fn a_version_9_database_gets_a_default_list_in_every_save() {
+    let db = TempDb::new("migrate-default");
+    let (first, second);
+    {
+        let mut s = Store::open(&db.0).unwrap();
+        s.write_scan(&data()).unwrap();
+        first = s.current_save_id().unwrap().unwrap();
+        // back to version 9: no default flag, a save with several lists, and a save with none
+        s.connection()
+            .execute_batch(
+                "DROP INDEX shortlist_list_default; ALTER TABLE shortlist_list DROP COLUMN is_default;
+                 DELETE FROM shortlist_list;
+                 INSERT INTO shortlist_list (list_id, save_id, name) VALUES (7, 1, 'Goalkeepers'), (9, 1, 'Wonderkids');
+                 INSERT INTO shortlist_entry (list_id, person_uid) VALUES (9, 2);
+                 INSERT INTO save (manager_name) VALUES ('A save with no list');
+                 UPDATE schema_version SET version = 9;",
+            )
+            .unwrap();
+        second = count(&s, "SELECT save_id FROM save WHERE manager_name = 'A save with no list'");
+    }
+    let s = Store::open(&db.0).unwrap();
+    assert_eq!(count(&s, "SELECT version FROM schema_version"), fm_store::SCHEMA_VERSION);
+    // the save's oldest list became its default; nothing on any list moved
+    let defaults = |save: i64| -> Vec<String> {
+        let mut st = s.connection().prepare("SELECT name FROM shortlist_list WHERE save_id = ?1 AND is_default = 1").unwrap();
+        st.query_map([save], |r| r.get(0)).unwrap().map(|n| n.unwrap()).collect()
+    };
+    assert_eq!(defaults(first), vec!["Goalkeepers".to_string()]);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM shortlist_entry WHERE list_id = 9 AND person_uid = 2"), 1);
+    // a save with no list got one, called Shortlist
+    assert_eq!(defaults(second), vec!["Shortlist".to_string()]);
+    assert_eq!(count(&s, &format!("SELECT COUNT(*) FROM shortlist_list WHERE save_id = {second}")), 1);
+    // and never two defaults in one save
+    assert!(s.connection().execute("UPDATE shortlist_list SET is_default = 1 WHERE list_id = 9", []).is_err());
 }
