@@ -1,9 +1,10 @@
 //! The game's own date. It is not in a person or club: the layout's `clock` section names the
 //! single-instance objects that hold it (by RTTI class) and the offset inside each.
 //!
-//! The primary source is `current_date`; `current_date_copy` is a second place that holds the
-//! same date, read as a cross-check. A class that does not have exactly one instance, a value
-//! that is not a date, or two dates that differ are reported in `problems`, never guessed.
+//! The date is `current_date`, the one place checked against the game's own screen. (The rule manager
+//! holds a second copy that lags a day at times; it is not read, as comparing the two only produced a
+//! warning on most scans.) A class that does not have exactly one instance, or a value that is not a
+//! date, is reported in `problems`, never guessed.
 
 use fm_layout::{Layout, LayoutError};
 use fm_memory::ProcessMemory;
@@ -17,11 +18,9 @@ use crate::singleton::{single_object, SingletonError};
 pub struct GameClock {
     /// The game's current date, from `current_date`.
     pub current: Option<FmDate>,
-    /// The same date from `current_date_copy`.
-    pub copy: Option<FmDate>,
     /// The date next to the current one, read as the date the save started.
     pub start: Option<FmDate>,
-    /// Why a field could not be read, or why two dates disagree.
+    /// Why a field could not be read.
     pub problems: Vec<String>,
 }
 
@@ -80,21 +79,11 @@ pub fn read_clock(
         };
         match name.as_str() {
             "current_date" => clock.current = Some(date),
-            "current_date_copy" => clock.copy = Some(date),
             "start_date" => clock.start = Some(date),
             other => clock.problems.push(format!("clock.{other}: unknown clock field")),
         }
     }
 
-    if let (Some(a), Some(b)) = (clock.current, clock.copy) {
-        if a != b {
-            clock.problems.push(format!(
-                "the two copies of the date differ: {} and {}",
-                a.iso().unwrap_or_else(|| format!("{a:?}")),
-                b.iso().unwrap_or_else(|| format!("{b:?}"))
-            ));
-        }
-    }
     Ok(clock)
 }
 
@@ -142,16 +131,17 @@ mod tests {
         let o = singletons(&mut f);
         put(&mut f, o, "current_date", date(2030, 171) | 0x1A00);
         put(&mut f, o, "start_date", date(2026, 194) | 0x1A00);
-        put(&mut f, o, "current_date_copy", date(2030, 171));
         f
     }
 
     #[test]
     fn the_fm27_date_comes_from_the_transfer_manager() {
-        // Checked against the game on 2026-11-15: the rule-manager date lags a day at times.
+        // Checked against the game on 2026-11-15. The rule manager holds a copy of the date that lags a day at times;
+        // it is not read (it was only a cross-check, and warned on most scans).
         let f = Fixture::new();
         assert_eq!(class_of(&f, "current_date"), TM);
-        assert_eq!(class_of(&f, "current_date_copy"), GRGM);
+        assert_eq!(class_of(&f, "start_date"), GRGM);
+        assert!(f.layout.field("clock", "current_date_copy").is_err(), "the date copy is not read");
     }
 
     fn run(f: &Fixture, layout: &Layout) -> GameClock {
@@ -168,27 +158,26 @@ mod tests {
         let c = run(&f, &f.layout);
         assert_eq!(c.problems, Vec::<String>::new());
         assert_eq!(c.current_iso().as_deref(), Some("2030-06-20"));
-        assert_eq!(c.copy.unwrap().iso().as_deref(), Some("2030-06-20"));
         assert_eq!(c.start.unwrap().iso().as_deref(), Some("2026-07-13"));
     }
 
     #[test]
-    fn two_dates_that_differ_are_reported_and_the_primary_wins() {
-        // The copy has moved on a day.
+    fn only_the_current_and_start_dates_are_needed() {
+        // No second copy of the date to agree with: nothing to warn about when the game's own copy lags.
         let mut f = Fixture::new();
         let o = singletons(&mut f);
         put(&mut f, o, "current_date", date(2030, 171));
-        put(&mut f, o, "current_date_copy", date(2030, 172));
+        put(&mut f, o, "start_date", date(2026, 194));
         let c = run(&f, &f.layout);
+        assert_eq!(c.problems, Vec::<String>::new());
         assert_eq!(c.current_iso().as_deref(), Some("2030-06-20"));
-        assert!(c.problems.iter().any(|p| p.contains("differ")), "{:?}", c.problems);
     }
 
     #[test]
     fn a_class_that_is_not_a_singleton_is_a_problem_not_a_guess() {
-        // Two objects of the primary date's class, one of the copy's.
+        // Two objects of the primary date's class, one of the start date's.
         let mut f = Fixture::new();
-        let (primary, other) = (class_of(&f, "current_date"), class_of(&f, "current_date_copy"));
+        let (primary, other) = (class_of(&f, "current_date"), class_of(&f, "start_date"));
         let p = f.add_class(&primary, 0);
         let q = f.add_class(&other, 0);
         for _ in 0..2 {
@@ -197,13 +186,13 @@ mod tests {
             f.w32(a + off, date(2030, 171));
         }
         let b = f.add_big_object(q, 0x900);
-        let off = at(&f, "current_date_copy");
-        f.w32(b + off, date(2030, 171));
+        let off = at(&f, "start_date");
+        f.w32(b + off, date(2026, 194));
         let c = run(&f, &f.layout);
         assert_eq!(c.current, None);
         assert!(c.problems.iter().any(|p| p.contains("2 objects")), "{:?}", c.problems);
         // The other source still works.
-        assert_eq!(c.copy.unwrap().iso().as_deref(), Some("2030-06-20"));
+        assert_eq!(c.start.unwrap().iso().as_deref(), Some("2026-07-13"));
     }
 
     #[test]
@@ -220,7 +209,6 @@ mod tests {
         let t = f.add_big_object(tm, 0x900);
         put(&mut f, (g, t), "current_date", date(2030, 171));
         put(&mut f, (g, t), "start_date", date(2026, 194));
-        put(&mut f, (g, t), "current_date_copy", date(2030, 171));
         let c = run(&f, &f.layout);
         assert_eq!(c.problems, Vec::<String>::new());
         assert_eq!(c.current_iso().as_deref(), Some("2030-06-20"));
@@ -230,7 +218,7 @@ mod tests {
     fn a_missing_class_and_a_non_date_are_problems() {
         // Only the primary date's class exists, and it holds a non-date.
         let mut f = Fixture::new();
-        let (primary, other) = (class_of(&f, "current_date"), class_of(&f, "current_date_copy"));
+        let (primary, other) = (class_of(&f, "current_date"), class_of(&f, "start_date"));
         let p = f.add_class(&primary, 0);
         let a = f.add_big_object(p, 0x900);
         let off = at(&f, "current_date");
