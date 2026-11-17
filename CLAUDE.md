@@ -23,7 +23,8 @@ staff and clubs. Windows first, Mac later.
   `unverified_keys`, `_note`). Only the FM27 layout has been checked; FM26 has not.
 - Milestone 1 is closed: the user ended the spot-check at 5 people on 2026-11-10 (1 match, 4 explained
   differences: currency rate, stale scan, a missing job name; see `docs/verification.md`) instead of 20.
-  Scan history is still provisional: delete `fm-companion.db` and rescan once, so history starts clean.
+  Scan history started clean on 2026-11-17: the old database was moved aside and the Liverpool save rescanned
+  (scan 1 of save 1, game date 2026-07-14). The user has no Mac, so Mac support (milestone 3) is parked.
 - Classes are recognised by MSVC RTTI type name (`class_names` in the layout), with the class
   offset as a cross-check. MSVC RTTI and FM string conventions live in the layout's `abi` block.
 - Milestone 2 (desktop app) is complete as planned in `docs/design.md` (2026-11-17; the shortlists were its last item). Built: the in-game date is read (`layout.clock`, stored in

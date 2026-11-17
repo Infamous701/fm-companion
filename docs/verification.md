@@ -108,7 +108,10 @@ a stale scan and a currency rate, not decoding errors. Rescan before comparing v
 - Milestone 1 is closed. The planned 20-person check was ended by the user at 5 people (see above). More can be
   done any time on the Verify screen (`cd app; npm run tauri dev`, Verify tab). Fields still unverified (value,
   morale, hidden attributes, seven of eight personality values) are badged on screen from the layout.
-- Scan history (`person_snapshot`) is still provisional. Delete `fm-companion.db` and rescan once so it starts clean.
+- Scan history (`person_snapshot`) started clean on 2026-11-17: `fm-companion.db` was moved aside (kept as
+  `fm-companion.db.bak-20261117`) and the Liverpool save rescanned. 110,762 players, 65,298 staff, 36,353 clubs, game
+  date 2026-07-14; the scan dropped nothing. The earlier scans that stored `game_date` a day early (see
+  `clock.current_date_copy` above) are gone with the old file.
 - Rescan before comparing values with any other source: the game recalculates value as the save advances.
 
 ## After a game patch

@@ -240,6 +240,6 @@ The largest risk, object recognition (step 4), is resolved: `game_plugin.dll` sh
 Open questions:
 
 - [x] Development target: FM27, version 27.0.0.2493426 (match engine v27.0.0.0), using layout fm27-27.0. Confirmed: `game_plugin.dll` on disk reads 27.0.0.0, an exact match for the layout.
-- [ ] Do you have a Mac available for milestone 3?
+- [x] Do you have a Mac available for milestone 3? No (2026-11-17). Milestone 3 is parked until one is available.
 - [ ] Is this for personal use, or will it be released publicly? Public release adds signing, an updater and crediting the sources of the offsets.
 - [ ] Will you contact tdg6661 about the club and competition offsets?

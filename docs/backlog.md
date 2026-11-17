@@ -16,7 +16,7 @@ discussed, not done), **decided against** (said no, with the reason, so it does 
 | Item | Notes |
 |---|---|
 | Names for contract job types | All 15 preferred jobs are named (matched in FM on 2026-11-14) and shown in the staff profile. The Staff list's Job column is the contract job only, and every code in the data is named. 12, 22, 26, 34 and 50 are named from a 100% pairing with the preferred job, the rest from one person per code checked in FM. No Preferred job column in the list yet. Preferred 8 is named "Chairperson", but Florentino Pérez (President) has it too. |
-| `fm-input`, milestone 5; Mac support | In `docs/design.md`; not started. |
+| `fm-input`, milestone 5; Mac support | In `docs/design.md`; not started. Mac support (milestone 3) is parked: the user has no Mac (2026-11-17). |
 
 ## 2. Features not built
 
@@ -197,8 +197,9 @@ CI today is one Windows job (`.github/workflows/ci.yml`). Two additions were dis
 - [x] `docs/verification.md`: game 27.0.1.0 works with the `fm27-27.0` layout. Done 2026-11-16 (the header).
 - [x] `PlayerRoles.close` (0.3) was sent with every profile and nothing in the UI used it. Removed 2026-11-16 (#20);
       the 0.3 stays in `roles/fm27.json` as a research finding (near-ties in the game's role order).
-- [ ] The database holds scans of two different saves (Aveley and Liverpool). CLAUDE.md already says scan history is
-      provisional: delete `fm-companion.db` and rescan once.
+- [x] The database held scans of two different saves (Aveley and Liverpool). Rescanned clean 2026-11-17: only the
+      Liverpool save is in `fm-companion.db`. The old file is kept as `fm-companion.db.bak-20261117` (with its Aveley
+      save, shortlists and notes); delete it when it is no longer wanted.
 - [ ] The remote branch `ccr-cd1bc86e-rzieq3` (2026-11-13) holds two commits adding
       `docs/genie-scout-default-weights.json` (Genie Scout's default rating coefficients, with a Winger tab), not on
       `main` and used by nothing. Keep it as reference data (merge the file) or delete the branch: the user decides.
