@@ -219,7 +219,7 @@ The start screen (`components/StartScreen.tsx`) has the greeting, the steps, a t
 ## 7. Closed recently
 
 - CI (#25, merged 2026-11-17): `.github/workflows/ci.yml` runs `npm ci`, `npm test`, `npm run build` and
-  `cargo test --workspace` on Windows for every pull request and push to `main` (docs-only changes skipped). First run
+  `cargo test --workspace` on Windows for every pull request and push to `main` (docs-only changes included, because the `test` check is required). First run
   15 min, green. Still to do: require the `test` check in the repo's branch rules (a GitHub setting), bump
   `actions/checkout` and `actions/setup-node` past v4 (Node 20 deprecation warning), a Mac job and a release build.
 - PRs #13-#18 merged 2026-11-15/16:

@@ -3,9 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore: ['docs/**', '**/*.md']
+  # No paths filter: the `test` check is required by the repo's ruleset, so every
+  # pull request must run it, docs-only ones included.
   pull_request:
-    paths-ignore: ['docs/**', '**/*.md']
 
 # A newer push to the same branch replaces the run in progress.
 concurrency:
