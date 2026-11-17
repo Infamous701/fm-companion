@@ -220,8 +220,9 @@ The start screen (`components/StartScreen.tsx`) has the greeting, the steps, a t
 
 - CI (#25, merged 2026-11-17): `.github/workflows/ci.yml` runs `npm ci`, `npm test`, `npm run build` and
   `cargo test --workspace` on Windows for every pull request and push to `main` (docs-only changes included, because the `test` check is required). First run
-  15 min, green. Still to do: require the `test` check in the repo's branch rules (a GitHub setting), bump
-  `actions/checkout` and `actions/setup-node` past v4 (Node 20 deprecation warning), a Mac job and a release build.
+  15 min cold, about 4 min cached, green. `actions/checkout` and `actions/setup-node` bumped to v7 (Node 20 deprecation
+  warning). Still to do: check that the ruleset requiring the `test` check is enforced (a private repo on the Free plan
+  may not enforce it), a Mac job and a release build.
 - PRs #13-#18 merged 2026-11-15/16:
   - Club profile (the rest of build step 5, #13): opens from a Clubs list row, a search pick or the club link in a
     player or staff profile (#18, with a back button to the person). It has team buttons (First team, U21, U18...),
