@@ -58,7 +58,7 @@ fm-companion/
   docs/
     field-map.xlsx           Reference extracted from the Cheat Engine table
     repin-guide.md           How to verify offsets after a game patch
-  .github/workflows/         Test, build and release for Windows and Mac
+  .github/workflows/         ci.yml runs the tests on Windows (built, #25); build and release for Windows and Mac not yet
 ```
 
 | Crate | Depends on | Tested with |

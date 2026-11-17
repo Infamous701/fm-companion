@@ -4,7 +4,7 @@ Everything we have discussed and not built, set aside, left unchecked or decided
 order itself is in `docs/design.md`; the research behind some items is in `docs/research.md`, which is kept in step
 with this file.
 
-Last updated 2026-11-17: shortlist undo and later ideas added (section 2). Before that 2026-11-16: sections 1 and 7 brought up to date with PRs #13-#18; start screen extras added (section 2). Before that 2026-11-15, out-of-possession roles
+Last updated 2026-11-17: CI added (section 7); shortlist undo and later ideas added (section 2). Before that 2026-11-16: sections 1 and 7 brought up to date with PRs #13-#18; start screen extras added (section 2). Before that 2026-11-15, out-of-possession roles
 parked (section 2), and 2026-11-14, after PR #8 (role ratings, attributes at potential, the Best roles card).
 
 **Status words:** **next** (the plan says so), **deferred** (wanted, not now), **parked** (set aside on purpose),
@@ -218,6 +218,10 @@ The start screen (`components/StartScreen.tsx`) has the greeting, the steps, a t
 
 ## 7. Closed recently
 
+- CI (#25, merged 2026-11-17): `.github/workflows/ci.yml` runs `npm ci`, `npm test`, `npm run build` and
+  `cargo test --workspace` on Windows for every pull request and push to `main` (docs-only changes skipped). First run
+  15 min, green. Still to do: require the `test` check in the repo's branch rules (a GitHub setting), bump
+  `actions/checkout` and `actions/setup-node` past v4 (Node 20 deprecation warning), a Mac job and a release build.
 - PRs #13-#18 merged 2026-11-15/16:
   - Club profile (the rest of build step 5, #13): opens from a Clubs list row, a search pick or the club link in a
     player or staff profile (#18, with a back button to the person). It has team buttons (First team, U21, U18...),
