@@ -179,6 +179,53 @@ fn a_rewound_save_drops_the_later_history() {
 }
 
 #[test]
+fn a_rewind_leaves_other_saves_alone() {
+    let mut s = Store::open_in_memory().unwrap();
+    let mut mine = sample();
+    mine.game_date = Some("2026-09-01".into());
+    s.write_scan(&mine).unwrap();
+
+    let mut other = sample();
+    other.manager_name = "Someone Else".into();
+    other.game_date = Some("2026-09-01".into());
+    s.write_scan(&other).unwrap();
+
+    // The first save is reloaded from August. The other save's September history is not part of it.
+    let mut august = mine.clone();
+    august.game_date = Some("2026-08-01".into());
+    let sum = s.write_scan(&august).unwrap();
+    assert_eq!(sum.snapshots_rewound, 6, "only this save's September rows go");
+    assert_eq!(
+        count(
+            &s,
+            "SELECT COUNT(*) FROM person_snapshot ps JOIN scan c ON c.scan_id = ps.scan_id
+             JOIN save v ON v.save_id = c.save_id WHERE v.manager_name = 'Someone Else'"
+        ),
+        6,
+        "the other save keeps its history"
+    );
+}
+
+#[test]
+fn a_reload_to_the_same_date_keeps_the_history() {
+    let mut s = Store::open_in_memory().unwrap();
+    let mut first = sample();
+    first.game_date = Some("2026-07-14".into());
+    s.write_scan(&first).unwrap();
+
+    let mut grown = first.clone();
+    grown.people[0].player.as_mut().unwrap().current_ability = 195;
+    assert_eq!(s.write_scan(&grown).unwrap().snapshots_written, 1);
+
+    // Reloaded the same day and played it differently. Nothing is dated later than this scan, so nothing is
+    // dropped: history is dated by the game's day alone, and the change is recorded as a new row. A known limit.
+    let sum = s.write_scan(&first).unwrap();
+    assert_eq!(sum.snapshots_rewound, 0);
+    assert_eq!(sum.snapshots_written, 1, "the original ability is recorded again");
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM person_snapshot WHERE person_uid = 1"), 3);
+}
+
+#[test]
 fn saves_keep_separate_histories() {
     let mut s = Store::open_in_memory().unwrap();
     let a = s.write_scan(&sample()).unwrap();
