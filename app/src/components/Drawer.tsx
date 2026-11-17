@@ -1,17 +1,24 @@
-import { useEffect, type ReactNode } from "react";
+import { createContext, useEffect, useState, type ReactNode } from "react";
 import { CloseIcon } from "./Icons";
+
+/** The room in the drawer's top bar after the close button: what is inside the drawer can put its own controls there (a portal into it). */
+export const DrawerSlot = createContext<HTMLElement | null>(null);
 
 /**
  * A panel that slides in from the right over the page, so the list behind it keeps its place.
  * Escape or a click on the dimmed area closes it; `onPrev` / `onNext` are bound to the arrow keys.
  */
-export function Drawer({ title, onClose, onPrev, onNext, children }: {
+export function Drawer({ title, onClose, onPrev, onNext, wide = false, closeLabel = "Close the profile", children }: {
   title: string;
   onClose: () => void;
   onPrev?: () => void;
   onNext?: () => void;
+  /** A wider panel (a comparison of several people). */
+  wide?: boolean;
+  closeLabel?: string;
   children: ReactNode;
 }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -32,17 +39,20 @@ export function Drawer({ title, onClose, onPrev, onNext, children }: {
   return (
     <>
       <div className="drawer-backdrop" onClick={onClose} />
-      <aside className="drawer" role="dialog" aria-label={title}>
+      <aside className={wide ? "drawer wide" : "drawer"} role="dialog" aria-label={title}>
         <div className="drawer-bar">
-          <button className="btn quiet icon" onClick={onClose} aria-label="Close the profile">
+          <button className="btn quiet icon drawer-close" onClick={onClose} aria-label={closeLabel} title="Esc to close">
             <CloseIcon />
           </button>
-          <span className="muted small">
-            <span className="kbd">Esc</span> close · <span className="kbd">↑</span> <span className="kbd">↓</span> previous / next
-          </span>
+          {(onPrev || onNext) && (
+            <span className="muted small">
+              <span className="kbd">↑</span> <span className="kbd">↓</span> previous / next
+            </span>
+          )}
+          <span className="drawer-slot" ref={setSlot} />
           <span className="spacer" />
         </div>
-        {children}
+        <DrawerSlot.Provider value={slot}>{children}</DrawerSlot.Provider>
       </aside>
     </>
   );

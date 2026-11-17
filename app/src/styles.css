@@ -3016,12 +3016,17 @@ table.list td .sub.clip {
   z-index: 3;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 3px;
   margin: -14px -22px 0;
-  padding: 10px 22px;
+  padding: 6px 22px 6px 12px;
   background: color-mix(in srgb, var(--bg) 90%, transparent);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
+}
+
+/* the close button sits close to the corner, with no extra room around it */
+.drawer-bar .drawer-close {
+  padding: 3px;
 }
 
 .drawer-bar .spacer {
@@ -4946,9 +4951,22 @@ table.list td .star:focus-visible {
   opacity: 1;
 }
 
+/* the name row: star, compare button, name, copy button, ID and shirt all centred on one line (a flex row, so no icon
+   rides above or below the text); it wraps when a long name needs the room */
+.profile-main h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
 .profile-main h2 .star {
   margin-right: 6px;
-  vertical-align: 1px;
+}
+
+.profile-main h2 .copy-btn,
+.profile-main h2 .person-id,
+.profile-main h2 .squad-shirt {
+  vertical-align: baseline;
 }
 
 /* the list menu */
@@ -5453,6 +5471,12 @@ table.list td .row-check:focus-visible,
   opacity: 1;
 }
 
+/* room in the Name heading for the star and photo the rows have before a name (see NameLead in TableHead) */
+.head-spacer {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .sl-title.editing {
   position: relative;
 }
@@ -5475,4 +5499,340 @@ table.list td .row-check:focus-visible,
   letter-spacing: 0;
   text-transform: none;
   white-space: nowrap;
+}
+
+/* ---- comparing two or three people side by side ---- */
+.drawer.wide {
+  width: min(1180px, 96vw);
+  transition: width 0.15s;
+}
+
+/* the comparison's drawer fits the number of people in it (a label column and about 205px for each person) */
+.drawer.wide:has(.cmp[data-cols="2"]) {
+  width: min(620px, 96vw);
+}
+
+.drawer.wide:has(.cmp[data-cols="3"]) {
+  width: min(830px, 96vw);
+}
+
+.drawer.wide:has(.cmp[data-cols="4"]) {
+  width: min(1010px, 96vw);
+}
+
+.cmp {
+  --cols: 3;
+}
+
+/* the header and every row share one grid: a label column, then a column for each person */
+.cmp-head,
+.cmp-row {
+  display: grid;
+  grid-template-columns: minmax(96px, 0.8fr) repeat(var(--cols), minmax(0, 1fr));
+  align-items: center;
+  column-gap: 8px;
+}
+
+.cmp-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  align-items: start;
+  padding: 8px 0 8px;
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--bg);
+}
+
+/* the corner of the header, above the row labels: the CA | PA switch */
+.cmp-corner {
+  display: flex;
+  align-items: flex-end; /* the bottom of the header, level with the last row of the people's headers */
+  justify-content: flex-start;
+  align-self: stretch;
+}
+
+/* what the comparison puts in the drawer's top bar, after the close button: the title, a hint, the reset */
+.drawer-slot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  min-width: 0;
+  margin-left: 0;
+  padding-left: 10px;
+  border-left: 1px solid var(--border-strong);
+}
+
+.drawer-slot:empty {
+  display: none;
+}
+
+.cmp-bar-title {
+  margin: 0;
+  font-size: 1.1rem;
+  white-space: nowrap;
+}
+
+/* the header's cells are stacked rows: photo, name, club with its badge, role */
+.cmp-person {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 0 22px; /* room for the cross, and the rows stay centred over their column */
+}
+
+.cmp-person .row-photo {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+}
+
+.cmp-name {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-align: center;
+  cursor: pointer;
+}
+
+.cmp-club {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.cmp-club-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmp-role {
+  white-space: nowrap;
+}
+
+.cmp-remove {
+  position: absolute;
+  top: -4px;
+  right: 0;
+  padding: 3px;
+}
+
+.cmp-title {
+  margin: 8px 0 2px;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* the controls above the rows: Now | At PA, the gaps, resetting the order */
+.cmp-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 8px 0 0;
+}
+
+/* the lowest in a row (three or more people): a soft red tint, the counterpart of the best's tint */
+.cmp-cell.worst {
+  background: var(--bad-bg);
+}
+
+/* a section's heading is a button that folds it away */
+.cmp-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.cmp-fold:hover {
+  color: var(--text);
+}
+
+.cmp-chevron {
+  display: inline-flex;
+  transition: transform 0.12s;
+}
+
+.cmp-chevron.folded {
+  transform: rotate(-90deg);
+}
+
+.cmp-count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 0.75rem;
+  letter-spacing: 0;
+}
+
+.cmp-row {
+  min-height: 23px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cmp-row:hover {
+  background: var(--accent-soft);
+}
+
+.cmp-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* the space in a list's count row between the count and the toolbar: where the compare tray sits */
+.list-spacer {
+  display: flex;
+  align-items: center;
+  justify-content: center; /* the compare tray sits in the middle of the row */
+  flex: 1;
+  min-width: 0;
+  align-self: center;
+}
+
+/* the compare tray: a compact pill in the middle of the count row while people are picked for a comparison */
+.cmp-tray {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 5px 3px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 0.92rem;
+  line-height: 1.2;
+}
+
+/* smallish buttons, so the pill is no taller than the count beside it and does not make the row (and the table) taller */
+.cmp-tray .btn {
+  padding: 3px 12px;
+  font-size: 0.92rem;
+}
+
+.cmp-tray .btn.icon {
+  padding: 4px;
+}
+
+.cmp-tray .btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.cmp-tray-count {
+  flex: none;
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  letter-spacing: 0.04em;
+}
+
+.cmp-tray-list {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.cmp-tray-item {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 2px 1px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 0.92rem;
+}
+
+.cmp-tray-name {
+  max-width: 14ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the tray button beside the star: a disabled one (tray full, or the other kind) is faint and does nothing */
+.star.cmp-add.blocked {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+table.list td .star.cmp-add.blocked:not(.on) {
+  opacity: 0;
+}
+
+table.list tbody tr:hover td .star.cmp-add.blocked {
+  opacity: 0.35;
+}
+
+/* a label that orders the people by its row */
+button.cmp-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.cmp-label:hover,
+button.cmp-label.on {
+  color: var(--text);
+}
+
+.cmp-sort {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.cmp-cell {
+  /* centred, and the tint of the best cell hugs its value instead of filling the whole column */
+  justify-self: center;
+  max-width: 100%;
+  min-width: 2.4em;
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* the best in the row: a soft tint and a bolder number */
+.cmp-cell.best {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  font-weight: 700;
 }

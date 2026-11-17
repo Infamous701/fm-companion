@@ -123,8 +123,17 @@ on the finances, not stored: the app shows the balance.
   - *Remove:* put them back on the list with their original "Added" dates, which needs a store function that takes
     the dates (a plain add would stamp today). Read the dates before removing.
   - A new list made by the action stays (or is removed with the undo, if it is still empty).
-- **Not built, offered the same day:** a compare view for two or three people (starting from ticked rows), copying a
-  list's names to the clipboard, and keyboard movement in the lists panel (Up / Down, `N` for a new list).
+- **Not built, offered the same day:** copying a list's names to the clipboard, and keyboard movement in the lists panel
+  (Up / Down, `N` for a new list). The compare view was built later (two to five people, from the Players, Staff and
+  Shortlists tables).
+- **Compare, deferred:** "Gap to best" (a "−3" beside each number below the best in its row; built, then taken out of the
+  sheet 2026-11-17 as too noisy until you know what it is for). `gapText` and the role rows' `top` stay in `lib/compare.ts`,
+  tested and unused; to bring it back, show `gapText(value, top)` in `Row` with a remembered tick box.
+- **Compare, not built:** a "Differences only" toggle (the helper `withoutEqualRows` exists and is tested, nothing uses
+  it); attribute groups side by side (Technical and Mental next to each other, with face headings repeated per block);
+  **saved comparisons** (name a set of people and reopen it later; overlaps with shortlists, so deferred, 2026-11-17);
+  staff's hidden group (about 28 tactical-style values, little use); a compare button on the Players and Staff list rows
+  (the tick boxes cover it today).
 
 ### Start screen extras (offered 2026-11-16, deferred by the user)
 

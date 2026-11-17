@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { bulkMessage, confirmLabel, confirmQuestion, MAX_BULK, targetLists, whoText, type BulkKind } from "../lib/selection";
+import { MAX_COMPARE, MIN_COMPARE } from "../lib/compare";
 import { listNameProblem, MAX_LIST_NAME } from "../lib/shortlist";
 import { useShortlists } from "../lib/shortlists";
 import { ContextMenu } from "./ContextMenu";
@@ -22,9 +23,11 @@ export function SelectionBar({
   selected,
   total,
   current,
+  manage = true,
   notice,
   nameOf,
   onSelectAll,
+  onCompare,
   onClear,
   onDone,
   onDismiss,
@@ -34,11 +37,15 @@ export function SelectionBar({
   total: number;
   /** The list being looked at, or null for all lists. */
   current: number | null;
+  /** On the Shortlists screen: Move and Remove are offered too. Elsewhere only Compare and Add to…. */
+  manage?: boolean;
   notice: string | null;
   /** A person's name, when known (the rows on the page shown), so a confirmation can name a few people. */
   nameOf: (uid: number) => string | undefined;
   /** Ticks everyone the table matches, on every page. */
   onSelectAll: () => Promise<void>;
+  /** Opens a side-by-side comparison of the ticked people (offered for two to five). */
+  onCompare?: () => void;
   onClear: () => void;
   /** An action went through: the sentence to show; the selection should be cleared. */
   onDone: (text: string) => void;
@@ -152,23 +159,35 @@ export function SelectionBar({
             </button>
           )}
           <span className="sel-sep" aria-hidden="true" />
+          {onCompare && n >= MIN_COMPARE && (
+            <button
+              className="btn"
+              disabled={n > MAX_COMPARE}
+              onClick={onCompare}
+              title={n > MAX_COMPARE ? `Compare up to ${MAX_COMPARE} people at a time` : "Compare them side by side"}
+            >
+              Compare
+            </button>
+          )}
           <button className="btn" disabled={busy} aria-haspopup="menu" onClick={(e) => open("add", e.currentTarget)}>
             Add to… <ChevronDownIcon />
           </button>
-          {current !== null && (
+          {manage && current !== null && (
             <button className="btn" disabled={busy} aria-haspopup="menu" onClick={(e) => open("move", e.currentTarget)}>
               Move to… <ChevronDownIcon />
             </button>
           )}
-          <button
-            className="btn"
-            disabled={busy}
-            onClick={() => ask("remove", null)}
-            title={current !== null ? "Remove from this list" : "Remove from all lists"}
-            aria-label={current !== null ? "Remove from this list" : "Remove from all lists"}
-          >
-            Remove
-          </button>
+          {manage && (
+            <button
+              className="btn"
+              disabled={busy}
+              onClick={() => ask("remove", null)}
+              title={current !== null ? "Remove from this list" : "Remove from all lists"}
+              aria-label={current !== null ? "Remove from this list" : "Remove from all lists"}
+            >
+              Remove
+            </button>
+          )}
           {sl.error && (
             <span className="sel-problem" role="alert">
               {sl.error}

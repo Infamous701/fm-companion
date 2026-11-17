@@ -20,6 +20,7 @@ import {
   Pencil,
   ListPlus,
   RotateCcw,
+  Scale,
   Columns3,
   Copy,
   Database,
@@ -91,6 +92,10 @@ export const InfoIcon = icon(Info, 14);
 export const TrashIcon = icon(Trash2, 12);
 export const BackIcon = icon(ArrowLeft, 16);
 export const SettingsIcon = icon(Settings, 18);
+/** The compare tray's button beside the star: a pair of scales, for weighing people against each other. */
+export function CompareIcon({ size = 15 }: { size?: number }) {
+  return <Scale size={size} strokeWidth={1.8} aria-hidden="true" />;
+}
 /** The shortlist star: filled when the person is on a list. */
 export function StarIcon({ filled = false, size = 15 }: { filled?: boolean; size?: number }) {
   return <Star size={size} strokeWidth={1.8} fill={filled ? "currentColor" : "none"} aria-hidden="true" />;

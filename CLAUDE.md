@@ -111,7 +111,29 @@ staff and clubs. Windows first, Mac later.
   `shortlist_move`, `shortlist_remove_many`). Undo is deferred (`docs/backlog.md`). The `added` field is the date someone went on the
   list the table shows (the `list.<id>` filter names it; with none, the first time on any list); it and the note are
   default columns there, and a column added to the defaults later reaches a saved layout once (`withNewExtras`).
-  Compare view: not built (the backlog's next idea).
+  Compare: with two to five people ticked (`MAX_COMPARE`) in the Players, Staff or Shortlists tables the bar offers
+  Compare (disabled above five). The Players and Staff screens have the tick boxes too (`selectable` is on when there is no
+  `scope`), with only Compare and "Add to…" (`SelectionBar`'s `manage` prop leaves Move and Remove to the Shortlists
+  screen). It opens a wide drawer (`components/CompareSheet.tsx`, rows and "best" logic in `lib/compare.ts`, built from the
+  profiles the screens already read, so no store work): the title, hint and "Reset order" sit in the
+  drawer's top bar (a portal into `Drawer`'s `DrawerSlot`), and the `CA | PA` switch in the header's corner above the row labels; a column each, its header stacked rows of photo, name, club with
+  its badge and role (name opens that profile, a cross takes them out;
+  below two it closes; the drawer's width follows the number of people, 620 / 830 / 1010 / 1180 px for two to five, by `:has(.cmp[data-cols])` in `styles.css`) with a compact summary (age and position, height and foot merged; shorter reputation labels), roles
+  (each one's top three role-and-position pairs; only the single best score of all the role rows is tinted), attributes by
+  group (goalkeeping only with a goalkeeper), Personality and Hidden (players; Personality for staff too; folded by default,
+  never judged or coloured) and positions rated 12+ for players, or the summary, attribute groups and Personality for
+  staff; the best in each judged row is tinted. Section headings fold away (kept in local storage per kind). A row's label
+  orders the people by it: highest first, lowest first, then the original order (`orderBy`, `nextSort`; "Reset order" link;
+  not remembered; Value and Wage sort by their numbers, `withText`). In a judged row with three or more numbers the lowest is
+  tinted red (`worstIndexes`); "Gap to best" (`gapText`) is built in `lib/compare.ts` but not shown (deferred, backlog). Players get a `CA | PA` switch (kept as
+  `compare.attrView`, separate from the profile's): attributes and roles use `at_pa` where a player has one, the summary
+  stays as today. Players and staff are not mixed (each table compares its own kind). The compare tray
+  (`lib/compareTray.tsx` context, `lib/tray.ts` rules, `components/CompareTray.tsx`: `CompareTrayBar`, one compact line in the count row of the Players, Staff and Clubs screens, between the count and the toolbar (inside `.list-spacer`, so not on the Shortlists tables), and `CompareTraySheet`, the drawer, kept at the app level;
+  `components/CompareButton.tsx`): the scale button beside the star in the player and staff profile headers and the
+  club squad tables puts someone in (up to five, one kind; in memory only); the bar offers Compare from two, a name in the
+  comparison opens that profile, a cross takes someone out of the sheet and the tray. Not built: "Differences only"
+  (`withoutEqualRows` exists and is tested but unused), side-by-side attribute groups, saved comparisons
+  (`docs/backlog.md`).
 - Photos: the profile header shows the picture the game uses, read from the game's own graphics folder; nothing
   is copied or stored. The folder is, in order: the one chosen in the Settings dialog's Pictures section (saved in the
   `graphics_dir` setting; a folder above `graphics` steps into it), `FM_GRAPHICS`, then the newest

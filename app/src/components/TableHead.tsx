@@ -3,7 +3,8 @@ import type { Sort } from "../bindings";
 import { PINNED, widthOf } from "../lib/columns";
 import { sortLevel } from "../lib/sorting";
 import type { ColumnDrag } from "../lib/useColumnDrag";
-import { SortDownIcon, SortUpIcon } from "./Icons";
+import { useApp } from "../lib/context";
+import { SortDownIcon, SortUpIcon, StarIcon } from "./Icons";
 
 /** What a list table's heading needs to know about a column. */
 export interface HeadColumn {
@@ -79,6 +80,7 @@ export function TableHead({
                 title={`${c.short ? `${c.label}: click` : "Click"} to sort, Shift+click to add as another sort${pinned ? "" : ", drag to move"}`}
               >
                 {pinned && pinnedLead}
+                {pinned && <NameLead />}
                 {/* the whole header sorts; the button is there for the keyboard (its click reaches the header) */}
                 <button className="th-button" aria-label={c.short ? c.label : undefined}>
                   <span className="th-text">{c.short ?? headingOf(c)}</span>
@@ -110,6 +112,22 @@ export function TableHead({
           <th className="filler" aria-hidden="true" />
         </tr>
       </thead>
+    </>
+  );
+}
+
+/**
+ * Empty room the size of what comes before a name in the rows (the star, and the photo when "Photos in lists" is on),
+ * so the heading's text starts where the names do. Invisible, and the same classes as the real ones, so the sizes agree.
+ */
+function NameLead() {
+  const { listPhotos } = useApp();
+  return (
+    <>
+      <span className="star head-spacer" aria-hidden="true">
+        <StarIcon />
+      </span>
+      {listPhotos && <span className="row-photo head-spacer" aria-hidden="true" />}
     </>
   );
 }

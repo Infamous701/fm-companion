@@ -22,6 +22,7 @@ export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
     <>
       <ProfileHeader
         p={sp.person}
+        compareAs="staff"
         under={<AbilityTiles ca={sp.ca} pa={sp.pa} />}
         extra={
           <>

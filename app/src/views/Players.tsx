@@ -46,6 +46,8 @@ import { useShortlists } from "../lib/shortlists";
 import { usesShortlist, withNewExtras, type ListScope } from "../lib/shortlist";
 import { useSelection } from "../lib/useSelection";
 import { SelectAllBox, SelectionBar } from "../components/SelectionBar";
+import { CompareSheet } from "../components/CompareSheet";
+import { CompareTrayBar } from "../components/CompareTray";
 import { collectUids, pageState } from "../lib/selection";
 
 const NO_FILTERS: Filter[] = [];
@@ -185,6 +187,10 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const sel = useSelection(lockedKey);
+  // tick boxes: always on the Shortlists screen's tables, and on this screen too (to compare, or add people to a list)
+  const selectable = scope ? !!scope.selectable : true;
+  // the people being compared side by side (two to five ticked on the Shortlists screen)
+  const [compare, setCompare] = useState<number[] | null>(null);
   const [density, setDensity] = useState<"comfortable" | "compact">(() => loadJson(`${store}.density`, "comfortable", isDensity));
   const [pageNo, setPageNo] = useState(0);
   // after the profile arrow crosses to another page: which row of that page to open once it has loaded
@@ -563,14 +569,21 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
             <span className="muted">{!fetching && page ? `player${total === 1 ? "" : "s"}${usable.length > 0 ? " match" : ""}` : ""}</span>
           </>
         )}
-        <span className="list-spacer" style={{ flex: 1 }} />
-        {scope?.selectable && (
+        <span className="list-spacer">
+          <CompareTrayBar />
+        </span>
+        {selectable && (
           <SelectionBar
             selected={sel.selected}
             total={total}
-            current={scope.listId ?? null}
+            manage={!!scope}
+            current={scope?.listId ?? null}
             notice={sel.notice}
             nameOf={(uid) => rows.find((r) => r.uid === uid)?.name}
+            onCompare={() => {
+              setOpenUid(null);
+              setCompare([...sel.selected]);
+            }}
             onSelectAll={async () =>
               sel.addAll(
                 await collectUids(total, async (offset, limit) =>
@@ -586,7 +599,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
             onDismiss={sel.dismiss}
           />
         )}
-        <div className={scope?.selectable && (sel.selected.size > 0 || sel.notice !== null) ? "list-tools hidden" : "list-tools"}>
+        <div className={selectable && (sel.selected.size > 0 || sel.notice !== null) ? "list-tools hidden" : "list-tools"}>
           <button
             className="btn quiet"
             onClick={() => {
@@ -630,7 +643,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
               onSetWidth={layout.setWidth}
               onMenu={setHeaderMenu}
               pinnedLead={
-                scope?.selectable ? (
+                selectable ? (
                   <SelectAllBox
                     state={pageState(sel.selected, rows.map((r) => r.uid))}
                     onToggle={() => (pageState(sel.selected, rows.map((r) => r.uid)) === "all" ? sel.removeAll(rows.map((r) => r.uid)) : sel.addAll(rows.map((r) => r.uid)))}
@@ -663,7 +676,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
                       key={c.key}
                       className={`${c.numeric ? "num" : ""}${c.key === PINNED ? " pin" : ""}${drag.dragKey === c.key ? " dim" : ""}`.trim() || undefined}
                     >
-                      {scope?.selectable && c.key === PINNED && (
+                      {selectable && c.key === PINNED && (
                         <input
                           type="checkbox"
                           className="row-check"
@@ -720,6 +733,20 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
           onNext={stepFor(1) ? () => flip(1) : undefined}
         >
           <OpenPlayer uid={openUid} />
+        </Drawer>
+      )}
+
+      {compare && (
+        <Drawer title="Compare players" wide closeLabel="Close the comparison" onClose={() => setCompare(null)}>
+          <CompareSheet
+            kind="player"
+            uids={compare}
+            onClose={() => setCompare(null)}
+            onOpen={(uid) => {
+              setCompare(null);
+              setOpenUid(uid);
+            }}
+          />
         </Drawer>
       )}
     </>

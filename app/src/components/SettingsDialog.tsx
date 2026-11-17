@@ -50,7 +50,7 @@ export function SettingsDialog({ theme, onTheme, onClose }: { theme: Theme; onTh
         <div className="modal-bar">
           <h2>Settings</h2>
           <span className="spacer" />
-          <button className="btn quiet icon" onClick={onClose} aria-label="Close the settings">
+          <button className="btn quiet icon" onClick={onClose} aria-label="Close the settings" title="Esc to close">
             <CloseIcon />
           </button>
         </div>

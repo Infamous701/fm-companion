@@ -15,6 +15,7 @@ import { Badge } from "./Badge";
 import { CopyButton } from "./CopyButton";
 import { NoteBox } from "./NoteBox";
 import { Star } from "./Star";
+import { CompareButton } from "./CompareButton";
 import { PersonPhoto } from "./PersonPhoto";
 import { PositionList } from "./PositionList";
 import { PositionRatings } from "./PositionRatings";
@@ -47,8 +48,11 @@ export function ProfileHeader({
   value,
   extra,
   afterExtra,
+  compareAs,
 }: {
   p: PersonView;
+  /** Offers the compare tray's button beside the star, for this kind of person. */
+  compareAs?: "player" | "staff";
   heightCm?: number | null;
   foot?: string | null;
   /** Shown under the photo (a player's CA and PA). */
@@ -71,6 +75,7 @@ export function ProfileHeader({
       <div className="profile-main">
       <h2>
         <Star uid={p.uid} name={p.name} hotkey size={18} />
+        {compareAs && <CompareButton uid={p.uid} name={p.name} kind={compareAs} size={18} />}
         {p.name}
         <CopyButton text={p.name} label="Copy name" /> <span className="person-id">ID {p.uid}</span>
         {c?.squad_number != null && (
@@ -242,6 +247,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
     <>
       <ProfileHeader
         p={pr.person}
+        compareAs="player"
         heightCm={pr.height_cm}
         foot={preferredFoot(pr.left_foot, pr.right_foot)}
         under={<AbilityTiles ca={pr.ca} pa={pr.pa} />}

@@ -1,0 +1,241 @@
+import { useContext, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import type { PlayerProfile, StaffProfile } from "../bindings";
+import { api } from "../lib/api";
+import {
+  bestIndexes,
+  isSortable,
+  MIN_COMPARE,
+  nextSort,
+  orderBy,
+  playerSections,
+  staffSections,
+  type CompareRow,
+  type CompareSection,
+  type Formatters,
+  type RowSort,
+  type SortDir,
+  worstIndexes,
+} from "../lib/compare";
+import { useApp } from "../lib/context";
+import { formatMoney, formatWage } from "../lib/money";
+import { abilityBand, isTopRating, ratingBand } from "../lib/ratings";
+import { staffJobLabel } from "../lib/jobs";
+import { Badge, ListPhoto } from "./Badge";
+import { DrawerSlot } from "./Drawer";
+import { loadJson, saveJson } from "../lib/persist";
+import { ChevronDownIcon, CloseIcon } from "./Icons";
+
+const isOpenMap = (v: unknown): v is Record<string, boolean> => typeof v === "object" && v !== null && !Array.isArray(v) && Object.values(v).every((x) => typeof x === "boolean");
+
+type Kind = "player" | "staff";
+type Loaded = PlayerProfile | StaffProfile;
+
+/**
+ * Two to five people side by side: their summary, best roles, attributes and positions (players) or attribute groups
+ * (staff), a column each, with the best in every row highlighted. Built from the profiles the screens already read.
+ * A column's cross takes that person out (two must stay); a name opens that person's own profile.
+ */
+export function CompareSheet({
+  kind,
+  uids,
+  onClose,
+  onOpen,
+  onRemoved,
+}: {
+  kind: Kind;
+  uids: number[];
+  onClose: () => void;
+  onOpen: (uid: number) => void;
+  /** Someone was taken out with their cross (the compare tray follows). */
+  onRemoved?: (uid: number) => void;
+}) {
+  const { money, dataVersion } = useApp();
+  const slot = useContext(DrawerSlot);
+  const [ids, setIds] = useState<number[]>(uids);
+  // players only: today's attributes and roles, or as if each reaches his PA (kept; separate from the profile's switch)
+  const [atPa, setAtPa] = useState(() => kind === "player" && loadJson<"now" | "pa">("compare.attrView", "now", (v): v is "now" | "pa" => v === "now" || v === "pa") === "pa");
+  const [profiles, setProfiles] = useState<Map<number, Loaded | null>>(new Map());
+  const [error, setError] = useState<string | null>(null);
+  // which sections the person opened or folded away, remembered (a section not in it starts as its own default)
+  const [open, setOpen] = useState<Record<string, boolean>>(() => loadJson(`compare.${kind}.open`, {}, isOpenMap));
+  const toggle = (title: string, isOpen: boolean) => {
+    const next = { ...open, [title]: !isOpen };
+    setOpen(next);
+    saveJson(`compare.${kind}.open`, next);
+  };
+
+  // read every person's profile again after a scan, or when the list of people changes
+  useEffect(() => {
+    let cancelled = false;
+    setError(null);
+    Promise.all(ids.map(async (uid) => [uid, kind === "player" ? await api.playerProfile(uid) : await api.staffProfile(uid)] as const))
+      .then((pairs) => !cancelled && setProfiles(new Map(pairs)))
+      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [ids, kind, dataVersion]);
+
+  const loaded = ids.map((id) => profiles.get(id));
+  const ready = loaded.every((p) => p !== undefined);
+  const present = loaded.filter((p): p is Loaded => !!p);
+  const fmt: Formatters = useMemo(() => ({ money: (p) => formatMoney(p, money), wage: (w) => formatWage(w, money) }), [money]);
+  // the sections for people in a given order (the rows' numbers decide how a row's label orders the people)
+  const build = (list: Loaded[]) => (kind === "player" ? playerSections(list as PlayerProfile[], fmt, atPa) : staffSections(list as StaffProfile[], fmt));
+  const [sort, setSort] = useState<RowSort | null>(null);
+  const { people, sections } = useMemo(() => {
+    if (!ready || present.length < MIN_COMPARE) return { people: present, sections: [] as CompareSection[] };
+    const plain = build(present);
+    const by = sort ? plain.flatMap((s) => s.rows).find((r) => r.key === sort.key) : undefined;
+    if (!sort || !by) return { people: present, sections: plain };
+    const ordered = orderBy(by.values, sort.dir).map((i) => present[i]);
+    return { people: ordered, sections: build(ordered) };
+    // present is rebuilt from profiles and ids, which are what changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profiles, ids, kind, fmt, ready, sort, atPa]);
+
+  const remove = (uid: number) => {
+    onRemoved?.(uid);
+    const next = ids.filter((i) => i !== uid);
+    if (next.length < MIN_COMPARE) onClose();
+    else setIds(next);
+  };
+
+  if (error) {
+    return (
+      <section className="card problem" role="alert">
+        <p>The comparison could not be read: {error}</p>
+      </section>
+    );
+  }
+  if (!ready) return <p className="muted">Loading…</p>;
+  if (present.length < MIN_COMPARE) return <p className="muted">Someone is no longer in the database, so there is nothing to compare.</p>;
+
+  // what sits in the drawer's top bar: the title, a hint and the reset of the order
+  const toolbar = (
+    <>
+      <h2 className="cmp-bar-title">Compare {kind === "player" ? "players" : "staff"}</h2>
+      <span className="muted small cmp-hint">Best highlighted, worst marked. Click a row to order the people by it.</span>
+      {sort && (
+        <button className="link-button" onClick={() => setSort(null)}>
+          Reset order
+        </button>
+      )}
+    </>
+  );
+
+  return (
+    <div className="cmp" data-cols={present.length} style={{ ["--cols" as string]: present.length }}>
+      {/* the title, the hint and the reset go in the drawer's top bar */}
+      {slot ? createPortal(toolbar, slot) : <div className="cmp-bar">{toolbar}</div>}
+      <div className="cmp-head">
+        {/* the CA | PA switch sits in the corner, at the start of the rows it changes (players only) */}
+        <div className="cmp-corner">
+          {kind === "player" && (
+            <div className="seg" role="group" aria-label="Attributes and roles as of">
+              <button
+                className={!atPa ? "on" : undefined}
+                aria-pressed={!atPa}
+                title="Current ability: attributes and roles as they are now"
+                onClick={() => {
+                  setAtPa(false);
+                  saveJson("compare.attrView", "now");
+                }}
+              >
+                CA
+              </button>
+              <button
+                className={atPa ? "on" : undefined}
+                aria-pressed={atPa}
+                title="Potential ability: attributes and roles as projected if each player reaches his PA (a ceiling, not a forecast; players with no projection stay as they are now)"
+                onClick={() => {
+                  setAtPa(true);
+                  saveJson("compare.attrView", "pa");
+                }}
+              >
+                PA
+              </button>
+            </div>
+          )}
+        </div>
+        {people.map((p) => {
+          const c = p.person.contract;
+          const role = kind === "player" ? (p as PlayerProfile).best_position : c?.job_type != null ? staffJobLabel(c.job_type) : null;
+          return (
+            <div className="cmp-person" key={p.person.uid}>
+              <button className="btn quiet icon cmp-remove" onClick={() => remove(p.person.uid)} aria-label={`Take ${p.person.name} out of the comparison`} title="Take out of the comparison">
+                <CloseIcon />
+              </button>
+              {/* a row each: photo, name, club with its badge, role */}
+              <ListPhoto uid={p.person.uid} name={p.person.name} />
+              <button className="link-button cmp-name" onClick={() => onOpen(p.person.uid)} title={`Open ${p.person.name}'s profile`}>
+                {p.person.name}
+              </button>
+              <span className="muted small cmp-club" title={c?.club ?? "No club"}>
+                <Badge kind="club" uid={c?.club_uid} name={c?.club} className="pic-inline" />
+                <span className="cmp-club-name">{c?.club ?? "No club"}</span>
+              </span>
+              <span className="muted small cmp-role">{role ?? "–"}</span>
+            </div>
+          );
+        })}
+      </div>
+      {sections.map((s) => {
+        const isOpen = open[s.title] ?? !s.collapsed;
+        return (
+          <section className="cmp-section" key={s.title}>
+            <h3 className="cmp-title">
+              <button className="cmp-fold" aria-expanded={isOpen} onClick={() => toggle(s.title, isOpen)} title={isOpen ? "Fold away" : "Show"}>
+                <span className={isOpen ? "cmp-chevron" : "cmp-chevron folded"}>
+                  <ChevronDownIcon />
+                </span>
+                {s.title}
+                {!isOpen && <span className="cmp-count">{s.rows.length}</span>}
+              </button>
+            </h3>
+            {isOpen && s.rows.map((r) => <Row key={r.key} row={r} dir={sort?.key === r.key ? sort.dir : null} onSort={() => setSort(nextSort(sort, r.key))} />)}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function Row({ row, dir, onSort }: { row: CompareRow; dir: SortDir | null; onSort: () => void }) {
+  const best = new Set(row.bestAt ?? (row.judge ? bestIndexes(row.values) : []));
+  // the worst is marked in judged rows only (not the role rows: a role someone is not good at is not a weakness)
+  const worst = new Set(row.judge ? worstIndexes(row.values) : []);
+  return (
+    <div className="cmp-row">
+      {isSortable(row) ? (
+        <button
+          className={dir ? "cmp-label sortable on" : "cmp-label sortable"}
+          onClick={onSort}
+          aria-label={`Order by ${row.label}${dir ? (dir === "desc" ? ", highest first" : ", lowest first") : ""}`}
+          title={dir === "desc" ? "Highest first: click for lowest first" : dir === "asc" ? "Lowest first: click for the original order" : "Order the people by this row"}
+        >
+          {row.label}
+          {dir && <span className="cmp-sort" aria-hidden="true">{dir === "desc" ? "↓" : "↑"}</span>}
+        </button>
+      ) : (
+        <div className="cmp-label">{row.label}</div>
+      )}
+      {row.text.map((t, i) => {
+        const v = row.values[i];
+        const band = v !== null && row.scale ? (row.scale === "ability" ? abilityBand(v) : ratingBand(v)) : null;
+        return (
+          <div key={i} className={best.has(i) ? "cmp-cell best" : worst.has(i) ? "cmp-cell worst" : "cmp-cell"} title={worst.has(i) ? "The lowest in this row" : undefined}>
+            {t === null ? (
+              <span className="muted">–</span>
+            ) : band ? (
+              <span className={`rated ${band}${row.scale === "rating" && v !== null && isTopRating(v) ? " top" : ""}`}>{t}</span>
+            ) : (
+              t
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

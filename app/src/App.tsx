@@ -4,6 +4,8 @@ import { NavProvider } from "./lib/nav";
 import { TopBar, type View } from "./components/TopBar";
 import { AppProvider, useApp } from "./lib/context";
 import { ShortlistsProvider } from "./lib/shortlists";
+import { CompareTrayProvider } from "./lib/compareTray";
+import { CompareTraySheet } from "./components/CompareTray";
 import { describeScan } from "./lib/scanBar";
 import type { OpenRequest, PlayersRequest, SearchAsk } from "./lib/search";
 import { applyTheme, loadTheme, saveTheme, watchSystemTheme, type Theme } from "./lib/theme";
@@ -18,7 +20,9 @@ export function App() {
   return (
     <AppProvider>
       <ShortlistsProvider>
-        <Shell />
+        <CompareTrayProvider>
+          <Shell />
+        </CompareTrayProvider>
       </ShortlistsProvider>
     </AppProvider>
   );
@@ -74,6 +78,9 @@ function Shell() {
           </button>
         </div>
       )}
+
+      {/* the comparison of the people picked from profiles and squads (the tray bar is in each list's count row); a name in it opens their profile */}
+      <CompareTraySheet onOpen={(kind, uid) => onSearch(kind === "player" ? { kind: "open", uid } : { kind: "staff", uid })} />
 
       <NavProvider value={{ openClub: (uid) => onSearch({ kind: "club", uid }) }}>
       <main className={view === "players" || view === "staff" || view === "clubs" || view === "shortlists" ? "page wide" : "page"}>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "r
 import type { FieldDef, Filter, Page, Sort, ClubRow } from "../bindings";
 import { OpenClub } from "../components/ClubProfileView";
 import { ListBadge } from "../components/Badge";
+import { CompareTrayBar } from "../components/CompareTray";
 import { Drawer } from "../components/Drawer";
 import { FilterChips } from "../components/FilterChips";
 import { FilterPanel } from "../components/FilterPanel";
@@ -267,7 +268,9 @@ export function Clubs({ open, onOpened }: { open?: OpenRequest | null; onOpened?
               {fetching || !page ? "Searching…" : formatNumber(total)}
             </span>
             <span className="muted">{!fetching && page ? `clubs${usable.length > 0 ? " match" : ""}` : ""}</span>
-            <span style={{ flex: 1 }} />
+            <span className="list-spacer">
+              <CompareTrayBar />
+            </span>
             <span className="anchor">
               <button className="btn quiet" onClick={() => setColumnsOpen((o) => !o)} aria-expanded={columnsOpen}>
                 <ColumnsIcon /> Columns
