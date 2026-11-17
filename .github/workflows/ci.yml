@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**/*.md']
+  pull_request:
+    paths-ignore: ['docs/**', '**/*.md']
+
+# A newer push to the same branch replaces the run in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      # The front end goes first: the Tauri crate's build needs app/dist to exist.
+      - name: Front end install
+        working-directory: app
+        run: npm ci
+
+      - name: Front end tests
+        working-directory: app
+        run: npm test
+
+      - name: Front end type-check and build
+        working-directory: app
+        run: npm run build
+
+      - name: Rust tests (ignored tests need the game or local files and are skipped)
+        run: cargo test --workspace
