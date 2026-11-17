@@ -182,3 +182,51 @@ fn read_side_speed() {
 
     assert!(three < 300.0, "the three-filter query took {three:.0} ms; the target is under 300");
 }
+
+/// Opens a copy of a version 10 database (the backup made on 2026-11-17, or the file named by
+/// `FM_MIGRATE_DB`) and checks that the migration to version 11 loses nothing. The original is not touched.
+///
+///     cargo test -p fm-store --release --test real_db migrates_the_real_backup -- --ignored --nocapture
+#[test]
+#[ignore = "needs a backup of a version 10 database"]
+fn migrates_the_real_backup() {
+    use rusqlite::Connection;
+    let src = std::env::var("FM_MIGRATE_DB")
+        .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../fm-companion.db.bak-20261117").into());
+    assert!(std::path::Path::new(&src).exists(), "{src} does not exist (set FM_MIGRATE_DB)");
+
+    let dir = std::env::temp_dir().join(format!("fm-migrate-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let copy = dir.join("backup.db");
+    for suffix in ["", "-wal", "-shm"] {
+        let from = format!("{src}{suffix}");
+        if std::path::Path::new(&from).exists() {
+            std::fs::copy(&from, format!("{}{suffix}", copy.display())).unwrap();
+        }
+    }
+
+    const TABLES: [&str; 6] = ["save", "scan", "shortlist_list", "shortlist_entry", "person_note", "person_snapshot"];
+    let counts = |c: &Connection| -> Vec<i64> {
+        TABLES.iter().map(|t| c.query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get(0)).unwrap()).collect()
+    };
+    let (before, version) = {
+        let c = Connection::open(&copy).unwrap();
+        (counts(&c), c.query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get::<_, i64>(0)).unwrap())
+    };
+    assert_eq!(version, 10, "the backup must be a version 10 database");
+
+    let t = Instant::now();
+    let store = Store::open(&copy).unwrap();
+    println!("  migrated in {:.2} s", t.elapsed().as_secs_f64());
+    let c = store.connection();
+    let after = counts(c);
+    for (t, (b, a)) in TABLES.iter().zip(before.iter().zip(&after)) {
+        println!("  {t:<16} {b:>10} -> {a:>10}");
+    }
+    assert_eq!(before, after, "the migration changed a row count");
+    assert_eq!(c.query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get::<_, i64>(0)).unwrap(), 11);
+    assert_eq!(c.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+    assert_eq!(c.query_row("SELECT COUNT(*) FROM save WHERE save_name IS NOT NULL", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+    drop(store);
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -22,6 +22,8 @@ const COMPETITIONS: u32 = 2_000;
 fn synthetic() -> ScanData {
     let mut d = ScanData {
         manager_name: "G Infamous".into(),
+        save_name: None,
+        save_cloud: None,
         game: "FM27".into(),
         game_version: "27.0.0.0".into(),
         layout_id: "fm27-27.0".into(),

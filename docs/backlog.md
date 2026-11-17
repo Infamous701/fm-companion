@@ -156,6 +156,21 @@ The start screen (`components/StartScreen.tsx`) has the greeting, the steps, a t
   covers them. It needs the club's tactic found in FM27's memory, added to the layout file and checked against the
   game, before any UI.
 
+### Saves: merge after a rename (deferred 2026-11-17, by the user)
+
+A save is identified by the game's save name and its Cloud/Local flag
+(`docs/superpowers/specs/2026-11-17-save-identity-design.md`). A rename or "Save as" in the game, or moving a career
+between Cloud and Local, gives a new identity, so the next scan makes a new, empty save and the old one (with its
+history, shortlists and notes) is left behind. Wanted later: a "this is the same career as..." action, probably in
+Settings, that gives the new identity to the old save and drops the empty new one. Also not checked in the game:
+whether `SAVE_SYSTEM+0x28` changes at once on a rename or at the next save, and what moving a career between Cloud and
+Local does to the flag. Built 2026-11-17 and checked against a copy of the version 10 backup: Liverpool and Aveley
+each adopted their old save with its lists intact; a career with the same manager name at PSG became a third save
+("Test G - PSG"); with the Cloud PSG and the Local PSG (the same name, identical paths) scanned into one copy they
+became two saves with flags 1 and 0, and the first scan of one did not touch the other. The adoption warning showed
+once and not on a repeat scan. Note: the first scan after the upgrade adopts the one unnamed save with that manager
+name, whatever career it is. Scan the older career first (for Test G, Liverpool) so it keeps its lists.
+
 ### CI: Mac job and release build (deferred 2026-11-17)
 
 CI today is one Windows job (`.github/workflows/ci.yml`). Two additions were discussed and set aside:

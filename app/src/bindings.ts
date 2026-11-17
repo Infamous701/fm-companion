@@ -116,7 +116,15 @@ reference_date: string,
  */
 age_is_approximate: boolean, };
 
-export type ScanInfo = { scan_id: number, save_id: number, manager_name: string, game: string, game_version: string, layout_id: string, 
+export type ScanInfo = { scan_id: number, save_id: number, manager_name: string, 
+/**
+ * The game's save name, which identifies the save. `None` for a save no scan has read it for.
+ */
+save_name: string | null, 
+/**
+ * Whether the save is a Cloud save (`true`) or a Local one (`false`); `None` when no scan has read it.
+ */
+cloud: boolean | null, game: string, game_version: string, layout_id: string, 
 /**
  * `false`: no layout matched the game version exactly.
  */

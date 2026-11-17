@@ -18,6 +18,8 @@ pub mod decode;
 pub mod link;
 pub mod recognise;
 pub mod rtti;
+pub mod save_name;
+pub mod singleton;
 pub mod staff;
 pub mod strings;
 
@@ -28,6 +30,7 @@ pub use decode::{
 };
 pub use staff::{decode_staff, find_staff, preferred_job, StaffRecord, StaffRef};
 pub use clock::{read_clock, GameClock};
+pub use save_name::{read_save_name, SaveName};
 pub use collect::{
     collect, ClubInfo, CollectReport, Collected, CompetitionInfo, ContractInfo, NationInfo, TeamInfo,
 };

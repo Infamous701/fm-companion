@@ -94,6 +94,8 @@ pub fn sample() -> ScanData {
     both.kind = PersonKind::PlayerStaff;
     ScanData {
         manager_name: "G Infamous".into(),
+        save_name: None,
+        save_cloud: None,
         game: "FM27".into(),
         game_version: "27.0.0.0".into(),
         layout_id: "fm27-27.0".into(),

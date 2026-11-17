@@ -68,7 +68,9 @@ pub fn run(args: &Args) -> Result<()> {
 
     let latest = c
         .query_row(
-            "SELECT s.scan_id, v.manager_name, s.game, s.game_version, s.layout_id, s.layout_verified,
+            "SELECT s.scan_id, COALESCE(NULLIF(trim(v.save_name), ''), v.manager_name)
+                    || CASE v.cloud WHEN 1 THEN ' (Cloud)' WHEN 0 THEN ' (Local)' ELSE '' END, s.game, s.game_version,
+                    s.layout_id, s.layout_verified,
                     s.scanned_at, s.duration_ms, s.player_count, s.staff_count, s.club_count,
                     (SELECT name FROM club WHERE club_uid = s.my_club_uid)
              FROM scan s JOIN save v ON v.save_id = s.save_id ORDER BY s.scan_id DESC LIMIT 1",

@@ -11,6 +11,7 @@ use fm_memory::ProcessMemory;
 use crate::candidates::Candidates;
 use crate::decode::FmDate;
 use crate::recognise::ClassCount;
+use crate::singleton::{single_object, SingletonError};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GameClock {
@@ -49,26 +50,18 @@ pub fn read_clock(
             clock.problems.push(format!("clock.{name}: the layout names no class"));
             continue;
         };
-        // Every object of the class: a singleton is exactly one. A class with several base
-        // parts has a vtable (and a slot) per part, so objects are counted by their start
-        // (slot minus class offset), not by slot.
-        let mut objects = std::collections::BTreeSet::new();
-        for c in classes.iter().filter(|c| c.info.type_name == class) {
-            for &slot in &cands.by_target[&c.info.vtable] {
-                match slot.checked_sub(u64::from(c.info.class_offset)) {
-                    Some(start) => {
-                        objects.insert(start);
-                    }
-                    None => clock.problems.push(format!("clock.{name}: {class} is at an impossible address")),
-                }
+        let object = match single_object(cands, classes, class) {
+            Ok(object) => object,
+            Err(SingletonError::Impossible) => {
+                clock.problems.push(format!("clock.{name}: {class} is at an impossible address"));
+                continue;
             }
-        }
-        let Some(&object) = objects.iter().next().filter(|_| objects.len() == 1) else {
-            clock.problems.push(format!(
-                "clock.{name}: {class} has {} objects in memory, expected exactly one",
-                objects.len()
-            ));
-            continue;
+            Err(SingletonError::Count(n)) => {
+                clock.problems.push(format!(
+                    "clock.{name}: {class} has {n} objects in memory, expected exactly one"
+                ));
+                continue;
+            }
         };
         let at = object + field.offset.get();
         let raw = match mem.read_u32(at) {

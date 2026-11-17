@@ -156,18 +156,129 @@ impl Phases {
     }
 }
 
+/// Which save a scan belongs to, and two things the caller needs to know about how it was reached.
+struct Resolved {
+    save_id: i64,
+    /// The save had no name and was given this scan's (its lists and history now belong to that career).
+    adopted: bool,
+    /// The scan could not tell which career it belongs to (no save name, or a name with no readable Cloud/Local flag
+    /// landing in a save that has a flag or among several saves of that name), so it must not rewind the save's history.
+    uncertain: bool,
+}
+
+/// The save a scan belongs to, made if there is none yet.
+///
+/// With a save name: the save with that name (ignoring case) and Cloud/Local flag (the game allows one name in each,
+/// so the two are different careers); with a known flag, a save with that name and no flag yet is completed with it;
+/// with an unknown flag, the newest save with that name. Else the newest save with this manager name and no save
+/// name yet, which is adopted (given the name and flag, once); else a new save. A save that already has a different
+/// name is another career and is never adopted. Without a name: the newest save with this manager name, whatever its
+/// name; else a new save with no name. A stored name or flag is never overwritten with nothing. The manager name is
+/// refreshed as the save's label.
+
+fn resolve_save(tx: &Transaction, manager_name: &str, save_name: Option<&str>, cloud: Option<bool>) -> Result<Resolved> {
+    // Newest scan first, then the lowest id.
+    const NEWEST: &str = "ORDER BY COALESCE((SELECT MAX(scan_id) FROM scan WHERE scan.save_id = save.save_id), 0) DESC, save_id LIMIT 1";
+    let cloud_value: Option<i64> = cloud.map(i64::from);
+    let mut adopted = false;
+    let found: Option<i64> = match save_name {
+        Some(name) => {
+            let named: Option<i64> = match cloud_value {
+                // A known flag: the save with that name and flag; else one with that name and no flag yet,
+                // which gets the flag.
+                Some(c) => {
+                    let exact = tx
+                        .query_row(
+                            "SELECT save_id FROM save WHERE save_name = ?1 COLLATE NOCASE AND cloud = ?2",
+                            params![name, c],
+                            |r| r.get(0),
+                        )
+                        .optional()?;
+                    match exact {
+                        Some(id) => Some(id),
+                        None => {
+                            let unflagged: Option<i64> = tx
+                                .query_row(
+                                    "SELECT save_id FROM save WHERE save_name = ?1 COLLATE NOCASE AND cloud IS NULL",
+                                    params![name],
+                                    |r| r.get(0),
+                                )
+                                .optional()?;
+                            if let Some(id) = unflagged {
+                                tx.execute("UPDATE save SET cloud = ?1 WHERE save_id = ?2", params![c, id])?;
+                            }
+                            unflagged
+                        }
+                    }
+                }
+                // An unknown flag: the newest save with that name, whatever its flag.
+                None => tx
+                    .query_row(
+                        &format!("SELECT save_id FROM save WHERE save_name = ?1 COLLATE NOCASE {NEWEST}"),
+                        params![name],
+                        |r| r.get(0),
+                    )
+                    .optional()?,
+            };
+            match named {
+                Some(id) => Some(id),
+                None => {
+                    let unclaimed: Option<i64> = tx
+                        .query_row(
+                            &format!("SELECT save_id FROM save WHERE manager_name = ?1 AND save_name IS NULL {NEWEST}"),
+                            params![manager_name],
+                            |r| r.get(0),
+                        )
+                        .optional()?;
+                    if let Some(id) = unclaimed {
+                        tx.execute("UPDATE save SET save_name = ?1, cloud = ?2 WHERE save_id = ?3", params![name, cloud_value, id])?;
+                        adopted = true;
+                    }
+                    unclaimed
+                }
+            }
+        }
+        None => tx
+            .query_row(
+                &format!("SELECT save_id FROM save WHERE manager_name = ?1 {NEWEST}"),
+                params![manager_name],
+                |r| r.get(0),
+            )
+            .optional()?,
+    };
+    let id = match found {
+        Some(id) => id,
+        None => {
+            tx.execute(
+                "INSERT INTO save (manager_name, save_name, cloud) VALUES (?1, ?2, ?3)",
+                params![manager_name, save_name, cloud_value],
+            )?;
+            tx.last_insert_rowid()
+        }
+    };
+    tx.execute("UPDATE save SET manager_name = ?1 WHERE save_id = ?2 AND manager_name <> ?1", params![manager_name, id])?;
+    let (has_name, has_flag): (bool, bool) = tx.query_row(
+        "SELECT save_name IS NOT NULL, cloud IS NOT NULL FROM save WHERE save_id = ?1",
+        params![id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    // A name with no readable flag cannot say which of a Cloud and a Local career of that name this is.
+    let same_name: i64 = match save_name {
+        Some(name) if cloud.is_none() => {
+            tx.query_row("SELECT COUNT(*) FROM save WHERE save_name = ?1 COLLATE NOCASE", params![name], |r| r.get(0))?
+        }
+        _ => 0,
+    };
+    let uncertain = (save_name.is_none() && has_name) || (save_name.is_some() && cloud.is_none() && (has_flag || same_name > 1));
+    Ok(Resolved { save_id: id, adopted, uncertain })
+}
+
 fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
     let mut ph = Phases::new();
     // ---- save and scan rows
-    tx.execute(
-        "INSERT INTO save (manager_name) VALUES (?1) ON CONFLICT (manager_name) DO NOTHING",
-        params![data.manager_name],
-    )?;
-    let save_id: i64 = tx.query_row(
-        "SELECT save_id FROM save WHERE manager_name = ?1",
-        params![data.manager_name],
-        |r| r.get(0),
-    )?;
+    let save_name = data.save_name.as_deref().map(str::trim).filter(|n| !n.is_empty());
+    let resolved = resolve_save(tx, &data.manager_name, save_name, data.save_cloud)?;
+    let save_id = resolved.save_id;
     // Every save has a default shortlist, the one a star adds to: made with the save, and again if it is ever missing.
     // (Nothing on any list is touched.)
     tx.execute(
@@ -184,14 +295,15 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         params![save_id],
     )?;
 
-    // A save loaded from an earlier point: history after this in-game date no longer happened.
-    let snapshots_rewound = match &data.game_date {
-        Some(date) => tx.execute(
+    // A save loaded from an earlier point: history after this in-game date no longer happened. Not when the scan
+    // could not tell which career it belongs to: it may be another career or game version.
+    let snapshots_rewound = match (&data.game_date, resolved.uncertain) {
+        (Some(date), false) => tx.execute(
             "DELETE FROM person_snapshot WHERE scan_id IN
                (SELECT scan_id FROM scan WHERE save_id = ?1 AND game_date > ?2)",
             params![save_id, date],
         )?,
-        None => 0,
+        _ => 0,
     };
 
     // Each person's latest history row for this save, to write only what changed.
@@ -472,6 +584,7 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         teams: data.teams.len(),
         snapshots_written,
         snapshots_rewound,
+        adopted_save: resolved.adopted,
         phases_ms: ph.done,
     })
 }

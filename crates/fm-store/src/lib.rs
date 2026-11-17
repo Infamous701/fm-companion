@@ -40,7 +40,7 @@ pub use user::{
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");
 /// The schema version this build understands.
-pub const SCHEMA_VERSION: i64 = 10;
+pub const SCHEMA_VERSION: i64 = 11;
 
 /// Migrations in order: `(version it upgrades to, SQL)`. Each runs in its own transaction and
 /// sets `schema_version` itself. An existing database is upgraded in place on open.
@@ -54,7 +54,35 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (8, include_str!("../../../db/migrations/008_club_details.sql")),
     (9, include_str!("../../../db/migrations/009_shortlists.sql")),
     (10, include_str!("../../../db/migrations/010_default_shortlist.sql")),
+    (11, include_str!("../../../db/migrations/011_save_name.sql")),
 ];
+
+/// Runs one migration in its own transaction. With `check_foreign_keys`, any row that breaks a foreign key
+/// afterwards is an error and the migration is rolled back (the transaction is dropped uncommitted).
+fn run_migration(conn: &Connection, to: i64, sql: &str, check_foreign_keys: bool) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute_batch(sql)?;
+    let now: i64 = tx.query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))?;
+    if now != to {
+        return Err(StoreError::Invalid(format!("migration to version {to} left the schema at {now}")));
+    }
+    if check_foreign_keys {
+        // Only the tables that point at `save`: a violation elsewhere is not this migration's, and must not lock the
+        // user out of the file.
+        let broken: i64 = tx.query_row(
+            "SELECT (SELECT COUNT(*) FROM pragma_foreign_key_check('scan'))
+                  + (SELECT COUNT(*) FROM pragma_foreign_key_check('shortlist_list'))
+                  + (SELECT COUNT(*) FROM pragma_foreign_key_check('person_note'))",
+            [],
+            |r| r.get(0),
+        )?;
+        if broken > 0 {
+            return Err(StoreError::Invalid(format!("migration to version {to} left {broken} rows that break a foreign key")));
+        }
+    }
+    tx.commit()?;
+    Ok(())
+}
 
 /// Fills the club's first-team columns from the contracts: size, average CA and PA, average age at the
 /// latest scan's in-game date (today's if it has none), and the head coach (the first team's staff member
@@ -185,14 +213,19 @@ impl Store {
         // stored: fill them once, after the last migration (version 4's columns alone would not take the SQL).
         let mut club_stats = false;
         for (to, sql) in MIGRATIONS.iter().filter(|(to, _)| *to > version) {
-            let tx = conn.unchecked_transaction()?;
-            tx.execute_batch(sql)?;
-            club_stats |= *to == 4 || *to == 7 || *to == 8;
-            let now: i64 = tx.query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))?;
-            if now != *to {
-                return Err(StoreError::Invalid(format!("migration to version {to} left the schema at {now}")));
+            // Version 11 rebuilds `save`, which other tables point at: foreign keys must be off while it
+            // runs (a PRAGMA does nothing inside a transaction, so it is set here) and are checked before
+            // the commit. They are switched back on whatever happens.
+            let rebuilds_save = *to == 11;
+            if rebuilds_save {
+                conn.pragma_update(None, "foreign_keys", "OFF")?;
             }
-            tx.commit()?;
+            let done = run_migration(&conn, *to, sql, rebuilds_save);
+            if rebuilds_save {
+                conn.pragma_update(None, "foreign_keys", "ON")?;
+            }
+            done?;
+            club_stats |= *to == 4 || *to == 7 || *to == 8;
         }
         if club_stats {
             let tx = conn.unchecked_transaction()?;

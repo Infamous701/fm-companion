@@ -18,6 +18,10 @@ pub struct ScanInfo {
     pub scan_id: i64,
     pub save_id: i64,
     pub manager_name: String,
+    /// The game's save name, which identifies the save. `None` for a save no scan has read it for.
+    pub save_name: Option<String>,
+    /// Whether the save is a Cloud save (`true`) or a Local one (`false`); `None` when no scan has read it.
+    pub cloud: Option<bool>,
     pub game: String,
     pub game_version: String,
     pub layout_id: String,
@@ -263,7 +267,7 @@ impl Store {
             .query_row(
                 "SELECT s.scan_id, s.save_id, v.manager_name, s.game, s.game_version, s.layout_id,
                         s.layout_verified, s.game_date, s.scanned_at, s.duration_ms,
-                        (SELECT name FROM club WHERE club_uid = s.my_club_uid), s.my_club_uid
+                        (SELECT name FROM club WHERE club_uid = s.my_club_uid), s.my_club_uid, v.save_name, v.cloud
                  FROM scan s JOIN save v ON v.save_id = s.save_id
                  WHERE s.status = 'complete' ORDER BY s.scan_id DESC LIMIT 1",
                 [],
@@ -281,6 +285,8 @@ impl Store {
                         duration_ms: r.get(9)?,
                         my_club: r.get(10)?,
                         my_club_uid: r.get(11)?,
+                        save_name: r.get(12)?,
+                        cloud: r.get::<_, Option<i64>>(13)?.map(|v| v != 0),
                     })
                 },
             )

@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use anyhow::{bail, Context, Result};
 use fm_layout::Layout;
-use fm_scan::{classify, collect, collect_candidates, read_clock, Collected, ContractInfo, StaffRecord};
+use fm_scan::{classify, collect, collect_candidates, read_clock, read_save_name, Collected, ContractInfo, StaffRecord};
 use fm_store::{
     Club, Competition, Contract, Nation, Person, PersonKind, PlayerPart, ScanData, ScanSummary, StaffPart, Store,
     Team,
@@ -44,8 +44,7 @@ pub struct ScanOptions {
     pub layouts: PathBuf,
     /// Database file to write (created if missing).
     pub db: PathBuf,
-    /// Name of your manager, which identifies the save. Needed when the game holds more than one
-    /// human manager with a job.
+    /// Name of your manager. Needed when the game holds more than one human manager with a job.
     pub save: Option<String>,
     /// Abort, writing nothing, if more than this percentage of people cannot be read.
     pub max_failed_percent: f64,
@@ -101,6 +100,8 @@ pub enum Progress {
 pub struct ScanOutcome {
     pub summary: ScanSummary,
     pub manager: String,
+    /// The game's save name, if it could be read.
+    pub save_name: Option<String>,
     pub club: Option<String>,
     /// The in-game date, if it could be read.
     pub game_date: Option<String>,
@@ -150,6 +151,24 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
         None => "date         unknown (not stored)".to_string(),
     }));
     for p in &clock.problems {
+        progress(Progress::Warning(p.to_string()));
+    }
+
+    // The save's name identifies the career in the database. Unreadable is not fatal: the scan then finds its
+    // save by manager name.
+    let save = read_save_name(s.mem.as_ref(), layout, &cands, &classes)?;
+    progress(Progress::Line(match &save.name {
+        Some(n) => format!(
+            "save name    {n}{}",
+            match save.cloud {
+                Some(true) => " (Cloud)",
+                Some(false) => " (Local)",
+                None => "",
+            }
+        ),
+        None => "save name    unknown (not stored)".to_string(),
+    }));
+    for p in &save.problems {
         progress(Progress::Warning(p.to_string()));
     }
 
@@ -209,6 +228,8 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
     )));
 
     let mut data = to_scan_data(&c, layout, &s.version, selection.is_exact(), &manager, my_club)?;
+    data.save_name = save.name.clone();
+    data.save_cloud = save.cloud;
     data.game_date = clock.current_iso();
     data.duration_ms = Some(total.elapsed().as_millis() as i64);
 
@@ -216,6 +237,9 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
     let t = Instant::now();
     let mut store = Store::open(&opts.db).with_context(|| format!("opening {}", opts.db.display()))?;
     let sum = store.write_scan(&data).with_context(|| format!("writing to {}", opts.db.display()))?;
+    if let (true, Some(name)) = (sum.adopted_save, &data.save_name) {
+        progress(Progress::Warning(adoption_warning(&manager, name)));
+    }
     progress(Progress::Line(format!(
         "write        scan {} of save {}: {} people ({} players, {} staff), {} clubs, {} teams; {} history rows{}  [{}]",
         sum.scan_id,
@@ -244,6 +268,7 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
     Ok(ScanOutcome {
         summary: sum,
         manager,
+        save_name: save.name,
         club: club_name,
         game_date: data.game_date.clone(),
         game_version: s.version.clone(),
@@ -260,6 +285,14 @@ pub fn db_mb(path: &Path) -> f64 {
         .filter_map(|s| std::fs::metadata(format!("{}{s}", path.display())).ok())
         .map(|m| m.len() as f64 / 1_048_576.0)
         .sum()
+}
+
+/// What to tell the user when a scan gave its save name to an existing save: that save's shortlists, notes and
+/// history now belong to this career, which is wrong if it is another career that shares the manager's name.
+fn adoption_warning(manager: &str, save_name: &str) -> String {
+    format!(
+        "the save of manager {manager} that had no save name now has the name \"{save_name}\" (its shortlists, notes and history stay with it). If this is a different career, it took them over: they can be moved back later"
+    )
 }
 
 /// The save's manager name and their club, and a warning if `wanted` is not among the managers.
@@ -437,6 +470,8 @@ fn to_scan_data(
 
     Ok(ScanData {
         manager_name: manager.to_string(),
+        save_name: None, // set by run_scan once the game's save name has been read
+        save_cloud: None,
         game: layout.game.clone(),
         game_version: version.to_string(),
         layout_id: layout.id.clone(),
@@ -495,6 +530,14 @@ fn to_scan_data(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_adoption_warning_names_both_careers_and_what_moved() {
+        let w = adoption_warning("Test G", "Test G - Liverpool");
+        assert!(w.contains("Test G - Liverpool") && w.contains("Test G"), "{w}");
+        assert!(w.contains("shortlists") && w.contains("notes") && w.contains("history"), "{w}");
+        assert!(w.contains("different career"), "it must say what to do if this is another career: {w}");
+    }
 
     fn list(pairs: &[(&str, u8)]) -> Vec<(String, u8)> {
         pairs.iter().map(|(k, v)| (k.to_string(), *v)).collect()

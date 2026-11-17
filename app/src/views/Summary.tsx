@@ -3,6 +3,7 @@ import type { AppSummary } from "../bindings";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { formatDate, formatDuration, formatNumber, formatScanTime, formatSize } from "../lib/format";
+import { saveLabel, saveStorage } from "../lib/saveLabel";
 
 type Load<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: T };
 
@@ -58,7 +59,8 @@ function SummaryCards({ data }: { data: AppSummary }) {
     <>
       <section className="card">
         <h2>
-          {scan.manager_name}
+          {saveLabel(scan)}
+          {saveStorage(scan) ? <span className="muted"> · {saveStorage(scan)}</span> : null}
           {scan.my_club ? <span className="muted"> · {scan.my_club}</span> : null}
         </h2>
         <dl className="facts">

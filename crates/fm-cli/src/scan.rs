@@ -24,8 +24,7 @@ pub struct Args {
     #[arg(long, default_value = "fm-companion.db")]
     db: PathBuf,
 
-    /// Name of your manager, which identifies the save. Needed when the game holds more than
-    /// one human manager with a job.
+    /// Name of your manager. Needed when the game holds more than one human manager with a job.
     #[arg(long)]
     save: Option<String>,
 

@@ -52,6 +52,11 @@
     "current_date_copy": { "offset": "0x160", "type": "fm_date", "class": ".?AVGAME_RULE_GROUP_MANAGER@@", "verified": false },
     "start_date": { "offset": "0x164", "type": "fm_date", "class": ".?AVGAME_RULE_GROUP_MANAGER@@", "verified": false }
   },
+  "save": {
+    "_note": "The loaded save's file name without .fm and without a version suffix, found 2026-11-17 by searching game memory for the save's .fm path and reading the owning object. Aveley reads 'G Infamous - Journey' (unchanged after saving), Liverpool 'Test G - Liverpool'. The string is rebuilt when the game saves, so the pointer moves: read it every scan. Identifies a save (career) where the manager name cannot. See docs/superpowers/specs/2026-11-17-save-identity-design.md.",
+    "name": { "offset": "0x28", "type": "indirect_string", "class": ".?AVSAVE_SYSTEM@@", "verified": true },
+    "cloud": { "offset": "0x78", "type": "u32", "class": ".?AVSAVE_SYSTEM@@", "verified": true }
+  },
   "contract": {
     "status_flags": {
       "bits": { "listed_for_loan": 1 },

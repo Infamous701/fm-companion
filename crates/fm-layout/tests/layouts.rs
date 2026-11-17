@@ -365,3 +365,28 @@ fn fm27_knows_the_loan_listed_bit_and_treats_it_as_verified() {
     let l26 = set.get("fm26-26.3").unwrap();
     assert!(!l26.field("contract", "status_flags").unwrap().bits.as_ref().unwrap().contains_key("listed_for_loan"));
 }
+
+#[test]
+fn fm27_names_the_save_name_field() {
+    let set = real();
+    let f = set.get("fm27-27.0").unwrap().field("save", "name").unwrap();
+    assert_eq!(f.offset, Offset(0x28));
+    assert_eq!(f.ty, FieldType::IndirectString);
+    assert!(f.verified, "checked against two careers on 2026-11-17");
+    assert_eq!(f.extra["class"].as_str(), Some(".?AVSAVE_SYSTEM@@"));
+}
+
+#[test]
+fn fm26_has_no_save_section() {
+    assert!(real().get("fm26-26.3").unwrap().section("save").is_none());
+}
+
+#[test]
+fn fm27_names_the_cloud_flag() {
+    let set = real();
+    let f = set.get("fm27-27.0").unwrap().field("save", "cloud").unwrap();
+    assert_eq!(f.offset, Offset(0x78));
+    assert_eq!(f.ty, FieldType::U32);
+    assert!(f.verified, "checked on four saves, two of them with the same name, on 2026-11-17");
+    assert_eq!(f.extra["class"].as_str(), Some(".?AVSAVE_SYSTEM@@"));
+}

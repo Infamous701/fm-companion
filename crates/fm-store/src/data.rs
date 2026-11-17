@@ -7,8 +7,14 @@
 /// One complete scan.
 #[derive(Debug, Clone, Default)]
 pub struct ScanData {
-    /// Identifies the save (career) this scan belongs to.
+    /// The human manager's name. A label for the save: two careers can share it.
     pub manager_name: String,
+    /// The game's save name (the loaded save's file name), which identifies the save (career). `None` when the
+    /// scan could not read it: the save is then found by manager name. Blank counts as `None`.
+    pub save_name: Option<String>,
+    /// Whether the save is a Cloud save (`true`) or a Local one (`false`); `None` when unknown. The game allows the
+    /// same save name once in each, so the name and this flag together identify the save.
+    pub save_cloud: Option<bool>,
     /// "FM27".
     pub game: String,
     /// The game module's file version, e.g. "27.0.0.0".
@@ -198,6 +204,9 @@ pub struct ScanSummary {
     pub snapshots_written: usize,
     /// History rows removed because this scan's in-game date is earlier (a rewound save).
     pub snapshots_rewound: usize,
+    /// This scan gave its save name to an existing save that had none (so that save's shortlists, notes and
+    /// history now belong to the career with that name).
+    pub adopted_save: bool,
     /// How long each phase of the write took, in milliseconds, in order (for logs).
     pub phases_ms: Vec<(&'static str, u64)>,
 }
