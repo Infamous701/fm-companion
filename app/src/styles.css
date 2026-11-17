@@ -943,12 +943,12 @@ h2 {
 
 /* The unique ID after the name: small and muted, there when it is needed (Verify, "Open in FM") and no louder. */
 .person-id {
-  margin-left: 6px;
   color: var(--muted);
-  font-size: 0.62em;
+  font-size: 0.8rem;
   font-weight: 500;
   letter-spacing: 0.06em;
-  vertical-align: 2px;
+  text-align: center;
+  user-select: all;
 }
 
 /* Profile header: the photo on the left, the name and facts beside it. */
@@ -1243,19 +1243,56 @@ table.list.dense .row-photo {
 
 /* ---- roles (profile) ---- */
 
-/* the Now / At PA switch, above the Roles and Attributes cards */
-.view-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  margin-top: 10px;
-  /* indented to line up with the text inside the cards below: their padding plus the 1px border */
-  padding-left: 23px;
+/* the CA / PA switch, at the right of the Positions and roles heading (it drives that card and Attributes) */
+.roles-switch {
+  margin-left: auto;
 }
 
-.drawer .view-bar {
-  padding-left: 14px;
+/* in the combined card the role list takes the room beside the pitch, and goes under it when the panel is narrow */
+.roles-card .positions-body {
+  gap: 14px 10px;
+}
+
+.roles-card .role-list {
+  flex: 1;
+  min-width: 22rem;
+}
+
+.roles-card .rating-pitch-wrap {
+  max-width: 220px;
+}
+
+/* beside the pitch the rows share one grid (subgrid), so each column is as wide as its widest entry: the score and its
+   At PA change take only what they need, the name gets the room it needs before the bar, and when space runs out the
+   name gives way first (ellipsis, full name in the tooltip) */
+.roles-card .role-list {
+  grid-template-columns: 1em minmax(0, max-content) auto minmax(2.5em, 1fr) auto auto;
+  column-gap: 8px;
+}
+
+.roles-card .role-list > li,
+.roles-card .role-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.roles-card .role-row {
+  column-gap: 8px;
+}
+
+.roles-card .role-score {
+  margin-left: 6px;
+}
+
+.roles-card .role-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.roles-card .role-change {
+  white-space: nowrap;
 }
 
 /* a small ⓘ: the long explanation is its hover text */
@@ -1300,11 +1337,6 @@ table.list.dense .row-photo {
   display: inline-flex;
   align-items: center;
   gap: 12px;
-}
-
-/* in the Best roles heading the pill follows the heading, the tag and the ⓘ, pushed to the far right */
-.roles-title .card-tag {
-  margin-left: auto;
 }
 
 .role-rating {
@@ -3473,6 +3505,18 @@ table.list td .sub.clip {
   filter: drop-shadow(0 0 5px var(--v5));
 }
 
+/* the position of the role picked in the roles list */
+.rating-spot.picked {
+  z-index: 1;
+  transform: translate(-50%, -50%) scale(1.15);
+}
+
+.rating-spot.picked svg {
+  stroke: var(--accent);
+  stroke-width: 2.6;
+  filter: drop-shadow(0 0 6px var(--accent));
+}
+
 .pitch-lines-bar {
   position: relative;
   display: flex;
@@ -4964,7 +5008,6 @@ table.list td .star:focus-visible {
 }
 
 .profile-main h2 .copy-btn,
-.profile-main h2 .person-id,
 .profile-main h2 .squad-shirt {
   vertical-align: baseline;
 }
@@ -5034,6 +5077,50 @@ table.list td .star:focus-visible {
 /* the note under a profile's facts */
 .note-box {
   margin-top: 12px;
+}
+
+.note-add,
+.note-preview {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.86rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.note-add {
+  align-items: center;
+}
+
+.note-add:hover,
+.note-preview:hover {
+  color: var(--text);
+}
+
+.note-tag {
+  flex: none;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.note-text {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .note-label {

@@ -167,9 +167,9 @@ staff and clubs. Windows first, Mac later.
   `docs/potential.md`; scripts in `research/potential/`. It is a ceiling, not a forecast (few players reach PA), with
   about +-1.5 per attribute; determination, leadership, aggression and jumping reach are uncertain. In the app:
   `fm-store::potential` (the model embedded at build time; `tests/potential.rs` checks it against golden values
-  from the research code) fills `PlayerProfile.at_pa` when PA > CA; the profile has a `CA 172 | PA 200` switch above
-  the Best roles and Attributes cards (the labels carry the values; tooltips say what the PA view is based on; gains in
-  green, losses in red, rough guesses dashed; in the PA view both cards carry a `PA` pill, without the number; players at their ceiling get the
+  from the research code) fills `PlayerProfile.at_pa` when PA > CA; the profile has a `CA 172 | PA 200` switch in the
+  Positions and roles heading that drives that card and Attributes (the labels carry the values; tooltips say what the PA view is based on; gains in
+  green, losses in red, rough guesses dashed; in the PA view the Attributes card carries a `PA` pill, without the number; players at their ceiling get the
   same, working switch; logic in `lib/atPa.ts`, choice kept in local storage). The projection uses the growth patterns and CA costs of
   his best role's position (Messi: Free Role, so AMC), and At PA also re-rates his roles on the projected attributes. Not yet in
   the Players list. Research tracker: `docs/research.md`.
@@ -179,9 +179,11 @@ staff and clubs. Windows first, Mac later.
   roles, roles listed only at positions rated 12+). The block's `_note` has the evidence and what was ruled out
   (foot, versatility). In-game stars are not used: they depend on the viewing club's staff. In the app:
   `fm-store::roles` (the file embedded at build time; `tests/roles.rs` checks it against an independent JS version and
-  against 25 of the game's own role orders) fills `PlayerProfile.roles`; the profile has a Best roles card: his top 5 role-and-position pairs over every
-  position rated 12+ (the same role can appear at two positions), with the position's rating, a score bar; in the At PA view each shows its change; click a row to highlight
-  its key, preferable and counts-against attributes in the Attributes card (logic in `lib/roles.ts`). No per-position view. Out-of-possession roles have key
+  against 25 of the game's own role orders) fills `PlayerProfile.roles`; the profile has one Positions and roles card (`components/RolesCard.tsx`,
+  `PositionsRolesCard`): the pitch of position ratings on the left and his top 5 role-and-position pairs over every
+  position rated 12+ on the right (the same role can appear at two positions), with the position's rating, a score bar; in the At PA view each shows its change; click a row to highlight
+  its key, preferable and counts-against attributes in the Attributes card and its position on the pitch (logic in `lib/roles.ts`). The
+  plain list of positions rated 10+ is shown in place of the roles only when he has none. No per-position view. Out-of-possession roles have key
   attributes only and no scoring, so are not shown.
 - Not created yet: `fm-input` (milestone 5).
 

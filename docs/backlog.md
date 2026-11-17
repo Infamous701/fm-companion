@@ -195,7 +195,7 @@ CI today is one Windows job (`.github/workflows/ci.yml`). Two additions were dis
 
 ## 4. Built, but not checked
 
-- **A player with no position rated 12+.** The Best roles card is hidden for him; covered by unit tests only, not seen
+- **A player with no position rated 12+.** The Positions and roles card shows the pitch and the plain position list in place of the roles; covered by unit tests only, not seen
   in the app.
 - **The Verify view** with the new profile. The switch's indent there is 23 px (the cards' inset) and was never
   opened or measured; 20 px would match the drawer's 3 px offset.

@@ -64,7 +64,7 @@ export function SettingsDialog({ theme, onTheme, onClose }: { theme: Theme; onTh
 
           <section className="set-section" aria-label="Lists and profiles">
             <h3>Lists and profiles</h3>
-            <Row title="Show" hint="Whose records every list and search shows.">
+            <Row title="Gender" hint="Whose records every list and search shows.">
               <Dropdown
                 label="Gender"
                 showLabel={false}

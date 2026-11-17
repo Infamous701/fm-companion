@@ -24,7 +24,7 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
   const { settingsLoaded, scan, dataVersion, rescan } = useApp();
   const [summary, setSummary] = useState<AppSummary | null>(null);
   const [failed, setFailed] = useState(false);
-  // the user has asked to go in (a click, a key, or the button): the screen never closes by itself
+  // the user has asked to go in (Enter, Space or the button): the screen never closes by itself
   const [entered, setEntered] = useState(false);
   const [skipped, setSkipped] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -75,8 +75,8 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
     return () => window.clearTimeout(t);
   }, [go]);
 
-  // A key press goes in: on the first-run welcome only Enter or Escape (carrying on without data), otherwise any key
-  // but the left and right arrows, which step through the tips
+  // Enter or Space goes in (on the first-run welcome only Enter or Escape, carrying on without data); the left and right
+  // arrows step through the tips
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || ["Shift", "Control", "Alt", "Meta"].includes(e.key)) return;
@@ -87,7 +87,12 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
       }
       if (welcome) {
         if (e.key === "Escape" || e.key === "Enter") skip();
-      } else if (view.ready) setEntered(true);
+      } else if (view.ready && (e.key === "Enter" || e.key === " ")) {
+        // on a focused button, Enter and Space do that button's own job
+        if ((e.target as HTMLElement | null)?.closest("button, a, input, select, textarea")) return;
+        e.preventDefault();
+        setEntered(true);
+      }
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
@@ -108,7 +113,6 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
       role="status"
       aria-live="polite"
       aria-label="FM Companion is starting"
-      onClick={() => !welcome && view.ready && setEntered(true)}
     >
       <PitchArt />
       <div className="start-card">
@@ -139,13 +143,7 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
             </ul>
             {view.scanLine && <p className="start-scan muted">{view.scanLine}</p>}
             <button className="btn primary start-go" disabled={!view.ready} onClick={() => setEntered(true)}>
-              {view.ready ? (
-                <>
-                  Get started <span className="kbd">Enter</span>
-                </>
-              ) : (
-                "Getting ready…"
-              )}
+              {view.ready ? "Get started" : "Getting ready…"}
             </button>
             {!view.ready && stuck && (
               <div className="start-stuck">

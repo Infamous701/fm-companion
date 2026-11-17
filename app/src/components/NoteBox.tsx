@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { useShortlists } from "../lib/shortlists";
 import { MAX_NOTE } from "../lib/shortlist";
+import { PlusIcon } from "./Icons";
 
 /** How long after the last key press a note is saved. */
 const SAVE_AFTER_MS = 700;
@@ -19,6 +20,7 @@ export function NoteBox({ uid, name }: { uid: number; name: string }) {
   const [text, setText] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("idle");
   const [problem, setProblem] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
   // what is typed and not saved yet, and the timer that will save it
   const pending = useRef<string | null>(null);
   const timer = useRef<number | null>(null);
@@ -50,6 +52,7 @@ export function NoteBox({ uid, name }: { uid: number; name: string }) {
   useEffect(() => {
     let cancelled = false;
     setText(null);
+    setOpen(false);
     setStatus("idle");
     api
       .personLists(uid)
@@ -68,6 +71,38 @@ export function NoteBox({ uid, name }: { uid: number; name: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, dataVersion]);
 
+  // collapsed unless being edited: an empty note is one slim line, a filled one a short preview
+  if (!open) {
+    const has = (text ?? "").trim() !== "";
+    return (
+      <div className="note-box">
+        <button
+          type="button"
+          className={has ? "note-preview" : "note-add"}
+          disabled={text === null}
+          title={has ? "Edit note" : `Add a note on ${name}, for this save`}
+          onClick={() => setOpen(true)}
+        >
+          {has ? (
+            <>
+              <span className="note-tag">Note</span>
+              <span className="note-text">{text}</span>
+            </>
+          ) : text === null ? null : (
+            <>
+              <PlusIcon /> Add note
+            </>
+          )}
+        </button>
+        {problem && (
+          <p className="note-problem" role="alert">
+            The note was not saved: {problem}
+          </p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="note-box">
       <label className="note-label" htmlFor={`note-${uid}`}>
@@ -80,6 +115,7 @@ export function NoteBox({ uid, name }: { uid: number; name: string }) {
         id={`note-${uid}`}
         className="note-input"
         rows={2}
+        autoFocus
         maxLength={MAX_NOTE}
         placeholder={text === null ? "" : `Your notes on ${name}, for this save`}
         disabled={text === null}
@@ -91,7 +127,10 @@ export function NoteBox({ uid, name }: { uid: number; name: string }) {
           if (timer.current !== null) window.clearTimeout(timer.current);
           timer.current = window.setTimeout(() => flush(uid), SAVE_AFTER_MS);
         }}
-        onBlur={() => flush(uid)}
+        onBlur={() => {
+          flush(uid);
+          setOpen(false);
+        }}
       />
       {problem && (
         <p className="note-problem" role="alert">

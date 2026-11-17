@@ -17,10 +17,8 @@ import { NoteBox } from "./NoteBox";
 import { Star } from "./Star";
 import { CompareButton } from "./CompareButton";
 import { PersonPhoto } from "./PersonPhoto";
-import { PositionList } from "./PositionList";
-import { PositionRatings } from "./PositionRatings";
 import { ReputationBars } from "./ReputationBars";
-import { RolesCard } from "./RolesCard";
+import { PositionsRolesCard } from "./RolesCard";
 import { AttributeGroup, Fact, Money, UnverifiedBadge } from "./parts";
 
 /** Name, id, age, nation, height, club and contract: the top of any profile. */
@@ -70,6 +68,7 @@ export function ProfileHeader({
     <section className="card profile-card">
       <div className="profile-side">
         <PersonPhoto uid={p.uid} name={p.name} />
+        <span className="person-id" title="Game ID">ID {p.uid}</span>
         {under}
       </div>
       <div className="profile-main">
@@ -77,7 +76,7 @@ export function ProfileHeader({
         <Star uid={p.uid} name={p.name} hotkey size={18} />
         {compareAs && <CompareButton uid={p.uid} name={p.name} kind={compareAs} size={18} />}
         {p.name}
-        <CopyButton text={p.name} label="Copy name" /> <span className="person-id">ID {p.uid}</span>
+        <CopyButton text={p.name} label="Copy name" />
         {c?.squad_number != null && (
           <span className="squad-shirt" title={`Squad number ${c.squad_number}`}>
             <svg viewBox={SHIRT_VIEWBOX} aria-hidden="true">
@@ -228,7 +227,8 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
   const showPa = paState !== "none" && view === "pa";
   const projected = showPa ? projectionMap(pr) : undefined;
   // Only in the PA view, and without the number (it is in the header tile): the default view needs no flag, and a PA
-  // pill on each card says which mode they are in once the switch has scrolled out of sight.
+  // pill on the Attributes card says which mode it is in once the switch (in the Positions and roles heading) has
+  // scrolled out of sight.
   const tag = showPa ? (
     <span className="badge card-tag pa" title="Potential ability">
       PA
@@ -270,36 +270,27 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
         }
       />
 
-      <section className="card">
-        <h2>Positions</h2>
-        <div className="positions-body">
-          <PositionRatings ratings={positionRatings} best={pr.best_position} />
-          <PositionList positions={shownPositions} best={pr.best_position} />
-        </div>
-      </section>
-
-      {paState !== "none" && (
-        <div className="view-bar">
-          <span className="seg" role="radiogroup" aria-label="Show his attributes and roles at">
-            <button role="radio" aria-checked={!showPa} aria-label={`Current ability ${pr.ca}`} title={CA_TITLE} className={!showPa ? "on" : undefined} onClick={() => pickView("now")}>
-              CA {pr.ca}
-            </button>
-            <button role="radio" aria-checked={showPa} aria-label={`Potential ability ${pr.pa}`} title={paTitle(pr)} className={showPa ? "on" : undefined} onClick={() => pickView("pa")}>
-              PA {pr.pa}
-            </button>
-          </span>
-        </div>
-      )}
-
-      {shownRoles && top.length > 0 && (
-        <RolesCard
-          tag={tag}
-          top={top}
-          now={showPa ? pr.roles : null}
-          selected={selected?.id}
-          onSelect={setPicked}
-        />
-      )}
+      <PositionsRolesCard
+        ratings={positionRatings}
+        best={pr.best_position}
+        positions={shownPositions}
+        viewSwitch={
+          paState !== "none" && (
+            <span className="seg" role="radiogroup" aria-label="Show his attributes and roles at">
+              <button role="radio" aria-checked={!showPa} aria-label={`Current ability ${pr.ca}`} title={CA_TITLE} className={!showPa ? "on" : undefined} onClick={() => pickView("now")}>
+                CA {pr.ca}
+              </button>
+              <button role="radio" aria-checked={showPa} aria-label={`Potential ability ${pr.pa}`} title={paTitle(pr)} className={showPa ? "on" : undefined} onClick={() => pickView("pa")}>
+                PA {pr.pa}
+              </button>
+            </span>
+          )
+        }
+        top={shownRoles ? top : []}
+        now={showPa ? pr.roles : null}
+        selected={selected?.id}
+        onSelect={setPicked}
+      />
 
       <section className="card">
         <div className="card-title">

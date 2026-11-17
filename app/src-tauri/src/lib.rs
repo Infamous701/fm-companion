@@ -443,6 +443,29 @@ fn scan_status(state: tauri::State<AppState>) -> ScanStatus {
     state.scan.snapshot()
 }
 
+/// Gives the window its large icon, which the taskbar shows. The default setup sets only the small one (the title bar), so
+/// the taskbar showed a blank page. The icon is the one `tauri-build` embeds in the exe (resource 32512).
+#[cfg(windows)]
+fn set_taskbar_icon(w: &tauri::WebviewWindow) {
+    use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetSystemMetrics, LoadImageW, SendMessageW, ICON_BIG, ICON_SMALL, IMAGE_ICON, LR_DEFAULTCOLOR, SM_CXICON, SM_CXSMICON,
+        WM_SETICON,
+    };
+    let Ok(hwnd) = w.hwnd() else { return };
+    // SAFETY: plain Win32 calls on this process's own window and its own icon resource; a null result is skipped.
+    unsafe {
+        let module = GetModuleHandleW(std::ptr::null());
+        for (kind, metric) in [(ICON_BIG, SM_CXICON), (ICON_SMALL, SM_CXSMICON)] {
+            let size = GetSystemMetrics(metric);
+            let icon = LoadImageW(module, 32512usize as *const u16, IMAGE_ICON, size, size, LR_DEFAULTCOLOR);
+            if !icon.is_null() {
+                SendMessageW(hwnd.0 as _, WM_SETICON, kind as usize, icon as isize);
+            }
+        }
+    }
+}
+
 /// Shows the main window. It starts hidden, so no blank white window is seen while the page loads; the UI calls
 /// this once its first screen has been drawn (and a timer in `setup` does it anyway if the UI never does).
 #[tauri::command]
@@ -525,6 +548,10 @@ pub fn run() {
             app.manage(AppState { db_path, log, layouts_dir, store: Mutex::new(store), scan: ScanState::default(), photos });
             // The data should be the game's current data whenever the app opens: scan now if FM is running.
             start_scan(app.handle());
+            #[cfg(windows)]
+            if let Some(w) = app.get_webview_window("main") {
+                set_taskbar_icon(&w);
+            }
             // the window starts hidden until the UI has drawn its first screen; never leave it hidden for good
             let handle = app.handle().clone();
             std::thread::spawn(move || {

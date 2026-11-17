@@ -902,6 +902,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "ts-rs",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
