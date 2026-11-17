@@ -4,7 +4,7 @@ Everything we have discussed and not built, set aside, left unchecked or decided
 order itself is in `docs/design.md`; the research behind some items is in `docs/research.md`, which is kept in step
 with this file.
 
-Last updated 2026-11-17: CI added (section 7); shortlist undo and later ideas added (section 2). Before that 2026-11-16: sections 1 and 7 brought up to date with PRs #13-#18; start screen extras added (section 2). Before that 2026-11-15, out-of-possession roles
+Last updated 2026-11-17: CI added (section 7), its deferred parts in sections 2 and 6; shortlist undo and later ideas added (section 2). Before that 2026-11-16: sections 1 and 7 brought up to date with PRs #13-#18; start screen extras added (section 2). Before that 2026-11-15, out-of-possession roles
 parked (section 2), and 2026-11-14, after PR #8 (role ratings, attributes at potential, the Best roles card).
 
 **Status words:** **next** (the plan says so), **deferred** (wanted, not now), **parked** (set aside on purpose),
@@ -156,6 +156,19 @@ The start screen (`components/StartScreen.tsx`) has the greeting, the steps, a t
   covers them. It needs the club's tactic found in FM27's memory, added to the layout file and checked against the
   game, before any UI.
 
+### CI: Mac job and release build (deferred 2026-11-17)
+
+CI today is one Windows job (`.github/workflows/ci.yml`). Two additions were discussed and set aside:
+
+- **Mac job (deferred by the user, "can be done later"):** only makes sense with milestone 3 (Mac support), which needs a
+  Mac and a library loaded into the game (`docs/design.md`). Until then a Mac runner would only repeat the front-end
+  tests.
+- **Release build (not recommended yet):** the installer someone else downloads. Make one when there is someone else to
+  run it: the app is run without the dev tools, handed to another person, a Mac build needs testing (milestone 3), or a
+  tagged version is wanted to roll back to. It would run on a version tag (`v0.1.0`), not on every push. Before the
+  first one: switch `bundle.active` on in `app/src-tauri/tauri.conf.json` (it is `false`), decide on code signing
+  (unsigned Windows installers show a SmartScreen warning) and on updates.
+
 ## 3. Research still open
 
 | Item | What it needs |
@@ -215,14 +228,15 @@ The start screen (`components/StartScreen.tsx`) has the greeting, the steps, a t
 | **Weighting non-highlighted attributes** in a role | Not adopted. A small weight (0.2) helped a little (Liverpool tau 0.796 to 0.811, Aveley 0.728 to 0.771), more hurt, and it did not fix the centre-back order; the unnecessary-attribute penalty did. Could be revisited. |
 | **"Eccentricity counts against No-Nonsense Goalkeeper"** (the article) | The data says passing only. |
 | **Projecting by CA cost alone**, without the regression | Fine for Messi, worse for real players: 1.82 against 1.35 per attribute for young growers. |
+| **Enforcing the `test` check before merging** (GitHub Pro, or a public repo) | Checked 2026-11-17. A ruleset requiring `test` was saved on `main`, but a private repo on the Free plan does not enforce it: a throwaway PR showed `UNSTABLE`, not `BLOCKED`, while the check was queued, and the rules endpoints return 403 ("Upgrade to GitHub Pro or make this repository public"). Left as it is for a solo project: the check is read before merging. Revisit if the repo goes public or gets other contributors. |
 
 ## 7. Closed recently
 
 - CI (#25, merged 2026-11-17): `.github/workflows/ci.yml` runs `npm ci`, `npm test`, `npm run build` and
   `cargo test --workspace` on Windows for every pull request and push to `main` (docs-only changes included, because the `test` check is required). First run
   15 min cold, about 4 min cached, green. `actions/checkout` and `actions/setup-node` bumped to v7 (Node 20 deprecation
-  warning). Still to do: check that the ruleset requiring the `test` check is enforced (a private repo on the Free plan
-  may not enforce it), a Mac job and a release build.
+  warning, #28). The ruleset requiring `test` is not enforced on a private Free-plan repo (section 6). The Mac job and
+  a release build are in section 2.
 - PRs #13-#18 merged 2026-11-15/16:
   - Club profile (the rest of build step 5, #13): opens from a Clubs list row, a search pick or the club link in a
     player or staff profile (#18, with a back button to the person). It has team buttons (First team, U21, U18...),
