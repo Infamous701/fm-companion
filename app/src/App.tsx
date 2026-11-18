@@ -47,7 +47,7 @@ function Shell() {
       setStaffOpen(r.kind === "staff" ? { uid: r.uid, filters: [], nonce: nonce.current } : { uid: null, filters: r.filters, columns: r.columns, nonce: nonce.current });
       setView("staff");
     } else if (r.kind === "club" || r.kind === "clubFilters") {
-      setClubOpen(r.kind === "club" ? { uid: r.uid, filters: [], nonce: nonce.current } : { uid: null, filters: r.filters, nonce: nonce.current });
+      setClubOpen(r.kind === "club" ? { uid: r.uid, filters: [], nonce: nonce.current } : { uid: null, filters: r.filters, columns: r.columns, nonce: nonce.current });
       setView("clubs");
     } else {
       setRequest({ ...r, nonce: nonce.current } as PlayersRequest);

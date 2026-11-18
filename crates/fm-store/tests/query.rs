@@ -1097,6 +1097,30 @@ fn presets_round_trip_and_must_be_runnable() {
 }
 
 #[test]
+fn a_club_view_saves_with_every_club_column() {
+    let s = store();
+    // the Clubs table's standard columns (app/src/lib/clubColumns.ts) and the two other fields it can show
+    let columns: Vec<String> = [
+        "name", "nation", "division", "reputation", "reputation_level", "first_team_players", "first_team_avg_ca",
+        "first_team_avg_pa", "first_team_avg_age", "head_coach", "captain", "professional_status", "balance",
+        "training_facilities", "youth_facilities", "academy_coaching", "youth_recruitment", "short_name", "female",
+    ]
+    .map(String::from)
+    .to_vec();
+    let def = PresetDef { filters: vec![], sort: Some(Sort { field: "reputation".into(), desc: true }), columns: columns.clone(), then_by: vec![] };
+    s.preset_save("Every club column", Subject::Club, &def).unwrap();
+    assert_eq!(s.presets(Some(Subject::Club)).unwrap()[0].def.columns, columns);
+
+    // a field outside the standard columns comes back in the row's extra values
+    let q = Query { columns: vec!["short_name".into()], ..Query::default() };
+    let rows = s.list_clubs(&q).unwrap().rows;
+    assert!(rows.iter().any(|r| r.short_name.is_some()), "the test data has a club with a short name");
+    for r in &rows {
+        assert_eq!(r.extra.get("short_name").is_some(), r.short_name.is_some(), "{}", r.name);
+    }
+}
+
+#[test]
 fn settings() {
     let s = store();
     assert_eq!(s.setting_get("currency").unwrap(), None);

@@ -10,6 +10,7 @@ import { loadJson, saveJson } from "../lib/persist";
 import { isActive, isAvailable, QUICK_FILTERS, STAFF_QUICK_FILTERS, toggleQuick } from "../lib/quick";
 import { boundValue, boxText, findFilter, withBound, withOnly, type Bound } from "../lib/sheet";
 import { isJobField, JOB_OPTIONS, jobOfFilter } from "../lib/jobs";
+import { isWordField, pickedWords, WORD_FIELDS, wordsFilter } from "../lib/clubLevels";
 import { Dropdown } from "./Dropdown";
 import { ChevronIcon, CollapseIcon, SlidersIcon } from "./Icons";
 import { PositionPitch } from "./PositionPitch";
@@ -218,6 +219,7 @@ function FieldBoxes({ subject, def, filters, update }: { subject: Subject; def: 
   if (def.key === "best_position") return <PositionPicker def={def} filters={filters} update={update} />;
   if (def.key === LISTING_FIELD) return <ListingToggles filters={filters} update={update} />;
   if (isJobField(def.key)) return <JobSelect field={def.key} filters={filters} update={update} />;
+  if (subject === "club" && isWordField(def.key)) return <WordToggles def={def} filters={filters} update={update} />;
   switch (def.kind) {
     case "number":
     case "date":
@@ -328,13 +330,35 @@ function BoundBox({ def, bound, filters, update }: { def: FieldDef; bound: Bound
   );
 }
 
-/** What a text box shows while empty: an example of what goes in it (two values where a list is common). */
-const TEXT_EXAMPLES: Record<string, string> = {
-  name: "e.g. Messi",
-  club: "e.g. Arsenal, Chelsea",
-  nation: "e.g. Brazil, Spain",
-  division: "e.g. Premier League",
+/**
+ * What a text box shows while empty: an example of what goes in it (two values where a list is common). Per list,
+ * since the same field means a different thing there: a player's name, a manager's, a club's.
+ */
+const TEXT_EXAMPLES: Record<Subject, Record<string, string>> = {
+  player: {
+    name: "e.g. Messi",
+    club: "e.g. Arsenal, Chelsea",
+    nation: "e.g. Brazil, Spain",
+    division: "e.g. Premier League",
+  },
+  staff: {
+    name: "e.g. Guardiola",
+    club: "e.g. Arsenal, Chelsea",
+    nation: "e.g. Italy, Spain",
+    division: "e.g. Premier League",
+  },
+  club: {
+    name: "e.g. Arsenal, Chelsea",
+    short_name: "e.g. Man City",
+    nation: "e.g. Brazil, Spain",
+    division: "e.g. Premier League",
+    head_coach: "e.g. Arteta",
+    captain: "e.g. van Dijk",
+  },
 };
+
+/** The empty text box's example for `key` on this list; a field with none says what to do. */
+const textExample =(subject: Subject, key: string): string => TEXT_EXAMPLES[subject][key] ?? "Type to filter";
 
 function TextBox({ subject, def, filters, update }: { subject: Subject; def: FieldDef; filters: Filter[]; update: Update }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -380,7 +404,7 @@ function TextBox({ subject, def, filters, update }: { subject: Subject; def: Fie
         role={SUGGESTED.has(def.key) ? "combobox" : undefined}
         aria-expanded={SUGGESTED.has(def.key) ? listed : undefined}
         autoComplete="off"
-        placeholder={TEXT_EXAMPLES[def.key] ?? "Type to filter"}
+        placeholder={textExample(subject, def.key)}
         title="Separate several values with commas to match any of them"
         value={shown}
         onFocus={() => setOpen(true)}
@@ -468,6 +492,31 @@ function ListingToggles({ filters, update }: { filters: Filter[]; update: Update
       {(["transfer", "loan", "none"] as const).map((t) => (
         <button key={t} className="qf" aria-pressed={picked.has(t)} onClick={() => toggle(t)}>
           {TOGGLE_LABEL[t]}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * A club level (facilities, academy, recruitment, reputation level, status) as the game's words, toggles that
+ * combine: each word filters on exactly the stored values it covers, so the list shows only those words. None picked
+ * means any club. Typed numbers that cut a word in two show the words they fully cover as picked; a click replaces
+ * them with words.
+ */
+function WordToggles({ def, filters, update }: { def: FieldDef; filters: Filter[]; update: Update }) {
+  const picked = pickedWords(def.key, filters);
+  const toggle = (word: string) => {
+    const next = new Set(picked);
+    if (next.has(word)) next.delete(word);
+    else next.add(word);
+    update((all) => withOnly(all, def.key, wordsFilter(def.key, next)));
+  };
+  return (
+    <span className="toggles wrap" role="group" aria-label={label(def)}>
+      {WORD_FIELDS[def.key].map((o) => (
+        <button key={o.word} className="qf" aria-pressed={picked.has(o.word)} onClick={() => toggle(o.word)}>
+          {o.word}
         </button>
       ))}
     </span>

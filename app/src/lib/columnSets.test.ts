@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FieldDef } from "../bindings";
 import { PLAYER_GROUPS } from "./groups";
-import { playerSets, setState, staffSets, toggleSet, type ColumnSet } from "./columnSets";
+import { clubSets, playerSets, setState, staffSets, toggleSet, type ColumnSet } from "./columnSets";
 
 const def = (key: string): FieldDef => ({ key, label: key, group: "G", kind: "number" });
 const group = (title: string) => PLAYER_GROUPS.find((g) => g.title === title)!.keys;
@@ -71,5 +71,28 @@ describe("staff column sets", () => {
     const sets = staffSets(defs);
     expect(sets.map((s) => s.label)).toEqual(["Coaching", "Mental", "Personality", "Medical"]);
     expect(sets[0].keys).toEqual(["attr.coaching_attacking"]);
+  });
+});
+
+describe("club column sets", () => {
+  const club = (key: string, group: string): FieldDef => ({ key, label: key, group, kind: "number" });
+  it("are the first team's figures and the facility levels, as the club field list groups them", () => {
+    const defs = [
+      club("name", "Club"),
+      club("reputation", "Club"),
+      club("first_team_players", "Squad"),
+      club("first_team_avg_ca", "Squad"),
+      club("balance", "Finances"),
+      club("training_facilities", "Facilities"),
+      club("youth_facilities", "Facilities"),
+    ];
+    const sets = clubSets(defs);
+    expect(sets.map((s) => s.label)).toEqual(["Squad", "Facilities"]);
+    expect(sets[0].keys).toEqual(["first_team_players", "first_team_avg_ca"]);
+    expect(sets[1].keys).toEqual(["training_facilities", "youth_facilities"]);
+  });
+  it("leave out a group the database has no fields for", () => {
+    expect(clubSets([club("first_team_players", "Squad")]).map((s) => s.label)).toEqual(["Squad"]);
+    expect(clubSets([])).toEqual([]);
   });
 });

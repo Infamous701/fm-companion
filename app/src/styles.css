@@ -3557,6 +3557,13 @@ table.list td .sub.clip {
   gap: 4px;
 }
 
+/* a club level's words: more than fit on one line, so they wrap under the field's name */
+.toggles.wrap {
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  padding-top: 4px;
+}
+
 .toggles .qf {
   padding: 2px 9px;
   font-size: 0.8rem;
@@ -5562,6 +5569,11 @@ table.list td .row-check:focus-visible,
 .head-spacer {
   visibility: hidden;
   pointer-events: none;
+}
+
+/* a flag's room in a heading: a span, so it needs a box for the flag's size to apply */
+.pic-cell.head-spacer {
+  display: inline-block;
 }
 
 .sl-title.editing {

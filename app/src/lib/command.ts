@@ -19,13 +19,15 @@ import { isListingWord, LISTING_FIELD, standaloneListing, wordsToValues } from "
 import type { MoneySetting } from "./money";
 import { resolveListName, SHORTLISTED } from "./shortlist";
 
-const ALIASES: Record<string, string> = {
+/** Short words for fields; a list is tried in order (the first the field list has wins). */
+const ALIASES: Record<string, string | string[]> = {
   pos: "best_position",
   position: "best_position",
   listed: "listing",
   availability: "listing",
   contract: "has_contract",
-  rep: "current_reputation",
+  // a person's current reputation; a club's reputation (else "rep" is reputation or reputation level)
+  rep: ["current_reputation", "reputation"],
   height: "height",
   foot: "right_foot",
   short: SHORTLISTED,
@@ -56,8 +58,7 @@ export type Resolved = { def: FieldDef } | { error: string };
 export function resolveField(word: string, defs: FieldDef[]): Resolved {
   const w = norm(word);
   if (w === "") return { error: "a field name is missing" };
-  const alias = ALIASES[w];
-  if (alias) {
+  for (const alias of [ALIASES[w] ?? []].flat()) {
     const d = defs.find((x) => x.key === alias);
     if (d) return { def: d };
   }

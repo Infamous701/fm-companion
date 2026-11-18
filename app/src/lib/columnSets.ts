@@ -55,6 +55,21 @@ export function staffSets(defs: FieldDef[]): ColumnSet[] {
   return sets.filter((s) => s.keys.length > 0);
 }
 
+/** The club field groups that are sets: a group of one field is just a column. */
+const CLUB_SET_GROUPS = ["Squad", "Facilities"];
+
+/**
+ * The sets for the clubs table: the first team's figures (Squad) and the facility levels (Facilities), as the
+ * club field list groups them. Only fields the database has; empty sets are dropped.
+ */
+export function clubSets(defs: FieldDef[]): ColumnSet[] {
+  return CLUB_SET_GROUPS.map((group) => ({
+    id: group.toLowerCase(),
+    label: group,
+    keys: defs.filter((d) => d.group === group).map((d) => d.key),
+  })).filter((s) => s.keys.length > 0);
+}
+
 /** How much of a set is shown. */
 export function setState(shown: readonly string[], set: ColumnSet): "all" | "some" | "none" {
   const n = set.keys.filter((k) => shown.includes(k)).length;

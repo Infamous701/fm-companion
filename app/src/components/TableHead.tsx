@@ -4,7 +4,7 @@ import { PINNED, widthOf } from "../lib/columns";
 import { sortLevel } from "../lib/sorting";
 import type { ColumnDrag } from "../lib/useColumnDrag";
 import { useApp } from "../lib/context";
-import { SortDownIcon, SortUpIcon, StarIcon } from "./Icons";
+import { CompareIcon, SortDownIcon, SortUpIcon, StarIcon } from "./Icons";
 
 /** What a list table's heading needs to know about a column. */
 export interface HeadColumn {
@@ -32,6 +32,7 @@ export function TableHead({
   onSetWidth,
   onMenu,
   pinnedLead,
+  nameLead = true,
 }: {
   columns: HeadColumn[];
   widths: Record<string, number>;
@@ -44,6 +45,8 @@ export function TableHead({
   onMenu: (at: HeaderMenuAt) => void;
   /** Goes before the heading of the pinned (name) column: the Shortlists screen puts its tick-all box there. */
   pinnedLead?: ReactNode;
+  /** Room for the star (and photo) before the name heading, so it lines up with people's names; off for clubs. */
+  nameLead?: boolean;
 }) {
   return (
     <>
@@ -80,7 +83,7 @@ export function TableHead({
                 title={`${c.short ? `${c.label}: click` : "Click"} to sort, Shift+click to add as another sort${pinned ? "" : ", drag to move"}`}
               >
                 {pinned && pinnedLead}
-                {pinned && <NameLead />}
+                {pinned && nameLead && <NameLead />}
                 {/* the whole header sorts; the button is there for the keyboard (its click reaches the header) */}
                 <button className="th-button" aria-label={c.short ? c.label : undefined}>
                   <span className="th-text">{c.short ?? headingOf(c)}</span>
@@ -119,15 +122,22 @@ export function TableHead({
 /**
  * Empty room the size of what comes before a name in the rows (the star, and the photo when "Photos in lists" is on),
  * so the heading's text starts where the names do. Invisible, and the same classes as the real ones, so the sizes agree.
+ * A club's squad tables also have the compare button and the nation's flag (when "Badges in lists" is on) before a name.
  */
-function NameLead() {
-  const { listPhotos } = useApp();
+export function NameLead({ compare = false, flag = false }: { compare?: boolean; flag?: boolean } = {}) {
+  const { listPhotos, listBadges } = useApp();
   return (
     <>
       <span className="star head-spacer" aria-hidden="true">
         <StarIcon />
       </span>
+      {compare && (
+        <span className="star cmp-add head-spacer" aria-hidden="true">
+          <CompareIcon />
+        </span>
+      )}
       {listPhotos && <span className="row-photo head-spacer" aria-hidden="true" />}
+      {flag && listBadges && <span className="pic pic-nation pic-cell head-spacer" aria-hidden="true" />}
     </>
   );
 }

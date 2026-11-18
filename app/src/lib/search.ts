@@ -21,8 +21,9 @@ export type SearchAsk =
    *  fields as columns (keys; none when the line had no `col` term). */
   | { kind: "staffFilters"; filters: Filter[]; columns?: string[] }
   | { kind: "club"; uid: number }
-  /** Add these filters to the Clubs list ("See all clubs"). */
-  | { kind: "clubFilters"; filters: Filter[] };
+  /** Add these filters to the Clubs list ("See all clubs", or a typed line on the Clubs screen), and show these
+   *  fields as columns (keys; none when the line had no `col` term). */
+  | { kind: "clubFilters"; filters: Filter[]; columns?: string[] };
 
 /** What the Staff or Clubs screen is asked for: a profile to open, or filters to add. `nonce` makes the same one
  *  twice still count. */

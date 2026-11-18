@@ -1,4 +1,5 @@
-// The clubs table's columns and which of them are shown. Pure; unit-tested.
+// The clubs table's standard columns, the ones shown by default, and its default sort. Any other club field can be a
+// column too (from the field list, as on the players and staff tables). Pure; unit-tested.
 import type { Sort } from "../bindings";
 
 export interface ClubColumn {
@@ -11,7 +12,7 @@ export interface ClubColumn {
   firstDesc?: boolean;
 }
 
-/** Every column, in table order. The club's name is always shown. */
+/** The standard columns, in their default order. Each key is a field of the club catalogue. The club's name is always shown. */
 export const CLUB_COLUMNS: readonly ClubColumn[] = [
   { key: "name", label: "Club", width: 262 },
   { key: "nation", label: "Nation", width: 172 },
@@ -32,27 +33,7 @@ export const CLUB_COLUMNS: readonly ClubColumn[] = [
   { key: "youth_recruitment", label: "Youth recruitment", width: 150, firstDesc: true },
 ];
 
-/** What each column means, for the Columns menu (the headings are short). */
-export const CLUB_COLUMN_HINTS: Record<string, string> = {
-  reputation_level: "Reputation level, in the game's words (Worldwide ... Obscure)",
-  first_team_players: "First-team players",
-  first_team_avg_ca: "First team's average current ability",
-  first_team_avg_pa: "First team's average potential ability",
-  first_team_avg_age: "First team's average age, at the in-game date",
-  head_coach: "The first team's head coach",
-  captain: "The first team's captain",
-  nation: "The club's own nation, as the game shows under its name",
-  professional_status: "Professional, semi-professional or amateur",
-  balance: "Bank balance, in your currency",
-  training_facilities: "Training facilities, in the game's words",
-  youth_facilities: "Youth facilities, in the game's words",
-  academy_coaching: "Academy coaching, in the game's words",
-  youth_recruitment: "Youth recruitment, in the game's words",
-};
-
-export const PINNED_CLUB_COLUMN = "name";
-
-/** Shown by default: the club and its first team; the details (status, money, facilities) are ticked in the Columns menu. */
+/** Shown by default: the club and its first team; the details (status, money, facilities) are added from the Columns menu. */
 export const DEFAULT_CLUB_SHOWN: readonly string[] = [
   "name",
   "nation",
@@ -66,24 +47,8 @@ export const DEFAULT_CLUB_SHOWN: readonly string[] = [
   "head_coach",
 ];
 
-/** The columns to draw, in table order: the shown ones that exist, and always the name. */
-export function shownClubColumns(shown: readonly string[]): ClubColumn[] {
-  const on = new Set(shown);
-  return CLUB_COLUMNS.filter((c) => c.key === PINNED_CLUB_COLUMN || on.has(c.key));
-}
-
-/** Ticking or unticking a column in the Columns menu (the name cannot be hidden). */
-export function toggleClubColumn(shown: readonly string[], key: string): string[] {
-  if (key === PINNED_CLUB_COLUMN) return [...shown];
-  return shown.includes(key) ? shown.filter((k) => k !== key) : [...shown, key];
-}
-
 /** A saved choice is a list of strings; unknown keys are harmless (they match no column). */
 export const isShownList = (v: unknown): v is string[] => Array.isArray(v) && v.every((k) => typeof k === "string");
 
 /** Best-known clubs first. */
 export const CLUB_DEFAULT_SORT: Sort = { field: "reputation", desc: true };
-
-/** The width the table needs, so a narrow window scrolls it instead of squeezing the columns. */
-export const clubTableWidth = (columns: readonly ClubColumn[] = CLUB_COLUMNS): number =>
-  columns.reduce((sum, c) => sum + c.width, 0);

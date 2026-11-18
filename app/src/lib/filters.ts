@@ -3,6 +3,7 @@
 // is wrong. The backend checks everything again, so this only exists to give good messages early.
 
 import type { FieldDef, FieldKind, Filter, Op, Value } from "../bindings";
+import { wordsCover } from "./clubLevels";
 import { isJobField, jobOfFilter } from "./jobs";
 import { formatDate } from "./format";
 import { describeListing, listingValues } from "./listing";
@@ -207,6 +208,14 @@ export function describeFilter(f: Filter, def: FieldDef, money: MoneySetting, my
     if (job) return `${def.key === "job_type" ? "Job" : "Preferred job"}: ${job.name}`;
   }
   if (def.kind === "bool" && f.op === "eq" && typeof v === "boolean") return v ? name : `Not: ${name}`;
+  // a club level filtered by the game's words reads as those words, as its column does; typed numbers that cut a
+  // word in two keep the numbers and say which words they reach
+  const words = wordsCover(def.key, [f]);
+  if (words) {
+    if (words.exact) return `${name}: ${words.text}`;
+    const plain = f.op === "between" && Array.isArray(v) ? `${name} ${String(v[0])}–${String(v[1])}` : `${name} ${SYMBOL[f.op] ?? f.op} ${Array.isArray(v) ? v.join(", ") : String(v)}`;
+    return `${plain} (${words.text})`;
+  }
   if (f.op === "between" && Array.isArray(v)) return `${name} ${showValue(v[0], def, money)}–${showValue(v[1], def, money)}${u}`;
   if (f.op === "in" && Array.isArray(v)) return `${name} in ${v.map((x) => showValue(x, def, money)).join(", ")}`;
   if (f.op === "contains" && Array.isArray(v)) return `${name} contains ${v.map((x) => `“${String(x)}”`).join(" or ")}`;

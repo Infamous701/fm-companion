@@ -56,6 +56,22 @@ describe("field names", () => {
     expect(key("ambition")).toBe("personality.ambition");
   });
 
+  it("read rep as a club's reputation in the club field list, not as ambiguous with its level", () => {
+    const clubDefs: FieldDef[] = [
+      { key: "reputation", label: "Reputation", group: "Club", kind: "number" },
+      { key: "reputation_level", label: "Reputation level", group: "Club", kind: "number" },
+    ];
+    const r = resolveField("rep", clubDefs);
+    expect("def" in r && r.def.key).toBe("reputation");
+    // a person's field list still means current reputation
+    expect(key("rep")).toBe("current_reputation");
+    // the Clubs screen's tip: "rep 8000- col short_name"
+    const p = parseCommand("rep 8000- col short_name", [...clubDefs, { key: "short_name", label: "Short name", group: "Club", kind: "text" }], gbp);
+    expect(p.errors).toEqual([]);
+    expect(p.filters).toEqual([{ field: "reputation", op: "gte", value: 8000 }]);
+    expect(p.columns).toEqual(["short_name"]);
+  });
+
   it("say what an ambiguous start could mean", () => {
     expect(key("nat")).toMatch(/could mean .*nation.*natural_fitness/);
     expect(key("co")).toMatch(/could mean/);

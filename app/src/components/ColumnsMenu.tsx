@@ -26,6 +26,7 @@ export function ColumnsMenu({
   onClickSet,
   onMove,
   onReset,
+  setsTitle = "Attribute Sets",
 }: {
   shown: string[];
   /** Every column in table order (shown or not). */
@@ -41,6 +42,8 @@ export function ColumnsMenu({
   /** Put `key` before `beforeKey` (at the end when null). */
   onMove: (key: string, beforeKey: string | null) => void;
   onReset: () => void;
+  /** The heading over the sets (the clubs table's are not attributes). */
+  setsTitle?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -136,7 +139,7 @@ export function ColumnsMenu({
               <>
                 {sets.length > 0 && (
                   <>
-                    <h4 className="col-section">Attribute Sets</h4>
+                    <h4 className="col-section">{setsTitle}</h4>
                     <div className="col-sets">
                       {sets.map((s) => {
                         const state = setState(shown, s);

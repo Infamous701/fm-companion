@@ -18,8 +18,8 @@ import { useDebounced } from "../lib/useDebounced";
 
 /**
  * One box for finding things. Type a name (or #id) and the matching players, staff, clubs and nations are listed;
- * type filters ("pa 150- age -21 pos st") and Enter adds them to the Players list (or, on the Staff screen, to the
- * Staff list). `/` or Ctrl+K focuses it.
+ * type filters ("pa 150- age -21 pos st") and Enter adds them to the Players list (or, on the Staff or Clubs screen,
+ * to that list). `/` or Ctrl+K focuses it.
  */
 export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: (r: SearchAsk) => void; view?: string }) {
   const { money, gender, setGender, dataVersion } = useApp();
@@ -38,23 +38,29 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
   const root = useRef<HTMLDivElement>(null);
 
   // typed filters ("ca 140-") read the field list of the screen being looked at, and go to that list
-  const forStaff = screen === "staff";
+  const target: "player" | "staff" | "club" = screen === "staff" ? "staff" : screen === "clubs" ? "club" : "player";
   // the field list names each shortlist ("short:january"): read again when one is made, renamed or deleted
   const { lists } = useShortlists();
   const listNames = lists.map((l) => `${l.id}:${l.name}`).join("\n");
   useEffect(() => {
     let cancelled = false;
     api
-      .fieldCatalogue(forStaff ? "staff" : "player")
+      .fieldCatalogue(target)
       .then((d) => !cancelled && setDefs(selectableFields(d)))
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [dataVersion, forStaff, listNames]);
-  /** Typed filters (and `col` fields) go to the Staff list when that is the screen, else to Players. */
+  }, [dataVersion, target, listNames]);
+  /** Typed filters (and `col` fields) go to the Staff or Clubs list when that is the screen, else to Players. */
   const sendFilters = (filters: Filter[], columns: string[]) =>
-    onRequest(forStaff ? { kind: "staffFilters", filters, columns } : { kind: "filters", filters, columns });
+    onRequest(
+      target === "staff"
+        ? { kind: "staffFilters", filters, columns }
+        : target === "club"
+          ? { kind: "clubFilters", filters, columns }
+          : { kind: "filters", filters, columns },
+    );
 
   useEffect(() => {
     api.summary().then((s) => setSaveId(s.summary.latest_scan?.save_id ?? null)).catch(() => {});

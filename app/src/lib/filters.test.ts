@@ -113,6 +113,18 @@ describe("chips", () => {
     expect(describeFilter(f("job_type", "eq", 999), job, eur)).toBe("Contract job type = 999");
   });
 
+  it("name a club level filter in the game's words, as its column does", () => {
+    const training = def("training_facilities", "number", "Training facilities");
+    const level = def("reputation_level", "number", "Reputation level");
+    expect(describeFilter(f("training_facilities", "in", [14, 15, 20]), training, eur)).toBe("Training facilities: Great, State of the Art");
+    expect(describeFilter(f("reputation_level", "eq", 5), level, eur)).toBe("Reputation level: Worldwide");
+    // typed numbers that cut a word in two keep the numbers, and say which words they reach
+    expect(describeFilter(f("training_facilities", "gte", 15), training, eur)).toBe("Training facilities ≥ 15 (part of Great, Excellent, Superb, State of the Art)");
+    // a min and max typed together are one chip
+    const chips = chipsFor([f("training_facilities", "gte", 16), f("training_facilities", "lte", 19)], new Map([["training_facilities", training]]), eur);
+    expect(chips.map((c) => c.text)).toEqual(["Training facilities: Excellent, Superb"]);
+  });
+
   it("describe a filter as a short phrase", () => {
     expect(describeFilter(f("ca", "gte", 150), defs.get("ca")!, gbp)).toBe("CA ≥ 150");
     expect(describeFilter(f("ca", "between", [140, 160]), defs.get("ca")!, gbp)).toBe("CA 140–160");

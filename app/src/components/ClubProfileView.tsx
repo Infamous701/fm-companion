@@ -14,6 +14,7 @@ import { NavProvider } from "../lib/nav";
 import { Badge, ListBadge, ListPhoto } from "./Badge";
 import { Star } from "./Star";
 import { CompareButton } from "./CompareButton";
+import { NameLead } from "./TableHead";
 import { BackIcon, SortDownIcon, SortUpIcon } from "./Icons";
 import { PlayerProfileView } from "./PlayerProfileView";
 import { Rating, ReputationBar } from "./Rating";
@@ -425,6 +426,8 @@ function SortTh({ label, k, sort, onSort, num }: { label: string; k: string; sor
   const on = sort.key === k;
   return (
     <th className={num ? "num" : undefined} aria-sort={on ? (sort.desc ? "descending" : "ascending") : "none"}>
+      {/* the rows have the star, compare button, photo and flag before a name: the heading starts where the names do */}
+      {k === "name" && <NameLead compare flag />}
       <button className="th-button" title="Click to sort, again to reverse" onClick={() => onSort(clickSquadSort(sort, k))}>
         <span className="th-text">{label}</span>
         <span className="sort-mark" aria-hidden="true">
