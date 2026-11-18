@@ -5,7 +5,7 @@ order itself is in `docs/design.md`; the research behind some items is in `docs/
 with this file.
 
 Last updated 2026-11-18: section 7 brought up to date with PRs #19-#35 (shortlists, compare, save identity, the
-date cross-check removed, UI polish); merged branches checked and the Genie Scout weights kept in `research/roles/` (section 5). Before that 2026-11-17: CI added (section 7), its deferred parts in sections 2 and 6; shortlist undo and later ideas added (section 2). Before that 2026-11-16: sections 1 and 7 brought up to date with PRs #13-#18; start screen extras added (section 2). Before that 2026-11-15, out-of-possession roles
+date cross-check removed, UI polish); merged branches checked and the Genie Scout weights kept in `research/roles/`, the database backup gone (section 5). Before that 2026-11-17: CI added (section 7), its deferred parts in sections 2 and 6; shortlist undo and later ideas added (section 2). Before that 2026-11-16: sections 1 and 7 brought up to date with PRs #13-#18; start screen extras added (section 2). Before that 2026-11-15, out-of-possession roles
 parked (section 2), and 2026-11-14, after PR #8 (role ratings, attributes at potential, the Best roles card).
 
 **Status words:** **next** (the plan says so), **deferred** (wanted, not now), **parked** (set aside on purpose),
@@ -214,8 +214,9 @@ CI today is one Windows job (`.github/workflows/ci.yml`). Two additions were dis
 - [x] `PlayerRoles.close` (0.3) was sent with every profile and nothing in the UI used it. Removed 2026-11-16 (#20);
       the 0.3 stays in `roles/fm27.json` as a research finding (near-ties in the game's role order).
 - [x] The database held scans of two different saves (Aveley and Liverpool). Rescanned clean 2026-11-17: only the
-      Liverpool save is in `fm-companion.db`. The old file is kept as `fm-companion.db.bak-20261117` (with its Aveley
-      save, shortlists and notes); delete it when it is no longer wanted.
+      Liverpool save is in `fm-companion.db`. The old file was kept as `fm-companion.db.bak-20261117` (with its Aveley
+      save, shortlists and notes); by 2026-11-18 it was gone (not under `D:\Study\Code`, on the Desktop, in
+      Documents or in the Recycle Bin), so the Aveley save's shortlists and notes are lost unless a copy exists elsewhere.
 - [x] The remote branch `ccr-cd1bc86e-rzieq3` (2026-11-13) held two commits adding Genie Scout's default rating
       coefficients (with a Winger tab). Kept as reference data (the user's choice, 2026-11-18): the file is now
       `research/roles/genie-scout-default-weights.json`, used by nothing. The branch can be deleted once that is on `main`.
