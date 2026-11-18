@@ -47,7 +47,20 @@ message: string, game_date: string | null, people: number | null, seconds: numbe
 /**
  * The save's manager name and club, as read from the game.
  */
-save: string | null, warnings: Array<string>, };
+save: string | null, warnings: Array<string>, 
+/**
+ * The game's version (`game_plugin.dll`), e.g. "27.1.0.0". `None` unless the scan was done.
+ */
+game_version: string | null, 
+/**
+ * The layout the scan read the game with. `None` unless the scan was done.
+ */
+layout_id: string | null, 
+/**
+ * `Some(false)`: no layout matched the game version exactly, so the nearest one was used and the
+ * data may be wrong. `None` unless the scan was done.
+ */
+layout_exact: boolean | null, };
 
 export type FinishKind = "done" | "game_not_running" | "no_save_loaded" | "failed";
 

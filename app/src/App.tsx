@@ -40,6 +40,8 @@ function Shell() {
   const { scan, rescan } = useApp();
   // the start screen covers the app until it has what it needs, then is gone
   const [starting, setStarting] = useState(true);
+  // the layout warning the user dismissed (its sentence names the versions): hidden until the app restarts
+  const [dismissedWarning, setDismissedWarning] = useState<string | null>(null);
   /** The search box asks for a player, filters, a member of staff or a club, and takes the user to that screen. */
   const onSearch = (r: SearchAsk) => {
     nonce.current += 1;
@@ -75,6 +77,17 @@ function Shell() {
           </span>
           <button className="btn" onClick={rescan}>
             Try again
+          </button>
+        </div>
+      )}
+
+      {problem?.warning && dismissedWarning !== problem.warning && (
+        <div className="banner warn" role="alert">
+          <span>
+            <strong>New game version.</strong> {problem.warning}
+          </span>
+          <button className="btn" onClick={() => setDismissedWarning(problem.warning ?? null)}>
+            Dismiss
           </button>
         </div>
       )}

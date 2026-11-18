@@ -3,6 +3,12 @@
 FM27, layout `fm27-27.0`. First checked on 2026-11-10 with `game_plugin.dll` 27.0.0.0 and one save ("G Infamous",
 Aveley). From 2026-11-15 the game is version 27.0.1.0 and a new save (Liverpool): the same layout works unchanged,
 full scans succeed, and the rows dated 2026-11-15 were checked on it. Rows dated earlier were checked on 27.0.0.0.
+From 2026-11-18 the game is version 27.1 (Xbox app, product 27.1.0+2505117), read with layout `fm27-27.1`, which is
+`fm27-27.0` under the new version number: a 27.1 scan of the Liverpool save at the same in-game date as the last
+27.0.1.0 scan (2026-07-18) matched it in every read value of every original person, club, team and competition
+(all 6.0 million player attribute values included); what differed was game state only (the evidence is in the
+layout's `source`). So every row below holds for 27.1 as it was checked on 27.0; nothing was re-read off the
+game's screens for 27.1.
 The layout files carry the same status field by field (`verified`, `unverified_keys`, `_note`); this page is the summary.
 
 **Verified** means a value read by the scanner was compared with what FM shows and matched.

@@ -41,6 +41,13 @@ pub struct ScanFinished {
     /// The save's manager name and club, as read from the game.
     pub save: Option<String>,
     pub warnings: Vec<String>,
+    /// The game's version (`game_plugin.dll`), e.g. "27.1.0.0". `None` unless the scan was done.
+    pub game_version: Option<String>,
+    /// The layout the scan read the game with. `None` unless the scan was done.
+    pub layout_id: Option<String>,
+    /// `Some(false)`: no layout matched the game version exactly, so the nearest one was used and the
+    /// data may be wrong. `None` unless the scan was done.
+    pub layout_exact: Option<bool>,
 }
 
 /// What the window shows about scanning.
@@ -114,6 +121,9 @@ pub fn finished(result: Result<ScanOutcome, anyhow::Error>, warnings: Vec<String
                 None => o.manager,
             }),
             warnings,
+            game_version: Some(o.game_version),
+            layout_id: Some(o.layout_id),
+            layout_exact: Some(o.layout_exact),
         },
         Err(e) => {
             let (kind, message) = match unavailable(&e) {
@@ -127,7 +137,18 @@ pub fn finished(result: Result<ScanOutcome, anyhow::Error>, warnings: Vec<String
                 ),
                 None => (FinishKind::Failed, format!("The scan failed and nothing was changed: {e:#}")),
             };
-            ScanFinished { kind, message, game_date: None, people: None, seconds: None, save: None, warnings }
+            ScanFinished {
+                kind,
+                message,
+                game_date: None,
+                people: None,
+                seconds: None,
+                save: None,
+                warnings,
+                game_version: None,
+                layout_id: None,
+                layout_exact: None,
+            }
         }
     }
 }
@@ -202,6 +223,33 @@ mod tests {
         assert_eq!(f.kind, FinishKind::Failed);
         assert!(f.message.contains("nothing was changed") && f.message.contains("3.20%"));
         assert_eq!(f.warnings, vec!["w".to_string()]);
+    }
+
+    fn outcome(exact: bool) -> ScanOutcome {
+        ScanOutcome {
+            summary: fm_store::ScanSummary { people: 10, clubs: 2, ..Default::default() },
+            manager: "G Infamous".into(),
+            save_name: Some("Test G".into()),
+            club: Some("Liverpool".into()),
+            game_date: Some("2026-07-18".into()),
+            game_version: "27.2.0.0".into(),
+            layout_id: "fm27-27.1".into(),
+            layout_exact: exact,
+            duration_ms: 1000,
+        }
+    }
+
+    #[test]
+    fn a_finished_scan_says_which_layout_read_the_game_and_whether_it_matched() {
+        let f = finished(Ok(outcome(false)), vec![]);
+        assert_eq!(f.kind, FinishKind::Done);
+        assert_eq!(
+            (f.game_version.as_deref(), f.layout_id.as_deref(), f.layout_exact),
+            (Some("27.2.0.0"), Some("fm27-27.1"), Some(false))
+        );
+        assert_eq!(finished(Ok(outcome(true)), vec![]).layout_exact, Some(true));
+        let failed = finished(Err(anyhow::anyhow!("boom")), vec![]);
+        assert_eq!((failed.layout_id, failed.layout_exact), (None, None));
     }
 
     #[test]

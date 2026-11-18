@@ -377,6 +377,20 @@ body {
   color: var(--bad);
 }
 
+.banner.warn {
+  border-color: var(--warn);
+  background: var(--warn-bg);
+}
+
+.banner.warn strong {
+  color: var(--warn);
+}
+
+.banner .btn {
+  margin-left: auto;
+  flex: none;
+}
+
 @media (max-width: 880px) {
   .page {
     padding-left: 14px;
@@ -3672,6 +3686,11 @@ table.list td .sub.clip {
 
 .scan-pill.info .scan-dot {
   background: var(--warn);
+}
+
+.scan-pill.warn .scan-dot {
+  background: var(--warn);
+  box-shadow: 0 0 10px var(--warn);
 }
 
 .scan-pill.problem .scan-dot {

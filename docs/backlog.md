@@ -185,6 +185,34 @@ CI today is one Windows job (`.github/workflows/ci.yml`). Two additions were dis
   first one: switch `bundle.active` on in `app/src-tauri/tauri.conf.json` (it is `false`), decide on code signing
   (unsigned Windows installers show a SmartScreen warning) and on updates.
 
+### Getting a new layout to users after a game update (discussed 2026-11-18; both options wanted, in this order)
+
+Today the app reads layouts only from a `layouts` folder in or above the folder it starts from, or from `FM_LAYOUTS`, so
+it works only from the repo. After a game patch with no exact layout the app still scans with the nearest one and
+warns: the scan pill says "New game version" and an amber banner says "This app hasn't been checked with FM 27.1 yet,
+so some figures may be wrong. An app update will fix this." (`layoutWarning` in `app/src/lib/scanBar.ts`). Two ways
+for a user to get the fix, both wanted, belonging with the release build above:
+
+1. **A new version of the exe (first).** Build every layout into the exe (embedded at build time, like
+   `roles/fm27.json`), so it needs no `layouts` folder, and add Tauri's signed updater when the installer is made. Each
+   game patch is a new app release. Simple, one thing to ship, every layout shipped with the code it was tested
+   with; covers every patch, including ones that need code (new classes, a changed string format). Cost: a full
+   release for what is usually one small file, and users see the banner until they update. Same step: move the
+   database from the repo root to `%APPDATA%\dev.fmcompanion.app\`.
+2. **Update the layout from within the app (on top of 1).** When the game version has no exact layout, the app
+   fetches a small signed index from the project's GitHub releases (game version, file, checksum), downloads the
+   matching layout into `%APPDATA%\dev.fmcompanion.app\layouts\` (it overrides a built-in layout with the same id),
+   checks its signature against an ed25519 public key in the app, and rescans; the banner then goes. The request
+   sends nothing about the user. Fixes most patches (like 27.1, which only changed the version) minutes after a layout
+   is published, without a reinstall. Needs: the index and signing on the release side, the download, the signature
+   check, an offline fallback. The banner would offer it ("A layout for FM 27.2 is available — Update") and keep
+   "An app update will fix this" when none exists yet.
+
+Related, not decided: a scan with a nearest layout is still written. Scanning into a temporary database and comparing
+it with the last scan (values in range, original people's attributes barely changed) before replacing anything was
+discussed the same day. Also, a Steam and an Xbox build with the same version may differ: a layout could record the
+DLL's size or hash as well as its version.
+
 ## 3. Research still open
 
 | Item | What it needs |

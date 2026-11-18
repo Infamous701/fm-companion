@@ -17,8 +17,15 @@ staff and clubs. Windows first, Mac later.
 
 - Milestone 1 (Windows scanner writing players, staff and clubs to SQLite) is built: build steps 1-9
   are done and run against FM27. `fm-cli scan` writes a full save to SQLite in under a minute.
-- Development target: FM27, game build 27.0.0.2493426, `game_plugin.dll` file version 27.0.0.0,
-  layout `fm27-27.0` (exact match).
+- Development target: FM27 27.1 (Xbox app, installed at `D:\Games\Football Manager 27`), `game_plugin.dll` file
+  version 27.1 (product 27.1.0+2505117), layout `fm27-27.1` (exact match), which is `fm27-27.0` under the new version:
+  checked 2026-11-18 by scanning into a copy at the same in-game date as the last 27.0.1.0 scan and comparing every
+  table (identical for every original person; see the layout's `source`). The project was built on 27.0.0.0 and 27.0.1.0.
+  After a game update: run `fm-cli diagnose`, scan into a copy (`fm-cli scan --db <copy>`), compare it with the last
+  scan, and only then add a layout and scan the real database. When the layout is only the nearest match
+  (`ScanOutcome.layout_exact`, passed to the window in `ScanFinished`), the scan pill turns amber ("New game version")
+  and an amber banner says the app has not been checked with that version (the pill's tooltip names the layout) (`layoutWarning` in `lib/scanBar.ts`; Dismiss hides it until
+  the app restarts); the scan is still written, and the Database screen keeps its "no exact match" badge.
 - Verification status is in `docs/verification.md` and in the layout files (`verified`,
   `unverified_keys`, `_note`). Only the FM27 layout has been checked; FM26 has not.
 - Milestone 1 is closed: the user ended the spot-check at 5 people on 2026-11-10 (1 match, 4 explained

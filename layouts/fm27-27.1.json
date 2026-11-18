@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "fm27-27.1",
+  "game": "FM27",
+  "module": "game_plugin.dll",
+  "module_version": "27.1",
+  "extends": "fm27-27.0",
+  "source": "FM27 27.1 (game_plugin.dll file version 27.1, product 27.1.0+2505117, Xbox app, 2026-11-18) reads with the fm27-27.0 layout unchanged. Checked 2026-11-18 on the Liverpool save at in-game 2026-07-18, the same date as the last 27.0.1.0 scan (scan 6): fm-cli diagnose found the same class names and class offsets, every player and every staff member but one with a plausible ID and CA/PA, and every team pointing back to its club; a scan read 0 unreadable people, contracts or teams. Compared with scan 6, these are identical: all 5,982,768 player attribute values, 1,661,880 position ratings, every staff attribute of the people the database had at the start, names, birth dates, nations, clubs, all 79,159 teams (by club and team type), competitions, wages and contract expiry dates. The only differences are game state, not reads: hidden personality, staff determination and 16 heights of game-generated people (ids from 2,000,000,000; every original person matches), player values (median 0.991 of the old value; unverified anyway), 26 not-for-sale flags, and the contract squad number of 4,757 staff (1 to 2, board members and owners; no player's number changed)."
+}

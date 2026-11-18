@@ -84,7 +84,7 @@ function ScanPill() {
     <div
       className={`scan-pill ${v.tone}`}
       role={v.tone === "problem" ? "alert" : "status"}
-      title={[v.text, v.detail].filter(Boolean).join(". ")}
+      title={[v.text.replace(/\.$/, ""), v.detail].filter(Boolean).join(". ")}
     >
       <span className="scan-dot" aria-hidden="true" />
       <span className="scan-pill-text">{v.short}</span>

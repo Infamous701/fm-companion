@@ -12,11 +12,26 @@ fn sets(sources: &[(&str, &str)]) -> Result<LayoutSet, LayoutError> {
 const BASE: &str = r#"{"schema":1,"id":"a","game":"G","module":"m.dll","module_version":"1.0"}"#;
 
 #[test]
-fn both_real_files_load() {
+fn the_real_files_load() {
     let set = real();
-    assert_eq!(set.len(), 2);
+    assert_eq!(set.len(), 3);
     assert!(set.get("fm26-26.3").is_some());
     assert!(set.get("fm27-27.0").is_some());
+    assert!(set.get("fm27-27.1").is_some());
+}
+
+#[test]
+fn fm27_1_is_fm27_0_under_a_new_version() {
+    let set = real();
+    let (old, new) = (set.get("fm27-27.0").unwrap(), set.get("fm27-27.1").unwrap());
+    assert_eq!(new.module_version, "27.1");
+    assert_eq!((new.game.as_str(), new.module.as_str()), (old.game.as_str(), old.module.as_str()));
+    // the same classes, offsets and fields (checked against the game on 2026-11-18), and the same unverified ones
+    assert_eq!(new.class_names, old.class_names);
+    for class in ["player", "player_staff", "staff", "human_manager", "club", "team"] {
+        assert_eq!(new.class_offset(class).ok(), old.class_offset(class).ok(), "{class}");
+    }
+    assert_eq!(new.unverified_fields(), old.unverified_fields());
 }
 
 #[test]
@@ -242,14 +257,17 @@ fn select_by_file_version() {
     assert_eq!(pick("27.0.0.2493426"), ("exact", "fm27-27.0".into()));
     assert_eq!(pick("27.0"), ("exact", "fm27-27.0".into()));
     assert_eq!(pick("26.3.1.5"), ("exact", "fm26-26.3".into()));
+    // the 27.0 patch the game had from 2026-11-15, and the 27.1 update of 2026-11-18
+    assert_eq!(pick("27.0.1.0"), ("exact", "fm27-27.0".into()));
+    assert_eq!(pick("27.1.0.0"), ("exact", "fm27-27.1".into()));
     // Same major, newer than any layout: nearest is the highest that is not newer.
-    assert_eq!(pick("27.1.0.1"), ("nearest", "fm27-27.0".into()));
-    // Prefix must match on a dot boundary: 27.01 is not 27.0.
-    assert_eq!(pick("27.01.0.0"), ("nearest", "fm27-27.0".into()));
+    assert_eq!(pick("27.2.0.1"), ("nearest", "fm27-27.1".into()));
+    // Prefix must match on a dot boundary: 27.01 is not 27.0 (the parts are numbers, so it is 27.1).
+    assert_eq!(pick("27.01.0.0"), ("exact", "fm27-27.1".into()));
     // Older than everything with that major: falls back to the highest overall.
-    assert_eq!(pick("26.1.0.0"), ("nearest", "fm27-27.0".into()));
+    assert_eq!(pick("26.1.0.0"), ("nearest", "fm27-27.1".into()));
     // Unknown major.
-    assert_eq!(pick("28.0.0.1"), ("nearest", "fm27-27.0".into()));
+    assert_eq!(pick("28.0.0.1"), ("nearest", "fm27-27.1".into()));
     assert!(matches!(set.select("abc"), Err(LayoutError::BadVersion(_))));
 }
 

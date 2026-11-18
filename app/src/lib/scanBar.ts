@@ -3,7 +3,7 @@
 import type { ScanStatus } from "../bindings";
 import { formatDate, formatNumber } from "./format";
 
-export type Tone = "busy" | "ok" | "info" | "problem";
+export type Tone = "busy" | "ok" | "info" | "warn" | "problem";
 
 export interface ScanBarView {
   tone: Tone;
@@ -17,6 +17,27 @@ export interface ScanBarView {
   progress?: number;
   /** Whether the update button can be pressed. */
   canUpdate: boolean;
+  /** A sentence for a warning banner: the game was read with a layout made for another version. */
+  warning?: string;
+}
+
+/** "27.1.0.0" -> "27.1": trailing zero parts dropped, at least two parts kept. */
+export function shortVersion(v: string): string {
+  const parts = v.split(".");
+  while (parts.length > 2 && parts[parts.length - 1] === "0") parts.pop();
+  return parts.join(".");
+}
+
+/** The game version a layout was made for: "fm27-27.0" -> "27.0" (the id itself if it has no dash). */
+export function layoutVersion(id: string): string {
+  const dash = id.lastIndexOf("-");
+  return dash >= 0 ? id.slice(dash + 1) : id;
+}
+
+/** The banner sentence for a scan read with a layout made for another game version (no layout jargon: the
+ * pill's tooltip names the layout). */
+export function layoutWarning(gameVersion: string): string {
+  return `This app hasn't been checked with FM ${shortVersion(gameVersion)} yet, so some figures may be wrong. An app update will fix this.`;
 }
 
 export function describeScan(s: ScanStatus | null): ScanBarView | null {
@@ -41,6 +62,17 @@ export function describeScan(s: ScanStatus | null): ScanBarView | null {
         last.game_date ? `In-game ${formatDate(last.game_date)}` : "In-game date unknown",
         last.people != null ? `${formatNumber(last.people)} people` : null,
       ].filter(Boolean);
+      if (last.layout_exact === false) {
+        const warning = layoutWarning(last.game_version ?? "?");
+        return {
+          tone: "warn",
+          short: "New game version",
+          text: warning,
+          detail: bits.join(" · ") + ` · read with the layout for ${layoutVersion(last.layout_id ?? "?")}`,
+          canUpdate: true,
+          warning,
+        };
+      }
       return {
         tone: last.warnings.length > 0 ? "info" : "ok",
         short: "Up to date",

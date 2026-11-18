@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ScanFinished, ScanStatus } from "../bindings";
-import { describeScan } from "./scanBar";
+import { describeScan, layoutVersion, shortVersion } from "./scanBar";
 
 const idle: ScanStatus = { running: false, stage: null, step: 0, steps: 4, last: null };
 const finished = (over: Partial<ScanFinished>): ScanFinished => ({
@@ -11,6 +11,9 @@ const finished = (over: Partial<ScanFinished>): ScanFinished => ({
   seconds: 48.2,
   save: "G Infamous (Aveley)",
   warnings: [],
+  game_version: "27.1.0.0",
+  layout_id: "fm27-27.1",
+  layout_exact: true,
   ...over,
 });
 
@@ -50,5 +53,30 @@ describe("scan bar", () => {
     expect(off).toMatchObject({ tone: "info", short: "FM is not running", text: "FM is not running.", canUpdate: true });
     const bad = describeScan({ ...idle, last: finished({ kind: "failed", message: "boom" }) })!;
     expect(bad).toMatchObject({ tone: "problem", short: "Scan failed", text: "boom" });
+  });
+
+  it("warns, in a banner sentence, when the game was read with a layout made for another version", () => {
+    const v = describeScan({ ...idle, last: finished({ game_version: "27.2.0.0", layout_id: "fm27-27.1", layout_exact: false }) })!;
+    expect(v.tone).toBe("warn");
+    expect(v.short).toBe("New game version");
+    expect(v.warning).toBe(
+      "This app hasn't been checked with FM 27.2 yet, so some figures may be wrong. An app update will fix this.",
+    );
+    expect(v.text).toBe(v.warning);
+    expect(v.detail).toBe("In-game 21 Jun 2030 · 339,335 people · read with the layout for 27.1");
+    expect(v.canUpdate).toBe(true);
+  });
+
+  it("has no warning for an exact layout, or for a scan that did not finish", () => {
+    expect(describeScan({ ...idle, last: finished({}) })!.warning).toBeUndefined();
+    expect(describeScan({ ...idle, last: finished({ kind: "failed", layout_exact: null }) })!.warning).toBeUndefined();
+  });
+
+  it("shortens versions and reads the version a layout was made for", () => {
+    expect(shortVersion("27.1.0.0")).toBe("27.1");
+    expect(shortVersion("27.0.1.0")).toBe("27.0.1");
+    expect(shortVersion("27.0")).toBe("27.0");
+    expect(layoutVersion("fm27-27.0")).toBe("27.0");
+    expect(layoutVersion("custom")).toBe("custom");
   });
 });
