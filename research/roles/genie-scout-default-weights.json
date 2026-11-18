@@ -1,0 +1,91 @@
+{
+  "_note": "Genie Scout default rating coefficients, transcribed by hand from screenshots of its 'Edit Player Rating Coefficients' dialog (2026-11-13). Attributes not listed are 0. 'weight' is the per-position Weight box. All eleven tabs seen in the screenshots are included. How Genie Scout combines these numbers is not confirmed.",
+  "positions": {
+    "goalkeeper": {
+      "weight": 118,
+      "first_touch": 25, "passing": 25,
+      "anticipation": 50, "composure": 25, "concentration": 50, "vision": 10, "decisions": 25, "positioning": 100,
+      "acceleration": 25, "agility": 75,
+      "aerial_reach": 75, "command_of_area": 75, "communication": 25, "eccentricity": -10, "handling": 100,
+      "kicking": 25, "one_on_ones": 50, "reflexes": 100, "rushing_out": 25, "throwing": 25
+    },
+    "sweeper": {
+      "weight": 109,
+      "dribbling": 50, "first_touch": 75, "heading": 75, "long_shots": 25, "marking": 100, "passing": 50,
+      "tackling": 100, "technique": 25,
+      "aggression": 10, "anticipation": 100, "bravery": 50, "composure": 75, "concentration": 100, "vision": 50,
+      "decisions": 75, "flair": 25, "positioning": 100, "teamwork": 50,
+      "acceleration": 25, "agility": 50, "balance": 50, "jumping_reach": 50, "pace": 75, "stamina": 50, "strength": 50
+    },
+    "centre_back": {
+      "weight": 107,
+      "first_touch": 15, "heading": 85, "long_shots": 5, "marking": 85, "passing": 30, "tackling": 100, "technique": 15,
+      "aggression": 50, "anticipation": 60, "bravery": 60, "composure": 40, "concentration": 60, "vision": 15,
+      "decisions": 50, "positioning": 100,
+      "acceleration": 15, "balance": 5, "jumping_reach": 85, "pace": 40, "strength": 85
+    },
+    "full_back": {
+      "weight": 113,
+      "crossing": 45, "dribbling": 50, "first_touch": 30, "heading": 10, "long_shots": 5, "marking": 75,
+      "passing": 50, "tackling": 100, "technique": 25,
+      "aggression": 10, "anticipation": 60, "bravery": 5, "composure": 15, "concentration": 40, "decisions": 50,
+      "flair": 5, "off_the_ball": 30, "positioning": 75, "teamwork": 50, "work_rate": 60,
+      "acceleration": 50, "agility": 20, "balance": 10, "pace": 50, "stamina": 60, "strength": 15
+    },
+    "wing_back": {
+      "weight": 106,
+      "crossing": 55, "dribbling": 70, "first_touch": 40, "long_shots": 5, "marking": 65, "passing": 75,
+      "tackling": 85, "technique": 50,
+      "anticipation": 40, "composure": 20, "concentration": 25, "decisions": 60, "flair": 25, "off_the_ball": 65,
+      "positioning": 50, "teamwork": 65, "work_rate": 100,
+      "acceleration": 75, "agility": 35, "balance": 15, "pace": 75, "stamina": 95, "strength": 10
+    },
+    "defensive_midfielder": {
+      "weight": 108,
+      "dribbling": 15, "finishing": 10, "first_touch": 50, "heading": 5, "long_shots": 20, "marking": 50,
+      "passing": 75, "tackling": 65, "technique": 40,
+      "aggression": 20, "anticipation": 80, "bravery": 15, "composure": 50, "concentration": 40, "vision": 30,
+      "decisions": 60, "flair": 10, "off_the_ball": 30, "positioning": 65, "teamwork": 80, "work_rate": 70,
+      "acceleration": 20, "agility": 10, "balance": 25, "jumping_reach": 5, "pace": 20, "stamina": 50, "strength": 45
+    },
+    "midfielder": {
+      "weight": 108,
+      "dribbling": 30, "finishing": 10, "first_touch": 65, "long_shots": 20, "marking": 10, "passing": 100,
+      "tackling": 55, "technique": 70,
+      "aggression": 15, "anticipation": 50, "bravery": 10, "composure": 50, "concentration": 20, "vision": 60,
+      "decisions": 65, "flair": 10, "off_the_ball": 60, "positioning": 35, "teamwork": 75, "work_rate": 70,
+      "acceleration": 35, "agility": 20, "balance": 25, "pace": 20, "stamina": 55, "strength": 15
+    },
+    "attacking_midfielder": {
+      "weight": 104,
+      "dribbling": 65, "finishing": 35, "first_touch": 85, "long_shots": 20, "passing": 100, "technique": 100,
+      "anticipation": 60, "composure": 80, "concentration": 5, "vision": 80, "decisions": 80, "flair": 50,
+      "off_the_ball": 80, "teamwork": 20, "work_rate": 10,
+      "acceleration": 45, "agility": 50, "balance": 20, "pace": 20, "stamina": 10
+    },
+    "winger": {
+      "weight": 112,
+      "crossing": 60, "dribbling": 65, "finishing": 20, "first_touch": 65, "heading": 10, "long_shots": 10,
+      "marking": 5, "passing": 65, "tackling": 10, "technique": 80,
+      "aggression": 5, "anticipation": 50, "bravery": 10, "composure": 50, "concentration": 15, "vision": 40,
+      "decisions": 60, "flair": 25, "off_the_ball": 85, "positioning": 10, "teamwork": 45, "work_rate": 35,
+      "acceleration": 60, "agility": 45, "balance": 35, "jumping_reach": 10, "pace": 30, "stamina": 30, "strength": 10
+    },
+    "fast_striker": {
+      "weight": 109,
+      "dribbling": 75, "finishing": 100, "first_touch": 100, "heading": 10, "long_shots": 10, "passing": 65,
+      "technique": 75,
+      "aggression": 10, "anticipation": 60, "bravery": 10, "composure": 75, "concentration": 5, "vision": 40,
+      "decisions": 75, "flair": 25, "off_the_ball": 100, "teamwork": 40, "work_rate": 25,
+      "acceleration": 75, "agility": 35, "balance": 40, "pace": 35, "stamina": 25, "strength": 15
+    },
+    "target_striker": {
+      "weight": 108,
+      "dribbling": 40, "finishing": 75, "first_touch": 75, "heading": 100, "long_shots": 30, "passing": 35,
+      "technique": 40,
+      "aggression": 25, "anticipation": 70, "bravery": 40, "composure": 80, "vision": 30, "decisions": 60,
+      "flair": 5, "off_the_ball": 90, "teamwork": 60, "work_rate": 25,
+      "acceleration": 40, "agility": 40, "balance": 75, "jumping_reach": 75, "pace": 25, "stamina": 25, "strength": 100
+    }
+  }
+}

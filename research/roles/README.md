@@ -16,6 +16,7 @@ The two scans the in-possession fit used are not in the repo (343 MB and 666 MB)
 | `oop-orders.txt`, `role-orders-oop.json` | Out-of-possession role lists in the game's order, 80 lists from 33 Liverpool players (2026-11-14); the JSON is written by `oop-fit.js`. Scan: `fm-oop.db`, taken at the same moment, outside the repo. |
 | `oop-orders-arsenal.txt` | 84 out-of-possession role lists from 21 Arsenal players, same save and moment (2026-11-15, in-game 2026-07-14), captured by Claude Code driving the game window. Never used for fitting: the held-out check. Scan: `fm-oop2.db`; raw attributes: `raw-2026-07-14.csv` (both outside the repo). |
 | `oop-highlights.txt` | `read-highlights.ps1` output for the 39 out-of-possession roles (FM27, 2026-11-14). `apply-oop.js` turns it into the roles file. |
+| `genie-scout-default-weights.json` | Genie Scout's default rating coefficients, per position (eleven tabs, Winger included), transcribed by hand from screenshots of its "Edit Player Rating Coefficients" dialog, 2026-11-13. Reference only: nothing uses it, and how Genie Scout combines the numbers is not confirmed. Moved here from the unmerged branch `ccr-cd1bc86e-rzieq3` on 2026-11-18. |
 | `sio.json` | The sortitoutsi "FM26: Important Attributes for Every Role" page, parsed by `parse-sio.js`. The source of the 28 out-of-possession roles' key attributes. |
 
 ## Scripts

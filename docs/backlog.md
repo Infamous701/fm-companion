@@ -4,7 +4,8 @@ Everything we have discussed and not built, set aside, left unchecked or decided
 order itself is in `docs/design.md`; the research behind some items is in `docs/research.md`, which is kept in step
 with this file.
 
-Last updated 2026-11-17: CI added (section 7), its deferred parts in sections 2 and 6; shortlist undo and later ideas added (section 2). Before that 2026-11-16: sections 1 and 7 brought up to date with PRs #13-#18; start screen extras added (section 2). Before that 2026-11-15, out-of-possession roles
+Last updated 2026-11-18: section 7 brought up to date with PRs #19-#35 (shortlists, compare, save identity, the
+date cross-check removed, UI polish); merged branches checked and the Genie Scout weights kept in `research/roles/` (section 5). Before that 2026-11-17: CI added (section 7), its deferred parts in sections 2 and 6; shortlist undo and later ideas added (section 2). Before that 2026-11-16: sections 1 and 7 brought up to date with PRs #13-#18; start screen extras added (section 2). Before that 2026-11-15, out-of-possession roles
 parked (section 2), and 2026-11-14, after PR #8 (role ratings, attributes at potential, the Best roles card).
 
 **Status words:** **next** (the plan says so), **deferred** (wanted, not now), **parked** (set aside on purpose),
@@ -215,9 +216,12 @@ CI today is one Windows job (`.github/workflows/ci.yml`). Two additions were dis
 - [x] The database held scans of two different saves (Aveley and Liverpool). Rescanned clean 2026-11-17: only the
       Liverpool save is in `fm-companion.db`. The old file is kept as `fm-companion.db.bak-20261117` (with its Aveley
       save, shortlists and notes); delete it when it is no longer wanted.
-- [ ] The remote branch `ccr-cd1bc86e-rzieq3` (2026-11-13) holds two commits adding
-      `docs/genie-scout-default-weights.json` (Genie Scout's default rating coefficients, with a Winger tab), not on
-      `main` and used by nothing. Keep it as reference data (merge the file) or delete the branch: the user decides.
+- [x] The remote branch `ccr-cd1bc86e-rzieq3` (2026-11-13) held two commits adding Genie Scout's default rating
+      coefficients (with a Winger tab). Kept as reference data (the user's choice, 2026-11-18): the file is now
+      `research/roles/genie-scout-default-weights.json`, used by nothing. The branch can be deleted once that is on `main`.
+- [x] The branches of PRs #19-#35 (and the closed probe #29, `claude/ruleset-probe`) are gone from GitHub; checked
+      2026-11-18 with `git fetch --prune`. Only `main` and `ccr-cd1bc86e-rzieq3` are left on the remote, and only
+      `main` locally.
 
 ## 6. Decided against or skipped
 
@@ -249,6 +253,26 @@ CI today is one Windows job (`.github/workflows/ci.yml`). Two additions were dis
 
 ## 7. Closed recently
 
+- PRs #32-#35 merged 2026-11-17:
+  - Save identity (#32, #33): a save is the game's save name plus its Cloud/Local flag (`SAVE_SYSTEM + 0x28`, `+ 0x78`;
+    schema version 11), so two careers with the same manager name are two saves. Tests show a rewind leaves other saves
+    alone and a same-day reload keeps the history. Design in `docs/superpowers/specs/2026-11-17-save-identity-design.md`;
+    merging saves after a rename is deferred (section 2).
+  - The date cross-check against the rule manager's copy is removed (#34; why in section 6).
+  - UI polish (#35): one Positions and roles card in the player profile (the pitch beside the top 5 roles, the CA | PA
+    switch in its heading, a clicked role lights its position); the note folds to "Add note" or a two-line preview; the
+    ID under the photo; the taskbar shows the app icon; the start screen opens only from its button, Enter or Space; the
+    Settings row "Show" is now "Gender". New tip: `role-pick`.
+- Docs and CI follow-ups merged 2026-11-17: CI recorded in the docs (#26), CI on docs-only pull requests too (#27),
+  the deferred CI parts and the unenforced ruleset (#30), the clean rescan and milestone 3 parked (#31). #29 was a
+  throwaway probe of the ruleset, closed unmerged.
+- PRs #19-#24 merged 2026-11-16/17:
+  - Housekeeping (#19, #20): the README credits the role-list article, `docs/verification.md` notes game 27.0.1.0, and
+    `PlayerRoles.close` is no longer sent.
+  - Shortlists (#21-#23): named lists per save with a default, a note per person, the star, the Shortlists screen with
+    rename, bulk actions that ask first and the Added column; stars in the club squad tables; menus above the profile
+    drawer. Milestone 2 marked complete.
+  - Compare (#24): two to five people from the tables or the tray, At PA, ordering by a row, folding sections.
 - CI (#25, merged 2026-11-17): `.github/workflows/ci.yml` runs `npm ci`, `npm test`, `npm run build` and
   `cargo test --workspace` on Windows for every pull request and push to `main` (docs-only changes included, because the `test` check is required). First run
   15 min cold, about 4 min cached, green. `actions/checkout` and `actions/setup-node` bumped to v7 (Node 20 deprecation
