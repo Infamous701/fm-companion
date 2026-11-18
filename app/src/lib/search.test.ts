@@ -8,7 +8,7 @@ const DEFS = [d("pa", "Potential ability"), d("age", "Age"), d("attr.finishing",
 const gbp: MoneySetting = { currency: "GBP", rates: { GBP: 1, EUR: 1.15, USD: 1.32 }, period: "week" };
 
 const hit = (uid: number, kind: string, is_female = false): PersonHit =>
-  ({ uid, name: `P${uid}`, kind, age: 20, is_female, club: null, ca: 100, verification: null }) as PersonHit;
+  ({ uid, name: `P${uid}`, kind, age: 20, is_female, club: null, ca: 100 }) as PersonHit;
 
 describe("search intent", () => {
   it("is empty for nothing", () => {

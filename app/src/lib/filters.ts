@@ -165,7 +165,7 @@ const SYMBOL: Partial<Record<Op, string>> = { gte: "≥", lte: "≤", eq: "=", n
 
 /**
  * A field's name for a chip or a list, first letter capitalised ("pace" -> "Pace"). "(unverified)" and
- * "(hidden)" are notes for the verify screens and are dropped; so is ", pounds", because money is typed
+ * "(hidden)" are notes about how far a value has been checked and are dropped; so is ", pounds", because money is typed
  * and shown in the chosen currency. Units such as "(cm)" stay.
  */
 export const fieldLabel = (label: string): string => {

@@ -955,7 +955,7 @@ h2 {
 }
 
 
-/* The unique ID after the name: small and muted, there when it is needed (Verify, "Open in FM") and no louder. */
+/* The unique ID after the name: small and muted, there when it is needed ("Open in FM") and no louder. */
 .person-id {
   color: var(--muted);
   font-size: 0.8rem;
@@ -1538,133 +1538,6 @@ table.list.dense .row-photo {
 
 .hidden-group {
   opacity: 0.85;
-}
-
-/* ---- verification ---- */
-
-.verify-layout {
-  display: grid;
-  grid-template-columns: 330px minmax(0, 1fr);
-  gap: 18px;
-  align-items: start;
-}
-
-.verify-side {
-  position: sticky;
-  top: 70px;
-  max-height: calc(100vh - 90px);
-  overflow-y: auto;
-}
-
-@media (max-width: 960px) {
-  .verify-layout {
-    grid-template-columns: 1fr;
-  }
-  .verify-side {
-    position: static;
-    max-height: none;
-  }
-}
-
-.progress {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 12px 0;
-}
-
-.hits {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.hit {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0 8px;
-  padding: 7px 9px;
-  text-align: left;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.hit:hover {
-  background: var(--accent-soft);
-}
-
-.hit.selected {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.hit-name {
-  font-weight: 600;
-}
-
-.hit .muted {
-  grid-column: 1;
-}
-
-.hit .dot {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  align-self: center;
-}
-
-.dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  display: inline-block;
-}
-
-.dot.match {
-  background: var(--ok);
-}
-
-.dot.mismatch {
-  background: var(--bad);
-}
-
-.verify-bar {
-  position: sticky;
-  top: 62px;
-  z-index: 4;
-}
-
-.verify-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.verify-note {
-  margin-top: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.mark {
-  margin: 8px 0 0;
-}
-
-.mark.match {
-  color: var(--ok);
-}
-
-.mark.mismatch {
-  color: var(--bad);
 }
 
 /* ---- players ---- */

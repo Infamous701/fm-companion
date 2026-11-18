@@ -9,7 +9,6 @@ use crate::query::{
     expand, ClubRow, Filter, Op, PlayerRow, Query, Sort, StaffRow, Value, PERSONALITY,
 };
 use crate::roles::{self, BestRole, PlayerRoles};
-use crate::user::VerificationMark;
 use crate::{Result, Store, SCHEMA_VERSION};
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -103,7 +102,6 @@ pub struct PersonView {
     /// The eight hidden personality values, in the game's order; empty when not read.
     pub personality: Vec<NamedValue>,
     pub contract: Option<ContractView>,
-    pub verification: Option<VerificationMark>,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -228,8 +226,6 @@ pub struct PersonHit {
     /// The job of a member of staff (the contract's job type; see the UI's job names).
     pub job_type: Option<i64>,
     pub ca: i64,
-    /// The user's verification mark (`match` or `mismatch`), if there is one.
-    pub verification: Option<String>,
 }
 
 /// A club or a nation whose name matches a search ([`Store::search_places`]).
@@ -387,13 +383,12 @@ impl Store {
         let (today, _) = self.reference_date()?;
         let sql = expand(
             "SELECT pe.person_uid, pe.display_name, pe.kind, {age}, pe.is_female, cl.name,
-                    COALESCE(pl.current_ability, st.current_ability, 0), v.result, co.job_type, co.club_uid
+                    COALESCE(pl.current_ability, st.current_ability, 0), co.job_type, co.club_uid
              FROM person pe
              LEFT JOIN player pl ON pl.person_uid = pe.person_uid
              LEFT JOIN staff st ON st.person_uid = pe.person_uid
              LEFT JOIN contract co ON co.person_uid = pe.person_uid
              LEFT JOIN club cl ON cl.club_uid = co.club_uid
-             LEFT JOIN verification v ON v.person_uid = pe.person_uid
              WHERE (pe.person_uid = ?1 OR pe.display_name LIKE ?2 ESCAPE '\\')
                AND (?7 <> 1 OR pl.person_uid IS NOT NULL)
                AND (?7 <> 2 OR st.person_uid IS NOT NULL)
@@ -423,17 +418,16 @@ impl Store {
                     age: r.get(3)?,
                     is_female: r.get(4)?,
                     club: r.get(5)?,
-                    club_uid: r.get(9)?,
-                    job_type: r.get(8)?,
+                    club_uid: r.get(8)?,
+                    job_type: r.get(7)?,
                     ca: r.get(6)?,
-                    verification: r.get(7)?,
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(rows)
     }
 
-    /// What every person has: identity, personality, contract, and the user's verification mark.
+    /// What every person has: identity, personality, contract.
     fn person_view(&self, uid: u32) -> Result<Option<PersonView>> {
         let (today, _) = self.reference_date()?;
         let sql = format!(
@@ -473,7 +467,6 @@ impl Store {
                     name_is_unique: r.get(7)?,
                     personality: if personality.len() == PERSONALITY.len() { personality } else { Vec::new() },
                     contract: None,
-                    verification: None,
                 })
             })
             .optional()?;
@@ -510,7 +503,6 @@ impl Store {
                 },
             )
             .optional()?;
-        p.verification = self.verification_get(uid)?;
         Ok(person)
     }
 

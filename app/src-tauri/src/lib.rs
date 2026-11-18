@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use fm_layout::LayoutSet;
 use fm_store::{
     ClubProfile, ClubRow, DbSummary, FieldDef, Page, PersonHit, PersonLists, PlaceHit, PlayerProfile, PlayerRow, Preset, PresetDef, Query,
-    Shortlist, ShortlistEntry, StaffProfile, StaffRow, Store, Subject, Suggested, VerificationCounts, VerificationEntry, VerificationResult,
+    Shortlist, ShortlistEntry, StaffProfile, StaffRow, Store, Subject, Suggested,
 };
 use serde::Serialize;
 use tauri::{Emitter, Manager};
@@ -292,21 +292,6 @@ async fn person_photo(state: tauri::State<'_, AppState>, uid: u32) -> Result<Opt
     tauri::async_runtime::spawn_blocking(move || photos.data_url(uid)).await.map_err(|e| e.to_string())
 }
 
-#[tauri::command]
-fn verification_set(
-    state: tauri::State<AppState>,
-    uid: u32,
-    result: VerificationResult,
-    note: Option<String>,
-) -> Result<(), String> {
-    with_store(&state, |s| db(s.verification_set(uid, result, note.as_deref().filter(|n| !n.trim().is_empty()))))
-}
-
-#[tauri::command]
-fn verification_clear(state: tauri::State<AppState>, uid: u32) -> Result<bool, String> {
-    with_store(&state, |s| db(s.verification_clear(uid)))
-}
-
 // ---- shortlists and notes (per save: the save of the latest complete scan)
 
 #[tauri::command]
@@ -379,16 +364,6 @@ fn person_lists(state: tauri::State<AppState>, uid: u32) -> Result<PersonLists, 
 #[tauri::command]
 fn note_set(state: tauri::State<AppState>, uid: u32, note: String) -> Result<(), String> {
     with_store(&state, |s| db(s.note_set(uid, &note)))
-}
-
-#[tauri::command]
-fn verification_counts(state: tauri::State<AppState>) -> Result<VerificationCounts, String> {
-    with_store(&state, |s| db(s.verification_counts()))
-}
-
-#[tauri::command]
-fn verifications(state: tauri::State<AppState>) -> Result<Vec<VerificationEntry>, String> {
-    with_store(&state, |s| db(s.verifications()))
 }
 
 #[tauri::command]
@@ -582,10 +557,6 @@ pub fn run() {
             photos_status,
             photos_pick_folder,
             photos_set_folder,
-            verification_set,
-            verification_clear,
-            verification_counts,
-            verifications,
             shortlists,
             shortlist_entries,
             shortlist_create,

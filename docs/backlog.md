@@ -226,8 +226,6 @@ DLL's size or hash as well as its version.
 
 - **A player with no position rated 12+.** The Positions and roles card shows the pitch and the plain position list in place of the roles; covered by unit tests only, not seen
   in the app.
-- **The Verify view** with the new profile. The switch's indent there is 23 px (the cards' inset) and was never
-  opened or measured; 20 px would match the drawer's 3 px offset.
 - **Role order against the game.** Only the players collected so far were compared (about 216 lists). The top 5 is
   untested against the game's own screen for most players.
 - **Left and right sides.** In-possession role lists seen on one side only are assumed mirrored (DL/DR, WBL/WBR,
@@ -265,7 +263,7 @@ DLL's size or hash as well as its version.
 | **Greying out the PA segment for players at their ceiling** | The segment works like any other. |
 | **A side-by-side in / out of possession layout** | Cramped at the profile's 700 px width. |
 | **Words on the switch** ("Current / Potential") | Kept `CA 172 \| PA 200`; the values are on the switch, the pills are a bare `PA` and only in PA mode. |
-| **Removing the CA / PA tiles from the header** | They are the identity card and the Verify view's comparison with the editor. |
+| **Removing the CA / PA tiles from the header** | They are the identity card (and were the Verify view's comparison with the editor, until it was removed 2026-11-18). |
 | **A provisional out-of-possession ranking** from the article's key attributes | Names and positions are unconfirmed and 2-3 attributes cannot separate roles. |
 | **A clickable mockup page** of the layouts | Offered, not needed. |
 | **The in-game stars** as a signal for role ratings | They depend on the viewing club's staff and do not always follow the list's order (Burrowes at AML: a 1-star role above a 1.5-star one); the order is the signal. |

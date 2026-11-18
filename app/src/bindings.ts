@@ -95,11 +95,7 @@ club_uid: number | null,
 /**
  * The job of a member of staff (the contract's job type; see the UI's job names).
  */
-job_type: number | null, ca: number, 
-/**
- * The user's verification mark (`match` or `mismatch`), if there is one.
- */
-verification: string | null, };
+job_type: number | null, ca: number, };
 
 export type PlaceHit = { 
 /**
@@ -287,7 +283,7 @@ name_is_unique: boolean,
 /**
  * The eight hidden personality values, in the game's order; empty when not read.
  */
-personality: Array<NamedValue>, contract: ContractView | null, verification: VerificationMark | null, };
+personality: Array<NamedValue>, contract: ContractView | null, };
 
 export type ContractView = { club: string | null, club_uid: number | null, 
 /**
@@ -405,18 +401,6 @@ export type TeamView = { team_id: number, team_type: number, reputation: number 
 players: number, };
 
 export type SquadPlace = { uid: number, team_id: number, };
-
-export type VerificationResult = "match" | "mismatch";
-
-export type VerificationMark = { result: string, note: string | null, checked_at: string, 
-/**
- * The scan and layout the person was checked in.
- */
-scan_id: number, layout_id: string, };
-
-export type VerificationEntry = { uid: number, name: string | null, kind: string | null, mark: VerificationMark, };
-
-export type VerificationCounts = { matches: number, mismatches: number, };
 
 export type Shortlist = { id: number, name: string, 
 /**

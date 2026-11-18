@@ -85,7 +85,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const l = await api.layoutStatus();
         if (!cancelled) setLayout(l);
       } catch {
-        /* the Verify screen shows its own message when there is no layout information */
+        /* without layout information no unverified badges are shown */
       }
     })();
     return () => {

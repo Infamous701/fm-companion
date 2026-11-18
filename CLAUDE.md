@@ -39,8 +39,9 @@ staff and clubs. Windows first, Mac later.
   (filtered, sorted, paged player/staff/club lists, profiles, shortlist, saved filters, settings and
   verification marks; filters are built in Rust from a whitelist, never from UI SQL); and the app
   scaffold (`app/`: Tauri 2 shell `app/src-tauri` = crate `fm-app`, React + TypeScript + Vite UI)
-  showing a summary of the database, and the Verify view (search by name or ID, FM-style profiles with
-  unverified fields badged, match/mismatch marks stored in the database, "n of 20 checked"), and step 7: the app scans the game itself (`fm-sync` crate = the pipeline shared with
+  showing a summary of the database (the Verify view, a match/mismatch check of single people against the game, was
+  built for the milestone 1 spot-check and removed on 2026-11-18; its 5 marks stay in the `verification` table, no longer read by
+  the app; unverified fields are still badged from the layout), and step 7: the app scans the game itself (`fm-sync` crate = the pipeline shared with
   `fm-cli scan`; a background thread, `scan-status` events, a bar under the header with an Update button).
   The app scans when it opens if FM is running; if not, it shows the last scan. Step 4 is built: the
   Players tab (filters are typed on one line in the top-bar search box, e.g. `pa 150- age -21 fin 15 pos st,aml`;
@@ -165,7 +166,7 @@ staff and clubs. Windows first, Mac later.
 - The app writes `app.log` (start, window close, exit, panics) to `%APPDATA%\dev.fmcompanion.app\`.
   Env overrides: `FM_DB`, `FM_LAYOUTS`, `FM_GRAPHICS`. A UI can be driven and screenshotted without touching the mouse
   by launching the built exe with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333` and
-  connecting over the DevTools protocol (use a copy of the database, since the Verify buttons write).
+  connecting over the DevTools protocol (use a copy of the database, since the shortlist stars and notes write).
 - The UI's types are generated from the Rust types: `app/src/bindings.ts` (ts-rs). After changing a
   type in `fm-store` or `fm-app`, run `UPDATE_BINDINGS=1 cargo test -p fm-app --test bindings`.
 - Attributes at potential (research, a detour from the plan): `models/fm27-potential.json` projects a player's

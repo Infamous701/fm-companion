@@ -33,7 +33,6 @@ import {
   Settings,
   Shield,
   Star,
-  ShieldCheck,
   SlidersHorizontal,
   Trash2,
   UserRound,
@@ -49,7 +48,6 @@ export const StaffIcon = icon(Briefcase, 18);
 export const ClubsIcon = icon(Shield, 18);
 /** The neutral silhouette shown where a person has no photo. */
 export const SilhouetteIcon = icon(UserRound, 56);
-export const VerifyIcon = icon(ShieldCheck, 18);
 export const DatabaseIcon = icon(Database, 18);
 export const RefreshIcon = icon(RefreshCw, 16);
 export const SearchIcon = icon(Search, 16);

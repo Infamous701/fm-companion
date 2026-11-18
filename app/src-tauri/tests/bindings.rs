@@ -57,10 +57,6 @@ fn generate() -> String {
         TeamView::decl(),
         SquadPlace::decl(),
         // the user's own data
-        VerificationResult::decl(),
-        VerificationMark::decl(),
-        VerificationEntry::decl(),
-        VerificationCounts::decl(),
         Shortlist::decl(),
         PersonLists::decl(),
         ShortlistEntry::decl(),

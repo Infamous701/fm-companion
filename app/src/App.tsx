@@ -14,7 +14,6 @@ import { Clubs } from "./views/Clubs";
 import { Shortlists } from "./views/Shortlists";
 import { Staff } from "./views/Staff";
 import { Summary } from "./views/Summary";
-import { Verify } from "./views/Verify";
 
 export function App() {
   return (
@@ -104,7 +103,6 @@ function Shell() {
         {view === "staff" && <Staff open={staffOpen} onOpened={() => setStaffOpen(null)} />}
         {view === "clubs" && <Clubs open={clubOpen} onOpened={() => setClubOpen(null)} />}
         {view === "shortlists" && <Shortlists />}
-        {view === "verify" && <Verify />}
         {view === "summary" && <Summary />}
       </main>
       </NavProvider>

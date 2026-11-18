@@ -3,7 +3,6 @@ mod common;
 use common::{count, player, sample, staff, TempDb};
 use fm_store::{
     Contract, Filter, Op, PersonKind, PresetDef, Query, ScanData, Sort, Store, StoreError, Subject, Value,
-    VerificationResult,
 };
 
 // ---- helpers
@@ -705,7 +704,6 @@ fn profiles() {
     assert_eq!(p.person.personality.len(), 8);
     assert_eq!((p.person.personality[0].name.as_str(), p.person.personality[0].value), ("adaptability", 16));
     assert_eq!(p.person.personality[7].name, "controversy");
-    assert_eq!(p.person.verification, None);
 
     // names shared by two people are flagged
     assert!(!s.player_profile(3).unwrap().unwrap().person.name_is_unique);
@@ -782,7 +780,7 @@ fn searching_for_people() {
 
     // what a result row carries
     let h = &hits("haaland")[0];
-    assert_eq!((h.uid, h.age, h.club.as_deref(), h.ca, h.is_female, h.verification.as_deref()), (1, Some(29), Some("Manchester City"), 194, false, None));
+    assert_eq!((h.uid, h.age, h.club.as_deref(), h.ca, h.is_female), (1, Some(29), Some("Manchester City"), 194, false));
     let w = hits("olivia");
     assert!(w[0].is_female);
 
@@ -790,10 +788,6 @@ fn searching_for_people() {
     assert!(hits("").is_empty() && hits("a").is_empty() && hits("  ").is_empty());
     assert!(hits("%%").is_empty() && hits("__").is_empty());
     assert_eq!(s.search_people("smith", 2).unwrap().len(), 2, "the limit applies");
-
-    // the user's mark shows in the result
-    s.verification_set(1, VerificationResult::Match, None).unwrap();
-    assert_eq!(hits("haaland")[0].verification.as_deref(), Some("match"));
 }
 
 #[test]
@@ -1130,41 +1124,6 @@ fn settings() {
     assert_eq!(s.setting_get("currency").unwrap().as_deref(), Some("USD"));
     assert_eq!(s.setting_get("rate.EUR").unwrap().as_deref(), Some("1.13"));
     assert!(invalid(s.setting_set(" ", "x")).contains("key"));
-}
-
-#[test]
-fn verification_marks() {
-    let mut s = Store::open_in_memory().unwrap();
-    assert!(invalid(s.verification_set(1, VerificationResult::Match, None)).contains("no scan"));
-    let scan = s.write_scan(&data()).unwrap();
-
-    s.verification_set(1, VerificationResult::Match, None).unwrap();
-    s.verification_set(2, VerificationResult::Mismatch, Some("height shows 179")).unwrap();
-    assert!(invalid(s.verification_set(999, VerificationResult::Match, None)).contains("nobody"));
-    let c = s.verification_counts().unwrap();
-    assert_eq!((c.matches, c.mismatches), (1, 1));
-
-    // the mark is on the profile, with the scan and layout it was checked in
-    let m = s.player_profile(2).unwrap().unwrap().person.verification.unwrap();
-    assert_eq!((m.result.as_str(), m.note.as_deref(), m.scan_id, m.layout_id.as_str()), ("mismatch", Some("height shows 179"), scan.scan_id, "fm27-27.0"));
-    assert_eq!(s.verifications().unwrap().len(), 2);
-    assert_eq!(s.verifications().unwrap().iter().find(|e| e.uid == 1).unwrap().name.as_deref(), Some("Erling Haaland"));
-
-    // marking again replaces the mark
-    s.verification_set(2, VerificationResult::Match, None).unwrap();
-    let c = s.verification_counts().unwrap();
-    assert_eq!((c.matches, c.mismatches), (2, 0));
-    assert_eq!(s.player_profile(2).unwrap().unwrap().person.verification.unwrap().note, None);
-
-    // marks survive a rescan and still say which scan they were made in
-    let next = s.write_scan(&data()).unwrap();
-    assert_ne!(next.scan_id, scan.scan_id);
-    assert_eq!(s.verification_counts().unwrap().matches, 2);
-    assert_eq!(s.player_profile(1).unwrap().unwrap().person.verification.unwrap().scan_id, scan.scan_id);
-
-    assert!(s.verification_clear(1).unwrap());
-    assert!(!s.verification_clear(1).unwrap());
-    assert_eq!(s.verification_counts().unwrap().matches, 1);
 }
 
 #[test]

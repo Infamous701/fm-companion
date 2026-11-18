@@ -25,9 +25,6 @@ import type {
   StaffRow,
   Subject,
   Suggested,
-  VerificationCounts,
-  VerificationEntry,
-  VerificationResult,
 } from "../bindings";
 
 /** A command failed: the message is already written for the user. */
@@ -67,12 +64,6 @@ export const api = {
   photosPickFolder: () => call<string | null>("photos_pick_folder"),
   /** Uses this folder for pictures and remembers it; null goes back to finding it automatically. */
   photosSetFolder: (path: string | null) => call<PhotosStatus>("photos_set_folder", { path }),
-
-  verificationSet: (uid: number, result: VerificationResult, note: string | null) =>
-    call<void>("verification_set", { uid, result, note }),
-  verificationClear: (uid: number) => call<boolean>("verification_clear", { uid }),
-  verificationCounts: () => call<VerificationCounts>("verification_counts"),
-  verifications: () => call<VerificationEntry[]>("verifications"),
 
   // shortlists and notes, for the save of the latest scan
   shortlists: () => call<Shortlist[]>("shortlists"),

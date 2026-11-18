@@ -85,7 +85,7 @@ The layout files carry the same status field by field (`verified`, `unverified_k
 - 482 club-class objects fail the shape check (no teams or no plausible name).
 - 99,003 players store a value of 0 (mostly low ability); what FM shows for them is not checked.
 
-## Verify-screen results so far (2026-11-10)
+## Verify-screen results (2026-11-10; the screen was removed 2026-11-18)
 
 Five people checked: one match, four marked mismatch. Read from the `verification` table.
 
@@ -113,8 +113,8 @@ a stale scan and a currency rate, not decoding errors. Rescan before comparing v
 
 ## Still to do
 
-- Milestone 1 is closed. The planned 20-person check was ended by the user at 5 people (see above). More can be
-  done any time on the Verify screen (`cd app; npm run tauri dev`, Verify tab). Fields still unverified (value,
+- Milestone 1 is closed. The planned 20-person check was ended by the user at 5 people (see above). The Verify screen was removed on
+  2026-11-18 (nothing left for it to do; after a game update the check is the scan-into-a-copy comparison). Fields still unverified (value,
   morale, hidden attributes, seven of eight personality values) are badged on screen from the layout.
 - Scan history (`person_snapshot`) started clean on 2026-11-17: `fm-companion.db` was moved aside (kept as
   `fm-companion.db.bak-20261117`) and the Liverpool save rescanned. 110,762 players, 65,298 staff, 36,353 clubs, game

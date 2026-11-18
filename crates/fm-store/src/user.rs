@@ -1,4 +1,4 @@
-//! The user's own data: shortlists, notes, saved filters, settings and verification marks. A scan never
+//! The user's own data: shortlists, notes, saved filters, and settings. A scan never
 //! touches any of it (the tables are not in the write path's "replace current state" list).
 
 use rusqlite::{params, OptionalExtension};
@@ -9,52 +9,6 @@ use crate::{Result, Store, StoreError};
 
 fn invalid<T>(msg: impl Into<String>) -> Result<T> {
     Err(StoreError::Invalid(msg.into()))
-}
-
-// ---- verification marks
-
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum VerificationResult {
-    Match,
-    Mismatch,
-}
-
-impl VerificationResult {
-    fn as_str(self) -> &'static str {
-        match self {
-            VerificationResult::Match => "match",
-            VerificationResult::Mismatch => "mismatch",
-        }
-    }
-}
-
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct VerificationMark {
-    pub result: String,
-    pub note: Option<String>,
-    pub checked_at: String,
-    /// The scan and layout the person was checked in.
-    pub scan_id: i64,
-    pub layout_id: String,
-}
-
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct VerificationEntry {
-    pub uid: u32,
-    pub name: Option<String>,
-    pub kind: Option<String>,
-    pub mark: VerificationMark,
-}
-
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-pub struct VerificationCounts {
-    pub matches: i64,
-    pub mismatches: i64,
 }
 
 // ---- shortlists, notes and presets
@@ -538,90 +492,4 @@ impl Store {
         Ok(())
     }
 
-    /// Marks a person as checked against the game, in the latest scan.
-    pub fn verification_set(&self, uid: u32, result: VerificationResult, note: Option<&str>) -> Result<()> {
-        let scan: Option<(i64, String)> = self
-            .conn
-            .query_row(
-                "SELECT scan_id, layout_id FROM scan WHERE status = 'complete' ORDER BY scan_id DESC LIMIT 1",
-                [],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
-            .optional()?;
-        let Some((scan_id, layout_id)) = scan else { return invalid("there is no scan yet") };
-        let exists: bool = self
-            .conn
-            .query_row("SELECT 1 FROM person WHERE person_uid = ?1", params![uid], |_| Ok(true))
-            .optional()?
-            .unwrap_or(false);
-        if !exists {
-            return invalid(format!("nobody has id {uid}"));
-        }
-        self.conn.execute(
-            "INSERT INTO verification (person_uid, scan_id, layout_id, result, note)
-             VALUES (?1, ?2, ?3, ?4, ?5)
-             ON CONFLICT (person_uid) DO UPDATE SET scan_id = excluded.scan_id, layout_id = excluded.layout_id,
-                 result = excluded.result, note = excluded.note, checked_at = datetime('now')",
-            params![uid, scan_id, layout_id, result.as_str(), note],
-        )?;
-        Ok(())
-    }
-
-    pub fn verification_clear(&self, uid: u32) -> Result<bool> {
-        Ok(self.conn.execute("DELETE FROM verification WHERE person_uid = ?1", params![uid])? > 0)
-    }
-
-    pub(crate) fn verification_get(&self, uid: u32) -> Result<Option<VerificationMark>> {
-        Ok(self
-            .conn
-            .query_row(
-                "SELECT result, note, checked_at, scan_id, layout_id FROM verification WHERE person_uid = ?1",
-                params![uid],
-                |r| {
-                    Ok(VerificationMark {
-                        result: r.get(0)?,
-                        note: r.get(1)?,
-                        checked_at: r.get(2)?,
-                        scan_id: r.get(3)?,
-                        layout_id: r.get(4)?,
-                    })
-                },
-            )
-            .optional()?)
-    }
-
-    /// Everyone marked so far, most recent first.
-    pub fn verifications(&self) -> Result<Vec<VerificationEntry>> {
-        let mut st = self.conn.prepare(
-            "SELECT v.person_uid, p.display_name, p.kind, v.result, v.note, v.checked_at, v.scan_id, v.layout_id
-             FROM verification v LEFT JOIN person p ON p.person_uid = v.person_uid
-             ORDER BY v.checked_at DESC, v.person_uid",
-        )?;
-        let rows = st
-            .query_map([], |r| {
-                Ok(VerificationEntry {
-                    uid: r.get(0)?,
-                    name: r.get(1)?,
-                    kind: r.get(2)?,
-                    mark: VerificationMark {
-                        result: r.get(3)?,
-                        note: r.get(4)?,
-                        checked_at: r.get(5)?,
-                        scan_id: r.get(6)?,
-                        layout_id: r.get(7)?,
-                    },
-                })
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(rows)
-    }
-
-    pub fn verification_counts(&self) -> Result<VerificationCounts> {
-        let (matches, mismatches) = self.conn.query_row(
-            "SELECT IFNULL(SUM(result = 'match'), 0), IFNULL(SUM(result = 'mismatch'), 0) FROM verification",
-            [],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )?;
-        Ok(VerificationCounts { matches, mismatches })
-    }
 }
