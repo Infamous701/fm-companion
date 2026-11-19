@@ -242,6 +242,12 @@ fn club_profile(state: tauri::State<AppState>, uid: u32) -> Result<Option<ClubPr
     with_store(&state, |s| db(s.club_profile(uid)))
 }
 
+/// A nation's national teams, men's and women's, with their squads.
+#[tauri::command]
+fn national_profile(state: tauri::State<AppState>, uid: u32) -> Result<Option<fm_store::NationalProfile>, String> {
+    with_store(&state, |s| db(s.national_profile(uid)))
+}
+
 /// The setting that holds the folder the user chose for pictures ("" or missing: find it automatically).
 const GRAPHICS_SETTING: &str = "graphics_dir";
 
@@ -553,6 +559,7 @@ pub fn run() {
             player_profile,
             staff_profile,
             club_profile,
+            national_profile,
             person_photo,
             photos_status,
             photos_pick_folder,

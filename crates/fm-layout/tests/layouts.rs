@@ -65,7 +65,7 @@ fn fm27_inherits_from_fm26_and_overrides() {
     assert!(matches!(l.abi("nope"), Err(LayoutError::NoAbi { .. })));
     // class names are fm27's own; club/team offsets added by fm27
     assert_eq!(l.class_names["player"], ".?AVACTUAL_PLAYER@db@@");
-    assert_eq!(l.class_names.len(), 6);
+    assert_eq!(l.class_names.len(), 10); // with the national team and contract classes
     assert_eq!(l.class_offset("club").unwrap(), Offset(0));
     assert!(set.get("fm26-26.3").unwrap().class_names.is_empty());
 }
@@ -138,7 +138,7 @@ fn fm27_marks_the_checked_staff_attributes_verified() {
     assert!(!u.contains(&"person.job_preferences".to_string()));
     let x5: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes.")).collect();
     let plain: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes_plain.")).collect();
-    assert_eq!((x5.len(), plain.len(), u.len()), (5, 23, 39));
+    assert_eq!((x5.len(), plain.len(), u.len()), (5, 23, 44)); // 44: the four national_team_container fields and contract.person
     // personality: adaptability was checked in the game, the other seven were not
     let pers: Vec<&String> = u.iter().filter(|f| f.starts_with("person.personality.")).collect();
     assert_eq!(pers.len(), 7);

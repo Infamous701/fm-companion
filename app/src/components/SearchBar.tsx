@@ -164,6 +164,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
   const openStaff = (h: PersonHit) =>
     openRecent({ kind: "staff", uid: h.uid, name: h.name, meta: personMeta(staffJobLabel(h.job_type), h.club), ca: h.ca });
   const openClub = (p: PlaceHit) => openRecent({ kind: "club", uid: p.uid, name: p.name, meta: clubMeta(p), ca: null });
+  const openNation = (p: PlaceHit) => openRecent({ kind: "nation", uid: p.uid, name: p.name, meta: "National teams", ca: null });
   const seeAll = () => {
     onRequest({ kind: "filters", filters: [nameFilter(nameText)] });
     remember((x) => addSearch(x, text));
@@ -173,6 +174,11 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
   /** Staff at a club: a filter on the Staff list. */
   const staffAt = (p: PlaceHit) => {
     onRequest({ kind: "staffFilters", filters: [{ field: "club", op: "eq", value: p.name }] });
+    done();
+  };
+  /** Staff of a nation (their nationality): a filter on the Staff list. */
+  const staffFrom = (p: PlaceHit) => {
+    onRequest({ kind: "staffFilters", filters: [{ field: "nation", op: "eq", value: p.name }] });
     done();
   };
   /** Every member of staff, or every club, whose name matches: the Staff or Clubs list filtered by name. */
@@ -214,12 +220,12 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
     else if (history.searches[i - history.opened.length]) runSearch(history.searches[i - history.opened.length]);
   };
 
-  /** The row at `i` in the arrow-key order: players, staff, clubs, nations. `alt` (Shift+Enter) lists a club's players. */
+  /** The row at `i` in the arrow-key order: players, staff, clubs, nations. `alt` (Shift+Enter) lists a club's or a nation's players. */
   const pick = (i: number, alt = false) => {
     if (rows[i]) openPlayer(rows[i]);
     else if (staffRows[i - firstStaff]) openStaff(staffRows[i - firstStaff]);
     else if (clubRows[i - firstClub]) (alt ? filterBy : openClub)(clubRows[i - firstClub]);
-    else if (nationRows[i - firstNation]) filterBy(nationRows[i - firstNation]);
+    else if (nationRows[i - firstNation]) (alt ? filterBy : openNation)(nationRows[i - firstNation]);
     else return false;
     return true;
   };
@@ -359,7 +365,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
             >
               <span className="gsearch-name">
                 {p.name}
-                {p.kind !== "player" && <span className="gsearch-kind">{p.kind === "staff" ? "Staff" : "Club"}</span>}
+                {p.kind !== "player" && <span className="gsearch-kind">{p.kind === "staff" ? "Staff" : p.kind === "club" ? "Club" : "Nation"}</span>}
               </span>
               <span className="gsearch-meta muted">{p.meta}</span>
               <span className="gsearch-ca">{p.ca ?? ""}</span>
@@ -561,24 +567,29 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                 <GenderHint n={clubView.hidden} more={clubRows.length > 0} gender={gender} onShowBoth={() => setGender("both")} />
               )}
 
-              {nationRows.length > 0 && <SectionHead title="Filter Players by nation" sep />}
+              {nationRows.length > 0 && <SectionHead title="Nations" sep />}
               {nationRows.map((p, j) => {
                 const i = firstNation + j;
                 return (
-                  <button
+                  <div
                     key={`nation:${p.uid}`}
-                    role="option"
-                    aria-selected={i === active}
-                    className={i === active ? "gsearch-row active" : "gsearch-row"}
+                    className={i === active ? "gsearch-row gsearch-split active" : "gsearch-row gsearch-split"}
                     onMouseEnter={() => setActive(i)}
-                    onClick={() => filterBy(p)}
                   >
-                    <span className="gsearch-name">
-                      <ListBadge kind="nation" uid={p.uid} name={p.name} />
-                      {p.name}
-                    </span>
-                    <span className="gsearch-meta muted">Nation</span>
-                  </button>
+                    <button role="option" aria-selected={i === active} className="gsearch-split-main" title={`Open ${p.name}'s national teams`} onClick={() => openNation(p)}>
+                      <span className="gsearch-name">
+                        <ListBadge kind="nation" uid={p.uid} name={p.name} />
+                        {p.name}
+                      </span>
+                      <span className="gsearch-meta muted">National teams</span>
+                    </button>
+                    <button className="gsearch-side" title={`List the players from ${p.name} (Shift+Enter)`} onClick={() => filterBy(p)}>
+                      Players from this nation
+                    </button>
+                    <button className="gsearch-side" title={`List the staff from ${p.name}`} onClick={() => staffFrom(p)}>
+                      Staff from this nation
+                    </button>
+                  </div>
                 );
               })}
               {parsedHint(intent.parsed, tried)}

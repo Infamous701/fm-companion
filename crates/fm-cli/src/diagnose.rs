@@ -27,6 +27,10 @@ pub struct Args {
     /// Directory holding the layout files.
     #[arg(long, default_value = "layouts")]
     layouts: PathBuf,
+
+    /// List every class whose name contains this text (any case), however few instances it has.
+    #[arg(long, default_value = "NATION")]
+    classes_matching: String,
 }
 
 fn method(m: Method) -> &'static str {
@@ -166,6 +170,18 @@ pub fn run(args: &Args) -> Result<()> {
             c.info.type_name
         );
     }
+    // Every class whose name contains the text (NATION by default: where national teams live), however few instances.
+    let want = args.classes_matching.to_uppercase();
+    println!("classes with {want} in the name:");
+    for c in report.classes.iter().filter(|c| c.info.type_name.to_uppercase().contains(&want)) {
+        println!(
+            "  {:>9}  {:>9}  {:>11}  {}",
+            c.slots,
+            format!("0x{:X}", c.info.class_offset),
+            format!("0x{:X}", c.info.vtable - module.base),
+            c.info.type_name
+        );
+    }
 
     let clock = fm_scan::read_clock(mem.as_ref(), layout, &cands, &report.classes)?;
     match clock.current_iso() {
@@ -237,6 +253,13 @@ pub fn run(args: &Args) -> Result<()> {
     }
     for (ty, n) in c.team_types.iter().take(5) {
         println!("      {n:>7}  {ty}");
+    }
+
+    if !c.rejected.is_empty() {
+        println!("rejected club objects ({}): name | team count", c.rejected.len());
+        for line in &c.rejected {
+            println!("      {line}");
+        }
     }
 
     println!("total time   {}", secs(total.elapsed()));

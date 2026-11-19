@@ -362,6 +362,12 @@ const PLAYER_COLS: &[Col] = &[
     colc("club_uid", "Club id (internal)", "Contract", Number, "co.club_uid"),
     colc("division", "Division", "Contract", Text, "comp.name"),
     colc("team_type", "Team type (0 first team)", "Contract", Number, "t.team_type"),
+    // The national team that lists the player: the senior one first, then the oldest age level (schema version 12).
+    col("intl_nation", "National team", "International", Text, "(SELECT n2.name FROM national_squad ns JOIN national_team nt USING (national_team_id) JOIN nation n2 ON n2.nation_uid = nt.nation_uid WHERE ns.person_uid = pe.person_uid ORDER BY nt.team_type LIMIT 1)"),
+    col("intl_nation_uid", "National team nation id (internal)", "International", Number, "(SELECT nt.nation_uid FROM national_squad ns JOIN national_team nt USING (national_team_id) WHERE ns.person_uid = pe.person_uid ORDER BY nt.team_type LIMIT 1)"),
+    col("intl_team_type", "National team type (0 senior)", "International", Number, "(SELECT nt.team_type FROM national_squad ns JOIN national_team nt USING (national_team_id) WHERE ns.person_uid = pe.person_uid ORDER BY nt.team_type LIMIT 1)"),
+    // A job at a national team of this nation (schema version 13): how a nation's staff are listed, players who coach too.
+    col("intl_job_nation_uid", "National team job, nation id (internal)", "International", Number, "(SELECT nt.nation_uid FROM national_staff nst JOIN national_team nt USING (national_team_id) WHERE nst.person_uid = pe.person_uid ORDER BY nt.team_type LIMIT 1)"),
     col("value", "Value, pounds (unverified)", "Contract", Number, "pl.value"),
     col("not_for_sale", "Not for sale", "Contract", Bool, "IFNULL(co.not_for_sale, 0)"),
     colc("wage", "Weekly wage, pounds", "Contract", Number, "co.weekly_wage"),
@@ -398,6 +404,7 @@ const STAFF_COLS: &[Col] = &[
     col("world_reputation", "World reputation", "Ability", Number, "st.world_reputation"),
     col("preferred_job", "Preferred job (index)", "Job", Number, "st.preferred_job"),
     colc("job_type", "Contract job type", "Job", Number, "co.job_type"),
+    col("intl_job_nation_uid", "National team job, nation id (internal)", "International", Number, "(SELECT nt.nation_uid FROM national_staff nst JOIN national_team nt USING (national_team_id) WHERE nst.person_uid = pe.person_uid ORDER BY nt.team_type LIMIT 1)"),
     col("has_contract", "Has a contract", "Contract", Bool, "(co.person_uid IS NOT NULL)"),
     colc("club", "Club", "Contract", Text, "cl.name"),
     colc("club_uid", "Club id (internal)", "Contract", Number, "co.club_uid"),
@@ -774,6 +781,10 @@ enum Target {
     List(Option<i64>),
     /// The date someone went on a list: on the given list, or (with none) the first time they went on any list.
     Added(Option<i64>),
+    /// Among the people a fixed subquery lists (`national.<nation id>`: in one of its squads; `national_staff.<nation id>`:
+    /// with a job at one of its teams). The id is a parsed number, so the SQL is safe. Like a list, the database starts
+    /// from the few people listed.
+    Members(String),
 }
 
 /// The list a query is about: the one named by a `list.<id>` = true filter, if any. The `added` field is the date on
@@ -863,6 +874,21 @@ fn lookup(conn: &Connection, sp: &Spec, field: &str, list: Option<i64>) -> Resul
         }
         return Ok(Target::Added(list));
     }
+    // a nation's squads and staff (schema versions 12 and 13): internal fields, not in the field catalogue
+    for (prefix, members) in [
+        ("national.", "SELECT ns.person_uid FROM national_squad ns JOIN national_team nt USING (national_team_id) WHERE nt.nation_uid = "),
+        ("national_staff.", "SELECT nst.person_uid FROM national_staff nst JOIN national_team nt USING (national_team_id) WHERE nt.nation_uid = "),
+    ] {
+        if let Some(id) = field.strip_prefix(prefix) {
+            if sp.subject == Subject::Club {
+                return invalid(format!("'{field}': clubs are not in national teams"));
+            }
+            return match id.parse::<u32>() {
+                Ok(n) if id.bytes().all(|c| c.is_ascii_digit()) => Ok(Target::Members(format!("{members}{n}"))),
+                _ => invalid(format!("'{field}': a nation is named by its number")),
+            };
+        }
+    }
     if field == "shortlisted" || field.starts_with("list.") {
         if sp.subject == Subject::Club {
             return invalid(format!("'{field}': clubs are not on shortlists"));
@@ -945,6 +971,15 @@ fn apply_filters(conn: &Connection, sp: &Spec, today: &str, q: &Query, b: &mut B
                 };
                 b.wheres.push(format!("{} {}IN ({})", sp.uid, if on { "" } else { "NOT " }, list_members(list)));
             }
+            Target::Members(sql) => {
+                let on = match (f.op, &f.value) {
+                    (Op::Eq, Value::Bool(v)) => *v,
+                    (Op::Ne, Value::Bool(v)) => !*v,
+                    (Op::Eq | Op::Ne, _) => return invalid(format!("filter on '{}': needs true or false", f.field)),
+                    (op, _) => return invalid(format!("filter on '{}': {op:?} is not supported for Bool fields", f.field)),
+                };
+                b.wheres.push(format!("{} {}IN ({sql})", sp.uid, if on { "" } else { "NOT " }));
+            }
             Target::Joined { table, key_column, key, value_column } => {
                 alias += 1;
                 let a = format!("j{alias}");
@@ -1024,6 +1059,7 @@ fn order_by(
             Target::Column(c) => (expand(c.expr, today), !c.not_null, is_indexed_column(sp.subject, c.key)),
             Target::Personality(p) => (format!("pe.{p}"), true, false),
             Target::List(list) => (Target::list_expr(sp, list), false, false),
+            Target::Members(sql) => (format!("({} IN ({sql}))", sp.uid), false, false),
             Target::Added(l) => (added_expr(sp, l), true, false),
             Target::Joined { table, key_column, key, value_column } => {
                 let alias = format!("jsort{i}");
@@ -1125,6 +1161,7 @@ fn fill_extras<T: Extras>(conn: &Connection, sp: &Spec, today: &str, wanted: Vec
             Target::Column(c) => plain.push((field, expand(c.expr, today), c.kind)),
             Target::Personality(p) => plain.push((field, format!("pe.{p}"), Number)),
             Target::List(list) => plain.push((field, Target::list_expr(sp, list), Bool)),
+            Target::Members(sql) => plain.push((field, format!("({} IN ({sql}))", sp.uid), Bool)),
             Target::Added(l) => plain.push((field, added_expr(sp, l), Date)),
             Target::Joined { table, key_column, key, value_column } => match tall.iter_mut().find(|t| t.table == table) {
                 Some(t) => t.keys.push((key, field)),

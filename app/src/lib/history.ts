@@ -1,7 +1,7 @@
-// What the search box remembers, per save: the players, staff and clubs opened from it and the searches run in it.
+// What the search box remembers, per save: the players, staff, clubs and nations opened from it and the searches run in it.
 // Kept in the viewer's local storage and never sent anywhere. Pure list logic; unit-tested.
 
-export type RecentKind = "player" | "staff" | "club";
+export type RecentKind = "player" | "staff" | "club" | "nation";
 
 /** Something opened from the search box, as it looked then. */
 export interface Recent {
@@ -28,7 +28,7 @@ export const emptyHistory = (): History => ({ opened: [], searches: [] });
 
 export const isEmpty = (h: History): boolean => h.opened.length === 0 && h.searches.length === 0;
 
-const KINDS: readonly string[] = ["player", "staff", "club"];
+const KINDS: readonly string[] = ["player", "staff", "club", "nation"];
 
 const isRecent = (r: unknown): r is Recent => {
   if (typeof r !== "object" || r === null) return false;

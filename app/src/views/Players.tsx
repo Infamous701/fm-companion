@@ -9,7 +9,7 @@ import { Drawer } from "../components/Drawer";
 import { FilterChips } from "../components/FilterChips";
 import { FilterPanel } from "../components/FilterPanel";
 import { PanelResizer } from "../components/PanelResizer";
-import { WithClubProfile } from "../components/ClubProfileView";
+import { WithPlaceProfile } from "../components/ClubProfileView";
 import { PlayerProfileView } from "../components/PlayerProfileView";
 import { Pager } from "../components/Pager";
 import { Rating } from "../components/Rating";
@@ -778,9 +778,9 @@ function OpenPlayer({ uid }: { uid: number }) {
       {profile === undefined && !error && <p className="muted">Loading…</p>}
       {profile === null && <p className="muted">This player is no longer in the database.</p>}
       {profile && profile.person.uid === uid && (
-        <WithClubProfile key={uid} name={profile.person.name}>
+        <WithPlaceProfile key={uid} name={profile.person.name}>
           <PlayerProfileView profile={profile} />
-        </WithClubProfile>
+        </WithPlaceProfile>
       )}
     </>
   );

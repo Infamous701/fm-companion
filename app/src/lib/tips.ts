@@ -59,6 +59,8 @@ export const TIPS: Tip[] = [
   { id: "notes", added: "2026-11-17", text: "Click “Add note” in anyone’s profile to write a note; it is saved as you type and shows as a short preview afterwards." },
   { id: "role-pick", added: "2026-11-17", text: "Click a role in a player’s Positions and roles card to light up its attributes and its position on the pitch." },
   { id: "club-typed-filters", added: "2026-11-18", text: "On the Clubs screen, filters typed in the search box go to the Clubs list, like rep 8000- or col short_name." },
+  { id: "nation-open", added: "2026-11-18", text: "Click the nation under a name in a profile, or search for a nation, to see its national teams’ squads and staff." },
+  { id: "national-link", added: "2026-11-18", text: "In a player’s profile, click his national team to open that nation’s teams." },
 ];
 
 /**

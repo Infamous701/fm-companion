@@ -11,6 +11,8 @@ import type { OpenRequest, PlayersRequest, SearchAsk } from "./lib/search";
 import { applyTheme, loadTheme, saveTheme, watchSystemTheme, type Theme } from "./lib/theme";
 import { Players } from "./views/Players";
 import { Clubs } from "./views/Clubs";
+import { Drawer } from "./components/Drawer";
+import { OpenNation } from "./components/NationalProfileView";
 import { Shortlists } from "./views/Shortlists";
 import { Staff } from "./views/Staff";
 import { Summary } from "./views/Summary";
@@ -35,6 +37,8 @@ function Shell() {
   // to the screen does not open it again
   const [staffOpen, setStaffOpen] = useState<OpenRequest | null>(null);
   const [clubOpen, setClubOpen] = useState<OpenRequest | null>(null);
+  // a nation's national teams, in a drawer over the screen on show (from the search box, or a profile outside a list)
+  const [nationUid, setNationUid] = useState<number | null>(null);
   const nonce = useRef(0);
   const { scan, rescan } = useApp();
   // the start screen covers the app until it has what it needs, then is gone
@@ -47,6 +51,8 @@ function Shell() {
     if (r.kind === "staff" || r.kind === "staffFilters") {
       setStaffOpen(r.kind === "staff" ? { uid: r.uid, filters: [], nonce: nonce.current } : { uid: null, filters: r.filters, columns: r.columns, nonce: nonce.current });
       setView("staff");
+    } else if (r.kind === "nation") {
+      setNationUid(r.uid);
     } else if (r.kind === "club" || r.kind === "clubFilters") {
       setClubOpen(r.kind === "club" ? { uid: r.uid, filters: [], nonce: nonce.current } : { uid: null, filters: r.filters, columns: r.columns, nonce: nonce.current });
       setView("clubs");
@@ -55,6 +61,7 @@ function Shell() {
       setView("players");
     }
   };
+  const openNation = (uid: number) => setNationUid(uid);
   const problem = describeScan(scan);
 
   useEffect(() => {
@@ -94,7 +101,13 @@ function Shell() {
       {/* the comparison of the people picked from profiles and squads (the tray bar is in each list's count row); a name in it opens their profile */}
       <CompareTraySheet onOpen={(kind, uid) => onSearch(kind === "player" ? { kind: "open", uid } : { kind: "staff", uid })} />
 
-      <NavProvider value={{ openClub: (uid) => onSearch({ kind: "club", uid }) }}>
+      {nationUid !== null && (
+        <Drawer title="National teams" onClose={() => setNationUid(null)}>
+          <OpenNation uid={nationUid} />
+        </Drawer>
+      )}
+
+      <NavProvider value={{ openClub: (uid) => onSearch({ kind: "club", uid }), openNation }}>
       <main className={view === "players" || view === "staff" || view === "clubs" || view === "shortlists" ? "page wide" : "page"}>
         {/* kept mounted, so the filters and the page survive a visit to another screen */}
         <div className="players-view" hidden={view !== "players"}>

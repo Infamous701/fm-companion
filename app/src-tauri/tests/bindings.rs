@@ -54,6 +54,12 @@ fn generate() -> String {
         PlayerRoles::decl(),
         StaffProfile::decl(),
         ClubProfile::decl(),
+        NationalTeamView::decl(),
+        NationalSquadPlace::decl(),
+        NationalProfile::decl(),
+        NationalJobPlace::decl(),
+        NationalJob::decl(),
+        NationalPlace::decl(),
         TeamView::decl(),
         SquadPlace::decl(),
         // the user's own data

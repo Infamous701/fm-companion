@@ -11,6 +11,7 @@ import { clickSquadSort, DEFAULT_SORT, positionRank, sortSquad, type SquadSort }
 import { tabForKey } from "../lib/tabs";
 import { teamLabels } from "../lib/teamType";
 import { NavProvider } from "../lib/nav";
+import { OpenNation } from "./NationalProfileView";
 import { Badge, ListBadge, ListPhoto } from "./Badge";
 import { Star } from "./Star";
 import { CompareButton } from "./CompareButton";
@@ -22,7 +23,7 @@ import { StaffProfileView } from "./StaffProfileView";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-type Person = { kind: "player" | "staff"; uid: number };
+export type Person = { kind: "player" | "staff"; uid: number };
 
 const SQUAD_TABS = ["players", "staff"] as const;
 type SquadTab = (typeof SQUAD_TABS)[number];
@@ -326,7 +327,7 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
 }
 
 
-function OpenPerson({ person }: { person: Person }) {
+export function OpenPerson({ person }: { person: Person }) {
   const { dataVersion } = useApp();
   const [profile, setProfile] = useState<PlayerProfile | StaffProfile | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -359,35 +360,35 @@ function OpenPerson({ person }: { person: Person }) {
   );
 }
 
-/** Loads a club's profile (re-loaded after a scan). */
 /**
- * A person's profile in a drawer, where the club's name opens that club's profile in place, with a back button to
- * the person (as a person opens from a club's squad). The person's profile stays mounted underneath, so going back
- * finds it as it was. Give it a `key` of the person, so stepping to another person starts again at their profile.
+ * A person's profile in a drawer, where the club's name opens that club's profile in place, and a national team (or the
+ * nationality under the name) that nation's national teams, with a back button to the person (as a person opens from a
+ * club's squad). The person's profile stays mounted underneath, so going back finds it as it was. Give it a `key` of
+ * the person, so stepping to another person starts again at their profile.
  */
-export function WithClubProfile({ name, children }: { name: string; children: ReactNode }) {
-  const [clubUid, setClubUid] = useState<number | null>(null);
-  // with a club shown, the drawer's ↑ ↓ (previous / next person) must not move on to another person underneath: they
-  // scroll the club's profile instead
+export function WithPlaceProfile({ name, children }: { name: string; children: ReactNode }) {
+  const [place, setPlace] = useState<{ kind: "club" | "nation"; uid: number } | null>(null);
+  // with a club or nation shown, the drawer's ↑ ↓ (previous / next person) must not move on to another person
+  // underneath: they scroll the place's profile instead
   useEffect(() => {
-    if (clubUid === null) return;
+    if (place === null) return;
     const hold = (e: KeyboardEvent) => {
       if (e.key === "ArrowUp" || e.key === "ArrowDown") e.stopPropagation();
     };
     window.addEventListener("keydown", hold, true);
     return () => window.removeEventListener("keydown", hold, true);
-  }, [clubUid]);
+  }, [place]);
   return (
-    <NavProvider value={{ openClub: setClubUid }}>
-      {clubUid !== null && (
+    <NavProvider value={{ openClub: (uid) => setPlace({ kind: "club", uid }), openNation: (uid) => setPlace({ kind: "nation", uid }) }}>
+      {place !== null && (
         <>
-          <button className="btn quiet back-button" onClick={() => setClubUid(null)}>
+          <button className="btn quiet back-button" onClick={() => setPlace(null)}>
             <BackIcon /> {name}
           </button>
-          <OpenClub uid={clubUid} />
+          {place.kind === "club" ? <OpenClub uid={place.uid} /> : <OpenNation uid={place.uid} />}
         </>
       )}
-      <div hidden={clubUid !== null}>{children}</div>
+      <div hidden={place !== null}>{children}</div>
     </NavProvider>
   );
 }
@@ -422,12 +423,12 @@ export function OpenClub({ uid }: { uid: number }) {
 }
 
 /** A table heading that sorts its column: click to sort, click again to reverse. */
-function SortTh({ label, k, sort, onSort, num }: { label: string; k: string; sort: SquadSort; onSort: (s: SquadSort) => void; num?: boolean }) {
+export function SortTh({ label, k, sort, onSort, num, flag = true }: { label: string; k: string; sort: SquadSort; onSort: (s: SquadSort) => void; num?: boolean; /** Whether the rows show a flag before the name (the heading leaves room for it). */ flag?: boolean }) {
   const on = sort.key === k;
   return (
     <th className={num ? "num" : undefined} aria-sort={on ? (sort.desc ? "descending" : "ascending") : "none"}>
       {/* the rows have the star, compare button, photo and flag before a name: the heading starts where the names do */}
-      {k === "name" && <NameLead compare flag />}
+      {k === "name" && <NameLead compare flag={flag} />}
       <button className="th-button" title="Click to sort, again to reverse" onClick={() => onSort(clickSquadSort(sort, k))}>
         <span className="th-text">{label}</span>
         <span className="sort-mark" aria-hidden="true">

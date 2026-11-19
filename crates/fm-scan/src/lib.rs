@@ -32,7 +32,7 @@ pub use staff::{decode_staff, find_staff, preferred_job, StaffRecord, StaffRef};
 pub use clock::{read_clock, GameClock};
 pub use save_name::{read_save_name, SaveName};
 pub use collect::{
-    collect, ClubInfo, CollectReport, Collected, CompetitionInfo, ContractInfo, NationInfo, TeamInfo,
+    collect, ClubInfo, CollectReport, Collected, CompetitionInfo, ContractInfo, NationInfo, NationalTeamInfo, TeamInfo,
 };
 pub use link::{Club, Competition, Contract, ContractFields, LinkStatus, Linker, Team};
 pub use recognise::{

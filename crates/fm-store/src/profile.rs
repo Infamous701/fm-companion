@@ -130,6 +130,10 @@ pub struct PlayerProfile {
     /// His attributes if he reaches his PA (`crate::potential`); `None` when PA is not above CA,
     /// or the model has no projection for his position or age.
     pub at_pa: Option<AtPa>,
+    /// The national teams that list him (schema version 12), senior teams first; empty when none or not scanned.
+    pub national_teams: Vec<crate::national::NationalPlace>,
+    /// The national team jobs he holds as well (a player who coaches; schema version 13).
+    pub national_jobs: Vec<crate::national::NationalJob>,
 }
 
 /// A player's attributes projected to his PA: a ceiling, not a forecast (`docs/potential.md`).
@@ -172,6 +176,8 @@ pub struct StaffProfile {
     pub world_reputation: Option<i64>,
     pub preferred_job: Option<i64>,
     pub attributes: Vec<NamedValue>,
+    /// The national team jobs held (schema version 13), senior teams first.
+    pub national_jobs: Vec<crate::national::NationalJob>,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -579,6 +585,8 @@ impl Store {
             attributes,
             roles,
             at_pa,
+            national_teams: self.national_places(uid)?,
+            national_jobs: self.national_jobs(uid)?,
         }))
     }
 
@@ -663,6 +671,7 @@ impl Store {
                  WHERE sa.person_uid = ?1 ORDER BY a.attribute_id",
                 uid,
             )?,
+            national_jobs: self.national_jobs(uid)?,
         }))
     }
 

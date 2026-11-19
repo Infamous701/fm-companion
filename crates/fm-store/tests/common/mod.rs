@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use fm_store::{
-    Club, Competition, Contract, Nation, Person, PersonKind, PlayerPart, ScanData, StaffPart, Store, Team,
+    Club, Competition, Contract, Nation, NationalStaff, NationalTeam, Person, PersonKind, PlayerPart, ScanData, StaffPart, Store, Team,
 };
 
 /// A fresh database file in the temp directory, removed (with its WAL files) on drop.
@@ -125,6 +125,22 @@ pub fn sample() -> ScanData {
             Team { key: 0x1000, club_uid: 100, team_type: 0, reputation: Some(9277), competition_uid: Some(500), ..Team::default() },
             Team { key: 0x1001, club_uid: 100, team_type: 3, reputation: Some(5000), competition_uid: None, ..Team::default() },
             Team { key: 0x2000, club_uid: 101, team_type: 0, reputation: Some(9900), competition_uid: None, ..Team::default() },
+        ],
+        // Norway's men's senior team (Haaland, its captain) and France's under-21s (nobody)
+        national_teams: vec![
+            NationalTeam {
+                nation_uid: 786,
+                is_women: Some(false),
+                team_type: 0,
+                reputation: Some(6450),
+                competition_uid: Some(500),
+                captain_uid: Some(1),
+                vice_captain_uid: None,
+                squad: vec![1, 3],
+                // James Sharman is its head coach, and Haaland (a player) its scout
+                staff: vec![NationalStaff { person_uid: 10, job_type: 16 }, NationalStaff { person_uid: 1, job_type: 34 }],
+            },
+            NationalTeam { nation_uid: 769, is_women: Some(false), team_type: 10, ..NationalTeam::default() },
         ],
         people: vec![
             player(1, "Erling Haaland", Some(786), Some(0x1000), 194, 195),

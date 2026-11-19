@@ -7,6 +7,8 @@ import { createContext, useContext } from "react";
 export interface Nav {
   /** Opens this club's profile on the Clubs screen. */
   openClub?: (uid: number) => void;
+  /** Opens this nation's national teams on the Nations screen. */
+  openNation?: (uid: number) => void;
 }
 
 const NavContext = createContext<Nav>({});

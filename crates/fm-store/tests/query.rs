@@ -908,6 +908,7 @@ fn shortlists_are_named_per_save_and_survive_rescans() {
     // a rescan replaces people but not lists or notes; someone who left the game counts as gone
     let mut next = data();
     next.people.retain(|p| p.uid != 1);
+    for t in &mut next.national_teams { t.squad.retain(|&u| u != 1); t.staff.retain(|s| s.person_uid != 1) } // he left every squad and job too
     s.write_scan(&next).unwrap();
     assert_eq!(lists(&s), vec![(default, "Shortlist".into(), 1, 0, 1), (jan, "WINTER window".into(), 1, 1, 0)]);
     assert_eq!(s.person_lists(2).unwrap().note.as_deref(), Some("Left foot weak"));

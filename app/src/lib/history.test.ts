@@ -69,3 +69,11 @@ describe("history storage", () => {
     expect(readHistory({ players: [], searches: [2] })).toEqual(emptyHistory());
   });
 });
+
+describe("nations in the recent list", () => {
+  it("keeps a nation opened from the search box, and reads it back", () => {
+    const h = addOpened(emptyHistory(), { kind: "nation", uid: 765, name: "England", meta: "National teams", ca: null });
+    expect(isHistory(h)).toBe(true);
+    expect(readHistory(JSON.parse(JSON.stringify(h))).opened).toEqual([{ kind: "nation", uid: 765, name: "England", meta: "National teams", ca: null }]);
+  });
+});

@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from "react";
-import type { PersonView, PlayerProfile } from "../bindings";
+import { Fragment, useState, type ReactNode } from "react";
+import type { NationalJob, NationalPlace, PersonView, PlayerProfile } from "../bindings";
 import { CA_TITLE, atPaState, loadAttrView, paTitle, projectionMap, saveAttrView, type AttrView } from "../lib/atPa";
 import { marksFor, pickedRole, rolesFor, topRoles } from "../lib/roles";
 import { GK_TECHNICAL_KEYS, PLAYER_GROUPS, attributeLabel, type Group } from "../lib/groups";
@@ -7,10 +7,11 @@ import { attributeSections } from "../lib/sheet";
 import { useApp } from "../lib/context";
 import { useNav } from "../lib/nav";
 import { formatDate } from "../lib/format";
-import { contractJobName, showContractJob } from "../lib/jobs";
+import { contractJobName, showContractJob, staffJobLabel } from "../lib/jobs";
 import { preferredFoot } from "../lib/foot";
 import { abilityBand, isTopRating, ratingBand } from "../lib/ratings";
 import { SHIRT_PATH, SHIRT_VIEWBOX } from "../lib/shirt";
+import { jobsByTeam, nationalTeamName, placeText } from "../lib/nationalTeams";
 import { Badge } from "./Badge";
 import { CopyButton } from "./CopyButton";
 import { NoteBox } from "./NoteBox";
@@ -44,23 +45,26 @@ export function ProfileHeader({
   foot,
   under,
   value,
-  extra,
-  afterExtra,
+  national,
+  person,
   compareAs,
+  nationalJob = false,
 }: {
   p: PersonView;
+  /** Has a job at a national team: without a club contract the header then leaves out its "No contract" line. */
+  nationalJob?: boolean;
   /** Offers the compare tray's button beside the star, for this kind of person. */
   compareAs?: "player" | "staff";
   heightCm?: number | null;
   foot?: string | null;
   /** Shown under the photo (a player's CA and PA). */
   under?: ReactNode;
-  /** The value, shown above the contract. */
+  /** The value, in the club group after the club. */
   value?: ReactNode;
-  /** More facts (reputation), after the contract. */
-  extra?: ReactNode;
-  /** Shown after `extra` in place of the contract job (the staff profile puts the job before the reputation). */
-  afterExtra?: ReactNode;
+  /** The national team group: squads and jobs, each team with its job beneath. Nothing when there is none. */
+  national?: ReactNode;
+  /** The person group, last: gender, reputation, preferred job. */
+  person?: ReactNode;
 }) {
   const c = p.contract;
   const nav = useNav();
@@ -87,10 +91,18 @@ export function ProfileHeader({
         )}
       </h2>
       <p className="chips">
-        <span title={p.nation_code ?? undefined}>
-          <Badge kind="nation" uid={p.nation_uid} name={p.nation} className="pic-inline" />
-          {p.nation ?? "Unknown nation"}
-        </span>
+        {/* the nationality opens that nation's national teams, where the app can take the user there */}
+        {nav.openNation && p.nation_uid != null ? (
+          <button className="link-button" title={`Open ${p.nation}'s national teams`} onClick={() => nav.openNation?.(p.nation_uid as number)}>
+            <Badge kind="nation" uid={p.nation_uid} name={p.nation} className="pic-inline" />
+            {p.nation ?? "Unknown nation"}
+          </button>
+        ) : (
+          <span title={p.nation_code ?? undefined}>
+            <Badge kind="nation" uid={p.nation_uid} name={p.nation} className="pic-inline" />
+            {p.nation ?? "Unknown nation"}
+          </span>
+        )}
         <span title={`${p.age ?? "?"} years old`}>
           {p.age ?? "?"} <span className="muted">({formatDate(p.birth_date)})</span>
         </span>
@@ -99,8 +111,13 @@ export function ProfileHeader({
         {p.kind === "player_staff" && <span>Player and staff</span>}
         {!p.name_is_unique && <span className="badge warn">another person has this name</span>}
       </p>
+      {/* the facts in three groups in one list (one label column, so the values line up): the club (and its job and
+          contract), the national teams, then the person, a thin line between them */}
+      {/* with a national team job and no club contract the national team line says enough: no "No contract" line */}
+      {!c && !nationalJob && <p className="muted">No contract.</p>}
+      <dl className="facts">
       {c ? (
-        <dl className="facts">
+        <>
           <Fact label="Club">
             {nav.openClub && c.club_uid != null && c.club ? (
               <button
@@ -126,18 +143,12 @@ export function ProfileHeader({
             ) : null}
           </Fact>
           {value}
+          {showContractJob(p.kind, c.job_type) && <Fact label="Job">{contractJobName(c.job_type) ?? `Job type ${c.job_type}`}</Fact>}
           <Fact label="Contract">
             {c.wage != null ? <Money pounds={c.wage} wage original={false} /> : "wage unknown"}
             <span className="muted"> · until </span>
             {formatDate(c.expires)}
           </Fact>
-          {extra}
-          {/* the contract job, unless the caller places it itself (the staff profile does) */}
-          {afterExtra !== undefined
-            ? afterExtra
-            : showContractJob(p.kind, c.job_type) && (
-                <Fact label="Job">{contractJobName(c.job_type) ?? `Job type ${c.job_type}`}</Fact>
-              )}
           {(c.transfer_listed || c.listed_for_loan || c.listed_by_request || c.not_for_sale || c.release_clause_set) && (
             <Fact label="Status">
               {[
@@ -151,19 +162,23 @@ export function ProfileHeader({
                 .join(", ")}
             </Fact>
           )}
-        </dl>
+        </>
       ) : (
+        value
+      )}
+      {national && (
         <>
-          <p className="muted">No contract.</p>
-          {(value || extra || afterExtra) && (
-            <dl className="facts">
-              {value}
-              {extra}
-              {afterExtra}
-            </dl>
-          )}
+          {(c || value) && <div className="facts-divider" aria-hidden="true" />}
+          {national}
         </>
       )}
+      {person && (
+        <>
+          {(c || value || national) && <div className="facts-divider" aria-hidden="true" />}
+          {person}
+        </>
+      )}
+      </dl>
       <NoteBox uid={p.uid} name={p.name} />
       </div>
     </section>
@@ -248,6 +263,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
       <ProfileHeader
         p={pr.person}
         compareAs="player"
+        nationalJob={pr.national_jobs.length > 0}
         heightCm={pr.height_cm}
         foot={preferredFoot(pr.left_foot, pr.right_foot)}
         under={<AbilityTiles ca={pr.ca} pa={pr.pa} />}
@@ -263,7 +279,15 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
               {unverified.playerValue && <UnverifiedBadge title="FM shows only a value range, so this cannot be compared exactly" />}
             </Fact>
         }
-        extra={
+        national={
+          pr.national_teams.length + pr.national_jobs.length > 0 ? (
+            <>
+              <NationalTeamsFact places={pr.national_teams} />
+              <NationalJobsFact jobs={pr.national_jobs} />
+            </>
+          ) : undefined
+        }
+        person={
           <Fact label="Reputation">
             <ReputationBars home={pr.home_reputation} current={pr.current_reputation} world={pr.world_reputation} />
           </Fact>
@@ -321,6 +345,60 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
           ))}
         </div>
       </section>
+    </>
+  );
+}
+
+/** The national teams whose squads list him; each opens that nation's teams where the app can take the user there. */
+function NationalTeamsFact({ places }: { places: NationalPlace[] }) {
+  const nav = useNav();
+  if (places.length === 0) return null;
+  return (
+    <Fact label={places.length === 1 ? "National team" : "National teams"}>
+      {places.map((p, i) => (
+        <span key={`${p.nation_uid}-${p.team_type}-${p.is_women}`}>
+          {i > 0 && ", "}
+          {nav.openNation ? (
+            <button className="link-button" title={`Open ${p.nation}'s national teams`} onClick={() => nav.openNation?.(p.nation_uid)}>
+              <Badge kind="nation" uid={p.nation_uid} name={p.nation} className="pic-inline" />
+              {placeText(p)}
+            </button>
+          ) : (
+            <>
+              <Badge kind="nation" uid={p.nation_uid} name={p.nation} className="pic-inline" />
+              {placeText(p)}
+            </>
+          )}
+        </span>
+      ))}
+    </Fact>
+  );
+}
+
+/** The national team jobs a person holds ("England U21, Head Coach"); each opens that nation's teams. */
+export function NationalJobsFact({ jobs }: { jobs: NationalJob[] }) {
+  const nav = useNav();
+  // a line for the team and a line for the job, per team (two jobs at one team share the team line)
+  return (
+    <>
+      {jobsByTeam(jobs).map((t) => (
+        <Fragment key={`${t.nation_uid}-${t.team_type}-${t.is_women}`}>
+          <Fact label="National team">
+            {nav.openNation ? (
+              <button className="link-button" title={`Open ${t.nation}'s national teams`} onClick={() => nav.openNation?.(t.nation_uid)}>
+                <Badge kind="nation" uid={t.nation_uid} name={t.nation} className="pic-inline" />
+                {nationalTeamName(t.nation, t)}
+              </button>
+            ) : (
+              <>
+                <Badge kind="nation" uid={t.nation_uid} name={t.nation} className="pic-inline" />
+                {nationalTeamName(t.nation, t)}
+              </>
+            )}
+          </Fact>
+          <Fact label="Job">{t.jobs.map((j) => staffJobLabel(j)).join(", ")}</Fact>
+        </Fragment>
+      ))}
     </>
   );
 }

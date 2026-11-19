@@ -13,12 +13,20 @@
     "staff": ".?AVACTUAL_NON_PLAYER@db@@",
     "human_manager": ".?AVHUMAN_NON_PLAYER@db@@",
     "club": ".?AVCLUB@db@@",
-    "team": ".?AVTEAM@db@@"
+    "team": ".?AVTEAM@db@@",
+    "national_team": ".?AVNATIONAL_TEAM@db@@",
+    "national_team_container": ".?AVNATIONAL_TEAM_CONTAINER@db@@",
+    "full_contract": ".?AVFULL_CONTRACT@db@@",
+    "basic_contract": ".?AVBASIC_CONTRACT@db@@"
   },
   "class_offsets": {
     "human_manager": "0x440",
     "club": "0x0",
-    "team": "0x0"
+    "team": "0x0",
+    "national_team": "0x0",
+    "national_team_container": "0x0",
+    "full_contract": "0x0",
+    "basic_contract": "0x0"
   },
   "person": {
     "personality": {
@@ -60,6 +68,12 @@
     "status_flags": {
       "bits": { "listed_for_loan": 1 },
       "_note": "FM27 27.0.0.0, 206,677 player contracts: transfer_listed 1,803, listed_by_request 315, release_clause_set 8,402 (plausible), but the not_for_sale bit is never set. 'Not For Sale' shows as guide_value == not_for_sale_value instead. listed_for_loan (bit 1) was found on 2026-11-11 by probing Hamzad Rockall (uid 2002136230), who is listed for loan in the game: his status byte is 0x02, while players who are not listed read 0x00 (nothing), 0x41 (transfer listed), 0x08 (listed by request) and 0x60 (release clause). The user then compared a few more players with the game on 2026-11-11 and they matched, so the bit is treated as verified."
+    },
+    "person": {
+      "offset": "0x8",
+      "type": "pointer",
+      "verified": false,
+      "_note": "The person the contract is with (their slot, as captains are kept). Found 2026-11-18 on FM27 27.1 for national team jobs, which person.contract does not lead to: the scan finds them through the contract classes (class_names full_contract and basic_contract; contract.team and contract.job_type are at the same offsets in both). England: Thomas Tuchel head coach (16) of the senior team, Lee Carsley of the under-21s. See docs/national-teams.md."
     }
   },
   "staff": {
@@ -169,5 +183,12 @@
       "verified": true,
       "_note": "The vice captain, as captain. Newcastle Joelinton, Arsenal Bukayo Saka; NULL for Man City, whose overview shows 'Not Available'."
     }
+  },
+  "national_team_container": {
+    "_note": "Found 2026-11-18 on FM27 27.1 (Liverpool save) with fm-cli probe; see docs/national-teams.md. A nation has two containers (502 in all: 251 men's, 251 women's), each the owner of that nation's national teams, as a club owns its teams. Its unique id (object.unique_id) is its own, not the nation's. A national team (class national_team) is read with the team section: its type, owner (team.club, the container), squad, competition, reputation and captain are at the same offsets.",
+    "teams_begin": { "offset": "0x18", "type": "pointer", "verified": false, "_note": "A vector of the container's national teams, as club.teams_begin. England's men's container lists six." },
+    "teams_end": { "offset": "0x20", "type": "pointer", "verified": false },
+    "is_women": { "offset": "0xB9", "type": "u8", "verified": false, "_note": "0 for 251 containers and 1 for the other 251, the same offset as club.is_women. Which is which is not checked against the game." },
+    "nation": { "offset": "0x170", "type": "pointer", "verified": false, "_note": "The nation (a NATION@db object): all 502 containers lead to one, each of the 251 nations twice. Algeria's container leads to Algeria." }
   }
 }

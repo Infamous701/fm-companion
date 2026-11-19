@@ -319,7 +319,15 @@ roles: PlayerRoles | null,
  * His attributes if he reaches his PA (`crate::potential`); `None` when PA is not above CA,
  * or the model has no projection for his position or age.
  */
-at_pa: AtPa | null, };
+at_pa: AtPa | null, 
+/**
+ * The national teams that list him (schema version 12), senior teams first; empty when none or not scanned.
+ */
+national_teams: Array<NationalPlace>, 
+/**
+ * The national team jobs he holds as well (a player who coaches; schema version 13).
+ */
+national_jobs: Array<NationalJob>, };
 
 export type AtPa = { 
 /**
@@ -382,7 +390,11 @@ export type PlayerRoles = {
  */
 positions: Array<PositionRoles>, best: BestRole, };
 
-export type StaffProfile = { person: PersonView, ca: number, pa: number, home_reputation: number | null, current_reputation: number | null, world_reputation: number | null, preferred_job: number | null, attributes: Array<NamedValue>, };
+export type StaffProfile = { person: PersonView, ca: number, pa: number, home_reputation: number | null, current_reputation: number | null, world_reputation: number | null, preferred_job: number | null, attributes: Array<NamedValue>, 
+/**
+ * The national team jobs held (schema version 13), senior teams first.
+ */
+national_jobs: Array<NationalJob>, };
 
 export type ClubProfile = { club: ClubRow, teams: Array<TeamView>, 
 /**
@@ -393,6 +405,54 @@ players: Array<PlayerRow>,
  * The team of each person in `players` and `staff` who has one (unique ids are shared by players and staff).
  */
 squads: Array<SquadPlace>, players_total: number, staff: Array<StaffRow>, staff_total: number, };
+
+export type NationalTeamView = { national_team_id: number, 
+/**
+ * `None` when the scan could not tell.
+ */
+is_women: boolean | null, 
+/**
+ * The club team type code: 0 senior, 10 under-21, ...
+ */
+team_type: number, reputation: number | null, competition: string | null, captain_uid: number | null, vice_captain_uid: number | null, 
+/**
+ * Players in the squad.
+ */
+players: number, };
+
+export type NationalSquadPlace = { uid: number, national_team_id: number, 
+/**
+ * 0-based place in the game's list.
+ */
+position: number, };
+
+export type NationalProfile = { nation_uid: number, name: string, code: string | null, 
+/**
+ * Men's first, then by team type.
+ */
+teams: Array<NationalTeamView>, 
+/**
+ * Everyone in any of the nation's squads, best first (the UI shows one team at a time).
+ */
+players: Array<PlayerRow>, squads: Array<NationalSquadPlace>, 
+/**
+ * Everyone with a job at any of the nation's teams: members of staff, and players who also coach (schema version 13).
+ */
+staff: Array<StaffRow>, staff_players: Array<PlayerRow>, 
+/**
+ * Who holds which job at which team (a person may hold two).
+ */
+jobs: Array<NationalJobPlace>, };
+
+export type NationalJobPlace = { uid: number, national_team_id: number, 
+/**
+ * The contract job code (16 head coach, 20 assistant manager, ...).
+ */
+job_type: number, };
+
+export type NationalJob = { nation_uid: number, nation: string, is_women: boolean | null, team_type: number, job_type: number, };
+
+export type NationalPlace = { nation_uid: number, nation: string, is_women: boolean | null, team_type: number, captain: boolean, };
 
 export type TeamView = { team_id: number, team_type: number, reputation: number | null, division: string | null, 
 /**

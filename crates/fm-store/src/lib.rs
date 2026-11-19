@@ -7,6 +7,7 @@
 //!   leaves the database exactly as it was.
 
 mod data;
+mod national;
 pub mod potential;
 pub mod roles;
 mod profile;
@@ -18,9 +19,10 @@ use std::path::Path;
 
 use rusqlite::{Connection, OptionalExtension};
 
+pub use national::{NationRow, NationalJob, NationalJobPlace, NationalPlace, NationalProfile, NationalSquadPlace, NationalTeamView};
 pub use data::{
-    Club, Competition, Contract, Nation, Person, PersonKind, PlayerPart, ScanData, ScanSummary, StaffPart,
-    Team,
+    Club, Competition, Contract, Nation, NationalStaff, NationalTeam, Person, PersonKind, PlayerPart, ScanData, ScanSummary,
+    StaffPart, Team,
 };
 pub use profile::{
     AtPa, ClubProfile, ContractView, DbSummary, NamedValue, PersonHit, PersonView, PlaceHit, PlayerProfile,
@@ -39,7 +41,7 @@ pub use user::{
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");
 /// The schema version this build understands.
-pub const SCHEMA_VERSION: i64 = 11;
+pub const SCHEMA_VERSION: i64 = 13;
 
 /// Migrations in order: `(version it upgrades to, SQL)`. Each runs in its own transaction and
 /// sets `schema_version` itself. An existing database is upgraded in place on open.
@@ -54,6 +56,8 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (9, include_str!("../../../db/migrations/009_shortlists.sql")),
     (10, include_str!("../../../db/migrations/010_default_shortlist.sql")),
     (11, include_str!("../../../db/migrations/011_save_name.sql")),
+    (12, include_str!("../../../db/migrations/012_national_teams.sql")),
+    (13, include_str!("../../../db/migrations/013_national_staff.sql")),
 ];
 
 /// Runs one migration in its own transaction. With `check_foreign_keys`, any row that breaks a foreign key

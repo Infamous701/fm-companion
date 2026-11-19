@@ -21,6 +21,8 @@ export type SearchAsk =
    *  fields as columns (keys; none when the line had no `col` term). */
   | { kind: "staffFilters"; filters: Filter[]; columns?: string[] }
   | { kind: "club"; uid: number }
+  /** A nation's national teams, in a drawer over the screen on show. */
+  | { kind: "nation"; uid: number }
   /** Add these filters to the Clubs list ("See all clubs", or a typed line on the Clubs screen), and show these
    *  fields as columns (keys; none when the line had no `col` term). */
   | { kind: "clubFilters"; filters: Filter[]; columns?: string[] };

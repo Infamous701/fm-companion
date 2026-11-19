@@ -16,7 +16,8 @@ discussed, not done), **decided against** (said no, with the reason, so it does 
 
 | Item | Notes |
 |---|---|
-| Names for contract job types | All 15 preferred jobs are named (matched in FM on 2026-11-14) and shown in the staff profile. The Staff list's Job column is the contract job only, and every code in the data is named. 12, 22, 26, 34 and 50 are named from a 100% pairing with the preferred job, the rest from one person per code checked in FM. No Preferred job column in the list yet. Preferred 8 is named "Chairperson", but Florentino Pérez (President) has it too. |
+| Names for contract job types | All 15 preferred jobs are named (matched in FM on 2026-11-14) and shown in the staff profile. The Staff list's Job column is the contract job only, and every code in the data is named. 12, 22, 26, 34 and 50 are named from a 100% pairing with the preferred job, the rest from one person per code checked in FM. The Staff list has a Preferred job column (built in #13, `lib/staffColumns.ts`; the backlog said it was missing until 2026-11-18). Preferred 8 is named "Chairperson", but Florentino Pérez (President) has it too. |
+| National teams: what is left | The nation drawer (from profiles and the search box) and the profile lines are built (2026-11-18); the Nations screen was built and removed the same day at the user's request, so there is no list of nations to browse or sort. Not built: International filters in the filter panel and search box (the `intl_*` fields exist in the store), caps and goals (`INTERNATIONAL_PLAYER_DATA`). Unchecked: the women's view in the app, and the squads against the game's own screens. |
 | `fm-input`, milestone 5; Mac support | In `docs/design.md`; not started. Mac support (milestone 3) is parked: the user has no Mac (2026-11-17). |
 
 ## 2. Features not built

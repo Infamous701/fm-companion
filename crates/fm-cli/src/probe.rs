@@ -54,6 +54,64 @@ pub struct Args {
     #[arg(long)]
     out: Option<PathBuf>,
 
+    /// Dump instances of the game class with this RTTI type name (e.g. `.?AVNATIONAL_TEAM@db@@`), `--count` of them from the
+    /// `--nth` (counting in memory order). Prints how many there are. Used to find the fields of classes the scan does not read.
+    #[arg(long, conflicts_with_all = ["uid", "club_uid", "addr"])]
+    class: Option<String>,
+
+    /// With `--class`: instead of dumping, count the values of the 4-byte word at this offset (hex) over every instance.
+    /// Add `@8` for an 8-byte word. Used to see which values a field takes.
+    #[arg(long, requires = "class")]
+    count_at: Option<String>,
+
+    /// With `--class`: write `address,uid,bytes` for every instance to this file: `--len` bytes from the object start,
+    /// as hex, and the unique id at `object.unique_id`. Used to compare a field over every instance outside the game.
+    #[arg(long, requires = "class")]
+    bytes_out: Option<PathBuf>,
+
+    /// With `--class`: find every run of at least this many consecutive pointers to instances of the class in the
+    /// game's memory (a table listing them in order), and print each run's unique ids in order.
+    #[arg(long, requires = "class")]
+    runs_of: Option<usize>,
+
+    /// With `--bytes-out`: dump the object the pointer at this offset (hex) of each instance leads to, instead of the instance.
+    #[arg(long, requires = "bytes_out")]
+    deref: Option<String>,
+
+    /// Print the squad (names) of the national team with this ID (the nation's ID) and this team type (`--team-type`, 0 = the first).
+    #[arg(long)]
+    national_squad: Option<u32>,
+
+    /// With a dump: name the slots that point at a player or member of staff (reads everyone first, a few seconds).
+    #[arg(long)]
+    people: bool,
+
+    /// Tally the class of every person's contract team (person.contract -> contract.team), and list the people whose
+    /// contract is with a national team.
+    #[arg(long)]
+    contract_classes: bool,
+
+    /// National team staff from the contracts that name a national team: a count over all, and with a nation id (not 0) that
+    /// nation's people by team.
+    #[arg(long)]
+    national_staff: Option<u32>,
+
+    /// List every word in the game's data that holds this address (hex), and the person object each lies in.
+    #[arg(long)]
+    who_points_to: Option<String>,
+
+    /// National team type word at +0x28 for `--national-squad`.
+    #[arg(long, default_value_t = 0)]
+    team_type: u32,
+
+    /// First instance to dump with `--class`.
+    #[arg(long, default_value_t = 0)]
+    nth: usize,
+
+    /// How many instances to dump with `--class`.
+    #[arg(long, default_value_t = 1)]
+    count: usize,
+
     /// Person field (a pointer in the layout's `person` section) to follow from the player.
     #[arg(long, default_value = "nation")]
     follow: String,
@@ -129,6 +187,228 @@ pub fn run(args: &Args) -> Result<()> {
     let layout = selection.layout();
     let range = s.module.base..s.module.base + s.module.size;
     let text = layout.abi("string_text")?.get();
+
+    if let Some(target) = &args.who_points_to {
+        // every 8-byte word in the game's data that holds this address, and the person object it lies in (if any),
+        // with its offset from the person's slot: how to find a field that refers to an object
+        let target = u64::from_str_radix(target.trim_start_matches("0x"), 16).with_context(|| format!("'{target}' is not a hex address"))?;
+        let regions = s.data_regions()?;
+        let cands = collect_candidates(s.mem.as_ref(), &regions, range.clone(), CHUNK_BYTES);
+        let classes = classify(s.mem.as_ref(), layout, &range, &cands)?.classes;
+        // person objects by start: (start, slot, label); a person object is taken to be at most 0x800 bytes
+        let mut people: Vec<(u64, u64, String)> = Vec::new();
+        for (kind, refs) in [("player", find_players(s.mem.as_ref(), layout, &cands, &classes)?), ("staff", find_staff(s.mem.as_ref(), layout, &cands, &classes)?)] {
+            for r in refs {
+                let n = fm_scan::read_names(s.mem.as_ref(), layout, r.p).ok();
+                let name = n.map(|n| n.common.unwrap_or_else(|| format!("{} {}", n.first.unwrap_or_default(), n.last.unwrap_or_default()))).unwrap_or_default();
+                people.push((r.p - r.class_offset, r.p, format!("{kind} {} {name}", r.uid)));
+            }
+        }
+        people.sort_by_key(|p| p.0);
+        let mut hits = 0;
+        for r in &regions {
+            let mut off = 0u64;
+            while off < r.size {
+                let n = (r.size - off).min(CHUNK_BYTES as u64) as usize;
+                let Ok(buf) = s.mem.read_vec(r.base + off, n) else { off += n as u64; continue };
+                for (i, w) in buf.chunks_exact(8).enumerate() {
+                    if u64::from_le_bytes(w.try_into().unwrap()) != target {
+                        continue;
+                    }
+                    hits += 1;
+                    let at = r.base + off + i as u64 * 8;
+                    let owner = match people.partition_point(|p| p.0 <= at) {
+                        0 => None,
+                        k => Some(&people[k - 1]).filter(|p| at - p.0 < 0x800),
+                    };
+                    // the nearest object start at or before the hit (up to 0x40 back) that has an RTTI vtable: its class and our offset in it
+                    let abi = RttiAbi::from_layout(layout)?;
+                    let class = (0..=8u64).find_map(|k| {
+                        let start = at.checked_sub(k * 8)?;
+                        let c = class_of(s.mem.as_ref(), &range, &abi, s.mem.read_u64(start).ok()?)?;
+                        let job = if c.type_name.contains("CONTRACT") { s.mem.read_u8(start + 0x26).ok().map(|j| format!(" job {j}")).unwrap_or_default() } else { String::new() };
+                        let person = s.mem.read_u64(start + 8).ok().and_then(|p| people.iter().find(|q| q.1 == p)).map(|q| format!(" person {}", q.2)).unwrap_or_default();
+                        Some(format!("{}+0x{:X}{job}{person}", c.type_name, k * 8))
+                    });
+                    match owner {
+                        Some((_, slot, label)) => println!("  0x{at:X}  in {label}, slot{:+#x}", at as i64 - *slot as i64),
+                        None => println!("  0x{at:X}  {}", class.unwrap_or_default()),
+                    }
+                    if hits >= 200 {
+                        break;
+                    }
+                }
+                off += n as u64;
+            }
+        }
+        println!("{hits} words point at 0x{target:X} (read-only; nothing was written)");
+        return Ok(());
+    }
+    if let Some(want) = args.national_staff {
+        // every contract (full or basic) whose +0x10 or +0x18 is a national team: the person at +0x8, the job at
+        // +0x26; with a nation id, that nation's people by team, else a count per field and job
+        let regions = s.data_regions()?;
+        let cands = collect_candidates(s.mem.as_ref(), &regions, range.clone(), CHUNK_BYTES);
+        let classes = classify(s.mem.as_ref(), layout, &range, &cands)?.classes;
+        let slots_of = |name: &str| -> Vec<u64> {
+            classes.iter().filter(|c| c.info.type_name == name && c.info.class_offset == 0).flat_map(|c| cands.by_target.get(&c.info.vtable).into_iter().flatten()).copied().collect()
+        };
+        let uid_at = layout.field("object", "unique_id")?.offset.get();
+        // national team -> (nation id, women, type)
+        let mut teams = std::collections::HashMap::new();
+        for t in slots_of(".?AVNATIONAL_TEAM@db@@") {
+            let c = s.mem.read_u64(t + 0x30).unwrap_or(0);
+            let nation = s.mem.read_u64(c + 0x170).ok().and_then(|n| s.mem.read_u32(n + uid_at).ok()).unwrap_or(0);
+            teams.insert(t, (nation, s.mem.read_u8(c + 0xB9).unwrap_or(9), s.mem.read_u8(t + 0x28).unwrap_or(255)));
+        }
+        let mut people: std::collections::HashMap<u64, String> = std::collections::HashMap::new();
+        for (kind, refs) in [("player", find_players(s.mem.as_ref(), layout, &cands, &classes)?), ("staff", find_staff(s.mem.as_ref(), layout, &cands, &classes)?)] {
+            for r in refs {
+                let n = fm_scan::read_names(s.mem.as_ref(), layout, r.p).ok();
+                let name = n.map(|n| n.common.unwrap_or_else(|| format!("{} {}", n.first.unwrap_or_default(), n.last.unwrap_or_default()))).unwrap_or_default();
+                people.insert(r.p, format!("{kind} {} {name}", r.uid));
+            }
+        }
+        let mut tally = std::collections::BTreeMap::<String, usize>::new();
+        let mut lines = Vec::new();
+        for class in [".?AVFULL_CONTRACT@db@@", ".?AVBASIC_CONTRACT@db@@"] {
+            for c in slots_of(class) {
+                for field in [0x10u64, 0x18] {
+                    let t = s.mem.read_u64(c + field).unwrap_or(0);
+                    let Some(&(nation, women, ty)) = teams.get(&t) else { continue };
+                    let job = s.mem.read_u8(c + 0x26).unwrap_or(0);
+                    let person = s.mem.read_u64(c + 8).ok().and_then(|p| people.get(&p).cloned()).unwrap_or_else(|| "(not a person read)".into());
+                    let short = if class.contains("FULL") { "full" } else { "basic" };
+                    *tally.entry(format!("{short} +0x{field:X}{}", if person.starts_with('(') { " not a person" } else { "" })).or_default() += 1;
+                    if want == 0 || nation == want {
+                        lines.push(format!("  nation {nation} women {women} type {ty:>2} | {short:5} +0x{field:X} job {job:>3} | {person}"));
+                    }
+                }
+            }
+        }
+        for (k, n) in &tally {
+            println!("{n:>6}  {k}");
+        }
+        lines.sort();
+        if want != 0 {
+            for l in &lines {
+                println!("{l}");
+            }
+        }
+        println!("(read-only; nothing was written)");
+        return Ok(());
+    }
+    if args.contract_classes {
+        // what every person's contract team pointer leads to (person.contract -> contract.team), by class; and the
+        // people whose contract leads to a national team, with their job
+        let regions = s.data_regions()?;
+        let cands = collect_candidates(s.mem.as_ref(), &regions, range.clone(), CHUNK_BYTES);
+        let classes = classify(s.mem.as_ref(), layout, &range, &cands)?.classes;
+        let abi = RttiAbi::from_layout(layout)?;
+        let (contract_at, team_at, job_at) = (
+            layout.field("person", "contract")?.offset.get(),
+            layout.field("contract", "team")?.offset.get(),
+            layout.field("contract", "job_type")?.offset.get(),
+        );
+        let mut tally = std::collections::BTreeMap::<String, usize>::new();
+        let mut national = Vec::new();
+        for (kind, refs) in [("player", find_players(s.mem.as_ref(), layout, &cands, &classes)?), ("staff", find_staff(s.mem.as_ref(), layout, &cands, &classes)?)] {
+            for r in refs {
+                let c = s.mem.read_u64(r.p + contract_at).unwrap_or(0);
+                let t = if c == 0 { 0 } else { s.mem.read_u64(c + team_at).unwrap_or(0) };
+                let class = if c == 0 {
+                    "(no contract)".to_string()
+                } else if t == 0 {
+                    "(contract, no team)".to_string()
+                } else {
+                    class_of(s.mem.as_ref(), &range, &abi, s.mem.read_u64(t).unwrap_or(0)).map(|k| k.type_name).unwrap_or_else(|| "(no RTTI)".into())
+                };
+                *tally.entry(format!("{kind:6} {class}")).or_default() += 1;
+                if class.contains("NATIONAL_TEAM") {
+                    let job = s.mem.read_u8(c + job_at).unwrap_or(0);
+                    let n = fm_scan::read_names(s.mem.as_ref(), layout, r.p).ok();
+                    let name = n.map(|n| n.common.unwrap_or_else(|| format!("{} {}", n.first.unwrap_or_default(), n.last.unwrap_or_default()))).unwrap_or_default();
+                    national.push(format!("{kind} {} {name} job {job} team 0x{t:X}", r.uid));
+                }
+            }
+        }
+        for (k, n) in &tally {
+            println!("{n:>7}  {k}");
+        }
+        println!("{} people whose contract is with a national team:", national.len());
+        for l in national.iter().take(40) {
+            println!("  {l}");
+        }
+        println!("(read-only; nothing was written)");
+        return Ok(());
+    }
+    if let Some(id) = args.national_squad {
+        let regions = s.data_regions()?;
+        let cands = collect_candidates(s.mem.as_ref(), &regions, range.clone(), CHUNK_BYTES);
+        let classes = classify(s.mem.as_ref(), layout, &range, &cands)?.classes;
+        // players and staff by their slot and by the start of their object: (kind, uid, slot)
+        let mut everyone: std::collections::HashMap<u64, (&str, u32, u64)> = std::collections::HashMap::new();
+        for (kind, refs) in [("player", find_players(s.mem.as_ref(), layout, &cands, &classes)?), ("staff", find_staff(s.mem.as_ref(), layout, &cands, &classes)?)] {
+            for r in refs {
+                everyone.insert(r.p, (kind, r.uid, r.p));
+                everyone.insert(r.p - r.class_offset, (kind, r.uid, r.p));
+            }
+        }
+        let people: std::collections::HashMap<u64, (u32, u64)> = find_players(s.mem.as_ref(), layout, &cands, &classes)?
+            .iter()
+            .map(|r| (r.p - r.class_offset, (r.uid, r.p)))
+            .collect();
+        let want = ".?AVNATIONAL_TEAM@db@@";
+        let word = |p: u64, off: u64| s.mem.read_vec(p + off, 4).ok().map(|b| u32::from_le_bytes(b.try_into().unwrap()));
+        let teams: Vec<u64> = classes
+            .iter()
+            .filter(|c| c.info.type_name == want && c.info.class_offset == 0)
+            .flat_map(|c| cands.by_target.get(&c.info.vtable).into_iter().flatten())
+            .copied()
+            .filter(|&p| {
+                // the team's container (+0x30) carries the nation's ID at +0x10
+                let container = s.mem.read_u64(p + 0x30).unwrap_or(0);
+                container != 0 && word(container, 0x10) == Some(id) && word(p, 0x28) == Some(args.team_type)
+            })
+            .collect();
+        println!("{} national team(s) with id {id} and type word {}", teams.len(), args.team_type);
+        for t in teams {
+            let (b, e) = (s.mem.read_u64(t + 0x38).unwrap_or(0), s.mem.read_u64(t + 0x40).unwrap_or(0));
+            let n = if e >= b { (e - b) / 8 } else { 0 };
+            println!("team at 0x{t:X}: squad vector 0x{b:X}..0x{e:X} = {n} entries");
+            let ptrs = s.mem.read_vec(b, (n.min(200) * 8) as usize).unwrap_or_default();
+            for q in ptrs.chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())) {
+                match people.get(&q) {
+                    Some(&(uid, p)) => {
+                        let name = fm_scan::read_names(s.mem.as_ref(), layout, p)
+                            .ok()
+                            .and_then(|n| n.common.or_else(|| Some(format!("{} {}", n.first.unwrap_or_default(), n.last.unwrap_or_default()))))
+                            .unwrap_or_default();
+                        println!("  player uid {uid}  {name}");
+                    }
+                    None => println!("  0x{q:X} (not a known player)"),
+                }
+            }
+            let cap = s.mem.read_u64(t + 0x88).unwrap_or(0);
+            println!("  captain slot: {}", people.get(&cap).map(|x| x.0.to_string()).unwrap_or_else(|| format!("0x{cap:X}")));
+            // every pointer slot after the squad, resolved to a person (by slot or object start) where it is one
+            for off in (0x48..=0xA0u64).step_by(8) {
+                let v = s.mem.read_u64(t + off).unwrap_or(0);
+                if v == 0 {
+                    continue;
+                }
+                let who = everyone.get(&v).map(|(kind, uid, p)| {
+                    let n = fm_scan::read_names(s.mem.as_ref(), layout, *p).ok();
+                    let name = n.map(|n| n.common.unwrap_or_else(|| format!("{} {}", n.first.unwrap_or_default(), n.last.unwrap_or_default()))).unwrap_or_default();
+                    format!("{kind} {uid} {name}")
+                });
+                let class = class_of(s.mem.as_ref(), &range, &RttiAbi::from_layout(layout)?, s.mem.read_u64(v).unwrap_or(0)).map(|c| c.type_name);
+                println!("  +0x{off:X} 0x{v:X}  {}", who.or(class).unwrap_or_default());
+            }
+        }
+        println!("(read-only; nothing was written)");
+        return Ok(());
+    }
 
     if let Some(off) = &args.club_byte {
         return club_byte(&s, layout, &range, off, args.out.as_deref());
@@ -212,7 +492,112 @@ pub fn run(args: &Args) -> Result<()> {
             }
             targets[0]
         }
-        (None, None) => bail!("give --addr, --uid or --club-uid"),
+        (None, None) if args.class.is_some() => {
+            let want = args.class.as_deref().unwrap_or_default();
+            let regions = s.data_regions()?;
+            let cands = collect_candidates(s.mem.as_ref(), &regions, range.clone(), CHUNK_BYTES);
+            let classes = classify(s.mem.as_ref(), layout, &range, &cands)?.classes;
+            let slots: Vec<u64> = classes
+                .iter()
+                .filter(|c| c.info.type_name == want && c.info.class_offset == 0)
+                .flat_map(|c| cands.by_target.get(&c.info.vtable).into_iter().flatten())
+                .copied()
+                .collect();
+            println!("class        {want}: {} instances (class offset 0)", slots.len());
+            if slots.is_empty() {
+                bail!("no instances of {want}");
+            }
+            if let Some(min) = args.runs_of {
+                // every run of at least `min` consecutive 8-byte words that each point at an instance of the class
+                // (a table that lists them in some order, a ranking say), with the unique ids in that order
+                let set: std::collections::HashSet<u64> = slots.iter().copied().collect();
+                let uid_at = layout.field("object", "unique_id")?.offset.get();
+                let mut found = 0;
+                for r in s.data_regions()? {
+                    let mut off = 0u64;
+                    while off < r.size {
+                        let n = (r.size - off).min(CHUNK_BYTES as u64) as usize;
+                        let Ok(buf) = s.mem.read_vec(r.base + off, n) else { off += n as u64; continue };
+                        let words: Vec<u64> = buf.chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect();
+                        let mut i = 0;
+                        while i < words.len() {
+                            let start = i;
+                            while i < words.len() && set.contains(&words[i]) {
+                                i += 1;
+                            }
+                            if i - start >= min {
+                                found += 1;
+                                let uids: Vec<String> = words[start..i]
+                                    .iter()
+                                    .take(12)
+                                    .map(|&p| s.mem.read_u32(p + uid_at).map(|u| u.to_string()).unwrap_or_else(|_| "?".into()))
+                                    .collect();
+                                println!("run at 0x{:X}: {} entries; first ids {}", r.base + off + start as u64 * 8, i - start, uids.join(" "));
+                            }
+                            i = i.max(start + 1);
+                        }
+                        off += n as u64;
+                    }
+                }
+                println!("{found} runs of {min}+ (read-only; nothing was written)");
+                return Ok(());
+            }
+            if let Some(path) = &args.bytes_out {
+                let uid_at = layout.field("object", "unique_id")?.offset.get();
+                let mut lines = String::from("address,uid,bytes\n");
+                let mut n = 0;
+                let deref = match &args.deref {
+                    Some(h) => Some(u64::from_str_radix(h.trim_start_matches("0x"), 16).with_context(|| format!("'{h}' is not a hex offset"))?),
+                    None => None,
+                };
+                for &p in &slots {
+                    // the instance's own id, and the bytes of the instance or of what its pointer leads to
+                    let Ok(uid) = s.mem.read_u32(p + uid_at) else { continue };
+                    let at = match deref {
+                        Some(o) => match s.mem.read_u64(p + o) { Ok(t) if t != 0 => t, _ => continue },
+                        None => p,
+                    };
+                    let Ok(b) = s.mem.read_vec(at, args.len) else { continue };
+                    let hex: String = b.iter().map(|x| format!("{x:02x}")).collect();
+                    lines.push_str(&format!("{p:#x},{uid},{hex}\n"));
+                    n += 1;
+                }
+                std::fs::write(path, lines).with_context(|| format!("writing {}", path.display()))?;
+                println!("wrote {n} instances to {}\n(read-only; nothing was written to the game)", path.display());
+                return Ok(());
+            }
+            if let Some(spec) = &args.count_at {
+                // `0x170>0xC` follows the pointer at +0x170 and reads at +0xC of its target
+                let (path, wide) = match spec.split_once('@') { Some((o, _)) => (o, true), None => (spec.as_str(), false) };
+                let hops = path
+                    .split('>')
+                    .map(|h| u64::from_str_radix(h.trim().trim_start_matches("0x"), 16).with_context(|| format!("'{h}' is not a hex offset")))
+                    .collect::<Result<Vec<u64>>>()?;
+                let (last, pointers) = hops.split_last().context("no offset given")?;
+                let mut counts = std::collections::BTreeMap::<u64, usize>::new();
+                for &p in &slots {
+                    let mut a = Some(p);
+                    for &h in pointers {
+                        a = a.and_then(|a| s.mem.read_u64(a + h).ok()).filter(|&v| v != 0);
+                    }
+                    let Some(a) = a else { continue };
+                    let v = if wide { s.mem.read_u64(a + last).ok() } else { s.mem.read_vec(a + last, 4).ok().map(|b| u64::from(u32::from_le_bytes(b.try_into().unwrap()))) };
+                    if let Some(v) = v { *counts.entry(v).or_default() += 1; }
+                }
+                let mut by_n: Vec<_> = counts.iter().collect();
+                by_n.sort_by(|a, b| b.1.cmp(a.1));
+                println!("{} distinct values at {path} over {} instances; most common:", counts.len(), counts.values().sum::<usize>());
+                for (v, n) in by_n.into_iter().take(40) { println!("  {v:#x} ({v}): {n}"); }
+                println!("(read-only; nothing was written)");
+                return Ok(());
+            }
+            targets.extend(slots.iter().skip(args.nth).take(args.count));
+            if targets.is_empty() {
+                bail!("--nth {} is past the last instance", args.nth);
+            }
+            targets[0]
+        }
+        (None, None) => bail!("give --addr, --uid, --club-uid or --class"),
     };
     if targets.is_empty() {
         targets.push(addr);
@@ -220,6 +605,21 @@ pub fn run(args: &Args) -> Result<()> {
 
     let abi = RttiAbi::from_layout(layout)?;
     let mut dumped: Vec<Vec<u8>> = Vec::new();
+    // with --people: every player and member of staff, by slot and by object start, to name the slots that point at one
+    let mut who: std::collections::HashMap<u64, String> = std::collections::HashMap::new();
+    if args.people {
+        let regions = s.data_regions()?;
+        let cands = collect_candidates(s.mem.as_ref(), &regions, range.clone(), CHUNK_BYTES);
+        let classes = classify(s.mem.as_ref(), layout, &range, &cands)?.classes;
+        for (kind, refs) in [("player", find_players(s.mem.as_ref(), layout, &cands, &classes)?), ("staff", find_staff(s.mem.as_ref(), layout, &cands, &classes)?)] {
+            for r in refs {
+                let n = fm_scan::read_names(s.mem.as_ref(), layout, r.p).ok();
+                let name = n.map(|n| n.common.unwrap_or_else(|| format!("{} {}", n.first.unwrap_or_default(), n.last.unwrap_or_default()))).unwrap_or_default();
+                who.insert(r.p, format!("{kind} {} {name}", r.uid));
+                who.insert(r.p - r.class_offset, format!("{kind} {} {name} (object start)", r.uid));
+            }
+        }
+    }
     for &addr in &targets {
         match s
             .mem
@@ -244,6 +644,9 @@ pub fn run(args: &Args) -> Result<()> {
             let off = (i * 8) as u64;
             let v = u64::from_le_bytes(slot.try_into().unwrap());
             let mut notes = Vec::new();
+            if let Some(w) = who.get(&v) {
+                notes.push(format!("PERSON {w}"));
+            }
             if range.contains(&v) {
                 notes.push("-> game_plugin".to_string());
             } else if v > 0x10000 && s.mem.read_u64(v).is_ok() {

@@ -56,8 +56,9 @@ fn migrating_a_version_10_database_keeps_everything() {
 
     let s = Store::open(&db.0).unwrap();
 
-    assert_eq!(SCHEMA_VERSION, 11);
-    assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), 11);
+    // upgraded through 11 to the current version (12 added the national team tables)
+    assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), SCHEMA_VERSION);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'national_team'"), 1);
     for (t, was) in TABLES.iter().zip(before) {
         assert_eq!(count(&s, &format!("SELECT COUNT(*) FROM {t}")), was, "{t} lost rows");
     }
@@ -105,7 +106,7 @@ fn a_foreign_key_violation_unrelated_to_saves_does_not_block_the_migration() {
         .unwrap();
     }
     let s = Store::open(&db.0).expect("the migration only checks the tables that point at `save`");
-    assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), 11);
+    assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), SCHEMA_VERSION);
 }
 
 #[test]

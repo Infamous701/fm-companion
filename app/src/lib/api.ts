@@ -6,6 +6,7 @@ import type {
   AppSummary,
   ClubProfile,
   ClubRow,
+  NationalProfile,
   FieldDef,
   LayoutStatus,
   Page,
@@ -57,6 +58,8 @@ export const api = {
   playerProfile: (uid: number) => call<PlayerProfile | null>("player_profile", { uid }),
   staffProfile: (uid: number) => call<StaffProfile | null>("staff_profile", { uid }),
   clubProfile: (uid: number) => call<ClubProfile | null>("club_profile", { uid }),
+  /** A nation's national teams, men's and women's, with everyone in their squads. */
+  nationalProfile: (uid: number) => call<NationalProfile | null>("national_profile", { uid }),
   /** The photo the game uses for this person, as a data URL; null when the game's pictures have none. */
   personPhoto: (uid: number) => call<string | null>("person_photo", { uid }),
   photosStatus: () => call<PhotosStatus>("photos_status"),

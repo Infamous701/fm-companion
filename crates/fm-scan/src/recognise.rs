@@ -85,6 +85,8 @@ pub struct ClubReport {
     pub team_types: Vec<(String, usize)>,
     /// Teams whose `team.club` pointer leads back to the club slot they were found from.
     pub team_backlinks: usize,
+    /// Instances of the club classes that fail the shape check: `name | team count or why not` (all of them, for diagnosis).
+    pub rejected: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -375,6 +377,19 @@ impl ClubShape {
         let name = strings::indirect(mem, p + self.name, self.text, NAME_MAX)?;
         plausible_club_name(&name).then_some((name, tb, n))
     }
+
+    /// Why `p` is not a club, with whatever name and team count can be read. Read-only; for diagnosis.
+    pub(crate) fn describe_rejected(&self, mem: &dyn ProcessMemory, p: u64) -> String {
+        let name = strings::indirect(mem, p + self.name, self.text, NAME_MAX);
+        let tb = mem.read_u64(p + self.teams_begin).ok();
+        let te = mem.read_u64(p + self.teams_end).ok();
+        let teams = match (tb, te) {
+            (Some(b), Some(e)) if b != 0 && e >= b && (e - b) % 8 == 0 => format!("{} teams", (e - b) / 8),
+            (Some(b), Some(e)) => format!("bad team vector {b:#x}..{e:#x}"),
+            _ => "unreadable".to_string(),
+        };
+        format!("{} | {teams}", name.as_deref().unwrap_or("(no name)"))
+    }
 }
 
 pub(crate) fn plausible_club_name(s: &str) -> bool {
@@ -418,12 +433,15 @@ fn recognise_clubs(
 
     let mut clubs: Vec<(u64, String, u64, u64)> = Vec::new();
     let mut club_objects = 0;
+    let mut rejected: Vec<String> = Vec::new();
     for class in &club_classes {
         let slots = &cands.by_target[&class.info.vtable];
         club_objects += slots.len();
         for &p in slots {
             if let Some((name, tb, n)) = shape.check(mem, p) {
                 clubs.push((p, name, tb, n));
+            } else {
+                rejected.push(shape.describe_rejected(mem, p));
             }
         }
     }
@@ -484,6 +502,7 @@ fn recognise_clubs(
         teams: teams.len(),
         team_types,
         team_backlinks,
+        rejected,
     })
 }
 

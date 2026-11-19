@@ -9,7 +9,7 @@ fn a_new_database_gets_the_schema() {
     assert_eq!(count(&s, "SELECT version FROM schema_version"), SCHEMA_VERSION);
     for t in ["save", "scan", "attribute", "nation", "club", "team", "person", "contract", "player", "player_attribute",
               "staff", "staff_attribute", "person_snapshot", "shortlist_list", "shortlist_entry", "person_note",
-              "setting"] {
+              "setting", "national_team", "national_squad"] {
         assert_eq!(count(&s, &format!("SELECT COUNT(*) FROM sqlite_master WHERE name = '{t}'")), 1, "{t}");
     }
     // Foreign keys are on for this connection.
@@ -122,6 +122,7 @@ fn a_second_scan_replaces_current_state_and_keeps_user_data() {
 
     let mut smaller = sample();
     smaller.people.retain(|p| p.uid != 3);
+    for t in &mut smaller.national_teams { t.squad.retain(|&u| u != 3); t.staff.retain(|s| s.person_uid != 3) }
     let second = s.write_scan(&smaller).unwrap();
 
     assert_eq!(second.save_id, first.save_id);
@@ -707,4 +708,50 @@ fn a_scan_with_both_name_and_flag_still_rewinds_its_own_save() {
     let mut august = named_in("Test G - PSG", Some(true));
     august.game_date = Some("2026-08-01".into());
     assert_eq!(s.write_scan(&august).unwrap().snapshots_rewound, 1, "a reload of the Cloud career is still recognised");
+}
+
+#[test]
+fn national_teams_and_their_squads_are_written_and_replaced() {
+    let mut s = Store::open_in_memory().unwrap();
+    let summary = s.write_scan(&sample()).unwrap();
+    assert_eq!(summary.national_teams, 2);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM national_team"), 2);
+    // Norway's senior team, its captain and its squad in the game's order
+    assert_eq!(
+        count(&s, "SELECT COUNT(*) FROM national_team WHERE nation_uid = 786 AND team_type = 0 AND is_women = 0
+                   AND reputation = 6450 AND competition_uid = 500 AND captain_uid = 1"),
+        1
+    );
+    assert_eq!(count(&s, "SELECT person_uid FROM national_squad WHERE position = 0"), 1);
+    assert_eq!(count(&s, "SELECT person_uid FROM national_squad WHERE position = 1"), 3);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM national_squad"), 2);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM national_team WHERE nation_uid = 769 AND team_type = 10 AND is_women = 0"), 1);
+
+    // the next scan replaces them
+    let mut next = sample();
+    next.national_teams.truncate(1);
+    next.national_teams[0].squad = vec![3];
+    s.write_scan(&next).unwrap();
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM national_team"), 1);
+    assert_eq!(count(&s, "SELECT person_uid FROM national_squad"), 3);
+}
+
+#[test]
+fn a_national_team_with_an_unknown_person_or_nation_is_refused_and_changes_nothing() {
+    let mut s = Store::open_in_memory().unwrap();
+    s.write_scan(&sample()).unwrap();
+    let before = dump(&s);
+    let mut bad = sample();
+    bad.national_teams[0].squad.push(999);
+    assert!(matches!(s.write_scan(&bad), Err(StoreError::Invalid(_))));
+    let mut twice = sample();
+    twice.national_teams[0].squad = vec![1, 1];
+    assert!(matches!(s.write_scan(&twice), Err(StoreError::Invalid(_))));
+    let mut no_one = sample();
+    no_one.national_teams[0].staff.push(fm_store::NationalStaff { person_uid: 999, job_type: 16 });
+    assert!(matches!(s.write_scan(&no_one), Err(StoreError::Invalid(_))));
+    let mut nowhere = sample();
+    nowhere.national_teams[0].nation_uid = 1;
+    assert!(matches!(s.write_scan(&nowhere), Err(StoreError::Invalid(_))));
+    assert_eq!(dump(&s), before);
 }

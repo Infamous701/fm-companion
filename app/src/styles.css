@@ -809,6 +809,15 @@ h2 {
   color: var(--muted);
 }
 
+/* the profile's facts come in groups (the club, the national teams, the person) in one list: a thin line across both
+   columns between them */
+.facts-divider {
+  grid-column: 1 / -1;
+  height: 0;
+  margin: 4px 0;
+  border-top: 1px solid var(--border);
+}
+
 .facts dd {
   margin: 0;
 }
@@ -4741,6 +4750,35 @@ table.list th.dragging .col-resize {
   border-color: var(--accent);
   color: var(--accent-ink);
   font-weight: 600;
+}
+
+/* a national team the game has not named a squad for yet */
+.team-chips button.empty {
+  border-style: dashed;
+}
+
+/* a national squad in the drawer: the club name gives way, so CA and PA always fit */
+table.list.nat-squad {
+  width: 100%;
+  table-layout: auto;
+}
+
+table.list.nat-squad td.nat-club {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+table.list.nat-squad th,
+table.list.nat-squad td {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+/* the captain's mark after a name in a national squad */
+table.list td .badge {
+  margin-left: 6px;
 }
 
 .team-line {

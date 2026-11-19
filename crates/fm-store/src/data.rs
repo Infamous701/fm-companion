@@ -39,7 +39,35 @@ pub struct ScanData {
     pub competitions: Vec<Competition>,
     pub clubs: Vec<Club>,
     pub teams: Vec<Team>,
+    /// Every national team (men's and women's, every age level). Empty when the scan cannot read them (FM26).
+    pub national_teams: Vec<NationalTeam>,
     pub people: Vec<Person>,
+}
+
+/// One national team. Its nation must be in `ScanData::nations` and its squad's people in `ScanData::people`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct NationalTeam {
+    pub nation_uid: u32,
+    /// `None` when not known.
+    pub is_women: Option<bool>,
+    /// The same codes as `Team::team_type`: 0 the senior team, 10 under-21, ...
+    pub team_type: u8,
+    pub reputation: Option<u16>,
+    pub competition_uid: Option<u32>,
+    pub captain_uid: Option<u32>,
+    pub vice_captain_uid: Option<u32>,
+    /// Person uids, in the game's order, each once.
+    pub squad: Vec<u32>,
+    /// The people with a job at the team, each job once (a person may hold two).
+    pub staff: Vec<NationalStaff>,
+}
+
+/// A job at a national team. The person must be in `ScanData::people`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NationalStaff {
+    pub person_uid: u32,
+    /// The contract job code, as `Contract::job_type`.
+    pub job_type: u8,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -200,6 +228,7 @@ pub struct ScanSummary {
     pub staff: usize,
     pub clubs: usize,
     pub teams: usize,
+    pub national_teams: usize,
     /// History rows added (only people whose CA, PA, value or club changed).
     pub snapshots_written: usize,
     /// History rows removed because this scan's in-game date is earlier (a rewound save).

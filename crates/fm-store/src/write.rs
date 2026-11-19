@@ -7,7 +7,10 @@ use crate::data::{PersonKind, ScanData, ScanSummary};
 use crate::{Result, StoreError};
 
 /// Current-state tables, children before parents (the order rows are deleted in).
-const CURRENT_STATE: [&str; 11] = [
+const CURRENT_STATE: [&str; 14] = [
+    "national_staff",
+    "national_squad",
+    "national_team",
     "player_attribute",
     "player_position",
     "player",
@@ -69,6 +72,23 @@ fn check(data: &ScanData) -> Result<()> {
             if st.attributes.len() != data.staff_attribute_keys.len() {
                 return bad(format!("staff {} has {} attributes, expected {}", p.uid, st.attributes.len(),
                     data.staff_attribute_keys.len()));
+            }
+        }
+    }
+    if !data.national_teams.is_empty() {
+        let nations: std::collections::HashSet<u32> = data.nations.iter().map(|n| n.uid).collect();
+        let people: std::collections::HashSet<u32> = data.people.iter().map(|p| p.uid).collect();
+        for t in &data.national_teams {
+            if !nations.contains(&t.nation_uid) {
+                return bad(format!("a national team names nation {}, which the scan does not have", t.nation_uid));
+            }
+            let mut seen = std::collections::HashSet::new();
+            if let Some(p) = t.squad.iter().find(|p| !people.contains(p) || !seen.insert(**p)) {
+                return bad(format!("nation {}'s team type {} lists person {} who is not in the scan, or twice", t.nation_uid, t.team_type, p));
+            }
+            let mut jobs = std::collections::HashSet::new();
+            if let Some(s) = t.staff.iter().find(|s| !people.contains(&s.person_uid) || !jobs.insert((s.person_uid, s.job_type))) {
+                return bad(format!("nation {}'s team type {} gives person {} a job, who is not in the scan, or the same job twice", t.nation_uid, t.team_type, s.person_uid));
             }
         }
     }
@@ -421,6 +441,17 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
             st.execute(params![id, t.club_uid, t.team_type, t.reputation, t.competition_uid, t.captain_uid, t.vice_captain_uid])?;
         }
     }
+    {
+        let mut st = tx.prepare(
+            "INSERT INTO national_team (national_team_id, nation_uid, is_women, team_type, reputation, competition_uid,
+                                        captain_uid, vice_captain_uid)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        )?;
+        for (i, t) in data.national_teams.iter().enumerate() {
+            st.execute(params![i as i64 + 1, t.nation_uid, t.is_women, t.team_type, t.reputation, t.competition_uid,
+                               t.captain_uid, t.vice_captain_uid])?;
+        }
+    }
 
     let player_ids = attribute_ids(tx, "player", &data.player_attribute_keys)?;
     let staff_ids = attribute_ids(tx, "staff", &data.staff_attribute_keys)?;
@@ -551,6 +582,22 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         }
     }
 
+    // national squads, now that the people are in
+    {
+        let mut st = tx.prepare("INSERT INTO national_squad (national_team_id, person_uid, position) VALUES (?1, ?2, ?3)")?;
+        for (i, t) in data.national_teams.iter().enumerate() {
+            for (pos, uid) in t.squad.iter().enumerate() {
+                st.execute(params![i as i64 + 1, uid, pos as i64])?;
+            }
+        }
+        let mut st = tx.prepare("INSERT INTO national_staff (national_team_id, person_uid, job_type) VALUES (?1, ?2, ?3)")?;
+        for (i, t) in data.national_teams.iter().enumerate() {
+            for s in &t.staff {
+                st.execute(params![i as i64 + 1, s.person_uid, s.job_type])?;
+            }
+        }
+    }
+
     ph.end("insert");
     for (_, sql) in &indexes {
         tx.execute(sql, [])?;
@@ -582,6 +629,7 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         staff,
         clubs: data.clubs.len(),
         teams: data.teams.len(),
+        national_teams: data.national_teams.len(),
         snapshots_written,
         snapshots_rewound,
         adopted_save: resolved.adopted,

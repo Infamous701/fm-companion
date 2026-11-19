@@ -10,8 +10,8 @@ use anyhow::{bail, Context, Result};
 use fm_layout::Layout;
 use fm_scan::{classify, collect, collect_candidates, read_clock, read_save_name, Collected, ContractInfo, StaffRecord};
 use fm_store::{
-    Club, Competition, Contract, Nation, Person, PersonKind, PlayerPart, ScanData, ScanSummary, StaffPart, Store,
-    Team,
+    Club, Competition, Contract, Nation, NationalStaff, NationalTeam, Person, PersonKind, PlayerPart, ScanData, ScanSummary, StaffPart,
+    Store, Team,
 };
 
 use crate::session::Session;
@@ -202,6 +202,14 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
         "             squads: {} people placed in the team whose squad lists them (their contract names another)",
         r.placed_by_squad
     )));
+    progress(Progress::Line(match &r.national_problem {
+        Some(p) => format!("             national teams: not read ({p})"),
+        None => format!(
+            "             national teams: {} from {} containers ({} without a nation), {} unreadable; {} squad entries not a player read",
+            r.national_teams, r.national_containers, r.national_containers_without_nation, r.national_teams_unreadable, r.national_squad_unknown
+        ) + &format!("; {} staff jobs ({} not a person read)", r.national_staff, r.national_staff_unknown
+        ),
+    }));
     progress(Progress::Line(format!(
         "             {} competitions and {} nations without a name",
         r.competitions_without_name, r.nations_without_name
@@ -521,6 +529,21 @@ fn to_scan_data(
                 competition_uid: t.competition_uid,
                 captain_uid: t.captain_uid,
                 vice_captain_uid: t.vice_captain_uid,
+            })
+            .collect(),
+        national_teams: c
+            .national_teams
+            .iter()
+            .map(|t| NationalTeam {
+                nation_uid: t.nation_uid,
+                is_women: t.is_women,
+                team_type: t.team_type,
+                reputation: t.reputation,
+                competition_uid: t.competition_uid,
+                captain_uid: t.captain_uid,
+                vice_captain_uid: t.vice_captain_uid,
+                squad: t.squad.clone(),
+                staff: t.staff.iter().map(|&(person_uid, job_type)| NationalStaff { person_uid, job_type }).collect(),
             })
             .collect(),
         people,

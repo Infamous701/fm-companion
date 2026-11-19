@@ -156,6 +156,27 @@ pub struct TeamInfo {
     pub vice_captain_uid: Option<u32>,
 }
 
+/// A national team (class `national_team`), found through its nation's container (`national_team_container`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NationalTeamInfo {
+    /// The team object's address: unique within a scan.
+    pub address: u64,
+    pub nation_uid: u32,
+    /// From the container (`national_team_container.is_women`); `None` when unreadable or not 0/1.
+    pub is_women: Option<bool>,
+    /// The team type byte, the same code club teams use (0 the senior team, 10 under-21, ...).
+    pub team_type: u8,
+    pub reputation: Option<u16>,
+    pub competition_uid: Option<u32>,
+    pub captain_uid: Option<u32>,
+    pub vice_captain_uid: Option<u32>,
+    /// The squad list's players, in the game's order (only people this scan read).
+    pub squad: Vec<u32>,
+    /// The people with a job at the team (a contract naming it; class_names full_contract and basic_contract), each
+    /// job once: (person uid, contract job code). Only people this scan read.
+    pub staff: Vec<(u32, u8)>,
+}
+
 /// A contract, cleaned: placeholders removed, its team placed or dropped.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContractInfo {
@@ -201,6 +222,19 @@ pub struct CollectReport {
     pub placed_by_squad: usize,
     pub competitions_without_name: usize,
     pub nations_without_name: usize,
+    /// National team containers looked at, and the ones dropped because their nation could not be read.
+    pub national_containers: usize,
+    pub national_containers_without_nation: usize,
+    /// National teams kept, and the ones dropped because their type byte could not be read.
+    pub national_teams: usize,
+    pub national_teams_unreadable: usize,
+    /// Squad entries of national teams that are not a player this scan read (left out of the squad).
+    pub national_squad_unknown: usize,
+    /// Jobs at national teams kept, and the ones dropped because the contract's person is not someone this scan read.
+    pub national_staff: usize,
+    pub national_staff_unknown: usize,
+    /// Why national teams were not collected (the layout's classes do not match the game), if so.
+    pub national_problem: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -211,7 +245,162 @@ pub struct Collected {
     pub competitions: Vec<CompetitionInfo>,
     pub clubs: Vec<ClubInfo>,
     pub teams: Vec<TeamInfo>,
+    /// Empty when the layout has no national team classes (FM26).
+    pub national_teams: Vec<NationalTeamInfo>,
     pub report: CollectReport,
+}
+
+/// The pointers of a `begin`..`end` vector at `obj + begin_off` / `obj + end_off`, nulls left out. `None` when the
+/// vector is unreadable or holds more than `max` entries (then it is not the vector we think it is).
+fn pointer_vec(mem: &dyn ProcessMemory, obj: u64, begin_off: u64, end_off: u64, max: u64) -> Option<Vec<u64>> {
+    let (begin, end) = (mem.read_u64(obj + begin_off).ok()?, mem.read_u64(obj + end_off).ok()?);
+    if begin == 0 && end == 0 {
+        return Some(Vec::new());
+    }
+    if begin == 0 || end < begin || (end - begin) % 8 != 0 || (end - begin) / 8 > max {
+        return None;
+    }
+    let bytes = mem.read_vec(begin, (end - begin) as usize).ok()?;
+    Some(bytes.as_chunks::<8>().0.iter().map(|s| u64::from_le_bytes(*s)).filter(|&p| p != 0).collect())
+}
+
+/// A national team read before the people are: its squad and captains are still pointers.
+struct RawNationalTeam {
+    info: NationalTeamInfo,
+    /// Person objects (their start, class part 0), as the squad list holds them.
+    squad: Vec<u64>,
+    /// Person slots, as `team.captain` and `team.vice_captain` hold them.
+    captain: Option<u64>,
+    vice_captain: Option<u64>,
+}
+
+/// The jobs at national teams: every contract object (class_names `full_contract` and `basic_contract`) whose
+/// `contract.team` is one of `teams`, with its person (`contract.person`, a slot) and job (`contract.job_type`). A
+/// national job is a contract of its own, which `person.contract` (the club job) does not lead to. Nothing is added
+/// when the layout lacks the classes or `contract.person`.
+fn national_staff(
+    mem: &dyn ProcessMemory,
+    layout: &Layout,
+    cands: &Candidates,
+    classes: &[ClassCount],
+    uid_of: &HashMap<u64, u32>,
+    teams: &mut [NationalTeamInfo],
+    report: &mut CollectReport,
+) {
+    let Ok(person_at) = layout.field("contract", "person").map(|f| f.offset.get()) else { return };
+    let (Ok(team_at), Ok(job_at)) = (layout.field("contract", "team"), layout.field("contract", "job_type")) else { return };
+    let (team_at, job_at) = (team_at.offset.get(), job_at.offset.get());
+    let index: HashMap<u64, usize> = teams.iter().enumerate().map(|(i, t)| (t.address, i)).collect();
+    let mut seen = HashSet::new();
+    for kind in ["full_contract", "basic_contract"] {
+        let Some(sel) = select(layout, classes, kind) else { continue };
+        if sel.problem.is_some() {
+            continue;
+        }
+        for class in &sel.classes {
+            for &c in &cands.by_target[&class.info.vtable] {
+                let Some(&i) = mem.read_u64(c + team_at).ok().and_then(|t| index.get(&t)) else { continue };
+                let (Ok(person), Ok(job)) = (mem.read_u64(c + person_at), mem.read_u8(c + job_at)) else { continue };
+                match uid_of.get(&person) {
+                    Some(&uid) if seen.insert((i, uid, job)) => teams[i].staff.push((uid, job)),
+                    Some(_) => {}
+                    None => report.national_staff_unknown += 1,
+                }
+            }
+        }
+    }
+    report.national_staff = teams.iter().map(|t| t.staff.len()).sum();
+}
+
+/// More national teams than a container holds: a longer list is not one.
+const NATIONAL_TEAMS_MAX: u64 = 32;
+
+/// Every national team, through the containers (`national_team_container`): their nation, gender, type,
+/// reputation, competition, squad and captains. Empty when the layout has no national team classes.
+#[allow(clippy::too_many_arguments)]
+fn national_teams(
+    mem: &dyn ProcessMemory,
+    layout: &Layout,
+    linker: &Linker,
+    cands: &Candidates,
+    classes: &[ClassCount],
+    extras: &ClubExtras,
+    teams: &mut Teams,
+    nations: &mut BTreeMap<u32, NationInfo>,
+    report: &mut CollectReport,
+) -> Result<Vec<RawNationalTeam>, LayoutError> {
+    let (Some(sel), Some(team_sel)) = (select(layout, classes, "national_team_container"), select(layout, classes, "national_team")) else {
+        return Ok(Vec::new());
+    };
+    if let Some(problem) = sel.problem.or(team_sel.problem) {
+        report.national_problem = Some(problem);
+        return Ok(Vec::new());
+    }
+    let team_vtables: HashSet<u64> = team_sel.classes.iter().map(|c| c.info.vtable).collect();
+    let field = |n: &str| layout.field("national_team_container", n).map(|f| f.offset.get());
+    let (begin, end, is_women_at, nation_at) = (field("teams_begin")?, field("teams_end")?, field("is_women")?, field("nation")?);
+    let team_off = |n: &str| layout.field("team", n).ok().map(|f| f.offset.get());
+    let (squad_off, captain_off) = (teams.squad, (team_off("captain"), team_off("vice_captain")));
+
+    let mut out = Vec::new();
+    let mut seen = HashSet::new();
+    for class in &sel.classes {
+        for &c in &cands.by_target[&class.info.vtable] {
+            report.national_containers += 1;
+            let Some(nation) = extras.nation_at(mem, c, Some(nation_at)) else {
+                report.national_containers_without_nation += 1;
+                continue;
+            };
+            let is_women = match mem.read_u8(c + is_women_at) {
+                Ok(0) => Some(false),
+                Ok(1) => Some(true),
+                _ => None,
+            };
+            for t in pointer_vec(mem, c, begin, end, NATIONAL_TEAMS_MAX).unwrap_or_default() {
+                // only objects of the national team class, each once
+                if mem.read_u64(t).ok().is_none_or(|vt| !team_vtables.contains(&vt)) || !seen.insert(t) {
+                    continue;
+                }
+                let read = linker.team(t);
+                let Some(team_type) = read.team_type else {
+                    report.national_teams_unreadable += 1;
+                    continue;
+                };
+                let competition_uid = read.competition.and_then(|k| match (k.uid, k.name) {
+                    (Some(uid), Some(name)) => {
+                        teams.competitions.entry(uid).or_insert(CompetitionInfo { uid, name, short_name: k.short_name, reputation: k.reputation });
+                        Some(uid)
+                    }
+                    _ => {
+                        report.competitions_without_name += 1;
+                        None
+                    }
+                });
+                let squad = squad_off.and_then(|(b, e)| pointer_vec(mem, t, b, e, SQUAD_MAX)).unwrap_or_default();
+                let slot = |off: Option<u64>| off.and_then(|o| mem.read_u64(t + o).ok()).filter(|&p| p != 0);
+                out.push(RawNationalTeam {
+                    info: NationalTeamInfo {
+                        address: t,
+                        nation_uid: nation.uid,
+                        is_women,
+                        team_type,
+                        reputation: read.reputation,
+                        competition_uid,
+                        captain_uid: None,
+                        vice_captain_uid: None,
+                        squad: Vec::new(),
+                        staff: Vec::new(),
+                    },
+                    squad,
+                    captain: slot(captain_off.0),
+                    vice_captain: slot(captain_off.1),
+                });
+            }
+            nations.entry(nation.uid).or_insert(nation);
+        }
+    }
+    report.national_teams = out.len();
+    Ok(out)
 }
 
 /// Teams collected so far, and the competitions they refer to.
@@ -385,6 +574,10 @@ pub fn collect(
         }
     }
 
+    // ---- national teams (their own classes; squads and captains are resolved once the people are read)
+    let mut national_nations: BTreeMap<u32, NationInfo> = BTreeMap::new();
+    let raw_national = national_teams(mem, layout, &linker, cands, classes, &extras, &mut teams, &mut national_nations, &mut report)?;
+
     // ---- people
     // `p` is the person's slot, `start` the start of its object (what squad lists point to).
     let mut contract_of = |p: u64, start: u64, report: &mut CollectReport| -> Option<ContractInfo> {
@@ -483,6 +676,31 @@ pub fn collect(
         t.captain_uid = cap.and_then(|p| uid_of.get(&p).copied());
         t.vice_captain_uid = vice.and_then(|p| uid_of.get(&p).copied());
     }
+    // national squads list players by the start of their object, captains by their slot
+    let player_at_start: HashMap<u64, u32> = player_refs
+        .iter()
+        .filter(|r| read.contains(&r.uid))
+        .map(|r| (r.p - r.class_offset, r.uid))
+        .collect();
+    let national: Vec<NationalTeamInfo> = raw_national
+        .into_iter()
+        .map(|raw| {
+            let mut info = raw.info;
+            let mut in_squad = HashSet::new();
+            for start in raw.squad {
+                match player_at_start.get(&start) {
+                    Some(&uid) if in_squad.insert(uid) => info.squad.push(uid),
+                    Some(_) => {}
+                    None => report.national_squad_unknown += 1,
+                }
+            }
+            info.captain_uid = raw.captain.and_then(|p| uid_of.get(&p).copied());
+            info.vice_captain_uid = raw.vice_captain.and_then(|p| uid_of.get(&p).copied());
+            info
+        })
+        .collect();
+    let mut national = national;
+    national_staff(mem, layout, cands, classes, &uid_of, &mut national, &mut report);
 
     // ---- nations: every one a person refers to; one without a name is dropped from the person
     let mut nations: BTreeMap<u32, NationInfo> = BTreeMap::new();
@@ -511,6 +729,10 @@ pub fn collect(
             nations.entry(n.uid).or_insert_with(|| n.clone());
         }
     }
+    // the national teams' nations (read with their names too)
+    for (uid, n) in national_nations {
+        nations.entry(uid).or_insert(n);
+    }
 
     Ok(Collected {
         players,
@@ -519,6 +741,7 @@ pub fn collect(
         competitions: teams.competitions.into_values().collect(),
         clubs,
         teams: teams.list,
+        national_teams: national,
         report,
     })
 }
@@ -817,6 +1040,115 @@ mod tests {
         let got = c.players.iter().find(|(r, _)| r.uid == 30).unwrap().1.as_ref().unwrap();
         assert_eq!((got.team, got.club_uid), (Some(w.team_a1), Some(100)));
         assert_eq!(c.report.placed_by_squad, 0);
+    }
+
+    #[test]
+    fn national_teams_come_from_their_nations_containers() {
+        let mut w = world();
+        let player = w.player;
+        let f = &mut w.f;
+        let name = |f: &Fixture, k: &str| f.layout.class_names[k].clone();
+        let container_vt = f.add_class(&name(f, "national_team_container"), 0);
+        let national_vt = f.add_class(&name(f, "national_team"), 0);
+        let c_at = |f: &Fixture, n: &str| o(f, "national_team_container", n);
+
+        // England's women's container (uid 9001, its own) with a senior team and an under-21 team, plus a club team
+        // that is not a national team (skipped)
+        let england = f.alloc(0x100);
+        set_uid(f, england, 765);
+        f.indirect_string(england + o(f, "nation", "name"), "England");
+        f.indirect_string(england + o(f, "nation", "short_name"), "ENG");
+        let container = f.add_big_object(container_vt, 0x200);
+        set_uid(f, container, 9001);
+        let (nation_at, women_at) = (c_at(f, "nation"), c_at(f, "is_women"));
+        f.w64(container + nation_at, england);
+        f.w8(container + women_at, 1);
+        let senior = f.add_object(national_vt);
+        let u21 = f.add_object(national_vt);
+        f.w8(senior + o(f, "team", "type"), 0);
+        f.w8(u21 + o(f, "team", "type"), 10);
+        f.w16(senior + o(f, "team", "reputation"), 6450);
+        let comp = f.alloc(0x100);
+        set_uid(f, comp, 600);
+        f.indirect_string(comp + o(f, "competition", "name"), "World Cup Qualifying");
+        f.w64(senior + o(f, "team", "competition"), comp);
+        let list = f.alloc(3 * 8);
+        for (i, t) in [senior, u21, w.team_p1].into_iter().enumerate() {
+            f.w64(list + i as u64 * 8, t);
+        }
+        let (b, e) = (c_at(f, "teams_begin"), c_at(f, "teams_end"));
+        f.w64(container + b, list);
+        f.w64(container + e, list + 3 * 8);
+
+        // the senior squad: two players and something that is not one; the first is the captain
+        let a = f.add_person("player", player, 50, 170, 180, "Leah", "Williamson");
+        let b2 = f.add_person("player", player, 51, 160, 170, "Lucy", "Bronze");
+        let not_a_player = f.alloc(0x100);
+        let start = f.layout.class_offset("player").unwrap().get();
+        let squad_list = f.alloc(3 * 8);
+        for (i, q) in [a - start, b2 - start, not_a_player].into_iter().enumerate() {
+            f.w64(squad_list + i as u64 * 8, q);
+        }
+        let (sb, se) = (o(f, "team", "players_begin"), o(f, "team", "players_end"));
+        f.w64(senior + sb, squad_list);
+        f.w64(senior + se, squad_list + 3 * 8);
+        let cap = o(f, "team", "captain");
+        f.w64(senior + cap, a);
+        // national jobs: contracts of their own (full and basic) naming the team; one names someone not read, one a
+        // club team (neither kept), and the same job twice counts once
+        let staff_vt = f.layout.class_names["staff"].clone();
+        let staff_vt = f.add_class(&staff_vt, f.layout.class_offset("staff").unwrap().get() as u32);
+        let coach = f.add_person("staff", staff_vt, 60, 150, 160, "Sarina", "Wiegman");
+        let full_vt = f.add_class(&name(f, "full_contract"), 0);
+        let basic_vt = f.add_class(&name(f, "basic_contract"), 0);
+        let (person_at, team_at, job_at) = (o(f, "contract", "person"), o(f, "contract", "team"), o(f, "contract", "job_type"));
+        for (vt, who, team, job) in [(full_vt, coach, senior, 16u8), (full_vt, coach, senior, 16), (basic_vt, b2, u21, 2), (basic_vt, not_a_player, senior, 34), (basic_vt, coach, w.team_p1, 20)] {
+            let k = f.add_object(vt);
+            f.w64(k + person_at, who);
+            f.w64(k + team_at, team);
+            f.w8(k + job_at, job);
+        }
+        // a container whose nation pointer is null is dropped
+        f.add_big_object(container_vt, 0x200);
+
+        let c = run(&w);
+        let r = &c.report;
+        assert_eq!((r.national_containers, r.national_containers_without_nation, r.national_teams), (2, 1, 2));
+        assert_eq!(r.national_problem, None);
+        let s = c.national_teams.iter().find(|t| t.address == senior).unwrap();
+        assert_eq!((s.nation_uid, s.is_women, s.team_type, s.reputation, s.competition_uid), (765, Some(true), 0, Some(6450), Some(600)));
+        assert_eq!(s.squad, vec![50, 51]);
+        assert_eq!(r.national_squad_unknown, 1);
+        assert_eq!((s.captain_uid, s.vice_captain_uid), (Some(50), None));
+        let y = c.national_teams.iter().find(|t| t.address == u21).unwrap();
+        assert_eq!((y.team_type, y.squad.len(), y.competition_uid), (10, 0, None));
+        // staff: the head coach once, a player who coaches the under-21s; the unknown person is counted, not kept
+        assert_eq!(s.staff, vec![(60, 16)]);
+        assert_eq!(y.staff, vec![(51, 2)]);
+        assert_eq!((r.national_staff, r.national_staff_unknown), (2, 1));
+        // the nation and the competition are collected; club teams and contracts are untouched
+        assert!(c.nations.iter().any(|n| n.uid == 765 && n.name == "England"));
+        assert!(c.competitions.iter().any(|k| k.uid == 600));
+        assert_eq!(c.teams.len(), 4);
+        let contract_team = |uid: u32| c.players.iter().find(|(p, _)| p.uid == uid).unwrap().1.clone();
+        assert_eq!(contract_team(50), None, "a national squad is not a contract");
+    }
+
+    #[test]
+    fn a_layout_without_national_team_classes_collects_none() {
+        let w = world();
+        let (mem, module) = w.f.build();
+        let regions: Vec<Region> = mem.regions().unwrap().into_iter().filter(|r| r.is_game_data()).collect();
+        let cands = collect_candidates(&mem, &regions, module.clone(), 1 << 16);
+        let classes = classify(&mem, &w.f.layout, &module, &cands).unwrap().classes;
+        let mut layout = w.f.layout.clone();
+        for k in ["national_team", "national_team_container"] {
+            layout.class_names.remove(k);
+            layout.class_offsets.remove(k);
+        }
+        let c = collect(&mem, &layout, module, &cands, &classes).unwrap();
+        assert!(c.national_teams.is_empty());
+        assert_eq!(c.report.national_containers, 0);
     }
 
     #[test]
