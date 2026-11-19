@@ -1,6 +1,7 @@
-// The app's icons, all from Lucide (lucide.dev, ISC licence), bundled with the app so it works offline.
+// The app's icons, from Lucide (lucide.dev, ISC licence; the two gender symbols are drawn here in its style), bundled with the app so it works offline.
 // Each export keeps the size and thin stroke the app's design uses; screens import these names only.
 
+import type { ReactNode } from "react";
 import {
   Check,
   ChevronDown,
@@ -113,3 +114,28 @@ export const RowTrashIcon = icon(Trash2, ROW_ICON);
 export function DefaultMarkIcon({ size = ROW_ICON }: { size?: number }) {
   return <Pin size={size} strokeWidth={1.8} fill="currentColor" aria-hidden="true" />;
 }
+
+// The gender symbols, drawn here in Lucide's style (24 grid, round strokes) because the installed Lucide has none.
+const symbol = (children: ReactNode) => (
+  <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {children}
+  </svg>
+);
+/** Mars: a ring with an arrow to the upper right. */
+export const MaleIcon = () =>
+  symbol(
+    <>
+      <path d="M16 3h5v5" />
+      <path d="m21 3-6.75 6.75" />
+      <circle cx="10" cy="14" r="6" />
+    </>,
+  );
+/** Venus: a ring on a small cross. */
+export const FemaleIcon = () =>
+  symbol(
+    <>
+      <path d="M12 15v7" />
+      <path d="M9 19h6" />
+      <circle cx="12" cy="9" r="6" />
+    </>,
+  );

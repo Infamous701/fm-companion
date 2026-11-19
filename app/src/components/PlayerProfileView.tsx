@@ -13,6 +13,7 @@ import { abilityBand, isTopRating, ratingBand } from "../lib/ratings";
 import { SHIRT_PATH, SHIRT_VIEWBOX } from "../lib/shirt";
 import { jobsByTeam, nationalTeamName, placeText } from "../lib/nationalTeams";
 import { Badge } from "./Badge";
+import { GenderMark } from "./GenderMark";
 import { CopyButton } from "./CopyButton";
 import { NoteBox } from "./NoteBox";
 import { Star } from "./Star";
@@ -105,6 +106,7 @@ export function ProfileHeader({
         )}
         <span title={`${p.age ?? "?"} years old`}>
           {p.age ?? "?"} <span className="muted">({formatDate(p.birth_date)})</span>
+          <GenderMark isFemale={p.is_female} />
         </span>
         {heightCm != null && <span>{heightCm} cm</span>}
         {foot && <span>{foot}</span>}

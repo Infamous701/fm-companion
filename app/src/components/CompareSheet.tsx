@@ -25,6 +25,7 @@ import { Badge, ListPhoto } from "./Badge";
 import { DrawerSlot } from "./Drawer";
 import { loadJson, saveJson } from "../lib/persist";
 import { ChevronDownIcon, CloseIcon } from "./Icons";
+import { GenderMark } from "./GenderMark";
 
 const isOpenMap = (v: unknown): v is Record<string, boolean> => typeof v === "object" && v !== null && !Array.isArray(v) && Object.values(v).every((x) => typeof x === "boolean");
 
@@ -169,9 +170,12 @@ export function CompareSheet({
               </button>
               {/* a row each: photo, name, club with its badge, role */}
               <ListPhoto uid={p.person.uid} name={p.person.name} />
-              <button className="link-button cmp-name" onClick={() => onOpen(p.person.uid)} title={`Open ${p.person.name}'s profile`}>
-                {p.person.name}
-              </button>
+              <span className="cmp-namerow">
+                <button className="link-button cmp-name" onClick={() => onOpen(p.person.uid)} title={`Open ${p.person.name}'s profile`}>
+                  {p.person.name}
+                </button>
+                <GenderMark isFemale={p.person.is_female} />
+              </span>
               <span className="muted small cmp-club" title={c?.club ?? "No club"}>
                 <Badge kind="club" uid={c?.club_uid} name={c?.club} className="pic-inline" />
                 <span className="cmp-club-name">{c?.club ?? "No club"}</span>

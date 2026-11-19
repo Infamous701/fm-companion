@@ -24,7 +24,6 @@ export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
         national={sp.national_jobs.length > 0 ? <NationalJobsFact jobs={sp.national_jobs} /> : undefined}
         person={
           <>
-            <Fact label="Gender">{sp.person.is_female ? "Female" : "Male"}</Fact>
             <Fact label="Reputation">
               <ReputationBars home={sp.home_reputation} current={sp.current_reputation} world={sp.world_reputation} />
             </Fact>

@@ -809,6 +809,15 @@ h2 {
   color: var(--muted);
 }
 
+/* a person's gender, a small muted symbol after a name or an age */
+.gender-mark {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: -2px;
+  margin-left: 6px;
+  color: var(--muted);
+}
+
 /* the profile's facts come in groups (the club, the national teams, the person) in one list: a thin line across both
    columns between them */
 .facts-divider {
@@ -5617,6 +5626,18 @@ table.list td .row-check:focus-visible,
   width: 44px;
   height: 44px;
   margin: 0;
+}
+
+/* the name and the gender symbol on one line, the name giving way first */
+.cmp-namerow {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.cmp-namerow .gender-mark {
+  flex: none;
 }
 
 .cmp-name {
