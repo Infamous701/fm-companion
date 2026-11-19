@@ -2947,15 +2947,17 @@ table.list td .sub.clip {
   }
 }
 
+/* pulled out to the drawer's edges by exactly its padding (12px top, 14px sides), so it is no wider than the drawer
+   and never makes it scroll sideways */
 .drawer-bar {
   position: sticky;
-  top: -14px;
+  top: -12px;
   z-index: 3;
   display: flex;
   align-items: center;
   gap: 3px;
-  margin: -14px -22px 0;
-  padding: 6px 22px 6px 12px;
+  margin: -12px -14px 0;
+  padding: 6px 14px 6px 4px;
   background: color-mix(in srgb, var(--bg) 90%, transparent);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
@@ -4029,6 +4031,23 @@ table.list td .sub.clip {
   }
 }
 
+@media (max-width: 820px) {
+  /* narrower still: the logo stays without its name, the links and the search box tighten, so the top bar is never
+     wider than the window (it made every screen, and every drawer over it, scroll sideways) */
+  .brand-name {
+    display: none;
+  }
+  .brand {
+    padding-right: 0;
+  }
+  .top-link {
+    padding: 0 7px;
+  }
+  .gsearch {
+    min-width: 110px;
+  }
+}
+
 /* ---- the search box in the top bar ---- */
 
 .gsearch {
@@ -4766,18 +4785,57 @@ table.list th.dragging .col-resize {
   border-style: dashed;
 }
 
-/* a national squad in the drawer: the club name gives way, so CA and PA always fit */
-table.list.nat-squad {
+/* a club's squad and staff tables in the drawer: a fixed layout, so the table is never wider than the drawer; the name
+   (with its star, photo and flag) and the job give way with an ellipsis, the figures keep their room */
+table.list.squad-fit {
+  table-layout: fixed;
   width: 100%;
-  table-layout: auto;
 }
 
-table.list.nat-squad td.nat-club {
-  max-width: 150px;
+table.list.squad-fit td {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+table.list.squad-fit th,
+table.list.squad-fit td {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+/* columns after the name: players are Pos, Age, CA, PA; staff are Job, Age, CA, PA */
+table.list.squad-players th:nth-child(2) { width: 64px; }
+table.list.squad-staff th:nth-child(2) { width: 150px; }
+table.list.squad-fit th:nth-child(3) { width: 52px; }
+table.list.squad-fit th:nth-child(4),
+table.list.squad-fit th:nth-child(5) { width: 62px; }
+
+/* a nation's squad and staff tables in the drawer: a fixed layout like the club's, so they are never wider than the
+   drawer; the name, job and club give way with an ellipsis */
+table.list.nat-squad {
+  width: 100%;
+  table-layout: fixed;
+}
+
+table.list.nat-squad td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* players: #, Name, Pos, Club, Age, CA, PA; staff: Name, Job, Club, Age, CA, PA */
+table.list.nat-players th:nth-child(1) { width: 38px; }
+table.list.nat-players th:nth-child(3) { width: 52px; }
+table.list.nat-players th:nth-child(4) { width: 26%; }
+table.list.nat-players th:nth-child(5) { width: 48px; }
+table.list.nat-players th:nth-child(6),
+table.list.nat-players th:nth-child(7) { width: 56px; }
+table.list.nat-staff th:nth-child(2) { width: 140px; }
+table.list.nat-staff th:nth-child(3) { width: 100px; }
+table.list.nat-staff th:nth-child(4) { width: 48px; }
+table.list.nat-staff th:nth-child(5),
+table.list.nat-staff th:nth-child(6) { width: 56px; }
 
 table.list.nat-squad th,
 table.list.nat-squad td {

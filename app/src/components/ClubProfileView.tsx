@@ -248,7 +248,7 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
             players.length === 0 ? (
               <p className="muted">No players in {where}.</p>
             ) : (
-              <table className="list">
+              <table className="list squad-fit squad-players">
                 <thead>
                   <tr>
                     <SortTh label="Name" k="name" sort={playerSort} onSort={setPlayerSort} />
@@ -284,7 +284,7 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
           ) : staff.length === 0 ? (
             <p className="muted">No staff in {where}.</p>
           ) : (
-            <table className="list">
+            <table className="list squad-fit squad-staff">
               <thead>
                 <tr>
                   <SortTh label="Name" k="name" sort={staffSort} onSort={setStaffSort} />

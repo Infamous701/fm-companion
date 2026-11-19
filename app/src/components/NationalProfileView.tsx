@@ -237,7 +237,7 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
           staff.length === 0 ? (
             <p className="muted">No staff at {name}.</p>
           ) : (
-            <table className="list nat-squad" id="nat-panel" role="tabpanel" aria-labelledby="nat-tab-staff">
+            <table className="list nat-squad nat-staff" id="nat-panel" role="tabpanel" aria-labelledby="nat-tab-staff">
               <thead>
                 <tr>
                   <SortTh label="Name" k="name" sort={staffSort} onSort={setStaffSort} flag={false} />
@@ -280,7 +280,7 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
         ) : squad.length === 0 ? (
           <p className="muted">The game has not named a squad for {name} yet.</p>
         ) : (
-          <table className="list nat-squad" id="nat-panel" role="tabpanel" aria-labelledby="nat-tab-players">
+          <table className="list nat-squad nat-players" id="nat-panel" role="tabpanel" aria-labelledby="nat-tab-players">
             <thead>
               <tr>
                 <SortTh label="#" k="order" sort={sort} onSort={setSort} num />
