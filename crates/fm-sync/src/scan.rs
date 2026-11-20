@@ -11,7 +11,7 @@ use fm_layout::Layout;
 use fm_scan::{classify, collect, collect_candidates, read_clock, read_save_name, Collected, ContractInfo, StaffRecord};
 use fm_store::{
     Club, Competition, Contract, Nation, NationalStaff, NationalTeam, Person, PersonKind, PlayerPart, ScanData, ScanSummary, StaffPart,
-    Store, Team,
+    Store, TacticOutcome, Team,
 };
 
 use crate::session::Session;
@@ -265,6 +265,23 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
         },
         secs(t)
     )));
+    // the user's tactic, from the save file (never fails the scan: what cannot be read is a note on the Squad screen)
+    let t = Instant::now();
+    let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
+    let games = std::env::var("FM_GAMES").ok();
+    let outcome = crate::tactic::find_save_tactic(layout, data.save_name.as_deref(), data.save_cloud, home.as_deref(), games.as_deref());
+    progress(Progress::Line(match &outcome {
+        TacticOutcome::Read { name, positions, saved_at } => format!(
+            "tactic       {name}: {} (saved {})  [{}]",
+            positions.join(" "),
+            saved_at.as_deref().unwrap_or("at an unknown time"),
+            secs(t)
+        ),
+        TacticOutcome::Unavailable { note } => format!("tactic       not read: {note}"),
+    }));
+    if let Err(e) = store.set_squad_tactic(sum.save_id, &outcome) {
+        progress(Progress::Warning(format!("the tactic could not be stored: {e}")));
+    }
     drop(store);
     progress(Progress::Line(format!(
         "             write phases: {}",

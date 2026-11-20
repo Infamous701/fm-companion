@@ -4,13 +4,15 @@ use std::time::Instant;
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 
 use crate::data::{PersonKind, ScanData, ScanSummary};
+use crate::query::is_iso_date;
 use crate::{Result, StoreError};
 
 /// Current-state tables, children before parents (the order rows are deleted in).
-const CURRENT_STATE: [&str; 14] = [
+const CURRENT_STATE: [&str; 15] = [
     "national_staff",
     "national_squad",
     "national_team",
+    "player_role",
     "player_attribute",
     "player_position",
     "player",
@@ -578,6 +580,52 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
             if previous.get(&p.uid) != Some(&tracked) {
                 snapshot.execute(params![p.uid, scan_id, tracked.ca, tracked.pa, tracked.value, tracked.club])?;
                 snapshots_written += 1;
+            }
+        }
+    }
+
+    // role scores of every player, from the attributes and position ratings just written (the age is taken from the
+    // database as the profile takes it, so a stored score equals the profile's)
+    {
+        let today: String = match data.game_date.as_deref().filter(|d| is_iso_date(d)) {
+            Some(d) => d.to_string(),
+            // as the profile does: the day this scan was written
+            None => tx.query_row("SELECT date(scanned_at) FROM scan WHERE scan_id = ?1", params![scan_id], |r| r.get(0))?,
+        };
+        let ages: HashMap<u32, f64> = {
+            let mut st = tx.prepare(
+                "SELECT person_uid, (julianday(?1) - julianday(birth_date)) / 365.25 FROM person WHERE birth_date IS NOT NULL",
+            )?;
+            let rows = st.query_map(params![today], |r| Ok((r.get::<_, u32>(0)?, r.get::<_, Option<f64>>(1)?)))?;
+            let mut m = HashMap::new();
+            for r in rows {
+                if let (uid, Some(age)) = r? {
+                    m.insert(uid, age);
+                }
+            }
+            m
+        };
+        let mut st = tx.prepare(
+            "INSERT INTO player_role (person_uid, position, role, score, score_at_pa) VALUES (?1, ?2, ?3, ?4, ?5)",
+        )?;
+        let mut players: Vec<&crate::data::Person> = data.people.iter().filter(|p| p.player.is_some()).collect();
+        players.sort_unstable_by_key(|p| p.uid);
+        for p in players {
+            let pl = p.player.as_ref().expect("filtered above");
+            let attributes: HashMap<String, f64> =
+                data.player_attribute_keys.iter().cloned().zip(pl.attributes.iter().map(|v| *v as f64)).collect();
+            let ratings: HashMap<String, i64> =
+                data.position_keys.iter().cloned().zip(pl.positions.iter().map(|v| *v as i64)).collect();
+            let scores = crate::role_scores::role_scores(
+                &attributes,
+                &ratings,
+                pl.best_position.as_deref(),
+                pl.current_ability as i64,
+                pl.potential_ability as i64,
+                ages.get(&p.uid).copied(),
+            );
+            for s in scores {
+                st.execute(params![p.uid, s.position, s.role, s.score, s.score_at_pa])?;
             }
         }
     }

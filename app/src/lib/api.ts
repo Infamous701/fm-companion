@@ -7,6 +7,9 @@ import type {
   ClubProfile,
   ClubRow,
   NationalProfile,
+  DepthEntry,
+  OptionRow,
+  OptionsQuery,
   FieldDef,
   LayoutStatus,
   Page,
@@ -22,6 +25,7 @@ import type {
   ScanStatus,
   ShortlistEntry,
   Shortlist,
+  SquadView,
   StaffProfile,
   StaffRow,
   Subject,
@@ -58,6 +62,14 @@ export const api = {
   playerProfile: (uid: number) => call<PlayerProfile | null>("player_profile", { uid }),
   staffProfile: (uid: number) => call<StaffProfile | null>("staff_profile", { uid }),
   clubProfile: (uid: number) => call<ClubProfile | null>("club_profile", { uid }),
+  /** The user's club as a squad, in the shape of the user's tactic (no XI, and a reason, without one); `atPa` judges everyone at his potential. */
+  squad: (atPa: boolean) => call<SquadView | null>("squad", { atPa }),
+  /** Players elsewhere who beat the starter of a slot in his role (Best available, or within limits). */
+  squadOptions: (query: OptionsQuery) => call<OptionRow[]>("squad_options", { query }),
+  /** The club's players at a position scored in one chosen role, best first, the XI tagged (the role picker). */
+  squadRole: (position: string, role: string, atPa: boolean) => call<DepthEntry[]>("squad_role", { position, role, atPa }),
+  /** The roles offered at a position. */
+  rolesAt: (position: string) => call<string[]>("roles_at", { position }),
   /** A nation's national teams, men's and women's, with everyone in their squads. */
   nationalProfile: (uid: number) => call<NationalProfile | null>("national_profile", { uid }),
   /** The photo the game uses for this person, as a data URL; null when the game's pictures have none. */

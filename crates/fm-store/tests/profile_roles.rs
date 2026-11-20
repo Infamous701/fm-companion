@@ -4,42 +4,8 @@
 
 mod common;
 
-use common::sample;
+use common::data_with_full_players;
 use fm_store::Store;
-use serde_json::Value;
-
-const GOLDEN: &str = include_str!("fixtures/roles_golden.json");
-
-/// The sample scan with every player given the first golden player's full attributes and ratings.
-fn data_with_full_players() -> (fm_store::ScanData, Value) {
-    let golden: Value = serde_json::from_str(GOLDEN).unwrap();
-    let c = golden["cases"][0].clone(); // Harry Kane, a striker
-    let attrs = c["attributes"].as_object().unwrap();
-    let ratings = c["ratings"].as_object().unwrap();
-    let mut d = sample();
-    d.player_attribute_keys = attrs.keys().cloned().collect();
-    d.position_keys = ratings.keys().cloned().collect();
-    let a: Vec<u8> = attrs.values().map(|v| v.as_u64().unwrap() as u8).collect();
-    let p: Vec<u8> = ratings.values().map(|v| v.as_u64().unwrap() as u8).collect();
-    for person in d.people.iter_mut() {
-        if let Some(pl) = person.player.as_mut() {
-            pl.attributes = a.clone();
-            pl.positions = p.clone();
-        }
-        if person.uid == 3 {
-            person.birth_date = Some("2008-07-21".into());
-            let pl = person.player.as_mut().unwrap();
-            pl.current_ability = 120;
-            pl.potential_ability = 170;
-            pl.best_position = Some("ST".into());
-        }
-        if person.uid == 2 {
-            let pl = person.player.as_mut().unwrap();
-            pl.potential_ability = pl.current_ability; // nothing left to grow
-        }
-    }
-    (d, c)
-}
 
 #[test]
 fn profile_has_role_ratings_with_the_best_role() {

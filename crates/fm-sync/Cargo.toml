@@ -9,5 +9,6 @@ publish.workspace = true
 anyhow = "1"
 fm-layout = { path = "../fm-layout" }
 fm-memory = { path = "../fm-memory" }
+fm-save = { path = "../fm-save" }
 fm-scan = { path = "../fm-scan" }
 fm-store = { path = "../fm-store" }

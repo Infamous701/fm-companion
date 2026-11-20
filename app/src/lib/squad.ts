@@ -1,0 +1,247 @@
+// The Squad screen's small pieces of logic: where each slot sits on the pitch, and the words.
+
+import type { Cover, DepthEntry, Filter, OtherPosition, SlotPick } from "../bindings";
+import { parseAmount } from "./filters";
+import { abbreviate, unitsPerPound, type MoneySetting } from "./money";
+import { POSITION_SPOTS } from "./pitch";
+
+/** Where the screen says the club is not known (the same sentence as the My team quick filter). */
+export const NO_CLUB_TEXT = "Your club is not known: the latest scan found no club for your manager";
+
+/** The scan could not tell the tactic and gave no reason (the store always gives one; this is the fallback). */
+export const NO_TACTIC_TEXT = "Your tactic has not been read yet: save the game in FM, then press Update.";
+
+/** The scan holds no role scores yet (a database upgraded without a new scan). */
+export const NEEDS_RESCAN_TEXT = "Update the scan to see your squad.";
+
+const clamp = (x: number) => Math.min(95, Math.max(5, x));
+
+/**
+ * A spot on the pitch for each slot of a formation, in the order of the slots. A position used once sits on its
+ * spot; used two or more times, its copies are spread across the pitch (two 30 apart, three 25 apart), in the order
+ * of the slots.
+ */
+export function slotSpots(positions: string[]): { x: number; y: number }[] {
+  const total = new Map<string, number>();
+  for (const p of positions) total.set(p, (total.get(p) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return positions.map((p) => {
+    const spot = POSITION_SPOTS[p] ?? { x: 50, y: 50 };
+    const n = total.get(p) ?? 1;
+    const i = seen.get(p) ?? 0;
+    seen.set(p, i + 1);
+    if (n === 1) return { ...spot };
+    const step = n === 2 ? 30 : n === 3 ? 25 : 20;
+    return { x: clamp(spot.x + (i - (n - 1) / 2) * step), y: spot.y };
+  });
+}
+
+/** The cover verdict in words; a position the shape uses more than once says how many backups it needs. */
+export function coverLabel(c: Cover, needed: number): string {
+  if (c === "None") return "No cover";
+  const word = c === "Covered" ? "Covered" : "Thin cover";
+  return needed > 1 ? `${word} (${needed} needed)` : word;
+}
+
+/** "Saved 19 Nov, 14:53": when the save file the tactic came from was written, from an ISO time (UTC), in local time. */
+export function savedLabel(iso: string | null | undefined, timeZone?: string): string {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return "";
+  const text = d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone });
+  return `Saved ${text}`;
+}
+
+/** The two views of the squad, named as the profile's switch is: scores today (CA), or everyone judged at his potential
+ *  (PA: the projection, a ceiling). */
+export const SQUAD_VIEWS = [
+  { value: "now", label: "CA" },
+  { value: "pa", label: "PA" },
+] as const;
+export type SquadViewChoice = (typeof SQUAD_VIEWS)[number]["value"];
+
+/** What the score column shows. */
+export function scoreHeading(atPa: boolean): string {
+  return atPa ? "Score at PA" : "Score";
+}
+
+/** How many players a depth list shows before "Show all". */
+export const DEPTH_SHOWN = 5;
+
+export function depthRows<T>(rows: T[], all: boolean): T[] {
+  return all ? rows : rows.slice(0, DEPTH_SHOWN);
+}
+
+export function slotEmptyText(): string {
+  return "Nobody rated 15+ here";
+}
+
+/**
+ * The slot to show after the shape changes: the first slot at the position that was on show (the same position
+ * in the new shape), else the first slot.
+ */
+export function keepSlot(slots: { index: number; position: string }[], position: string | null): number {
+  return slots.find((s) => s.position === position)?.index ?? 0;
+}
+
+/** What is picked on the pitch: a slot of the XI (by index, with its position so a new scan keeps it), or a position the tactic does not use. */
+export interface Picked {
+  index: number;
+  position: string | null;
+  other: boolean;
+}
+
+/** The pick as it stands in the view: a slot (a changed formation falls back as `keepSlot` does) or an unused position still unused. */
+export function resolvePick(
+  view: { slots: { index: number; position: string }[]; other_positions: { position: string }[] },
+  sel: Picked,
+): { kind: "slot"; index: number } | { kind: "other"; position: string } {
+  if (sel.other && sel.position !== null && view.other_positions.some((p) => p.position === sel.position)) {
+    return { kind: "other", position: sel.position };
+  }
+  if (view.slots[sel.index]?.position === sel.position) return { kind: "slot", index: sel.index };
+  // the slot's position has left the formation: its dim spot is where it went
+  if (sel.position !== null && !view.slots.some((s) => s.position === sel.position) && view.other_positions.some((p) => p.position === sel.position)) {
+    return { kind: "other", position: sel.position };
+  }
+  return { kind: "slot", index: keepSlot(view.slots, sel.position) };
+}
+
+/**
+ * What the transfer targets are looked up against: the position, the role to score in (the starter's; none for a
+ * position nobody plays, where each candidate is scored in his best role), the score to beat and whom it belongs to.
+ */
+export interface Target {
+  position: string;
+  role: string | null;
+  bar: number | null;
+  who: string | null;
+  /** The role was picked by the user (the club's best in it is the bar), not the starter's. */
+  picked?: boolean;
+}
+
+export const slotTarget = (s: SlotPick): Target => ({
+  position: s.position,
+  role: s.starter?.role ?? null,
+  bar: s.starter?.score ?? null,
+  who: s.starter?.short_name ?? null,
+});
+
+export const otherTarget = (o: OtherPosition): Target => ({
+  position: o.position,
+  role: null,
+  bar: o.depth[0]?.score ?? null,
+  who: o.depth[0]?.short_name ?? null,
+});
+
+/** A role the user picked at a position: the club's best player in it is the bar to beat. */
+export const roleTarget = (position: string, role: string, rows: DepthEntry[]): Target => ({
+  position,
+  role,
+  bar: rows[0]?.score ?? null,
+  who: rows[0]?.short_name ?? null,
+  picked: true,
+});
+
+/** The sentence over the transfer targets, saying what they are scored against. */
+export function targetHint(t: Target, atPa: boolean): string {
+  const when = atPa ? "at PA" : "today";
+  if (t.bar === null && t.picked) return `Players elsewhere rated 15+ at ${t.position}, scored as ${t.role}, judged ${when}. Your club has no player rated 15+ at ${t.position} to beat as ${t.role}.`;
+  if (t.bar === null) return `Players elsewhere rated 15+ at ${t.position}, each scored in his best role there, judged ${when}. Your club has no player to beat here.`;
+  if (t.picked && t.role !== null && t.bar !== null) {
+    return `Players elsewhere rated 15+ at ${t.position} who score above ${t.who} (${t.bar.toFixed(1)}), your best here as ${t.role}, judged ${when}.`;
+  }
+  if (t.role !== null) return `Players elsewhere rated 15+ at ${t.position} who score above ${t.who} in his role (${t.role}), judged ${when}.`;
+  return `Players elsewhere rated 15+ at ${t.position} who score above ${t.who}, your best here (${t.bar.toFixed(1)}), each in his best role there, judged ${when}.`;
+}
+
+/** Better options: the best players anywhere, or only those within the user's limits on value and wage. */
+export const OPTION_MODES = [
+  { value: "anywhere", label: "Best available" },
+  { value: "realistic", label: "Realistic" },
+] as const;
+export type OptionModeChoice = (typeof OPTION_MODES)[number]["value"];
+
+/** The limits of the Realistic list, in pounds (wages in pounds a week); null = no limit. */
+export interface Limits {
+  value: number | null;
+  wage: number | null;
+}
+
+/** Where a club's limits are kept (local storage): they differ from club to club. */
+export const limitsKey = (clubUid: number): string => `squad.limits.${clubUid}`;
+
+/** A limit typed in the chosen currency (wages in the chosen period) as pounds; empty is no limit. */
+export function limitFromText(text: string, key: "value" | "wage", money: MoneySetting): { pounds: number | null } | { err: string } {
+  if (text.trim() === "") return { pounds: null };
+  const n = parseAmount(text);
+  return n === null ? { err: "enter an amount like 500K or 5M" } : { pounds: Math.round(n / unitsPerPound(key, money)) };
+}
+
+/** A limit as the user types it ("26M"), in the chosen currency and period; no limit is an empty box. */
+export function limitText(pounds: number | null, key: "value" | "wage", money: MoneySetting): string {
+  return pounds === null ? "" : abbreviate(pounds * unitsPerPound(key, money));
+}
+
+/** Where the limits start for a club with nothing stored: its balance (when there is money) and its highest wage. */
+export function suggestedLimits(balance: number | null | undefined, topWage: number | null | undefined): Limits {
+  return { value: balance != null && balance > 0 ? balance : null, wage: topWage ?? null };
+}
+
+/** The rating a player needs at a position to count there (the store's `MIN_SQUAD_RATING`: the game's Accomplished). */
+export const MIN_SQUAD_RATING = 15;
+
+/** How many transfer targets a slot lists; the Players screen has the rest. */
+export const TARGETS_SHOWN = 10;
+
+/**
+ * Not used yet (the link from the targets to the Players list is hidden; docs/backlog.md). The Players list that matches a slot's transfer targets as nearly as the list's filters can: everyone rated 15+ at
+ * the position (the screen's rule), within the value and wage limits in Realistic. The list cannot filter on a role's
+ * score, so it is wider than the targets (and includes the user's own club).
+ */
+export function targetFilters(position: string, realistic: boolean, limits: Limits): Filter[] {
+  const f: Filter[] = [{ field: `pos.${position}`, op: "gte", value: MIN_SQUAD_RATING }];
+  if (realistic && limits.value !== null) f.push({ field: "value", op: "lte", value: limits.value });
+  if (realistic && limits.wage !== null) f.push({ field: "wage", op: "lte", value: limits.wage });
+  return f;
+}
+
+/** What else the transfer targets must be (kept for every club, in local storage). */
+export interface TargetFilters {
+  min_age: number | null;
+  max_age: number | null;
+  contract_ending: boolean;
+  listed: boolean;
+  wonderkid: boolean;
+}
+
+export const NO_FILTERS: TargetFilters = { min_age: null, max_age: null, contract_ending: false, listed: false, wonderkid: false };
+export const FILTERS_KEY = "squad.targetFilters";
+
+/** The three on/off filters, in the order they are shown. */
+export const FILTER_TOGGLES = [
+  { key: "wonderkid", label: "Wonderkids", hint: "Age 21 or under with potential ability 150 or more" },
+  { key: "contract_ending", label: "Contract ending", hint: "The contract ends within a year (a free agent has none)" },
+  { key: "listed", label: "Transfer listed", hint: "Listed for transfer or for loan" },
+] as const;
+
+export function isTargetFilters(v: unknown): v is TargetFilters {
+  const o = v as TargetFilters | null;
+  const age = (x: unknown) => x === null || (typeof x === "number" && Number.isInteger(x));
+  return typeof o === "object" && o !== null && age(o.min_age) && age(o.max_age) && [o.contract_ending, o.listed, o.wonderkid].every((b) => typeof b === "boolean");
+}
+
+/** An age typed in a box: a whole number from 14 to 60; empty is no limit. */
+export function ageFromText(text: string): { age: number | null } | { err: string } {
+  const t = text.trim();
+  if (t === "") return { age: null };
+  const n = Number(t);
+  return Number.isInteger(n) && n >= 14 && n <= 60 ? { age: n } : { err: "enter an age from 14 to 60" };
+}
+
+/** Whether any of the filters is on. */
+export const filtersActive = (f: TargetFilters): boolean => f.min_age !== null || f.max_age !== null || f.contract_ending || f.listed || f.wonderkid;
+
+/** "+0.7": how far above the starter a player scores; nothing when the slot has no starter. */
+export function gapLabel(score: number, starter: number | null): string {
+  return starter === null ? "" : `+${(score - starter).toFixed(1)}`;
+}

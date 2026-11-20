@@ -5944,3 +5944,509 @@ button.cmp-label.on {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   font-weight: 700;
 }
+
+/* Squad screen: the club's header, the best XI on a drawn pitch, a club card and the depth of the picked slot */
+.squad-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding-top: 6px;
+}
+.squad-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+.squad-crest {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+}
+.squad-head-text {
+  min-width: 0;
+}
+.squad-title {
+  margin: 0;
+}
+.squad-head-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 2px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.squad-head-facts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.squad-head-pic {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+.squad-side-alone {
+  max-width: 600px;
+}
+.squad-notactic h3 {
+  margin: 0 0 6px;
+}
+.squad-notactic p {
+  margin: 0;
+}
+.squad-shape-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.squad-note {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--warn);
+}
+.squad-switch {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+}
+.squad-switch button {
+  padding: 4px 12px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.squad-switch button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.squad-switch button:hover:not([aria-pressed="true"]) {
+  color: var(--text);
+}
+.squad-shape {
+  padding: 4px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  color: var(--text);
+  white-space: nowrap;
+}
+.squad-body {
+  display: grid;
+  grid-template-columns: auto minmax(400px, 840px);
+  justify-content: start;
+  gap: 22px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .squad-body {
+    grid-template-columns: 1fr;
+  }
+}
+.squad-pitch-wrap {
+  width: min(640px, calc((100vh - 190px) * 100 / 110));
+  min-width: 340px;
+  max-width: 100%;
+}
+.squad-pitch {
+  overflow: visible;
+}
+.squad-token {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.token-ring {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 3px solid var(--faint);
+  background: var(--raised);
+}
+.squad-token[data-cover="covered"] .token-ring {
+  border-color: var(--ok);
+}
+.squad-token[data-cover="thin"] .token-ring {
+  border-color: var(--warn);
+}
+.squad-token[data-cover="none"] .token-ring {
+  border-color: var(--bad);
+}
+.squad-token[data-empty="true"] .token-ring {
+  border-style: dashed;
+  border-color: var(--faint);
+}
+.squad-token:hover .token-ring,
+.squad-token:focus-visible .token-ring {
+  box-shadow: 0 0 0 2px var(--border-strong);
+}
+.squad-token[data-selected="true"] .token-ring {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+.squad-token:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+.token-photo {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 50%;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.token-silhouette {
+  display: flex;
+  color: var(--faint);
+}
+.token-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+}
+.token-photo img.loaded {
+  opacity: 1;
+}
+.token-none {
+  font-size: 0.66rem;
+  letter-spacing: 0.04em;
+}
+.token-score {
+  position: absolute;
+  top: -7px;
+  right: -16px;
+  padding: 0 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--raised);
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.token-flag {
+  position: absolute;
+  bottom: -3px;
+  left: -9px;
+  width: 18px;
+  height: 13px;
+  object-fit: cover;
+  border-radius: 2px;
+}
+.token-future {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid var(--raised);
+  background: var(--info);
+}
+.token-name {
+  max-width: 92px;
+  padding: 0 6px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--raised);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.squad-token[data-empty="true"] .token-name {
+  font-weight: 400;
+  color: var(--muted);
+}
+.squad-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.squad-club dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+  margin: 0;
+}
+.squad-club dt {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.squad-club dd {
+  margin: 0;
+  font-size: 0.88rem;
+}
+.squad-depth h3 {
+  margin: 0 0 8px;
+}
+.squad-cover-word {
+  font-weight: 500;
+}
+.squad-cover-word[data-cover="covered"] {
+  color: var(--ok);
+}
+.squad-cover-word[data-cover="thin"] {
+  color: var(--warn);
+}
+.squad-cover-word[data-cover="none"] {
+  color: var(--bad);
+}
+.squad-future-word {
+  font-weight: 500;
+  color: var(--info);
+}
+.squad-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+.squad-table th {
+  padding: 0 4px 4px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+.squad-table th.num {
+  text-align: right;
+}
+.squad-age,
+.squad-contract {
+  color: var(--muted);
+}
+.squad-contract {
+  white-space: nowrap;
+  font-size: 0.82rem;
+}
+.squad-table td {
+  padding: 5px 4px;
+  border-bottom: 1px solid var(--border);
+}
+.squad-table tr[data-dim="true"] td,
+.squad-table tr[data-dim="true"] .link-button,
+.squad-table tr[data-dim="true"] .squad-role {
+  color: var(--muted);
+}
+.squad-table tr[data-dim="true"] .row-photo,
+.squad-table tr[data-dim="true"] .pic-cell {
+  opacity: 0.6;
+}
+.squad-table tr[data-starter="true"] .link-button {
+  font-weight: 600;
+}
+.squad-who-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+}
+.squad-who .link-button {
+  white-space: nowrap;
+}
+.squad-table td {
+  vertical-align: middle;
+}
+.squad-role {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.squad-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.squad-tag {
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.68rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.squad-tag.starts {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.squad-tag[data-future="true"] {
+  border-color: var(--info);
+  color: var(--info);
+}
+.squad-more {
+  margin-top: 6px;
+}
+
+/* Better options: who could replace the starter */
+.squad-panel-tabs {
+  align-self: flex-start;
+}
+.squad-options-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 8px;
+}
+.squad-limits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.squad-limit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.squad-limit input {
+  width: 6.5rem;
+}
+.squad-options-hint {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+}
+.squad-options-table {
+  font-size: 0.82rem;
+}
+.squad-club-cell {
+  white-space: nowrap;
+  max-width: 150px;
+}
+.squad-club-in {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.squad-club-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* the player's flag and name stay on one line, and a score with its gap does not break */
+.squad-options-table .squad-who-in {
+  flex-wrap: nowrap;
+}
+.squad-options-table .squad-who {
+  min-width: 170px;
+}
+.squad-options-table td.num,
+.squad-options-table th.num {
+  white-space: nowrap;
+}
+/* room between the columns */
+.squad-options-table td,
+.squad-options-table th {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.squad-options-table .squad-who {
+  padding-left: 4px;
+}
+.squad-club-cell {
+  max-width: 165px;
+}
+.squad-club-pic {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+.squad-gap {
+  font-size: 0.72rem;
+  color: var(--ok);
+}
+
+
+/* a position the tactic does not use: a dim spot that still takes a click */
+.squad-token[data-other="true"] {
+  opacity: 0.75;
+  /* a little smaller, so a dim spot close to a used token stays clear of it */
+  transform: translate(-50%, -50%) scale(0.85);
+}
+.squad-token[data-other="true"]:hover,
+.squad-token[data-other="true"]:focus-visible,
+.squad-token[data-other="true"][data-selected="true"] {
+  opacity: 1;
+}
+
+/* the Depth / Transfer targets tabs and the CA | PA switch, on one row */
+.squad-panel-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.squad-role-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+}
+.squad-role-pick select {
+  max-width: 190px;
+}
+.squad-view-switch {
+  margin-left: auto;
+}
+
+/* the filters under the mode switch: age boxes and on/off chips */
+.squad-filter-bar {
+  margin-bottom: 6px;
+}
+.squad-limit .squad-age-box {
+  width: 3.2rem;
+}
+.squad-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.squad-toggle {
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.squad-toggle:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.squad-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}

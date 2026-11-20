@@ -1,3 +1,13 @@
-Font
-Highlighting stats based on the position role or job type.
-Player Comparison
+Club
+1. Remove short name filter - Maybe search based on short name in search bar.
+2. Add / Remove / Reorder the columns in the Club list
+
+Player Profile
+1. Roles - Switching between CA and PA, the texts jump a lot. Especially because of the +x value
+2. 
+
+Staff
+1. Job Filters - Multi select
+2. Has a Contract filter
+3. Shortlists - NOt sure if we need to list all the shortlists. List will grow.
+4. More filters?

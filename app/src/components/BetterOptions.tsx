@@ -1,0 +1,256 @@
+import { useEffect, useState } from "react";
+import type { ClubRow, OptionRow, SquadView } from "../bindings";
+import { api } from "../lib/api";
+import { useApp } from "../lib/context";
+import { formatMonthYear } from "../lib/format";
+import { formatMoney, formatWage } from "../lib/money";
+import { loadJson, saveJson } from "../lib/persist";
+import {
+  gapLabel,
+  limitFromText,
+  limitsKey,
+  limitText,
+  OPTION_MODES,
+  ageFromText,
+  FILTER_TOGGLES,
+  FILTERS_KEY,
+  filtersActive,
+  isTargetFilters,
+  NO_FILTERS,
+  suggestedLimits,
+  targetHint,
+  TARGETS_SHOWN,
+  type Limits,
+  type TargetFilters,
+  type OptionModeChoice,
+  type Target,
+} from "../lib/squad";
+import { Badge, ListBadge, ListPhoto } from "./Badge";
+
+const MODE_KEY = "squad.options";
+const isMode = (v: unknown): v is OptionModeChoice => v === "anywhere" || v === "realistic";
+const isLimits = (v: unknown): v is Limits => {
+  const o = v as Limits | null;
+  const ok = (x: unknown) => x === null || (typeof x === "number" && Number.isFinite(x));
+  return typeof o === "object" && o !== null && ok(o.value) && ok(o.wage);
+};
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/**
+ * Players at other clubs (or free agents) who beat the slot's starter in his role (or, at a position the tactic does not
+ * use, your best player there, each scored in his best role): the best anywhere, or only those
+ * within the limits on value and wage (kept per club; they start at the club's balance and highest wage). Judged on
+ * the screen's CA or PA view, like the rest of the squad.
+ */
+export function BetterOptions({ target, view, club, onOpen }: { target: Target; view: SquadView; club: ClubRow | null; onOpen: (uid: number) => void }) {
+  const { money } = useApp();
+  const [mode, setMode] = useState<OptionModeChoice>(() => loadJson(MODE_KEY, "anywhere", isMode));
+  const key = limitsKey(view.club_uid);
+  const stored = loadJson<Limits | null>(key, null, (v): v is Limits | null => v === null || isLimits(v));
+  const [edited, setEdited] = useState<Limits | null>(null);
+  const limits = edited ?? stored ?? suggestedLimits(club?.balance, view.club_top_wage);
+  // what is typed in a box until it is applied (Enter or leaving the box); null = show the limit as it is
+  const [typed, setTyped] = useState<{ value: string | null; wage: string | null }>({ value: null, wage: null });
+  // the age, contract, listing and wonderkid filters, kept for every club
+  const [filters, setFilters] = useState<TargetFilters>(() => loadJson(FILTERS_KEY, NO_FILTERS, isTargetFilters));
+  const [typedAge, setTypedAge] = useState<{ min_age: string | null; max_age: string | null }>({ min_age: null, max_age: null });
+  const [problem, setProblem] = useState<string | null>(null);
+  const [rows, setRows] = useState<OptionRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const realistic = mode === "realistic";
+  const maxValue = realistic ? limits.value : null;
+  const maxWage = realistic ? limits.wage : null;
+
+  useEffect(() => {
+    let cancelled = false;
+    setRows(null);
+    setError(null);
+    api
+      .squadOptions({ position: target.position, role: target.role, above: target.bar, at_pa: view.at_pa, max_value: maxValue, max_wage: maxWage, limit: TARGETS_SHOWN, filters })
+      .then((r) => !cancelled && setRows(r))
+      .catch((e) => !cancelled && setError(message(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [target.position, target.role, target.bar, view.at_pa, maxValue, maxWage, JSON.stringify(filters)]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const chooseMode = (m: OptionModeChoice) => {
+    saveJson(MODE_KEY, m);
+    setMode(m);
+  };
+
+  const changeFilters = (next: TargetFilters) => {
+    saveJson(FILTERS_KEY, next);
+    setFilters(next);
+  };
+
+  const applyAge = (which: "min_age" | "max_age") => {
+    const text = typedAge[which];
+    if (text === null) return;
+    const parsed = ageFromText(text);
+    if ("err" in parsed) {
+      setProblem(`${which === "min_age" ? "Age from" : "Age to"}: ${parsed.err}`);
+      return;
+    }
+    setProblem(null);
+    changeFilters({ ...filters, [which]: parsed.age });
+    setTypedAge((t) => ({ ...t, [which]: null }));
+  };
+
+  const ageBox = (which: "min_age" | "max_age", label: string) => (
+    <label className="squad-limit">
+      <span>{label}</span>
+      <input
+        className="squad-age-box"
+        value={typedAge[which] ?? (filters[which] === null ? "" : String(filters[which]))}
+        placeholder="any"
+        inputMode="numeric"
+        onChange={(e) => setTypedAge((t) => ({ ...t, [which]: e.target.value }))}
+        onBlur={() => applyAge(which)}
+        onKeyDown={(e) => e.key === "Enter" && applyAge(which)}
+      />
+    </label>
+  );
+
+  const apply = (which: "value" | "wage") => {
+    const text = typed[which];
+    if (text === null) return;
+    const parsed = limitFromText(text, which, money);
+    if ("err" in parsed) {
+      setProblem(`${which === "value" ? "Value" : "Wage"}: ${parsed.err}`);
+      return;
+    }
+    setProblem(null);
+    const next = { ...limits, [which]: parsed.pounds };
+    setEdited(next);
+    saveJson(key, next);
+    setTyped((t) => ({ ...t, [which]: null }));
+  };
+
+  const box = (which: "value" | "wage", label: string) => (
+    <label className="squad-limit">
+      <span>{label}</span>
+      <input
+        value={typed[which] ?? limitText(limits[which], which, money)}
+        placeholder="no limit"
+        inputMode="text"
+        onChange={(e) => setTyped((t) => ({ ...t, [which]: e.target.value }))}
+        onBlur={() => apply(which)}
+        onKeyDown={(e) => e.key === "Enter" && apply(which)}
+      />
+    </label>
+  );
+
+  return (
+    <section className="card squad-depth squad-options" aria-label={`Transfer targets at ${target.position}`}>
+      <h3>
+        {target.position} <span className="muted">· transfer targets</span>
+      </h3>
+      <div className="squad-options-bar">
+        <div className="squad-switch" role="group" aria-label="Which players">
+          {OPTION_MODES.map((o) => (
+            <button key={o.value} type="button" aria-pressed={mode === o.value} onClick={() => chooseMode(o.value)}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+        {realistic && (
+          <div className="squad-limits">
+            {box("value", "Value up to")}
+            {box("wage", `Wage up to (${money.period === "week" ? "a week" : money.period === "month" ? "a month" : "a year"})`)}
+          </div>
+        )}
+      </div>
+      <div className="squad-options-bar squad-filter-bar">
+        {ageBox("min_age", "Age from")}
+        {ageBox("max_age", "to")}
+        <div className="squad-toggles" role="group" aria-label="Filters">
+          {FILTER_TOGGLES.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              className="squad-toggle"
+              aria-pressed={filters[t.key]}
+              title={t.hint}
+              onClick={() => changeFilters({ ...filters, [t.key]: !filters[t.key] })}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {problem && (
+        <p className="squad-note" role="alert">
+          {problem}
+        </p>
+      )}
+      <p className="muted squad-options-hint">{targetHint(target, view.at_pa)}</p>
+      {error && (
+        <p className="squad-note" role="alert">
+          {error}
+        </p>
+      )}
+      {rows === null && !error && <p className="muted">Looking…</p>}
+      {rows !== null && rows.length === 0 && !error && (
+        <p className="muted">
+          {filtersActive(filters)
+            ? "Nobody matches these filters."
+            : target.bar === null
+            ? realistic ? "Nobody within your limits is rated 15+ here." : "Nobody elsewhere is rated 15+ here."
+            : realistic ? "Nobody within your limits beats him." : target.role === null ? "Nobody elsewhere beats him." : "Nobody beats him in this role."}
+        </p>
+      )}
+      {rows !== null && rows.length > 0 && (
+        <table className="squad-table squad-options-table">
+          <thead>
+            <tr>
+              <th>Player</th>
+              <th>Club</th>
+              {target.role === null && <th>Role</th>}
+              <th className="num">Age</th>
+              <th className="num">{view.at_pa ? "PA" : "CA"} score</th>
+              <th className="num">Value</th>
+              <th className="num">Wage</th>
+              <th>Contract</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.uid}>
+                <td className="squad-who">
+                  <div className="squad-who-in">
+                    <ListPhoto uid={r.uid} name={r.name} />
+                    <ListBadge kind="nation" uid={r.nation_uid} />
+                    <button type="button" className="link-button" onClick={() => onOpen(r.uid)}>
+                      {r.name}
+                    </button>
+                  </div>
+                </td>
+                <td className="squad-club-cell">
+                  {r.club_uid === null ? (
+                    <span className="muted">Free agent</span>
+                  ) : (
+                    <span className="squad-club-in">
+                      <Badge kind="club" uid={r.club_uid} className="squad-club-pic" />
+                      <span className="squad-club-name">{r.club_name}</span>
+                    </span>
+                  )}
+                </td>
+                {target.role === null && <td className="squad-role">{r.role}</td>}
+                <td className="num squad-age">{r.age ?? ""}</td>
+                <td className="num">
+                  {r.score.toFixed(1)} <span className="squad-gap">{gapLabel(r.score, target.bar)}</span>
+                </td>
+                <td className="num squad-age">{r.value === null ? "" : formatMoney(r.value, money)}</td>
+                <td className="num squad-age">{r.wage === null ? "" : formatWage(r.wage, money)}</td>
+                <td className="squad-contract">{r.contract_expires ? formatMonthYear(r.contract_expires) : ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+    </section>
+  );
+}

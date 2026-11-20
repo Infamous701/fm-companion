@@ -8,8 +8,11 @@
 
 mod data;
 mod national;
+mod options;
 pub mod potential;
+pub mod role_scores;
 pub mod roles;
+pub mod squad;
 mod profile;
 mod query;
 mod user;
@@ -33,6 +36,9 @@ pub use query::{
     ClubRow, FieldDef, FieldKind, Filter, Op, Page, PlayerRow, Query, Sort, StaffRow, Subject, Suggested, Value,
     MAX_COLUMNS, MAX_LIMIT, MAX_SORTS,
 };
+pub use role_scores::RoleScore;
+pub use options::{OptionFilters, OptionRow, OptionsQuery, MAX_OPTIONS};
+pub use squad::{Cover, DepthEntry, OtherPosition, SlotPick, SquadView, TacticInfo, TacticOutcome};
 pub use roles::{BestRole, PlayerRoles, PositionRoles, RoleRating};
 pub use user::{
     PersonLists, Preset, PresetDef, Shortlist, ShortlistEntry, MAX_BULK, MAX_LIST_NAME, MAX_NOTE,
@@ -41,7 +47,7 @@ pub use user::{
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");
 /// The schema version this build understands.
-pub const SCHEMA_VERSION: i64 = 13;
+pub const SCHEMA_VERSION: i64 = 15;
 
 /// Migrations in order: `(version it upgrades to, SQL)`. Each runs in its own transaction and
 /// sets `schema_version` itself. An existing database is upgraded in place on open.
@@ -58,6 +64,8 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (11, include_str!("../../../db/migrations/011_save_name.sql")),
     (12, include_str!("../../../db/migrations/012_national_teams.sql")),
     (13, include_str!("../../../db/migrations/013_national_staff.sql")),
+    (14, include_str!("../../../db/migrations/014_player_role.sql")),
+    (15, include_str!("../../../db/migrations/015_squad_tactic.sql")),
 ];
 
 /// Runs one migration in its own transaction. With `check_foreign_keys`, any row that breaks a foreign key

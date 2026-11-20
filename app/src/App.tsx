@@ -14,6 +14,7 @@ import { Clubs } from "./views/Clubs";
 import { Drawer } from "./components/Drawer";
 import { OpenNation } from "./components/NationalProfileView";
 import { Shortlists } from "./views/Shortlists";
+import { Squad } from "./views/Squad";
 import { Staff } from "./views/Staff";
 import { Summary } from "./views/Summary";
 
@@ -115,6 +116,7 @@ function Shell() {
         </div>
         {view === "staff" && <Staff open={staffOpen} onOpened={() => setStaffOpen(null)} />}
         {view === "clubs" && <Clubs open={clubOpen} onOpened={() => setClubOpen(null)} />}
+        {view === "squad" && <Squad />}
         {view === "shortlists" && <Shortlists />}
         {view === "summary" && <Summary />}
       </main>

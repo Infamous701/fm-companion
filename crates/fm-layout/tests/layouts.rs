@@ -408,3 +408,30 @@ fn fm27_names_the_cloud_flag() {
     assert!(f.verified, "checked on four saves, two of them with the same name, on 2026-11-17");
     assert_eq!(f.extra["class"].as_str(), Some(".?AVSAVE_SYSTEM@@"));
 }
+
+#[test]
+fn a_save_file_block_is_data_not_a_memory_section() {
+    let with = r#"{"schema":1,"id":"a","game":"G","module":"m.dll","module_version":"1.0",
+        "save_file":{"_note":"x","tactic":{"record_marker":"44 00 02","slots":11}}}"#;
+    let set = sets(&[("a", with)]).unwrap();
+    let l = set.get("a").unwrap();
+    let block = l.save_file().expect("the block is kept");
+    assert_eq!(block["tactic"]["slots"], 11);
+    assert!(block.get("_note").is_none(), "notes are removed");
+    assert!(l.section("save_file").is_none(), "it is not a section of memory fields");
+    let without = sets(&[("a", BASE)]).unwrap();
+    assert!(without.get("a").unwrap().save_file().is_none());
+}
+
+#[test]
+fn the_real_fm27_layouts_describe_the_tactic_in_a_save() {
+    let set = real();
+    for id in ["fm27-27.0", "fm27-27.1"] {
+        let t = &set.get(id).unwrap().save_file().unwrap_or_else(|| panic!("{id} has no save_file"))["tactic"];
+        assert_eq!(t["record_marker"], "44 00 02");
+        assert_eq!(t["slots"], 11);
+        assert_eq!(t["position_bits"].as_array().unwrap().len(), 15);
+        assert_eq!(t["position_bits"][14], "ST");
+    }
+    assert!(set.get("fm26-26.3").unwrap().save_file().is_none(), "FM26 saves were not checked");
+}

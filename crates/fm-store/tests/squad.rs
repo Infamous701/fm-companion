@@ -1,0 +1,892 @@
+//! The Squad view: best XI by exact assignment, best-fit formation, depth and cover.
+
+mod common;
+
+use common::{count, player, sample, GOLDEN};
+use fm_store::squad::{assign, cover, Cover, MIN_SQUAD_RATING};
+use fm_store::{OptionFilters, OptionsQuery, ScanData, SquadView, Store, TacticOutcome};
+
+#[test]
+fn assign_beats_greedy() {
+    // x: A 10, B 9; y: A 9.5, B 1. Taking the best player for x first gives x->A, y->B (11); the best is x->B, y->A (18.5).
+    let s = vec![vec![Some(10.0), Some(9.0)], vec![Some(9.5), Some(1.0)]];
+    assert_eq!(assign(&s), vec![Some(1), Some(0)]);
+}
+
+#[test]
+fn assign_leaves_a_slot_empty_when_nobody_fits() {
+    let s = vec![vec![Some(5.0)], vec![None]];
+    assert_eq!(assign(&s), vec![Some(0), None]);
+}
+
+#[test]
+fn assign_uses_a_player_once_and_breaks_ties_by_index() {
+    let s = vec![vec![Some(7.0), Some(7.0)], vec![Some(7.0), Some(7.0)]];
+    assert_eq!(assign(&s), vec![Some(0), Some(1)]);
+}
+
+#[test]
+fn assign_fills_a_slot_rather_than_leave_it_for_a_better_total() {
+    // A negative score still beats an empty slot.
+    let s = vec![vec![Some(-3.0)], vec![Some(4.0)]];
+    assert_eq!(assign(&s).iter().filter(|x| x.is_some()).count(), 1, "one member, one slot");
+    let s = vec![vec![Some(-3.0), Some(1.0)], vec![Some(4.0), None]];
+    assert_eq!(assign(&s), vec![Some(1), Some(0)]);
+}
+
+#[test]
+fn cover_counts_close_first_team_backups_against_the_slots_needed() {
+    assert_eq!(cover(15.0, &[], 1), Cover::None);
+    assert_eq!(cover(15.0, &[14.0], 1), Cover::Covered);
+    assert_eq!(cover(15.0, &[13.9], 1), Cover::Thin);
+    assert_eq!(cover(15.0, &[14.5], 2), Cover::Thin, "two slots, one close backup");
+    assert_eq!(cover(15.0, &[14.5, 14.2], 2), Cover::Covered);
+    assert_eq!(cover(15.0, &[14.5, 12.0], 2), Cover::Thin);
+}
+
+#[test]
+fn the_squad_minimum_is_accomplished() {
+    assert_eq!(MIN_SQUAD_RATING, 15, "Competent ends at 14 in the game (docs/verification.md)");
+}
+
+/// The sample scan with the club's players replaced: `(uid, [(position, rating)])`; every other position is rated 1,
+/// every player has Harry Kane's attributes, so role scores differ only through the position ratings.
+/// A club player for these tests: uid, team key, and his ratings at the positions he plays.
+type Member<'a> = (u32, u64, &'a [(&'a str, u8)]);
+
+fn squad_scan(players: &[(u32, &[(&str, u8)])]) -> ScanData {
+    let with_team: Vec<Member> = players.iter().map(|(u, r)| (*u, 0x1000u64, *r)).collect();
+    squad_scan_teams(&with_team)
+}
+
+/// As `squad_scan`, each player in the given team of the club (0x1000 the first team, 0x1001 a youth team).
+fn squad_scan_teams(players: &[Member]) -> ScanData {
+    let golden: serde_json::Value = serde_json::from_str(GOLDEN).unwrap();
+    let c = &golden["cases"][0];
+    let attrs = c["attributes"].as_object().unwrap();
+    let keys: Vec<String> = c["ratings"].as_object().unwrap().keys().cloned().collect();
+    let mut d = sample();
+    d.national_teams.clear();
+    d.player_attribute_keys = attrs.keys().cloned().collect();
+    d.position_keys = keys.clone();
+    let attr_values: Vec<u8> = attrs.values().map(|v| v.as_u64().unwrap() as u8).collect();
+    let mut people = Vec::new();
+    for (uid, team, rated) in players {
+        let mut p = player(*uid, &format!("Player {uid}"), None, Some(*team), 150, 150);
+        let pl = p.player.as_mut().unwrap();
+        pl.attributes = attr_values.clone();
+        pl.positions = keys.iter().map(|k| rated.iter().find(|(r, _)| r == k).map_or(1, |(_, v)| *v)).collect();
+        people.push(p);
+    }
+    // someone at another club, better than anyone here at ST: never part of this club's squad
+    let mut other = player(900, "Other Club", None, Some(0x2000), 190, 190);
+    let pl = other.player.as_mut().unwrap();
+    pl.attributes = attr_values;
+    pl.positions = keys.iter().map(|k| if k == "ST" { 20 } else { 1 }).collect();
+    people.push(other);
+    d.people = people;
+    d
+}
+
+/// A squad that fills 4-4-2 and nothing better: 1 GK, 4 DC, DR, DL, MR, ML, 2 MC, 2 ST (uids 1..=14).
+fn full_442() -> ScanData {
+    let list: Vec<(u32, Vec<(&str, u8)>)> = vec![
+        (1, vec![("GK", 16)]),
+        (2, vec![("DC", 15)]),
+        (3, vec![("DC", 15)]),
+        (4, vec![("DC", 15)]),
+        (5, vec![("DC", 15)]),
+        (6, vec![("DR", 15)]),
+        (7, vec![("DL", 15)]),
+        (8, vec![("MR", 15)]),
+        (9, vec![("ML", 15)]),
+        (10, vec![("MC", 15)]),
+        (11, vec![("MC", 15)]),
+        (12, vec![("ST", 16)]),
+        (13, vec![("ST", 15)]),
+    ];
+    let refs: Vec<(u32, &[(&str, u8)])> = list.iter().map(|(u, v)| (*u, v.as_slice())).collect();
+    squad_scan(&refs)
+}
+
+fn open(d: &ScanData) -> Store {
+    let mut s = Store::open_in_memory().unwrap();
+    s.write_scan(d).unwrap();
+    s
+}
+
+#[test]
+fn squad_is_none_without_a_club() {
+    let mut d = full_442();
+    d.my_club_uid = None;
+    assert!(open(&d).squad(false).unwrap().is_none());
+}
+
+#[test]
+fn squad_with_no_role_rows_needs_a_rescan() {
+    let s = open(&full_442());
+    s.connection().execute("DELETE FROM player_role", []).unwrap();
+    let save = latest_save(&s);
+    s.set_squad_tactic(save, &read("Mine", &SHAPE_442)).unwrap();
+    let v = s.squad(false).unwrap().expect("the club has players");
+    assert!(v.needs_rescan);
+    assert!(v.slots.is_empty(), "no XI without role scores, whatever the tactic");
+}
+
+#[test]
+fn a_shape_the_club_cannot_fill_leaves_slots_empty_without_an_outfielder_in_goal() {
+    let d = squad_scan(&[(2, &[("DC", 15)]), (3, &[("DC", 15)]), (4, &[("ST", 15)])]);
+    let s = open(&d);
+    let v = squad_in(&s, &SHAPE_442);
+    let gk = &v.slots[0];
+    assert_eq!(gk.position, "GK");
+    assert!(gk.starter.is_none());
+    assert_eq!(gk.cover, Cover::None);
+    assert!(gk.depth.is_empty());
+    assert_eq!(v.slots.iter().filter(|x| x.starter.is_some()).count(), 3, "2 DC and 1 ST");
+}
+
+#[test]
+fn a_player_is_used_once_and_ties_go_to_the_lower_uid() {
+    let s = open(&full_442());
+    let v = squad_in(&s, &SHAPE_442);
+    let mut uids: Vec<u32> = v.slots.iter().filter_map(|x| x.starter.as_ref().map(|e| e.uid)).collect();
+    let n = uids.len();
+    uids.sort_unstable();
+    uids.dedup();
+    assert_eq!(uids.len(), n, "a player in two slots");
+    // four equal centre-backs (uids 2..=5) for two slots: the lowest uids start, in slot order
+    let dc: Vec<u32> = v.slots.iter().filter(|x| x.position == "DC").map(|x| x.starter.as_ref().unwrap().uid).collect();
+    assert_eq!(dc, vec![2, 3]);
+    // the same answer every time
+    let again = squad_in(&s, &SHAPE_442);
+    assert_eq!(v, again);
+}
+
+#[test]
+fn a_player_good_at_two_positions_starts_where_he_adds_most() {
+    // uid 7 is rated at both DC and ST; uid 8 only at ST. With 3 DC (2, 3, 7) and 2 ST (7, 8) he starts once.
+    let d = squad_scan(&[
+        (1, &[("GK", 16)]),
+        (2, &[("DC", 15)]),
+        (3, &[("DC", 15)]),
+        (7, &[("DC", 15), ("ST", 15)]),
+        (8, &[("ST", 15)]),
+    ]);
+    let s = open(&d);
+    let v = squad_in(&s, &SHAPE_442);
+    let uids: Vec<u32> = v.slots.iter().filter_map(|x| x.starter.as_ref().map(|e| e.uid)).collect();
+    assert_eq!(uids.iter().filter(|u| **u == 7).count(), 1);
+}
+
+#[test]
+fn depth_lists_everyone_rated_at_the_position_and_marks_cover() {
+    let s = open(&full_442());
+    let v = squad_in(&s, &SHAPE_442);
+    let dc = v.slots.iter().find(|x| x.position == "DC").unwrap();
+    let ids: Vec<u32> = dc.depth.iter().map(|e| e.uid).collect();
+    assert_eq!(ids, vec![2, 4, 5], "the slot's starter, then the centre-backs outside the XI (uid 3 starts in the other slot)");
+    assert!(dc.depth[0].starter && !dc.depth[1].starter);
+    assert_eq!(dc.cover, Cover::Covered, "uid 4 scores the same and is not in the XI");
+    let gk = &v.slots[0];
+    assert_eq!(gk.depth.len(), 1);
+    assert_eq!(gk.cover, Cover::None);
+    // other clubs' players never appear
+    assert!(v.slots.iter().all(|x| x.depth.iter().all(|e| e.uid != 900)));
+    let st = v.slots.iter().find(|x| x.position == "ST").unwrap();
+    assert_eq!(st.starter.as_ref().unwrap().uid, 12, "rated 16 beats 15");
+    assert!(count(&s, "SELECT COUNT(*) FROM player_role WHERE person_uid = 900") > 0, "he has role rows, just not in this squad");
+}
+
+#[test]
+fn depth_is_the_starter_then_players_outside_the_xi() {
+    let s = open(&full_442());
+    let v = squad_in(&s, &SHAPE_442);
+    let dcs: Vec<&fm_store::SlotPick> = v.slots.iter().filter(|x| x.position == "DC").collect();
+    assert_eq!(dcs.len(), 2);
+    // the second centre-back slot: its starter (uid 3) first, though uid 2 has the same score and the lower id
+    let second = dcs[1];
+    assert_eq!(second.depth[0].uid, 3);
+    assert!(second.depth[0].starter);
+    // uid 2 starts in the other centre-back slot: not a backup here
+    assert!(second.depth.iter().all(|e| e.uid != 2));
+    // nobody in any slot's list starts anywhere but that slot
+    for slot in &v.slots {
+        assert!(slot.depth.iter().all(|e| e.starter || e.starts_at.is_none()), "{} lists a starter from elsewhere", slot.position);
+    }
+}
+
+#[test]
+fn competent_players_cannot_play_the_position_here() {
+    // DC rated 14 (Competent): no centre-back at all on this screen, though the profile lists their roles
+    let d = squad_scan(&[(1, &[("GK", 16)]), (2, &[("DC", 14)]), (3, &[("DC", 14)])]);
+    let s = open(&d);
+    let v = squad_in(&s, &SHAPE_442);
+    for dc in v.slots.iter().filter(|x| x.position == "DC") {
+        assert!(dc.starter.is_none());
+        assert!(dc.depth.is_empty());
+        assert_eq!(dc.cover, Cover::None);
+    }
+}
+
+#[test]
+fn youth_players_are_future_cover_not_cover() {
+    let mut d = squad_scan_teams(&[
+        (1, 0x1000, &[("GK", 16)]),
+        (30, 0x1001, &[("GK", 16)]),
+        (31, 0x1001, &[("GK", 16)]),
+    ]);
+    for p in d.people.iter_mut() {
+        if p.uid == 30 {
+            let pl = p.player.as_mut().unwrap();
+            pl.current_ability = 100;
+            pl.potential_ability = 190; // grows a lot: close to the starter at PA
+        }
+    }
+    let s = open(&d);
+    let v = squad_in(&s, &SHAPE_442);
+    let gk = &v.slots[0];
+    assert_eq!(gk.starter.as_ref().unwrap().uid, 1, "a tie goes to the lower uid");
+    assert_eq!(gk.cover, Cover::None, "no first-team backup");
+    let y30 = gk.depth.iter().find(|e| e.uid == 30).unwrap();
+    let y31 = gk.depth.iter().find(|e| e.uid == 31).unwrap();
+    assert!(!y30.first_team && !y31.first_team);
+    assert!(y30.score_at_pa.is_some());
+    assert!(y30.future, "his score at PA is within the gap");
+    assert!(y31.future, "at his ceiling, but level with the starter now: ready if promoted");
+    assert!(gk.future_cover);
+    assert!(gk.depth.iter().find(|e| e.uid == 1).unwrap().first_team);
+}
+
+#[test]
+fn two_slots_with_one_close_backup_are_thin() {
+    let d = squad_scan(&[(1, &[("GK", 16)]), (2, &[("DC", 15)]), (3, &[("DC", 15)]), (4, &[("DC", 15)])]);
+    let s = open(&d);
+    let v = squad_in(&s, &SHAPE_442);
+    for dc in v.slots.iter().filter(|x| x.position == "DC") {
+        assert_eq!(dc.needed, 2);
+        assert_eq!(dc.cover, Cover::Thin);
+    }
+}
+
+#[test]
+fn needed_is_the_number_of_slots_at_the_position() {
+    let s = open(&full_442());
+    let v = squad_in(&s, &SHAPE_442);
+    let needed = |p: &str| v.slots.iter().find(|x| x.position == p).unwrap().needed;
+    assert_eq!((needed("GK"), needed("DC"), needed("ST"), needed("DR")), (1, 2, 2, 1));
+}
+
+#[test]
+fn a_position_with_only_youth_players_starts_one_and_has_no_cover() {
+    let d = squad_scan_teams(&[(40, 0x1001, &[("GK", 16)]), (41, 0x1001, &[("GK", 16)]), (2, 0x1000, &[("DC", 15)])]);
+    let s = open(&d);
+    let v = squad_in(&s, &SHAPE_442);
+    let gk = &v.slots[0];
+    let starter = gk.starter.as_ref().expect("the best goalkeeper starts, youth or not");
+    assert_eq!(starter.uid, 40);
+    assert!(!starter.first_team);
+    assert_eq!(gk.cover, Cover::None, "no first-team backup");
+    assert!(gk.future_cover, "uid 41 is level with him");
+}
+
+#[test]
+fn the_short_name_is_the_name_the_game_uses() {
+    let mut d = squad_scan(&[(1, &[("GK", 16)]), (2, &[("DC", 15)]), (3, &[("DC", 15)])]);
+    for p in d.people.iter_mut() {
+        match p.uid {
+            1 => {
+                p.first_name = Some("Gianluigi".into());
+                p.last_name = Some("Donnarumma".into());
+                p.common_name = None;
+                p.display_name = "Gianluigi Donnarumma".into();
+            }
+            2 => {
+                p.first_name = Some("Virgil".into());
+                p.last_name = Some("van Dijk".into());
+                p.common_name = None;
+                p.display_name = "Virgil van Dijk".into();
+            }
+            3 => {
+                p.first_name = Some("Vitor".into());
+                p.last_name = Some("Machado Ferreira".into());
+                p.common_name = Some("Vitinha".into());
+                p.display_name = "Vitinha".into();
+            }
+            _ => {}
+        }
+    }
+    let s = open(&d);
+    let v = squad_in(&s, &SHAPE_442);
+    let short = |uid: u32| {
+        v.slots.iter().flat_map(|x| x.depth.iter()).find(|e| e.uid == uid).map(|e| e.short_name.clone()).unwrap()
+    };
+    assert_eq!(short(1), "Donnarumma");
+    assert_eq!(short(2), "van Dijk");
+    assert_eq!(short(3), "Vitinha", "a common name is used whole");
+}
+
+#[test]
+fn depth_entries_carry_the_age_at_the_game_date() {
+    let mut d = squad_scan(&[(1, &[("GK", 16)]), (2, &[("GK", 15)])]);
+    d.game_date = Some("2026-07-20".into()); // the day before their 26th birthday (born 2000-07-21)
+    for p in d.people.iter_mut() {
+        if p.uid == 2 {
+            p.birth_date = None;
+        }
+    }
+    let s = open(&d);
+    let v = squad_in(&s, &SHAPE_442);
+    let gk = &v.slots[0];
+    assert_eq!(gk.depth.iter().find(|e| e.uid == 1).unwrap().age, Some(25));
+    assert_eq!(gk.depth.iter().find(|e| e.uid == 2).unwrap().age, None);
+}
+
+fn positions(list: &[&str]) -> Vec<String> {
+    list.iter().map(|p| p.to_string()).collect()
+}
+
+const SHAPE_442: [&str; 11] = ["GK", "DR", "DC", "DC", "DL", "MR", "MC", "MC", "ML", "ST", "ST"];
+const SHAPE_523: [&str; 11] = ["GK", "WBR", "DC", "DC", "WBL", "DM", "DC", "DM", "AMR", "ST", "AML"];
+
+/// A scan written, and the save it belongs to.
+fn open_with_save(d: &ScanData) -> (Store, i64) {
+    let mut s = Store::open_in_memory().unwrap();
+    let sum = s.write_scan(d).unwrap();
+    (s, sum.save_id)
+}
+
+fn latest_save(s: &Store) -> i64 {
+    s.connection().query_row("SELECT save_id FROM scan ORDER BY scan_id DESC LIMIT 1", [], |r| r.get(0)).unwrap()
+}
+
+fn read(name: &str, list: &[&str]) -> TacticOutcome {
+    TacticOutcome::Read { name: name.into(), positions: positions(list), saved_at: Some("2026-11-19 14:53".into()) }
+}
+
+/// The squad in a shape: the user's tactic is set to it, as the scan would have stored it.
+fn squad_in(s: &Store, shape: &[&str]) -> SquadView {
+    s.set_squad_tactic(latest_save(s), &read("Test shape", shape)).unwrap();
+    s.squad(false).unwrap().expect("the club has players")
+}
+
+/// The same, with everyone judged at his potential.
+fn squad_in_pa(s: &Store, shape: &[&str]) -> SquadView {
+    s.set_squad_tactic(latest_save(s), &read("Test shape", shape)).unwrap();
+    s.squad(true).unwrap().expect("the club has players")
+}
+
+#[test]
+fn the_tactics_shape_is_the_squads_shape() {
+    let (s, save) = open_with_save(&full_442());
+    s.set_squad_tactic(save, &read("Positive 5-2-3 DM Wide", &SHAPE_523)).unwrap();
+    let v = s.squad(false).unwrap().unwrap();
+    let got: Vec<&str> = v.slots.iter().map(|x| x.position.as_str()).collect();
+    assert_eq!(got, SHAPE_523.to_vec(), "the slots in the order the tactic holds them");
+    assert!(v.slots.iter().filter(|x| x.position == "DC").all(|x| x.needed == 3));
+    let info = v.tactic.expect("the tactic is carried with the view");
+    assert_eq!((info.name.as_str(), info.saved_at.as_deref()), ("Positive 5-2-3 DM Wide", Some("2026-11-19 14:53")));
+    assert_eq!(v.tactic_note, None);
+    assert!(!v.needs_rescan);
+}
+
+#[test]
+fn a_failed_later_read_keeps_the_last_good_tactic_and_says_so() {
+    let (s, save) = open_with_save(&full_442());
+    s.set_squad_tactic(save, &read("Mine", &SHAPE_523)).unwrap();
+    s.set_squad_tactic(save, &TacticOutcome::Unavailable { note: "the save file was not found".into() }).unwrap();
+    let v = s.squad(false).unwrap().unwrap();
+    assert_eq!(v.slots.len(), 11, "still built in the last good tactic");
+    assert_eq!(v.tactic.unwrap().name, "Mine");
+    assert_eq!(v.tactic_note.as_deref(), Some("the save file was not found"));
+    // a good read clears the note
+    s.set_squad_tactic(save, &read("Mine again", &SHAPE_523)).unwrap();
+    assert_eq!(s.squad(false).unwrap().unwrap().tactic_note, None);
+}
+
+#[test]
+fn without_a_tactic_there_is_no_xi_and_the_reason_is_given() {
+    let (s, save) = open_with_save(&full_442());
+    let v = s.squad(false).unwrap().expect("the club is still shown");
+    assert!(v.tactic.is_none() && v.slots.is_empty());
+    assert_eq!(v.club_name, "Manchester City");
+    assert!(v.tactic_note.is_some(), "a hint even when nothing was ever read");
+    assert!(!v.needs_rescan, "the scan has role scores: it is the tactic that is missing");
+    s.set_squad_tactic(save, &TacticOutcome::Unavailable { note: "Cloud saves are not read yet.".into() }).unwrap();
+    let v = s.squad(false).unwrap().unwrap();
+    assert!(v.tactic.is_none() && v.slots.is_empty());
+    assert_eq!(v.tactic_note.as_deref(), Some("Cloud saves are not read yet."));
+}
+
+#[test]
+fn a_sweeper_plays_as_a_centre_back() {
+    let (s, save) = open_with_save(&full_442());
+    let with_sweeper = ["GK", "SW", "DC", "DC", "DR", "DL", "MC", "MC", "AML", "AMR", "ST"];
+    s.set_squad_tactic(save, &read("Sweeper", &with_sweeper)).unwrap();
+    let v = s.squad(false).unwrap().unwrap();
+    assert_eq!(v.slots.iter().filter(|x| x.position == "DC").count(), 3);
+    assert!(v.slots.iter().all(|x| x.position != "SW"));
+}
+
+#[test]
+fn a_tactic_that_cannot_be_used_is_not_used() {
+    let (s, save) = open_with_save(&full_442());
+    s.set_squad_tactic(save, &read("Odd", &["GK", "DC", "DC", "DC", "DC", "XX", "MC", "MC", "ST", "ST", "ST"])).unwrap();
+    let v = s.squad(false).unwrap().unwrap();
+    assert!(v.tactic.is_none() && v.slots.is_empty());
+    assert!(v.tactic_note.unwrap().contains("XX"));
+    s.set_squad_tactic(save, &read("Short", &["GK", "DC", "DC"])).unwrap();
+    let v = s.squad(false).unwrap().unwrap();
+    assert!(v.slots.is_empty());
+    assert!(v.tactic_note.is_some());
+}
+
+#[test]
+fn a_tactic_belongs_to_its_save() {
+    let (s, save) = open_with_save(&full_442());
+    s.set_squad_tactic(save + 99, &read("Someone else's", &SHAPE_523)).unwrap_err();
+    assert!(s.squad(false).unwrap().unwrap().tactic.is_none());
+}
+
+#[test]
+fn a_club_nobody_of_whom_is_rated_15_has_an_empty_xi_not_a_rescan_request() {
+    // a fresh scan: the role rows exist (another club's player has them), but no one at this club is rated 12+
+    let d = squad_scan(&[(2, &[("DC", 10)]), (3, &[("MC", 11)])]);
+    let s = open(&d);
+    assert!(count(&s, "SELECT COUNT(*) FROM player_role") > 0);
+    let v = squad_in(&s, &SHAPE_442);
+    assert!(!v.needs_rescan, "rescanning cannot give these players ratings");
+    assert!(v.slots.iter().all(|x| x.starter.is_none()));
+}
+
+/// uid 1 in the first team (CA = PA, rated 16 in goal) and a youth goalkeeper (uid 30) who is rated the same now but has
+/// a long way to grow; uid 31 is a youth goalkeeper with nothing left to grow.
+fn goalkeepers_young_and_old() -> ScanData {
+    let mut d = squad_scan_teams(&[(1, 0x1000, &[("GK", 16)]), (30, 0x1001, &[("GK", 16)]), (31, 0x1001, &[("GK", 16)])]);
+    for p in d.people.iter_mut() {
+        if p.uid == 30 {
+            let pl = p.player.as_mut().unwrap();
+            pl.current_ability = 100;
+            pl.potential_ability = 190;
+        }
+    }
+    d
+}
+
+#[test]
+fn the_pa_view_picks_the_xi_on_potential() {
+    let s = open(&goalkeepers_young_and_old());
+    let now = squad_in(&s, &SHAPE_442);
+    assert!(!now.at_pa);
+    assert_eq!(now.slots[0].starter.as_ref().unwrap().uid, 1, "now: level scores, the lower id starts");
+    let pa = squad_in_pa(&s, &SHAPE_442);
+    assert!(pa.at_pa);
+    let starter = pa.slots[0].starter.as_ref().unwrap();
+    assert_eq!(starter.uid, 30, "at PA the prospect is the best goalkeeper");
+    let first = pa.slots[0].depth.iter().find(|e| e.uid == 1).unwrap();
+    assert!(starter.score > first.score, "the score shown is the score at PA: {} vs {}", starter.score, first.score);
+    // the same player's score is his PA score where there is one, his current score where there is none
+    let y31 = pa.slots[0].depth.iter().find(|e| e.uid == 31).unwrap();
+    assert!((y31.score - now.slots[0].depth.iter().find(|e| e.uid == 31).unwrap().score).abs() < 1e-9, "nothing to project");
+}
+
+#[test]
+fn at_pa_everyone_outside_the_xi_counts_as_cover_and_nobody_is_future_cover() {
+    let s = open(&goalkeepers_young_and_old());
+    let now = squad_in(&s, &SHAPE_442);
+    assert_eq!(now.slots[0].cover, Cover::None, "now only first-team players cover");
+    assert!(now.slots[0].future_cover);
+    let pa = squad_in_pa(&s, &SHAPE_442);
+    assert_ne!(pa.slots[0].cover, Cover::None, "at PA a youth goalkeeper is a backup like any other");
+    assert!(!pa.slots[0].future_cover);
+    assert!(pa.slots[0].depth.iter().all(|e| !e.future));
+}
+
+#[test]
+fn depth_entries_carry_the_contract_end_date() {
+    let mut d = squad_scan(&[(1, &[("GK", 16)]), (2, &[("GK", 15)])]);
+    for p in d.people.iter_mut() {
+        if p.uid == 2 {
+            p.contract.as_mut().unwrap().expires_on = Some("2027-06-30".into());
+        }
+    }
+    let s = open(&d);
+    let v = squad_in(&s, &SHAPE_442);
+    let gk = &v.slots[0];
+    assert_eq!(gk.depth.iter().find(|e| e.uid == 1).unwrap().contract_expires.as_deref(), Some("2031-06-30"));
+    assert_eq!(gk.depth.iter().find(|e| e.uid == 2).unwrap().contract_expires.as_deref(), Some("2027-06-30"));
+}
+
+// ---- better options: players elsewhere who beat the starter ----
+
+/// A club with two strikers (rated 15, uids 10 and 11) and candidates: 20 (rated 18) and 21 (rated 20) at the other club,
+/// 22 (rated 15, no better), 24 (rated 14: not good enough at the position), 23 in the user's own youth team (rated 20)
+/// and, from the helper, 900 (rated 20, at the other club).
+fn candidate_scan() -> ScanData {
+    squad_scan_teams(&[
+        (10, 0x1000, &[("ST", 15)]),
+        (11, 0x1000, &[("ST", 15)]),
+        (20, 0x2000, &[("ST", 18)]),
+        (21, 0x2000, &[("ST", 20)]),
+        (22, 0x2000, &[("ST", 15)]),
+        (23, 0x1001, &[("ST", 20)]),
+        (24, 0x2000, &[("ST", 14)]),
+    ])
+}
+
+fn tweak(d: &mut ScanData, uid: u32, f: impl FnOnce(&mut fm_store::Person)) {
+    f(d.people.iter_mut().find(|p| p.uid == uid).unwrap());
+}
+
+/// The query for the first striker slot of the 4-4-2: his role, and his score as the bar to beat.
+fn better_than_the_striker(s: &Store, at_pa: bool) -> OptionsQuery {
+    let v = if at_pa { squad_in_pa(s, &SHAPE_442) } else { squad_in(s, &SHAPE_442) };
+    let st = v.slots.iter().find(|x| x.position == "ST").unwrap().starter.clone().expect("a striker");
+    OptionsQuery { position: "ST".into(), role: Some(st.role), above: Some(st.score), at_pa, max_value: None, max_wage: None, limit: 50, filters: OptionFilters::default() }
+}
+
+fn uids(rows: &[fm_store::OptionRow]) -> Vec<u32> {
+    rows.iter().map(|r| r.uid).collect()
+}
+
+#[test]
+fn better_options_are_better_players_elsewhere_best_first() {
+    let s = open(&candidate_scan());
+    let rows = s.squad_options(&better_than_the_striker(&s, false)).unwrap();
+    // 21 and 900 are rated 20 (level, lower id first), then 20 (rated 18). Not 22 (level), 24 (rated 14) or 23 (our own).
+    assert_eq!(uids(&rows), vec![21, 900, 20]);
+    assert!(rows[0].score >= rows[1].score && rows[1].score > rows[2].score);
+    let top = &rows[0];
+    assert_eq!((top.club_uid, top.club_name.as_deref()), (Some(101), Some("Real Madrid C.F.")));
+    assert_eq!(top.value, Some(1_000_000));
+    assert_eq!(top.wage, Some(1500));
+    assert_eq!(top.contract_expires.as_deref(), Some("2031-06-30"));
+    assert!(top.age.is_some());
+}
+
+#[test]
+fn a_free_agent_is_an_option() {
+    let mut d = candidate_scan();
+    tweak(&mut d, 21, |p| p.contract = None);
+    let s = open(&d);
+    let rows = s.squad_options(&better_than_the_striker(&s, false)).unwrap();
+    let fa = rows.iter().find(|r| r.uid == 21).expect("the free agent is listed");
+    assert_eq!((fa.club_uid, fa.wage, fa.contract_expires.clone()), (None, None, None));
+}
+
+#[test]
+fn realistic_limits_cut_by_value_and_wage_and_keep_what_cannot_be_judged() {
+    let mut d = candidate_scan();
+    tweak(&mut d, 20, |p| {
+        p.player.as_mut().unwrap().value = Some(80_000_000);
+        p.contract.as_mut().unwrap().weekly_wage = Some(500_000);
+    });
+    tweak(&mut d, 21, |p| p.player.as_mut().unwrap().value = Some(5_000_000));
+    tweak(&mut d, 900, |p| {
+        p.player.as_mut().unwrap().value = None;
+        p.contract.as_mut().unwrap().weekly_wage = None;
+    });
+    let s = open(&d);
+    let base = better_than_the_striker(&s, false);
+    let by_value = s.squad_options(&OptionsQuery { max_value: Some(10_000_000), ..base.clone() }).unwrap();
+    assert_eq!(uids(&by_value), vec![21, 900], "80M is over the limit; an unknown value is kept");
+    let by_wage = s.squad_options(&OptionsQuery { max_wage: Some(100_000), ..base.clone() }).unwrap();
+    assert_eq!(uids(&by_wage), vec![21, 900, 20].into_iter().filter(|u| *u != 20).collect::<Vec<_>>());
+    let both = s.squad_options(&OptionsQuery { max_value: Some(10_000_000), max_wage: Some(100_000), ..base }).unwrap();
+    assert_eq!(uids(&both), vec![21, 900]);
+}
+
+#[test]
+fn only_players_of_the_clubs_gender_are_options() {
+    let mut d = candidate_scan();
+    tweak(&mut d, 21, |p| p.is_female = true);
+    let s = open(&d);
+    let rows = s.squad_options(&better_than_the_striker(&s, false)).unwrap();
+    assert!(rows.iter().all(|r| r.uid != 21));
+    assert!(rows.iter().any(|r| r.uid == 900));
+}
+
+#[test]
+fn in_the_pa_view_potential_makes_a_player_better() {
+    let mut d = squad_scan_teams(&[(10, 0x1000, &[("ST", 15)]), (30, 0x2000, &[("ST", 15)])]);
+    tweak(&mut d, 30, |p| {
+        let pl = p.player.as_mut().unwrap();
+        pl.current_ability = 100;
+        pl.potential_ability = 190;
+    });
+    let s = open(&d);
+    let now = s.squad_options(&better_than_the_striker(&s, false)).unwrap();
+    assert!(!uids(&now).contains(&30), "level today");
+    let pa = s.squad_options(&better_than_the_striker(&s, true)).unwrap();
+    let row = pa.iter().find(|r| r.uid == 30).expect("better at PA");
+    assert!(row.score_at_pa.is_some() && row.score > row.score_now);
+}
+
+#[test]
+fn the_list_is_capped_and_a_slot_without_a_starter_lists_everyone_rated_15() {
+    let s = open(&candidate_scan());
+    let base = better_than_the_striker(&s, false);
+    assert_eq!(s.squad_options(&OptionsQuery { limit: 2, ..base.clone() }).unwrap().len(), 2);
+    let all = s.squad_options(&OptionsQuery { above: None, ..base }).unwrap();
+    assert_eq!(uids(&all), vec![21, 900, 20, 22], "all rated 15+ elsewhere, not 24 (14) and not our own");
+}
+
+#[test]
+fn the_view_carries_the_clubs_top_wage_for_suggesting_a_limit() {
+    let mut d = candidate_scan();
+    tweak(&mut d, 11, |p| p.contract.as_mut().unwrap().weekly_wage = Some(777_000));
+    let s = open(&d);
+    assert_eq!(squad_in(&s, &SHAPE_442).club_top_wage, Some(777_000));
+}
+
+// ---- every position on the pitch: positions the tactic does not use ----
+
+#[test]
+fn positions_the_tactic_does_not_use_list_the_clubs_players_there_best_first() {
+    // 4-4-2 has no AMC: 40 (rated 17) and 41 (rated 15) can play there, 42 (rated 14) cannot; 10 starts at ST and is rated 16 at AMC
+    let d = squad_scan_teams(&[
+        (10, 0x1000, &[("ST", 18), ("AMC", 16)]),
+        (40, 0x1000, &[("AMC", 17)]),
+        (41, 0x1001, &[("AMC", 15)]),
+        (42, 0x1000, &[("AMC", 14)]),
+    ]);
+    let s = open(&d);
+    let v = squad_in(&s, &SHAPE_442);
+    let amc = v.other_positions.iter().find(|p| p.position == "AMC").expect("AMC is not in a 4-4-2");
+    let order: Vec<u32> = amc.depth.iter().map(|e| e.uid).collect();
+    assert_eq!(order.len(), 3, "not the player rated 14, nor anyone at another club");
+    assert!(order.contains(&10) && order.contains(&40) && order.contains(&41));
+    assert!(amc.depth.windows(2).all(|w| w[0].score >= w[1].score), "best first");
+    assert!(amc.depth.iter().all(|e| !e.starter));
+    let kane = amc.depth.iter().find(|e| e.uid == 10).unwrap();
+    assert!(kane.starts_at.is_some(), "he is in the XI (at ST): tagged, still listed");
+    assert!(!amc.depth.iter().find(|e| e.uid == 41).unwrap().first_team, "youth team player is flagged");
+    assert!(amc.depth.iter().all(|e| !e.role.is_empty()));
+}
+
+#[test]
+fn only_positions_the_tactic_leaves_out_are_other_positions() {
+    let s = open(&full_442());
+    let v = squad_in(&s, &SHAPE_442);
+    let mut got: Vec<&str> = v.other_positions.iter().map(|p| p.position.as_str()).collect();
+    got.sort_unstable();
+    let mut want = vec!["AML", "AMC", "AMR", "DM", "WBL", "WBR"];
+    want.sort_unstable();
+    assert_eq!(got, want, "4-4-2 uses GK, DL, DC, DR, ML, MC, MR and ST");
+}
+
+#[test]
+fn other_positions_follow_the_pa_view() {
+    let mut d = squad_scan_teams(&[(10, 0x1000, &[("ST", 15)]), (50, 0x1000, &[("AMC", 15)]), (51, 0x1000, &[("AMC", 15)])]);
+    tweak(&mut d, 51, |p| {
+        let pl = p.player.as_mut().unwrap();
+        pl.current_ability = 100;
+        pl.potential_ability = 190;
+    });
+    let s = open(&d);
+    let now = squad_in(&s, &SHAPE_442);
+    let pa = squad_in_pa(&s, &SHAPE_442);
+    let first = |v: &SquadView| v.other_positions.iter().find(|p| p.position == "AMC").unwrap().depth[0].uid;
+    assert_eq!(first(&now), 50, "level today, lower id first");
+    assert_eq!(first(&pa), 51, "better at PA");
+}
+
+#[test]
+fn no_tactic_means_no_other_positions() {
+    let s = open(&full_442());
+    let v = s.squad(false).unwrap().unwrap();
+    assert!(v.other_positions.is_empty());
+}
+
+fn amc_query(above: Option<f64>) -> OptionsQuery {
+    OptionsQuery { position: "AMC".into(), role: None, above, at_pa: false, max_value: None, max_wage: None, limit: 50, filters: OptionFilters::default() }
+}
+
+#[test]
+fn without_a_role_each_candidate_is_scored_in_his_best_role() {
+    let d = squad_scan_teams(&[(10, 0x1000, &[("ST", 15)]), (60, 0x2000, &[("AMC", 18)]), (61, 0x2000, &[("AMC", 15)])]);
+    let s = open(&d);
+    let rows = s.squad_options(&amc_query(None)).unwrap();
+    let ids = uids(&rows);
+    assert_eq!(ids, vec![60, 61], "the other club's players rated 15+ at AMC, best first");
+    for r in &rows {
+        // his score is the highest any role gives him at AMC
+        let best: f64 = s
+            .connection()
+            .query_row("SELECT MAX(score) FROM player_role WHERE person_uid = ?1 AND position = 'AMC'", [r.uid], |x| x.get(0))
+            .unwrap();
+        assert!((r.score - best).abs() < 1e-9, "{} scored in {}: {} vs best {}", r.uid, r.role, r.score, best);
+        let in_role: f64 = s
+            .connection()
+            .query_row("SELECT score FROM player_role WHERE person_uid = ?1 AND position = 'AMC' AND role = ?2", rusqlite::params![r.uid, r.role], |x| x.get(0))
+            .unwrap();
+        assert!((in_role - r.score).abs() < 1e-9, "the row names the role the score is in");
+    }
+    assert!(rows.windows(2).all(|w| w[0].score >= w[1].score));
+    assert_eq!(uids(&rows).iter().filter(|u| **u == 60).count(), 1, "one row per player, not one per role");
+}
+
+#[test]
+fn without_a_role_the_bar_is_the_clubs_best_there_and_own_players_are_excluded() {
+    let d = squad_scan_teams(&[(10, 0x1000, &[("ST", 15)]), (60, 0x2000, &[("AMC", 18)]), (61, 0x2000, &[("AMC", 15)]), (62, 0x1000, &[("AMC", 17)])]);
+    let s = open(&d);
+    let ours = squad_in(&s, &SHAPE_442).other_positions.into_iter().find(|p| p.position == "AMC").unwrap().depth[0].score;
+    let rows = s.squad_options(&amc_query(Some(ours))).unwrap();
+    assert_eq!(uids(&rows), vec![60], "only the player rated 18 beats our 17; 62 is our own");
+    assert!(!rows[0].role.is_empty());
+}
+
+#[test]
+fn without_a_role_the_pa_view_ranks_on_potential() {
+    let mut d = squad_scan_teams(&[(10, 0x1000, &[("ST", 15)]), (60, 0x2000, &[("AMC", 15)]), (61, 0x2000, &[("AMC", 15)])]);
+    tweak(&mut d, 61, |p| {
+        let pl = p.player.as_mut().unwrap();
+        pl.current_ability = 100;
+        pl.potential_ability = 190;
+    });
+    let s = open(&d);
+    let now = s.squad_options(&amc_query(None)).unwrap();
+    assert_eq!(uids(&now), vec![60, 61], "level today: lower id first");
+    let pa = s.squad_options(&OptionsQuery { at_pa: true, ..amc_query(None) }).unwrap();
+    assert_eq!(uids(&pa), vec![61, 60], "better at PA");
+    assert!(pa[0].score > pa[0].score_now);
+}
+
+#[test]
+fn a_player_in_the_xi_is_tagged_with_his_slot() {
+    let d = squad_scan_teams(&[(10, 0x1000, &[("ST", 18), ("AMC", 16)])]);
+    let s = open(&d);
+    let v = squad_in(&s, &SHAPE_442);
+    let st = v.slots.iter().find(|x| x.position == "ST").unwrap().index;
+    let amc = v.other_positions.iter().find(|p| p.position == "AMC").unwrap();
+    assert_eq!(amc.depth[0].starts_at, Some(st));
+}
+
+// ---- the role picker: the club's players in one chosen role ----
+
+#[test]
+fn roles_at_a_position_are_the_roles_offered_there() {
+    let st = fm_store::roles::roles_at("ST");
+    assert!(st.len() >= 3 && st.iter().any(|r| r.contains("Striker") || r.contains("Forward")), "{st:?}");
+    assert!(fm_store::roles::roles_at("GK").iter().any(|r| r.contains("Goalkeeper")));
+    assert!(fm_store::roles::roles_at("XX").is_empty());
+}
+
+#[test]
+fn the_club_in_one_role_is_ranked_in_that_role_with_the_xi_tagged() {
+    let d = squad_scan_teams(&[
+        (10, 0x1000, &[("ST", 18), ("AMC", 16)]),
+        (40, 0x1000, &[("AMC", 17)]),
+        (41, 0x1001, &[("AMC", 15)]),
+        (42, 0x1000, &[("AMC", 14)]),
+    ]);
+    let s = open(&d);
+    let save = latest_save(&s);
+    s.set_squad_tactic(save, &read("Mine", &SHAPE_442)).unwrap();
+    let role = fm_store::roles::roles_at("AMC").remove(0);
+    let rows = s.squad_role("AMC", &role, false).unwrap();
+    assert_eq!(rows.len(), 3, "not the player rated 14");
+    assert!(rows.iter().all(|e| e.role == role && !e.starter));
+    assert!(rows.windows(2).all(|w| w[0].score >= w[1].score));
+    let stored: f64 = s
+        .connection()
+        .query_row("SELECT score FROM player_role WHERE person_uid = 40 AND position = 'AMC' AND role = ?1", [&role], |x| x.get(0))
+        .unwrap();
+    assert!((rows.iter().find(|e| e.uid == 40).unwrap().score - stored).abs() < 1e-9);
+    let st = squad_in(&s, &SHAPE_442).slots.iter().find(|x| x.position == "ST").unwrap().index;
+    assert_eq!(rows.iter().find(|e| e.uid == 10).unwrap().starts_at, Some(st));
+    assert!(!rows.iter().find(|e| e.uid == 41).unwrap().first_team);
+}
+
+#[test]
+fn the_club_in_one_role_follows_the_pa_view_and_handles_no_tactic() {
+    let mut d = squad_scan_teams(&[(50, 0x1000, &[("AMC", 15)]), (51, 0x1000, &[("AMC", 15)])]);
+    tweak(&mut d, 51, |p| {
+        let pl = p.player.as_mut().unwrap();
+        pl.current_ability = 100;
+        pl.potential_ability = 190;
+    });
+    let s = open(&d);
+    let role = fm_store::roles::roles_at("AMC").remove(0);
+    let now = s.squad_role("AMC", &role, false).unwrap();
+    assert_eq!(now.iter().map(|e| e.uid).collect::<Vec<_>>(), vec![50, 51], "no tactic: still lists, level today, lower id first");
+    assert!(now.iter().all(|e| e.starts_at.is_none()));
+    let pa = s.squad_role("AMC", &role, true).unwrap();
+    assert_eq!(pa[0].uid, 51, "better at PA");
+    assert!(s.squad_role("AMC", "No Such Role", false).unwrap().is_empty());
+}
+
+#[test]
+fn with_a_role_the_row_names_it() {
+    let s = open(&candidate_scan());
+    let q = better_than_the_striker(&s, false);
+    let rows = s.squad_options(&q).unwrap();
+    assert!(rows.iter().all(|r| Some(&r.role) == q.role.as_ref()));
+}
+
+// ---- more filters on the targets: age, contract ending, listed, wonderkids ----
+
+/// The candidates (all rated 15+ at ST, born 2000, so 25 on 14 Jul 2026), with: 20 born 1990 (36), 21 born 2007 (19),
+/// 22 born 2007 with PA 100, a contract ending in March 2027 (and listed for loan), 900 transfer listed.
+fn filter_scan() -> ScanData {
+    let mut d = candidate_scan();
+    d.game_date = Some("2026-07-14".into());
+    tweak(&mut d, 20, |p| {
+        p.birth_date = Some("1990-01-01".into());
+        p.contract.as_mut().unwrap().listed_for_loan = true;
+    });
+    tweak(&mut d, 21, |p| p.birth_date = Some("2007-01-01".into()));
+    tweak(&mut d, 22, |p| {
+        p.birth_date = Some("2007-01-01".into());
+        p.player.as_mut().unwrap().potential_ability = 100;
+        p.contract.as_mut().unwrap().expires_on = Some("2027-03-01".into());
+    });
+    tweak(&mut d, 900, |p| p.contract.as_mut().unwrap().transfer_listed = true);
+    d
+}
+
+fn with(s: &Store, f: OptionFilters) -> Vec<u32> {
+    let q = OptionsQuery { above: None, filters: f, ..better_than_the_striker(s, false) };
+    let mut ids = uids(&s.squad_options(&q).unwrap());
+    ids.sort_unstable();
+    ids
+}
+
+#[test]
+fn the_age_range_cuts_the_targets_and_keeps_an_unknown_age() {
+    let mut d = filter_scan();
+    tweak(&mut d, 900, |p| p.birth_date = None);
+    let s = open(&d);
+    assert_eq!(with(&s, OptionFilters::default()), vec![20, 21, 22, 900]);
+    assert_eq!(with(&s, OptionFilters { max_age: Some(25), ..Default::default() }), vec![21, 22, 900], "not the 36-year-old; no birth date is kept");
+    assert_eq!(with(&s, OptionFilters { min_age: Some(30), ..Default::default() }), vec![20, 900]);
+    assert_eq!(with(&s, OptionFilters { min_age: Some(20), max_age: Some(30), ..Default::default() }), vec![900], "19 and 36 are out");
+}
+
+#[test]
+fn contract_ending_means_within_a_year_of_the_game_date_and_not_a_free_agent() {
+    let mut d = filter_scan();
+    tweak(&mut d, 21, |p| p.contract = None);
+    let s = open(&d);
+    assert_eq!(with(&s, OptionFilters { contract_ending: true, ..Default::default() }), vec![22], "ends 1 Mar 2027; the rest run to 2031; 21 has no contract");
+}
+
+#[test]
+fn listed_means_for_transfer_or_for_loan() {
+    let s = open(&filter_scan());
+    assert_eq!(with(&s, OptionFilters { listed: true, ..Default::default() }), vec![20, 900]);
+}
+
+#[test]
+fn a_wonderkid_is_21_or_under_with_150_potential() {
+    let s = open(&filter_scan());
+    assert_eq!(with(&s, OptionFilters { wonderkid: true, ..Default::default() }), vec![21], "22 is young but has 100 potential");
+}
+
+#[test]
+fn filters_combine_and_work_without_a_role() {
+    let s = open(&filter_scan());
+    assert_eq!(with(&s, OptionFilters { listed: true, max_age: Some(30), ..Default::default() }), vec![900]);
+    let q = OptionsQuery { role: None, above: None, filters: OptionFilters { wonderkid: true, ..Default::default() }, ..better_than_the_striker(&s, false) };
+    assert_eq!(uids(&s.squad_options(&q).unwrap()), vec![21]);
+}

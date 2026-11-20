@@ -15,6 +15,13 @@ export function formatDate(iso: string | null | undefined): string {
   return month ? `${Number(m[3])} ${month} ${m[1]}` : iso;
 }
 
+/** `yyyy-mm-dd` -> "Jun 2030", for tight tables. Anything that is not such a date is returned unchanged. */
+export function formatMonthYear(iso: string | null | undefined): string {
+  const full = formatDate(iso);
+  const m = /^\d+ (\w{3} \d{4})$/.exec(full);
+  return m ? m[1] : full;
+}
+
 /** SQLite's `datetime('now')` is UTC without a zone: "2026-11-10 08:01:33" -> "10 Nov 2026, 08:01 UTC". */
 export function formatScanTime(utc: string): string {
   const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})/.exec(utc);

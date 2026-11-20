@@ -59,6 +59,21 @@
     "current_date": { "offset": "0x7F4", "type": "fm_date", "class": ".?AVTRANSFER_MANAGER@@", "verified": true },
     "start_date": { "offset": "0x164", "type": "fm_date", "class": ".?AVGAME_RULE_GROUP_MANAGER@@", "verified": false }
   },
+  "save_file": {
+    "_note": "How to read the tactic out of a Local save file (Documents\\Sports Interactive\\Football Manager 27\\games\\<save name>.fm), found 2026-11-19 on 27.1 (docs/tactics.md). The file is zstd frames. A tactic is a run of slots x records_per_slot records, each starting record_marker, then a u16 position (one bit of position_bits, low bit first), a side byte, 00 00 01 01, a role byte (not read: it is not a stable role number), ... Records of one tactic are at most max_record_gap bytes apart. Even-indexed records are the in-possession shape, odd ones out of possession. The record starts position_at bytes before the position, and check_at bytes after the marker start holds check. The tactic name is the second-to-last printable text run (at least name_min_run characters) in the name_search_back bytes before the first record: the last run is the style name with its 5-letter code, whose last letter (D) is the first record's marker byte. Checked: the user's 4-3-3 and 5-2-3 in a PSG save (a 5-2-3 matched the Tactics screen position for position; ST and AMC by moving a player), and a second career's 4-3-3. FM27 only; FM26 saves were not looked at.",
+    "tactic": {
+      "record_marker": "44 00 02",
+      "position_at": 3,
+      "check_at": 6,
+      "check": "00 00 01 01",
+      "slots": 11,
+      "records_per_slot": 2,
+      "max_record_gap": 1024,
+      "position_bits": ["GK", "SW", "DR", "DL", "DC", "WBR", "WBL", "DM", "MR", "ML", "MC", "AMR", "AML", "AMC", "ST"],
+      "name_search_back": 512,
+      "name_min_run": 4
+    }
+  },
   "save": {
     "_note": "The loaded save's file name without .fm and without a version suffix, found 2026-11-17 by searching game memory for the save's .fm path and reading the owning object. Aveley reads 'G Infamous - Journey' (unchanged after saving), Liverpool 'Test G - Liverpool'. The string is rebuilt when the game saves, so the pointer moves: read it every scan. Identifies a save (career) where the manager name cannot. See docs/superpowers/specs/2026-11-17-save-identity-design.md.",
     "name": { "offset": "0x28", "type": "indirect_string", "class": ".?AVSAVE_SYSTEM@@", "verified": true },

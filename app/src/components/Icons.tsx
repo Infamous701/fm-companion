@@ -33,6 +33,7 @@ import {
   Rows3,
   Settings,
   Shield,
+  Shirt,
   Star,
   SlidersHorizontal,
   Trash2,
@@ -47,8 +48,11 @@ const icon = (Glyph: LucideIcon, size: number) => () => <Glyph size={size} strok
 export const PlayersIcon = icon(Users, 18);
 export const StaffIcon = icon(Briefcase, 18);
 export const ClubsIcon = icon(Shield, 18);
+export const SquadIcon = icon(Shirt, 18);
 /** The neutral silhouette shown where a person has no photo. */
 export const SilhouetteIcon = icon(UserRound, 56);
+/** The same silhouette, small: a pitch token's placeholder when a player has no photo. */
+export const TokenSilhouetteIcon = icon(UserRound, 26);
 export const DatabaseIcon = icon(Database, 18);
 export const RefreshIcon = icon(RefreshCw, 16);
 export const SearchIcon = icon(Search, 16);

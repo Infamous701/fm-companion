@@ -128,10 +128,18 @@ pub struct Layout {
     pub sections: BTreeMap<String, BTreeMap<String, Field>>,
     /// Non-fatal problems found while loading, such as a block with no keys mapped yet.
     pub warnings: Vec<String>,
+    /// The layout's `save_file` block (how to read things out of a save file, which is not game memory), notes
+    /// removed. Free-form data for the `fm-save` crate.
+    save_file: Option<Value>,
     version: Vec<u64>,
 }
 
 impl Layout {
+    /// The `save_file` block: the format of the game's save files (see `docs/tactics.md`), if the layout has one.
+    pub fn save_file(&self) -> Option<&Value> {
+        self.save_file.as_ref()
+    }
+
     pub fn section(&self, section: &str) -> Option<&BTreeMap<String, Field>> {
         self.sections.get(section)
     }
@@ -471,11 +479,16 @@ fn build_layout(id: &str, value: Value) -> Result<Layout> {
     let mut class_names = BTreeMap::new();
     let mut sections = BTreeMap::new();
     let mut warnings = Vec::new();
+    let mut save_file = None;
 
     for (key, val) in obj {
         match key.as_str() {
             "schema" | "id" | "game" | "module" | "module_version" | "source" => {}
             k if is_note(k) => {}
+            "save_file" => {
+                let map = val.as_object().ok_or_else(|| invalid(id, "save_file", "must be an object"))?;
+                save_file = Some(Value::Object(map.iter().filter(|(k, _)| !is_note(k)).map(|(k, v)| (k.clone(), v.clone())).collect()));
+            }
             "class_offsets" | "abi" => {
                 let target = if key == "abi" { &mut abi } else { &mut class_offsets };
                 let map = val
@@ -531,6 +544,7 @@ fn build_layout(id: &str, value: Value) -> Result<Layout> {
         class_names,
         sections,
         warnings,
+        save_file,
         version,
     })
 }

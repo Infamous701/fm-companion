@@ -1,0 +1,12 @@
+[package]
+name = "fm-save"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Reads things out of Football Manager save files (read-only): the shape of the user's tactic."
+
+[dependencies]
+fm-layout = { path = "../fm-layout" }
+ruzstd = "0.7"
+serde_json.workspace = true
+thiserror.workspace = true

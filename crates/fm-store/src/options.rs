@@ -1,0 +1,174 @@
+//! Better options for a slot of the squad: players at other clubs (or free agents) who beat the starter in his role.
+//! A lookup in `player_role` (indexed by role, position and score), not a computation per player.
+
+use rusqlite::{params, OptionalExtension};
+use serde::{Deserialize, Serialize};
+
+use crate::squad::MIN_SQUAD_RATING;
+use crate::{Result, Store, StoreError};
+
+/// Most rows one query may ask for.
+pub const MAX_OPTIONS: u32 = 200;
+
+/// What else the targets must be: an age range, a contract that is running out, listed by their club, a wonderkid.
+/// Players with no known birth date pass the age limits.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct OptionFilters {
+    /// Whole years at the latest scan's in-game date.
+    pub min_age: Option<i64>,
+    pub max_age: Option<i64>,
+    /// The contract ends within a year of the in-game date (free agents have none, so they do not pass).
+    pub contract_ending: bool,
+    /// Listed for transfer or for loan.
+    pub listed: bool,
+    /// Age 21 or under with potential ability 150 or more (the Players list's Wonderkids).
+    pub wonderkid: bool,
+}
+
+/// What to look for: players rated 15+ at `position` whose score in `role` is above `above`.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OptionsQuery {
+    pub position: String,
+    /// The starter's role at the position: candidates are scored in it too. `None`: each candidate is scored in his own
+    /// best role at the position (for a position the tactic does not use, where nobody has a role).
+    pub role: Option<String>,
+    /// The score to beat (the starter's, in the same view); `None` lists everyone rated 15+ there.
+    pub above: Option<f64>,
+    /// Score at PA (a projection; today's score for a player with nothing to project) instead of today's.
+    pub at_pa: bool,
+    /// The most a player may be worth, in pounds; players with no known value are kept.
+    pub max_value: Option<i64>,
+    /// The most a player may earn a week, in pounds; players with no contract or no known wage are kept.
+    pub max_wage: Option<i64>,
+    /// How many rows, 1 to `MAX_OPTIONS`.
+    pub limit: u32,
+    pub filters: OptionFilters,
+}
+
+/// A better option.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct OptionRow {
+    pub uid: u32,
+    pub name: String,
+    /// Whole years at the latest scan's in-game date.
+    pub age: Option<i64>,
+    pub nation_uid: Option<u32>,
+    /// `None` for a free agent.
+    pub club_uid: Option<u32>,
+    pub club_name: Option<String>,
+    /// The score the list is judged on: at PA in the PA view, today's otherwise.
+    pub score: f64,
+    pub score_now: f64,
+    pub score_at_pa: Option<f64>,
+    /// The role the score is in: the query's, or the candidate's best at the position when the query named none.
+    pub role: String,
+    /// Pounds.
+    pub value: Option<i64>,
+    /// Pounds a week.
+    pub wage: Option<i64>,
+    pub contract_expires: Option<String>,
+}
+
+impl Store {
+    /// Players who beat `q.above` at `q.position` in `q.role`, best first (ties by id): not at the user's club, of the
+    /// club's gender, within the limits. Empty when the latest scan found no club for the manager.
+    pub fn squad_options(&self, q: &OptionsQuery) -> Result<Vec<OptionRow>> {
+        if q.limit == 0 || q.limit > MAX_OPTIONS {
+            return Err(StoreError::Invalid(format!("limit must be 1 to {MAX_OPTIONS}")));
+        }
+        let me: Option<(Option<u32>, bool)> = self
+            .conn
+            .query_row(
+                "SELECT s.my_club_uid, COALESCE(c.is_women, 0) FROM scan s LEFT JOIN club c ON c.club_uid = s.my_club_uid
+                 ORDER BY s.scan_id DESC LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get::<_, i64>(1)? != 0)),
+            )
+            .optional()?;
+        let Some((Some(my_club), women)) = me else { return Ok(Vec::new()) };
+        let (today, _) = self.reference_date()?;
+        let eff = if q.at_pa { "COALESCE(r.score_at_pa, r.score)" } else { "r.score" };
+        // The candidates: with a role, every player's row in it; without, each player's best role at the position (the
+        // first of his roles by score, then by name).
+        let (source, role_clause) = match q.role {
+            Some(_) => ("player_role r".to_string(), "AND r.role = ?3"),
+            None => (
+                format!(
+                    "(SELECT x.person_uid, x.position, x.role, x.score, x.score_at_pa FROM
+                        (SELECT r.person_uid, r.position, r.role, r.score, r.score_at_pa,
+                                ROW_NUMBER() OVER (PARTITION BY r.person_uid ORDER BY {eff} DESC, r.role) AS rn
+                         FROM player_role r
+                         JOIN player_position q ON q.person_uid = r.person_uid AND q.position = r.position AND q.rating >= ?1
+                         WHERE r.position = ?2 AND ?3 IS NULL) x WHERE x.rn = 1) r"
+                ),
+                "",
+            ),
+        };
+        let sql = format!(
+            "SELECT r.person_uid, pe.display_name, {age}, pe.nation_uid, c.club_uid, cl.name,
+                    r.score, r.score_at_pa, {eff}, pl.value, c.weekly_wage, c.expires_on, r.role
+             FROM {source}
+             JOIN player_position pp ON pp.person_uid = r.person_uid AND pp.position = r.position AND pp.rating >= ?1
+             JOIN player pl ON pl.person_uid = r.person_uid
+             JOIN person pe ON pe.person_uid = r.person_uid
+             LEFT JOIN contract c ON c.person_uid = r.person_uid
+             LEFT JOIN club cl ON cl.club_uid = c.club_uid
+             WHERE r.position = ?2 {role_clause}
+               AND (?4 IS NULL OR {eff} > ?4)
+               AND (c.club_uid IS NULL OR c.club_uid <> ?5)
+               AND pe.is_female = ?6
+               AND (?7 IS NULL OR pl.value IS NULL OR pl.value <= ?7)
+               AND (?8 IS NULL OR c.weekly_wage IS NULL OR c.weekly_wage <= ?8)
+               AND (?10 IS NULL OR {age} IS NULL OR {age} >= ?10)
+               AND (?11 IS NULL OR {age} IS NULL OR {age} <= ?11)
+               AND (?12 = 0 OR (c.expires_on IS NOT NULL AND c.expires_on >= ?15 AND c.expires_on <= date(?15, '+1 year')))
+               AND (?13 = 0 OR IFNULL(c.transfer_listed, 0) = 1 OR IFNULL(c.listed_for_loan, 0) = 1)
+               AND (?14 = 0 OR (({age}) <= 21 AND pl.potential_ability >= 150))
+             ORDER BY {eff} DESC, r.person_uid
+             LIMIT ?9",
+            age = crate::query::age_expr(&today),
+        );
+        let mut st = self.conn.prepare(&sql)?;
+        let rows = st.query_map(
+            params![
+                MIN_SQUAD_RATING,
+                q.position,
+                q.role,
+                q.above,
+                my_club,
+                women,
+                q.max_value,
+                q.max_wage,
+                q.limit,
+                q.filters.min_age,
+                q.filters.max_age,
+                q.filters.contract_ending,
+                q.filters.listed,
+                q.filters.wonderkid,
+                today
+            ],
+            |r| {
+                let shown: f64 = r.get(8)?;
+                Ok(OptionRow {
+                    uid: r.get(0)?,
+                    name: r.get(1)?,
+                    age: r.get(2)?,
+                    nation_uid: r.get(3)?,
+                    club_uid: r.get(4)?,
+                    club_name: r.get(5)?,
+                    score: shown,
+                    score_now: r.get(6)?,
+                    score_at_pa: r.get(7)?,
+                    role: r.get(12)?,
+                    value: r.get(9)?,
+                    wage: r.get(10)?,
+                    contract_expires: r.get(11)?,
+                })
+            },
+        )?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+}

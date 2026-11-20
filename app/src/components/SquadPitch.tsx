@@ -1,0 +1,131 @@
+import { useState } from "react";
+import type { OtherPosition, SlotPick } from "../bindings";
+import { useApp } from "../lib/context";
+import { pictureUrl } from "../lib/pictures";
+import { POSITION_SPOTS } from "../lib/pitch";
+import { coverLabel, slotEmptyText, slotSpots } from "../lib/squad";
+import { Badge } from "./Badge";
+import { TokenSilhouetteIcon } from "./Icons";
+import { PitchLines } from "./PitchLines";
+
+/**
+ * A player's round photo on the pitch, from the game's graphics folder, when "Photos in lists" is on in Settings. A
+ * neutral silhouette holds the place until it loads, and stays when he has no photo, no pack has one, or photos are off.
+ */
+export function TokenPhoto({ uid }: { uid: number }) {
+  const { listPhotos } = useApp();
+  const src = listPhotos ? pictureUrl("person", uid) : null;
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  return (
+    <span className="token-photo" aria-hidden="true">
+      <span className="token-silhouette">
+        <TokenSilhouetteIcon />
+      </span>
+      {src && failed !== src && (
+        <img
+          className={loaded === src ? "loaded" : undefined}
+          src={src}
+          alt=""
+          decoding="async"
+          onLoad={() => setLoaded(src)}
+          onError={() => setFailed(src)}
+        />
+      )}
+    </span>
+  );
+}
+
+/** Where an unused position's spot goes sideways, when it is not where a used slot of that position would be. */
+const OTHER_SPOT_X: Record<string, number> = { DL: 11, DR: 89 };
+
+/**
+ * The best XI on a drawn pitch: one token per slot of the formation at its place, with the starter's photo, his score,
+ * his flag and his name, ringed by how well the slot is covered (a dot when someone is future cover). Clicking a token
+ * selects the slot; its depth shows beside the pitch.
+ */
+export function SquadPitch({
+  slots,
+  others,
+  selected,
+  selectedOther,
+  onSelect,
+  onSelectOther,
+}: {
+  slots: SlotPick[];
+  /** The positions the tactic does not use: dim spots, each clickable. */
+  others: OtherPosition[];
+  /** The picked slot, unless a position the tactic does not use is picked. */
+  selected: number | null;
+  selectedOther: string | null;
+  onSelect: (index: number) => void;
+  onSelectOther: (position: string) => void;
+}) {
+  const { listBadges } = useApp();
+  const spots = slotSpots(slots.map((s) => s.position));
+  return (
+    <div className="squad-pitch-wrap">
+      <div className="pitch squad-pitch" role="group" aria-label="Best XI">
+        <PitchLines />
+        {others.map((o) => {
+          const best = o.depth[0];
+          const home = POSITION_SPOTS[o.position] ?? { x: 50, y: 50 };
+          // the full backs sit further out than a used slot would, clear of a back three's spread
+          const spot = { ...home, x: OTHER_SPOT_X[o.position] ?? home.x };
+          const label = best
+            ? `${o.position}, not in your formation. Your best here: ${best.name}, ${best.role} ${best.score.toFixed(1)}`
+            : `${o.position}, not in your formation. ${slotEmptyText()}`;
+          const picked = o.position === selectedOther;
+          return (
+            <button
+              key={`other-${o.position}`}
+              type="button"
+              className="squad-token"
+              data-other="true"
+              data-selected={picked}
+              aria-pressed={picked}
+              data-empty="true"
+              style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
+              onClick={() => onSelectOther(o.position)}
+              title={label}
+              aria-label={label}
+            >
+              <span className="token-ring">
+                <span className="token-photo token-none">{o.position}</span>
+              </span>
+            </button>
+          );
+        })}
+        {slots.map((slot, i) => {
+          const who = slot.starter;
+          const label = who
+            ? `${slot.position}: ${who.name}, ${who.role} ${who.score.toFixed(1)}. ${coverLabel(slot.cover, slot.needed)}${slot.future_cover ? ", future cover in the youth or B team" : ""}${who && !who.first_team ? ". He is not in the first team" : ""}`
+            : `${slot.position}: ${slotEmptyText()}`;
+          return (
+            <button
+              key={slot.index}
+              type="button"
+              className="squad-token"
+              data-cover={slot.cover.toLowerCase()}
+              data-selected={slot.index === selected}
+              aria-pressed={slot.index === selected}
+              data-empty={who === null}
+              style={{ left: `${spots[i].x}%`, top: `${spots[i].y}%` }}
+              onClick={() => onSelect(slot.index)}
+              title={label}
+              aria-label={label}
+            >
+              <span className="token-ring">
+                {who ? <TokenPhoto uid={who.uid} /> : <span className="token-photo token-none">{slot.position}</span>}
+                {who && <span className="token-score">{who.score.toFixed(1)}</span>}
+                {who && listBadges && <Badge kind="nation" uid={who.nation_uid} className="token-flag" />}
+                {slot.future_cover && <span className="token-future" />}
+              </span>
+              <span className="token-name">{who ? who.short_name : slotEmptyText()}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

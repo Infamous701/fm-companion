@@ -7,7 +7,7 @@
 
 use std::time::Instant;
 
-use fm_store::{Filter, Op, Query, Sort, Store, Subject, Value};
+use fm_store::{Filter, Op, OptionsQuery, Query, Sort, Store, Subject, Value};
 
 fn num(n: i64) -> Value {
     Value::Num(n as f64)
@@ -229,4 +229,81 @@ fn migrates_the_real_backup() {
     assert_eq!(c.query_row("SELECT COUNT(*) FROM save WHERE save_name IS NOT NULL", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
     drop(store);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The Squad view over a real scan (one with role rows: scanned with this schema). Use `FM_DB` to point at a copy,
+/// since opening a file upgrades it.
+#[test]
+#[ignore = "needs a database scanned with schema version 14"]
+fn squad_speed() {
+    let p = path();
+    if !std::path::Path::new(&p).exists() {
+        eprintln!("no database at {p}: skipped");
+        return;
+    }
+    let store = Store::open(&p).unwrap();
+    println!("squad over {p}");
+    let best = time("squad: assignment, depth, cover", || {
+        match store.squad(false).unwrap() {
+            Some(v) => format!(
+                "{} ({}), total {:.1}, needs rescan {}",
+                v.club_name,
+                v.tactic.as_ref().map_or("no tactic", |t| t.name.as_str()),
+                v.total,
+                v.needs_rescan
+            ),
+            None => "no club".into(),
+        }
+    });
+    assert!(best < 100.0, "squad() took {best:.1} ms");
+    for at_pa in [false, true] {
+        println!("  {}", if at_pa { "at PA" } else { "now" });
+        if let Some(v) = store.squad(at_pa).unwrap() {
+            for s in &v.slots {
+                let who = s.starter.as_ref().map_or("-".to_string(), |e| format!("{} {:.1} ({})", e.name, e.score, e.role));
+                println!("    {:<4} {who:<52} {:?}, {} deep", s.position, s.cover, s.depth.len());
+            }
+        }
+    }
+}
+
+/// The better options of every slot of the squad, now and at PA, over a real scan (one with a tactic stored: scan with
+/// the game running). Use `FM_DB` to point at a copy.
+#[test]
+#[ignore = "needs a database scanned with schema version 15 and a tactic"]
+fn squad_options_speed() {
+    let p = path();
+    if !std::path::Path::new(&p).exists() {
+        eprintln!("no database at {p}: skipped");
+        return;
+    }
+    let store = Store::open(&p).unwrap();
+    for at_pa in [false, true] {
+        let Some(view) = store.squad(at_pa).unwrap() else { return };
+        println!("  {}", if at_pa { "at PA" } else { "today" });
+        let (mut worst, mut worst_any) = (0.0f64, 0.0f64);
+        for slot in view.slots.iter().filter(|s| s.starter.is_some()) {
+            let st = slot.starter.as_ref().unwrap();
+            let q = OptionsQuery { position: slot.position.clone(), role: Some(st.role.clone()), above: Some(st.score), at_pa, max_value: None, max_wage: None, limit: 50, filters: Default::default() };
+            let t = Instant::now();
+            let rows = store.squad_options(&q).unwrap();
+            let ms = t.elapsed().as_secs_f64() * 1000.0;
+            worst = worst.max(ms);
+            let best = rows.first().map_or("nobody".to_string(), |r| format!("{} ({}) {:.1}", r.name, r.club_name.as_deref().unwrap_or("free agent"), r.score));
+            println!("    {:<4} {:<26} {:>3} rows, best: {best:<48} {ms:>6.1} ms", slot.position, st.name, rows.len());
+        }
+        // the positions the tactic does not use: every candidate in his best role
+        for other in &view.other_positions {
+            let above = other.depth.first().map(|e| e.score);
+            let q = OptionsQuery { position: other.position.clone(), role: None, above, at_pa, max_value: None, max_wage: None, limit: 10, filters: Default::default() };
+            let t = Instant::now();
+            let rows = store.squad_options(&q).unwrap();
+            let ms = t.elapsed().as_secs_f64() * 1000.0;
+            worst_any = worst_any.max(ms);
+            println!("    {:<4} (not in the tactic, {} of ours) {:>3} rows {ms:>6.1} ms", other.position, other.depth.len(), rows.len());
+        }
+        assert!(worst < 100.0, "an options query took {worst:.1} ms");
+        // each candidate's best role is a window over every player rated 15+ there: slower, still a click's wait
+        assert!(worst_any < 250.0, "a role-less options query took {worst_any:.1} ms");
+    }
 }

@@ -31,3 +31,6 @@ opt-level = 3
 
 [profile.dev.package.fm-sync]
 opt-level = 3
+
+[profile.dev.package.fm-save]
+opt-level = 3

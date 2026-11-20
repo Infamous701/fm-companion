@@ -1,0 +1,166 @@
+# Reading the user's tactic
+
+Research for milestone 4 (Best XI). Goal: know the user's formation and the role in each slot, so the Best XI can use
+the tactic they actually play instead of a shape the app picks. Done 2026-11-19 on FM27 27.1 (Xbox), save
+`Test G - PSG` (manager Test G at Paris Saint-Germain). **Status: the formation is read from the save file and checked
+by one controlled change; the roles, the players in each slot and the active tactic are not decoded yet.**
+
+## Summary
+
+- The game's memory holds the tactic, but not in a form the scanner can find reliably (no class name, packed bytes,
+  many copies, screen data that changes with every redraw). Set aside.
+- The save file (`Documents\Sports Interactive\Football Manager 27\games\<save>.fm`) holds each tactic as a packed
+  record that is found by its name and read without the game running. The formation reads cleanly from it.
+- Players are referred to by a short internal ID that is also in each person object in memory (person + 0x8), so a
+  scan can link the tactic's players to the database.
+
+## The save file
+
+- Header: `02 01 'fmf.'` and a few bytes, then about 1,221 zstd frames (magic `28 b5 2f fd`; the first at byte 0x1A).
+  `Test G - PSG.fm`: 47.6 MB on disk, 208 MB decompressed. Each frame decodes on its own; the decompressed data is
+  their concatenation. A pure-Rust decoder (`ruzstd` 0.7) reads it.
+- Work was done on copies only. Nothing writes to a save.
+- FM writes the file only when the game is saved, so the app would see the tactic as of the last save, not live edits.
+
+## The tactic record
+
+Found by searching the decompressed data for the tactic's name. Layout around it (offsets from the start of the
+name's length field; the record is packed, so later offsets move when a string's length changes):
+
+```
+22 44 00 1b 01 00 00 00 <len u32> <name, UTF-8>   e.g. "Positive 4-3-3 DM Wide - Control Possession"
+... 04 02 05 07 02 03 88 00 02 00 0a 10 01 22 64 80 00 00 ff <len> 00 00 00 <style name>  "Control Possession"
+'TNOCD' (a style code)
+then 22 slot records, each starting 44 00 02
+```
+
+The style becomes "Custom Control Possession" in memory once a preset is edited; the save kept the preset's style.
+
+**Slot records.** 22 records = 11 slots x 2. The pair is the slot's **in-possession** then **out-of-possession**
+position (FM27 sets the two shapes separately; the preset names say so too: "Control Possession 4-3-3 - 4-3-3" is
+in possession - out of possession). Each record:
+
+```
+44 00 02 <position u16> <side u8> 00 00 01 01 <role?> 00 00 00 ...
+```
+
+- **Position:** one bit of a u16, in this order (confirmed for ST and AMC by the change below; the others fit the
+  4-3-3 DM Wide shape the save holds):
+
+  | Bit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | | GK | SW | DR | DL | DC | WBR | WBL | DM | MR | ML | MC | AMR | AML | AMC | ST |
+
+  This is not the order of the position ratings in the layout (`GK SW DL DC DR DM ML MC MR AML AMC AMR ST WBL WBR`).
+- **Side:** 0x20 or 0x10 where the shape uses a position twice (the two DCs, the two MCs); 0 otherwise. Which value is
+  left and which right is not known.
+- **Role (probably):** the byte after `01 01`. It changed from 5 to 6 when the striker slot became AMC (FM gives the
+  slot a default role there). Probably the role's number in the game's list for that position; not mapped to names.
+
+The saved 4-3-3 DM Wide, in possession: GK, DR, DC (0x20), DC (0x10), DL, DM, MC (0x20), MC (0x10), AMR, AML, ST.
+
+**The check (2026-11-19):** the user moved Ousmane Dembélé from ST to AMC on the in-possession shape and saved. The
+tactic was renamed by the game to "Positive 4-3-3-0 DM Wide - Control Possession"; record 21 changed from ST (bit 14)
+to AMC (bit 13) and its role byte from 5 to 6; record 22 (out of possession) stayed ST; the other 20 records were
+unchanged.
+
+**Other records.** The save held six records with the style code `TNOCD`: the user's tactic and preset templates of
+the same style ("Control Possession 4-3-3 - 4-3-3"). Each tactic slot of the user (FM has three) is presumably a
+record too; not checked.
+
+## Players
+
+- Every person object in memory has a short ID at **person + 0x8** (u32): for PSG, Marquinhos 7749,
+  Kvaratskhelia 19603, Fabián 21968, Achraf Hakimi 22206, Ousmane Dembélé 25625, João Neves 27658, Désiré Doué 30229.
+  Not the game's unique ID (`person_uid`), and not stored by the scan today.
+- Before the tactic record the save has lists of 21 entries, each `02 <id u32>`, ending with the count `15 00 00 00`
+  (21). The IDs are PSG players, in a different order in each list. Probably the squad's selection order or depth per
+  slot; not decoded. The first memory test (a formation change) reordered five of them (Neves, Fabián, Doué,
+  Dembélé, Kvaratskhelia).
+
+## What the memory route found (for the record)
+
+- RTTI classes `TACTICS_MANAGER` (one; holds the tactics folder path), `TACTIC_EDIT_SESSION` (three, owned by the
+  manager), `GAME_TACTIC_INFO`, `TACTICS_CREATOR_ARRAY`, `PREPARED_TACTICS_CREATOR_ARRAY`: they hold **set pieces**
+  (`DEFEND_CORNER_ROUTINE`, `DEFEND_FREE_KICK_EDGE_OF_AREA_ROUTINE`, taker slots), not the formation.
+- The tactic is in memory as packed records like the save's, found by name: four identical copies of the edited
+  tactic next to copies of the original preset. A role change did not alter them, so they are not the live copy.
+- A whole-memory compare (3.7 GB snapshots; five snapshots ST / AMC alternating) narrowed 1.7 million changing
+  spots to about 15,000. One block of per-player computed values, each record ending in the player's short ID, followed
+  the move exactly (Dembélé's 87, 93 -> 85, 91 and 44 -> 22): values derived from the tactic, not the tactic.
+- Conclusion: reading the tactic from memory would need a way to find an unnamed, moving structure each scan. The save
+  file is simpler and steadier.
+
+The tools used were throwaway (a memory text search, a memory dump and compare, a zstd decoder), kept outside the repo.
+
+## Open
+
+| Item | What it needs |
+|---|---|
+| Role byte -> role name | Change one slot's role in the game and save, per position; or match the byte to the order of `roles/fm27.json`'s roles at that position. |
+| Which player is in each slot | Decode the 21-entry ID lists before the record, or find the selection elsewhere in the save. |
+| Which record is the active tactic | Find the club's or manager's pointer to the tactic slot in use, or compare saves after switching slots. |
+| Left and right (`side` 0x10 / 0x20) | A shape with one DC, or swap two players. |
+| A second save and a game patch | Read the Liverpool or Aveley save; check the record after the next FM update. |
+| The short person ID in the scan | Add `person + 0x8` to the layout and store it, so the tactic's players map to `person_uid`. |
+| How the app would read the save | Which save file (the scan knows the save name and Cloud/Local flag), reading it in the background (about 200 MB to decompress), and what to do when the save is older than the scan. |
+
+## Step 3 research, later the same day (2026-11-19)
+
+- **The saved tactic holds no players.** The eight lists of 21 `02 <id u32>` entries before the tactic record are
+  set-piece taker rankings (the same 21 first-team players in eight different orders: corners, free kicks, penalties
+  and so on). The slot records give positions and a role byte, not who plays. So the Squad screen does not need the
+  short person ID (person + 0x8) to use the tactic; it picks the players itself.
+- **Three tactics, stored twice.** The save holds six tactic records with the style code `TNOCD`: the same three
+  records twice, byte for byte (183,246,341 and 184,094,354 in `Test G - PSG.fm` decompressed). The first of each
+  three is the user's "Positive 4-3-3-0 DM Wide - Control Possession"; the other two are named like presets
+  ("Control Possession 4-3-3 - 4-3-3"). Which one is the active tactic is not known yet.
+- **Role byte.** The byte after `01 01` in a slot record is a small number that repeats across positions (GK 2, DC 2,
+  DR 3, DM 4, MC 5 and 6, AMR 4, AML 4, ST 5 in the user's tactic), so it is an index within the position's role list,
+  not a global role number. The order is not our `roles/fm27.json` order (MC would need an index 6 of 6 roles, 0-based).
+  It needs the user's role names per slot to map.
+- **Where the saves are.** Local saves: `Documents\Sports Interactive\Football Manager 27\games\<save name>.fm`
+  (zstd frames, see above). The Xbox app's Cloud saves are in Connected Storage under
+  `%LOCALAPPDATA%\Packages\SportsInteractive.FootballManager27_5w3tn6tb6stnm\SystemAppData\wgs\...\container.N` plus
+  blob files named by GUID (1.3 GB on this machine); that format is not read yet. All the user's saves here are Local.
+
+### The 5-2-3 save and the user's screenshots (2026-11-19, 14:53 save)
+
+The user put a 5-2-3 tactic in slot 1 and saved. The first of the three records then read "Positive 5-2-3 DM Wide -
+Custom Control Possession" (the other two unchanged), so **the first record is the tactic in the selected slot 1**.
+Whether a different selected slot moves the active marker is not tested yet (the user was asked to select slot 2 and
+save).
+
+In possession (position, role byte, role on the screenshot), same save and screenshot:
+
+| Slot | Byte | Role shown |
+|---|---|---|
+| GK | 2 | Ball-Playing Goalkeeper |
+| WBR | 3 | AWB (Hakimi) |
+| DC (side 0x20, 0x10) | 3, 3 | Wide Centre-Back, Wide Centre-Back |
+| DC (no side, the middle one) | 7 | Ball-Playing Centre-Back |
+| WBL | 4 | Inside Wing-Back |
+| DM (0x20) | 5 | Deep-Lying Playmaker |
+| DM (0x10) | 6 | Defensive Midfielder |
+| AMR | 6 | Inside Winger |
+| AML | 6 | Inside Forward |
+| ST | 3 | Centre Forward (shown "CFD") |
+
+The byte is **not a stable role number**: the middle centre-back of a back three is 7, while the preset 4-3-3's
+two centre-backs are both 2 (and the earlier screenshot of the 4-3-3 shows two different roles that the save did not
+yet hold). It probably indexes a list that depends on the shape. The two-byte mask after the role byte
+(`01 00`, `04 00`, `02 00`, `10 00`, `80 00`, `00 04`, ...) is the same for different roles at a position, so it is not
+the role either. **Decision: step 3 reads the positions only; each slot keeps using the player's best role there.**
+Roles need a controlled experiment (every slot set to a known role, one shape) and stay in the Open table.
+
+Also: the exported tactic file (`...\tactics\*.fmf`) holds only the name and a 249-byte header; it cannot help.
+
+## Built (step 3, 2026-11-19)
+
+Crate `fm-save` (`read_tactic`, `find_tactic`, `save_path`, `games_dirs`), the layout's `save_file.tactic` block, the
+scan's last step (`fm-sync/src/tactic.rs`, a `tactic` line in the scan output), table `squad_tactic` (schema 15) and
+`Store::squad_from`. Checked on the real saves: the PSG save reads "Positive 5-2-3 DM Wide - Custom Control Possession"
+(`GK WBR DC DC WBL DM DC DM AMR ST AML`) in 0.5 s, the Journey save "Positive 4-3-3 DM Wide - Route One" in 2.6 s, a
+real scan prints the tactic line, and the Squad screen shows the 5-2-3 with the user's players. The user has no tactic
+slots; the "1" beside a tactic's name is its place in their list (a "+" adds another). If a second tactic is ever added,
+how the game marks the one in use is untested; the reader takes the first.

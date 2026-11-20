@@ -614,18 +614,9 @@ impl Store {
             .optional()?
             .flatten();
         let Some(age) = age else { return Ok(None) };
-        let Some(list) = crate::potential::project(position, age, ca as f64, pa as f64, current) else {
+        let Some((attributes, projected)) = crate::role_scores::projected_attributes(position, age, ca, pa, current) else {
             return Ok(None);
         };
-        let attributes: Vec<ProjectedValue> = list
-            .into_iter()
-            .map(|p| ProjectedValue { name: p.name, value: p.value.round() as i64, fixed: p.fixed, uncertain: p.uncertain })
-            .collect();
-        // Role ratings on the rounded projection; attributes the model does not cover keep today's value.
-        let mut projected = current.clone();
-        for p in &attributes {
-            projected.insert(p.name.clone(), p.value as f64);
-        }
         Ok(Some(AtPa {
             target: pa,
             position: position.to_string(),

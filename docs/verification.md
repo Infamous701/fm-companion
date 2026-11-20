@@ -34,6 +34,7 @@ The layout files carry the same status field by field (`verified`, `unverified_k
 | Fields | Status | Evidence |
 | --- | --- | --- |
 | Name, nation, birth date, height, positions, attributes | Verified | `fm-cli players`, default sample of 20, compared with FM by the user ("Verified. Matches."). |
+| Position rating words (familiarity bands) | Partly verified | 2026-11-19, 27.1, PSG save: the game shows **Competent** for ratings 12, 13 and 14 (Kvaratskhelia ST, Hakimi WBL, Marquinhos DR) and **Accomplished** for 15, 16 and 17 (Kvaratskhelia AMC, Marquinhos DM, Fabián AMC). So Competent ends at 14 and Accomplished starts at 15. Not checked: where Competent starts, the words below it, and whether Natural is 18+ or 20 only. The Squad screen's minimum is 15 (Accomplished); the profile's role list stays at 12+, the game's own listing threshold. |
 | Nation name and code | Verified | Nation object probed (France/FRA, Norway/NOR); FM27 layout corrects fm26's labels. |
 | Gender | Consistent | Female bit; 42,769 female, 174,848 male; known players come out right. Staff too (2026-11-15): set for Sonia Bompastor, Renée Slegers, Amy Woff, Michele Kang, Dee Haslam and other women, clear for Arteta, Jover, Andonovski, Tony Bloom. FM27 shows generated female staff with a man's face (Messiah Bright, Ivana Llera, Renee Neys, Zineb El Alami: women's names, female bit, male faces), so a face is no guide for them; the bit agrees with the names. |
 | CA, PA | Consistent | Hidden in the game; always 1-200; top players are the expected ones. |
@@ -77,6 +78,8 @@ The layout files carry the same status field by field (`verified`, `unverified_k
 
 - Loan club, second nation, club and competition nation, nation EU membership.
 - Staff tactical style, preferred formations, coaching qualification.
+- The user's tactic: not read by the scanner. Its formation is read from the save file, checked by one change on
+  2026-11-19 (`docs/tactics.md`); roles and the players in each slot are not decoded.
 
 ## Known gaps in a full scan
 

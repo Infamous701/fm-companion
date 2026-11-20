@@ -619,14 +619,14 @@ fn from_clause(sp: &Spec, only: Option<&[String]>) -> String {
 
 /// `yyyy-mm-dd` with digits where digits belong. The only text ever put into SQL besides the fixed
 /// tables above, so it is validated hard.
-fn is_iso_date(s: &str) -> bool {
+pub(crate) fn is_iso_date(s: &str) -> bool {
     let b = s.as_bytes();
     b.len() == 10
         && b.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() })
 }
 
 /// The age in whole years at `today` (exact: the year difference, minus one before the birthday).
-fn age_expr(today: &str) -> String {
+pub(crate) fn age_expr(today: &str) -> String {
     format!(
         "CAST(strftime('%Y', '{today}') - strftime('%Y', pe.birth_date)
               - (strftime('%m-%d', '{today}') < strftime('%m-%d', pe.birth_date)) AS INTEGER)"

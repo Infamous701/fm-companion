@@ -390,6 +390,195 @@ export type PlayerRoles = {
  */
 positions: Array<PositionRoles>, best: BestRole, };
 
+export type RoleScore = { position: string, role: string, 
+/**
+ * On the 1-20 attribute scale (see `roles::RoleRating::score`).
+ */
+score: number, 
+/**
+ * The same role at the same position with his attributes at PA; `None` when there is nothing to project.
+ */
+score_at_pa: number | null, };
+
+export type Cover = "Covered" | "Thin" | "None";
+
+export type DepthEntry = { uid: number, name: string, 
+/**
+ * The name for small places (the pitch): the game's common name when it has one ("Vitinha"), else the last name
+ * ("van Dijk"), else the full name.
+ */
+short_name: string, 
+/**
+ * Whole years at the latest scan's in-game date; `None` without a birth date.
+ */
+age: number | null, 
+/**
+ * When his contract at the club ends (yyyy-mm-dd), if the game says.
+ */
+contract_expires: string | null, role: string, score: number, 
+/**
+ * The starter of this slot.
+ */
+starter: boolean, 
+/**
+ * The slot of the XI he starts in (this one for the starter), when he is in the XI at all.
+ */
+starts_at: number | null, nation_uid: number | null, 
+/**
+ * In the first team: only first-team players count as cover (youth and B-team players are shown dimmed).
+ */
+first_team: boolean, 
+/**
+ * The same role's score with his attributes at PA, when there is one.
+ */
+score_at_pa: number | null, 
+/**
+ * Future cover for this slot: not in the first team or the XI, but within the gap of the starter at PA (or now, for
+ * a player with nothing left to grow).
+ */
+future: boolean, };
+
+export type SlotPick = { index: number, position: string, 
+/**
+ * `None` when nobody at the club is rated 15+ at the position (or the only one starts elsewhere).
+ */
+starter: DepthEntry | null, cover: Cover, 
+/**
+ * How many slots of the shape are at this position (the backups Covered needs).
+ */
+needed: number, 
+/**
+ * Someone in the depth list is future cover.
+ */
+future_cover: boolean, 
+/**
+ * The slot's starter, then everyone else at the club rated 15+ at the position who is not in the XI, best score
+ * first (ties by id). A player who starts in another slot is never listed as a backup.
+ */
+depth: Array<DepthEntry>, };
+
+export type SquadView = { club_uid: number, club_name: string, 
+/**
+ * The user's tactic as last read from the save, when there is a usable one: the XI is built in its shape. Without
+ * one there are no `slots`.
+ */
+tactic: TacticInfo | null, 
+/**
+ * Why the tactic is not (fully) available: there is none yet, it could not be used, or the latest read failed (and
+ * the one shown is the last good one).
+ */
+tactic_note: string | null, 
+/**
+ * The XI, depth and cover are judged on every player's score at PA (a projection of what he could be), not on
+ * today's: who starts, the scores shown, and who covers. Youth and B-team players count like anyone else.
+ */
+at_pa: boolean, 
+/**
+ * The highest weekly wage (pounds) at the club: a suggestion for the Realistic limit on wages.
+ */
+club_top_wage: number | null, 
+/**
+ * The XI, one slot per position of the tactic, in the order the tactic holds them; empty without a tactic.
+ */
+slots: Array<SlotPick>, 
+/**
+ * The positions of `SQUAD_POSITIONS` that the tactic does not use, each with the club's players there; empty
+ * without a tactic.
+ */
+other_positions: Array<OtherPosition>, 
+/**
+ * The sum of the starters' scores.
+ */
+total: number, 
+/**
+ * The scan holds no role scores at all (a database upgraded without a new scan), so there is nothing to build an XI
+ * from. A club whose players are simply not rated 15+ anywhere is not this: its XI is empty.
+ */
+needs_rescan: boolean, };
+
+export type TacticInfo = { name: string, 
+/**
+ * When the save file was written (ISO 8601, UTC), if known: the tactic is as of then.
+ */
+saved_at: string | null, };
+
+export type OtherPosition = { position: string, 
+/**
+ * Best score first (ties by id); nobody is a starter, and `starts_at` names the slot of anyone in the XI.
+ */
+depth: Array<DepthEntry>, };
+
+export type OptionFilters = { 
+/**
+ * Whole years at the latest scan's in-game date.
+ */
+min_age: number | null, max_age: number | null, 
+/**
+ * The contract ends within a year of the in-game date (free agents have none, so they do not pass).
+ */
+contract_ending: boolean, 
+/**
+ * Listed for transfer or for loan.
+ */
+listed: boolean, 
+/**
+ * Age 21 or under with potential ability 150 or more (the Players list's Wonderkids).
+ */
+wonderkid: boolean, };
+
+export type OptionsQuery = { position: string, 
+/**
+ * The starter's role at the position: candidates are scored in it too. `None`: each candidate is scored in his own
+ * best role at the position (for a position the tactic does not use, where nobody has a role).
+ */
+role: string | null, 
+/**
+ * The score to beat (the starter's, in the same view); `None` lists everyone rated 15+ there.
+ */
+above: number | null, 
+/**
+ * Score at PA (a projection; today's score for a player with nothing to project) instead of today's.
+ */
+at_pa: boolean, 
+/**
+ * The most a player may be worth, in pounds; players with no known value are kept.
+ */
+max_value: number | null, 
+/**
+ * The most a player may earn a week, in pounds; players with no contract or no known wage are kept.
+ */
+max_wage: number | null, 
+/**
+ * How many rows, 1 to `MAX_OPTIONS`.
+ */
+limit: number, filters: OptionFilters, };
+
+export type OptionRow = { uid: number, name: string, 
+/**
+ * Whole years at the latest scan's in-game date.
+ */
+age: number | null, nation_uid: number | null, 
+/**
+ * `None` for a free agent.
+ */
+club_uid: number | null, club_name: string | null, 
+/**
+ * The score the list is judged on: at PA in the PA view, today's otherwise.
+ */
+score: number, score_now: number, score_at_pa: number | null, 
+/**
+ * The role the score is in: the query's, or the candidate's best at the position when the query named none.
+ */
+role: string, 
+/**
+ * Pounds.
+ */
+value: number | null, 
+/**
+ * Pounds a week.
+ */
+wage: number | null, contract_expires: string | null, };
+
 export type StaffProfile = { person: PersonView, ca: number, pa: number, home_reputation: number | null, current_reputation: number | null, world_reputation: number | null, preferred_job: number | null, attributes: Array<NamedValue>, 
 /**
  * The national team jobs held (schema version 13), senior teams first.

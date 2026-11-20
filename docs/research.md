@@ -55,6 +55,15 @@ in the app.
 CA from attributes would be about twice as accurate (2.1 against 4.1 CA) and the projection a little sharper.
 Only if a feature needs that precision.
 
+### 7. The user's tactic (formation and roles), for the milestone 4 Best XI
+
+**Needs:** the open items in `docs/tactics.md`: role byte to role name, the players in each slot, which saved tactic
+is active, a second save.
+
+Started 2026-11-19. The formation is read from the save file: each tactic is a packed record found by name, 11 slots
+with an in-possession and an out-of-possession position each (a position bitmask), checked by moving a striker to AMC
+and saving. Memory was tried first and set aside. Players are referred to by a short ID at person + 0x8.
+
 ## Future
 
 ### 1. Growth forecast: how far and how fast a player will grow

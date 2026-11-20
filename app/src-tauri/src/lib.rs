@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex};
 
 use fm_layout::LayoutSet;
 use fm_store::{
-    ClubProfile, ClubRow, DbSummary, FieldDef, Page, PersonHit, PersonLists, PlaceHit, PlayerProfile, PlayerRow, Preset, PresetDef, Query,
-    Shortlist, ShortlistEntry, StaffProfile, StaffRow, Store, Subject, Suggested,
+    ClubProfile, ClubRow, DbSummary, DepthEntry, FieldDef, Page, PersonHit, PersonLists, PlaceHit, PlayerProfile, PlayerRow, Preset, PresetDef, Query,
+    Shortlist, ShortlistEntry, SquadView, OptionRow, OptionsQuery, StaffProfile, StaffRow, Store, Subject, Suggested,
 };
 use serde::Serialize;
 use tauri::{Emitter, Manager};
@@ -240,6 +240,32 @@ fn staff_profile(state: tauri::State<AppState>, uid: u32) -> Result<Option<Staff
 #[tauri::command]
 fn club_profile(state: tauri::State<AppState>, uid: u32) -> Result<Option<ClubProfile>, String> {
     with_store(&state, |s| db(s.club_profile(uid)))
+}
+
+/// The club's players at a position scored in one chosen role (the squad screen's role picker), the XI tagged.
+#[tauri::command]
+fn squad_role(state: tauri::State<AppState>, position: String, role: String, at_pa: bool) -> Result<Vec<DepthEntry>, String> {
+    with_store(&state, |s| db(s.squad_role(&position, &role, at_pa)))
+}
+
+/// The roles offered at a position (the squad screen's role picker).
+#[tauri::command]
+fn roles_at(position: String) -> Vec<String> {
+    fm_store::roles::roles_at(&position)
+}
+
+/// Better options for a slot of the squad: players at other clubs, or free agents, who beat the starter in his role.
+#[tauri::command]
+fn squad_options(state: tauri::State<AppState>, query: OptionsQuery) -> Result<Vec<OptionRow>, String> {
+    with_store(&state, |s| db(s.squad_options(&query)))
+}
+
+/// The user's club as a squad: the best XI in the shape of the user's tactic (read from the save file by the scan),
+/// with depth and cover, judged on today's scores or (`at_pa`) on every player's score at PA. Without a tactic there
+/// is no XI and the view says why.
+#[tauri::command]
+fn squad(state: tauri::State<AppState>, at_pa: Option<bool>) -> Result<Option<SquadView>, String> {
+    with_store(&state, |s| db(s.squad(at_pa.unwrap_or(false))))
 }
 
 /// A nation's national teams, men's and women's, with their squads.
@@ -559,6 +585,10 @@ pub fn run() {
             player_profile,
             staff_profile,
             club_profile,
+            squad,
+            squad_options,
+            squad_role,
+            roles_at,
             national_profile,
             person_photo,
             photos_status,

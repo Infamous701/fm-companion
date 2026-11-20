@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDuration, formatNumber, formatScanTime, formatSize } from "./format";
+import { formatDate, formatDuration, formatMonthYear, formatNumber, formatScanTime, formatSize } from "./format";
 
 describe("format", () => {
   it("groups thousands", () => {
@@ -10,6 +10,9 @@ describe("format", () => {
 
   it("formats ISO dates and leaves anything else alone", () => {
     expect(formatDate("2030-06-21")).toBe("21 Jun 2030");
+    expect(formatMonthYear("2030-06-21")).toBe("Jun 2030");
+    expect(formatMonthYear(null)).toBe("unknown");
+    expect(formatMonthYear("soon")).toBe("soon");
     expect(formatDate("2026-01-05")).toBe("5 Jan 2026");
     expect(formatDate(null)).toBe("unknown");
     expect(formatDate(undefined)).toBe("unknown");

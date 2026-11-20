@@ -5,15 +5,16 @@ import { describeScan } from "../lib/scanBar";
 import type { SearchAsk } from "../lib/search";
 import { SearchBar } from "./SearchBar";
 import icon from "../assets/fmc-icon.png";
-import { ClubsIcon, DatabaseIcon, PlayersIcon, RefreshIcon, SettingsIcon, StaffIcon, StarIcon } from "./Icons";
+import { ClubsIcon, DatabaseIcon, PlayersIcon, RefreshIcon, SettingsIcon, SquadIcon, StaffIcon, StarIcon } from "./Icons";
 import { SettingsDialog } from "./SettingsDialog";
 
-export type View = "players" | "staff" | "clubs" | "shortlists" | "summary";
+export type View = "players" | "staff" | "clubs" | "squad" | "shortlists" | "summary";
 
 const LINKS: { view: View; label: string; icon: ReactNode }[] = [
   { view: "players", label: "Players", icon: <PlayersIcon /> },
   { view: "staff", label: "Staff", icon: <StaffIcon /> },
   { view: "clubs", label: "Clubs", icon: <ClubsIcon /> },
+  { view: "squad", label: "Squad", icon: <SquadIcon /> },
   { view: "shortlists", label: "Shortlists", icon: <StarIcon size={18} /> },
   { view: "summary", label: "Database", icon: <DatabaseIcon /> },
 ];

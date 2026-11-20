@@ -4,6 +4,7 @@
 
 pub mod scan;
 pub mod session;
+pub mod tactic;
 
 pub use scan::{run_scan, Progress, ScanOptions, ScanOutcome, Stage};
 pub use session::Session;

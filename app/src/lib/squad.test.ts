@@ -1,0 +1,247 @@
+import type { OtherPosition, SlotPick } from "../bindings";
+import { describe, expect, it } from "vitest";
+import { DEFAULT_MONEY, type MoneySetting } from "./money";
+import { POSITION_SPOTS } from "./pitch";
+import { coverLabel, DEPTH_SHOWN, depthRows, keepSlot, ageFromText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, TARGETS_SHOWN, limitsKey, limitText, OPTION_MODES, savedLabel, scoreHeading, slotEmptyText, slotSpots, SQUAD_VIEWS, suggestedLimits } from "./squad";
+
+describe("slotSpots", () => {
+  it("puts a lone position on its spot", () => {
+    expect(slotSpots(["GK"])).toEqual([POSITION_SPOTS.GK]);
+  });
+
+  it("spreads two centre-backs 15 either side of the middle", () => {
+    const [a, b] = slotSpots(["DC", "DC"]);
+    expect([a.x, b.x]).toEqual([35, 65]);
+    expect(a.y).toBe(POSITION_SPOTS.DC.y);
+    expect(b.y).toBe(POSITION_SPOTS.DC.y);
+  });
+
+  it("spreads three centre-backs 25 apart", () => {
+    expect(slotSpots(["DC", "DC", "DC"]).map((s) => s.x)).toEqual([25, 50, 75]);
+  });
+
+  it("keeps each position's copies in the order of the slots, among other positions", () => {
+    const spots = slotSpots(["GK", "DC", "ST", "DC"]);
+    expect(spots.map((s) => s.x)).toEqual([50, 35, 50, 65]);
+  });
+
+  it("never leaves the pitch", () => {
+    for (const s of slotSpots(["WBL", "WBL", "WBR", "WBR", "AML", "AMR"])) {
+      expect(s.x).toBeGreaterThanOrEqual(5);
+      expect(s.x).toBeLessThanOrEqual(95);
+    }
+  });
+});
+
+describe("labels", () => {
+  it("names the cover verdicts", () => {
+    expect(coverLabel("Covered", 1)).toBe("Covered");
+    expect(coverLabel("Thin", 1)).toBe("Thin cover");
+    expect(coverLabel("None", 1)).toBe("No cover");
+  });
+
+  it("says how many backups a doubled position needs", () => {
+    expect(coverLabel("Thin", 2)).toBe("Thin cover (2 needed)");
+    expect(coverLabel("Covered", 2)).toBe("Covered (2 needed)");
+    expect(coverLabel("None", 2)).toBe("No cover");
+  });
+
+  it("says why a slot is empty", () => {
+    expect(slotEmptyText()).toBe("Nobody rated 15+ here");
+  });
+});
+
+describe("keepSlot", () => {
+  const slots = [
+    { index: 0, position: "GK" },
+    { index: 1, position: "DC" },
+    { index: 2, position: "DC" },
+    { index: 3, position: "ST" },
+  ];
+  it("keeps the same position when the shape changes", () => {
+    expect(keepSlot(slots, "ST")).toBe(3);
+  });
+  it("takes the first slot of a position used twice", () => {
+    expect(keepSlot(slots, "DC")).toBe(1);
+  });
+  it("starts at the first slot when the position is not in the shape", () => {
+    expect(keepSlot(slots, "AMC")).toBe(0);
+    expect(keepSlot(slots, null)).toBe(0);
+  });
+});
+
+describe("depthRows", () => {
+  const rows = Array.from({ length: 9 }, (_, i) => i);
+  it("shows the first few", () => {
+    expect(DEPTH_SHOWN).toBe(5);
+    expect(depthRows(rows, false)).toEqual([0, 1, 2, 3, 4]);
+  });
+  it("shows everyone when asked", () => {
+    expect(depthRows(rows, true)).toEqual(rows);
+  });
+  it("leaves a short list alone", () => {
+    expect(depthRows([1, 2], false)).toEqual([1, 2]);
+  });
+});
+
+describe("savedLabel", () => {
+  it("says when the save was written, in the viewer's time zone", () => {
+    expect(savedLabel("2026-11-19T09:23:44Z", "UTC")).toBe("Saved 19 Nov, 09:23");
+    expect(savedLabel("2026-11-19T09:23:44Z", "Asia/Kolkata")).toBe("Saved 19 Nov, 14:53");
+  });
+  it("says nothing it does not know", () => {
+    expect(savedLabel(null)).toBe("");
+    expect(savedLabel("whenever")).toBe("");
+  });
+});
+
+describe("the Now | At PA view", () => {
+  it("offers current ability first, then potential, as the profile does", () => {
+    expect(SQUAD_VIEWS.map((v) => v.value)).toEqual(["now", "pa"]);
+    expect(SQUAD_VIEWS.map((v) => v.label)).toEqual(["CA", "PA"]);
+  });
+  it("names the score column for what it shows", () => {
+    expect(scoreHeading(false)).toBe("Score");
+    expect(scoreHeading(true)).toBe("Score at PA");
+  });
+});
+
+describe("every position on the pitch", () => {
+  const view = {
+    slots: [
+      { index: 0, position: "GK" },
+      { index: 1, position: "ST" },
+    ],
+    other_positions: [{ position: "AMC" }, { position: "DM" }],
+  };
+  it("resolves a slot, or an unused position that is still unused", () => {
+    expect(resolvePick(view, { index: 1, position: "ST", other: false })).toEqual({ kind: "slot", index: 1 });
+    expect(resolvePick(view, { index: 0, position: "AMC", other: true })).toEqual({ kind: "other", position: "AMC" });
+  });
+  it("falls back to the slot when the position has since entered the formation", () => {
+    const next = { slots: [{ index: 0, position: "GK" }, { index: 1, position: "AMC" }], other_positions: [{ position: "ST" }] };
+    expect(resolvePick(next, { index: 0, position: "AMC", other: true })).toEqual({ kind: "slot", index: 1 });
+  });
+  it("follows a slot whose position has left the formation to its dim spot", () => {
+    const next = { slots: [{ index: 0, position: "GK" }, { index: 1, position: "ST" }], other_positions: [{ position: "AMC" }] };
+    expect(resolvePick(next, { index: 1, position: "AMC", other: false })).toEqual({ kind: "other", position: "AMC" });
+  });
+  it("falls back to the first slot when nothing matches", () => {
+    expect(resolvePick(view, { index: 5, position: "DR", other: false })).toEqual({ kind: "slot", index: 0 });
+    expect(resolvePick(view, { index: 0, position: null, other: true })).toEqual({ kind: "slot", index: 0 });
+  });
+
+  const entry = (uid: number, role: string, score: number) => ({ uid, name: `P ${uid}`, short_name: `P${uid}`, role, score }) as never;
+  it("scores a slot's targets in the starter's role against his score", () => {
+    const slot = { index: 0, position: "ST", starter: entry(1, "Poacher", 15.5) } as unknown as SlotPick;
+    expect(slotTarget(slot)).toEqual({ position: "ST", role: "Poacher", bar: 15.5, who: "P1" });
+    expect(targetHint(slotTarget(slot), false)).toContain("above P1 in his role (Poacher), judged today");
+  });
+  it("scores an unused position's targets in each one's best role against our best there", () => {
+    const o = { position: "AMC", depth: [entry(2, "Shadow Striker", 16.2), entry(3, "Advanced Playmaker", 15.1)] } as unknown as OtherPosition;
+    expect(otherTarget(o)).toEqual({ position: "AMC", role: null, bar: 16.2, who: "P2" });
+    expect(targetHint(otherTarget(o), true)).toBe("Players elsewhere rated 15+ at AMC who score above P2, your best here (16.2), each in his best role there, judged at PA.");
+  });
+  it("scores a picked role against the club's best in it", () => {
+    const rows = [entry(7, "Poacher", 15.9), entry(8, "Poacher", 15.0)] as never[];
+    const t = roleTarget("ST", "Poacher", rows);
+    expect(t).toEqual({ position: "ST", role: "Poacher", bar: 15.9, who: "P7", picked: true });
+    expect(targetHint(t, false)).toBe("Players elsewhere rated 15+ at ST who score above P7 (15.9), your best here as Poacher, judged today.");
+    const none = roleTarget("ST", "Poacher", []);
+    expect(none.bar).toBeNull();
+    expect(targetHint(none, true)).toContain("Your club has no player rated 15+ at ST to beat as Poacher.");
+  });
+  it("has no bar when the club has nobody there", () => {
+    const empty = otherTarget({ position: "WBL", depth: [] });
+    expect(empty).toEqual({ position: "WBL", role: null, bar: null, who: null });
+    expect(targetHint(empty, false)).toContain("Your club has no player to beat here.");
+    expect(slotTarget({ index: 0, position: "DC", starter: null } as unknown as SlotPick).bar).toBeNull();
+  });
+});
+
+describe("filters on the targets", () => {
+  it("reads an age from a box", () => {
+    expect(ageFromText("21")).toEqual({ age: 21 });
+    expect(ageFromText(" 30 ")).toEqual({ age: 30 });
+    expect(ageFromText("")).toEqual({ age: null });
+    for (const bad of ["x", "12", "61", "21.5"]) expect("err" in ageFromText(bad)).toBe(true);
+  });
+  it("knows when a filter is on", () => {
+    expect(filtersActive(NO_FILTERS)).toBe(false);
+    expect(filtersActive({ ...NO_FILTERS, max_age: 23 })).toBe(true);
+    expect(filtersActive({ ...NO_FILTERS, listed: true })).toBe(true);
+  });
+  it("accepts only what it saved itself", () => {
+    expect(isTargetFilters(NO_FILTERS)).toBe(true);
+    expect(isTargetFilters({ ...NO_FILTERS, min_age: "x" })).toBe(false);
+    expect(isTargetFilters(null)).toBe(false);
+    expect(isTargetFilters({ min_age: null })).toBe(false);
+  });
+  it("offers wonderkids, contract ending and transfer listed", () => {
+    expect(FILTER_TOGGLES.map((t) => t.label)).toEqual(["Wonderkids", "Contract ending", "Transfer listed"]);
+  });
+});
+
+describe("better options", () => {
+  const gbp: MoneySetting = { ...DEFAULT_MONEY, currency: "GBP", period: "week", rates: { ...DEFAULT_MONEY.rates, GBP: 1, EUR: 2 } };
+  const eur: MoneySetting = { ...gbp, currency: "EUR" };
+
+  it("offers the best anywhere first, then what is realistic", () => {
+    expect(OPTION_MODES.map((m) => m.value)).toEqual(["anywhere", "realistic"]);
+    expect(OPTION_MODES.map((m) => m.label)).toEqual(["Best available", "Realistic"]);
+  });
+
+  it("reads a limit typed in the chosen currency as pounds", () => {
+    expect(limitFromText("5m", "value", gbp)).toEqual({ pounds: 5_000_000 });
+    expect(limitFromText("10M", "value", eur)).toEqual({ pounds: 5_000_000 });
+    expect(limitFromText("200k", "wage", gbp)).toEqual({ pounds: 200_000 });
+  });
+
+  it("treats an empty box as no limit and a bad one as an error", () => {
+    expect(limitFromText("", "value", gbp)).toEqual({ pounds: null });
+    expect(limitFromText("  ", "wage", gbp)).toEqual({ pounds: null });
+    const bad = limitFromText("lots", "value", gbp);
+    expect("err" in bad && bad.err).toContain("500K or 5M");
+  });
+
+  it("writes a limit back the way the user types it", () => {
+    expect(limitText(5_000_000, "value", gbp)).toBe("5M");
+    expect(limitText(5_000_000, "value", eur)).toBe("10M");
+    expect(limitText(null, "value", gbp)).toBe("");
+    expect(limitFromText(limitText(26_000_000, "value", eur), "value", eur)).toEqual({ pounds: 26_000_000 });
+  });
+
+  it("starts from the club's balance and its top wage", () => {
+    expect(suggestedLimits(26_000_000, 1_200_000)).toEqual({ value: 26_000_000, wage: 1_200_000 });
+    expect(suggestedLimits(-5, null)).toEqual({ value: null, wage: null });
+    expect(suggestedLimits(null, 900_000)).toEqual({ value: null, wage: 900_000 });
+  });
+
+  it("shows how far above the starter a player is", () => {
+    expect(gapLabel(16.5, 15.8)).toBe("+0.7");
+    expect(gapLabel(16, null)).toBe("");
+  });
+
+  it("lists ten targets and links the rest to Players", () => {
+    expect(TARGETS_SHOWN).toBe(10);
+  });
+
+  it("builds the Players filters for a slot", () => {
+    const l = { value: 26_000_000, wage: 345_000 };
+    expect(targetFilters("DC", false, l)).toEqual([{ field: "pos.DC", op: "gte", value: 15 }]);
+    expect(targetFilters("AMR", true, l)).toEqual([
+      { field: "pos.AMR", op: "gte", value: 15 },
+      { field: "value", op: "lte", value: 26_000_000 },
+      { field: "wage", op: "lte", value: 345_000 },
+    ]);
+    expect(targetFilters("GK", true, { value: null, wage: 345_000 })).toEqual([
+      { field: "pos.GK", op: "gte", value: 15 },
+      { field: "wage", op: "lte", value: 345_000 },
+    ]);
+  });
+
+  it("keeps the limits per club", () => {
+    expect(limitsKey(100)).toBe("squad.limits.100");
+    expect(limitsKey(100)).not.toBe(limitsKey(101));
+  });
+});

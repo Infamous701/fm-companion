@@ -132,6 +132,14 @@ pub struct PlayerRoles {
     pub best: BestRole,
 }
 
+/// The in-possession roles offered at a position, in the file's order (the roles the squad screen's picker lists).
+pub fn roles_at(position: &str) -> Vec<String> {
+    match model() {
+        Some(m) => m.roles.iter().filter(|r| r.positions.iter().any(|p| p == position)).map(|r| r.name.clone()).collect(),
+        None => Vec::new(),
+    }
+}
+
 /// Rates the in-possession roles from attributes (1-20) and position ratings (1-20, all positions).
 /// `None` when no position qualifies. A role is skipped when an attribute it needs is missing.
 pub fn rate(attributes: &HashMap<String, f64>, ratings: &HashMap<String, i64>) -> Option<PlayerRoles> {
