@@ -1,6 +1,6 @@
 # Milestone 4: squad (Best XI, depth, better options) — design
 
-Date: 2026-11-19. Status: draft for the user's review.
+Date: 2026-11-19. Status: built through step 4 and two follow-ups, every position on the pitch and the role picker (2026-11-20; `2026-11-20-squad-all-positions-design.md`). Step 5, staff, is not built. As built, "Better options" is called "Transfer targets" and "Best anywhere" is "Best available"; the targets list the top 10 and can be filtered by age, Wonderkids, Contract ending and Transfer listed.
 
 ## Intent
 

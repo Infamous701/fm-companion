@@ -6341,13 +6341,14 @@ button.cmp-label.on {
 }
 .squad-club-cell {
   white-space: nowrap;
-  max-width: 150px;
 }
 .squad-club-in {
   display: flex;
   align-items: center;
   gap: 5px;
   min-width: 0;
+  /* a td ignores max-width in an auto-layout table, so the cap sits on what is inside it */
+  max-width: 165px;
 }
 .squad-club-name {
   overflow: hidden;
@@ -6373,9 +6374,7 @@ button.cmp-label.on {
 .squad-options-table .squad-who {
   padding-left: 4px;
 }
-.squad-club-cell {
-  max-width: 165px;
-}
+
 .squad-club-pic {
   width: 16px;
   height: 16px;

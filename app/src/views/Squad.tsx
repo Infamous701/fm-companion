@@ -132,7 +132,7 @@ export function Squad() {
           <div className="squad-side">
             {thisClub && <ClubCard club={thisClub} />}
             <SidePanels
-              key={`${other ? "o" : "s"}-${other ? other.position : slot?.position}`}
+              key={other ? `o-${other.position}` : `s-${slot?.index}`}
               view={view}
               club={thisClub}
               slot={slot}
@@ -335,7 +335,8 @@ function SidePanels({
   const position = other ? other.position : (slot?.position ?? "");
   const [role, setRole] = useState<string | null>(null);
   const [roles, setRoles] = useState<string[]>([]);
-  const [chosen, setChosen] = useState<{ role: string; rows: DepthEntry[] } | null>(null);
+  // the rows of the picked role, with what they were read for: a result for another role, view or scan is not shown
+  const [chosen, setChosen] = useState<{ role: string; atPa: boolean; version: number; rows: DepthEntry[] } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -354,14 +355,14 @@ function SidePanels({
     let cancelled = false;
     api
       .squadRole(position, role, view.at_pa)
-      .then((rows) => !cancelled && setChosen({ role, rows }))
-      .catch(() => !cancelled && setChosen({ role, rows: [] }));
+      .then((rows) => !cancelled && setChosen({ role, atPa: view.at_pa, version: dataVersion, rows }))
+      .catch(() => !cancelled && setChosen({ role, atPa: view.at_pa, version: dataVersion, rows: [] }));
     return () => {
       cancelled = true;
     };
   }, [position, role, view.at_pa, dataVersion]);
 
-  const ready = role !== null && chosen?.role === role ? chosen : null;
+  const ready = role !== null && chosen?.role === role && chosen.atPa === view.at_pa && chosen.version === dataVersion ? chosen : null;
   const target = role !== null ? (ready ? roleTarget(position, role, ready.rows) : null) : other ? otherTarget(other) : slot ? slotTarget(slot) : null;
 
   return (
@@ -378,7 +379,7 @@ function SidePanels({
         <label className="squad-role-pick">
           <span className="muted">Role</span>
           <select value={role ?? ""} onChange={(e) => setRole(e.target.value === "" ? null : e.target.value)} aria-label="Role to score in">
-            <option value="">{other ? "Best role" : "Starter's role"}</option>
+            <option value="">{other || !slot?.starter ? "Best role" : "Starter's role"}</option>
             {roles.map((r) => (
               <option key={r} value={r}>
                 {r}

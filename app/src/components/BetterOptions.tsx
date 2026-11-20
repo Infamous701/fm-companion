@@ -93,8 +93,13 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
       setProblem(`${which === "min_age" ? "Age from" : "Age to"}: ${parsed.err}`);
       return;
     }
+    const next = { ...filters, [which]: parsed.age };
+    if (next.min_age !== null && next.max_age !== null && next.min_age > next.max_age) {
+      setProblem("Age from is above Age to");
+      return;
+    }
     setProblem(null);
-    changeFilters({ ...filters, [which]: parsed.age });
+    changeFilters(next);
     setTypedAge((t) => ({ ...t, [which]: null }));
   };
 
@@ -103,6 +108,7 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
       <span>{label}</span>
       <input
         className="squad-age-box"
+        aria-label={which === "min_age" ? "Age from" : "Age to"}
         value={typedAge[which] ?? (filters[which] === null ? "" : String(filters[which]))}
         placeholder="any"
         inputMode="numeric"

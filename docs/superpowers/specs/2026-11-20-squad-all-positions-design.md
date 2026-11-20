@@ -2,6 +2,8 @@
 
 2026-11-20. Extends the Squad screen (`2026-11-19-milestone-4-squad-design.md`). Step A of two: B, a role picker, comes later.
 
+Status: A and B are built (2026-11-20). Changes from this text as built: the unused positions are blank spots (a dashed ring with the position), not dimmed players; the panel's first tab is "Squad" for an unused position ("Depth" for a slot); the CA | PA switch moved from the header to the row of tabs; and B, the role picker, sits between the tabs and the switch ("Starter's role" for a slot, "Best role" for an unused position; a picked role ranks the club's players and the targets in that role against the club's best in it; `Store::squad_role`, `roles::roles_at`). A slot with nobody rated 15+ also lists role-less targets.
+
 ## What the user asked
 
 All the positions on the pitch, so the user can click any one and see the best players in the team and the transfer targets

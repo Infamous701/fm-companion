@@ -827,7 +827,7 @@ fn with_a_role_the_row_names_it() {
 // ---- more filters on the targets: age, contract ending, listed, wonderkids ----
 
 /// The candidates (all rated 15+ at ST, born 2000, so 25 on 14 Jul 2026), with: 20 born 1990 (36), 21 born 2007 (19),
-/// 22 born 2007 with PA 100, a contract ending in March 2027 (and listed for loan), 900 transfer listed.
+/// 22 born 2007 with PA 100 and a contract ending in March 2027, 20 also listed for loan, 900 transfer listed.
 fn filter_scan() -> ScanData {
     let mut d = candidate_scan();
     d.game_date = Some("2026-07-14".into());
