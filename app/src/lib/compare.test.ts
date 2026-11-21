@@ -248,4 +248,12 @@ describe("comparing staff", () => {
     expect(s[1].rows[0].values).toEqual([15, 18]);
     expect(s[0].rows.find((r) => r.key === "wage")!.text).toEqual(["£5000/wk", "£5000/wk"]);
   });
+
+  it("uses projected attributes in the PA view for staff who have one", () => {
+    const a = { ...staff(1, 120, 14), at_pa: [{ name: "coaching_attacking", value: 19, fixed: false, uncertain: false }] };
+    const b = staff(2, 160, 17);
+    const s = staffSections([a, b], fmt, true);
+    expect(s[1].rows[0].values).toEqual([19, 17]);
+    expect(bestIndexes(s[1].rows[0].values)).toEqual([0]);
+  });
 });

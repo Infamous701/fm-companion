@@ -247,9 +247,14 @@ export function playerSections(profiles: readonly PlayerProfile[], fmt: Formatte
 }
 
 /** The sections to compare staff: summary and the staff attribute groups. */
-export function staffSections(profiles: readonly StaffProfile[], fmt: Formatters): CompareSection[] {
+export function staffSections(profiles: readonly StaffProfile[], fmt: Formatters, atPa = false): CompareSection[] {
   const per = <T,>(f: (p: StaffProfile) => T) => profiles.map(f);
   const c = (p: StaffProfile) => p.person.contract;
+  const attributesOf = (p: StaffProfile) => {
+    const m = named(p.attributes);
+    if (atPa) for (const a of p.at_pa ?? []) m.set(a.name, a.value);
+    return m;
+  };
   const summary: CompareRow[] = [
     numeric("age", "Age", per((p) => p.person.age)),
     words("job", "Job", per((p) => (c(p)?.job_type == null ? null : staffJobLabel(c(p)!.job_type)))),
@@ -262,6 +267,6 @@ export function staffSections(profiles: readonly StaffProfile[], fmt: Formatters
     rep("current_reputation", "Current rep.", per((p) => p.current_reputation)),
     rep("home_reputation", "Home rep.", per((p) => p.home_reputation)),
   ];
-  const attrs = per((p) => named(p.attributes));
+  const attrs = per(attributesOf);
   return [{ title: "Summary", rows: summary }, ...attributeSections(STAFF_GROUPS, attrs, () => false), ...personalitySection(profiles.map((p) => p.person))];
 }

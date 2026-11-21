@@ -54,8 +54,8 @@ export function CompareSheet({
   const { money, dataVersion } = useApp();
   const slot = useContext(DrawerSlot);
   const [ids, setIds] = useState<number[]>(uids);
-  // players only: today's attributes and roles, or as if each reaches his PA (kept; separate from the profile's switch)
-  const [atPa, setAtPa] = useState(() => kind === "player" && loadJson<"now" | "pa">("compare.attrView", "now", (v): v is "now" | "pa" => v === "now" || v === "pa") === "pa");
+  // today's attributes (and roles for players), or as if each person reaches PA (kept; separate from the profile's switch)
+  const [atPa, setAtPa] = useState(() => loadJson<"now" | "pa">("compare.attrView", "now", (v): v is "now" | "pa" => v === "now" || v === "pa") === "pa");
   const [profiles, setProfiles] = useState<Map<number, Loaded | null>>(new Map());
   const [error, setError] = useState<string | null>(null);
   // which sections the person opened or folded away, remembered (a section not in it starts as its own default)
@@ -83,7 +83,7 @@ export function CompareSheet({
   const present = loaded.filter((p): p is Loaded => !!p);
   const fmt: Formatters = useMemo(() => ({ money: (p) => formatMoney(p, money), wage: (w) => formatWage(w, money) }), [money]);
   // the sections for people in a given order (the rows' numbers decide how a row's label orders the people)
-  const build = (list: Loaded[]) => (kind === "player" ? playerSections(list as PlayerProfile[], fmt, atPa) : staffSections(list as StaffProfile[], fmt));
+  const build = (list: Loaded[]) => (kind === "player" ? playerSections(list as PlayerProfile[], fmt, atPa) : staffSections(list as StaffProfile[], fmt, atPa));
   const [sort, setSort] = useState<RowSort | null>(null);
   const { people, sections } = useMemo(() => {
     if (!ready || present.length < MIN_COMPARE) return { people: present, sections: [] as CompareSection[] };
@@ -131,34 +131,36 @@ export function CompareSheet({
       {/* the title, the hint and the reset go in the drawer's top bar */}
       {slot ? createPortal(toolbar, slot) : <div className="cmp-bar">{toolbar}</div>}
       <div className="cmp-head">
-        {/* the CA | PA switch sits in the corner, at the start of the rows it changes (players only) */}
+        {/* the CA | PA switch sits in the corner, at the start of the rows it changes */}
         <div className="cmp-corner">
-          {kind === "player" && (
-            <div className="seg" role="group" aria-label="Attributes and roles as of">
-              <button
-                className={!atPa ? "on" : undefined}
-                aria-pressed={!atPa}
-                title="Current ability: attributes and roles as they are now"
-                onClick={() => {
-                  setAtPa(false);
-                  saveJson("compare.attrView", "now");
-                }}
-              >
-                CA
-              </button>
-              <button
-                className={atPa ? "on" : undefined}
-                aria-pressed={atPa}
-                title="Potential ability: attributes and roles as projected if each player reaches his PA (a ceiling, not a forecast; players with no projection stay as they are now)"
-                onClick={() => {
-                  setAtPa(true);
-                  saveJson("compare.attrView", "pa");
-                }}
-              >
-                PA
-              </button>
-            </div>
-          )}
+          <div className="seg" role="group" aria-label="Attributes as of">
+            <button
+              className={!atPa ? "on" : undefined}
+              aria-pressed={!atPa}
+              title={kind === "player" ? "Current ability: attributes and roles as they are now" : "Current ability: attributes as they are now"}
+              onClick={() => {
+                setAtPa(false);
+                saveJson("compare.attrView", "now");
+              }}
+            >
+              CA
+            </button>
+            <button
+              className={atPa ? "on" : undefined}
+              aria-pressed={atPa}
+              title={
+                kind === "player"
+                  ? "Potential ability: attributes and roles as projected if each player reaches his PA (a ceiling, not a forecast; players with no projection stay as they are now)"
+                  : "Potential ability: attributes as projected if each staff member reaches their PA (those with no projection stay as they are now)"
+              }
+              onClick={() => {
+                setAtPa(true);
+                saveJson("compare.attrView", "pa");
+              }}
+            >
+              PA
+            </button>
+          </div>
         </div>
         {people.map((p) => {
           const c = p.person.contract;
