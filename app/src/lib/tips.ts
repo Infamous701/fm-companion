@@ -54,7 +54,7 @@ export const TIPS: Tip[] = [
   },
   { id: "compare", added: "2026-11-17", text: "Tick two to five people in the Players, Staff or Shortlists tables and press Compare to see them side by side." },
   { id: "compare-tray", added: "2026-11-17", text: "Press the scale button beside the star in a profile or a club's squad to put someone in the compare tray beside the count on the list screens; add up to five, then press Compare." },
-  { id: "compare-pa", added: "2026-11-17", text: "In a comparison of players, switch from CA to PA to compare their attributes and roles as if each reaches his potential." },
+  { id: "compare-pa", added: "2026-11-17", text: "In a comparison of players, switch between CA, Forecast and PA to compare their attributes and roles now, in 3 years, or at their potential." },
   { id: "compare-order", added: "2026-11-17", text: "In a comparison, click a row's name (Current ability, Finishing) to put the best person first; click again for the lowest, and a third time for the original order." },
   { id: "notes", added: "2026-11-17", text: "Click “Add note” in anyone’s profile to write a note; it is saved as you type and shows as a short preview afterwards." },
   { id: "role-pick", added: "2026-11-17", text: "Click a role in a player’s Positions and roles card to light up its attributes and its position on the pitch." },

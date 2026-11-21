@@ -2,6 +2,7 @@ import { useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import type { PlayerProfile, StaffProfile } from "../bindings";
 import { api } from "../lib/api";
+import type { AttrView } from "../lib/atPa";
 import {
   bestIndexes,
   isSortable,
@@ -54,8 +55,15 @@ export function CompareSheet({
   const { money, dataVersion } = useApp();
   const slot = useContext(DrawerSlot);
   const [ids, setIds] = useState<number[]>(uids);
-  // today's attributes (and roles for players), or as if each person reaches PA (kept; separate from the profile's switch)
-  const [atPa, setAtPa] = useState(() => loadJson<"now" | "pa">("compare.attrView", "now", (v): v is "now" | "pa" => v === "now" || v === "pa") === "pa");
+  // today's attributes (and roles for players), 3-year forecast (players), or at PA (kept; separate from the profile's switch)
+  const [attrView, setAttrView] = useState<AttrView>(() =>
+    loadJson<AttrView>("compare.attrView", "now", (v): v is AttrView => v === "now" || v === "forecast" || v === "pa"),
+  );
+  const activeView: AttrView = kind === "staff" && attrView === "forecast" ? "now" : attrView;
+  const pickAttrView = (v: AttrView) => {
+    setAttrView(v);
+    saveJson("compare.attrView", v);
+  };
   const [profiles, setProfiles] = useState<Map<number, Loaded | null>>(new Map());
   const [error, setError] = useState<string | null>(null);
   // which sections the person opened or folded away, remembered (a section not in it starts as its own default)
@@ -83,7 +91,7 @@ export function CompareSheet({
   const present = loaded.filter((p): p is Loaded => !!p);
   const fmt: Formatters = useMemo(() => ({ money: (p) => formatMoney(p, money), wage: (w) => formatWage(w, money) }), [money]);
   // the sections for people in a given order (the rows' numbers decide how a row's label orders the people)
-  const build = (list: Loaded[]) => (kind === "player" ? playerSections(list as PlayerProfile[], fmt, atPa) : staffSections(list as StaffProfile[], fmt, atPa));
+  const build = (list: Loaded[]) => (kind === "player" ? playerSections(list as PlayerProfile[], fmt, activeView) : staffSections(list as StaffProfile[], fmt, activeView === "pa"));
   const [sort, setSort] = useState<RowSort | null>(null);
   const { people, sections } = useMemo(() => {
     if (!ready || present.length < MIN_COMPARE) return { people: present, sections: [] as CompareSection[] };
@@ -94,7 +102,7 @@ export function CompareSheet({
     return { people: ordered, sections: build(ordered) };
     // present is rebuilt from profiles and ids, which are what changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profiles, ids, kind, fmt, ready, sort, atPa]);
+  }, [profiles, ids, kind, fmt, ready, sort, activeView]);
 
   const remove = (uid: number) => {
     onRemoved?.(uid);
@@ -131,32 +139,36 @@ export function CompareSheet({
       {/* the title, the hint and the reset go in the drawer's top bar */}
       {slot ? createPortal(toolbar, slot) : <div className="cmp-bar">{toolbar}</div>}
       <div className="cmp-head">
-        {/* the CA | PA switch sits in the corner, at the start of the rows it changes */}
+        {/* the CA | Forecast | PA switch sits in the corner, at the start of the rows it changes */}
         <div className="cmp-corner">
           <div className="seg" role="group" aria-label="Attributes as of">
             <button
-              className={!atPa ? "on" : undefined}
-              aria-pressed={!atPa}
-              title={kind === "player" ? "Current ability: attributes and roles as they are now" : "Current ability: attributes as they are now"}
-              onClick={() => {
-                setAtPa(false);
-                saveJson("compare.attrView", "now");
-              }}
+              className={activeView === "now" ? "on" : undefined}
+              aria-pressed={activeView === "now"}
+              title="Current ability: attributes as they are now"
+              onClick={() => pickAttrView("now")}
             >
               CA
             </button>
+            {kind === "player" && (
+              <button
+                className={activeView === "forecast" ? "on" : undefined}
+                aria-pressed={activeView === "forecast"}
+                title="3-year forecast: expected attributes and roles in 3 years (players with no forecast stay as they are now)"
+                onClick={() => pickAttrView("forecast")}
+              >
+                Forecast
+              </button>
+            )}
             <button
-              className={atPa ? "on" : undefined}
-              aria-pressed={atPa}
+              className={activeView === "pa" ? "on" : undefined}
+              aria-pressed={activeView === "pa"}
               title={
                 kind === "player"
                   ? "Potential ability: attributes and roles as projected if each player reaches his PA (a ceiling, not a forecast; players with no projection stay as they are now)"
                   : "Potential ability: attributes as projected if each staff member reaches their PA (those with no projection stay as they are now)"
               }
-              onClick={() => {
-                setAtPa(true);
-                saveJson("compare.attrView", "pa");
-              }}
+              onClick={() => pickAttrView("pa")}
             >
               PA
             </button>

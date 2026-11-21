@@ -3,6 +3,7 @@
 // the database. Pure; unit-tested.
 
 import type { NamedValue, PlayerProfile, StaffProfile } from "../bindings";
+import type { AttrView } from "./atPa";
 import { preferredFoot } from "./foot";
 import { formatDate } from "./format";
 import { attributeLabel, PLAYER_GROUPS, STAFF_GROUPS, type Group } from "./groups";
@@ -172,21 +173,27 @@ const monthYear = (iso: string | null | undefined) => (iso ? formatDate(iso).rep
 
 /**
  * The sections to compare players: summary, best roles, attributes (goalkeeping only with a goalkeeper), positions.
- * With `atPa`, the attributes and roles are the projected ones for anyone who has a projection (as the profile's PA
- * view); everyone else, and the summary, stay as they are today.
+ * With `view` = `"forecast"` or `"pa"` (or `true` for `"pa"`), the attributes and roles are the projected ones for
+ * anyone who has a projection; everyone else, and the summary, stay as they are today.
  */
-export function playerSections(profiles: readonly PlayerProfile[], fmt: Formatters, atPa = false): CompareSection[] {
+export function playerSections(profiles: readonly PlayerProfile[], fmt: Formatters, view: AttrView | boolean = "now"): CompareSection[] {
+  const mode: AttrView = typeof view === "boolean" ? (view ? "pa" : "now") : view;
   const per = <T,>(f: (p: PlayerProfile) => T) => profiles.map(f);
   const c = (p: PlayerProfile) => p.person.contract;
-  const rolesOf = (p: PlayerProfile) => rolesFor(p, atPa);
+  const rolesOf = (p: PlayerProfile) =>
+    mode === "forecast" ? p.at_forecast?.roles ?? p.roles : rolesFor(p, mode === "pa");
   const attributesOf = (p: PlayerProfile) => {
     const m = named(p.attributes);
-    if (atPa) for (const a of p.at_pa?.attributes ?? []) m.set(a.name, a.value);
+    const list = mode === "forecast" ? p.at_forecast?.attributes : mode === "pa" ? p.at_pa?.attributes : undefined;
+    for (const a of list ?? []) m.set(a.name, a.value);
     return m;
   };
   const summary: CompareRow[] = [
     words("age", "Age · position", per((p) => `${p.person.age} · ${p.best_position ?? "–"}`)),
     numeric("ca", "Current ability", per((p) => p.ca), { judge: true, scale: "ability" }),
+    ...(profiles.some((p) => p.at_forecast != null)
+      ? [numeric("forecast_ca", "3-yr forecast", per((p) => p.at_forecast?.target ?? null), { judge: true, scale: "ability" })]
+      : []),
     numeric("pa", "Potential ability", per((p) => p.pa), { judge: true, scale: "ability" }),
     withText(
       numeric("value", "Value", per((p) => p.value ?? null), { show: fmt.money }),

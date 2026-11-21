@@ -226,6 +226,33 @@ describe("comparing players", () => {
     expect(all).toContain("finishing");
     expect(trimmed.some((x) => x.title === "Physical")).toBe(false);
   });
+
+  it("overlays 3-year forecast attributes and summary CA when view is forecast", () => {
+    const young = {
+      ...player({ uid: 10, name: "Y", ca: 120, pa: 175, attrs: { finishing: 13 } }),
+      at_forecast: {
+        target: 148,
+        position: "ST",
+        based_on: null,
+        attributes: [{ name: "finishing", value: 16, fixed: false, uncertain: false }],
+        roles: { positions: [], best: { name: "Poacher", position: "ST", score: 15.8 } },
+      },
+    } as unknown as PlayerProfile;
+    const vet = {
+      ...player({ uid: 11, name: "V", ca: 160, pa: 175, attrs: { finishing: 17 } }),
+      at_forecast: {
+        target: 138,
+        position: "ST",
+        based_on: null,
+        attributes: [{ name: "finishing", value: 15, fixed: false, uncertain: false }],
+        roles: { positions: [], best: { name: "Poacher", position: "ST", score: 14.5 } },
+      },
+    } as unknown as PlayerProfile;
+    const fc = playerSections([young, vet], fmt, "forecast");
+    expect(row(fc, "forecast_ca").values).toEqual([148, 138]);
+    expect(row(fc, "finishing").values).toEqual([16, 15]);
+    expect(row(fc, "best_role").values).toEqual([15.8, 14.5]);
+  });
 });
 
 describe("comparing staff", () => {
