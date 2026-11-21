@@ -7,6 +7,7 @@
 //!   leaves the database exactly as it was.
 
 mod data;
+pub mod ca;
 pub mod forecast;
 mod national;
 mod options;

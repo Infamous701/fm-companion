@@ -771,6 +771,68 @@ impl Store {
         }))
     }
 
+    /// Role-focused heuristic projection to `pa`, spending his remaining CA budget preferentially
+    /// on `role`'s key and preferable attributes at `position`.
+    pub fn player_at_pa_for_role(&self, uid: u32, position: &str, role: &str) -> Result<Option<AtPa>> {
+        let row: Option<(i64, i64)> = self
+            .conn
+            .query_row(
+                "SELECT current_ability, potential_ability FROM player WHERE person_uid = ?1",
+                params![uid],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let Some((ca, pa)) = row else { return Ok(None) };
+        if pa <= ca {
+            return Ok(None);
+        }
+        let (today, _) = self.reference_date()?;
+        let age: Option<f64> = self
+            .conn
+            .query_row(
+                "SELECT (julianday(?1) - julianday(birth_date)) / 365.25 FROM person
+                 WHERE person_uid = ?2 AND birth_date IS NOT NULL",
+                params![today, uid],
+                |r| r.get(0),
+            )
+            .optional()?
+            .flatten();
+        let Some(age) = age else { return Ok(None) };
+
+        let attributes = self.named_values(
+            "SELECT a.name, pa.value FROM player_attribute pa
+             JOIN attribute a ON a.attribute_id = pa.attribute_id
+             WHERE pa.person_uid = ?1 ORDER BY a.attribute_id",
+            uid,
+        )?;
+        let positions = self.named_values(
+            "SELECT position, rating FROM player_position WHERE person_uid = ?1 ORDER BY rating DESC, position",
+            uid,
+        )?;
+        let current: HashMap<String, f64> = attributes.iter().map(|a| (a.name.clone(), a.value as f64)).collect();
+        let ratings: HashMap<String, i64> = positions.iter().map(|p| (p.name.clone(), p.value)).collect();
+
+        let Some((proj_attrs, projected)) =
+            crate::role_scores::projected_attributes_for_role(position, role, &ratings, age, ca, pa, &current)
+        else {
+            return Ok(None);
+        };
+        let rated = roles::rate(&projected, &ratings);
+        let score = rated
+            .as_ref()
+            .and_then(|r| r.positions.iter().find(|p| p.position == position))
+            .and_then(|p| p.roles.iter().find(|r| r.name == role))
+            .map(|r| r.score)
+            .unwrap_or(0.0);
+        Ok(Some(AtPa {
+            target: pa,
+            position: position.to_string(),
+            based_on: Some(BestRole { position: position.to_string(), name: role.to_string(), score }),
+            attributes: proj_attrs,
+            roles: rated,
+        }))
+    }
+
     pub fn staff_profile(&self, uid: u32) -> Result<Option<StaffProfile>> {
         let Some(person) = self.person_view(uid)? else { return Ok(None) };
         let row = self

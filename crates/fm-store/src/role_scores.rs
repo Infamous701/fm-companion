@@ -43,6 +43,30 @@ pub(crate) fn projected_attributes(
     Some((attributes, projected))
 }
 
+/// Role-focused heuristic projection to `pa`, spending the exact FM27 CA budget (`ca::estimate_ca`)
+/// preferentially on `role_name`'s key and preferable attributes at `position`.
+pub(crate) fn projected_attributes_for_role(
+    position: &str,
+    role_name: &str,
+    positions: &HashMap<String, i64>,
+    age_years: f64,
+    ca: i64,
+    pa: i64,
+    current: &HashMap<String, f64>,
+) -> Option<(Vec<ProjectedValue>, HashMap<String, f64>)> {
+    let role_attrs = roles::role_attributes(position, role_name)?;
+    let list = potential::project_for_role(position, &role_attrs, positions, age_years, ca as f64, pa as f64, current)?;
+    let attributes: Vec<ProjectedValue> = list
+        .into_iter()
+        .map(|p| ProjectedValue { name: p.name, value: p.value.round() as i64, fixed: p.fixed, uncertain: p.uncertain })
+        .collect();
+    let mut projected = current.clone();
+    for p in &attributes {
+        projected.insert(p.name.clone(), p.value as f64);
+    }
+    Some((attributes, projected))
+}
+
 /// Every role at every position rated 12+, in `roles::rate`'s order. The projection follows his best role's
 /// position (else `best_position`), as the profile does, and only exists when `pa > ca` and `age_years` is known.
 pub fn role_scores(

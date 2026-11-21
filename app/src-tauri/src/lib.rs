@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 
 use fm_layout::LayoutSet;
 use fm_store::{
-    ClubProfile, ClubRow, DbSummary, DepthEntry, FieldDef, Page, PersonHit, PersonLists, PlaceHit, PlayerProfile, PlayerRow, Preset, PresetDef, Query,
+    AtPa, ClubProfile, ClubRow, DbSummary, DepthEntry, FieldDef, Page, PersonHit, PersonLists, PlaceHit, PlayerProfile, PlayerRow, Preset, PresetDef, Query,
     Shortlist, ShortlistEntry, SquadView, OptionRow, OptionsQuery, StaffProfile, StaffRow, Store, Subject, Suggested,
 };
 use serde::Serialize;
@@ -229,6 +229,11 @@ fn preset_delete(state: tauri::State<AppState>, id: i64) -> Result<bool, String>
 #[tauri::command]
 fn player_profile(state: tauri::State<AppState>, uid: u32) -> Result<Option<PlayerProfile>, String> {
     with_store(&state, |s| db(s.player_profile(uid)))
+}
+
+#[tauri::command]
+fn player_at_pa_for_role(state: tauri::State<AppState>, uid: u32, position: String, role: String) -> Result<Option<AtPa>, String> {
+    with_store(&state, |s| db(s.player_at_pa_for_role(uid, &position, &role)))
 }
 
 #[tauri::command]
@@ -583,6 +588,7 @@ pub fn run() {
             preset_save,
             preset_delete,
             player_profile,
+            player_at_pa_for_role,
             staff_profile,
             club_profile,
             squad,

@@ -70,6 +70,7 @@ export const TIPS: Tip[] = [
   { id: "squad-options", added: "2026-11-19", text: "On the Squad screen, pick a position and open Transfer targets to see the top 10 players elsewhere who beat your starter (or your best player at a position you do not use); Realistic keeps them within your value, wage and club-reputation limits." },
   { id: "peak-forecast", added: "2026-11-21", text: "Young player profiles (under 25 with room to grow) show a realistic career Peak forecast, including how they would develop at your club's facilities." },
   { id: "staff-pa", added: "2026-11-21", text: "In a staff member's profile, switch from CA to PA in the Attributes card to see their projected attributes if they reach their potential." },
+  { id: "role-focus", added: "2026-11-21", text: "In a player's PA view, pick a role and switch to Role focus to estimate how his remaining PA budget would concentrate into that role's key attributes." },
 ];
 
 /**

@@ -215,6 +215,202 @@ pub fn project(
     )
 }
 
+/// Heuristic role-focused projection to `target` CA: starts from the typical regression baseline,
+/// trims passive drift on non-role attributes, and redirects the player's remaining CA budget
+/// toward `role`'s key and preferable attributes while preserving FM27's exact 10-position +
+/// clamp + multi-position CA budget (`crate::ca::estimate_ca`).
+pub fn project_for_role(
+    position: &str,
+    role: &crate::roles::RoleAttributes,
+    positions: &HashMap<String, i64>,
+    age_years: f64,
+    ca: f64,
+    target: f64,
+    current: &HashMap<String, f64>,
+) -> Option<Vec<Projected>> {
+    let baseline = project(position, age_years, ca, target, current)?;
+    if target <= ca {
+        return Some(baseline);
+    }
+
+    let base_est = crate::ca::estimate_ca(positions, Some(position), current)?;
+    let goal_est = base_est + (target - ca);
+
+    let is_key = |a: &str| role.key.iter().any(|k| k == a);
+    let is_pref = |a: &str| role.preferable.iter().any(|k| k == a);
+    let is_unnec = |a: &str| role.unnecessary.iter().any(|k| k == a);
+
+    // Compute mean typical positive gain across CA-costing movable attributes so each attribute's
+    // age/headroom growth propensity scales smoothly around 1.0.
+    let mut gain_sum = 0.0;
+    let mut gain_cnt = 0usize;
+    for p in &baseline {
+        if p.fixed {
+            continue;
+        }
+        let w = crate::ca::attribute_weight(position, &p.name).unwrap_or(0.0);
+        if w < CA_MIN_WEIGHT {
+            continue;
+        }
+        let cur = current.get(&p.name).copied().unwrap_or(p.value);
+        let g = (p.value - cur).max(0.0);
+        gain_sum += g;
+        gain_cnt += 1;
+    }
+    let mean_gain = if gain_cnt > 0 && gain_sum > 1e-6 {
+        gain_sum / gain_cnt as f64
+    } else {
+        1.0
+    };
+
+    // Per-attribute base value and priority for role-focused CA allocation.
+    struct Slot {
+        name: String,
+        cur: f64,
+        typ: f64,
+        base: f64,
+        prio: f64,
+        other_prio: f64,
+        fixed: bool,
+        uncertain: bool,
+    }
+
+    let mut slots = Vec::with_capacity(baseline.len());
+    for p in baseline {
+        let cur = current.get(&p.name).copied().unwrap_or(p.value);
+        let typ = p.value;
+        let typ_gain = (typ - cur).max(0.0);
+        let ca_w = crate::ca::attribute_weight(position, &p.name).unwrap_or(0.0);
+
+        if p.fixed || ca_w < CA_MIN_WEIGHT || typ < cur {
+            // Fixed attributes never move; zero-CA attributes (Determination, Natural Fitness, Flair)
+            // and declining attributes keep their typical projection.
+            slots.push(Slot {
+                name: p.name,
+                cur,
+                typ,
+                base: typ,
+                prio: 0.0,
+                other_prio: 0.0,
+                fixed: p.fixed,
+                uncertain: p.uncertain,
+            });
+            continue;
+        }
+
+        let headroom = ((MAX - cur) / 10.0).clamp(0.15, 1.25);
+        let prop = (0.45 + 0.55 * (typ_gain / mean_gain).clamp(0.25, 2.0)) * headroom;
+
+        if is_key(&p.name) {
+            slots.push(Slot {
+                name: p.name,
+                cur,
+                typ,
+                base: (cur + 0.50 * typ_gain).clamp(MIN, MAX),
+                prio: 2.0 * prop,
+                other_prio: 0.0,
+                fixed: p.fixed,
+                uncertain: p.uncertain,
+            });
+        } else if is_pref(&p.name) {
+            slots.push(Slot {
+                name: p.name,
+                cur,
+                typ,
+                base: (cur + 0.50 * typ_gain).clamp(MIN, MAX),
+                prio: 1.25 * prop,
+                other_prio: 0.0,
+                fixed: p.fixed,
+                uncertain: p.uncertain,
+            });
+        } else if is_unnec(&p.name) {
+            slots.push(Slot {
+                name: p.name,
+                cur,
+                typ,
+                base: cur,
+                prio: 0.0,
+                other_prio: 0.25 * prop,
+                fixed: p.fixed,
+                uncertain: p.uncertain,
+            });
+        } else {
+            // Non-role attribute: keep 30% of typical passive team-training drift.
+            slots.push(Slot {
+                name: p.name,
+                cur,
+                typ,
+                base: (cur + 0.30 * typ_gain).clamp(MIN, MAX),
+                prio: 0.0,
+                other_prio: prop,
+                fixed: p.fixed,
+                uncertain: p.uncertain,
+            });
+        }
+    }
+
+    let build_map = |s_role: f64, s_other: f64| -> HashMap<String, f64> {
+        let mut map = current.clone();
+        for sl in &slots {
+            let v = if sl.fixed {
+                sl.cur
+            } else if sl.prio > 0.0 {
+                (sl.base + s_role * sl.prio).clamp(sl.cur.min(sl.typ), MAX)
+            } else if sl.other_prio > 0.0 && s_other > 0.0 {
+                (sl.base + s_other * sl.other_prio).clamp(sl.cur.min(sl.typ), MAX)
+            } else {
+                sl.base
+            };
+            map.insert(sl.name.clone(), v);
+        }
+        map
+    };
+
+    // Binary search s_role on [0, 30] to match goal_est exactly.
+    let mut lo = 0.0_f64;
+    let mut hi = 30.0_f64;
+    let max_role_est = crate::ca::estimate_ca(positions, Some(position), &build_map(hi, 0.0)).unwrap_or(goal_est);
+    let (s_role, s_other) = if max_role_est >= goal_est {
+        for _ in 0..36 {
+            let mid = 0.5 * (lo + hi);
+            let est = crate::ca::estimate_ca(positions, Some(position), &build_map(mid, 0.0)).unwrap_or(goal_est);
+            if est < goal_est {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        (0.5 * (lo + hi), 0.0)
+    } else {
+        // All key/preferable attributes maxed out; spill remaining CA into other attributes.
+        let mut olo = 0.0_f64;
+        let mut ohi = 30.0_f64;
+        for _ in 0..36 {
+            let mid = 0.5 * (olo + ohi);
+            let est = crate::ca::estimate_ca(positions, Some(position), &build_map(hi, mid)).unwrap_or(goal_est);
+            if est < goal_est {
+                olo = mid;
+            } else {
+                ohi = mid;
+            }
+        }
+        (hi, 0.5 * (olo + ohi))
+    };
+
+    let final_map = build_map(s_role, s_other);
+    Some(
+        slots
+            .into_iter()
+            .map(|sl| Projected {
+                value: final_map[&sl.name],
+                name: sl.name,
+                fixed: sl.fixed,
+                uncertain: sl.uncertain,
+            })
+            .collect(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -228,5 +424,52 @@ mod tests {
     fn unknown_position_or_missing_attribute_gives_none() {
         assert!(project("SW", 20.0, 100.0, 150.0, &HashMap::new()).is_none());
         assert!(project("ST", 20.0, 100.0, 150.0, &HashMap::new()).is_none());
+    }
+
+    #[test]
+    fn role_focused_projection_concentrates_growth_in_role_and_keeps_ca_budget() {
+        let m = model().unwrap();
+        let dc_attrs: Vec<String> = m.projection.weights["DC"].keys().cloned().collect();
+        let mut current: HashMap<String, f64> = dc_attrs.iter().map(|a| (a.clone(), 12.0)).collect();
+        current.insert("left_foot".into(), 10.0);
+        current.insert("right_foot".into(), 20.0);
+        current.insert("crossing".into(), 6.0);
+        current.insert("finishing".into(), 7.0);
+        let positions: HashMap<String, i64> = [("DC".into(), 20), ("DM".into(), 15)].into_iter().collect();
+
+        let role = crate::roles::role_attributes("DC", "Ball-Playing Centre-Back")
+            .or_else(|| crate::roles::role_attributes("DC", "Centre-Back"))
+            .expect("DC role");
+
+        let typ = project("DC", 19.0, 115.0, 155.0, &current).unwrap();
+        let foc = project_for_role("DC", &role, &positions, 19.0, 115.0, 155.0, &current).unwrap();
+
+        let typ_map: HashMap<&str, f64> = typ.iter().map(|p| (p.name.as_str(), p.value)).collect();
+        let foc_map: HashMap<&str, f64> = foc.iter().map(|p| (p.name.as_str(), p.value)).collect();
+
+        // Key attributes should grow MORE under role focus than typical.
+        let key_typ_avg: f64 = role.key.iter().filter_map(|k| typ_map.get(k.as_str())).sum::<f64>() / role.key.len() as f64;
+        let key_foc_avg: f64 = role.key.iter().filter_map(|k| foc_map.get(k.as_str())).sum::<f64>() / role.key.len() as f64;
+        assert!(
+            key_foc_avg > key_typ_avg + 0.5,
+            "role focus should lift key attrs above typical: typ={key_typ_avg:.2} foc={key_foc_avg:.2}"
+        );
+
+        // Non-role crossing/finishing should grow LESS under role focus.
+        assert!(foc_map["crossing"] <= typ_map["crossing"]);
+        assert!(foc_map["finishing"] <= typ_map["finishing"]);
+
+        // Exact CA budget conservation via fm27-ca.json!
+        let mut foc_full = current.clone();
+        for p in &foc {
+            foc_full.insert(p.name.clone(), p.value);
+        }
+        let ca0 = crate::ca::estimate_ca(&positions, Some("DC"), &current).unwrap();
+        let ca1 = crate::ca::estimate_ca(&positions, Some("DC"), &foc_full).unwrap();
+        assert!(
+            ((ca1 - ca0) - 40.0).abs() < 0.2,
+            "role focus should spend exact +40 CA budget, spent {:.2}",
+            ca1 - ca0
+        );
     }
 }

@@ -4,6 +4,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AppSummary,
+  AtPa,
   ClubProfile,
   ClubRow,
   NationalProfile,
@@ -60,6 +61,9 @@ export const api = {
   presetSave: (name: string, subject: Subject, def: PresetDef) => call<number>("preset_save", { name, subject, def }),
   presetDelete: (id: number) => call<boolean>("preset_delete", { id }),
   playerProfile: (uid: number) => call<PlayerProfile | null>("player_profile", { uid }),
+  /** Role-focused heuristic PA projection spending remaining CA budget toward a specific role's attributes. */
+  playerAtPaForRole: (uid: number, position: string, role: string) =>
+    call<AtPa | null>("player_at_pa_for_role", { uid, position, role }),
   staffProfile: (uid: number) => call<StaffProfile | null>("staff_profile", { uid }),
   clubProfile: (uid: number) => call<ClubProfile | null>("club_profile", { uid }),
   /** The user's club as a squad, in the shape of the user's tactic (no XI, and a reason, without one); `atPa` judges everyone at his potential. */

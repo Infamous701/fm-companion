@@ -1,5 +1,6 @@
-import { Fragment, useState, type ReactNode } from "react";
-import type { NationalJob, NationalPlace, PeakForecast, PersonView, PlayerProfile } from "../bindings";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import type { AtPa, NationalJob, NationalPlace, PeakForecast, PersonView, PlayerProfile } from "../bindings";
+import { api } from "../lib/api";
 import { CA_TITLE, atPaState, loadAttrView, paTitle, projectionMap, saveAttrView, type AttrView } from "../lib/atPa";
 import { marksFor, pickedRole, rolesFor, topRoles } from "../lib/roles";
 import { GK_TECHNICAL_KEYS, PLAYER_GROUPS, attributeLabel, type Group } from "../lib/groups";
@@ -242,23 +243,66 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
   // The switch is there for everyone the projection can speak about, including players at their ceiling (it is not
   // greyed out: with little or no room to grow the view just shows few or no changes).
   const showPa = paState !== "none" && view === "pa";
-  const projected = showPa ? projectionMap(pr) : undefined;
-  // Only in the PA view, and without the number (it is in the header tile): the default view needs no flag, and a PA
-  // pill on the Attributes card says which mode it is in once the switch (in the Positions and roles heading) has
-  // scrolled out of sight.
-  const tag = showPa ? (
-    <span className="badge card-tag pa" title="Potential ability">
-      PA
-    </span>
-  ) : null;
   // The roles card follows the same switch. The picked role belongs to one list: a pick that is not shown (another
   // profile was opened, or the At PA list differs) means no highlight.
   const [picked, setPicked] = useState<string | null>(null);
-  const shownRoles = rolesFor(pr, showPa);
+  const [roleFocus, setRoleFocus] = useState(false);
+  const [focusedAtPa, setFocusedAtPa] = useState<AtPa | null>(null);
+  const focusCache = useRef(new Map<string, AtPa | null>());
+
+  const baseRoles = rolesFor(pr, showPa);
+  const baseTop = topRoles(baseRoles);
+  const focusTarget = pickedRole(baseTop, picked) ?? baseTop[0] ?? null;
+  const canFocusRole = showPa && paState === "available" && focusTarget != null;
+
+  useEffect(() => {
+    if (!canFocusRole || !roleFocus || !focusTarget) {
+      setFocusedAtPa(null);
+      return;
+    }
+    const key = `${pr.person.uid}:${focusTarget.position}:${focusTarget.role.name}`;
+    if (focusCache.current.has(key)) {
+      setFocusedAtPa(focusCache.current.get(key) ?? null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .playerAtPaForRole(pr.person.uid, focusTarget.position, focusTarget.role.name)
+      .then((res) => {
+        focusCache.current.set(key, res);
+        if (!cancelled) setFocusedAtPa(res);
+      })
+      .catch(() => {
+        if (!cancelled) setFocusedAtPa(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canFocusRole, roleFocus, pr.person.uid, focusTarget?.position, focusTarget?.role.name]);
+
+  const activeAtPa = canFocusRole && roleFocus && focusedAtPa ? focusedAtPa : pr.at_pa;
+  const projected = showPa ? projectionMap({ at_pa: activeAtPa }) : undefined;
+  const shownRoles = showPa ? activeAtPa?.roles ?? pr.roles : pr.roles;
   const top = topRoles(shownRoles);
   const selected = pickedRole(top, picked);
   const selectedRole = selected?.role;
   const marks = marksFor(selectedRole);
+
+  // Only in the PA view, and without the number (it is in the header tile): the default view needs no flag, and a PA
+  // pill on the Attributes card says which mode it is in once the switch (in the Positions and roles heading) has
+  // scrolled out of sight.
+  const tag = showPa ? (
+    <span
+      className="badge card-tag pa"
+      title={
+        canFocusRole && roleFocus
+          ? "Targeted role-training estimate (same PA budget, focused on the selected role)"
+          : "Potential ability"
+      }
+    >
+      {canFocusRole && roleFocus ? "PA · est." : "PA"}
+    </span>
+  ) : null;
 
   return (
     <>
@@ -335,6 +379,31 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
                     <i className="mark-unnecessary" title="Not shown in the game; they count against the role">counts against</i>
                   </>
                 )}
+              </span>
+            )}
+            {canFocusRole && focusTarget && (
+              <span className="seg" role="radiogroup" aria-label="PA projection style">
+                <button
+                  role="radio"
+                  aria-checked={!roleFocus}
+                  className={!roleFocus ? "on" : undefined}
+                  title={`Balanced growth for his position (${pr.at_pa?.position ?? focusTarget.position}).`}
+                  onClick={() => setRoleFocus(false)}
+                >
+                  Typical
+                </button>
+                <button
+                  role="radio"
+                  aria-checked={roleFocus}
+                  className={roleFocus ? "on" : undefined}
+                  title={`Targeted growth for ${focusTarget.role.name} (${focusTarget.position}). Pick any role above to switch.`}
+                  onClick={() => {
+                    if (!picked) setPicked(focusTarget.id);
+                    setRoleFocus(true);
+                  }}
+                >
+                  Role focus
+                </button>
               </span>
             )}
             {tag}

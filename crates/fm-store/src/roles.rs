@@ -190,6 +190,28 @@ pub fn rate(attributes: &HashMap<String, f64>, ratings: &HashMap<String, i64>) -
     Some(PlayerRoles { positions: out, best })
 }
 
+/// Key, preferable, and unnecessary attribute keys for a specific `(position, role)` pair.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RoleAttributes {
+    pub key: Vec<String>,
+    pub preferable: Vec<String>,
+    pub unnecessary: Vec<String>,
+}
+
+/// Look up the key, preferable, and unnecessary attributes of `role_name` at `position`.
+pub fn role_attributes(position: &str, role_name: &str) -> Option<RoleAttributes> {
+    let m = model()?;
+    let def = m
+        .roles
+        .iter()
+        .find(|r| r.name == role_name && r.positions.iter().any(|p| p == position))?;
+    Some(RoleAttributes {
+        key: def.key.clone(),
+        preferable: def.preferable.clone(),
+        unnecessary: def.unnecessary.clone(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
