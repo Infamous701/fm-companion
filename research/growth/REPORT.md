@@ -146,18 +146,94 @@ Pooled across **114,758 permanent player signings** and **15,849 staff signings*
 
 ---
 
-## 6. Candidate Future App Features (When Ready — Not Built Yet)
+## 6. FM27 Internal CA (RCA) Formula Reverse-Engineering (`ca_study.rs` .. `ca_final_bench.rs`)
 
-1. **Realistic Peak CA Forecast on Player Profiles & Lists** (`player-forecast-model.json`): Show `"Likely peak: 158 (148–167) · 22% to reach PA"` alongside the `CA | PA` ceiling, with an option to simulate at **your club's facilities**!
-2. **Staff Attributes at PA (`CA | PA` toggle on Staff Profiles & Milestone 4 Step 5 Squad Staff)** (`staff-potential-model.json`): Very high accuracy (`0.40–0.55` MAE, ~88–92% within ±1), and young/mid-career staff actually reach PA 40–57% of the time.
-3. **Reputation-Based Willingness Filter in Squad → Transfer Targets ("Realistic")**: Use `my_club_rep - player_cur_rep` (e.g. `≥ -400` contracted, `≥ -700` expiring/listed, `≥ -1,100` free agents; stricter for ≤21yo wonderkids) alongside budget/wage limits.
-4. **Future memory probes (for a next-wave research pass):** Match appearances/minutes/average rating, actual paid transfer fees (`TRANSFER_HISTORY`), Player Traits (Preferred Moves), and Staff coaching badges.
+Pooled across **~140,457 unique players** (`12m..120m` raw `0–100` attributes + all 15 position familiarity ratings, evaluated out-of-sample on `uid % 5 == 0` across all men's & women's players):
+
+### Held-Out Benchmark: Old vs Improved FM27 CA Formula
+
+| Dataset & Scale | Model | n | MAE | RMSE | R² | Within ±1 CA | Within ±2 CA | p99 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| **`raw-120m` (raw `0–100`)** | Old (`fm27-potential.json`, 8-grp linear) | 17,091 | `2.366` | `3.316` | `0.9885` | 29.8% | 55.3% | `11.88` |
+| | 10-grp Linear + Multi-position | 17,091 | `1.423` | `1.917` | `0.9961` | 44.5% | 75.5% | `5.52` |
+| | **New Full (10-grp Clamp + Multi-pos)** | 17,091 | **`1.090`** | **`1.560`** | **`0.9975`** | **56.3%** | **88.5%** | **`5.03`** |
+| **`raw-00m` (raw `0–100`)** | Old (8-grp linear) | 15,284 | `2.091` | `2.903` | `0.9860` | 33.3% | 60.2% | `10.07` |
+| | **New Full (10-grp Clamp + Multi-pos)** | 15,284 | **`1.129`** | **`1.526`** | **`0.9961`** | **54.7%** | **86.3%** | **`4.98`** |
+| **`raw-120m` (rounded `1–20`)** | Old (8-grp linear) | 17,091 | `2.653` | `3.641` | `0.9861` | 26.5% | 49.6% | `12.23` |
+| | **New Full (10-grp Clamp + Multi-pos)** | 17,091 | **`1.649`** | **`2.213`** | **`0.9949`** | **39.4%** | **69.0%** | **`6.87`** |
+| **`raw-00m` (rounded `1–20`)** | Old (8-grp linear) | 15,284 | `3.293` | `4.260` | `0.9699` | 21.4% | 40.1% | `11.49` |
+| | **New Full (10-grp Clamp + Multi-pos)** | 15,284 | **`2.839`** | **`3.758`** | **`0.9766`** | **30.1%** | **49.2%** | **`9.29`** |
+
+On **pure single-position players** (raw `0–100`), the new formula hits **`MAE 0.78–0.87` (`R² 0.9989`, 95–98% within ±2 CA)** — identical on brand-new youth-intake regens (`MAE 0.788`), indicating `~0.8 CA` is FM27's internal CA-sync floor.
+
+### Five Structural Findings About FM27's CA Engine
+
+1. **10 distinct position tables (not 8):** Left/right mirrors are identical (`DL = DR`, `WBL = WBR`, `ML = MR`, `AML = AMR`), **but** **`WB` (`WBL/WBR`)** is distinct from **`FB` (`DL/DR`)**, and **`WM` (`ML/MR`)** is distinct from **`W` (`AML/AMR`)**.
+2. **Universal base structure:** On pure single-position players, every outfield position snaps to **`intercept ≈ -120.5 ± 0.5`** and **`SUM(visible + weak_foot) ≈ 19.8–20.0`**. Only **`weak_foot = min(L, R)`** costs CA (`strong_foot = 0.00`).
+3. **Relative spread/clamp nonlinearity (`ca_relative.rs`, `ca_exact.rs`, `ca_eureka.rs`):**
+   - Adding a single scalar term $-\,c \cdot \frac{1}{W}\sum_{i \cup \{\text{wf}\}} w_i\,\text{clamp}(v_i - \bar{v}_w,\,-T,\,+T)$ (where $\bar{v}_w$ is the player's position-weighted mean including `weak_foot`, $T \approx 1.7\text{–}2.1$ display points, $c \approx 9.2 \approx W/2$) drops pure-position MAE from `1.23 → 0.78–0.87` and cuts residual autocorrelation from `+0.61 → +0.29`.
+   - **Verified causally on within-player longitudinal `00m → 120m` `ΔCA` diffs** (`RMSE 1.83 → 1.46` on pure GK, `1.80 → 1.39` on pure DC). Attributes within `±2` points of a player's own weighted mean carry ~0.5× marginal weight; spikes/dips beyond `±2` carry full 1.0× weight.
+4. **Multi-position rule (`ca_full.rs`, `ca_gapcheck.rs`):**
+   - FM does **not** take `max_p w(p, attr)` per attribute. Instead it computes `RCA_p` per position and takes the **discounted max** across all positions with familiarity `≥ 12`: `max_p(RCA_p - pen[fam_p])`, with constant subtracted penalties `pen[18..20] = 0.0`, `pen[17] = 0.3`, `pen[16] = 1.0`, `pen[15] = 2.25`, `pen[14] = 3.7`, `pen[13] = 4.9`, `pen[12] = 5.2`.
+   - Verified on 2-position players: when `RCA₂ < RCA₁`, `CA = RCA₁` (`MAE 0.84`, `0.0%` exceptions); when `RCA₂ > RCA₁`, `CA` tracks `RCA₂ - pen[fam]` 1:1 up to `+24 CA`.
+   - **Versatility cost:** 1–2 positions (or mirrored flanks like `DL+DR`) cost ~0 extra CA. Starting at 3+ positions (`≥ 15`), extra positions add roughly `+0.5` (3 pos), `+2.2` (4 pos), `+4.9` (5 pos), `+7.4` (6 pos) CA.
+5. **Exact zero-CA fields & raw-precision note (`ca_diag.rs`, `ca_outliers.rs`):**
+   - **Zero CA cost:** `Determination`, `Aggression`, `Natural Fitness`, `Flair` (~0.00–0.05), `strong_foot`, GK `Punching / Eccentricity / Rushing Out / Penalty Taking`, all 5 hidden attributes (`Consistency`, `Dirtiness`, `Important Matches`, `Injury Proneness`, `Versatility`), all 8 personality attributes, `height_cm`, `morale`, reputations, and `is_female` (men's and women's players share the exact same CA formula to `0.01 CA`).
+   - **Why rounded `1–20` loses ~1.7 CA on Day-1 DB saves:** FM27 often applies a shared fractional `raw % 5` offset across all 36 attributes of a player, so rounding `0–100 → 1–20` creates up to `±7 CA` of correlated rounding error.
+
+### Clean 10-Position FM27 CA Weights (`ca_final_bench.rs`, CA per `+1` display point)
+
+| Attribute | DC | FB | WB | DM | MC | WM | AMC | W | ST |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `decisions` | **2.24** | **1.85** | 1.20 | **1.86** | **1.55** | 1.07 | 1.25 | 1.04 | 0.78 |
+| `acceleration` | 1.18 | **1.82** | **2.22** | 1.28 | 1.29 | **2.08** | **2.14** | **2.36** | **1.91** |
+| `pace` | 0.92 | 1.20 | **1.56** | 0.74 | 0.98 | **1.44** | **1.52** | **2.28** | 1.23 |
+| `stamina` | 0.49 | **1.54** | **1.84** | 0.78 | 1.25 | 1.13 | 1.22 | **1.54** | 0.99 |
+| `agility` | 1.19 | **1.56** | 1.28 | 1.25 | 1.28 | **1.49** | 1.23 | 1.37 | 1.00 |
+| `strength` | 1.20 | 0.93 | 0.99 | 1.00 | 0.81 | 0.56 | 0.53 | 0.50 | 1.04 |
+| `weak_foot` | 0.89 | 0.97 | 1.02 | 1.08 | 1.29 | 1.20 | **1.58** | 1.20 | 1.36 |
+| `marking` | **1.71** | 0.63 | 0.33 | 0.54 | 0.51 | 0.17 | 0.13 | 0.13 | 0.08 |
+| `positioning` | **1.72** | 0.91 | 0.63 | 1.03 | 0.50 | 0.08 | 0.26 | 0.15 | 0.23 |
+| `tackling` | 0.93 | 0.91 | 0.66 | **1.57** | 0.54 | 0.32 | 0.30 | 0.35 | 0.11 |
+| `passing` | 0.32 | 0.36 | 0.71 | 0.76 | **1.29** | 0.58 | 0.72 | 0.33 | 0.27 |
+| `vision` | 0.13 | 0.36 | 0.42 | 0.71 | **1.29** | 0.59 | 1.22 | 0.53 | 0.24 |
+| `first_touch` | 0.30 | 0.64 | 0.62 | 0.80 | **1.28** | 0.81 | 0.98 | 0.95 | 1.00 |
+| `technique` | 0.12 | 0.37 | 0.62 | 0.55 | 0.80 | 0.91 | 0.97 | 0.71 | 0.60 |
+| `crossing` | 0.13 | 0.39 | 0.64 | 0.11 | 0.16 | **1.20** | 0.12 | 0.96 | 0.23 |
+| `dribbling` | 0.13 | 0.15 | 0.34 | 0.22 | 0.31 | 0.62 | 0.51 | 0.98 | 0.79 |
+| `finishing` | 0.12 | 0.13 | 0.14 | 0.33 | 0.26 | 0.44 | 0.48 | 0.32 | **1.47** |
+| `off_the_ball` | 0.12 | 0.17 | 0.44 | 0.17 | 0.48 | 0.28 | 0.56 | 0.35 | 1.00 |
+| `heading` | 0.93 | 0.36 | 0.12 | 0.16 | 0.13 | 0.09 | 0.13 | 0.13 | 1.02 |
+| `jumping_reach` | 1.23 | 0.38 | 0.17 | 0.16 | 0.13 | 0.19 | 0.17 | 0.18 | 0.82 |
+| `anticipation` | 0.93 | 0.61 | 0.62 | 1.01 | 0.56 | 0.70 | 0.52 | 0.54 | 0.79 |
+| `composure` | 0.31 | 0.35 | 0.38 | 0.34 | 0.53 | 0.65 | 0.53 | 0.53 | 1.03 |
+| `concentration` | 0.71 | 0.92 | 0.62 | 0.58 | 0.31 | 0.38 | 0.29 | 0.27 | 0.27 |
+| `work_rate` | 0.30 | 0.39 | 0.45 | 0.80 | 0.53 | 0.64 | 0.49 | 0.49 | 0.29 |
+| `long_shots` | 0.11 | 0.13 | 0.13 | 0.53 | 0.51 | 0.43 | 0.50 | 0.30 | 0.25 |
+| `teamwork` / `balance` | 0.15/0.30 | 0.38/0.39 | 0.41/0.37 | 0.31/0.32 | 0.32/0.32 | 0.36/0.37 | 0.30/0.35 | 0.34/0.31 | 0.13/0.28 |
+| `bravery` / `leadership` | 0.32/0.30 | 0.41/0.17 | 0.19/0.19 | 0.17/0.17 | 0.15/0.16 | 0.22/0.16 | 0.13/0.17 | 0.15/0.16 | 0.13/0.13 |
+| Set pieces (`cor/fk/pen/thr`) | ~0.12 | ~0.16 | ~0.15 | ~0.13 | ~0.14 | ~0.17 | ~0.15 | ~0.15 | ~0.11 |
+| `det` / `agg` / `nat_fit` / `flair` | `0.00` | `0.00` | `0.00` | `0.00` | `0.00` | `0.00` | `0.00` | `0.00` | `0.00` |
+| **Clamp `T` / `c_clamp`** | `1.7 / -9.19` | `1.9 / -9.37` | `2.0 / -8.81` | `1.8 / -8.75` | `2.0 / -9.78` | `1.8 / -9.08` | `2.1 / -8.05` | `1.8 / -9.01` | `2.1 / -9.42` |
+| **Intercept / `SUM(w+wf)`** | `-120.4 / 19.57` | `-121.0 / 19.76` | `-120.2 / 19.76` | `-121.2 / 19.68` | `-120.7 / 19.83` | `-120.4 / 19.87` | `-120.7 / 20.09` | `-120.6 / 19.98` | `-120.5 / 19.65` |
+
+- **GK (`T = 2.1`, `c_clamp = -9.24`, `weak_foot = 0.45`):** `decisions` 2.07, `agility` 1.60, `handling` 1.57, `reflexes` 1.56, `aerial_reach` 1.17, `acceleration` 1.16, `bravery` 1.15, `concentration` 1.14, `command_of_area` 1.07, `kicking` 0.87, `communication` 0.84, `positioning` 0.82, `strength` 0.66, `one_on_ones` 0.59, `passing` 0.50, `pace` 0.47, `anticipation` 0.47, `throwing` 0.38, `composure` 0.35.
 
 ---
 
-## 7. Isolated Research Artifacts
+## 7. Candidate Future App Features (When Ready — Not Built Yet)
 
-- Scripts (`research/growth/tools/src/bin/`): `staff_ca.rs`, `growth_analyze.rs`, `growth_details.rs`, `raw_and_staff.rs`, `role_growth_check.rs`, `pos_role_growth.rs`, `growth_factors.rs`, `transfer_rep.rs`, `staff_and_loans.rs`, `personality_drift.rs`, `value_factors.rs`, `league_vs_mentals.rs`, `player_peak_model.rs`, `staff_models.rs`, `transfers_10yr.rs`
+1. **Realistic Peak CA Forecast on Player Profiles & Lists** (`player-forecast-model.json`) *(implemented in PR #48)*.
+2. **Staff Attributes at PA (`CA | PA` toggle on Staff Profiles & Staff Compare)** (`staff-potential-model.json`) *(implemented in PRs #48–#49; still to add in Milestone 4 Step 5 Squad Staff)*.
+3. **Reputation-Based Willingness Filter in Squad → Transfer Targets ("Realistic")** *(implemented in PR #48)*.
+4. **Role-Focused PA Projection + Upgraded 10-Position CA Budget**: Use the reverse-engineered `1.09 MAE` CA formula to power an optional targeted-training PA projection alongside the AI-measured default.
+5. **Future memory probes (for a next-wave research pass):** Match appearances/minutes/average rating, actual paid transfer fees (`TRANSFER_HISTORY`), Player Traits (Preferred Moves), and Staff coaching badges.
+
+---
+
+## 8. Isolated Research Artifacts
+
+- Scripts (`research/growth/tools/src/bin/`): `staff_ca.rs`, `growth_analyze.rs`, `growth_details.rs`, `raw_and_staff.rs`, `role_growth_check.rs`, `pos_role_growth.rs`, `growth_factors.rs`, `transfer_rep.rs`, `staff_and_loans.rs`, `personality_drift.rs`, `value_factors.rs`, `league_vs_mentals.rs`, `player_peak_model.rs`, `staff_models.rs`, `transfers_10yr.rs`, `refit_potential.rs`, `ca_study.rs`, `ca_diag.rs`, `ca_nonlin.rs`, `ca_curve.rs`, `ca_relative.rs`, `ca_exact.rs`, `ca_deep.rs`, `ca_eureka.rs`, `ca_full.rs`, `ca_outliers.rs`, `ca_multipos.rs`, `ca_gapcheck.rs`, `ca_final_bench.rs`
 - Capture helper: `research/growth/capture.ps1`
-- Prototype models (JSON): `research/growth/player-forecast-model.json`, `research/growth/staff-potential-model.json`
+- Prototype models (JSON): `research/growth/player-forecast-model.json`, `research/growth/staff-potential-model.json`, `research/growth/fm27-potential-10yr.json`
 - Archived 10-season checkpoints (gitignored): `research/growth/sim-{00m..120m}.db`, `research/growth/raw-{00m..120m}.csv`
