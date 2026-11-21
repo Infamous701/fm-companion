@@ -29,6 +29,13 @@ export function paTitle(pr: Pick<PlayerProfile, "at_pa">): string {
   return pr.at_pa ? `Potential ability: projected as ${basisShort(pr.at_pa)}.` : "Potential ability.";
 }
 
+export function forecastTitle(pr: Pick<PlayerProfile, "at_forecast"> & { person: { age: number | null } }): string {
+  const f = pr.at_forecast;
+  if (!f) return "3-year forecast.";
+  const agePart = pr.person.age != null ? ` (age ${pr.person.age + 3})` : "";
+  return `3-year forecast${agePart}: projected as ${basisShort(f)}.`;
+}
+
 /** "+5", "−2" (a real minus sign), or "" when unchanged. */
 export function gainText(now: number, projected: number): string {
   const d = projected - now;
@@ -45,9 +52,9 @@ export function projectedTitle(now: number, p: ProjectedValue): string {
     : `${base} (give or take about 1.5)`;
 }
 
-export type AttrView = "now" | "pa";
+export type AttrView = "now" | "forecast" | "pa";
 const KEY = "profile.attrView";
-const isView = (v: unknown): v is AttrView => v === "now" || v === "pa";
+const isView = (v: unknown): v is AttrView => v === "now" || v === "forecast" || v === "pa";
 
 export function loadAttrView(): AttrView {
   return loadJson<AttrView>(KEY, "now", isView);

@@ -321,6 +321,11 @@ roles: PlayerRoles | null,
  */
 at_pa: AtPa | null, 
 /**
+ * Expected attributes 3 years from now (`crate::forecast::predict_in_years` + `crate::potential`),
+ * computed for every player with a known age and position model (growth for youth, decline for veterans).
+ */
+at_forecast: AtPa | null, 
+/**
  * Realistic career peak CA forecast (`crate::forecast`); `None` when PA is not above CA,
  * age is 25+, or birth date is missing.
  */

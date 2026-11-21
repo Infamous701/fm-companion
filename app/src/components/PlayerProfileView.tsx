@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type { AtPa, NationalJob, NationalPlace, PeakForecast, PersonView, PlayerProfile } from "../bindings";
 import { api } from "../lib/api";
-import { CA_TITLE, atPaState, loadAttrView, paTitle, projectionMap, saveAttrView, type AttrView } from "../lib/atPa";
-import { marksFor, pickedRole, rolesFor, topRoles } from "../lib/roles";
+import { CA_TITLE, atPaState, forecastTitle, loadAttrView, paTitle, projectionMap, saveAttrView, type AttrView } from "../lib/atPa";
+import { marksFor, pickedRole, topRoles } from "../lib/roles";
 import { GK_TECHNICAL_KEYS, PLAYER_GROUPS, attributeLabel, type Group } from "../lib/groups";
 import { attributeSections } from "../lib/sheet";
 import { useApp } from "../lib/context";
@@ -240,9 +240,13 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
     saveAttrView(v);
   };
   const paState = atPaState(pr);
+  const hasForecast = pr.at_forecast != null && pr.at_forecast.attributes.length > 0;
+  const showForecast = hasForecast && view === "forecast";
   // The switch is there for everyone the projection can speak about, including players at their ceiling (it is not
   // greyed out: with little or no room to grow the view just shows few or no changes).
   const showPa = paState !== "none" && view === "pa";
+  const showProj = showForecast || showPa;
+  const baseProj = showForecast ? pr.at_forecast : showPa ? pr.at_pa : null;
   // The roles card follows the same switch. The picked role belongs to one list: a pick that is not shown (another
   // profile was opened, or the At PA list differs) means no highlight.
   const [picked, setPicked] = useState<string | null>(null);
@@ -250,24 +254,29 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
   const [focusedAtPa, setFocusedAtPa] = useState<AtPa | null>(null);
   const focusCache = useRef(new Map<string, AtPa | null>());
 
-  const baseRoles = rolesFor(pr, showPa);
+  const baseRoles = showProj ? baseProj?.roles ?? pr.roles : pr.roles;
   const baseTop = topRoles(baseRoles);
   const focusTarget = pickedRole(baseTop, picked) ?? baseTop[0] ?? null;
-  const canFocusRole = showPa && paState === "available" && focusTarget != null;
+  const projGoal = baseProj?.target ?? pr.pa;
+  const canFocusRole =
+    showProj &&
+    focusTarget != null &&
+    (showForecast ? projGoal > pr.ca : paState === "available");
 
   useEffect(() => {
     if (!canFocusRole || !roleFocus || !focusTarget) {
       setFocusedAtPa(null);
       return;
     }
-    const key = `${pr.person.uid}:${focusTarget.position}:${focusTarget.role.name}`;
+    const targetArg = showForecast ? projGoal : undefined;
+    const key = `${pr.person.uid}:${targetArg ?? "pa"}:${focusTarget.position}:${focusTarget.role.name}`;
     if (focusCache.current.has(key)) {
       setFocusedAtPa(focusCache.current.get(key) ?? null);
       return;
     }
     let cancelled = false;
     api
-      .playerAtPaForRole(pr.person.uid, focusTarget.position, focusTarget.role.name)
+      .playerAtPaForRole(pr.person.uid, focusTarget.position, focusTarget.role.name, targetArg)
       .then((res) => {
         focusCache.current.set(key, res);
         if (!cancelled) setFocusedAtPa(res);
@@ -278,29 +287,36 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
     return () => {
       cancelled = true;
     };
-  }, [canFocusRole, roleFocus, pr.person.uid, focusTarget?.position, focusTarget?.role.name]);
+  }, [canFocusRole, roleFocus, showForecast, projGoal, pr.person.uid, focusTarget?.position, focusTarget?.role.name]);
 
-  const activeAtPa = canFocusRole && roleFocus && focusedAtPa ? focusedAtPa : pr.at_pa;
-  const projected = showPa ? projectionMap({ at_pa: activeAtPa }) : undefined;
-  const shownRoles = showPa ? activeAtPa?.roles ?? pr.roles : pr.roles;
+  const activeProj = canFocusRole && roleFocus && focusedAtPa ? focusedAtPa : baseProj;
+  const projected = showProj ? projectionMap({ at_pa: activeProj }) : undefined;
+  const shownRoles = showProj ? activeProj?.roles ?? pr.roles : pr.roles;
   const top = topRoles(shownRoles);
   const selected = pickedRole(top, picked);
   const selectedRole = selected?.role;
   const marks = marksFor(selectedRole);
 
-  // Only in the PA view, and without the number (it is in the header tile): the default view needs no flag, and a PA
-  // pill on the Attributes card says which mode it is in once the switch (in the Positions and roles heading) has
-  // scrolled out of sight.
-  const tag = showPa ? (
+  // Only in the Forecast/PA views, and without the number: the default view needs no flag, and a
+  // pill on the Attributes card says which mode it is in once the switch has scrolled out of sight.
+  const tag = showProj ? (
     <span
       className="badge card-tag pa"
       title={
         canFocusRole && roleFocus
-          ? "Targeted role-training estimate (same PA budget, focused on the selected role)"
-          : "Potential ability"
+          ? "Targeted role-training estimate (focused on the selected role)"
+          : showForecast
+            ? "Expected attributes in 3 years"
+            : "Potential ability"
       }
     >
-      {canFocusRole && roleFocus ? "PA · est." : "PA"}
+      {showForecast
+        ? canFocusRole && roleFocus
+          ? "3Y · est."
+          : "3Y"
+        : canFocusRole && roleFocus
+          ? "PA · est."
+          : "PA"}
     </span>
   ) : null;
 
@@ -348,19 +364,26 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
         best={pr.best_position}
         positions={shownPositions}
         viewSwitch={
-          paState !== "none" && (
+          (hasForecast || paState !== "none") && (
             <span className="seg" role="radiogroup" aria-label="Show his attributes and roles at">
-              <button role="radio" aria-checked={!showPa} aria-label={`Current ability ${pr.ca}`} title={CA_TITLE} className={!showPa ? "on" : undefined} onClick={() => pickView("now")}>
+              <button role="radio" aria-checked={!showProj} aria-label={`Current ability ${pr.ca}`} title={CA_TITLE} className={!showProj ? "on" : undefined} onClick={() => pickView("now")}>
                 CA {pr.ca}
               </button>
-              <button role="radio" aria-checked={showPa} aria-label={`Potential ability ${pr.pa}`} title={paTitle(pr)} className={showPa ? "on" : undefined} onClick={() => pickView("pa")}>
-                PA {pr.pa}
-              </button>
+              {hasForecast && pr.at_forecast && (
+                <button role="radio" aria-checked={showForecast} aria-label={`3-year forecast ${pr.at_forecast.target}`} title={forecastTitle(pr)} className={showForecast ? "on" : undefined} onClick={() => pickView("forecast")}>
+                  Forecast {pr.at_forecast.target}
+                </button>
+              )}
+              {paState !== "none" && (
+                <button role="radio" aria-checked={showPa} aria-label={`Potential ability ${pr.pa}`} title={paTitle(pr)} className={showPa ? "on" : undefined} onClick={() => pickView("pa")}>
+                  PA {pr.pa}
+                </button>
+              )}
             </span>
           )
         }
         top={shownRoles ? top : []}
-        now={showPa ? pr.roles : null}
+        now={showProj ? pr.roles : null}
         selected={selected?.id}
         onSelect={setPicked}
       />
@@ -387,7 +410,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
                   role="radio"
                   aria-checked={!roleFocus}
                   className={!roleFocus ? "on" : undefined}
-                  title={`Balanced growth for his position (${pr.at_pa?.position ?? focusTarget.position}).`}
+                  title={`Balanced growth for his position (${baseProj?.position ?? focusTarget.position}).`}
                   onClick={() => setRoleFocus(false)}
                 >
                   Typical

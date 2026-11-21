@@ -130,6 +130,9 @@ pub struct PlayerProfile {
     /// His attributes if he reaches his PA (`crate::potential`); `None` when PA is not above CA,
     /// or the model has no projection for his position or age.
     pub at_pa: Option<AtPa>,
+    /// Expected attributes 3 years from now (`crate::forecast::predict_in_years` + `crate::potential`),
+    /// computed for every player with a known age and position model (growth for youth, decline for veterans).
+    pub at_forecast: Option<AtPa>,
     /// Realistic career peak CA forecast (`crate::forecast`); `None` when PA is not above CA,
     /// age is 25+, or birth date is missing.
     pub forecast: Option<crate::forecast::PeakForecast>,
@@ -570,14 +573,26 @@ impl Store {
         let roles = roles::rate(&current, &ratings);
         // The projection uses the growth patterns and CA costs of his best role's position.
         let basis = roles.as_ref().map(|r| r.best.position.clone()).or_else(|| best.clone());
-        let at_pa = match (basis, pa > ca) {
-            (Some(position), true) => self.at_pa(uid, &position, roles.as_ref().map(|r| r.best.clone()), ca, pa, &current, &ratings)?,
+        let at_pa = match (&basis, pa > ca) {
+            (Some(position), true) => self.at_ca(uid, position, roles.as_ref().map(|r| r.best.clone()), ca, pa, &current, &ratings)?,
             _ => None,
         };
-        let forecast = if pa > ca {
-            self.player_forecast(uid, &person, ca, pa, best.as_deref(), &current)?
-        } else {
-            None
+        let f_inp = self.forecast_input(uid, &person, ca, pa, best.as_deref(), &current)?;
+        let at_forecast = match (&basis, &f_inp) {
+            (Some(position), Some(inp)) => {
+                if let Some(target_3y) = crate::forecast::predict_in_years(inp, 3) {
+                    self.at_ca(uid, position, roles.as_ref().map(|r| r.best.clone()), ca, target_3y, &current, &ratings)?
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        };
+        let forecast = match (&f_inp, pa > ca) {
+            (Some(inp), true) if inp.age_years < crate::forecast::MAX_FORECAST_AGE => {
+                self.player_forecast_from_input(inp, person.contract.as_ref().and_then(|c| c.club_uid), ca)?
+            }
+            _ => None,
         };
         Ok(Some(PlayerProfile {
             person,
@@ -596,14 +611,15 @@ impl Store {
             attributes,
             roles,
             at_pa,
+            at_forecast,
             forecast,
             national_teams: self.national_places(uid)?,
             national_jobs: self.national_jobs(uid)?,
         }))
     }
 
-    /// Realistic career peak CA forecast (current club, plus at the user's club when elsewhere).
-    fn player_forecast(
+    /// Builds the forecast input for any player with a birth date (`age >= 14`).
+    fn forecast_input(
         &self,
         uid: u32,
         person: &PersonView,
@@ -611,7 +627,7 @@ impl Store {
         pa: i64,
         best_pos: Option<&str>,
         current: &HashMap<String, f64>,
-    ) -> Result<Option<crate::forecast::PeakForecast>> {
+    ) -> Result<Option<crate::forecast::ForecastInput>> {
         let (today, _) = self.reference_date()?;
         let age: Option<f64> = self
             .conn
@@ -624,7 +640,7 @@ impl Store {
             .optional()?
             .flatten();
         let Some(age_years) = age else { return Ok(None) };
-        if age_years >= crate::forecast::MAX_FORECAST_AGE {
+        if age_years < 14.0 {
             return Ok(None);
         }
 
@@ -654,7 +670,7 @@ impl Store {
             .map(|t| t == 0)
             .unwrap_or(false);
 
-        let inp = crate::forecast::ForecastInput {
+        Ok(Some(crate::forecast::ForecastInput {
             age_years,
             ca,
             pa,
@@ -669,8 +685,17 @@ impl Store {
             free_agent: club_uid.is_none(),
             in_first_team,
             ca_rel_club,
-        };
-        let Some(mut out) = crate::forecast::predict(&inp) else {
+        }))
+    }
+
+    /// Realistic career peak CA forecast (current club, plus at the user's club when elsewhere).
+    fn player_forecast_from_input(
+        &self,
+        inp: &crate::forecast::ForecastInput,
+        club_uid: Option<u32>,
+        ca: i64,
+    ) -> Result<Option<crate::forecast::PeakForecast>> {
+        let Some(mut out) = crate::forecast::predict(inp) else {
             return Ok(None);
         };
 
@@ -692,11 +717,11 @@ impl Store {
                     training_facilities: my_tf,
                     youth_facilities: my_yf,
                     free_agent: false,
-                    in_first_team: in_first_team || age_years >= 19.0,
+                    in_first_team: inp.in_first_team || inp.age_years >= 19.0,
                     ca_rel_club: my_avg
                         .map(|avg| ((ca as f64 - avg) / 20.0).clamp(-2.5, 2.5))
                         .unwrap_or(0.0),
-                    ..inp
+                    ..*inp
                 };
                 if let Some(my_p75) = crate::forecast::predict_p75(&my_inp) {
                     if (my_p75 - out.expected).abs() >= 2 {
@@ -735,15 +760,15 @@ impl Store {
         Ok((tf.unwrap_or(10) as f64, yf.unwrap_or(10) as f64, avg_ca))
     }
 
-    /// His attributes projected to his PA, as if he played at `position`; `None` without a birth date or a model for it.
+    /// His attributes projected to `target_ca`, as if he played at `position`; `None` without a birth date or a model for it.
     #[allow(clippy::too_many_arguments)]
-    fn at_pa(
+    fn at_ca(
         &self,
         uid: u32,
         position: &str,
         based_on: Option<BestRole>,
         ca: i64,
-        pa: i64,
+        target_ca: i64,
         current: &HashMap<String, f64>,
         ratings: &HashMap<String, i64>,
     ) -> Result<Option<AtPa>> {
@@ -759,11 +784,11 @@ impl Store {
             .optional()?
             .flatten();
         let Some(age) = age else { return Ok(None) };
-        let Some((attributes, projected)) = crate::role_scores::projected_attributes(position, age, ca, pa, current) else {
+        let Some((attributes, projected)) = crate::role_scores::projected_attributes(position, age, ca, target_ca, current) else {
             return Ok(None);
         };
         Ok(Some(AtPa {
-            target: pa,
+            target: target_ca,
             position: position.to_string(),
             based_on,
             attributes,
@@ -771,9 +796,9 @@ impl Store {
         }))
     }
 
-    /// Role-focused heuristic projection to `pa`, spending his remaining CA budget preferentially
-    /// on `role`'s key and preferable attributes at `position`.
-    pub fn player_at_pa_for_role(&self, uid: u32, position: &str, role: &str) -> Result<Option<AtPa>> {
+    /// Role-focused heuristic projection to `target_ca` (defaults to `pa` when `None`),
+    /// spending his remaining CA budget preferentially on `role`'s key and preferable attributes at `position`.
+    pub fn player_at_pa_for_role(&self, uid: u32, position: &str, role: &str, target_ca: Option<i64>) -> Result<Option<AtPa>> {
         let row: Option<(i64, i64)> = self
             .conn
             .query_row(
@@ -783,7 +808,8 @@ impl Store {
             )
             .optional()?;
         let Some((ca, pa)) = row else { return Ok(None) };
-        if pa <= ca {
+        let goal = target_ca.unwrap_or(pa);
+        if goal <= ca {
             return Ok(None);
         }
         let (today, _) = self.reference_date()?;
@@ -813,7 +839,7 @@ impl Store {
         let ratings: HashMap<String, i64> = positions.iter().map(|p| (p.name.clone(), p.value)).collect();
 
         let Some((proj_attrs, projected)) =
-            crate::role_scores::projected_attributes_for_role(position, role, &ratings, age, ca, pa, &current)
+            crate::role_scores::projected_attributes_for_role(position, role, &ratings, age, ca, goal, &current)
         else {
             return Ok(None);
         };
@@ -825,7 +851,7 @@ impl Store {
             .map(|r| r.score)
             .unwrap_or(0.0);
         Ok(Some(AtPa {
-            target: pa,
+            target: goal,
             position: position.to_string(),
             based_on: Some(BestRole { position: position.to_string(), name: role.to_string(), score }),
             attributes: proj_attrs,

@@ -232,8 +232,8 @@ fn player_profile(state: tauri::State<AppState>, uid: u32) -> Result<Option<Play
 }
 
 #[tauri::command]
-fn player_at_pa_for_role(state: tauri::State<AppState>, uid: u32, position: String, role: String) -> Result<Option<AtPa>, String> {
-    with_store(&state, |s| db(s.player_at_pa_for_role(uid, &position, &role)))
+fn player_at_pa_for_role(state: tauri::State<AppState>, uid: u32, position: String, role: String, target_ca: Option<i64>) -> Result<Option<AtPa>, String> {
+    with_store(&state, |s| db(s.player_at_pa_for_role(uid, &position, &role, target_ca)))
 }
 
 #[tauri::command]

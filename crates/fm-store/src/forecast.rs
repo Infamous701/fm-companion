@@ -122,7 +122,7 @@ fn norm_cdf(z: f64) -> f64 {
     if z > 0.0 { 1.0 - p } else { p }
 }
 
-fn step_peak(m: &Model, inp: &ForecastInput) -> Option<(f64, f64)> {
+fn step_forward(m: &Model, inp: &ForecastInput, years: usize) -> Option<(f64, f64, f64)> {
     let mut ca = inp.ca as f64;
     let pa = inp.pa as f64;
     let mut peak_ca = ca;
@@ -140,7 +140,6 @@ fn step_peak(m: &Model, inp: &ForecastInput) -> Option<(f64, f64)> {
     let tf_c = inp.training_facilities - 12.0;
     let yf_c = inp.youth_facilities - 12.0;
 
-    let years = ((28.0 - age.floor()) as usize).clamp(1, 10);
     for step in 0..years {
         let a_bin = (age.floor() as i32).clamp(15, 36);
         let w = m.weights_by_age.get(&a_bin.to_string())?;
@@ -185,7 +184,24 @@ fn step_peak(m: &Model, inp: &ForecastInput) -> Option<(f64, f64)> {
             peak_age = age;
         }
     }
+    Some((ca, peak_ca, peak_age))
+}
+
+fn step_peak(m: &Model, inp: &ForecastInput) -> Option<(f64, f64)> {
+    let years = ((28.0 - inp.age_years.floor()) as usize).clamp(1, 10);
+    let (_, peak_ca, peak_age) = step_forward(m, inp, years)?;
     Some((peak_ca, peak_age))
+}
+
+/// Forecasts a player's expected CA `years` seasons from now (works for any age `>= 14.0`,
+/// including prime stability and post-prime aging decline).
+pub fn predict_in_years(inp: &ForecastInput, years: usize) -> Option<i64> {
+    if inp.age_years < 14.0 || years == 0 {
+        return None;
+    }
+    let m = model()?;
+    let (end_ca, _, _) = step_forward(m, inp, years)?;
+    Some(end_ca.round() as i64)
 }
 
 fn calibration(m: &Model, age: f64, hr: f64) -> (f64, f64, f64, f64) {
@@ -302,5 +318,20 @@ mod tests {
         assert!(high.chance_pa > low.chance_pa);
         let p75 = predict_p75(&wonderkid(18.0, 18.0)).unwrap();
         assert!(p75 >= high.expected && p75 <= high.high);
+    }
+
+    #[test]
+    fn three_year_horizon_grows_youth_and_declines_veterans() {
+        let young = wonderkid(16.0, 16.0);
+        let y3 = predict_in_years(&young, 3).unwrap();
+        assert!(y3 > young.ca + 15 && y3 <= young.pa, "expected strong 3y growth, got {y3}");
+
+        let mut vet = wonderkid(13.0, 15.0);
+        vet.age_years = 32.0;
+        vet.ca = 160;
+        vet.pa = 175;
+        vet.in_first_team = true;
+        let v3 = predict_in_years(&vet, 3).unwrap();
+        assert!(v3 < vet.ca - 5, "expected 32yo decline over 3y, got {v3}");
     }
 }
