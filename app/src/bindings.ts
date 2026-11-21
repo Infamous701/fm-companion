@@ -321,6 +321,11 @@ roles: PlayerRoles | null,
  */
 at_pa: AtPa | null, 
 /**
+ * Realistic career peak CA forecast (`crate::forecast`); `None` when PA is not above CA,
+ * age is 25+, or birth date is missing.
+ */
+forecast: PeakForecast | null, 
+/**
  * The national teams that list him (schema version 12), senior teams first; empty when none or not scanned.
  */
 national_teams: Array<NationalPlace>, 
@@ -351,6 +356,36 @@ attributes: Array<ProjectedValue>,
  * His role ratings on the projected attributes (rounded as shown); his position ratings stay as they are.
  */
 roles: PlayerRoles | null, };
+
+export type PeakForecast = { 
+/**
+ * Expected (median) career peak CA, clamped to `[ca, pa]`.
+ */
+expected: number, 
+/**
+ * 10th percentile peak CA (conservative outcome).
+ */
+low: number, 
+/**
+ * 90th percentile peak CA (upside outcome).
+ */
+high: number, 
+/**
+ * Expected age at peak.
+ */
+peak_age: number, 
+/**
+ * Estimated percentage chance (0-95) of reaching within 5 CA of PA.
+ */
+chance_pa: number, 
+/**
+ * Expected peak CA if developed at the user's club (when the player is elsewhere and it differs by >= 2 CA).
+ */
+at_my_club: number | null, 
+/**
+ * Name of the user's club when `at_my_club` is set.
+ */
+my_club_name: string | null, };
 
 export type ProjectedValue = { name: string, 
 /**
@@ -524,7 +559,12 @@ listed: boolean,
 /**
  * Age 21 or under with potential ability 150 or more (the Players list's Wonderkids).
  */
-wonderkid: boolean, };
+wonderkid: boolean, 
+/**
+ * Filter out players whose reputation is above what the user's club can realistically sign
+ * (based on 10-season FM27 transfer willingness floors by contract status and age).
+ */
+realistic_rep: boolean, };
 
 export type OptionsQuery = { position: string, 
 /**
@@ -580,6 +620,11 @@ value: number | null,
 wage: number | null, contract_expires: string | null, };
 
 export type StaffProfile = { person: PersonView, ca: number, pa: number, home_reputation: number | null, current_reputation: number | null, world_reputation: number | null, preferred_job: number | null, attributes: Array<NamedValue>, 
+/**
+ * Projected attributes if they reach PA (`crate::staff_potential`); `None` when PA is not above CA
+ * or `preferred_job` has no model.
+ */
+at_pa: Array<ProjectedValue> | null, 
 /**
  * The national team jobs held (schema version 13), senior teams first.
  */

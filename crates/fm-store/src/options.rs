@@ -24,6 +24,10 @@ pub struct OptionFilters {
     pub listed: bool,
     /// Age 21 or under with potential ability 150 or more (the Players list's Wonderkids).
     pub wonderkid: bool,
+    /// Filter out players whose reputation is above what the user's club can realistically sign
+    /// (based on 10-season FM27 transfer willingness floors by contract status and age).
+    #[serde(default)]
+    pub realistic_rep: bool,
 }
 
 /// What to look for: players rated 15+ at `position` whose score in `role` is above `above`.
@@ -90,6 +94,19 @@ impl Store {
             .optional()?;
         let Some((Some(my_club), women)) = me else { return Ok(Vec::new()) };
         let (today, _) = self.reference_date()?;
+        let my_rep: Option<i64> = if q.filters.realistic_rep {
+            self.conn
+                .query_row(
+                    "SELECT MAX(t.reputation) FROM team t WHERE t.club_uid = ?1 AND t.team_type = 0",
+                    params![my_club],
+                    |r| r.get(0),
+                )
+                .optional()?
+                .flatten()
+                .filter(|&r| r > 0)
+        } else {
+            None
+        };
         let eff = if q.at_pa { "COALESCE(r.score_at_pa, r.score)" } else { "r.score" };
         // The candidates: with a role, every player's row in it; without, each player's best role at the position (the
         // first of his roles by score, then by name).
@@ -127,6 +144,13 @@ impl Store {
                AND (?12 = 0 OR (c.expires_on IS NOT NULL AND c.expires_on >= ?15 AND c.expires_on <= date(?15, '+1 year')))
                AND (?13 = 0 OR IFNULL(c.transfer_listed, 0) = 1 OR IFNULL(c.listed_for_loan, 0) = 1)
                AND (?14 = 0 OR (({age}) <= 21 AND pl.potential_ability >= 150))
+               AND (?16 IS NULL OR pl.current_reputation IS NULL OR pl.current_reputation <= ?16 + CASE
+                    WHEN c.club_uid IS NULL THEN 1200
+                    WHEN IFNULL(c.transfer_listed, 0) = 1 OR IFNULL(c.listed_for_loan, 0) = 1 THEN 750
+                    WHEN c.expires_on IS NOT NULL AND c.expires_on <= date(?15, '+1 year') THEN 650
+                    WHEN ({age}) <= 21 THEN 0
+                    ELSE 450
+               END)
              ORDER BY {eff} DESC, r.person_uid
              LIMIT ?9",
             age = crate::query::age_expr(&today),
@@ -148,7 +172,8 @@ impl Store {
                 q.filters.contract_ending,
                 q.filters.listed,
                 q.filters.wonderkid,
-                today
+                today,
+                my_rep
             ],
             |r| {
                 let shown: f64 = r.get(8)?;

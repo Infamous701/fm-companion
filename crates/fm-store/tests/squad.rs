@@ -890,3 +890,34 @@ fn filters_combine_and_work_without_a_role() {
     let q = OptionsQuery { role: None, above: None, filters: OptionFilters { wonderkid: true, ..Default::default() }, ..better_than_the_striker(&s, false) };
     assert_eq!(uids(&s.squad_options(&q).unwrap()), vec![21]);
 }
+
+#[test]
+fn realistic_rep_filters_by_contract_and_age() {
+    let mut d = candidate_scan();
+    // My club (team 0x1000) has reputation 6000.
+    let my_club = d.my_club_uid.unwrap();
+    d.teams.iter_mut().find(|t| t.club_uid == my_club && t.team_type == 0).unwrap().reputation = Some(6000);
+    // 20: contracted >1yr, not listed, age ~24 -> floor +450 (6450): push to 6600 so excluded
+    tweak(&mut d, 20, |p| {
+        p.player.as_mut().unwrap().current_reputation = Some(6600);
+        p.contract.as_mut().unwrap().expires_on = Some("2029-06-30".into());
+    });
+    // 21: young (<=21), contracted -> floor +0 (6000): 6100 excluded
+    tweak(&mut d, 21, |p| {
+        p.player.as_mut().unwrap().current_reputation = Some(6100);
+        p.birth_date = Some("2006-01-01".into());
+        p.contract.as_mut().unwrap().expires_on = Some("2029-06-30".into());
+    });
+    // 22: transfer listed -> floor +750 (6750): 6700 kept
+    tweak(&mut d, 22, |p| {
+        p.player.as_mut().unwrap().current_reputation = Some(6700);
+        p.contract.as_mut().unwrap().transfer_listed = true;
+    });
+    // 900: free agent -> floor +1200 (7200): 7100 kept
+    tweak(&mut d, 900, |p| {
+        p.contract = None;
+        p.player.as_mut().unwrap().current_reputation = Some(7100);
+    });
+    let s = open(&d);
+    assert_eq!(with(&s, OptionFilters { realistic_rep: true, ..Default::default() }), vec![22, 900]);
+}

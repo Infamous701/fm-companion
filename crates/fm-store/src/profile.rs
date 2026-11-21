@@ -130,6 +130,9 @@ pub struct PlayerProfile {
     /// His attributes if he reaches his PA (`crate::potential`); `None` when PA is not above CA,
     /// or the model has no projection for his position or age.
     pub at_pa: Option<AtPa>,
+    /// Realistic career peak CA forecast (`crate::forecast`); `None` when PA is not above CA,
+    /// age is 25+, or birth date is missing.
+    pub forecast: Option<crate::forecast::PeakForecast>,
     /// The national teams that list him (schema version 12), senior teams first; empty when none or not scanned.
     pub national_teams: Vec<crate::national::NationalPlace>,
     /// The national team jobs he holds as well (a player who coaches; schema version 13).
@@ -176,6 +179,9 @@ pub struct StaffProfile {
     pub world_reputation: Option<i64>,
     pub preferred_job: Option<i64>,
     pub attributes: Vec<NamedValue>,
+    /// Projected attributes if they reach PA (`crate::staff_potential`); `None` when PA is not above CA
+    /// or `preferred_job` has no model.
+    pub at_pa: Option<Vec<ProjectedValue>>,
     /// The national team jobs held (schema version 13), senior teams first.
     pub national_jobs: Vec<crate::national::NationalJob>,
 }
@@ -568,6 +574,11 @@ impl Store {
             (Some(position), true) => self.at_pa(uid, &position, roles.as_ref().map(|r| r.best.clone()), ca, pa, &current, &ratings)?,
             _ => None,
         };
+        let forecast = if pa > ca {
+            self.player_forecast(uid, &person, ca, pa, best.as_deref(), &current)?
+        } else {
+            None
+        };
         Ok(Some(PlayerProfile {
             person,
             ca,
@@ -585,9 +596,143 @@ impl Store {
             attributes,
             roles,
             at_pa,
+            forecast,
             national_teams: self.national_places(uid)?,
             national_jobs: self.national_jobs(uid)?,
         }))
+    }
+
+    /// Realistic career peak CA forecast (current club, plus at the user's club when elsewhere).
+    fn player_forecast(
+        &self,
+        uid: u32,
+        person: &PersonView,
+        ca: i64,
+        pa: i64,
+        best_pos: Option<&str>,
+        current: &HashMap<String, f64>,
+    ) -> Result<Option<crate::forecast::PeakForecast>> {
+        let (today, _) = self.reference_date()?;
+        let age: Option<f64> = self
+            .conn
+            .query_row(
+                "SELECT (julianday(?1) - julianday(birth_date)) / 365.25 FROM person
+                 WHERE person_uid = ?2 AND birth_date IS NOT NULL",
+                params![today, uid],
+                |r| r.get(0),
+            )
+            .optional()?
+            .flatten();
+        let Some(age_years) = age else { return Ok(None) };
+        if age_years >= crate::forecast::MAX_FORECAST_AGE {
+            return Ok(None);
+        }
+
+        let pers = |name: &str| -> f64 {
+            person
+                .personality
+                .iter()
+                .find(|p| p.name == name)
+                .map(|p| p.value as f64)
+                .unwrap_or(10.0)
+        };
+        let attr = |name: &str| -> f64 { *current.get(name).unwrap_or(&10.0) };
+
+        let club_uid = person.contract.as_ref().and_then(|c| c.club_uid);
+        let (tf, yf, club_avg_ca) = if let Some(cid) = club_uid {
+            self.club_dev_context(cid)?
+        } else {
+            (10.0, 10.0, None)
+        };
+        let ca_rel_club = club_avg_ca
+            .map(|avg| ((ca as f64 - avg) / 20.0).clamp(-2.5, 2.5))
+            .unwrap_or(0.0);
+        let in_first_team = person
+            .contract
+            .as_ref()
+            .and_then(|c| c.team_type)
+            .map(|t| t == 0)
+            .unwrap_or(false);
+
+        let inp = crate::forecast::ForecastInput {
+            age_years,
+            ca,
+            pa,
+            is_gk: best_pos == Some("GK"),
+            professionalism: pers("professionalism"),
+            ambition: pers("ambition"),
+            determination: attr("determination"),
+            work_rate: attr("work_rate"),
+            injury_proneness: attr("injury_proneness"),
+            training_facilities: tf,
+            youth_facilities: yf,
+            free_agent: club_uid.is_none(),
+            in_first_team,
+            ca_rel_club,
+        };
+        let Some(mut out) = crate::forecast::predict(&inp) else {
+            return Ok(None);
+        };
+
+        // Also estimate peak CA at the user's own club when the player is elsewhere.
+        let my_club: Option<(u32, String)> = self
+            .conn
+            .query_row(
+                "SELECT s.my_club_uid, c.name FROM scan s JOIN club c ON c.club_uid = s.my_club_uid
+                 WHERE s.status = 'complete' AND s.my_club_uid IS NOT NULL
+                 ORDER BY s.scan_id DESC LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        if let Some((my_uid, my_name)) = my_club {
+            if club_uid != Some(my_uid) {
+                let (my_tf, my_yf, my_avg) = self.club_dev_context(my_uid)?;
+                let my_inp = crate::forecast::ForecastInput {
+                    training_facilities: my_tf,
+                    youth_facilities: my_yf,
+                    free_agent: false,
+                    in_first_team: in_first_team || age_years >= 19.0,
+                    ca_rel_club: my_avg
+                        .map(|avg| ((ca as f64 - avg) / 20.0).clamp(-2.5, 2.5))
+                        .unwrap_or(0.0),
+                    ..inp
+                };
+                if let Some(my_p75) = crate::forecast::predict_p75(&my_inp) {
+                    if (my_p75 - out.expected).abs() >= 2 {
+                        out.at_my_club = Some(my_p75);
+                        out.my_club_name = Some(my_name);
+                    }
+                }
+            }
+        }
+        Ok(Some(out))
+    }
+
+    fn club_dev_context(&self, club_uid: u32) -> Result<(f64, f64, Option<f64>)> {
+        let facs: Option<(Option<i64>, Option<i64>)> = self
+            .conn
+            .query_row(
+                "SELECT training_facilities, youth_facilities FROM club WHERE club_uid = ?1",
+                params![club_uid],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let (tf, yf) = facs.unwrap_or((None, None));
+        let avg_ca: Option<f64> = self
+            .conn
+            .query_row(
+                "SELECT AVG(pl.current_ability)
+                 FROM contract ct
+                 JOIN team t ON t.team_id = ct.team_id AND t.team_type = 0
+                 JOIN player pl ON pl.person_uid = ct.person_uid
+                 WHERE ct.club_uid = ?1",
+                params![club_uid],
+                |r| r.get(0),
+            )
+            .optional()?
+            .flatten();
+        Ok((tf.unwrap_or(10) as f64, yf.unwrap_or(10) as f64, avg_ca))
     }
 
     /// His attributes projected to his PA, as if he played at `position`; `None` without a birth date or a model for it.
@@ -648,6 +793,29 @@ impl Store {
             )
             .optional()?;
         let Some((ca, pa, home, current, world, job)) = row else { return Ok(None) };
+        let attributes = self.named_values(
+            "SELECT a.name, sa.value FROM staff_attribute sa
+             JOIN attribute a ON a.attribute_id = sa.attribute_id
+             WHERE sa.person_uid = ?1 ORDER BY a.attribute_id",
+            uid,
+        )?;
+        let at_pa = if let (Some(j), true) = (job, pa > ca) {
+            let (today, _) = self.reference_date()?;
+            let age: Option<f64> = self
+                .conn
+                .query_row(
+                    "SELECT (julianday(?1) - julianday(birth_date)) / 365.25 FROM person
+                     WHERE person_uid = ?2 AND birth_date IS NOT NULL",
+                    params![today, uid],
+                    |r| r.get(0),
+                )
+                .optional()?
+                .flatten();
+            let cur: HashMap<String, f64> = attributes.iter().map(|a| (a.name.clone(), a.value as f64)).collect();
+            crate::staff_potential::project(j, age.unwrap_or(40.0), ca, pa, &cur)
+        } else {
+            None
+        };
         Ok(Some(StaffProfile {
             person,
             ca,
@@ -656,12 +824,8 @@ impl Store {
             current_reputation: current,
             world_reputation: world,
             preferred_job: job,
-            attributes: self.named_values(
-                "SELECT a.name, sa.value FROM staff_attribute sa
-                 JOIN attribute a ON a.attribute_id = sa.attribute_id
-                 WHERE sa.person_uid = ?1 ORDER BY a.attribute_id",
-                uid,
-            )?,
+            attributes,
+            at_pa,
             national_jobs: self.national_jobs(uid)?,
         }))
     }

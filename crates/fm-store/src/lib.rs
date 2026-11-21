@@ -7,12 +7,14 @@
 //!   leaves the database exactly as it was.
 
 mod data;
+pub mod forecast;
 mod national;
 mod options;
 pub mod potential;
 pub mod role_scores;
 pub mod roles;
 pub mod squad;
+pub mod staff_potential;
 mod profile;
 mod query;
 mod user;
@@ -22,6 +24,7 @@ use std::path::Path;
 
 use rusqlite::{Connection, OptionalExtension};
 
+pub use forecast::{ForecastInput, PeakForecast};
 pub use national::{NationRow, NationalJob, NationalJobPlace, NationalPlace, NationalProfile, NationalSquadPlace, NationalTeamView};
 pub use data::{
     Club, Competition, Contract, Nation, NationalStaff, NationalTeam, Person, PersonKind, PlayerPart, ScanData, ScanSummary,

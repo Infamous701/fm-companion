@@ -1,5 +1,5 @@
 import { Fragment, useState, type ReactNode } from "react";
-import type { NationalJob, NationalPlace, PersonView, PlayerProfile } from "../bindings";
+import type { NationalJob, NationalPlace, PeakForecast, PersonView, PlayerProfile } from "../bindings";
 import { CA_TITLE, atPaState, loadAttrView, paTitle, projectionMap, saveAttrView, type AttrView } from "../lib/atPa";
 import { marksFor, pickedRole, rolesFor, topRoles } from "../lib/roles";
 import { GK_TECHNICAL_KEYS, PLAYER_GROUPS, attributeLabel, type Group } from "../lib/groups";
@@ -290,9 +290,12 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
           ) : undefined
         }
         person={
-          <Fact label="Reputation">
-            <ReputationBars home={pr.home_reputation} current={pr.current_reputation} world={pr.world_reputation} />
-          </Fact>
+          <>
+            <Fact label="Reputation">
+              <ReputationBars home={pr.home_reputation} current={pr.current_reputation} world={pr.world_reputation} />
+            </Fact>
+            {pr.forecast && <PeakForecastFact forecast={pr.forecast} pa={pr.pa} />}
+          </>
         }
       />
 
@@ -348,6 +351,26 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
         </div>
       </section>
     </>
+  );
+}
+
+/** Realistic career peak CA forecast for young players with room to grow. */
+function PeakForecastFact({ forecast: f, pa }: { forecast: PeakForecast; pa: number }) {
+  const clubNote =
+    f.at_my_club != null && f.my_club_name
+      ? ` At ${f.my_club_name}, ~${f.at_my_club} assumes good development (75th percentile with regular minutes and mentoring at your facilities).`
+      : "";
+  const tip = `10-season FM27 growth forecast: median career peak around age ${f.peak_age} (${f.low}–${f.high} is the 10th–90th percentile range) and ${f.chance_pa}% chance to reach within 5 of PA ${pa}, based on age, headroom, personality and club facilities.${clubNote} Not a guarantee.`;
+  return (
+    <Fact label="Peak forecast">
+      <span title={tip}>
+        <span className={`rated ${abilityBand(f.expected)}`}>~{f.expected}</span>{" "}
+        <span className="muted">
+          ({f.low}–{f.high}) · {f.chance_pa}% to reach PA
+          {f.at_my_club != null && f.my_club_name ? ` · ~${f.at_my_club} at ${f.my_club_name}` : ""}
+        </span>
+      </span>
+    </Fact>
   );
 }
 

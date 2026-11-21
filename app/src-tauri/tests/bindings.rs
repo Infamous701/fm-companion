@@ -47,6 +47,7 @@ fn generate() -> String {
         NamedValue::decl(),
         PlayerProfile::decl(),
         AtPa::decl(),
+        PeakForecast::decl(),
         ProjectedValue::decl(),
         RoleRating::decl(),
         PositionRoles::decl(),

@@ -67,7 +67,9 @@ export const TIPS: Tip[] = [
   { id: "squad-positions", added: "2026-11-20", text: "On the Squad screen, click an empty spot on the pitch (a position your formation does not use) to see your best players there and who you could sign." },
   { id: "squad-role", added: "2026-11-20", text: "On the Squad screen, pick a role next to the tabs to rank your players and the transfer targets in that role at the position." },
   { id: "squad-target-filters", added: "2026-11-20", text: "In Transfer targets, narrow the list by age, or with Wonderkids, Contract ending and Transfer listed, above the table." },
-  { id: "squad-options", added: "2026-11-19", text: "On the Squad screen, pick a position and open Transfer targets to see the top 10 players elsewhere who beat your starter (or your best player at a position you do not use); Realistic keeps them within your value and wage limits." },
+  { id: "squad-options", added: "2026-11-19", text: "On the Squad screen, pick a position and open Transfer targets to see the top 10 players elsewhere who beat your starter (or your best player at a position you do not use); Realistic keeps them within your value, wage and club-reputation limits." },
+  { id: "peak-forecast", added: "2026-11-21", text: "Young player profiles (under 25 with room to grow) show a realistic career Peak forecast, including how they would develop at your club's facilities." },
+  { id: "staff-pa", added: "2026-11-21", text: "In a staff member's profile, switch from CA to PA in the Attributes card to see their projected attributes if they reach their potential." },
 ];
 
 /**

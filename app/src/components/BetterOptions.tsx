@@ -67,13 +67,13 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
     setRows(null);
     setError(null);
     api
-      .squadOptions({ position: target.position, role: target.role, above: target.bar, at_pa: view.at_pa, max_value: maxValue, max_wage: maxWage, limit: TARGETS_SHOWN, filters })
+      .squadOptions({ position: target.position, role: target.role, above: target.bar, at_pa: view.at_pa, max_value: maxValue, max_wage: maxWage, limit: TARGETS_SHOWN, filters: { ...filters, realistic_rep: realistic } })
       .then((r) => !cancelled && setRows(r))
       .catch((e) => !cancelled && setError(message(e)));
     return () => {
       cancelled = true;
     };
-  }, [target.position, target.role, target.bar, view.at_pa, maxValue, maxWage, JSON.stringify(filters)]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [target.position, target.role, target.bar, view.at_pa, realistic, maxValue, maxWage, JSON.stringify(filters)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const chooseMode = (m: OptionModeChoice) => {
     saveJson(MODE_KEY, m);
