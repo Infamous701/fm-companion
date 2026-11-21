@@ -91,3 +91,25 @@ export function jobOfFilter(key: "preferred_job" | "job_type", value: unknown): 
   const codes = (Array.isArray(value) ? value : [value]).map(Number).sort((a, b) => a - b);
   return JOB_OPTIONS[key].find((o) => o.codes.length === codes.length && o.codes.every((c, i) => c === codes[i])) ?? null;
 }
+
+/** Which job option names a filter value covers (all codes of an option must be present). */
+export function jobsOfFilter(key: "preferred_job" | "job_type", value: unknown): Set<string> {
+  const codes = new Set((Array.isArray(value) ? value : [value]).map(Number));
+  return new Set(JOB_OPTIONS[key].filter((o) => o.codes.every((c) => codes.has(c))).map((o) => o.name));
+}
+
+/** Builds a filter matching any of the selected job option names (`null` when empty). */
+export function jobsToFilter(
+  key: "preferred_job" | "job_type",
+  picked: ReadonlySet<string>,
+): { field: "preferred_job" | "job_type"; op: "eq" | "in"; value: number | number[] } | null {
+  const codes = [
+    ...new Set(
+      JOB_OPTIONS[key]
+        .filter((o) => picked.has(o.name))
+        .flatMap((o) => o.codes),
+    ),
+  ].sort((a, b) => a - b);
+  if (codes.length === 0) return null;
+  return codes.length === 1 ? { field: key, op: "eq", value: codes[0] } : { field: key, op: "in", value: codes };
+}

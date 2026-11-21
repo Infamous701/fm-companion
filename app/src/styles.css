@@ -1298,7 +1298,7 @@ table.list.dense .row-photo {
    At PA change take only what they need, the name gets the room it needs before the bar, and when space runs out the
    name gives way first (ellipsis, full name in the tooltip) */
 .roles-card .role-list {
-  grid-template-columns: 1em minmax(0, max-content) auto minmax(2.5em, 1fr) auto auto;
+  grid-template-columns: 1em minmax(0, 1.3fr) 3.8em minmax(2.5em, 0.85fr) 2.6em 2.6em;
   column-gap: 8px;
 }
 
@@ -1325,6 +1325,7 @@ table.list.dense .row-photo {
 
 .roles-card .role-change {
   white-space: nowrap;
+  text-align: right;
 }
 
 /* a small ⓘ: the long explanation is its hover text */

@@ -357,10 +357,11 @@ impl Store {
              LEFT JOIN team ft ON ft.team_id = (SELECT MIN(team_id) FROM team WHERE club_uid = c.club_uid AND team_type = 0)
              LEFT JOIN competition comp ON comp.competition_uid = ft.competition_uid
              LEFT JOIN nation cn ON cn.nation_uid = c.nation_uid
-             WHERE c.club_uid = ?1 OR (length(?4) >= 2 AND c.name LIKE ?2 ESCAPE '\\')
+             WHERE c.club_uid = ?1 OR (length(?4) >= 2 AND (c.name LIKE ?2 ESCAPE '\\' OR c.short_name LIKE ?2 ESCAPE '\\'))
              ORDER BY (c.club_uid = ?1) DESC,
-                      CASE WHEN lower(c.name) = lower(?4) THEN 0
-                           WHEN c.name LIKE ?5 ESCAPE '\\' OR c.name LIKE ?6 ESCAPE '\\' THEN 1
+                      CASE WHEN lower(c.name) = lower(?4) OR lower(c.short_name) = lower(?4) THEN 0
+                           WHEN c.name LIKE ?5 ESCAPE '\\' OR c.name LIKE ?6 ESCAPE '\\'
+                             OR c.short_name LIKE ?5 ESCAPE '\\' OR c.short_name LIKE ?6 ESCAPE '\\' THEN 1
                            ELSE 2 END,
                       COALESCE(ft.reputation, 0) DESC, c.name COLLATE NOCASE, c.club_uid
              LIMIT ?3",

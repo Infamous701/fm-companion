@@ -76,11 +76,23 @@ export const QUICK_FILTERS: QuickFilter[] = [
   },
 ];
 
-/** The staff list's quick filters: only "My team" (the others are about players' listings and potential). */
+/** The staff list's quick filters: My team, Free agents, and Has a contract. */
 export const STAFF_QUICK_FILTERS: QuickFilter[] = [
   {
     ...QUICK_FILTERS[0],
     hint: "Staff employed by your club, in all its teams",
+  },
+  {
+    id: "staff-free",
+    label: "Free agents",
+    hint: "Staff without a contract",
+    filters: () => [{ field: "has_contract", op: "eq", value: false }],
+  },
+  {
+    id: "staff-contract",
+    label: "Has a contract",
+    hint: "Staff currently employed by a club",
+    filters: () => [{ field: "has_contract", op: "eq", value: true }],
   },
 ];
 

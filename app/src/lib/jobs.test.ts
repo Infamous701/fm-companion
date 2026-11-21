@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contractJobName, preferredJobName, showContractJob, staffJobLabel, JOB_OPTIONS, jobOfFilter } from "./jobs";
+import { contractJobName, preferredJobName, showContractJob, staffJobLabel, JOB_OPTIONS, jobOfFilter, jobsOfFilter, jobsToFilter } from "./jobs";
 
 describe("contract job type", () => {
   it("is hidden on a player, whose type is always 1", () => {
@@ -77,5 +77,13 @@ describe("job filter options", () => {
     expect(jobOfFilter("job_type", [50, 12])?.name).toBe("Physio");
     expect(jobOfFilter("job_type", [12])).toBeNull(); // not all of Physio's codes
     expect(jobOfFilter("preferred_job", 99)).toBeNull();
+  });
+
+  it("combine and round-trip multiple selected jobs", () => {
+    const filter = jobsToFilter("job_type", new Set(["Head Coach", "Physio"]));
+    expect(filter).toEqual({ field: "job_type", op: "in", value: [12, 16, 50] });
+    expect(jobsOfFilter("job_type", filter!.value)).toEqual(new Set(["Head Coach", "Physio"]));
+    expect(jobsToFilter("job_type", new Set(["Head Coach"]))).toEqual({ field: "job_type", op: "eq", value: 16 });
+    expect(jobsToFilter("job_type", new Set())).toBeNull();
   });
 });

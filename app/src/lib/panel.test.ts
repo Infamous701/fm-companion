@@ -158,7 +158,7 @@ describe("panel sections for clubs", () => {
   it("are a Club and a Squad section, with nothing else", () => {
     const sections = buildSections(club, "club");
     expect(sections.map((s) => [s.title, s.defs.map((x) => x.key)])).toEqual([
-      ["Club", ["name", "short_name", "nation", "division", "reputation", "reputation_level", "professional_status", "head_coach", "captain"]],
+      ["Club", ["name", "nation", "division", "reputation", "reputation_level", "professional_status", "head_coach", "captain"]],
       ["Squad", ["first_team_players", "first_team_avg_ca", "first_team_avg_pa", "first_team_avg_age"]],
       ["Facilities", ["training_facilities", "youth_facilities", "academy_coaching", "youth_recruitment"]],
       ["Finances", ["balance"]],

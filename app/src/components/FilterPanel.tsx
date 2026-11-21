@@ -9,9 +9,8 @@ import { activeCount, buildSections, clearSection, isOpen, isOpenMap, POSITION_O
 import { loadJson, saveJson } from "../lib/persist";
 import { isActive, isAvailable, QUICK_FILTERS, STAFF_QUICK_FILTERS, toggleQuick } from "../lib/quick";
 import { boundValue, boxText, findFilter, withBound, withOnly, type Bound } from "../lib/sheet";
-import { isJobField, JOB_OPTIONS, jobOfFilter } from "../lib/jobs";
+import { isJobField, JOB_OPTIONS, jobsOfFilter, jobsToFilter } from "../lib/jobs";
 import { isWordField, pickedWords, WORD_FIELDS, wordsFilter } from "../lib/clubLevels";
-import { Dropdown } from "./Dropdown";
 import { ChevronIcon, CollapseIcon, SlidersIcon } from "./Icons";
 import { PositionPitch } from "./PositionPitch";
 import { titleCase } from "../lib/titleCase";
@@ -237,28 +236,24 @@ function FieldBoxes({ subject, def, filters, update }: { subject: Subject; def: 
   }
 }
 
-/** A job filter as a choice of job names (Any = no filter); a name with several codes matches all of them. */
+/** A job filter as multi-select toggles (None picked = any); a name with several codes matches all of them. */
 function JobSelect({ field, filters, update }: { field: "preferred_job" | "job_type"; filters: Filter[]; update: Update }) {
-  const current = filters.find((f) => f.field === field);
-  const chosen = current ? jobOfFilter(field, current.value) : null;
-  const options = [{ value: "", label: "Any" }, ...JOB_OPTIONS[field].map((o) => ({ value: o.name, label: o.name }))];
+  const current = findFilter(filters, field, ["eq", "in"]);
+  const picked = current ? jobsOfFilter(field, current.value) : new Set<string>();
+  const toggle = (name: string) => {
+    const next = new Set(picked);
+    if (next.has(name)) next.delete(name);
+    else next.add(name);
+    update((all) => withOnly(all, field, jobsToFilter(field, next)));
+  };
   return (
-    <Dropdown
-      label={field === "job_type" ? "Job" : "Preferred job"}
-      value={chosen?.name ?? ""}
-      options={options}
-      width="190px"
-      showLabel={false}
-      onChange={(name) => {
-        const o = JOB_OPTIONS[field].find((x) => x.name === name);
-        const filter: Filter | null = !o
-          ? null
-          : o.codes.length === 1
-            ? { field, op: "eq", value: o.codes[0] }
-            : { field, op: "in", value: o.codes };
-        update((f) => withOnly(f, field, filter));
-      }}
-    />
+    <span className="toggles wrap" role="group" aria-label={field === "job_type" ? "Job" : "Preferred job"}>
+      {JOB_OPTIONS[field].map((o) => (
+        <button key={o.name} className="qf" aria-pressed={picked.has(o.name)} onClick={() => toggle(o.name)}>
+          {o.name}
+        </button>
+      ))}
+    </span>
   );
 }
 

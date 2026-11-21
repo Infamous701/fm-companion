@@ -32,7 +32,7 @@ const STAFF_LAYOUT: { title: string; keys: string[] }[] = [
 
 /** And for clubs: the club itself, its reputation, and its first team. No attributes or positions. */
 const CLUB_LAYOUT: { title: string; keys: string[] }[] = [
-  { title: "Club", keys: ["name", "short_name", "nation", "division", "reputation", "reputation_level", "professional_status", "head_coach", "captain"] },
+  { title: "Club", keys: ["name", "nation", "division", "reputation", "reputation_level", "professional_status", "head_coach", "captain"] },
   { title: "Squad", keys: ["first_team_players", "first_team_avg_ca", "first_team_avg_pa", "first_team_avg_age"] },
   { title: "Facilities", keys: ["training_facilities", "youth_facilities", "academy_coaching", "youth_recruitment"] },
   { title: "Finances", keys: ["balance"] },
@@ -75,7 +75,7 @@ export function buildSections(all: FieldDef[], subject: Subject = "player"): Sec
   }
   if (!staff && !club) out.push({ title: "Position ratings", defs: pick(POSITION_ORDER.map((p) => `pos.${p}`)) });
   if (!staff && !club) out.push(personality());
-  out.push({ title: "More", defs: defs.filter((d) => !placed.has(d.key) && !COVERED.has(d.key)) });
+  out.push({ title: "More", defs: defs.filter((d) => !placed.has(d.key) && !COVERED.has(d.key) && !(club && d.key === "short_name")) });
   return out.filter((s) => s.defs.length > 0);
 }
 
