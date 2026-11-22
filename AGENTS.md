@@ -1,0 +1,53 @@
+# FM Companion — Agent Rules
+
+A local desktop companion for Football Manager: a read-only Rust memory scanner writes the running game's database into SQLite, and a Tauri 2 + React desktop app searches, filters, and compares players, staff, clubs, and squad depth.
+
+## Key Docs
+
+Read these before making architectural or data-model changes:
+
+- `docs/design.md` — architecture, repository layout, scanner design, build order, risks.
+- `docs/verification.md` — what has been checked against the running game, and what has not.
+- `docs/backlog.md` — deferred, open, unchecked, and out-of-scope items.
+- `CLAUDE.md` — detailed history of what is currently built across milestones.
+- `db/schema.sql` and `db/migrations/` — SQLite schema (currently version 15).
+- `layouts/` — game memory layouts (offsets as data, e.g. `layouts/fm27-27.1.json`).
+
+## Non-Negotiable Rules
+
+1. **Strictly read-only scanner**: Open the game process with read and query rights only. Never write to game memory and never inject into the game.
+2. **Safe memory reads**: Every memory read goes through the OS (`ReadProcessMemory`) and must handle failure. Never dereference a game address directly.
+3. **No hardcoded offsets in Rust**: Every offset comes from a layout file in `layouts/`.
+4. **Atomic scans**: A failed or partial scan must leave the SQLite database unchanged.
+5. **Testable memory layer**: Keep `fm-memory` behind a trait so `fm-scan` stays unit-testable against fake memory images.
+6. **Clean-room references**: Do not decode or decompile encoded Cheat Engine table scripts. Use published references (FMSuperScout, MIT) and `docs/field-map.xlsx`. Keep credits for FMSuperScout and tdg6661 in `README.md`.
+7. **Protect `fm-companion.db`**: Never run experimental scans or automated UI tests directly against the root `fm-companion.db`. Always use a copy via `--db <copy>` or `FM_DB=<copy>`.
+
+## Working Agreement
+
+- **Be explicit about verification**: Anything requiring the running game cannot be verified by unit tests. State clearly what was verified, what was not, the exact command to run against FM, and the expected output. Do not claim a step works until it has been verified.
+- **Start-screen tips**: For every new user-facing feature, check `app/src/lib/tips.ts` and add a one-sentence tip (ending in a full stop, stating what to do and where) if a user could miss it. Remove or reword tips when behaviour changes. State in your report which tip was added, or why none was.
+- **Branch naming**: Name branches after the work (e.g. `claude/color-themes`, `feat/staff-list`), not random words.
+
+## Core Commands
+
+Cargo is in `%USERPROFILE%\.cargo\bin`. Use `--release` builds against the running game (debug scans are ~20x slower).
+
+```powershell
+# Rust workspace
+cargo build --workspace
+cargo test --workspace
+
+# CLI against running FM27 (read-only; use --db <copy> for test scans)
+cargo run --release -p fm-cli -- diagnose
+cargo run --release -p fm-cli -- scan --db copy.db
+cargo run --release -p fm-cli -- db --uid <n>
+
+# TypeScript bindings (after changing any ts-rs type in fm-store or fm-app)
+$env:UPDATE_BINDINGS="1"; cargo test -p fm-app --test bindings
+
+# Frontend (run from app/ in PowerShell or cmd — NOT Git Bash)
+npm test
+npm run build
+npm run tauri dev
+```

@@ -14,5 +14,27 @@
       "PowerShell(Get-CimInstance *)",
       "PowerShell(Get-Process *)"
     ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hooks/protect-live-db.ps1"
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hooks/protect-generated-bindings.ps1"
+          }
+        ]
+      }
+    ]
   }
 }

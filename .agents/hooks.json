@@ -1,0 +1,30 @@
+{
+  "protect-live-db": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ..\\scripts\\hooks\\protect-live-db.ps1",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "protect-generated-bindings": {
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ..\\scripts\\hooks\\protect-generated-bindings.ps1",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
