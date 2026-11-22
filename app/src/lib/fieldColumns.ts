@@ -7,18 +7,22 @@ import { isTopRating, ratingBand, type Band } from "./ratings";
 import { shortHeading } from "./shortNames";
 import { titleCase } from "./titleCase";
 
-/** Attributes, position ratings and the personality values are rated 1-20 and coloured by how good they are (`ratingBand`). */
-export const isRated = (key: string): boolean => /^(attr|pos|personality)\./.test(key);
+/** Whether a field key is a role score (`role.*` or `role_pa.*`). */
+export const isRoleField = (key: string): boolean => /^(role|role_pa)\./.test(key);
 
-/** The column heading: the field's name in Title Case ("Off The Ball", "Gk", "ST"). */
+/** Attributes, position ratings, role scores and personality values are rated 1-20 and coloured by how good they are (`ratingBand`). */
+export const isRated = (key: string): boolean => /^(attr|pos|personality|role|role_pa)\./.test(key);
+
+/** The column heading: the field's name in Title Case ("Off The Ball", "Gk", "ST", "Ball-Playing Centre-Back"). */
 export function headingOf(def: FieldDef): string {
-  return def.key.startsWith("pos.") ? def.label : titleCase(def.label);
+  return def.key.startsWith("pos.") || isRoleField(def.key) ? def.label : titleCase(def.label);
 }
 
 /** A width that fits the heading and the usual values, before the user changes it. */
 export function defaultWidthOf(def: FieldDef): number {
   if (def.key.startsWith("attr.")) return shortHeading(def.key) ? 60 : 104;
   if (def.key.startsWith("pos.")) return 64;
+  if (isRoleField(def.key)) return 136;
   if (def.key.startsWith("personality.")) return 150;
   switch (def.kind) {
     case "number":
@@ -52,7 +56,13 @@ export function showValue(def: FieldDef, value: Value | undefined): Shown {
   if (typeof value === "boolean") return { ...plain(value ? "Yes" : "No"), flag: value ? "yes" : "no" };
   if (typeof value === "number") {
     const rated = isRated(def.key);
-    return { ...plain(formatNumber(value)), band: rated ? ratingBand(value) : null, top: rated && isTopRating(value) };
+    const role = isRoleField(def.key);
+    const bandVal = role ? Math.round(value) : value;
+    return {
+      ...plain(role ? value.toFixed(1) : formatNumber(value)),
+      band: rated ? ratingBand(bandVal) : null,
+      top: rated && isTopRating(bandVal),
+    };
   }
   if (typeof value === "string") return plain(def.kind === "date" ? formatDate(value) : value);
   return plain(value.map((v) => (typeof v === "object" ? "" : String(v))).join(", "));

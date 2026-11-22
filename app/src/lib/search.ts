@@ -105,6 +105,7 @@ export function filterTrouble(line: string, defs: FieldDef[], parsed: Parsed | n
   if (!parsed || parsed.errors.length === 0) return [];
   const first = tokenize(line)[0] ?? "";
   const word = first.replace(/^!/, "").split(/(?:>=|<=|!=|=|:|>|<)/)[0];
+  if (/^role(?:_?pa)?$/i.test(word)) return parsed.errors;
   return "def" in resolveField(word, defs) ? parsed.errors : [];
 }
 

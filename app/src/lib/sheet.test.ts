@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { FieldDef, Filter } from "../bindings";
 import { DEFAULT_MONEY } from "./money";
 import { PLAYER_GROUPS, allKeys } from "./groups";
-import { attributeSections, boundValue, boxText, columnFields, selectableFields, SET_PIECE_KEYS, withBound, withOnly } from "./sheet";
+import { attributeSections, boundPlaceholder, boundValue, boxText, columnFields, selectableFields, SET_PIECE_KEYS, withBound, withOnly } from "./sheet";
 
 const f = (field: string, op: Filter["op"], value: Filter["value"]): Filter => ({ field, op, value });
 
@@ -101,5 +101,23 @@ describe("attribute sections of the sheet", () => {
     expect(PLAYER_GROUPS[0].title).toBe("Technical");
     expect(PLAYER_GROUPS[0].keys).toContain("corners");
     expect(PLAYER_GROUPS.map((g) => g.title)).not.toContain("Set Pieces");
+  });
+
+  it("uses fixed FM bounds as placeholders and keeps min/max for open-ended numbers", () => {
+    const def = (key: string, kind: "number" | "date" = "number"): FieldDef => ({ key, label: key, group: "G", kind });
+    expect(boundPlaceholder(def("attr.pace"), "min")).toBe("1");
+    expect(boundPlaceholder(def("attr.pace"), "max")).toBe("20");
+    expect(boundPlaceholder(def("pos.ST"), "max")).toBe("20");
+    expect(boundPlaceholder(def("role.Poacher"), "min")).toBe("1");
+    expect(boundPlaceholder(def("personality.ambition"), "max")).toBe("20");
+    expect(boundPlaceholder(def("training_facilities"), "max")).toBe("20");
+    expect(boundPlaceholder(def("ca"), "min")).toBe("1");
+    expect(boundPlaceholder(def("pa"), "max")).toBe("200");
+    expect(boundPlaceholder(def("first_team_avg_ca"), "max")).toBe("200");
+    expect(boundPlaceholder(def("current_reputation"), "min")).toBe("0");
+    expect(boundPlaceholder(def("world_reputation"), "max")).toBe("10000");
+    expect(boundPlaceholder(def("age"), "min")).toBe("min");
+    expect(boundPlaceholder(def("value"), "max")).toBe("max");
+    expect(boundPlaceholder(def("expires", "date"), "min")).toBe("yyyy-mm-dd");
   });
 });

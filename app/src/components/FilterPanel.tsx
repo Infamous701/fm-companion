@@ -8,9 +8,10 @@ import { attributeLabel } from "../lib/groups";
 import { activeCount, buildSections, clearSection, isOpen, isOpenMap, POSITION_ORDER, QUICK_SECTION, sectionOfField } from "../lib/panel";
 import { loadJson, saveJson } from "../lib/persist";
 import { isActive, isAvailable, QUICK_FILTERS, STAFF_QUICK_FILTERS, toggleQuick } from "../lib/quick";
-import { boundValue, boxText, findFilter, withBound, withOnly, type Bound } from "../lib/sheet";
+import { boundPlaceholder, boundValue, boxText, findFilter, withBound, withOnly, type Bound } from "../lib/sheet";
 import { isJobField, JOB_OPTIONS, jobsOfFilter, jobsToFilter } from "../lib/jobs";
 import { isWordField, pickedWords, WORD_FIELDS, wordsFilter } from "../lib/clubLevels";
+import { rolesForPositions } from "../lib/roleGroups";
 import { ChevronIcon, CollapseIcon, SlidersIcon } from "./Icons";
 import { PositionPitch } from "./PositionPitch";
 import { titleCase } from "../lib/titleCase";
@@ -80,6 +81,7 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus]);
 
+  const roleDefs = useMemo(() => defs.filter((d) => d.key.startsWith("role.")), [defs]);
   const active = (key: string) => filters.some((f) => f.field === key);
   const quick = { today, myClubUid };
   // players: listings, loans, contracts, My team (several need the in-game date); staff: My team only
@@ -156,7 +158,7 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
                   {label(d)}
                   {isMoneyField(d.key) && <span className="muted"> ({CURRENCIES[money.currency].symbol}{d.key === "wage" ? ` ${WAGE_PERIODS[money.period].suffix}` : ""}, K/M)</span>}
                 </span>
-                <FieldBoxes subject={subject} def={d} filters={filters} update={update} />
+                <FieldBoxes subject={subject} def={d} roleDefs={roleDefs} filters={filters} update={update} />
               </div>
             ))}
           </Section>
@@ -211,11 +213,12 @@ function tip(d: FieldDef, money: MoneySetting): string {
 function label(d: FieldDef): string {
   if (SHEET_NAMES[d.key]) return titleCase(SHEET_NAMES[d.key]);
   if (d.key.startsWith("attr.")) return titleCase(attributeLabel(d.key.slice(5)));
+  if (d.key.startsWith("role.")) return d.label;
   return titleCase(fieldLabel(d.label));
 }
 
-function FieldBoxes({ subject, def, filters, update }: { subject: Subject; def: FieldDef; filters: Filter[]; update: Update }): ReactNode {
-  if (def.key === "best_position") return <PositionPicker def={def} filters={filters} update={update} />;
+function FieldBoxes({ subject, def, roleDefs, filters, update }: { subject: Subject; def: FieldDef; roleDefs: FieldDef[]; filters: Filter[]; update: Update }): ReactNode {
+  if (def.key === "best_position") return <PositionPicker def={def} roleDefs={roleDefs} filters={filters} update={update} />;
   if (def.key === LISTING_FIELD) return <ListingToggles filters={filters} update={update} />;
   if (isJobField(def.key)) return <JobSelect field={def.key} filters={filters} update={update} />;
   if (subject === "club" && isWordField(def.key)) return <WordToggles def={def} filters={filters} update={update} />;
@@ -304,7 +307,7 @@ function BoundBox({ def, bound, filters, update }: { def: FieldDef; bound: Bound
       aria-label={`${label(def)} ${bound === "min" ? "at least" : "at most"}`}
       aria-invalid={error !== null}
       title={error ?? undefined}
-      placeholder={def.kind === "date" ? "yyyy-mm-dd" : bound}
+      placeholder={boundPlaceholder(def, bound)}
       inputMode={def.kind === "number" && !isMoneyField(def.key) ? "decimal" : undefined}
       value={shown}
       onChange={(e) => {
@@ -540,20 +543,94 @@ function Gender({ def, filters, update }: { def: FieldDef; filters: Filter[]; up
 }
 
 /** Best position on a pitch: one picked means "is", several mean "is one of". */
-function PositionPicker({ def, filters, update }: { def: FieldDef; filters: Filter[]; update: Update }) {
+function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; roleDefs: FieldDef[]; filters: Filter[]; update: Update }) {
   const f = findFilter(filters, def.key, ["eq", "in"]);
   const picked = new Set(f ? (Array.isArray(f.value) ? f.value.map(String) : [String(f.value)]) : []);
+  const [pinned, setPinned] = useState<string[]>([]);
+  const rolesRef = useRef<HTMLDivElement>(null);
+
   const set = (positions: string[]) => {
     const list = POSITION_ORDER.filter((x) => positions.includes(x));
     update((all) =>
       withOnly(all, def.key, list.length === 0 ? null : list.length === 1 ? { field: def.key, op: "eq", value: list[0] } : { field: def.key, op: "in", value: list }),
     );
   };
+
+  const active = (key: string) => filters.some((x) => x.field === key);
+  const byKey = useMemo(() => new Map(roleDefs.map((d) => [d.key, d])), [roleDefs]);
+  const posRoles = useMemo(() => rolesForPositions(roleDefs, picked), [roleDefs, f]);
+  const shownRows = useMemo(() => {
+    const keys: string[] = [];
+    for (const d of roleDefs) if (active(d.key) && !keys.includes(d.key)) keys.push(d.key);
+    for (const k of pinned) if (byKey.has(k) && !keys.includes(k)) keys.push(k);
+    return keys.map((k) => byKey.get(k)!);
+  }, [roleDefs, filters, pinned, byKey]);
+
+  const toggleRole = (key: string) => {
+    if (active(key) || pinned.includes(key)) {
+      setPinned((p) => p.filter((k) => k !== key));
+      if (active(key)) update((all) => all.filter((x) => x.field !== key));
+    } else {
+      setPinned((p) => [...p, key]);
+      requestAnimationFrame(() => {
+        rolesRef.current?.querySelector<HTMLInputElement>(`[data-field="${CSS.escape(key)}"] input`)?.focus();
+      });
+    }
+  };
+
   return (
-    <PositionPitch
-      picked={picked}
-      onToggle={(p) => set(picked.has(p) ? [...picked].filter((x) => x !== p) : [...picked, p])}
-      onSetMany={set}
-    />
+    <div className="fp-pos-roles" ref={rolesRef}>
+      <PositionPitch
+        picked={picked}
+        onToggle={(p) => set(picked.has(p) ? [...picked].filter((x) => x !== p) : [...picked, p])}
+        onSetMany={set}
+      />
+      {roleDefs.length > 0 && (
+        <div className="fp-roles">
+          {posRoles.length > 0 ? (
+            <>
+              <span className="muted small fp-role-hint">Role score (1–20)</span>
+              <div className="toggles wrap fp-role-chips" role="group" aria-label="Roles for selected positions">
+                {posRoles.map((d) => {
+                  const on = active(d.key) || pinned.includes(d.key);
+                  return (
+                    <button
+                      key={d.key}
+                      type="button"
+                      aria-pressed={on}
+                      className="qf"
+                      onClick={() => toggleRole(d.key)}
+                    >
+                      {d.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : shownRows.length === 0 ? (
+            <span className="muted small fp-role-hint">Pick a position above to filter by role (1–20)</span>
+          ) : null}
+          {shownRows.map((d) => (
+            <div className={active(d.key) ? "sheet-row on" : "sheet-row"} key={d.key} data-field={d.key}>
+              <span className="sheet-label" title={`${d.label} role score (1–20)`}>{d.label}</span>
+              <span className="sheet-boxes">
+                <BoundBox def={d} bound="min" filters={filters} update={update} />
+                <span className="muted">–</span>
+                <BoundBox def={d} bound="max" filters={filters} update={update} />
+                <button
+                  type="button"
+                  className="fp-role-remove"
+                  aria-label={`Remove ${d.label}`}
+                  title={`Remove ${d.label}`}
+                  onClick={() => toggleRole(d.key)}
+                >
+                  <ClearIcon />
+                </button>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

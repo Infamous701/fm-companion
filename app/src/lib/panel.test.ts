@@ -20,7 +20,15 @@ describe("panel sections", () => {
   const keysOf = (t: string) => sections.find((s) => s.title === t)?.defs.map((x) => x.key) ?? [];
 
   it("follow the order of the sheet, leaving out the empty ones", () => {
-    expect(titles).toEqual(["Player", "Ability", "Contract", "Availability", "Technical", "Set Pieces", "Physical", "Position ratings", "Personality", "More"]);
+    expect(titles).toEqual(["Player", "Ability", "Reputation", "Contract", "Availability", "Technical", "Set Pieces", "Physical", "Position ratings", "Personality", "More"]);
+  });
+
+  it("clubs roles under Ability instead of making a separate section or leaking into More", () => {
+    const withRoles = [...CATALOGUE, d("role.Poacher", "number", "Roles")];
+    const roleSections = buildSections(withRoles);
+    expect(roleSections.map((s) => s.title)).not.toContain("Roles");
+    expect(roleSections.find((s) => s.title === "More")?.defs.map((x) => x.key)).not.toContain("role.Poacher");
+    expect(sectionOfField(roleSections, "role.Poacher")).toBe("Ability");
   });
 
   it("put each field where the sheet did", () => {
@@ -87,9 +95,9 @@ describe("panel sections for staff", () => {
   const sections = buildSections(STAFF, "staff");
   const keysOf = (t: string) => sections.find((s) => s.title === t)?.defs.map((x) => x.key) ?? [];
 
-  it("has a Person, Ability, Job and Contract section, then the staff attribute groups, and no player sections", () => {
+  it("has a Person, Ability, Reputation, Job and Contract section, then the staff attribute groups, and no player sections", () => {
     const titles = sections.map((s) => s.title);
-    expect(titles.slice(0, 4)).toEqual(["Person", "Ability", "Job", "Contract"]);
+    expect(titles.slice(0, 5)).toEqual(["Person", "Ability", "Reputation", "Job", "Contract"]);
     expect(titles).toContain("Coaching");
     expect(titles).toContain("Knowledge");
     for (const player of ["Player", "Availability", "Position ratings", "Technical"]) expect(titles).not.toContain(player);

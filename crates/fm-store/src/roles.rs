@@ -172,6 +172,35 @@ pub fn roles_at(position: &str) -> Vec<String> {
     }
 }
 
+/// Every distinct in-possession role name (in file order) and the positions it is offered at.
+pub fn all_roles() -> Vec<(String, Vec<String>)> {
+    let Some(m) = model() else { return Vec::new() };
+    let mut out: Vec<(String, Vec<String>)> = Vec::new();
+    for r in &m.roles {
+        if let Some((_, positions)) = out.iter_mut().find(|(name, _)| name == &r.name) {
+            for p in &r.positions {
+                if !positions.contains(p) {
+                    positions.push(p.clone());
+                }
+            }
+        } else {
+            out.push((r.name.clone(), r.positions.clone()));
+        }
+    }
+    out
+}
+
+/// Whether `role` is a known in-possession role (and, when `position` is given, offered at that position).
+pub fn is_valid_role(role: &str, position: Option<&str>) -> bool {
+    let Some(m) = model() else { return false };
+    m.roles.iter().any(|r| r.name == role && position.map_or(true, |pos| r.positions.iter().any(|p| p == pos)))
+}
+
+/// Whether `pos` is one of the 14 known pitch positions.
+pub fn is_known_position(pos: &str) -> bool {
+    POSITION_ORDER.contains(&pos)
+}
+
 fn calibrate(cal: Option<&Calibration>, pos: &str, raw: f64) -> f64 {
     let Some(cal) = cal else { return raw };
     let Some(group) = cal.groups.get(pos) else { return raw };

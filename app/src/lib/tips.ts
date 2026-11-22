@@ -73,6 +73,7 @@ export const TIPS: Tip[] = [
   { id: "role-focus", added: "2026-11-21", text: "In a player's Forecast or PA view, pick a role and switch to Role focus to estimate how his headroom would concentrate into that role's key attributes." },
   { id: "player-forecast-3y", added: "2026-11-21", text: "In any player's profile, switch to Forecast to see their projected ability and attributes 3 years from now — including aging decline for veterans." },
   { id: "squad-staff", added: "2026-11-22", text: "On the Squad screen, switch to Staff to check your backroom coaching, scouting, medical and management coverage gaps (at CA or PA) and find realistic or free-agent upgrades." },
+  { id: "players-role-filter", added: "2026-11-22", text: "Filter and sort the Players list by any role: pick a position on the pitch in Ability to see its roles, use the Columns menu, or type e.g. role ap 17 in the search box." },
 ];
 
 /**

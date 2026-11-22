@@ -10,6 +10,8 @@ import { listIdOf, NOTE, SHORTLISTED } from "./shortlist";
 export const QUICK_SECTION = "Quick filters";
 /** The section with the save's shortlists and the note. */
 export const SHORTLIST_SECTION = "Shortlists";
+/** The section with the in-possession role score picker. */
+export const ROLES_SECTION = "Roles";
 
 /** Sections that start open; the rest start folded. */
 export const DEFAULT_OPEN = [QUICK_SECTION, "Player", "Person", "Ability", "Club", "Squad"];
@@ -17,7 +19,8 @@ export const DEFAULT_OPEN = [QUICK_SECTION, "Player", "Person", "Ability", "Club
 /** Fields placed by hand, by section; everything else in the catalogue goes under "More". */
 const LAYOUT: { title: string; keys: string[] }[] = [
   { title: "Player", keys: ["name", "age", "nation", "female", "height"] },
-  { title: "Ability", keys: ["ca", "pa", "best_position", "current_reputation", "world_reputation", "home_reputation"] },
+  { title: "Ability", keys: ["ca", "pa", "best_position"] },
+  { title: "Reputation", keys: ["current_reputation", "world_reputation", "home_reputation"] },
   { title: "Contract", keys: ["club", "division", "has_contract", "value", "wage", "expires", "release_clause"] },
   { title: "Availability", keys: ["listing", "listed_by_request", "not_for_sale"] },
 ];
@@ -25,7 +28,8 @@ const LAYOUT: { title: string; keys: string[] }[] = [
 /** The same for staff: no positions or listing, a Job section, and the staff attribute groups below. */
 const STAFF_LAYOUT: { title: string; keys: string[] }[] = [
   { title: "Person", keys: ["name", "age", "nation", "female"] },
-  { title: "Ability", keys: ["ca", "pa", "current_reputation", "world_reputation", "home_reputation"] },
+  { title: "Ability", keys: ["ca", "pa"] },
+  { title: "Reputation", keys: ["current_reputation", "world_reputation", "home_reputation"] },
   { title: "Job", keys: ["preferred_job", "job_type"] },
   { title: "Contract", keys: ["club", "division", "has_contract", "wage", "expires"] },
 ];
@@ -75,12 +79,13 @@ export function buildSections(all: FieldDef[], subject: Subject = "player"): Sec
   }
   if (!staff && !club) out.push({ title: "Position ratings", defs: pick(POSITION_ORDER.map((p) => `pos.${p}`)) });
   if (!staff && !club) out.push(personality());
-  out.push({ title: "More", defs: defs.filter((d) => !placed.has(d.key) && !COVERED.has(d.key) && !(club && d.key === "short_name")) });
+  // Roles are clubbed under Best position in Ability, so keep them out of "More".
+  out.push({ title: "More", defs: defs.filter((d) => !placed.has(d.key) && !COVERED.has(d.key) && !d.key.startsWith("role.") && !(club && d.key === "short_name")) });
   return out.filter((s) => s.defs.length > 0);
 }
 
-/** The field a filter counts under: the transfer and loan flags count as the "listing" row. */
-const countedField = (f: Filter) => (COVERED.has(f.field) ? "listing" : f.field);
+/** The field a filter counts under: the transfer and loan flags count as the "listing" row; roles count under Ability. */
+const countedField = (f: Filter) => (COVERED.has(f.field) ? "listing" : f.field.startsWith("role.") ? "best_position" : f.field);
 
 /** How many fields of a section have a filter (a field's min and max count once). */
 export function activeCount(section: Section, filters: Filter[]): number {
@@ -90,7 +95,7 @@ export function activeCount(section: Section, filters: Filter[]): number {
 
 /** The title of the section a field is shown in. */
 export function sectionOfField(sections: Section[], field: string): string | null {
-  const f = COVERED.has(field) ? "listing" : field;
+  const f = COVERED.has(field) ? "listing" : field.startsWith("role.") ? "best_position" : field;
   return sections.find((s) => s.defs.some((d) => d.key === f))?.title ?? null;
 }
 

@@ -201,6 +201,35 @@ describe("the command line", () => {
     expect(p.filters).toEqual([{ field: "club", op: "contains", value: "real madrid" }]);
     expect(p.errors).toEqual(['no field is called "zzz"', "Potential ability: enter a number", "Age: a value is missing"]);
   });
+
+  it("parses role and rolepa filters and col role:<name> without colliding with other fields", () => {
+    const withRoles: FieldDef[] = [
+      ...DEFS,
+      { key: "role.Poacher", label: "Poacher", group: "Roles", kind: "number" },
+      { key: "role.Advanced Playmaker", label: "Advanced Playmaker", group: "Roles", kind: "number" },
+      { key: "role.Inside Forward", label: "Inside Forward", group: "Roles", kind: "number" },
+      { key: "role.Ball-Playing Centre-Back", label: "Ball-Playing Centre-Back", group: "Roles", kind: "number" },
+    ];
+    expect(parseCommand("role ap 17", withRoles, gbp)).toEqual({
+      filters: [{ field: "role.Advanced Playmaker", op: "gte", value: 17 }],
+      columns: [],
+      errors: [],
+    });
+    expect(parseCommand('role "inside forward" 16-18', withRoles, gbp)).toEqual({
+      filters: [
+        { field: "role.Inside Forward", op: "gte", value: 16 },
+        { field: "role.Inside Forward", op: "lte", value: 18 },
+      ],
+      columns: [],
+      errors: [],
+    });
+    expect(parseCommand("rolepa poacher >=18.5 col role:bpcb", withRoles, gbp)).toEqual({
+      filters: [{ field: "role_pa.Poacher", op: "gte", value: 18.5 }],
+      columns: ["role.Ball-Playing Centre-Back"],
+      errors: [],
+    });
+    expect(parseCommand("role nope 15", withRoles, gbp).errors).toEqual(['Role: no role is called "nope"']);
+  });
 });
 
 describe("adding to the filters", () => {

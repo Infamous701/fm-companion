@@ -54,22 +54,91 @@ function names(def: FieldDef): { full: string[]; initials: string[] } {
 
 export type Resolved = { def: FieldDef } | { error: string };
 
+/** Common FM role acronyms for `role <name> <score>` and `col role:<name>`. */
+const ROLE_ALIASES: Record<string, string> = {
+  gk: "Goalkeeper",
+  bpgk: "Ball-Playing Goalkeeper",
+  nngk: "No-Nonsense Goalkeeper",
+  cb: "Centre-Back",
+  bpcb: "Ball-Playing Centre-Back",
+  nncb: "No-Nonsense Centre-Back",
+  wcb: "Wide Centre-Back",
+  acb: "Advanced Centre-Back",
+  ocb: "Overlapping Centre-Back",
+  fb: "Full-Back",
+  ifb: "Inside Full-Back",
+  wb: "Wing-Back",
+  iwb: "Inside Wing-Back",
+  awb: "Advanced Wing-Back",
+  pwb: "Playmaking Wing-Back",
+  dm: "Defensive Midfielder",
+  dlp: "Deep-Lying Playmaker",
+  hb: "Half-Back",
+  bbm: "Box-to-Box Midfielder",
+  bbp: "Box-to-Box Playmaker",
+  cm: "Central Midfielder",
+  ap: "Advanced Playmaker",
+  am: "Attacking Midfielder",
+  fr: "Free Role",
+  wm: "Wide Midfielder",
+  if: "Inside Forward",
+  iw: "Inside Winger",
+  pw: "Playmaking Winger",
+  wf: "Wide Forward",
+  cf: "Centre Forward",
+  dlf: "Deep-Lying Forward",
+  f9: "False Nine",
+  tf: "Target Forward",
+  ss: "Second Striker",
+};
+
+const isRoleKey = (key: string) => key.startsWith("role.") || key.startsWith("role_pa.");
+
+/** Resolves a role word ("ap", "poacher", "inside forward") against the catalogue's `role.*` fields. */
+export function resolveRoleField(word: string, defs: FieldDef[], atPa = false): Resolved {
+  const roleDefs = defs.filter((d) => d.key.startsWith("role."));
+  const w = norm(word);
+  if (w === "") return { error: "Role: name a role, for example role ap 17" };
+  const wrap = (d: FieldDef): Resolved =>
+    atPa ? { def: { ...d, key: `role_pa.${d.key.slice(5)}`, label: `${d.label} (PA)` } } : { def: d };
+  const alias = ROLE_ALIASES[w];
+  if (alias) {
+    const hit = roleDefs.find((d) => d.label.toLowerCase() === alias.toLowerCase());
+    if (hit) return wrap(hit);
+  }
+  const exact = roleDefs.filter((d) => {
+    const n = names(d);
+    return n.full.includes(w) || n.initials.includes(w);
+  });
+  if (exact.length === 1) return wrap(exact[0]);
+  const starts = roleDefs.filter((d) => names(d).full.some((n) => n.startsWith(w)));
+  if (starts.length === 1) return wrap(starts[0]);
+  if (exact.length > 1 || starts.length > 1) {
+    const list = (exact.length > 1 ? exact : starts).slice(0, 6).map((d) => d.label).join(", ");
+    return { error: `Role: "${word}" could mean ${list}${starts.length > 6 ? ", …" : ""}` };
+  }
+  return { error: `Role: no role is called "${word}"` };
+}
+
 /** The field a typed word means. Exact names win over shortened ones; an ambiguous start is an error. */
 export function resolveField(word: string, defs: FieldDef[]): Resolved {
+  const rolePrefix = /^(role_?pa|role):(.*)$/i.exec(word);
+  if (rolePrefix) return resolveRoleField(rolePrefix[2], defs, rolePrefix[1].toLowerCase() !== "role");
+  const baseDefs = defs.filter((d) => !isRoleKey(d.key));
   const w = norm(word);
   if (w === "") return { error: "a field name is missing" };
   for (const alias of [ALIASES[w] ?? []].flat()) {
-    const d = defs.find((x) => x.key === alias);
+    const d = baseDefs.find((x) => x.key === alias);
     if (d) return { def: d };
   }
-  const exact = defs.filter((d) => names(d).full.includes(w) || names(d).initials.includes(w));
+  const exact = baseDefs.filter((d) => names(d).full.includes(w) || names(d).initials.includes(w));
   if (exact.length === 1) return { def: exact[0] };
   if (exact.length > 1) {
     // a bare key equal to the word beats a label or initials ("st" is the ST position, not "stamina")
     const byKey = exact.filter((d) => norm(bareKey(d.key)) === w);
     if (byKey.length === 1) return { def: byKey[0] };
   }
-  const starts = defs.filter((d) => names(d).full.some((n) => n.startsWith(w)));
+  const starts = baseDefs.filter((d) => names(d).full.some((n) => n.startsWith(w)));
   if (starts.length === 1) return { def: starts[0] };
   if (exact.length > 1 || starts.length > 1) {
     const list = (exact.length > 1 ? exact : starts).slice(0, 6).map((d) => bareKey(d.key)).join(", ");
@@ -82,6 +151,7 @@ export function resolveField(word: string, defs: FieldDef[]): Resolved {
 export function suggestFields(word: string, defs: FieldDef[], limit = 8): FieldDef[] {
   const w = norm(word);
   if (w === "") return [];
+  const baseDefs = defs.filter((d) => !isRoleKey(d.key));
   const score = (d: FieldDef) => {
     const n = names(d);
     if (n.full.includes(w) || n.initials.includes(w)) return 0;
@@ -89,7 +159,7 @@ export function suggestFields(word: string, defs: FieldDef[], limit = 8): FieldD
     if (n.full.some((x) => x.includes(w))) return 2;
     return 9;
   };
-  return defs
+  return baseDefs
     .map((d) => [d, score(d)] as const)
     .filter(([, s]) => s < 9)
     .sort((a, b) => a[1] - b[1])
@@ -114,6 +184,8 @@ export interface Parsed {
 
 /** "col", "cols", "column", "columns", optionally glued to its list with ":" or "=" ("col:fin,dri"). */
 const COLUMN_TERM = /^(?:cols?|columns?)(?:[:=](.*))?$/i;
+/** "role", "rolepa", "role_pa", optionally glued to the role name with ":" or "=" ("role:ap 17"). */
+const ROLE_TERM = /^(role_?pa|role)(?:[:=](.*))?$/i;
 
 /** Every term of a line as filters (and columns to show), and what could not be understood. */
 export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting): Parsed {
@@ -169,6 +241,53 @@ export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting
       if (list === "" && i < tokens.length) list = tokens[i++];
       while (list.endsWith(",") && i < tokens.length) list += tokens[i++];
       columnList(list);
+      continue;
+    }
+
+    // "role ap 17", "role poacher 16-18", "rolepa if 18": filter by role score (current or at PA)
+    const roleTerm = negate ? null : ROLE_TERM.exec(tok);
+    if (roleTerm) {
+      const atPa = roleTerm[1].toLowerCase() !== "role";
+      let roleWord = roleTerm[2] ?? "";
+      if (roleWord === "" && i < tokens.length) roleWord = tokens[i++];
+      const rr = resolveRoleField(roleWord, defs, atPa);
+      if ("error" in rr) {
+        errors.push(rr.error);
+        if (i < tokens.length && /^(?:>=|<=|!=|=|>|<)?-?\d/.test(tokens[i])) i++;
+        continue;
+      }
+      const def = rr.def;
+      if (i >= tokens.length) {
+        errors.push(`${fieldName(def)}: a value is missing`);
+        continue;
+      }
+      let valTok = tokens[i++];
+      let rOp: string | null = null;
+      const opMatch = /^(>=|<=|!=|=|>|<)(.*)$/.exec(valTok);
+      if (opMatch) {
+        rOp = opMatch[1];
+        valTok = opMatch[2] || (i < tokens.length ? tokens[i++] : "");
+      }
+      if (valTok === "") {
+        errors.push(`${fieldName(def)}: a value is missing`);
+      } else if (rOp !== null) {
+        if (rOp === ">=") push(def, "gte", valTok);
+        else if (rOp === "<=") push(def, "lte", valTok);
+        else if (rOp === ">") push(def, "gte", valTok, 0.1);
+        else if (rOp === "<") push(def, "lte", valTok, -0.1);
+        else if (rOp === "!=") push(def, "ne", valTok);
+        else push(def, "eq", valTok);
+      } else {
+        const range = /^(.*?)(\.\.|-)(.*)$/.exec(valTok);
+        if (valTok.startsWith("-") && !valTok.slice(1).includes("-")) push(def, "lte", valTok.slice(1));
+        else if (!range) push(def, "gte", valTok);
+        else {
+          const [, lo, , hi] = range;
+          if (lo === "" && hi === "") errors.push(`${fieldName(def)}: a value is missing`);
+          if (lo !== "") push(def, "gte", lo);
+          if (hi !== "") push(def, "lte", hi);
+        }
+      }
       continue;
     }
 

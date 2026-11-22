@@ -3847,6 +3847,53 @@ table.list td .sub.clip {
   width: 3.7em;
 }
 
+.fp-pos-roles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.fp-roles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fp-role-hint {
+  font-size: 0.78rem;
+  padding: 2px 0;
+}
+
+.fp-role-chips {
+  gap: 4px;
+  padding-top: 0;
+}
+
+.fp-role-chips .qf {
+  font-size: 0.76rem;
+  padding: 2px 8px;
+}
+
+.fp-role-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.fp-role-remove:hover {
+  color: var(--text);
+  background: var(--sunken);
+}
+
 .filter-panel .sheet-box.date {
   width: 6.8em;
 }
