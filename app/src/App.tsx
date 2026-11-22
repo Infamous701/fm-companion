@@ -111,7 +111,7 @@ function Shell() {
       <NavProvider value={{
         openClub: (uid) => onSearch({ kind: "club", uid }),
         openNation,
-        openPlayers: (filters, columns) => onSearch({ kind: "filters", filters, columns }),
+        openPlayers: (filters, columns) => onSearch({ kind: "filters", filters, columns, replace: true }),
       }}>
       <main className={view === "players" || view === "staff" || view === "clubs" || view === "shortlists" ? "page wide" : "page"}>
         {/* kept mounted, so the filters and the page survive a visit to another screen */}

@@ -286,7 +286,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
       return;
     }
     // (a line of only `col ...` has no filters: leave the filters, and the page, alone)
-    if (request.filters.length > 0) updateFilters((list) => mergeFilters(list, request.filters));
+    if (request.filters.length > 0) updateFilters((list) => (request.replace ? request.filters : mergeFilters(list, request.filters)));
     // columns to show: queued until the field list is here (the table may have just opened, with nothing loaded)
     if (request.columns && request.columns.length > 0) setPendingColumns((p) => [...p, ...(request.columns ?? [])]);
   }, [request, updateFilters]);

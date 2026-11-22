@@ -9,8 +9,8 @@ import type { MoneySetting } from "./money";
 /** What the search box asks the Players screen to do. `nonce` makes the same request twice still count. */
 export type PlayersAsk =
   | { kind: "open"; uid: number }
-  /** Add these filters, and show these fields as columns (keys; none when the line had no `col` term). */
-  | { kind: "filters"; filters: Filter[]; columns?: string[] };
+  /** Add (or replace, when `replace` is true) these filters, and show these fields as columns (keys; none when the line had no `col` term). */
+  | { kind: "filters"; filters: Filter[]; columns?: string[]; replace?: boolean };
 export type PlayersRequest = PlayersAsk & { nonce: number };
 
 /** What the search box can ask for: something on the Players screen, or a profile on the Staff or Clubs screen. */
