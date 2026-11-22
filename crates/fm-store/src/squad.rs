@@ -16,9 +16,10 @@ const COVER_GAP: f64 = 1.8;
 /// checked in the game, docs/verification.md). The profile's role list keeps 12+, the game's own listing threshold.
 pub const MIN_SQUAD_RATING: i64 = 15;
 
-/// A shape: the 11 in-possession positions of the user's tactic, in the order the save holds them.
+/// A shape: the 11 in-possession positions (and optional roles) of the user's tactic, in the order the save holds them.
 struct Formation {
     positions: Vec<String>,
+    roles: Vec<Option<String>>,
 }
 
 /// Whether a slot has enough first-team players close behind its starter.
@@ -82,6 +83,8 @@ pub struct DepthEntry {
 pub struct SlotPick {
     pub index: usize,
     pub position: String,
+    /// The slot's in-possession role from the saved tactic, if known.
+    pub role: Option<String>,
     /// `None` when nobody at the club is rated 15+ at the position (or the only one starts elsewhere).
     pub starter: Option<DepthEntry>,
     pub cover: Cover,
@@ -119,8 +122,8 @@ pub struct TacticInfo {
 /// What the scan found when it looked for the tactic in the save file.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TacticOutcome {
-    /// The tactic: its name and its 11 in-possession positions.
-    Read { name: String, positions: Vec<String>, saved_at: Option<String> },
+    /// The tactic: its name, its 11 in-possession positions, and (when known) each slot's in-possession role.
+    Read { name: String, positions: Vec<String>, roles: Vec<Option<String>>, saved_at: Option<String> },
     /// It could not be read (and why); the last good tactic, if there is one, stays.
     Unavailable { note: String },
 }
@@ -255,7 +258,8 @@ fn squad_position(p: &str) -> Option<&'static str> {
     })
 }
 
-/// A club player's best role at one position.
+/// A club player's role score at one position.
+#[derive(Clone)]
 struct Best {
     name: String,
     short_name: String,
@@ -328,8 +332,8 @@ impl Store {
         };
         let mut note = stored.as_ref().and_then(|t| t.note.clone());
         let usable: Option<(Formation, TacticInfo)> = match &stored {
-            Some(StoredTactic { name: Some(name), positions: Some(list), saved_at, .. }) => {
-                match tactic_formation(list) {
+            Some(StoredTactic { name: Some(name), positions: Some(list), roles, saved_at, .. }) => {
+                match tactic_formation(list, roles.as_deref()) {
                     Ok(f) => Some((f, TacticInfo { name: name.clone(), saved_at: saved_at.clone() })),
                     Err(why) => {
                         note = Some(why);
@@ -354,12 +358,17 @@ impl Store {
     /// tactic and only records why.
     pub fn set_squad_tactic(&self, save_id: i64, outcome: &TacticOutcome) -> Result<()> {
         match outcome {
-            TacticOutcome::Read { name, positions, saved_at } => {
+            TacticOutcome::Read { name, positions, roles, saved_at } => {
+                let roles_col: Option<String> = if roles.iter().any(|r| r.is_some()) {
+                    Some(roles.iter().map(|r| r.as_deref().unwrap_or("")).collect::<Vec<_>>().join(","))
+                } else {
+                    None
+                };
                 self.conn.execute(
-                    "INSERT INTO squad_tactic (save_id, name, positions, saved_at, read_at, note)
-                     VALUES (?1, ?2, ?3, ?4, datetime('now'), NULL)
-                     ON CONFLICT(save_id) DO UPDATE SET name = ?2, positions = ?3, saved_at = ?4, read_at = datetime('now'), note = NULL",
-                    params![save_id, name, positions.join(","), saved_at],
+                    "INSERT INTO squad_tactic (save_id, name, positions, roles, saved_at, read_at, note)
+                     VALUES (?1, ?2, ?3, ?4, ?5, datetime('now'), NULL)
+                     ON CONFLICT(save_id) DO UPDATE SET name = ?2, positions = ?3, roles = ?4, saved_at = ?5, read_at = datetime('now'), note = NULL",
+                    params![save_id, name, positions.join(","), roles_col, saved_at],
                 )?;
             }
             TacticOutcome::Unavailable { note } => {
@@ -377,9 +386,9 @@ impl Store {
         Ok(self
             .conn
             .query_row(
-                "SELECT name, positions, saved_at, note FROM squad_tactic WHERE save_id = ?1",
+                "SELECT name, positions, roles, saved_at, note FROM squad_tactic WHERE save_id = ?1",
                 params![save_id],
-                |r| Ok(StoredTactic { name: r.get(0)?, positions: r.get(1)?, saved_at: r.get(2)?, note: r.get(3)? }),
+                |r| Ok(StoredTactic { name: r.get(0)?, positions: r.get(1)?, roles: r.get(2)?, saved_at: r.get(3)?, note: r.get(4)? }),
             )
             .optional()?)
     }
@@ -420,8 +429,9 @@ impl Store {
             }));
         };
 
-        // every club player's best role at each position he is rated 15+ at
+        // every club player's role scores (and best role) at each position he is rated 15+ at
         let mut best: HashMap<(u32, String), Best> = HashMap::new();
+        let mut by_role: HashMap<(u32, String, String), Best> = HashMap::new();
         {
             let (today, _) = self.reference_date()?;
             let mut st = self.conn.prepare(&format!(
@@ -460,6 +470,7 @@ impl Store {
                     // judged on his score at PA (his current one where there is nothing to project)
                     b.score = b.score_at_pa.unwrap_or(b.score);
                 }
+                by_role.insert((uid, position.clone(), b.role.clone()), b.clone());
                 match best.get_mut(&(uid, position.clone())) {
                     // the higher score; equal scores keep the role that sorts first, so the answer does not depend on row order
                     Some(slot) if b.score > slot.score || (b.score == slot.score && b.role < slot.role) => *slot = b,
@@ -473,19 +484,30 @@ impl Store {
         let mut members: Vec<u32> = best.keys().map(|(u, _)| *u).collect::<HashSet<_>>().into_iter().collect();
         members.sort_unstable();
 
+        // Score a player in a slot: use the tactic's role when present (and valid at the position), else his best role.
+        let score_for = |u: u32, pos: &str, role: Option<&str>| -> Option<&Best> {
+            role.and_then(|r| by_role.get(&(u, pos.to_string(), r.to_string())))
+                .or_else(|| best.get(&(u, pos.to_string())))
+        };
+
         let matrix: Vec<Vec<Option<f64>>> = shape
             .positions
             .iter()
-            .map(|pos| members.iter().map(|u| best.get(&(*u, pos.clone())).map(|b| b.score)).collect())
+            .enumerate()
+            .map(|(s, pos)| {
+                let role = shape.roles.get(s).and_then(|r| r.as_deref());
+                members.iter().map(|u| score_for(*u, pos, role).map(|b| b.score)).collect()
+            })
             .collect();
         let mut picked = assign(&matrix);
         let total: f64 = picked.iter().enumerate().filter_map(|(s, m)| m.and_then(|m| matrix[s][m])).sum();
-        // slots of the same position score the same for anyone: put the starters in the order of their ids
-        let mut by_position: HashMap<&str, Vec<usize>> = HashMap::new();
+        // slots with the same position and role score the same for anyone: put the starters in the order of their ids
+        let mut by_slot_kind: HashMap<(&str, Option<&str>), Vec<usize>> = HashMap::new();
         for (i, pos) in shape.positions.iter().enumerate() {
-            by_position.entry(pos.as_str()).or_default().push(i);
+            let role = shape.roles.get(i).and_then(|r| r.as_deref());
+            by_slot_kind.entry((pos.as_str(), role)).or_default().push(i);
         }
-        for slots in by_position.values() {
+        for slots in by_slot_kind.values() {
             let mut chosen: Vec<Option<usize>> = slots.iter().map(|s| picked[*s]).collect();
             chosen.sort_by_key(|m| (m.is_none(), *m));
             for (s, m) in slots.iter().zip(chosen) {
@@ -498,11 +520,12 @@ impl Store {
 
         let mut slots = Vec::new();
         for (index, position) in shape.positions.iter().enumerate() {
+            let slot_role = shape.roles.get(index).cloned().flatten();
             let starter_uid = picked[index].map(|m| members[m]);
             let mut depth: Vec<DepthEntry> = members
                 .iter()
                 .filter_map(|u| {
-                    best.get(&(*u, position.clone())).map(|b| DepthEntry {
+                    score_for(*u, position, slot_role.as_deref()).map(|b| DepthEntry {
                         uid: *u,
                         name: b.name.clone(),
                         short_name: b.short_name.clone(),
@@ -540,7 +563,7 @@ impl Store {
             };
             let future_cover = depth.iter().any(|e| e.future);
             let starter = depth.iter().find(|e| e.starter).cloned();
-            slots.push(SlotPick { index, position: position.clone(), starter, cover: verdict, needed, future_cover, depth });
+            slots.push(SlotPick { index, position: position.clone(), role: slot_role, starter, cover: verdict, needed, future_cover, depth });
         }
         let other_positions: Vec<OtherPosition> = SQUAD_POSITIONS
             .iter()
@@ -589,13 +612,14 @@ impl Store {
 struct StoredTactic {
     name: Option<String>,
     positions: Option<String>,
+    roles: Option<String>,
     saved_at: Option<String>,
     note: Option<String>,
 }
 
 /// The tactic's shape as a formation the squad can be built in: 11 positions the squad plays (a sweeper as a
-/// centre-back), or why not.
-fn tactic_formation(positions: &str) -> std::result::Result<Formation, String> {
+/// centre-back) and optional per-slot roles, or why not.
+fn tactic_formation(positions: &str, roles: Option<&str>) -> std::result::Result<Formation, String> {
     let list: Vec<&str> = positions.split(',').collect();
     if list.len() != 11 {
         return Err(format!("The saved tactic has {} positions, not 11, so it is not used.", list.len()));
@@ -607,5 +631,16 @@ fn tactic_formation(positions: &str) -> std::result::Result<Formation, String> {
             None => return Err(format!("The saved tactic has a position the squad screen does not know ({p}), so it is not used.")),
         }
     }
-    Ok(Formation { positions: out })
+    let parsed_roles = match roles {
+        Some(r) => {
+            let parts: Vec<&str> = r.split(',').collect();
+            if parts.len() == 11 {
+                parts.into_iter().map(|s| (!s.is_empty()).then(|| s.to_string())).collect()
+            } else {
+                vec![None; 11]
+            }
+        }
+        None => vec![None; 11],
+    };
+    Ok(Formation { positions: out, roles: parsed_roles })
 }

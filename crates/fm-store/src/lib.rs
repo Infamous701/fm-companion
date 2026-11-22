@@ -56,7 +56,7 @@ pub use user::{
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");
 /// The schema version this build understands.
-pub const SCHEMA_VERSION: i64 = 15;
+pub const SCHEMA_VERSION: i64 = 16;
 
 /// Migrations in order: `(version it upgrades to, SQL)`. Each runs in its own transaction and
 /// sets `schema_version` itself. An existing database is upgraded in place on open.
@@ -75,6 +75,7 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (13, include_str!("../../../db/migrations/013_national_staff.sql")),
     (14, include_str!("../../../db/migrations/014_player_role.sql")),
     (15, include_str!("../../../db/migrations/015_squad_tactic.sql")),
+    (16, include_str!("../../../db/migrations/016_tactic_roles.sql")),
 ];
 
 /// Runs one migration in its own transaction. With `check_foreign_keys`, any row that breaks a foreign key

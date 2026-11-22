@@ -63,7 +63,7 @@ export const TIPS: Tip[] = [
   { id: "national-link", added: "2026-11-18", text: "In a player’s profile, click his national team to open that nation’s teams." },
   { id: "squad-best-xi", added: "2026-11-19", text: "Open Squad in the top bar to see your best XI, and click a position to see who covers it." },
   { id: "squad-pa", added: "2026-11-19", text: "On the Squad screen, switch from CA to PA to see your best XI if every player reached his potential." },
-  { id: "squad-tactic", added: "2026-11-19", text: "Save the game in FM and press Update to see your own tactic's shape on the Squad screen (Local saves)." },
+  { id: "squad-tactic", added: "2026-11-19", text: "Save the game in FM and press Update to see your own tactic's shape and roles on the Squad screen (Local saves)." },
   { id: "squad-positions", added: "2026-11-20", text: "On the Squad screen, click an empty spot on the pitch (a position your formation does not use) to see your best players there and who you could sign." },
   { id: "squad-role", added: "2026-11-20", text: "On the Squad screen, pick a role next to the tabs to rank your players and the transfer targets in that role at the position." },
   { id: "squad-target-filters", added: "2026-11-20", text: "In Transfer targets, narrow the list by age, or with Wonderkids, Contract ending and Transfer listed, above the table." },

@@ -85,13 +85,13 @@ fn a_version_13_database_gains_an_empty_table_on_open() {
         s.write_scan(&d).unwrap();
     }
     {
-        // what a version 13 database looks like: no player_role, schema_version 13
+        // what a version 13 database looks like: no player_role, no squad_tactic, schema_version 13
         let c = Connection::open(&t.0).unwrap();
-        c.execute_batch("DROP TABLE player_role; UPDATE schema_version SET version = 13;").unwrap();
+        c.execute_batch("DROP TABLE player_role; DROP TABLE squad_tactic; UPDATE schema_version SET version = 13;").unwrap();
     }
     let s = Store::open(&t.0).unwrap();
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
-    assert_eq!(fm_store::SCHEMA_VERSION, 15);
+    assert_eq!(fm_store::SCHEMA_VERSION, 16);
     assert_eq!(count(&s, "SELECT COUNT(*) FROM player_role"), 0);
     assert!(count(&s, "SELECT COUNT(*) FROM player") > 0, "the players stay");
 }
@@ -112,4 +112,21 @@ fn a_version_14_database_gains_the_tactic_table_on_open() {
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
     assert_eq!(count(&s, "SELECT COUNT(*) FROM squad_tactic"), 0);
     assert!(count(&s, "SELECT COUNT(*) FROM player_role") > 0, "the role scores stay");
+}
+
+#[test]
+fn a_version_15_database_gains_the_roles_column_on_open() {
+    let t = TempDb::new("tactic-roles-15");
+    {
+        let (d, _) = data_with_full_players();
+        let mut s = Store::open(&t.0).unwrap();
+        s.write_scan(&d).unwrap();
+    }
+    {
+        let c = Connection::open(&t.0).unwrap();
+        c.execute_batch("ALTER TABLE squad_tactic DROP COLUMN roles; UPDATE schema_version SET version = 15;").unwrap();
+    }
+    let s = Store::open(&t.0).unwrap();
+    assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM pragma_table_info('squad_tactic') WHERE name = 'roles'"), 1);
 }

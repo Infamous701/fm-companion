@@ -252,3 +252,30 @@ fn a_tactic_at_the_very_end_of_the_file_or_of_a_frame_is_found() {
     assert_eq!(read_tactic(&end_of_frame, &format()).unwrap().unwrap().name, "Last");
     std::fs::remove_file(end_of_frame).ok();
 }
+
+#[test]
+fn decodes_in_possession_roles_from_the_8_byte_tail() {
+    let fmt = format();
+    assert_eq!(fmt.role_bits().len(), 40, "FM27 has 40 in-possession roles");
+    let roles = [
+        Some("Ball-Playing Goalkeeper"),
+        Some("Full-Back"),
+        Some("Centre-Back"),
+        Some("Ball-Playing Centre-Back"),
+        Some("Wing-Back"),
+        Some("Deep-Lying Playmaker"),
+        Some("Central Midfielder"),
+        Some("Advanced Playmaker"),
+        Some("Inside Forward"),
+        Some("Winger"),
+        Some("Centre Forward"),
+    ];
+    let bytes = fm_save::fixtures::tactic_bytes_with_roles(&fmt, "PSG 4-3-3", &SHAPE_433, &roles);
+    let found = find_tactic(&bytes, &fmt).expect("tactic with roles");
+    assert_eq!(found.roles, roles.map(|r| r.map(String::from)).to_vec());
+
+    // Without role tails (random 0xAB padding has multiple bits set), roles fall back to None.
+    let no_roles = fm_save::fixtures::tactic_bytes(&fmt, "PSG 4-3-3", &SHAPE_433);
+    let found_none = find_tactic(&no_roles, &fmt).expect("tactic without roles");
+    assert_eq!(found_none.roles, vec![None; 11]);
+}

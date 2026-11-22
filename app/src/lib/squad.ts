@@ -121,7 +121,7 @@ export interface Target {
 
 export const slotTarget = (s: SlotPick): Target => ({
   position: s.position,
-  role: s.starter?.role ?? null,
+  role: s.role ?? s.starter?.role ?? null,
   bar: s.starter?.score ?? null,
   who: s.starter?.short_name ?? null,
 });
@@ -145,7 +145,7 @@ export const roleTarget = (position: string, role: string, rows: DepthEntry[]): 
 /** The sentence over the transfer targets, saying what they are scored against. */
 export function targetHint(t: Target, atPa: boolean): string {
   const when = atPa ? "at PA" : "today";
-  if (t.bar === null && t.picked) return `Players elsewhere rated 15+ at ${t.position}, scored as ${t.role}, judged ${when}. Your club has no player rated 15+ at ${t.position} to beat as ${t.role}.`;
+  if (t.bar === null && t.role !== null) return `Players elsewhere rated 15+ at ${t.position}, scored as ${t.role}, judged ${when}. Your club has no player rated 15+ at ${t.position} to beat as ${t.role}.`;
   if (t.bar === null) return `Players elsewhere rated 15+ at ${t.position}, each scored in his best role there, judged ${when}. Your club has no player to beat here.`;
   if (t.picked && t.role !== null && t.bar !== null) {
     return `Players elsewhere rated 15+ at ${t.position} who score above ${t.who} (${t.bar.toFixed(1)}), your best here as ${t.role}, judged ${when}.`;

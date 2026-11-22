@@ -361,7 +361,12 @@ fn latest_save(s: &Store) -> i64 {
 }
 
 fn read(name: &str, list: &[&str]) -> TacticOutcome {
-    TacticOutcome::Read { name: name.into(), positions: positions(list), saved_at: Some("2026-11-19 14:53".into()) }
+    TacticOutcome::Read {
+        name: name.into(),
+        positions: positions(list),
+        roles: Vec::new(),
+        saved_at: Some("2026-11-19 14:53".into()),
+    }
 }
 
 /// The squad in a shape: the user's tactic is set to it, as the scan would have stored it.
@@ -920,4 +925,53 @@ fn realistic_rep_filters_by_contract_and_age() {
     });
     let s = open(&d);
     assert_eq!(with(&s, OptionFilters { realistic_rep: true, ..Default::default() }), vec![22, 900]);
+}
+
+#[test]
+fn tactic_roles_score_each_slot_in_its_role() {
+    let mut d = full_442();
+    // Make striker 10 great at Target Forward (heading/jumping_reach/strength) and mediocre at Poacher,
+    // and striker 11 great at Poacher (finishing/acceleration/pace/off_the_ball) and mediocre at Target Forward.
+    let target_attrs = [
+        ("heading", 20), ("jumping_reach", 20), ("strength", 20), ("bravery", 18), ("balance", 18),
+        ("finishing", 8), ("acceleration", 8), ("pace", 8), ("off_the_ball", 8),
+    ];
+    let poacher_attrs = [
+        ("finishing", 20), ("acceleration", 20), ("pace", 20), ("off_the_ball", 20), ("anticipation", 18),
+        ("heading", 6), ("jumping_reach", 6), ("strength", 6),
+    ];
+    let attr_names = d.player_attribute_keys.clone();
+    let set_attrs = |pl: &mut fm_store::PlayerPart, overrides: &[(&str, u8)]| {
+        for (k, v) in overrides {
+            let idx = attr_names.iter().position(|name| name == k).expect("known attribute");
+            pl.attributes[idx] = *v;
+        }
+    };
+    tweak(&mut d, 12, |p| set_attrs(p.player.as_mut().unwrap(), &target_attrs));
+    tweak(&mut d, 13, |p| set_attrs(p.player.as_mut().unwrap(), &poacher_attrs));
+    let (s, save) = open_with_save(&d);
+    let mut roles: Vec<Option<String>> = vec![None; 11];
+    // In SHAPE_442, slots 9 and 10 are both ST: put Poacher on slot 9 and Target Forward on slot 10.
+    roles[9] = Some("Poacher".into());
+    roles[10] = Some("Target Forward".into());
+    s.set_squad_tactic(
+        save,
+        &TacticOutcome::Read {
+            name: "Two-role 4-4-2".into(),
+            positions: positions(&SHAPE_442),
+            roles,
+            saved_at: Some("2026-11-22T12:00:00Z".into()),
+        },
+    )
+    .unwrap();
+    let v = s.squad(false).unwrap().unwrap();
+    assert_eq!(v.slots[9].role.as_deref(), Some("Poacher"));
+    assert_eq!(v.slots[10].role.as_deref(), Some("Target Forward"));
+    assert_eq!(v.slots[9].starter.as_ref().unwrap().uid, 13, "poacher specialist should take the Poacher slot");
+    assert_eq!(v.slots[9].starter.as_ref().unwrap().role, "Poacher");
+    assert_eq!(v.slots[10].starter.as_ref().unwrap().uid, 12, "target specialist should take the Target Forward slot");
+    assert_eq!(v.slots[10].starter.as_ref().unwrap().role, "Target Forward");
+    // Slots without a tactic role fall back to best role as before.
+    assert_eq!(v.slots[0].role, None);
+    assert!(v.slots[0].starter.is_some());
 }

@@ -6,6 +6,7 @@
 
 pub mod fixtures;
 
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -39,6 +40,9 @@ pub struct TacticFormat {
     records_per_slot: usize,
     max_record_gap: usize,
     position_bits: Vec<String>,
+    role_bytes_before_next: Option<usize>,
+    role_ignore_mask: u64,
+    role_bits: HashMap<u32, String>,
     name_search_back: usize,
     name_min_run: usize,
 }
@@ -56,6 +60,26 @@ impl TacticFormat {
 
     pub fn from_value(v: &Value) -> Option<TacticFormat> {
         let num = |k: &str| v.get(k)?.as_u64().map(|n| n as usize);
+        let role_bytes_before_next = num("role_bytes_before_next");
+        let role_ignore_mask = v
+            .get("role_ignore_bits")
+            .and_then(|a| a.as_array())
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|x| x.as_u64())
+                    .filter(|&b| b < 64)
+                    .fold(0u64, |m, b| m | (1u64 << b))
+            })
+            .unwrap_or(0);
+        let role_bits: HashMap<u32, String> = v
+            .get("role_bits")
+            .and_then(|o| o.as_object())
+            .map(|obj| {
+                obj.iter()
+                    .filter_map(|(k, val)| Some((k.parse::<u32>().ok().filter(|&b| b < 64)?, val.as_str()?.to_string())))
+                    .collect()
+            })
+            .unwrap_or_default();
         let fmt = TacticFormat {
             marker: hex(v.get("record_marker")?.as_str()?)?,
             position_at: num("position_at")?,
@@ -65,11 +89,24 @@ impl TacticFormat {
             records_per_slot: num("records_per_slot")?,
             max_record_gap: num("max_record_gap")?,
             position_bits: v.get("position_bits")?.as_array()?.iter().map(|p| p.as_str().map(String::from)).collect::<Option<_>>()?,
+            role_bytes_before_next,
+            role_ignore_mask,
+            role_bits,
             name_search_back: num("name_search_back")?,
             name_min_run: num("name_min_run")?,
         };
         let sane = fmt.slots > 0 && fmt.records_per_slot > 0 && !fmt.position_bits.is_empty() && fmt.position_bits.len() <= 16;
         sane.then_some(fmt)
+    }
+
+    /// The bit index for a role name in this format, if the layout maps it.
+    pub fn role_bit(&self, role: &str) -> Option<u32> {
+        self.role_bits.iter().find_map(|(&bit, name)| (name == role).then_some(bit))
+    }
+
+    /// All `(bit, role_name)` mappings in this format.
+    pub fn role_bits(&self) -> &HashMap<u32, String> {
+        &self.role_bits
     }
 
     /// Records in one tactic.
@@ -92,6 +129,9 @@ pub struct SaveTactic {
     /// The in-possession position of each slot, in the order the save holds them (as the layout names them, so a
     /// sweeper is "SW").
     pub positions: Vec<String>,
+    /// The in-possession role of each slot, aligned with `positions` (`None` when the layout has no role map or the
+    /// bit is not recognised).
+    pub roles: Vec<Option<String>>,
 }
 
 /// Is there a slot record at `i`? The marker, a single-bit position the layout names, and the fixed check bytes.
@@ -120,6 +160,26 @@ fn tactic_of(data: &[u8], run: &[usize], f: &TacticFormat) -> Option<SaveTactic>
     if positions.iter().filter(|p| *p == "GK").count() != 1 {
         return None;
     }
+    let roles: Vec<Option<String>> = (0..f.slots)
+        .map(|s| {
+            let role_len = f.role_bytes_before_next?;
+            if role_len != 8 || f.records_per_slot < 2 || f.role_bits.is_empty() {
+                return None;
+            }
+            let ip = run[s * f.records_per_slot];
+            let next = run[s * f.records_per_slot + 1];
+            if next < ip + role_len || next > data.len() {
+                return None;
+            }
+            let raw = u64::from_le_bytes(data[next - role_len..next].try_into().ok()?);
+            let mask = raw & !f.role_ignore_mask;
+            if mask.count_ones() == 1 {
+                f.role_bits.get(&mask.trailing_zeros()).cloned()
+            } else {
+                None
+            }
+        })
+        .collect();
     // the name: the second-to-last printable run before the first record (the last is the style and its code)
     let first = run[0];
     let from = first.saturating_sub(f.name_search_back);
@@ -141,7 +201,7 @@ fn tactic_of(data: &[u8], run: &[usize], f: &TacticFormat) -> Option<SaveTactic>
     }
     runs.retain(|r| r.len() >= f.name_min_run);
     let name = runs.len().checked_sub(2).map(|k| String::from_utf8_lossy(runs[k]).trim().to_string()).unwrap_or_default();
-    Some(SaveTactic { name, positions })
+    Some(SaveTactic { name, positions, roles })
 }
 
 /// What a search of some decompressed data found.

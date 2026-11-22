@@ -164,3 +164,20 @@ scan's last step (`fm-sync/src/tactic.rs`, a `tactic` line in the scan output), 
 real scan prints the tactic line, and the Squad screen shows the 5-2-3 with the user's players. The user has no tactic
 slots; the "1" beside a tactic's name is its place in their list (a "+" adds another). If a second tactic is ever added,
 how the game marks the one in use is untested; the reader takes the first.
+
+## In-possession roles decoded (2026-11-22)
+
+Controlled saves of `Test G - PSG.fm` across all 40 FM27 in-possession roles revealed where the role is stored:
+
+- **Location:** the last 8 bytes of each in-possession slot record (`oop - 8..oop`, immediately before its paired
+  out-of-possession `44 00 02` record) hold a little-endian `u64` bitfield.
+- **Format:** exactly two bits are set in every observed role:
+  - One duty/tier bit in `{21, 22, 23}` (`0x20`/`0x40`/`0x80` in byte 2).
+  - One unique role bit in `0..63` identifying the role globally across all positions.
+- **Side byte (`ip + 5`):** verified from the same saves — `0x00` is centre/sole slot, `0x10` is left, `0x20` is right.
+- **All 40 FM27 IP roles** are recorded in `layouts/fm27-27.0.json` under `save_file.tactic.role_bits` (with
+  `role_bytes_before_next: 8` and `role_ignore_bits: [21, 22, 23]`).
+- **Wired end-to-end (schema 16):** `fm-save` decodes `SaveTactic.roles`, `fm-sync` stores them in
+  `squad_tactic.roles`, and `Store::squad` scores each slot's Best XI assignment, depth list, cover verdict, and
+  default transfer-target role in that slot's tactic role (falling back to each player's best role at the position
+  when a slot's role is absent or unrecognised).

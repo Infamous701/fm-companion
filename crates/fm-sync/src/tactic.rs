@@ -29,6 +29,7 @@ pub fn find_save_tactic(layout: &Layout, save_name: Option<&str>, cloud: Option<
         Ok(Some(t)) => TacticOutcome::Read {
             name: t.name,
             positions: t.positions,
+            roles: t.roles,
             saved_at: std::fs::metadata(&path)
                 .and_then(|m| m.modified())
                 .ok()
@@ -61,7 +62,7 @@ mod tests {
     use std::path::PathBuf;
 
     use fm_layout::LayoutSet;
-    use fm_save::fixtures::{save_with_tactic, save_without_tactic};
+    use fm_save::fixtures::{save_with_tactic, save_with_tactic_roles, save_without_tactic};
     use fm_save::TacticFormat;
     use fm_store::TacticOutcome;
 
@@ -96,11 +97,25 @@ mod tests {
         let set = layouts();
         let layout = set.get("fm27-27.1").unwrap();
         let fmt = TacticFormat::from_layout(layout).unwrap();
-        let dir = games_with("ok", Some(&save_with_tactic(&fmt, "Positive 5-2-3 DM Wide", &SHAPE)));
+        let role_list = [
+            Some("Ball-Playing Goalkeeper"),
+            Some("Wing-Back"),
+            Some("Centre-Back"),
+            Some("Ball-Playing Centre-Back"),
+            Some("Inside Wing-Back"),
+            Some("Defensive Midfielder"),
+            Some("Wide Centre-Back"),
+            Some("Deep-Lying Playmaker"),
+            Some("Wide Forward"),
+            Some("Centre Forward"),
+            Some("Winger"),
+        ];
+        let dir = games_with("ok", Some(&save_with_tactic_roles(&fmt, "Positive 5-2-3 DM Wide", &SHAPE, &role_list)));
         let o = find_save_tactic(layout, Some("Test G - PSG"), Some(false), None, dir.to_str());
-        let TacticOutcome::Read { name, positions, saved_at } = o else { panic!("not read: {o:?}") };
+        let TacticOutcome::Read { name, positions, roles, saved_at } = o else { panic!("not read: {o:?}") };
         assert_eq!(name, "Positive 5-2-3 DM Wide");
         assert_eq!(positions, SHAPE.map(String::from).to_vec());
+        assert_eq!(roles, role_list.map(|r| r.map(String::from)).to_vec());
         let when = saved_at.expect("the file's time");
         assert!(when.ends_with('Z') && when.len() == 20, "{when}");
         std::fs::remove_dir_all(dir).ok();

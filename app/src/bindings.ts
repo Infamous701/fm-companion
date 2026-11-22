@@ -480,6 +480,10 @@ future: boolean, };
 
 export type SlotPick = { index: number, position: string, 
 /**
+ * The slot's in-possession role from the saved tactic, if known.
+ */
+role: string | null, 
+/**
  * `None` when nobody at the club is rated 15+ at the position (or the only one starts elsewhere).
  */
 starter: DepthEntry | null, cover: Cover, 

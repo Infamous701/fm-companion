@@ -271,7 +271,7 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
     let games = std::env::var("FM_GAMES").ok();
     let outcome = crate::tactic::find_save_tactic(layout, data.save_name.as_deref(), data.save_cloud, home.as_deref(), games.as_deref());
     progress(Progress::Line(match &outcome {
-        TacticOutcome::Read { name, positions, saved_at } => format!(
+        TacticOutcome::Read { name, positions, saved_at, .. } => format!(
             "tactic       {name}: {} (saved {})  [{}]",
             positions.join(" "),
             saved_at.as_deref().unwrap_or("at an unknown time"),
