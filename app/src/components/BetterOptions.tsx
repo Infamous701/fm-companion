@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { formatMonthYear } from "../lib/format";
 import { formatMoney, formatWage } from "../lib/money";
+import { useNav } from "../lib/nav";
 import { loadJson, saveJson } from "../lib/persist";
 import {
   gapLabel,
@@ -19,6 +20,7 @@ import {
   NO_FILTERS,
   suggestedLimits,
   targetHint,
+  targetPlayersAsk,
   TARGETS_SHOWN,
   type Limits,
   type TargetFilters,
@@ -44,6 +46,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
  */
 export function BetterOptions({ target, view, club, onOpen }: { target: Target; view: SquadView; club: ClubRow | null; onOpen: (uid: number) => void }) {
   const { money } = useApp();
+  const { openPlayers } = useNav();
   const [mode, setMode] = useState<OptionModeChoice>(() => loadJson(MODE_KEY, "anywhere", isMode));
   const key = limitsKey(view.club_uid);
   const stored = loadJson<Limits | null>(key, null, (v): v is Limits | null => v === null || isLimits(v));
@@ -257,6 +260,20 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
         </table>
       )}
 
+      {rows !== null && rows.length > 0 && openPlayers && (
+        <p className="squad-see-all">
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              const ask = targetPlayersAsk(target, realistic, limits, filters, view.at_pa);
+              openPlayers(ask.filters, ask.columns);
+            }}
+          >
+            See all in Players
+          </button>
+        </p>
+      )}
     </section>
   );
 }

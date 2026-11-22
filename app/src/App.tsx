@@ -108,7 +108,11 @@ function Shell() {
         </Drawer>
       )}
 
-      <NavProvider value={{ openClub: (uid) => onSearch({ kind: "club", uid }), openNation }}>
+      <NavProvider value={{
+        openClub: (uid) => onSearch({ kind: "club", uid }),
+        openNation,
+        openPlayers: (filters, columns) => onSearch({ kind: "filters", filters, columns }),
+      }}>
       <main className={view === "players" || view === "staff" || view === "clubs" || view === "shortlists" ? "page wide" : "page"}>
         {/* kept mounted, so the filters and the page survive a visit to another screen */}
         <div className="players-view" hidden={view !== "players"}>

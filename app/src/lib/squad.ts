@@ -205,6 +205,31 @@ export function targetFilters(position: string, realistic: boolean, limits: Limi
   return f;
 }
 
+/** Filters and role column for "See all in Players" from Transfer targets. */
+export function targetPlayersAsk(
+  target: Pick<Target, "position" | "role" | "bar">,
+  realistic: boolean,
+  limits: Limits,
+  extra: TargetFilters,
+  atPa: boolean,
+): { filters: Filter[]; columns?: string[] } {
+  const filters = targetFilters(target.position, realistic, limits);
+  if (target.role && target.bar !== null) {
+    const field = `${atPa ? "role_pa" : "role"}.${target.role}`;
+    filters.push({ field, op: "gte", value: Number(target.bar.toFixed(1)) });
+  }
+  const minAge = extra.wonderkid ? extra.min_age : extra.min_age;
+  if (minAge !== null) filters.push({ field: "age", op: "gte", value: minAge });
+  const maxAge = extra.wonderkid ? (extra.max_age !== null ? Math.min(extra.max_age, 21) : 21) : extra.max_age;
+  if (maxAge !== null) filters.push({ field: "age", op: "lte", value: maxAge });
+  if (extra.wonderkid) filters.push({ field: "pa", op: "gte", value: 150 });
+  if (extra.listed) filters.push({ field: "listing", op: "in", value: ["transfer", "loan", "both"] });
+  return {
+    filters,
+    columns: target.role ? [`role.${target.role}`] : undefined,
+  };
+}
+
 /** What else the transfer targets must be (kept for every club, in local storage). */
 export interface TargetFilters {
   min_age: number | null;

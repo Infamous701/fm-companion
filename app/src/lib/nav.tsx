@@ -3,12 +3,15 @@
 // name is plain text and not a link.
 
 import { createContext, useContext } from "react";
+import type { Filter } from "../bindings";
 
 export interface Nav {
   /** Opens this club's profile on the Clubs screen. */
   openClub?: (uid: number) => void;
   /** Opens this nation's national teams on the Nations screen. */
   openNation?: (uid: number) => void;
+  /** Opens the Players screen with these filters and optional extra columns. */
+  openPlayers?: (filters: Filter[], columns?: string[]) => void;
 }
 
 const NavContext = createContext<Nav>({});

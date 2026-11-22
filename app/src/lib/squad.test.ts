@@ -2,7 +2,7 @@ import type { OtherPosition, SlotPick } from "../bindings";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MONEY, type MoneySetting } from "./money";
 import { POSITION_SPOTS } from "./pitch";
-import { coverLabel, DEPTH_SHOWN, depthRows, keepSlot, ageFromText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, TARGETS_SHOWN, limitsKey, limitText, OPTION_MODES, savedLabel, scoreHeading, slotEmptyText, slotSpots, SQUAD_VIEWS, suggestedLimits } from "./squad";
+import { coverLabel, DEPTH_SHOWN, depthRows, keepSlot, ageFromText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, targetPlayersAsk, TARGETS_SHOWN, limitsKey, limitText, OPTION_MODES, savedLabel, scoreHeading, slotEmptyText, slotSpots, SQUAD_VIEWS, suggestedLimits } from "./squad";
 
 describe("slotSpots", () => {
   it("puts a lone position on its spot", () => {
@@ -238,6 +238,31 @@ describe("better options", () => {
       { field: "pos.GK", op: "gte", value: 15 },
       { field: "wage", op: "lte", value: 345_000 },
     ]);
+  });
+
+  it("adds role score, column, age, wonderkid, and listing filters for See all in Players", () => {
+    const l = { value: 26_000_000, wage: 345_000 };
+    expect(
+      targetPlayersAsk(
+        { position: "ST", role: "Poacher", bar: 17.44 },
+        true,
+        l,
+        { min_age: 18, max_age: 24, contract_ending: false, listed: true, wonderkid: true },
+        false,
+      ),
+    ).toEqual({
+      filters: [
+        { field: "pos.ST", op: "gte", value: 15 },
+        { field: "value", op: "lte", value: 26_000_000 },
+        { field: "wage", op: "lte", value: 345_000 },
+        { field: "role.Poacher", op: "gte", value: 17.4 },
+        { field: "age", op: "gte", value: 18 },
+        { field: "age", op: "lte", value: 21 },
+        { field: "pa", op: "gte", value: 150 },
+        { field: "listing", op: "in", value: ["transfer", "loan", "both"] },
+      ],
+      columns: ["role.Poacher"],
+    });
   });
 
   it("keeps the limits per club", () => {

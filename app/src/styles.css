@@ -6387,6 +6387,10 @@ button.cmp-label.on {
 .squad-options-table {
   font-size: 0.82rem;
 }
+.squad-see-all {
+  margin: 10px 0 0;
+  font-size: 0.85rem;
+}
 .squad-club-cell {
   white-space: nowrap;
 }
