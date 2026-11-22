@@ -624,6 +624,20 @@ value: number | null,
  */
 wage: number | null, contract_expires: string | null, };
 
+export type StaffAreaStatus = "missing" | "thin" | "covered";
+
+export type ClubStaffMember = { uid: number, name: string, age: number | null, nation_uid: number | null, job_type: number | null, preferred_job: number | null, ca: number | null, pa: number | null, wage: number | null, contract_expires: string | null, score: number, score_now: number, score_at_pa: number, };
+
+export type StaffAreaSummary = { id: string, label: string, group: string, status: StaffAreaStatus, count: number, best_score: number | null, best_uid: number | null, best_name: string | null, key_attributes: Array<string>, staff: Array<ClubStaffMember>, };
+
+export type StaffSquadView = { club_uid: number, club_name: string, at_pa: boolean, total_staff: number, top_wage: number | null, areas: Array<StaffAreaSummary>, };
+
+export type StaffOptionFilters = { free_agents_only: boolean, realistic_rep: boolean, max_wage: number | null, preferred_job_only: boolean, };
+
+export type StaffOptionsQuery = { area_id: string, at_pa: boolean, above: number, limit: number | null, filters: StaffOptionFilters, };
+
+export type StaffOptionRow = { uid: number, name: string, age: number | null, nation_uid: number | null, club_uid: number | null, club_name: string | null, job_type: number | null, preferred_job: number | null, ca: number | null, pa: number | null, score: number, score_now: number, score_at_pa: number, wage: number | null, contract_expires: string | null, };
+
 export type StaffProfile = { person: PersonView, ca: number, pa: number, home_reputation: number | null, current_reputation: number | null, world_reputation: number | null, preferred_job: number | null, attributes: Array<NamedValue>, 
 /**
  * Projected attributes if they reach PA (`crate::staff_potential`); `None` when PA is not above CA

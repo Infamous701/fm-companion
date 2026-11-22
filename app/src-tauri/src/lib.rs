@@ -12,7 +12,8 @@ use std::sync::{Arc, Mutex};
 use fm_layout::LayoutSet;
 use fm_store::{
     AtPa, ClubProfile, ClubRow, DbSummary, DepthEntry, FieldDef, Page, PersonHit, PersonLists, PlaceHit, PlayerProfile, PlayerRow, Preset, PresetDef, Query,
-    Shortlist, ShortlistEntry, SquadView, OptionRow, OptionsQuery, StaffProfile, StaffRow, Store, Subject, Suggested,
+    Shortlist, ShortlistEntry, SquadView, StaffOptionRow, StaffOptionsQuery, StaffProfile, StaffRow, StaffSquadView,
+    OptionRow, OptionsQuery, Store, Subject, Suggested,
 };
 use serde::Serialize;
 use tauri::{Emitter, Manager};
@@ -271,6 +272,18 @@ fn squad_options(state: tauri::State<AppState>, query: OptionsQuery) -> Result<V
 #[tauri::command]
 fn squad(state: tauri::State<AppState>, at_pa: Option<bool>) -> Result<Option<SquadView>, String> {
     with_store(&state, |s| db(s.squad(at_pa.unwrap_or(false))))
+}
+
+/// Backroom staff coverage overview for the user's club.
+#[tauri::command]
+fn staff_squad(state: tauri::State<AppState>, at_pa: Option<bool>) -> Result<Option<StaffSquadView>, String> {
+    with_store(&state, |s| db(s.staff_squad(at_pa.unwrap_or(false))))
+}
+
+/// Better staff targets elsewhere (or free agents) who beat `query.above` in `query.area_id`.
+#[tauri::command]
+fn staff_options(state: tauri::State<AppState>, query: StaffOptionsQuery) -> Result<Vec<StaffOptionRow>, String> {
+    with_store(&state, |s| db(s.staff_options(&query)))
 }
 
 /// A nation's national teams, men's and women's, with their squads.
@@ -594,6 +607,8 @@ pub fn run() {
             squad,
             squad_options,
             squad_role,
+            staff_squad,
+            staff_options,
             roles_at,
             national_profile,
             person_photo,

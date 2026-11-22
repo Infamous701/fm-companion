@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import type { ClubRow, DepthEntry, OtherPosition, SlotPick, SquadView } from "../bindings";
+import type { ClubRow, DepthEntry, OtherPosition, SlotPick, SquadView, StaffSquadView } from "../bindings";
 import { Badge, ListBadge, ListPhoto } from "../components/Badge";
 import { BetterOptions } from "../components/BetterOptions";
 import { Drawer } from "../components/Drawer";
 import { OpenPerson } from "../components/ClubProfileView";
 import { SquadPitch } from "../components/SquadPitch";
+import { StaffSquad } from "../components/StaffSquad";
 import { api } from "../lib/api";
 import { LEVEL_KIND, levelWord, reputationLevelWord } from "../lib/clubLevels";
 import { useApp } from "../lib/context";
@@ -30,11 +31,15 @@ import {
 } from "../lib/squad";
 
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: SquadView | null };
+type StaffLoad = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: StaffSquadView | null };
+type SquadTab = "players" | "staff";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const VIEW_KEY = "squad.view";
+const TAB_KEY = "squad.tab";
 const isView = (v: unknown): v is SquadViewChoice => v === "now" || v === "pa";
+const isTab = (v: unknown): v is SquadTab => v === "players" || v === "staff";
 
 /**
  * The user's club: a header with its badge, nation and league; the best XI on a pitch in the shape of the user's own
@@ -44,14 +49,16 @@ const isView = (v: unknown): v is SquadViewChoice => v === "now" || v === "pa";
 export function Squad() {
   const { dataVersion } = useApp();
   const [load, setLoad] = useState<Load>({ state: "loading" });
+  const [staffLoad, setStaffLoad] = useState<StaffLoad>({ state: "loading" });
   const [club, setClub] = useState<ClubRow | null>(null);
   const [attempt, setAttempt] = useState(0);
   // today's scores or everyone at his potential, remembered between visits
   const [mode, setMode] = useState<SquadViewChoice>(() => loadJson(VIEW_KEY, "now", isView));
+  const [tab, setTab] = useState<SquadTab>(() => loadJson(TAB_KEY, "players", isTab));
   // what is picked on the pitch: a slot (and its position, so a new scan keeps the same position on show) or a
   // position the tactic does not use
   const [selected, setSelected] = useState<Picked>({ index: 0, position: null, other: false });
-  const [openUid, setOpenUid] = useState<number | null>(null);
+  const [openPerson, setOpenPerson] = useState<{ kind: "player" | "staff"; uid: number } | null>(null);
   // the panel under the club card: who covers the slot, or who could replace the starter
   const [panel, setPanel] = useState<"depth" | "options">("depth");
 
@@ -76,9 +83,26 @@ export function Squad() {
     };
   }, [dataVersion, attempt, mode]);
 
+  useEffect(() => {
+    if (tab !== "staff") return;
+    let cancelled = false;
+    setStaffLoad((prev) => (prev.state === "ready" ? prev : { state: "loading" }));
+    api
+      .staffSquad(mode === "pa")
+      .then((value) => !cancelled && setStaffLoad({ state: "ready", value }))
+      .catch((e) => !cancelled && setStaffLoad({ state: "error", message: message(e) }));
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, dataVersion, attempt, mode]);
+
   const chooseMode = (m: SquadViewChoice) => {
     saveJson(VIEW_KEY, m);
     setMode(m);
+  };
+  const chooseTab = (t: SquadTab) => {
+    saveJson(TAB_KEY, t);
+    setTab(t);
   };
 
   if (load.state === "loading") return <p className="muted">Reading your squad…</p>;
@@ -110,8 +134,24 @@ export function Squad() {
 
   return (
     <div className="squad-screen">
-      <ClubHeader view={view} club={thisClub} />
-      {slot === null && other === null ? (
+      <ClubHeader view={view} club={thisClub} tab={tab} onTab={chooseTab} />
+      {tab === "staff" ? (
+        staffLoad.state === "loading" ? (
+          <p className="muted">Loading backroom staff…</p>
+        ) : staffLoad.state === "error" ? (
+          <p className="field-error">{staffLoad.message}</p>
+        ) : staffLoad.value === null ? (
+          <p className="muted">{NO_CLUB_TEXT}.</p>
+        ) : (
+          <StaffSquad
+            view={staffLoad.value}
+            club={thisClub}
+            mode={mode}
+            onMode={chooseMode}
+            onOpen={(uid) => setOpenPerson({ kind: "staff", uid })}
+          />
+        )
+      ) : slot === null && other === null ? (
         <div className="squad-side squad-side-alone">
           {thisClub && <ClubCard club={thisClub} />}
           <section className="card squad-notactic" role="note">
@@ -141,21 +181,34 @@ export function Squad() {
               onMode={chooseMode}
               panel={panel}
               onPanel={setPanel}
-              onOpen={setOpenUid}
+              onOpen={(uid) => setOpenPerson({ kind: "player", uid })}
             />
           </div>
         </div>
       )}
-      {openUid !== null && (
-        <Drawer title="Player profile" onClose={() => setOpenUid(null)}>
-          <OpenPerson person={{ kind: "player", uid: openUid }} />
+      {openPerson !== null && (
+        <Drawer
+          title={openPerson.kind === "staff" ? "Staff profile" : "Player profile"}
+          onClose={() => setOpenPerson(null)}
+        >
+          <OpenPerson person={openPerson} />
         </Drawer>
       )}
     </div>
   );
 }
 
-function ClubHeader({ view, club }: { view: SquadView; club: ClubRow | null }) {
+function ClubHeader({
+  view,
+  club,
+  tab,
+  onTab,
+}: {
+  view: SquadView;
+  club: ClubRow | null;
+  tab: SquadTab;
+  onTab: (t: SquadTab) => void;
+}) {
   const level = reputationLevelWord(club?.reputation_level);
   const saved = savedLabel(view.tactic?.saved_at);
   const caption = view.tactic ? [view.tactic.name || "Your tactic", saved].filter(Boolean).join(" · ") : null;
@@ -186,14 +239,24 @@ function ClubHeader({ view, club }: { view: SquadView; club: ClubRow | null }) {
           {level && <span>{level} reputation</span>}
         </div>
       </div>
-      {caption && (
-        <div className="squad-shape-box">
-          <span className="squad-shape" title={title}>
-            {caption}
-          </span>
+      <div className="squad-head-actions">
+        <div className="squad-switch" role="group" aria-label="Squad view">
+          <button type="button" aria-pressed={tab === "players"} onClick={() => onTab("players")}>
+            Players
+          </button>
+          <button type="button" aria-pressed={tab === "staff"} onClick={() => onTab("staff")}>
+            Staff
+          </button>
         </div>
-      )}
-      {stale && (
+        {tab === "players" && caption && (
+          <div className="squad-shape-box">
+            <span className="squad-shape" title={title}>
+              {caption}
+            </span>
+          </div>
+        )}
+      </div>
+      {tab === "players" && stale && (
         <p className="squad-note" role="note">
           The last read of your save failed, so this is the tactic as of the read before: {stale}
         </p>

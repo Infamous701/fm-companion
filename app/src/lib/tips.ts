@@ -72,6 +72,7 @@ export const TIPS: Tip[] = [
   { id: "staff-pa", added: "2026-11-21", text: "In a staff member's profile, switch from CA to PA in the Attributes card to see their projected attributes if they reach their potential." },
   { id: "role-focus", added: "2026-11-21", text: "In a player's Forecast or PA view, pick a role and switch to Role focus to estimate how his headroom would concentrate into that role's key attributes." },
   { id: "player-forecast-3y", added: "2026-11-21", text: "In any player's profile, switch to Forecast to see their projected ability and attributes 3 years from now — including aging decline for veterans." },
+  { id: "squad-staff", added: "2026-11-22", text: "On the Squad screen, switch to Staff to check your backroom coaching, scouting, medical and management coverage gaps (at CA or PA) and find realistic or free-agent upgrades." },
 ];
 
 /**

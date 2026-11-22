@@ -27,8 +27,11 @@ import type {
   ShortlistEntry,
   Shortlist,
   SquadView,
+  StaffOptionRow,
+  StaffOptionsQuery,
   StaffProfile,
   StaffRow,
+  StaffSquadView,
   Subject,
   Suggested,
 } from "../bindings";
@@ -72,6 +75,10 @@ export const api = {
   squadOptions: (query: OptionsQuery) => call<OptionRow[]>("squad_options", { query }),
   /** The club's players at a position scored in one chosen role, best first, the XI tagged (the role picker). */
   squadRole: (position: string, role: string, atPa: boolean) => call<DepthEntry[]>("squad_role", { position, role, atPa }),
+  /** Backroom staff coverage overview for the user's club. */
+  staffSquad: (atPa: boolean) => call<StaffSquadView | null>("staff_squad", { atPa }),
+  /** Better staff targets elsewhere (or free agents) who beat `query.above` in `query.area_id`. */
+  staffOptions: (query: StaffOptionsQuery) => call<StaffOptionRow[]>("staff_options", { query }),
   /** The roles offered at a position. */
   rolesAt: (position: string) => call<string[]>("roles_at", { position }),
   /** A nation's national teams, men's and women's, with everyone in their squads. */

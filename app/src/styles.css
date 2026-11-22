@@ -6450,3 +6450,138 @@ button.cmp-label.on {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+/* Staff squad overview & targets */
+.squad-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.staff-squad-overview {
+  padding: 14px 16px;
+}
+.staff-squad-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.staff-total {
+  margin-left: auto;
+  font-size: 0.82rem;
+}
+.staff-pill,
+.staff-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+.staff-pill-covered,
+.staff-badge-covered {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.staff-pill-thin,
+.staff-badge-thin {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.staff-pill-missing,
+.staff-badge-missing {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+.staff-group + .staff-group {
+  margin-top: 14px;
+}
+.staff-group-title {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.staff-area-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 8px;
+}
+.staff-area-card {
+  text-align: left;
+  padding: 10px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.staff-area-card:hover {
+  border-color: var(--border-strong);
+}
+.staff-area-card.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.staff-area-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.staff-area-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.staff-area-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 0.8rem;
+}
+.staff-area-score {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.staff-area-best {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.staff-area-count {
+  font-size: 0.75rem;
+}
+.staff-key-attrs {
+  margin: 4px 0 10px;
+  font-size: 0.8rem;
+}
+.staff-targets-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.staff-targets-head h3 {
+  margin: 0;
+}
+.staff-club-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.staff-gain {
+  color: var(--ok);
+  font-size: 0.78rem;
+}

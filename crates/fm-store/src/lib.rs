@@ -16,6 +16,7 @@ pub mod role_scores;
 pub mod roles;
 pub mod squad;
 pub mod staff_potential;
+pub mod staff_squad;
 mod profile;
 mod query;
 mod user;
@@ -43,6 +44,10 @@ pub use query::{
 pub use role_scores::RoleScore;
 pub use options::{OptionFilters, OptionRow, OptionsQuery, MAX_OPTIONS};
 pub use squad::{Cover, DepthEntry, OtherPosition, SlotPick, SquadView, TacticInfo, TacticOutcome};
+pub use staff_squad::{
+    ClubStaffMember, StaffAreaStatus, StaffAreaSummary, StaffOptionFilters, StaffOptionRow,
+    StaffOptionsQuery, StaffSquadView,
+};
 pub use roles::{BestRole, PlayerRoles, PositionRoles, RoleRating};
 pub use user::{
     PersonLists, Preset, PresetDef, Shortlist, ShortlistEntry, MAX_BULK, MAX_LIST_NAME, MAX_NOTE,
