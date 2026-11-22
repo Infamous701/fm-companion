@@ -3,10 +3,20 @@
 const fs = require('fs'); const { DatabaseSync } = require('node:sqlite');
 const F = JSON.parse(fs.readFileSync(__dirname + '/../../roles/fm27.json', 'utf8')), S = F.scoring, roles = F.roles.filter(r => r.phase === S.phase);
 const ORDER = ['GK', 'DL', 'DC', 'DR', 'WBL', 'WBR', 'DM', 'ML', 'MC', 'MR', 'AML', 'AMC', 'AMR', 'ST'];
+const calibrate = (pos, raw) => {
+  const c = S.calibration;
+  if (!c) return raw;
+  const g = c.groups[pos], p = g && c.positions[g];
+  if (!p) return raw;
+  const lin = (raw - p.intercept) / p.slope;
+  if (lin <= c.soft_cap_start) return Math.max(c.min, lin);
+  return Math.min(c.max, c.soft_cap_start + (c.max - c.soft_cap_start) * Math.tanh((lin - c.soft_cap_start) / c.soft_cap_width));
+};
 const score = (a, rt, pos, r) => {
   const sum = xs => (xs || []).reduce((t, x) => t + a[x], 0);
   const att = (S.key * sum(r.key) + S.preferable * sum(r.preferable) + S.unnecessary * sum(r.unnecessary)) / (S.key * r.key.length + S.preferable * r.preferable.length);
-  return att + S.familiarity.per_point * (Math.max(rt[pos] ?? 1, r.moves_to ? (rt[r.moves_to] ?? 1) : 1) - S.familiarity.full);
+  const raw = att + S.familiarity.per_point * (Math.max(rt[pos] ?? 1, r.moves_to ? (rt[r.moves_to] ?? 1) : 1) - S.familiarity.full);
+  return calibrate(pos, raw);
 };
 const db = new DatabaseSync((process.env.DB_LIVERPOOL || 'fm-liverpool.db'), { readOnly: true });
 const load = uid => ({

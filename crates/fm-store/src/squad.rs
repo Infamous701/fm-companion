@@ -9,8 +9,8 @@ use serde::Serialize;
 
 use crate::{Result, Store};
 
-/// How far behind the starter a backup may be (on the role score scale) and still count as cover.
-const COVER_GAP: f64 = 1.0;
+/// How far behind the starter a backup may be (on the calibrated 1-20 role score scale, ~18 CA) and still count as cover.
+const COVER_GAP: f64 = 1.8;
 
 /// The lowest position rating that counts on the Squad screen: the game's "Accomplished" (12-14 is "Competent";
 /// checked in the game, docs/verification.md). The profile's role list keeps 12+, the game's own listing threshold.
@@ -39,7 +39,7 @@ pub fn cover(starter: f64, backups: &[f64], needed: usize) -> Cover {
     if backups.is_empty() {
         return Cover::None;
     }
-    let close = backups.iter().filter(|b| starter - **b <= COVER_GAP).count();
+    let close = backups.iter().filter(|b| starter - **b <= COVER_GAP + 1e-9).count();
     if close >= needed.max(1) {
         Cover::Covered
     } else {
@@ -528,7 +528,7 @@ impl Store {
                 for e in depth.iter_mut() {
                     e.future = !e.first_team
                         && !in_xi.contains(&e.uid)
-                        && top - e.score_at_pa.unwrap_or(e.score) <= COVER_GAP;
+                        && top - e.score_at_pa.unwrap_or(e.score) <= COVER_GAP + 1e-9;
                 }
             }
             // only first-team players cover today; judged at PA, everyone outside the XI is a backup like any other

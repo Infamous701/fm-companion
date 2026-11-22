@@ -5,16 +5,18 @@
 //! For one role at one position:
 //!
 //! ```text
-//! score = (key * sum(key attributes) + preferable * sum(preferable attributes)
-//!          + unnecessary * sum(unnecessary attributes)) / (key * #key + preferable * #preferable)
-//!         + per_point * (familiarity - full)
+//! raw = (key * sum(key attributes) + preferable * sum(preferable attributes)
+//!        + unnecessary * sum(unnecessary attributes)) / (key * #key + preferable * #preferable)
+//!       + per_point * (familiarity - full)
 //! ```
 //!
 //! where `familiarity` is his rating at the position, or at the role's `moves_to` position if that is
-//! higher. Roles are listed only at positions rated `min_position_rating` or more. The score is a
-//! weighted average of attributes on the 1-20 scale, so it reads like an attribute. Scores closer than
-//! the file's `scoring.close` (0.3) are near-ties: the order the game lists such roles in is not
-//! predictable from attributes. That is a research finding only; nothing here reads it.
+//! higher. Roles are listed only at positions rated `min_position_rating` or more. When `scoring.calibration`
+//! is present, `raw` is mapped per position group onto FM's CA-equivalent 1-20 scale (`(raw - intercept) / slope`)
+//! with a smooth soft cap above `soft_cap_start` toward `max` (20.0). Because the mapping is strictly
+//! monotonic per position, within-position role order is unchanged while removing the 200-CA cap bias
+//! against defenders, wing-backs, and goalkeepers. Scores closer than the file's `scoring.close` (0.3)
+//! are near-ties on the raw scale; that is a research finding only and nothing here reads it.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -41,6 +43,24 @@ struct Scoring {
     unnecessary: f64,
     familiarity: Familiarity,
     min_position_rating: i64,
+    #[serde(default)]
+    calibration: Option<Calibration>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Calibration {
+    min: f64,
+    max: f64,
+    soft_cap_start: f64,
+    soft_cap_width: f64,
+    groups: HashMap<String, String>,
+    positions: HashMap<String, PositionCalibration>,
+}
+
+#[derive(Debug, Deserialize)]
+struct PositionCalibration {
+    intercept: f64,
+    slope: f64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -73,6 +93,18 @@ fn load(json: &str) -> Result<Model, String> {
     let s = &file.scoring;
     if s.key * file.roles.len() as f64 <= 0.0 || s.preferable < 0.0 || s.min_position_rating < 1 {
         return Err("bad scoring numbers".into());
+    }
+    if let Some(cal) = &s.calibration {
+        if !(cal.min < cal.soft_cap_start && cal.soft_cap_start < cal.max && cal.soft_cap_width > 0.0) {
+            return Err("bad calibration bounds".into());
+        }
+        for pos in POSITION_ORDER {
+            let group = cal.groups.get(pos).ok_or_else(|| format!("calibration missing group for {pos}"))?;
+            let pc = cal.positions.get(group).ok_or_else(|| format!("calibration missing position {group}"))?;
+            if !(pc.slope > 0.0) {
+                return Err(format!("calibration non-positive slope for {group}"));
+            }
+        }
     }
     let roles: Vec<RoleDef> = file.roles.into_iter().filter(|r| r.phase == file.scoring.phase).collect();
     for r in &roles {
@@ -140,6 +172,19 @@ pub fn roles_at(position: &str) -> Vec<String> {
     }
 }
 
+fn calibrate(cal: Option<&Calibration>, pos: &str, raw: f64) -> f64 {
+    let Some(cal) = cal else { return raw };
+    let Some(group) = cal.groups.get(pos) else { return raw };
+    let Some(pc) = cal.positions.get(group) else { return raw };
+    let lin = (raw - pc.intercept) / pc.slope;
+    if lin <= cal.soft_cap_start {
+        lin.max(cal.min)
+    } else {
+        (cal.soft_cap_start + (cal.max - cal.soft_cap_start) * ((lin - cal.soft_cap_start) / cal.soft_cap_width).tanh())
+            .min(cal.max)
+    }
+}
+
 /// Rates the in-possession roles from attributes (1-20) and position ratings (1-20, all positions).
 /// `None` when no position qualifies. A role is skipped when an attribute it needs is missing.
 pub fn rate(attributes: &HashMap<String, f64>, ratings: &HashMap<String, i64>) -> Option<PlayerRoles> {
@@ -165,9 +210,10 @@ pub fn rate(attributes: &HashMap<String, f64>, ratings: &HashMap<String, i64>) -
             let here = ratings.get(pos).copied().unwrap_or(1);
             let there = r.moves_to.as_deref().and_then(|m| ratings.get(m).copied()).unwrap_or(1);
             let familiarity = here.max(there) as f64;
+            let raw = attr + s.familiarity.per_point * (familiarity - s.familiarity.full);
             roles.push(RoleRating {
                 name: r.name.clone(),
-                score: attr + s.familiarity.per_point * (familiarity - s.familiarity.full),
+                score: calibrate(s.calibration.as_ref(), pos, raw),
                 key: r.key.clone(),
                 preferable: r.preferable.clone(),
                 unnecessary: r.unnecessary.clone(),
@@ -244,7 +290,7 @@ mod tests {
     }
 
     #[test]
-    fn a_flat_player_scores_his_attribute_level_with_the_familiarity_term() {
+    fn a_flat_player_scores_his_calibrated_attribute_level() {
         let names = all_attribute_names();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
         let a = attrs(&[], 10.0, &refs);
@@ -253,9 +299,9 @@ mod tests {
         // DC is under the listing threshold, ST at 20 has no familiarity term.
         assert_eq!(r.positions.len(), 1);
         assert_eq!(r.positions[0].position, "ST");
-        // Every attribute is 10, so the weighted average is 10 less the unnecessary penalty, which is 0 at ST roles.
+        let want = calibrate(model().unwrap().scoring.calibration.as_ref(), "ST", 10.0);
         for role in &r.positions[0].roles {
-            assert!((role.score - 10.0).abs() < 1e-9 || role.score < 10.0, "{} {}", role.name, role.score);
+            assert!((role.score - want).abs() < 1e-9, "{} {}", role.name, role.score);
         }
         assert_eq!(r.best.position, "ST");
     }
@@ -269,8 +315,22 @@ mod tests {
             let ratings: HashMap<String, i64> = [("ST".to_string(), rating)].into();
             rate(&a, &ratings).unwrap().positions[0].roles[0].score
         };
-        let per_point = model().unwrap().scoring.familiarity.per_point;
-        assert!((at(20) - at(14) - 6.0 * per_point).abs() < 1e-9);
+        let s = &model().unwrap().scoring;
+        let slope = s.calibration.as_ref().map(|c| c.positions["ST"].slope).unwrap_or(1.0);
+        assert!((at(20) - at(14) - 6.0 * s.familiarity.per_point / slope).abs() < 1e-9);
+    }
+
+    #[test]
+    fn calibration_stays_within_bounds_and_is_strictly_increasing() {
+        let cal = model().unwrap().scoring.calibration.as_ref();
+        for pos in POSITION_ORDER {
+            let low = calibrate(cal, pos, 1.0);
+            let mid = calibrate(cal, pos, 14.0);
+            let high = calibrate(cal, pos, 17.5);
+            let extreme = calibrate(cal, pos, 20.0);
+            assert!(low >= 1.0 && extreme <= 20.0, "{pos}: {low}..{extreme}");
+            assert!(low < mid && mid < high && high < extreme, "{pos}: not strictly increasing");
+        }
     }
 
     #[test]

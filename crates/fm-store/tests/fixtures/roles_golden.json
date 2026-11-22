@@ -84,27 +84,27 @@
       "roles": [
        {
         "name": "Deep-Lying Forward",
-        "score": 17.64
+        "score": 19.68618188622548
        },
        {
         "name": "Poacher",
-        "score": 17
+        "score": 19.33522543385213
        },
        {
         "name": "Target Forward",
-        "score": 16.870967741935484
+        "score": 19.232915203577758
        },
        {
         "name": "Centre Forward",
-        "score": 16.625
+        "score": 19.00267702882267
        },
        {
         "name": "False Nine",
-        "score": 16.571428571428573
+        "score": 18.94615464960417
        },
        {
         "name": "Channel Forward",
-        "score": 15.93939393939394
+        "score": 18.114796533430148
        }
       ]
      },
@@ -114,23 +114,23 @@
       "roles": [
        {
         "name": "Advanced Playmaker",
-        "score": 16.23333333333333
+        "score": 18.421172421863936
        },
        {
         "name": "Attacking Midfielder",
-        "score": 15.917241379310346
+        "score": 17.978225559332362
        },
        {
         "name": "Second Striker",
-        "score": 15.9
+        "score": 17.952823574660854
        },
        {
         "name": "Free Role",
-        "score": 15.854545454545454
+        "score": 17.88540297945194
        },
        {
         "name": "Channel Midfielder",
-        "score": 14.945454545454545
+        "score": 16.3011988011988
        }
       ]
      },
@@ -140,27 +140,27 @@
       "roles": [
        {
         "name": "Advanced Playmaker",
-        "score": 15.873333333333331
+        "score": 17.664223661748508
        },
        {
         "name": "Attacking Midfielder",
-        "score": 15.557241379310344
+        "score": 17.12678949333997
        },
        {
         "name": "Midfield Playmaker",
-        "score": 15.50875
+        "score": 17.039259927797833
        },
        {
         "name": "Central Midfielder",
-        "score": 14.831666666666667
+        "score": 15.817087845968713
        },
        {
         "name": "Channel Midfielder",
-        "score": 14.585454545454546
+        "score": 15.372661634394488
        },
        {
         "name": "Wide Central Midfielder",
-        "score": 14.484444444444446
+        "score": 15.190332932210191
        }
       ]
      },
@@ -170,23 +170,23 @@
       "roles": [
        {
         "name": "Playmaking Winger",
-        "score": 15.297435897435898
+        "score": 17.144255615185852
        },
        {
         "name": "Inside Forward",
-        "score": 15.164705882352942
+        "score": 16.887026903784776
        },
        {
         "name": "Inside Winger",
-        "score": 14.80625
+        "score": 16.192344961240313
        },
        {
         "name": "Wide Forward",
-        "score": 14.32125
+        "score": 15.252422480620154
        },
        {
         "name": "Winger",
-        "score": 13.350344827586206
+        "score": 13.370823309275593
        }
       ]
      },
@@ -196,23 +196,23 @@
       "roles": [
        {
         "name": "Playmaking Winger",
-        "score": 15.297435897435898
+        "score": 17.144255615185852
        },
        {
         "name": "Inside Forward",
-        "score": 15.164705882352942
+        "score": 16.887026903784776
        },
        {
         "name": "Inside Winger",
-        "score": 14.80625
+        "score": 16.192344961240313
        },
        {
         "name": "Wide Forward",
-        "score": 14.32125
+        "score": 15.252422480620154
        },
        {
         "name": "Winger",
-        "score": 13.350344827586206
+        "score": 13.370823309275593
        }
       ]
      }
@@ -220,7 +220,7 @@
     "best": {
      "name": "Deep-Lying Forward",
      "position": "ST",
-     "score": 17.64
+     "score": 19.68618188622548
     }
    }
   },
@@ -307,23 +307,23 @@
       "roles": [
        {
         "name": "Inside Winger",
-        "score": 16.21875
+        "score": 18.60875657334693
        },
        {
         "name": "Winger",
-        "score": 16.20689655172414
+        "score": 18.593326665860424
        },
        {
         "name": "Wide Forward",
-        "score": 16.125
+        "score": 18.48393194059007
        },
        {
         "name": "Inside Forward",
-        "score": 16.11764705882353
+        "score": 18.473877732512815
        },
        {
         "name": "Playmaking Winger",
-        "score": 15.897435897435898
+        "score": 18.156771151769945
        }
       ]
      },
@@ -333,23 +333,23 @@
       "roles": [
        {
         "name": "Inside Winger",
-        "score": 15.85875
+        "score": 18.098233707782548
        },
        {
         "name": "Winger",
-        "score": 15.84689655172414
+        "score": 18.080153931055488
        },
        {
         "name": "Wide Forward",
-        "score": 15.765
+        "score": 17.953578786007622
        },
        {
         "name": "Inside Forward",
-        "score": 15.75764705882353
+        "score": 17.942084953077693
        },
        {
         "name": "Playmaking Winger",
-        "score": 15.537435897435898
+        "score": 17.591102886123515
        }
       ]
      },
@@ -359,19 +359,19 @@
       "roles": [
        {
         "name": "Inside Winger",
-        "score": 15.49875
+        "score": 17.914026867535267
        },
        {
         "name": "Winger",
-        "score": 15.486896551724138
+        "score": 17.895421565638536
        },
        {
         "name": "Playmaking Winger",
-        "score": 15.177435897435897
+        "score": 17.379953379953378
        },
        {
         "name": "Wide Midfielder",
-        "score": 15.03
+        "score": 17.094777562862667
        }
       ]
      },
@@ -381,19 +381,19 @@
       "roles": [
        {
         "name": "Inside Winger",
-        "score": 15.49875
+        "score": 17.914026867535267
        },
        {
         "name": "Winger",
-        "score": 15.486896551724138
+        "score": 17.895421565638536
        },
        {
         "name": "Playmaking Winger",
-        "score": 15.177435897435897
+        "score": 17.379953379953378
        },
        {
         "name": "Wide Midfielder",
-        "score": 15.03
+        "score": 17.094777562862667
        }
       ]
      }
@@ -401,7 +401,7 @@
     "best": {
      "name": "Inside Winger",
      "position": "AMR",
-     "score": 16.21875
+     "score": 18.60875657334693
     }
    }
   },
@@ -488,23 +488,23 @@
       "roles": [
        {
         "name": "Inside Forward",
-        "score": 16.441176470588236
+        "score": 18.878288301222174
        },
        {
         "name": "Playmaking Winger",
-        "score": 16.435897435897434
+        "score": 18.87234290922334
        },
        {
         "name": "Inside Winger",
-        "score": 15.96875
+        "score": 18.262637726663296
        },
        {
         "name": "Wide Forward",
-        "score": 15.90625
+        "score": 18.17000346164876
        },
        {
         "name": "Winger",
-        "score": 15.10344827586207
+        "score": 16.768310612135796
        }
       ]
      },
@@ -514,23 +514,23 @@
       "roles": [
        {
         "name": "Free Role",
-        "score": 17.698181818181816
+        "score": 19.641838755592975
        },
        {
         "name": "Attacking Midfielder",
-        "score": 17.397241379310344
+        "score": 19.498742801006575
        },
        {
         "name": "Advanced Playmaker",
-        "score": 17.08
+        "score": 19.295044071312773
        },
        {
         "name": "Second Striker",
-        "score": 15.737142857142858
+        "score": 17.708826763734542
        },
        {
         "name": "Channel Midfielder",
-        "score": 15.637575757575759
+        "score": 17.55733999941356
        }
       ]
      },
@@ -540,27 +540,27 @@
       "roles": [
        {
         "name": "False Nine",
-        "score": 17.05142857142857
+        "score": 19.372669309348737
        },
        {
         "name": "Deep-Lying Forward",
-        "score": 16.439999999999998
+        "score": 18.797702356925072
        },
        {
         "name": "Channel Forward",
-        "score": 15.486060606060606
+        "score": 17.372933215651663
        },
        {
         "name": "Poacher",
-        "score": 15.360000000000001
+        "score": 17.12815533980583
        },
        {
         "name": "Centre Forward",
-        "score": 14.97375
+        "score": 16.378155339805826
        },
        {
         "name": "Target Forward",
-        "score": 12.815483870967743
+        "score": 12.187347322267462
        }
       ]
      },
@@ -570,19 +570,19 @@
       "roles": [
        {
         "name": "Playmaking Winger",
-        "score": 16.315897435897433
+        "score": 19.001367353736015
        },
        {
         "name": "Inside Winger",
-        "score": 15.84875
+        "score": 18.434452777424262
        },
        {
         "name": "Winger",
-        "score": 14.14344827586207
+        "score": 15.37997732275062
        },
        {
         "name": "Wide Midfielder",
-        "score": 13.69625
+        "score": 14.514990328820113
        }
       ]
      }
@@ -590,7 +590,7 @@
     "best": {
      "name": "Free Role",
      "position": "AMC",
-     "score": 17.698181818181816
+     "score": 19.641838755592975
     }
    }
   },
@@ -677,15 +677,15 @@
       "roles": [
        {
         "name": "Ball-Playing Goalkeeper",
-        "score": 15
+        "score": 16.57904085257549
        },
        {
         "name": "Goalkeeper",
-        "score": 14.948275862068966
+        "score": 16.487168493905802
        },
        {
         "name": "No-Nonsense Goalkeeper",
-        "score": 14.833333333333334
+        "score": 16.28300769686205
        }
       ]
      }
@@ -693,7 +693,7 @@
     "best": {
      "name": "Ball-Playing Goalkeeper",
      "position": "GK",
-     "score": 15
+     "score": 16.57904085257549
     }
    }
   },
@@ -780,23 +780,23 @@
       "roles": [
        {
         "name": "Wing-Back",
-        "score": 15.2
+        "score": 17.29807692307692
        },
        {
         "name": "Playmaking Wing-Back",
-        "score": 14.421052631578947
+        "score": 15.800101214574898
        },
        {
         "name": "Full-Back",
-        "score": 14.266666666666667
+        "score": 15.50320512820513
        },
        {
         "name": "Inside Wing-Back",
-        "score": 14.25
+        "score": 15.471153846153845
        },
        {
         "name": "Inside Full-Back",
-        "score": 13.466666666666667
+        "score": 13.96474358974359
        }
       ]
      },
@@ -806,19 +806,19 @@
       "roles": [
        {
         "name": "Advanced Wing-Back",
-        "score": 15.461538461538462
+        "score": 17.959935844530975
        },
        {
         "name": "Wing-Back",
-        "score": 15.2
+        "score": 17.549293864779532
        },
        {
         "name": "Playmaking Wing-Back",
-        "score": 14.421052631578947
+        "score": 16.072619525914018
        },
        {
         "name": "Inside Wing-Back",
-        "score": 14.25
+        "score": 15.746183206106872
        }
       ]
      },
@@ -828,19 +828,19 @@
       "roles": [
        {
         "name": "Winger",
-        "score": 14.813793103448276
+        "score": 16.67658240512239
        },
        {
         "name": "Wide Midfielder",
-        "score": 14.65
+        "score": 16.359767891682786
        },
        {
         "name": "Inside Winger",
-        "score": 14.275
+        "score": 15.634429400386846
        },
        {
         "name": "Playmaking Winger",
-        "score": 14.220512820512822
+        "score": 15.529038337548977
        }
       ]
      },
@@ -850,19 +850,19 @@
       "roles": [
        {
         "name": "Advanced Wing-Back",
-        "score": 14.621538461538462
+        "score": 16.455226071638283
        },
        {
         "name": "Wing-Back",
-        "score": 14.36
+        "score": 15.956106870229009
        },
        {
         "name": "Playmaking Wing-Back",
-        "score": 13.581052631578947
+        "score": 14.469566090799518
        },
        {
         "name": "Inside Wing-Back",
-        "score": 13.41
+        "score": 14.143129770992367
        }
       ]
      },
@@ -872,23 +872,23 @@
       "roles": [
        {
         "name": "Wing-Back",
-        "score": 14.239999999999998
+        "score": 15.451923076923073
        },
        {
         "name": "Playmaking Wing-Back",
-        "score": 13.461052631578948
+        "score": 13.953947368421053
        },
        {
         "name": "Full-Back",
-        "score": 13.306666666666668
+        "score": 13.657051282051285
        },
        {
         "name": "Inside Wing-Back",
-        "score": 13.29
+        "score": 13.624999999999998
        },
        {
         "name": "Inside Full-Back",
-        "score": 12.506666666666668
+        "score": 12.118589743589745
        }
       ]
      },
@@ -898,19 +898,19 @@
       "roles": [
        {
         "name": "Winger",
-        "score": 14.453793103448277
+        "score": 15.980257453478291
        },
        {
         "name": "Wide Midfielder",
-        "score": 14.29
+        "score": 15.663442940038681
        },
        {
         "name": "Inside Winger",
-        "score": 13.915
+        "score": 14.938104448742743
        },
        {
         "name": "Playmaking Winger",
-        "score": 13.86051282051282
+        "score": 14.832713385904874
        }
       ]
      }
@@ -918,7 +918,7 @@
     "best": {
      "name": "Advanced Wing-Back",
      "position": "WBR",
-     "score": 15.461538461538462
+     "score": 17.959935844530975
     }
    }
   },
@@ -1005,23 +1005,23 @@
       "roles": [
        {
         "name": "Defensive Midfielder",
-        "score": 16.625
+        "score": 18.44950293459764
        },
        {
         "name": "Deep-Lying Playmaker",
-        "score": 16.3
+        "score": 18.02392866801175
        },
        {
         "name": "Half-Back",
-        "score": 15.971428571428572
+        "score": 17.558896083081404
        },
        {
         "name": "Box-to-Box Playmaker",
-        "score": 15.8
+        "score": 17.27461139896373
        },
        {
         "name": "Box-to-Box Midfielder",
-        "score": 15.59375
+        "score": 16.918393782383422
        }
       ]
      },
@@ -1031,27 +1031,27 @@
       "roles": [
        {
         "name": "Central Midfielder",
-        "score": 15.78
+        "score": 17.524066645207892
        },
        {
         "name": "Midfield Playmaker",
-        "score": 15.18625
+        "score": 16.457129963898915
        },
        {
         "name": "Wide Central Midfielder",
-        "score": 15.168888888888889
+        "score": 16.425792218210987
        },
        {
         "name": "Advanced Playmaker",
-        "score": 14.646666666666667
+        "score": 15.483152827918168
        },
        {
         "name": "Attacking Midfielder",
-        "score": 13.797241379310345
+        "score": 13.949894186480766
        },
        {
         "name": "Channel Midfielder",
-        "score": 13.795151515151515
+        "score": 13.94612186850454
        }
       ]
      },
@@ -1061,27 +1061,27 @@
       "roles": [
        {
         "name": "Advanced Centre-Back",
-        "score": 16.022727272727273
+        "score": 18.01484478114687
        },
        {
         "name": "Ball-Playing Centre-Back",
-        "score": 15.068571428571428
+        "score": 16.39194805194805
        },
        {
         "name": "Centre-Back",
-        "score": 13.965925925925927
+        "score": 14.387138047138047
        },
        {
         "name": "Overlapping Centre-Back",
-        "score": 13.869268292682928
+        "score": 14.211396895787141
        },
        {
         "name": "Wide Centre-Back",
-        "score": 13.82125
+        "score": 14.124090909090906
        },
        {
         "name": "No-Nonsense Centre-Back",
-        "score": 12.440000000000001
+        "score": 11.612727272727275
        }
       ]
      }
@@ -1089,7 +1089,7 @@
     "best": {
      "name": "Defensive Midfielder",
      "position": "DM",
-     "score": 16.625
+     "score": 18.44950293459764
     }
    }
   },
@@ -1176,27 +1176,27 @@
       "roles": [
        {
         "name": "Ball-Playing Centre-Back",
-        "score": 15.114285714285714
+        "score": 16.475064935064932
        },
        {
         "name": "Advanced Centre-Back",
-        "score": 15.022727272727273
+        "score": 16.308595041322313
        },
        {
         "name": "Overlapping Centre-Back",
-        "score": 14.24390243902439
+        "score": 14.892549889135257
        },
        {
         "name": "Wide Centre-Back",
-        "score": 13.96875
+        "score": 14.392272727272726
        },
        {
         "name": "Centre-Back",
-        "score": 13.962962962962964
+        "score": 14.381750841750842
        },
        {
         "name": "No-Nonsense Centre-Back",
-        "score": 12.78
+        "score": 12.230909090909089
        }
       ]
      }
@@ -1204,7 +1204,7 @@
     "best": {
      "name": "Ball-Playing Centre-Back",
      "position": "DC",
-     "score": 15.114285714285714
+     "score": 16.475064935064932
     }
    }
   },
@@ -1291,23 +1291,23 @@
       "roles": [
        {
         "name": "Winger",
-        "score": 14.482758620689655
+        "score": 15.565423683507081
        },
        {
         "name": "Wide Forward",
-        "score": 14.4375
+        "score": 15.477713178294573
        },
        {
         "name": "Inside Forward",
-        "score": 14.117647058823529
+        "score": 14.857843137254902
        },
        {
         "name": "Inside Winger",
-        "score": 14.09375
+        "score": 14.811531007751938
        },
        {
         "name": "Playmaking Winger",
-        "score": 13.615384615384615
+        "score": 13.884466308884914
        }
       ]
      },
@@ -1317,23 +1317,23 @@
       "roles": [
        {
         "name": "Winger",
-        "score": 14.362758620689656
+        "score": 15.3328655439722
        },
        {
         "name": "Wide Forward",
-        "score": 14.3175
+        "score": 15.245155038759691
        },
        {
         "name": "Inside Forward",
-        "score": 13.99764705882353
+        "score": 14.62528499772002
        },
        {
         "name": "Inside Winger",
-        "score": 13.97375
+        "score": 14.578972868217056
        },
        {
         "name": "Playmaking Winger",
-        "score": 13.495384615384616
+        "score": 13.651908169350031
        }
       ]
      },
@@ -1343,19 +1343,19 @@
       "roles": [
        {
         "name": "Winger",
-        "score": 14.002758620689654
+        "score": 15.10785033015407
        },
        {
         "name": "Inside Winger",
-        "score": 13.61375
+        "score": 14.355415860735008
        },
        {
         "name": "Playmaking Winger",
-        "score": 13.135384615384615
+        "score": 13.430144323761343
        },
        {
         "name": "Wide Midfielder",
-        "score": 12.92625
+        "score": 13.025628626692455
        }
       ]
      },
@@ -1365,19 +1365,19 @@
       "roles": [
        {
         "name": "Winger",
-        "score": 14.002758620689654
+        "score": 15.10785033015407
        },
        {
         "name": "Inside Winger",
-        "score": 13.61375
+        "score": 14.355415860735008
        },
        {
         "name": "Playmaking Winger",
-        "score": 13.135384615384615
+        "score": 13.430144323761343
        },
        {
         "name": "Wide Midfielder",
-        "score": 12.92625
+        "score": 13.025628626692455
        }
       ]
      },
@@ -1387,23 +1387,23 @@
       "roles": [
        {
         "name": "Free Role",
-        "score": 13.037575757575757
+        "score": 12.806915306915306
        },
        {
         "name": "Second Striker",
-        "score": 12.922857142857142
+        "score": 12.596807953950808
        },
        {
         "name": "Channel Midfielder",
-        "score": 12.916363636363636
+        "score": 12.584915084915083
        },
        {
         "name": "Attacking Midfielder",
-        "score": 12.797241379310345
+        "score": 12.366742452949348
        },
        {
         "name": "Advanced Playmaker",
-        "score": 12.413333333333332
+        "score": 11.663614163614161
        }
       ]
      },
@@ -1413,19 +1413,19 @@
       "roles": [
        {
         "name": "Advanced Wing-Back",
-        "score": 12.681025641025641
+        "score": 12.751957330201606
        },
        {
         "name": "Playmaking Wing-Back",
-        "score": 11.645263157894735
+        "score": 10.77531137002812
        },
        {
         "name": "Wing-Back",
-        "score": 11.611428571428572
+        "score": 10.71074154852781
        },
        {
         "name": "Inside Wing-Back",
-        "score": 11.13375
+        "score": 9.799141221374045
        }
       ]
      }
@@ -1433,7 +1433,7 @@
     "best": {
      "name": "Winger",
      "position": "AML",
-     "score": 14.482758620689655
+     "score": 15.565423683507081
     }
    }
   }

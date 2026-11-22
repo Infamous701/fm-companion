@@ -37,10 +37,10 @@ fn assign_fills_a_slot_rather_than_leave_it_for_a_better_total() {
 #[test]
 fn cover_counts_close_first_team_backups_against_the_slots_needed() {
     assert_eq!(cover(15.0, &[], 1), Cover::None);
-    assert_eq!(cover(15.0, &[14.0], 1), Cover::Covered);
-    assert_eq!(cover(15.0, &[13.9], 1), Cover::Thin);
+    assert_eq!(cover(15.0, &[13.2], 1), Cover::Covered);
+    assert_eq!(cover(15.0, &[13.1], 1), Cover::Thin);
     assert_eq!(cover(15.0, &[14.5], 2), Cover::Thin, "two slots, one close backup");
-    assert_eq!(cover(15.0, &[14.5, 14.2], 2), Cover::Covered);
+    assert_eq!(cover(15.0, &[14.5, 13.5], 2), Cover::Covered);
     assert_eq!(cover(15.0, &[14.5, 12.0], 2), Cover::Thin);
 }
 

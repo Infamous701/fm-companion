@@ -12,7 +12,42 @@
       "full": 20
     },
     "min_position_rating": 12,
-    "close": 0.3
+    "close": 0.3,
+    "calibration": {
+      "_note": "Per-position linear CA-equivalent rescaling (fitted on 44,513 FM27 players with CA >= 80 and position rating >= 15, mapping raw score at CA=100..180 to 10.0..18.0), followed by a smooth soft cap above soft_cap_start toward max (20.0) so elite players separate in 18.5-19.9 without tying at 20.0. Strictly monotonic per position, so within-position role order is unchanged.",
+      "min": 1.0,
+      "max": 20.0,
+      "soft_cap_start": 17.5,
+      "soft_cap_width": 3.0,
+      "groups": {
+        "GK": "GK",
+        "DC": "DC",
+        "DL": "FB",
+        "DR": "FB",
+        "WBL": "WB",
+        "WBR": "WB",
+        "DM": "DM",
+        "MC": "MC",
+        "ML": "WM",
+        "MR": "WM",
+        "AML": "W",
+        "AMR": "W",
+        "AMC": "AMC",
+        "ST": "ST"
+      },
+      "positions": {
+        "GK": { "intercept": 5.666, "slope": 0.563 },
+        "DC": { "intercept": 6.053, "slope": 0.550 },
+        "FB": { "intercept": 6.205, "slope": 0.520 },
+        "WB": { "intercept": 5.999, "slope": 0.524 },
+        "DM": { "intercept": 5.798, "slope": 0.579 },
+        "MC": { "intercept": 6.069, "slope": 0.554 },
+        "WM": { "intercept": 6.192, "slope": 0.517 },
+        "W": { "intercept": 6.451, "slope": 0.516 },
+        "AMC": { "intercept": 6.045, "slope": 0.546 },
+        "ST": { "intercept": 6.539, "slope": 0.515 }
+      }
+    }
   },
   "roles": [
     {
