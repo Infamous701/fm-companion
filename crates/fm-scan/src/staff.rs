@@ -55,6 +55,7 @@ pub fn find_staff(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StaffRecord {
     pub uid: u32,
+    pub short_id: Option<u32>,
     pub kind: &'static str,
     pub address: u64,
     pub names: Names,
@@ -131,6 +132,7 @@ pub fn decode_staff(
 
     Ok(StaffRecord {
         uid: r.uid,
+        short_id: person.short_id,
         kind: r.kind,
         address: r.p,
         names: person.names,

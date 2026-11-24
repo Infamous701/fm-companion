@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use fm_layout::LayoutSet;
 use fm_store::{
     AtPa, ClubProfile, ClubRow, DbSummary, DepthEntry, FieldDef, Page, PersonHit, PersonLists, PlaceHit, PlayerProfile, PlayerRow, Preset, PresetDef, Query,
-    Shortlist, ShortlistEntry, SquadView, StaffOptionRow, StaffOptionsQuery, StaffProfile, StaffRow, StaffSquadView,
+    Shortlist, ShortlistEntry, SquadMode, SquadSelection, SquadView, StaffOptionRow, StaffOptionsQuery, StaffProfile, StaffRow, StaffSquadView,
     OptionRow, OptionsQuery, Store, Subject, Suggested,
 };
 use serde::Serialize;
@@ -250,8 +250,16 @@ fn club_profile(state: tauri::State<AppState>, uid: u32) -> Result<Option<ClubPr
 
 /// The club's players at a position scored in one chosen role (the squad screen's role picker), the XI tagged.
 #[tauri::command]
-fn squad_role(state: tauri::State<AppState>, position: String, role: String, at_pa: bool) -> Result<Vec<DepthEntry>, String> {
-    with_store(&state, |s| db(s.squad_role(&position, &role, at_pa)))
+fn squad_role(
+    state: tauri::State<AppState>,
+    position: String,
+    role: String,
+    at_pa: Option<bool>,
+    mode: Option<SquadMode>,
+    selection: Option<SquadSelection>,
+) -> Result<Vec<DepthEntry>, String> {
+    let m = mode.unwrap_or(if at_pa.unwrap_or(false) { SquadMode::Pa } else { SquadMode::Now });
+    with_store(&state, |s| db(s.squad_role_view(&position, &role, m, selection.unwrap_or_default())))
 }
 
 /// The roles offered at a position (the squad screen's role picker).
@@ -270,8 +278,14 @@ fn squad_options(state: tauri::State<AppState>, query: OptionsQuery) -> Result<V
 /// with depth and cover, judged on today's scores or (`at_pa`) on every player's score at PA. Without a tactic there
 /// is no XI and the view says why.
 #[tauri::command]
-fn squad(state: tauri::State<AppState>, at_pa: Option<bool>) -> Result<Option<SquadView>, String> {
-    with_store(&state, |s| db(s.squad(at_pa.unwrap_or(false))))
+fn squad(
+    state: tauri::State<AppState>,
+    at_pa: Option<bool>,
+    mode: Option<SquadMode>,
+    selection: Option<SquadSelection>,
+) -> Result<Option<SquadView>, String> {
+    let m = mode.unwrap_or(if at_pa.unwrap_or(false) { SquadMode::Pa } else { SquadMode::Now });
+    with_store(&state, |s| db(s.squad_view(m, selection.unwrap_or_default())))
 }
 
 /// Backroom staff coverage overview for the user's club.

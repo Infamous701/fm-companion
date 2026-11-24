@@ -279,3 +279,26 @@ fn decodes_in_possession_roles_from_the_8_byte_tail() {
     let found_none = find_tactic(&no_roles, &fmt).expect("tactic without roles");
     assert_eq!(found_none.roles, vec![None; 11]);
 }
+
+#[test]
+fn decodes_picked_short_ids_before_tactic() {
+    let fmt = format();
+    let mut b = Vec::new();
+    // Selection block: 00 00 prefix, 11 starters (one empty 0xFFFFFFFF), 15 subs, 44 00 02 end marker.
+    b.extend_from_slice(&[0x09, 0x03, 0x00, 0x00, 0x00, 0x00]);
+    let starters = [17863u32, 22206, 7749, 25795, 24694, 24602, 27658, 21968, 30229, 19603, u32::MAX];
+    for id in starters {
+        b.extend_from_slice(&id.to_le_bytes());
+    }
+    for s in 0..15u32 {
+        b.extend_from_slice(&(19515 + s).to_le_bytes());
+    }
+    b.extend_from_slice(&[0x44, 0x00, 0x02, 0x00, 0x00, 0x00]);
+    // Variable-length set-piece/captain gap, then the tactic block.
+    b.extend_from_slice(&[0xAA; 120]);
+    b.extend_from_slice(&tactic("Positive 4-3-3", &SHAPE_433, &SHAPE_433));
+
+    let found = find_tactic(&b, &fmt).expect("tactic with picked XI");
+    let expected: Vec<Option<u32>> = starters.iter().map(|&id| (id != u32::MAX).then_some(id)).collect();
+    assert_eq!(found.picked_short_ids, expected);
+}

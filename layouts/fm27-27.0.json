@@ -19,6 +19,14 @@
     "full_contract": ".?AVFULL_CONTRACT@db@@",
     "basic_contract": ".?AVBASIC_CONTRACT@db@@"
   },
+  "object": {
+    "short_id": {
+      "offset": "0x8",
+      "type": "u32",
+      "verified": true,
+      "_note": "Save-file short person ID (person + 0x8). Confirmed 2026-11-24 against Test G - PSG.fm and live memory (Safonov 19515, Chevalier 17863, Dembele 25625)."
+    }
+  },
   "class_offsets": {
     "human_manager": "0x440",
     "club": "0x0",
@@ -115,7 +123,11 @@
         "57": "Midfield Playmaker"
       },
       "name_search_back": 512,
-      "name_min_run": 4
+      "name_min_run": 4,
+      "selection_search_back": 2048,
+      "selection_end_marker": "44 00 02",
+      "selection_prefix": "00 00",
+      "selection_sub_slots": 15
     }
   },
   "save": {

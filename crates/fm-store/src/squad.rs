@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 
 use rusqlite::{params, OptionalExtension};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{Result, Store};
 
@@ -16,10 +16,11 @@ const COVER_GAP: f64 = 1.8;
 /// checked in the game, docs/verification.md). The profile's role list keeps 12+, the game's own listing threshold.
 pub const MIN_SQUAD_RATING: i64 = 15;
 
-/// A shape: the 11 in-possession positions (and optional roles) of the user's tactic, in the order the save holds them.
+/// A shape: the 11 in-possession positions (and optional roles and picked starters) of the user's tactic.
 struct Formation {
     positions: Vec<String>,
     roles: Vec<Option<String>>,
+    picked_players: Vec<Option<u32>>,
 }
 
 /// Whether a slot has enough first-team players close behind its starter.
@@ -122,10 +123,37 @@ pub struct TacticInfo {
 /// What the scan found when it looked for the tactic in the save file.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TacticOutcome {
-    /// The tactic: its name, its 11 in-possession positions, and (when known) each slot's in-possession role.
-    Read { name: String, positions: Vec<String>, roles: Vec<Option<String>>, saved_at: Option<String> },
+    /// The tactic: its name, its 11 in-possession positions, optional roles, and optional picked starter `person_uid`s.
+    Read {
+        name: String,
+        positions: Vec<String>,
+        roles: Vec<Option<String>>,
+        picked_players: Vec<Option<u32>>,
+        saved_at: Option<String>,
+    },
     /// It could not be read (and why); the last good tactic, if there is one, stays.
     Unavailable { note: String },
+}
+
+/// Whether the pitch shows the user's in-game picked XI or the computed Best XI.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SquadSelection {
+    #[default]
+    Mine,
+    Best,
+}
+
+/// Which attribute lens the squad screen judges players by.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SquadMode {
+    #[default]
+    Now,
+    Forecast,
+    Pa,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -142,6 +170,12 @@ pub struct SquadView {
     /// The XI, depth and cover are judged on every player's score at PA (a projection of what he could be), not on
     /// today's: who starts, the scores shown, and who covers. Youth and B-team players count like anyone else.
     pub at_pa: bool,
+    /// Active view mode (`now`, `forecast`, or `pa`).
+    pub mode: SquadMode,
+    /// Active XI selection (`mine` for the in-game picked XI, `best` for the computed Best XI).
+    pub selection: SquadSelection,
+    /// Whether the saved tactic includes picked starters for this club.
+    pub has_picked_xi: bool,
     /// The highest weekly wage (pounds) at the club: a suggestion for the Realistic limit on wages.
     pub club_top_wage: Option<i64>,
     /// The XI, one slot per position of the tactic, in the order the tactic holds them; empty without a tactic.
@@ -276,13 +310,29 @@ impl Store {
     /// The club's players rated 15+ at `position`, each scored in `role` (not his best one), best first (ties by id),
     /// with `starts_at` set for anyone in the XI. Nobody is a starter here. Empty for a role not offered at the position.
     pub fn squad_role(&self, position: &str, role: &str, at_pa: bool) -> Result<Vec<DepthEntry>> {
+        self.squad_role_mode(position, role, if at_pa { SquadMode::Pa } else { SquadMode::Now })
+    }
+
+    /// Same as `squad_role`, judged under `mode` (`Now`, `Forecast`, or `Pa`).
+    pub fn squad_role_mode(&self, position: &str, role: &str, mode: SquadMode) -> Result<Vec<DepthEntry>> {
+        self.squad_role_view(position, role, mode, SquadSelection::Mine)
+    }
+
+    /// Same as `squad_role_mode`, with explicit XI `selection` (`Mine` or `Best`).
+    pub fn squad_role_view(
+        &self,
+        position: &str,
+        role: &str,
+        mode: SquadMode,
+        selection: SquadSelection,
+    ) -> Result<Vec<DepthEntry>> {
         let club: Option<u32> = self
             .conn
             .query_row("SELECT my_club_uid FROM scan ORDER BY scan_id DESC LIMIT 1", [], |r| r.get(0))
             .optional()?
             .flatten();
         let Some(club_uid) = club else { return Ok(Vec::new()) };
-        let starts_in: HashMap<u32, usize> = match self.squad(at_pa)? {
+        let starts_in: HashMap<u32, usize> = match self.squad_view(mode, selection)? {
             Some(v) => v.slots.iter().filter_map(|s| s.starter.as_ref().map(|e| (e.uid, s.index))).collect(),
             None => HashMap::new(),
         };
@@ -298,6 +348,7 @@ impl Store {
              WHERE c.club_uid = ?1",
             age = crate::query::age_expr(&today)
         ))?;
+        let at_pa = mode == SquadMode::Pa;
         let rows = st.query_map(params![club_uid, position, role, MIN_SQUAD_RATING], |r| {
             let uid: u32 = r.get(0)?;
             let (now, pa): (f64, Option<f64>) = (r.get(5)?, r.get(6)?);
@@ -318,6 +369,15 @@ impl Store {
             })
         })?;
         let mut out: Vec<DepthEntry> = rows.collect::<rusqlite::Result<_>>()?;
+        if mode == SquadMode::Forecast && !out.is_empty() {
+            let uids: Vec<u32> = out.iter().map(|e| e.uid).collect();
+            let forecasts = self.forecast_role_scores_for_players(&uids)?;
+            for e in &mut out {
+                if let Some(f_score) = forecasts.get(&e.uid).and_then(|r| forecast_role_score(r, position, role)) {
+                    e.score = f_score;
+                }
+            }
+        }
         out.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.uid.cmp(&b.uid)));
         Ok(out)
     }
@@ -326,14 +386,24 @@ impl Store {
     /// the latest scan found no club for the manager or the club has no players. Without a usable tactic the view has
     /// no slots and `tactic_note` says why. `at_pa` judges everyone on his score at PA instead of today's.
     pub fn squad(&self, at_pa: bool) -> Result<Option<SquadView>> {
+        self.squad_mode(if at_pa { SquadMode::Pa } else { SquadMode::Now })
+    }
+
+    /// Same as `squad`, judged under `mode` (`Now`, `Forecast`, or `Pa`).
+    pub fn squad_mode(&self, mode: SquadMode) -> Result<Option<SquadView>> {
+        self.squad_view(mode, SquadSelection::Mine)
+    }
+
+    /// Same as `squad_mode`, with explicit XI `selection` (`Mine` or `Best`).
+    pub fn squad_view(&self, mode: SquadMode, selection: SquadSelection) -> Result<Option<SquadView>> {
         let stored = match self.latest_save_id()? {
             Some(save) => self.squad_tactic(save)?,
             None => None,
         };
         let mut note = stored.as_ref().and_then(|t| t.note.clone());
         let usable: Option<(Formation, TacticInfo)> = match &stored {
-            Some(StoredTactic { name: Some(name), positions: Some(list), roles, saved_at, .. }) => {
-                match tactic_formation(list, roles.as_deref()) {
+            Some(StoredTactic { name: Some(name), positions: Some(list), roles, picked_players, saved_at, .. }) => {
+                match tactic_formation(list, roles.as_deref(), picked_players.as_deref()) {
                     Ok(f) => Some((f, TacticInfo { name: name.clone(), saved_at: saved_at.clone() })),
                     Err(why) => {
                         note = Some(why);
@@ -346,7 +416,7 @@ impl Store {
         if usable.is_none() && note.is_none() {
             note = Some("Your tactic has not been read yet: save the game in FM, then press Update.".into());
         }
-        self.squad_in(usable, note, at_pa)
+        self.squad_in(usable, note, mode, selection)
     }
 
     /// The latest scan's save.
@@ -358,17 +428,28 @@ impl Store {
     /// tactic and only records why.
     pub fn set_squad_tactic(&self, save_id: i64, outcome: &TacticOutcome) -> Result<()> {
         match outcome {
-            TacticOutcome::Read { name, positions, roles, saved_at } => {
+            TacticOutcome::Read { name, positions, roles, picked_players, saved_at } => {
                 let roles_col: Option<String> = if roles.iter().any(|r| r.is_some()) {
                     Some(roles.iter().map(|r| r.as_deref().unwrap_or("")).collect::<Vec<_>>().join(","))
                 } else {
                     None
                 };
+                let picked_col: Option<String> = if picked_players.iter().any(|p| p.is_some()) {
+                    Some(
+                        picked_players
+                            .iter()
+                            .map(|p| p.map(|u| u.to_string()).unwrap_or_default())
+                            .collect::<Vec<_>>()
+                            .join(","),
+                    )
+                } else {
+                    None
+                };
                 self.conn.execute(
-                    "INSERT INTO squad_tactic (save_id, name, positions, roles, saved_at, read_at, note)
-                     VALUES (?1, ?2, ?3, ?4, ?5, datetime('now'), NULL)
-                     ON CONFLICT(save_id) DO UPDATE SET name = ?2, positions = ?3, roles = ?4, saved_at = ?5, read_at = datetime('now'), note = NULL",
-                    params![save_id, name, positions.join(","), roles_col, saved_at],
+                    "INSERT INTO squad_tactic (save_id, name, positions, roles, picked_players, saved_at, read_at, note)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, datetime('now'), NULL)
+                     ON CONFLICT(save_id) DO UPDATE SET name = ?2, positions = ?3, roles = ?4, picked_players = ?5, saved_at = ?6, read_at = datetime('now'), note = NULL",
+                    params![save_id, name, positions.join(","), roles_col, picked_col, saved_at],
                 )?;
             }
             TacticOutcome::Unavailable { note } => {
@@ -386,14 +467,30 @@ impl Store {
         Ok(self
             .conn
             .query_row(
-                "SELECT name, positions, roles, saved_at, note FROM squad_tactic WHERE save_id = ?1",
+                "SELECT name, positions, roles, picked_players, saved_at, note FROM squad_tactic WHERE save_id = ?1",
                 params![save_id],
-                |r| Ok(StoredTactic { name: r.get(0)?, positions: r.get(1)?, roles: r.get(2)?, saved_at: r.get(3)?, note: r.get(4)? }),
+                |r| {
+                    Ok(StoredTactic {
+                        name: r.get(0)?,
+                        positions: r.get(1)?,
+                        roles: r.get(2)?,
+                        picked_players: r.get(3)?,
+                        saved_at: r.get(4)?,
+                        note: r.get(5)?,
+                    })
+                },
             )
             .optional()?)
     }
 
-    fn squad_in(&self, tactic: Option<(Formation, TacticInfo)>, note: Option<String>, at_pa: bool) -> Result<Option<SquadView>> {
+    fn squad_in(
+        &self,
+        tactic: Option<(Formation, TacticInfo)>,
+        note: Option<String>,
+        mode: SquadMode,
+        selection: SquadSelection,
+    ) -> Result<Option<SquadView>> {
+        let at_pa = mode == SquadMode::Pa;
         let club: Option<u32> = self
             .conn
             .query_row("SELECT my_club_uid FROM scan ORDER BY scan_id DESC LIMIT 1", [], |r| r.get(0))
@@ -421,6 +518,9 @@ impl Store {
                 tactic: tactic.map(|(_, info)| info),
                 tactic_note: note,
                 at_pa,
+                mode,
+                selection: SquadSelection::Best,
+                has_picked_xi: false,
                 club_top_wage,
                 slots: Vec::new(),
                 other_positions: Vec::new(),
@@ -464,11 +564,30 @@ impl Store {
                     r.get::<_, String>(2)?,
                 ))
             })?;
+            let mut raw_rows: Vec<(u32, Best, String)> = Vec::new();
+            let mut uid_set: HashSet<u32> = HashSet::new();
             for row in rows {
                 let (uid, mut b, position) = row?;
                 if at_pa {
                     // judged on his score at PA (his current one where there is nothing to project)
                     b.score = b.score_at_pa.unwrap_or(b.score);
+                }
+                if mode == SquadMode::Forecast {
+                    uid_set.insert(uid);
+                }
+                raw_rows.push((uid, b, position));
+            }
+            let forecasts = if mode == SquadMode::Forecast && !uid_set.is_empty() {
+                let uids: Vec<u32> = uid_set.into_iter().collect();
+                self.forecast_role_scores_for_players(&uids)?
+            } else {
+                HashMap::new()
+            };
+            for (uid, mut b, position) in raw_rows {
+                if mode == SquadMode::Forecast {
+                    if let Some(f_score) = forecasts.get(&uid).and_then(|r| forecast_role_score(r, &position, &b.role)) {
+                        b.score = f_score;
+                    }
                 }
                 by_role.insert((uid, position.clone(), b.role.clone()), b.clone());
                 match best.get_mut(&(uid, position.clone())) {
@@ -483,6 +602,13 @@ impl Store {
         }
         let mut members: Vec<u32> = best.keys().map(|(u, _)| *u).collect::<HashSet<_>>().into_iter().collect();
         members.sort_unstable();
+        let member_index: HashMap<u32, usize> = members.iter().enumerate().map(|(i, &u)| (u, i)).collect();
+        let has_picked_xi = shape.picked_players.iter().flatten().any(|uid| member_index.contains_key(uid));
+        let effective_selection = if selection == SquadSelection::Mine && has_picked_xi {
+            SquadSelection::Mine
+        } else {
+            SquadSelection::Best
+        };
 
         // Score a player in a slot: use the tactic's role when present (and valid at the position), else his best role.
         let score_for = |u: u32, pos: &str, role: Option<&str>| -> Option<&Best> {
@@ -499,21 +625,36 @@ impl Store {
                 members.iter().map(|u| score_for(*u, pos, role).map(|b| b.score)).collect()
             })
             .collect();
-        let mut picked = assign(&matrix);
-        let total: f64 = picked.iter().enumerate().filter_map(|(s, m)| m.and_then(|m| matrix[s][m])).sum();
-        // slots with the same position and role score the same for anyone: put the starters in the order of their ids
-        let mut by_slot_kind: HashMap<(&str, Option<&str>), Vec<usize>> = HashMap::new();
-        for (i, pos) in shape.positions.iter().enumerate() {
-            let role = shape.roles.get(i).and_then(|r| r.as_deref());
-            by_slot_kind.entry((pos.as_str(), role)).or_default().push(i);
-        }
-        for slots in by_slot_kind.values() {
-            let mut chosen: Vec<Option<usize>> = slots.iter().map(|s| picked[*s]).collect();
-            chosen.sort_by_key(|m| (m.is_none(), *m));
-            for (s, m) in slots.iter().zip(chosen) {
-                picked[*s] = m;
+        let picked = if effective_selection == SquadSelection::Mine {
+            shape
+                .positions
+                .iter()
+                .enumerate()
+                .map(|(s, pos)| {
+                    let role = shape.roles.get(s).and_then(|r| r.as_deref());
+                    let uid = shape.picked_players.get(s).copied().flatten()?;
+                    let m = *member_index.get(&uid)?;
+                    score_for(uid, pos, role).is_some().then_some(m)
+                })
+                .collect()
+        } else {
+            let mut assigned = assign(&matrix);
+            // slots with the same position and role score the same for anyone: put the starters in the order of their ids
+            let mut by_slot_kind: HashMap<(&str, Option<&str>), Vec<usize>> = HashMap::new();
+            for (i, pos) in shape.positions.iter().enumerate() {
+                let role = shape.roles.get(i).and_then(|r| r.as_deref());
+                by_slot_kind.entry((pos.as_str(), role)).or_default().push(i);
             }
-        }
+            for slots in by_slot_kind.values() {
+                let mut chosen: Vec<Option<usize>> = slots.iter().map(|s| assigned[*s]).collect();
+                chosen.sort_by_key(|m| (m.is_none(), *m));
+                for (s, m) in slots.iter().zip(chosen) {
+                    assigned[*s] = m;
+                }
+            }
+            assigned
+        };
+        let total: f64 = picked.iter().enumerate().filter_map(|(s, m)| m.and_then(|m| matrix[s][m])).sum();
         let in_xi: HashSet<u32> = picked.iter().flatten().map(|m| members[*m]).collect();
         let starts_in: HashMap<u32, usize> =
             picked.iter().enumerate().filter_map(|(slot, m)| m.map(|m| (members[m], slot))).collect();
@@ -599,6 +740,9 @@ impl Store {
             tactic: Some(info.clone()),
             tactic_note: note,
             at_pa,
+            mode,
+            selection: effective_selection,
+            has_picked_xi,
             club_top_wage,
             slots,
             other_positions,
@@ -608,18 +752,29 @@ impl Store {
     }
 }
 
+/// Looks up a single `(position, role)` score inside a player's `PlayerRoles`.
+pub(crate) fn forecast_role_score(ratings: &crate::roles::PlayerRoles, position: &str, role: &str) -> Option<f64> {
+    ratings
+        .positions
+        .iter()
+        .find(|p| p.position == position)
+        .and_then(|p| p.roles.iter().find(|r| r.name == role))
+        .map(|r| r.score)
+}
+
 /// A row of `squad_tactic`.
 struct StoredTactic {
     name: Option<String>,
     positions: Option<String>,
     roles: Option<String>,
+    picked_players: Option<String>,
     saved_at: Option<String>,
     note: Option<String>,
 }
 
 /// The tactic's shape as a formation the squad can be built in: 11 positions the squad plays (a sweeper as a
-/// centre-back) and optional per-slot roles, or why not.
-fn tactic_formation(positions: &str, roles: Option<&str>) -> std::result::Result<Formation, String> {
+/// centre-back), optional per-slot roles, and optional picked starter `person_uid`s, or why not.
+fn tactic_formation(positions: &str, roles: Option<&str>, picked_players: Option<&str>) -> std::result::Result<Formation, String> {
     let list: Vec<&str> = positions.split(',').collect();
     if list.len() != 11 {
         return Err(format!("The saved tactic has {} positions, not 11, so it is not used.", list.len()));
@@ -642,5 +797,16 @@ fn tactic_formation(positions: &str, roles: Option<&str>) -> std::result::Result
         }
         None => vec![None; 11],
     };
-    Ok(Formation { positions: out, roles: parsed_roles })
+    let parsed_picked = match picked_players {
+        Some(p) => {
+            let parts: Vec<&str> = p.split(',').collect();
+            if parts.len() == 11 {
+                parts.into_iter().map(|s| s.parse::<u32>().ok()).collect()
+            } else {
+                vec![None; 11]
+            }
+        }
+        None => vec![None; 11],
+    };
+    Ok(Formation { positions: out, roles: parsed_roles, picked_players: parsed_picked })
 }

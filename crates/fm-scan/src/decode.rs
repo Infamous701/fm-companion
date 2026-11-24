@@ -209,6 +209,7 @@ pub struct Attribute {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlayerRecord {
     pub uid: u32,
+    pub short_id: Option<u32>,
     pub kind: &'static str,
     pub address: u64,
     pub names: Names,
@@ -255,6 +256,7 @@ fn attribute_value(raw: u8) -> u8 {
 /// The fields every person has, read at `p + offset` (players and staff alike).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PersonCommon {
+    pub short_id: Option<u32>,
     pub names: Names,
     pub name: String,
     pub is_female: bool,
@@ -274,6 +276,11 @@ pub(crate) fn read_person(
     let off = |section: &str, name: &str| -> Result<u64, LayoutError> {
         Ok(layout.field(section, name)?.offset.get())
     };
+    let short_id = layout
+        .field("object", "short_id")
+        .ok()
+        .and_then(|f| mem.read_u32(p + f.offset.get()).ok())
+        .filter(|&v| v != 0 && v != u32::MAX);
     let names = read_names(mem, layout, p)?;
     let name = names.display().unwrap_or_else(|| format!("(uid {uid})"));
     let female = is_female(mem, layout, p)?;
@@ -307,6 +314,7 @@ pub(crate) fn read_person(
     };
 
     Ok(PersonCommon {
+        short_id,
         names,
         name,
         is_female: female,
@@ -413,6 +421,7 @@ pub fn decode_player(
 
     Ok(PlayerRecord {
         uid: r.uid,
+        short_id: person.short_id,
         kind: r.kind,
         address: r.p,
         names: person.names,

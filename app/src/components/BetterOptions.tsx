@@ -67,16 +67,15 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
 
   useEffect(() => {
     let cancelled = false;
-    setRows(null);
     setError(null);
     api
-      .squadOptions({ position: target.position, role: target.role, above: target.bar, at_pa: view.at_pa, max_value: maxValue, max_wage: maxWage, limit: TARGETS_SHOWN, filters: { ...filters, realistic_rep: realistic } })
+      .squadOptions({ position: target.position, role: target.role, above: target.bar, at_pa: view.at_pa, forecast: view.mode === "forecast", max_value: maxValue, max_wage: maxWage, limit: TARGETS_SHOWN, filters: { ...filters, realistic_rep: realistic } })
       .then((r) => !cancelled && setRows(r))
       .catch((e) => !cancelled && setError(message(e)));
     return () => {
       cancelled = true;
     };
-  }, [target.position, target.role, target.bar, view.at_pa, realistic, maxValue, maxWage, JSON.stringify(filters)]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [target.position, target.role, target.bar, view.at_pa, view.mode, realistic, maxValue, maxWage, JSON.stringify(filters)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const chooseMode = (m: OptionModeChoice) => {
     saveJson(MODE_KEY, m);
@@ -154,7 +153,7 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
   return (
     <section className="card squad-depth squad-options" aria-label={`Transfer targets at ${target.position}`}>
       <h3>
-        {target.position} <span className="muted">· transfer targets</span>
+        Transfer Targets <span className="muted">· {target.position}</span>
       </h3>
       <div className="squad-options-bar">
         <div className="squad-switch" role="group" aria-label="Which players">
@@ -194,7 +193,7 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
           {problem}
         </p>
       )}
-      <p className="muted squad-options-hint">{targetHint(target, view.at_pa)}</p>
+      <p className="muted squad-options-hint">{targetHint(target, view.at_pa, view.mode)}</p>
       {error && (
         <p className="squad-note" role="alert">
           {error}
@@ -218,7 +217,7 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
               <th>Club</th>
               {target.role === null && <th>Role</th>}
               <th className="num">Age</th>
-              <th className="num">{view.at_pa ? "PA" : "CA"} score</th>
+              <th className="num">{view.mode === "forecast" ? "Forecast" : view.at_pa ? "PA" : "CA"} score</th>
               <th className="num">Value</th>
               <th className="num">Wage</th>
               <th>Contract</th>

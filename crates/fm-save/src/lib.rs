@@ -45,6 +45,10 @@ pub struct TacticFormat {
     role_bits: HashMap<u32, String>,
     name_search_back: usize,
     name_min_run: usize,
+    selection_search_back: usize,
+    selection_end_marker: Option<Vec<u8>>,
+    selection_prefix: Option<Vec<u8>>,
+    selection_sub_slots: usize,
 }
 
 fn hex(s: &str) -> Option<Vec<u8>> {
@@ -94,6 +98,10 @@ impl TacticFormat {
             role_bits,
             name_search_back: num("name_search_back")?,
             name_min_run: num("name_min_run")?,
+            selection_search_back: num("selection_search_back").unwrap_or(0),
+            selection_end_marker: v.get("selection_end_marker").and_then(|s| s.as_str()).and_then(hex),
+            selection_prefix: v.get("selection_prefix").and_then(|s| s.as_str()).and_then(hex),
+            selection_sub_slots: num("selection_sub_slots").unwrap_or(0),
         };
         let sane = fmt.slots > 0 && fmt.records_per_slot > 0 && !fmt.position_bits.is_empty() && fmt.position_bits.len() <= 16;
         sane.then_some(fmt)
@@ -114,9 +122,14 @@ impl TacticFormat {
         self.slots * self.records_per_slot
     }
 
-    /// Bytes to carry from one frame to the next: enough for a whole run and the name before it.
+    /// How far before the first record to keep when carrying across zstd frames.
+    fn search_back(&self) -> usize {
+        self.name_search_back.max(self.selection_search_back)
+    }
+
+    /// Bytes to carry from one frame to the next: enough for a whole run and the name/selection before it.
     fn carry(&self) -> usize {
-        self.records() * self.max_record_gap + self.name_search_back
+        self.records() * self.max_record_gap + self.search_back()
     }
 }
 
@@ -132,6 +145,9 @@ pub struct SaveTactic {
     /// The in-possession role of each slot, aligned with `positions` (`None` when the layout has no role map or the
     /// bit is not recognised).
     pub roles: Vec<Option<String>>,
+    /// The short person ID (`person + 0x8`) picked in each starter slot, aligned with `positions`; empty when the
+    /// layout or save has no selection block, or `None` for an unpicked slot (`0xFFFFFFFF`).
+    pub picked_short_ids: Vec<Option<u32>>,
 }
 
 /// Is there a slot record at `i`? The marker, a single-bit position the layout names, and the fixed check bytes.
@@ -201,7 +217,46 @@ fn tactic_of(data: &[u8], run: &[usize], f: &TacticFormat) -> Option<SaveTactic>
     }
     runs.retain(|r| r.len() >= f.name_min_run);
     let name = runs.len().checked_sub(2).map(|k| String::from_utf8_lossy(runs[k]).trim().to_string()).unwrap_or_default();
-    Some(SaveTactic { name, positions, roles })
+    let picked_short_ids = find_picked_short_ids(data, first, f);
+    Some(SaveTactic { name, positions, roles, picked_short_ids })
+}
+
+/// Reads the `slots` starter short IDs (`person + 0x8`) from the team-selection block preceding `first_record`.
+fn find_picked_short_ids(data: &[u8], first_record: usize, f: &TacticFormat) -> Vec<Option<u32>> {
+    let (Some(end_marker), Some(prefix)) = (&f.selection_end_marker, &f.selection_prefix) else {
+        return Vec::new();
+    };
+    if f.selection_search_back == 0 || end_marker.is_empty() {
+        return Vec::new();
+    }
+    let total_slots = f.slots + f.selection_sub_slots;
+    let block_bytes = total_slots * 4;
+    let from = first_record.saturating_sub(f.selection_search_back);
+    let window = &data[from..first_record.min(data.len())];
+    if window.len() < prefix.len() + block_bytes + end_marker.len() {
+        return Vec::new();
+    }
+    for m in (prefix.len() + block_bytes..=window.len() - end_marker.len()).rev() {
+        if &window[m..m + end_marker.len()] != end_marker.as_slice() {
+            continue;
+        }
+        let slots_start = m - block_bytes;
+        if &window[slots_start - prefix.len()..slots_start] != prefix.as_slice() {
+            continue;
+        }
+        let ids: Vec<Option<u32>> = (0..f.slots)
+            .map(|s| {
+                let off = slots_start + s * 4;
+                let raw = u32::from_le_bytes(window[off..off + 4].try_into().unwrap());
+                (raw != u32::MAX).then_some(raw)
+            })
+            .collect();
+        let plausible = ids.iter().all(|id| id.is_none_or(|v| (1..=10_000_000).contains(&v)));
+        if plausible && ids.iter().any(Option::is_some) {
+            return ids;
+        }
+    }
+    Vec::new()
 }
 
 /// What a search of some decompressed data found.
@@ -249,7 +304,7 @@ fn scan(data: &[u8], f: &TacticFormat, at_end: bool) -> Scan {
         // another record could follow in the next frame if it may start within the gap (or its bytes are cut off)
         let may_continue = !at_end && last + f.max_record_gap + f.check_at + f.check.len() >= data.len();
         if may_continue {
-            return Scan::More { keep_from: run[0].saturating_sub(f.name_search_back) };
+            return Scan::More { keep_from: run[0].saturating_sub(f.search_back()) };
         }
         if let Some(result) = decide(&run) {
             return result;

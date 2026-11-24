@@ -442,6 +442,10 @@ score_at_pa: number | null, };
 
 export type Cover = "Covered" | "Thin" | "None";
 
+export type SquadMode = "now" | "forecast" | "pa";
+
+export type SquadSelection = "mine" | "best";
+
 export type DepthEntry = { uid: number, name: string, 
 /**
  * The name for small places (the pitch): the game's common name when it has one ("Vitinha"), else the last name
@@ -518,6 +522,18 @@ tactic_note: string | null,
  */
 at_pa: boolean, 
 /**
+ * Active view mode (`now`, `forecast`, or `pa`).
+ */
+mode: SquadMode, 
+/**
+ * Active XI selection (`mine` for the in-game picked XI, `best` for the computed Best XI).
+ */
+selection: SquadSelection, 
+/**
+ * Whether the saved tactic includes picked starters for this club.
+ */
+has_picked_xi: boolean, 
+/**
  * The highest weekly wage (pounds) at the club: a suggestion for the Realistic limit on wages.
  */
 club_top_wage: number | null, 
@@ -589,6 +605,10 @@ above: number | null,
  * Score at PA (a projection; today's score for a player with nothing to project) instead of today's.
  */
 at_pa: boolean, 
+/**
+ * Score at the 3-year forecast (`crate::forecast::predict_in_years` + `crate::potential::project`).
+ */
+forecast: boolean, 
 /**
  * The most a player may be worth, in pounds; players with no known value are kept.
  */

@@ -24,6 +24,10 @@ discussed, not done), **decided against** (said no, with the reason, so it does 
 
 ## 2. Features not built
 
+### Best XI toggle on the Squad screen (deferred 2026-11-24)
+
+The Squad screen displays the user's picked XI read from the `.fm` save file (`My XI`), falling back to the computed XI only when no picked starters are stored yet. A UI toggle (`My XI | Best XI`) to switch to the highest-scoring lineup on demand was removed from the toolbar at the user's request (`SquadSelection::Best` remains in `fm-store` and `fm-app` if re-enabled later).
+
 ### Out-of-possession roles (parked 2026-11-15: no scoring rule holds on a second club; not shown in the app)
 
 - **Data we have:** 39 roles in `roles/fm27.json`, all read from FM27 profile screenshots (Liverpool save, 2026-11-14):

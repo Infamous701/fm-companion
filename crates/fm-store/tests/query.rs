@@ -139,6 +139,7 @@ fn invalid(r: Result<impl std::fmt::Debug, StoreError>) -> String {
 /// Takes a database back from version 9 to 8: the single shortlist table instead of the lists and notes.
 const UNDO_9: &str = "
     DROP TABLE IF EXISTS squad_tactic;
+    ALTER TABLE person DROP COLUMN short_id;
     DROP TABLE shortlist_entry; DROP TABLE shortlist_list; DROP TABLE person_note;
     CREATE TABLE shortlist (save_id INTEGER NOT NULL REFERENCES save(save_id) ON DELETE CASCADE,
         person_uid INTEGER NOT NULL, note TEXT, added_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -1447,6 +1448,7 @@ fn a_version_9_database_gets_a_default_list_in_every_save() {
         s.connection()
             .execute_batch(
                 "DROP TABLE IF EXISTS squad_tactic;
+                 ALTER TABLE person DROP COLUMN short_id;
                  DROP INDEX shortlist_list_default; ALTER TABLE shortlist_list DROP COLUMN is_default;
                  DELETE FROM shortlist_list;
                  INSERT INTO shortlist_list (list_id, save_id, name) VALUES (7, 1, 'Goalkeepers'), (9, 1, 'Wonderkids');

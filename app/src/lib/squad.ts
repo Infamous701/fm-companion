@@ -32,14 +32,15 @@ export function slotSpots(positions: string[]): { x: number; y: number }[] {
     seen.set(p, i + 1);
     if (n === 1) return { ...spot };
     const step = n === 2 ? 30 : n === 3 ? 25 : 20;
-    return { x: clamp(spot.x + (i - (n - 1) / 2) * step), y: spot.y };
+    // FM stores same-position slots right-to-left (e.g. right DC before left DC, right MC before left MC).
+    return { x: clamp(spot.x + ((n - 1) / 2 - i) * step), y: spot.y };
   });
 }
 
 /** The cover verdict in words; a position the shape uses more than once says how many backups it needs. */
 export function coverLabel(c: Cover, needed: number): string {
-  if (c === "None") return "No cover";
-  const word = c === "Covered" ? "Covered" : "Thin cover";
+  if (c === "None") return "No depth";
+  const word = c === "Covered" ? "Strong depth" : "Thin depth";
   return needed > 1 ? `${word} (${needed} needed)` : word;
 }
 
@@ -55,12 +56,14 @@ export function savedLabel(iso: string | null | undefined, timeZone?: string): s
  *  (PA: the projection, a ceiling). */
 export const SQUAD_VIEWS = [
   { value: "now", label: "CA" },
+  { value: "forecast", label: "Forecast" },
   { value: "pa", label: "PA" },
 ] as const;
 export type SquadViewChoice = (typeof SQUAD_VIEWS)[number]["value"];
 
 /** What the score column shows. */
-export function scoreHeading(atPa: boolean): string {
+export function scoreHeading(atPa: boolean, mode?: SquadViewChoice): string {
+  if (mode === "forecast") return "Forecast";
   return atPa ? "Score at PA" : "Score";
 }
 
@@ -143,8 +146,8 @@ export const roleTarget = (position: string, role: string, rows: DepthEntry[]): 
 });
 
 /** The sentence over the transfer targets, saying what they are scored against. */
-export function targetHint(t: Target, atPa: boolean): string {
-  const when = atPa ? "at PA" : "today";
+export function targetHint(t: Target, atPa: boolean, mode?: SquadViewChoice): string {
+  const when = mode === "forecast" ? "in 3 years (forecast)" : atPa ? "at PA" : "today";
   if (t.bar === null && t.role !== null) return `Players elsewhere rated 15+ at ${t.position}, scored as ${t.role}, judged ${when}. Your club has no player rated 15+ at ${t.position} to beat as ${t.role}.`;
   if (t.bar === null) return `Players elsewhere rated 15+ at ${t.position}, each scored in his best role there, judged ${when}. Your club has no player to beat here.`;
   if (t.picked && t.role !== null && t.bar !== null) {
@@ -269,4 +272,15 @@ export const filtersActive = (f: TargetFilters): boolean => f.min_age !== null |
 /** "+0.7": how far above the starter a player scores; nothing when the slot has no starter. */
 export function gapLabel(score: number, starter: number | null): string {
   return starter === null ? "" : `+${(score - starter).toFixed(1)}`;
+}
+
+/** Compact role code for pitch tokens: multi-word roles become initials ("Ball-Playing Goalkeeper" -> "BPG"),
+ *  single-word roles become their first three letters ("Poacher" -> "POA"). */
+export function shortRoleName(role: string): string {
+  const words = role
+    .split(/[\s-]+/)
+    .filter((w) => w.length > 0 && !["to", "of", "the", "on", "in"].includes(w.toLowerCase()));
+  if (words.length === 0) return role.slice(0, 3).toUpperCase();
+  if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
+  return words.map((w) => w[0].toUpperCase()).join("");
 }

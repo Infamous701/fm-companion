@@ -72,3 +72,30 @@ fn far_beyond_the_data_stays_sane() {
     let pace = got.iter().find(|p| p.name == "pace").unwrap().value;
     assert!(pace > 8.0, "pace {pace}: the CA a winger gains should go mostly where it costs most");
 }
+
+#[test]
+fn decline_never_increases_attributes() {
+    let attrs: HashMap<String, f64> = [
+        ("crossing", 16.0), ("dribbling", 20.0), ("finishing", 17.0), ("first_touch", 19.0),
+        ("heading", 10.0), ("long_shots", 16.0), ("marking", 4.0), ("passing", 19.0),
+        ("tackling", 7.0), ("technique", 20.0), ("corners", 15.0), ("free_kicks", 18.0),
+        ("long_throws", 4.0), ("penalty_taking", 17.0), ("aggression", 10.0), ("anticipation", 17.0),
+        ("bravery", 10.0), ("composure", 17.0), ("concentration", 15.0), ("decisions", 18.0),
+        ("determination", 17.0), ("flair", 18.0), ("leadership", 17.0), ("off_the_ball", 15.0),
+        ("positioning", 5.0), ("teamwork", 11.0), ("vision", 20.0), ("work_rate", 6.0),
+        ("acceleration", 13.0), ("agility", 15.0), ("balance", 18.0), ("jumping_reach", 6.0),
+        ("natural_fitness", 14.0), ("pace", 10.0), ("stamina", 11.0), ("strength", 9.0),
+        ("left_foot", 20.0), ("right_foot", 10.0),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_string(), v))
+    .collect();
+
+    let got = fm_store::potential::project("AMC", 39.1, 172.0, 136.0, &attrs).unwrap();
+    for p in &got {
+        let cur = attrs[&p.name];
+        assert!(p.value <= cur + 1e-9, "{} increased on decline: {cur} -> {}", p.name, p.value);
+    }
+    let pace = got.iter().find(|p| p.name == "pace").unwrap().value;
+    assert!(pace < 7.0, "pace should still decline sharply: {pace}");
+}

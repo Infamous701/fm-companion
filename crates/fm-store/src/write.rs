@@ -461,10 +461,10 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
     let mut snapshots_written = 0;
     {
         let mut person = tx.prepare(
-            "INSERT INTO person (person_uid, kind, first_name, last_name, common_name, display_name, birth_date,
+            "INSERT INTO person (person_uid, short_id, kind, first_name, last_name, common_name, display_name, birth_date,
                                  is_female, nation_uid, adaptability, ambition, loyalty, pressure,
                                  professionalism, sportsmanship, temperament, controversy)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
         )?;
         let mut contract = tx.prepare(
             "INSERT INTO contract (person_uid, team_id, club_uid, job_type, weekly_wage, expires_on, squad_number,
@@ -500,6 +500,7 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
             let pers = p.personality.map(|a| a.map(Some)).unwrap_or([None; 8]);
             person.execute(params![
                 p.uid,
+                p.short_id,
                 p.kind.as_str(),
                 p.first_name,
                 p.last_name,

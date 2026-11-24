@@ -56,6 +56,7 @@ fn synthetic() -> ScanData {
         .collect();
     let person = |uid: u32, kind: PersonKind| Person {
         uid,
+        short_id: None,
         kind,
         first_name: Some(format!("First{}", uid % 5000)),
         last_name: Some(format!("Last{}", uid % 20000)),

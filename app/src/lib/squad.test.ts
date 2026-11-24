@@ -2,27 +2,27 @@ import type { OtherPosition, SlotPick } from "../bindings";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MONEY, type MoneySetting } from "./money";
 import { POSITION_SPOTS } from "./pitch";
-import { coverLabel, DEPTH_SHOWN, depthRows, keepSlot, ageFromText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, targetPlayersAsk, TARGETS_SHOWN, limitsKey, limitText, OPTION_MODES, savedLabel, scoreHeading, slotEmptyText, slotSpots, SQUAD_VIEWS, suggestedLimits } from "./squad";
+import { coverLabel, DEPTH_SHOWN, depthRows, keepSlot, ageFromText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, targetPlayersAsk, TARGETS_SHOWN, limitsKey, limitText, OPTION_MODES, savedLabel, scoreHeading, shortRoleName, slotEmptyText, slotSpots, SQUAD_VIEWS, suggestedLimits } from "./squad";
 
 describe("slotSpots", () => {
   it("puts a lone position on its spot", () => {
     expect(slotSpots(["GK"])).toEqual([POSITION_SPOTS.GK]);
   });
 
-  it("spreads two centre-backs 15 either side of the middle", () => {
+  it("spreads two centre-backs 15 either side of the middle, right-to-left like FM", () => {
     const [a, b] = slotSpots(["DC", "DC"]);
-    expect([a.x, b.x]).toEqual([35, 65]);
+    expect([a.x, b.x]).toEqual([65, 35]);
     expect(a.y).toBe(POSITION_SPOTS.DC.y);
     expect(b.y).toBe(POSITION_SPOTS.DC.y);
   });
 
-  it("spreads three centre-backs 25 apart", () => {
-    expect(slotSpots(["DC", "DC", "DC"]).map((s) => s.x)).toEqual([25, 50, 75]);
+  it("spreads three centre-backs 25 apart, right-to-left", () => {
+    expect(slotSpots(["DC", "DC", "DC"]).map((s) => s.x)).toEqual([75, 50, 25]);
   });
 
   it("keeps each position's copies in the order of the slots, among other positions", () => {
     const spots = slotSpots(["GK", "DC", "ST", "DC"]);
-    expect(spots.map((s) => s.x)).toEqual([50, 35, 50, 65]);
+    expect(spots.map((s) => s.x)).toEqual([50, 65, 50, 35]);
   });
 
   it("never leaves the pitch", () => {
@@ -35,15 +35,15 @@ describe("slotSpots", () => {
 
 describe("labels", () => {
   it("names the cover verdicts", () => {
-    expect(coverLabel("Covered", 1)).toBe("Covered");
-    expect(coverLabel("Thin", 1)).toBe("Thin cover");
-    expect(coverLabel("None", 1)).toBe("No cover");
+    expect(coverLabel("Covered", 1)).toBe("Strong depth");
+    expect(coverLabel("Thin", 1)).toBe("Thin depth");
+    expect(coverLabel("None", 1)).toBe("No depth");
   });
 
   it("says how many backups a doubled position needs", () => {
-    expect(coverLabel("Thin", 2)).toBe("Thin cover (2 needed)");
-    expect(coverLabel("Covered", 2)).toBe("Covered (2 needed)");
-    expect(coverLabel("None", 2)).toBe("No cover");
+    expect(coverLabel("Thin", 2)).toBe("Thin depth (2 needed)");
+    expect(coverLabel("Covered", 2)).toBe("Strong depth (2 needed)");
+    expect(coverLabel("None", 2)).toBe("No depth");
   });
 
   it("says why a slot is empty", () => {
@@ -96,9 +96,9 @@ describe("savedLabel", () => {
 });
 
 describe("the Now | At PA view", () => {
-  it("offers current ability first, then potential, as the profile does", () => {
-    expect(SQUAD_VIEWS.map((v) => v.value)).toEqual(["now", "pa"]);
-    expect(SQUAD_VIEWS.map((v) => v.label)).toEqual(["CA", "PA"]);
+  it("offers current ability first, then forecast and potential", () => {
+    expect(SQUAD_VIEWS.map((v) => v.value)).toEqual(["now", "forecast", "pa"]);
+    expect(SQUAD_VIEWS.map((v) => v.label)).toEqual(["CA", "Forecast", "PA"]);
   });
   it("names the score column for what it shows", () => {
     expect(scoreHeading(false)).toBe("Score");
@@ -268,5 +268,16 @@ describe("better options", () => {
   it("keeps the limits per club", () => {
     expect(limitsKey(100)).toBe("squad.limits.100");
     expect(limitsKey(100)).not.toBe(limitsKey(101));
+  });
+});
+
+describe("shortRoleName", () => {
+  it("abbreviates multi-word roles to initials and single-word roles to 3 letters", () => {
+    expect(shortRoleName("Ball-Playing Goalkeeper")).toBe("BPG");
+    expect(shortRoleName("Box-to-Box Midfielder")).toBe("BBM");
+    expect(shortRoleName("Inside Forward")).toBe("IF");
+    expect(shortRoleName("Deep-Lying Playmaker")).toBe("DLP");
+    expect(shortRoleName("Poacher")).toBe("POA");
+    expect(shortRoleName("Winger")).toBe("WIN");
   });
 });

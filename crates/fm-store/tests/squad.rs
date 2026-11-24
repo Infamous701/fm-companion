@@ -365,6 +365,7 @@ fn read(name: &str, list: &[&str]) -> TacticOutcome {
         name: name.into(),
         positions: positions(list),
         roles: Vec::new(),
+        picked_players: Vec::new(),
         saved_at: Some("2026-11-19 14:53".into()),
     }
 }
@@ -547,7 +548,7 @@ fn tweak(d: &mut ScanData, uid: u32, f: impl FnOnce(&mut fm_store::Person)) {
 fn better_than_the_striker(s: &Store, at_pa: bool) -> OptionsQuery {
     let v = if at_pa { squad_in_pa(s, &SHAPE_442) } else { squad_in(s, &SHAPE_442) };
     let st = v.slots.iter().find(|x| x.position == "ST").unwrap().starter.clone().expect("a striker");
-    OptionsQuery { position: "ST".into(), role: Some(st.role), above: Some(st.score), at_pa, max_value: None, max_wage: None, limit: 50, filters: OptionFilters::default() }
+    OptionsQuery { position: "ST".into(), role: Some(st.role), above: Some(st.score), at_pa, forecast: false, max_value: None, max_wage: None, limit: 50, filters: OptionFilters::default() }
 }
 
 fn uids(rows: &[fm_store::OptionRow]) -> Vec<u32> {
@@ -704,7 +705,7 @@ fn no_tactic_means_no_other_positions() {
 }
 
 fn amc_query(above: Option<f64>) -> OptionsQuery {
-    OptionsQuery { position: "AMC".into(), role: None, above, at_pa: false, max_value: None, max_wage: None, limit: 50, filters: OptionFilters::default() }
+    OptionsQuery { position: "AMC".into(), role: None, above, at_pa: false, forecast: false, max_value: None, max_wage: None, limit: 50, filters: OptionFilters::default() }
 }
 
 #[test]
@@ -960,6 +961,7 @@ fn tactic_roles_score_each_slot_in_its_role() {
             name: "Two-role 4-4-2".into(),
             positions: positions(&SHAPE_442),
             roles,
+            picked_players: Vec::new(),
             saved_at: Some("2026-11-22T12:00:00Z".into()),
         },
     )
@@ -974,4 +976,58 @@ fn tactic_roles_score_each_slot_in_its_role() {
     // Slots without a tactic role fall back to best role as before.
     assert_eq!(v.slots[0].role, None);
     assert!(v.slots[0].starter.is_some());
+}
+
+#[test]
+fn picked_xi_uses_in_game_starters_when_mine_is_selected_and_best_xi_when_best() {
+    let mut d = full_442();
+    let target_attrs = [
+        ("heading", 20), ("jumping_reach", 20), ("strength", 20), ("bravery", 18), ("balance", 18),
+        ("finishing", 8), ("acceleration", 8), ("pace", 8), ("off_the_ball", 8),
+    ];
+    let poacher_attrs = [
+        ("finishing", 20), ("acceleration", 20), ("pace", 20), ("off_the_ball", 20), ("anticipation", 18),
+        ("heading", 6), ("jumping_reach", 6), ("strength", 6),
+    ];
+    let attr_names = d.player_attribute_keys.clone();
+    let set_attrs = |pl: &mut fm_store::PlayerPart, overrides: &[(&str, u8)]| {
+        for (k, v) in overrides {
+            let idx = attr_names.iter().position(|name| name == k).expect("known attribute");
+            pl.attributes[idx] = *v;
+        }
+    };
+    tweak(&mut d, 12, |p| set_attrs(p.player.as_mut().unwrap(), &target_attrs));
+    tweak(&mut d, 13, |p| set_attrs(p.player.as_mut().unwrap(), &poacher_attrs));
+    let (s, save) = open_with_save(&d);
+    // Pick them swapped (uid 12 in slot 9, uid 13 in slot 10) to simulate the user's in-game XI.
+    let mut picked = vec![None; 11];
+    picked[9] = Some(12);
+    picked[10] = Some(13);
+    let mut roles = vec![None; 11];
+    roles[9] = Some("Poacher".into());
+    roles[10] = Some("Target Forward".into());
+    s.set_squad_tactic(
+        save,
+        &TacticOutcome::Read {
+            name: "Picked 4-4-2".into(),
+            positions: positions(&SHAPE_442),
+            roles,
+            picked_players: picked,
+            saved_at: Some("2026-11-24T22:00:00Z".into()),
+        },
+    )
+    .unwrap();
+
+    let mine = s.squad_view(fm_store::SquadMode::Now, fm_store::SquadSelection::Mine).unwrap().unwrap();
+    assert!(mine.has_picked_xi);
+    assert_eq!(mine.selection, fm_store::SquadSelection::Mine);
+    assert_eq!(mine.slots[9].starter.as_ref().unwrap().uid, 12);
+    assert_eq!(mine.slots[10].starter.as_ref().unwrap().uid, 13);
+    assert!(mine.slots[0].starter.is_none(), "unpicked slot stays empty in My XI");
+
+    let best = s.squad_view(fm_store::SquadMode::Now, fm_store::SquadSelection::Best).unwrap().unwrap();
+    assert!(best.has_picked_xi);
+    assert_eq!(best.selection, fm_store::SquadSelection::Best);
+    assert_eq!(best.slots[9].starter.as_ref().unwrap().uid, 13);
+    assert_eq!(best.slots[10].starter.as_ref().unwrap().uid, 12);
 }

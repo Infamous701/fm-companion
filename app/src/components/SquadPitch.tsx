@@ -3,7 +3,7 @@ import type { OtherPosition, SlotPick } from "../bindings";
 import { useApp } from "../lib/context";
 import { pictureUrl } from "../lib/pictures";
 import { POSITION_SPOTS } from "../lib/pitch";
-import { coverLabel, slotEmptyText, slotSpots } from "../lib/squad";
+import { coverLabel, shortRoleName, slotEmptyText, slotSpots } from "../lib/squad";
 import { Badge } from "./Badge";
 import { TokenSilhouetteIcon } from "./Icons";
 import { PitchLines } from "./PitchLines";
@@ -65,7 +65,7 @@ export function SquadPitch({
   const spots = slotSpots(slots.map((s) => s.position));
   return (
     <div className="squad-pitch-wrap">
-      <div className="pitch squad-pitch" role="group" aria-label="Best XI">
+      <div className="pitch squad-pitch" role="group" aria-label="Squad XI">
         <PitchLines />
         {others.map((o) => {
           const best = o.depth[0];
@@ -98,9 +98,10 @@ export function SquadPitch({
         })}
         {slots.map((slot, i) => {
           const who = slot.starter;
+          const roleName = slot.role ?? who?.role ?? null;
           const label = who
-            ? `${slot.position}: ${who.name}, ${who.role} ${who.score.toFixed(1)}. ${coverLabel(slot.cover, slot.needed)}${slot.future_cover ? ", future cover in the youth or B team" : ""}${who && !who.first_team ? ". He is not in the first team" : ""}`
-            : `${slot.position}: ${slotEmptyText()}`;
+            ? `${slot.position}: ${who.name}, ${roleName ?? who.role} ${who.score.toFixed(1)}. ${coverLabel(slot.cover, slot.needed)}${slot.future_cover ? ", future cover in the youth or B team" : ""}${who && !who.first_team ? ". He is not in the first team" : ""}`
+            : `${slot.position}${slot.role ? ` (${slot.role})` : ""}: ${slotEmptyText()}`;
           return (
             <button
               key={slot.index}
@@ -122,6 +123,7 @@ export function SquadPitch({
                 {slot.future_cover && <span className="token-future" />}
               </span>
               <span className="token-name">{who ? who.short_name : slotEmptyText()}</span>
+              {roleName && <span className="token-role">{shortRoleName(roleName)}</span>}
             </button>
           );
         })}

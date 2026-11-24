@@ -269,7 +269,19 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
     let t = Instant::now();
     let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
     let games = std::env::var("FM_GAMES").ok();
-    let outcome = crate::tactic::find_save_tactic(layout, data.save_name.as_deref(), data.save_cloud, home.as_deref(), games.as_deref());
+    let short_ids: std::collections::HashMap<u32, u32> = data
+        .people
+        .iter()
+        .filter_map(|p| p.short_id.map(|sid| (sid, p.uid)))
+        .collect();
+    let outcome = crate::tactic::find_save_tactic_with_ids(
+        layout,
+        data.save_name.as_deref(),
+        data.save_cloud,
+        home.as_deref(),
+        games.as_deref(),
+        &short_ids,
+    );
     progress(Progress::Line(match &outcome {
         TacticOutcome::Read { name, positions, saved_at, .. } => format!(
             "tactic       {name}: {} (saved {})  [{}]",
@@ -427,6 +439,7 @@ fn to_scan_data(
         let attr = |name: &str| p.attributes.iter().find(|a| a.name == name).map(|a| a.value);
         people.push(Person {
             uid: p.uid,
+            short_id: p.short_id,
             kind: if p.kind == "player_staff" { PersonKind::PlayerStaff } else { PersonKind::Player },
             first_name: p.names.first.clone(),
             last_name: p.names.last.clone(),
@@ -464,6 +477,7 @@ fn to_scan_data(
     for (s, con) in &c.staff {
         people.push(Person {
             uid: s.uid,
+            short_id: s.short_id,
             kind: PersonKind::Staff,
             first_name: s.names.first.clone(),
             last_name: s.names.last.clone(),

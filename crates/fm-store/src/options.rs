@@ -42,6 +42,9 @@ pub struct OptionsQuery {
     pub above: Option<f64>,
     /// Score at PA (a projection; today's score for a player with nothing to project) instead of today's.
     pub at_pa: bool,
+    /// Score at the 3-year forecast (`crate::forecast::predict_in_years` + `crate::potential::project`).
+    #[serde(default)]
+    pub forecast: bool,
     /// The most a player may be worth, in pounds; players with no known value are kept.
     pub max_value: Option<i64>,
     /// The most a player may earn a week, in pounds; players with no contract or no known wage are kept.
@@ -107,7 +110,15 @@ impl Store {
         } else {
             None
         };
-        let eff = if q.at_pa { "COALESCE(r.score_at_pa, r.score)" } else { "r.score" };
+        let eff = if q.forecast {
+            "MAX(r.score, COALESCE(r.score_at_pa, r.score))"
+        } else if q.at_pa {
+            "COALESCE(r.score_at_pa, r.score)"
+        } else {
+            "r.score"
+        };
+        let above_param = if q.forecast { None } else { q.above };
+        let sql_limit = if q.forecast { (q.limit as i64).max(250) } else { q.limit as i64 };
         // The candidates: with a role, every player's row in it; without, each player's best role at the position (the
         // first of his roles by score, then by name).
         let (source, role_clause) = match q.role {
@@ -161,12 +172,12 @@ impl Store {
                 MIN_SQUAD_RATING,
                 q.position,
                 q.role,
-                q.above,
+                q.above.and(above_param),
                 my_club,
                 women,
                 q.max_value,
                 q.max_wage,
-                q.limit,
+                sql_limit,
                 q.filters.min_age,
                 q.filters.max_age,
                 q.filters.contract_ending,
@@ -194,6 +205,39 @@ impl Store {
                 })
             },
         )?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        let mut out: Vec<OptionRow> = rows.collect::<rusqlite::Result<_>>()?;
+        if q.forecast && !out.is_empty() {
+            let uids: Vec<u32> = out.iter().map(|r| r.uid).collect();
+            let forecasts = self.forecast_role_scores_for_players(&uids)?;
+            for row in &mut out {
+                if let Some(rated) = forecasts.get(&row.uid) {
+                    if q.role.is_some() {
+                        if let Some(f_score) = crate::squad::forecast_role_score(rated, &q.position, &row.role) {
+                            row.score = f_score;
+                        }
+                    } else if let Some(best) = rated
+                        .positions
+                        .iter()
+                        .find(|p| p.position == q.position)
+                        .and_then(|p| {
+                            p.roles
+                                .iter()
+                                .max_by(|a, b| a.score.total_cmp(&b.score).then(b.name.cmp(&a.name)))
+                        })
+                    {
+                        row.score = best.score;
+                        row.role = best.name.clone();
+                    }
+                } else {
+                    row.score = row.score_now;
+                }
+            }
+            if let Some(above) = q.above {
+                out.retain(|r| r.score > above);
+            }
+            out.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.uid.cmp(&b.uid)));
+            out.truncate(q.limit as usize);
+        }
+        Ok(out)
     }
 }

@@ -689,6 +689,123 @@ impl Store {
         }))
     }
 
+    /// Computes 3-year forecast role ratings for a batch of players (reusing prepared statements and
+    /// caching club development context). Players without a birth date or valid projection are omitted.
+    pub(crate) fn forecast_role_scores_for_players(
+        &self,
+        uids: &[u32],
+    ) -> Result<HashMap<u32, crate::roles::PlayerRoles>> {
+        let mut out = HashMap::with_capacity(uids.len());
+        if uids.is_empty() {
+            return Ok(out);
+        }
+        let (today, _) = self.reference_date()?;
+        let mut club_cache: HashMap<u32, (f64, f64, Option<f64>)> = HashMap::new();
+        let mut info_st = self.conn.prepare_cached(
+            "SELECT (julianday(?1) - julianday(pe.birth_date)) / 365.25,
+                    pl.current_ability, pl.potential_ability, pl.best_position,
+                    pe.professionalism, pe.ambition, c.club_uid, t.team_type
+             FROM player pl
+             JOIN person pe ON pe.person_uid = pl.person_uid
+             LEFT JOIN contract c ON c.person_uid = pl.person_uid
+             LEFT JOIN team t ON t.team_id = c.team_id
+             WHERE pl.person_uid = ?2 AND pe.birth_date IS NOT NULL",
+        )?;
+        let mut attr_st = self.conn.prepare_cached(
+            "SELECT a.name, pa.value
+             FROM player_attribute pa
+             JOIN attribute a ON a.attribute_id = pa.attribute_id
+             WHERE pa.person_uid = ?1 AND a.applies_to = 'player'",
+        )?;
+        let mut pos_st = self.conn.prepare_cached(
+            "SELECT position, rating FROM player_position WHERE person_uid = ?1",
+        )?;
+
+        for &uid in uids {
+            let row: Option<(Option<f64>, i64, i64, Option<String>, Option<i64>, Option<i64>, Option<u32>, Option<i64>)> =
+                info_st
+                    .query_row(params![today, uid], |r| {
+                        Ok((
+                            r.get(0)?,
+                            r.get(1)?,
+                            r.get(2)?,
+                            r.get(3)?,
+                            r.get(4)?,
+                            r.get(5)?,
+                            r.get(6)?,
+                            r.get(7)?,
+                        ))
+                    })
+                    .optional()?;
+            let Some((Some(age_years), ca, pa, best_pos, prof, amb, club_uid, team_type)) = row else {
+                continue;
+            };
+            if age_years < 14.0 {
+                continue;
+            }
+
+            let mut current = HashMap::new();
+            for r in attr_st.query_map(params![uid], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))? {
+                let (name, val) = r?;
+                current.insert(name, val as f64);
+            }
+            let mut ratings = HashMap::new();
+            for r in pos_st.query_map(params![uid], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))? {
+                let (pos, val) = r?;
+                ratings.insert(pos, val);
+            }
+
+            let (tf, yf, club_avg_ca) = if let Some(cid) = club_uid {
+                if let Some(&cached) = club_cache.get(&cid) {
+                    cached
+                } else {
+                    let ctx = self.club_dev_context(cid)?;
+                    club_cache.insert(cid, ctx);
+                    ctx
+                }
+            } else {
+                (10.0, 10.0, None)
+            };
+            let ca_rel_club = club_avg_ca
+                .map(|avg| ((ca as f64 - avg) / 20.0).clamp(-2.5, 2.5))
+                .unwrap_or(0.0);
+            let attr = |name: &str| *current.get(name).unwrap_or(&10.0);
+
+            let inp = crate::forecast::ForecastInput {
+                age_years,
+                ca,
+                pa,
+                is_gk: best_pos.as_deref() == Some("GK"),
+                professionalism: prof.unwrap_or(10) as f64,
+                ambition: amb.unwrap_or(10) as f64,
+                determination: attr("determination"),
+                work_rate: attr("work_rate"),
+                injury_proneness: attr("injury_proneness"),
+                training_facilities: tf,
+                youth_facilities: yf,
+                free_agent: club_uid.is_none(),
+                in_first_team: team_type == Some(0),
+                ca_rel_club,
+            };
+            let Some(target_3y) = crate::forecast::predict_in_years(&inp, 3) else {
+                continue;
+            };
+            let basis = crate::roles::rate(&current, &ratings)
+                .map(|r| r.best.position)
+                .or(best_pos);
+            let Some(pos) = basis else { continue };
+            let Some((_, projected)) =
+                crate::role_scores::projected_attributes(&pos, age_years, ca, target_3y, &current)
+            else {
+                continue;
+            };
+            if let Some(rated) = crate::roles::rate(&projected, &ratings) {
+                out.insert(uid, rated);
+            }
+        }
+        Ok(out)
+    }
+
     /// Realistic career peak CA forecast (current club, plus at the user's club when elsewhere).
     fn player_forecast_from_input(
         &self,

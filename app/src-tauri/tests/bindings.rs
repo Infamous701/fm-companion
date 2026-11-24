@@ -56,6 +56,8 @@ fn generate() -> String {
         RoleScore::decl(),
         // the squad
         Cover::decl(),
+        SquadMode::decl(),
+        SquadSelection::decl(),
         DepthEntry::decl(),
         SlotPick::decl(),
         SquadView::decl(),

@@ -146,6 +146,7 @@ impl PersonKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Person {
     pub uid: u32,
+    pub short_id: Option<u32>,
     pub kind: PersonKind,
     pub first_name: Option<String>,
     pub last_name: Option<String>,

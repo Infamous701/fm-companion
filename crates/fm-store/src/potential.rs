@@ -27,6 +27,8 @@ const FEET: [&str; 2] = ["left_foot", "right_foot"];
 /// Lowest and highest attribute value.
 const MIN: f64 = 1.0;
 const MAX: f64 = 20.0;
+/// Above this age, linear decline terms (`dn*age`, `a0*age`) extrapolate past the training bulk.
+const DECLINE_AGE_CAP: f64 = 32.0;
 /// The CA fit stops when the formula is this close to the target, or after this many rounds.
 const CA_TOLERANCE: f64 = 0.05;
 const CA_ROUNDS: usize = 30;
@@ -147,10 +149,12 @@ pub fn project(
     // The CA the regression covers: at most `max_change` away from today; the rest is left to the CA fit.
     let mid = ca + (target - ca).clamp(-limits.max_change, limits.max_change);
     let d = mid - ca;
-    // Growth was learned from players up to about `age_max`, decline from all ages: only growth holds the age.
-    let age = if d > 0.0 { age_years.clamp(limits.age_min, limits.age_max) } else { age_years } - 20.0;
+    // Growth was learned from players up to about `age_max`; decline uses real age capped at
+    // `DECLINE_AGE_CAP` so linear `dn*age`/`a0*age` terms don't extrapolate for 35+ outliers.
+    let age = if d > 0.0 { age_years.clamp(limits.age_min, limits.age_max) } else { age_years.min(DECLINE_AGE_CAP) } - 20.0;
     let (dp, dn) = (d.max(0.0), d.min(0.0));
     let is_fixed = |a: &str| m.fixed.iter().any(|f| f == a);
+    let declining = target < ca;
 
     let mut out: HashMap<&str, f64> = HashMap::new();
     for a in &names {
@@ -160,7 +164,8 @@ pub fn project(
         } else {
             let f = [1.0, x, mean, age, dp, dn, dp * x, dn * x, dp * mean, dn * mean, dp * age, dn * age, x * age];
             let w = &weights[*a];
-            f.iter().zip(w).map(|(f, w)| f * w).sum::<f64>().clamp(MIN, MAX)
+            let pred = f.iter().zip(w).map(|(f, w)| f * w).sum::<f64>().clamp(MIN, MAX);
+            if declining { pred.min(x) } else { pred }
         };
         out.insert(a.as_str(), v);
     }
@@ -170,6 +175,7 @@ pub fn project(
         ca_w[0] + ca_names.iter().zip(&ca_w[1..]).map(|(a, w)| w * get(a)).sum::<f64>()
     };
     let now = |a: &str| current.get(a).copied().unwrap_or(0.0);
+    let upper = |a: &str| if declining { now(a).clamp(MIN, MAX) } else { MAX };
     let offset = ca - formula(&now);
     let fit = |out: &mut HashMap<&str, f64>, goal: f64| {
         for _ in 0..CA_ROUNDS {
@@ -183,7 +189,8 @@ pub fn project(
                 .zip(&ca_w[1..])
                 .filter(|(a, w)| {
                     let v = out[a.as_str()];
-                    **w > CA_MIN_WEIGHT && !is_fixed(a) && if gap > 0.0 { v < MAX } else { v > MIN }
+                    let hi = upper(a);
+                    **w > CA_MIN_WEIGHT && !is_fixed(a) && if gap > 0.0 { v < hi } else { v > MIN }
                 })
                 .map(|(a, w)| (a.as_str(), *w))
                 .collect();
@@ -192,8 +199,9 @@ pub fn project(
                 break;
             }
             for (a, w) in movable {
+                let hi = upper(a);
                 let v = out.get_mut(a).expect("CA attributes are covered by the projection (checked on load)");
-                *v = (*v + gap * w / ww).clamp(MIN, MAX);
+                *v = (*v + gap * w / ww).clamp(MIN, hi);
             }
         }
     };

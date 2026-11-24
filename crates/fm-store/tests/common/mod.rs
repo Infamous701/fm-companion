@@ -32,6 +32,7 @@ impl Drop for TempDb {
 pub fn player(uid: u32, name: &str, nation: Option<u32>, team: Option<u64>, ca: u16, pa: u16) -> Person {
     Person {
         uid,
+        short_id: None,
         kind: PersonKind::Player,
         first_name: name.split_once(' ').map(|(f, _)| f.to_string()),
         last_name: name.split_once(' ').map(|(_, l)| l.to_string()),
@@ -66,6 +67,7 @@ pub fn player(uid: u32, name: &str, nation: Option<u32>, team: Option<u64>, ca: 
 pub fn staff(uid: u32, name: &str, team: Option<u64>, ca: u16) -> Person {
     Person {
         uid,
+        short_id: None,
         kind: PersonKind::Staff,
         first_name: None,
         last_name: None,

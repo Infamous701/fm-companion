@@ -26,6 +26,8 @@ import type {
   ScanStatus,
   ShortlistEntry,
   Shortlist,
+  SquadMode,
+  SquadSelection,
   SquadView,
   StaffOptionRow,
   StaffOptionsQuery,
@@ -69,12 +71,13 @@ export const api = {
     call<AtPa | null>("player_at_pa_for_role", { uid, position, role, targetCa: targetCa ?? null }),
   staffProfile: (uid: number) => call<StaffProfile | null>("staff_profile", { uid }),
   clubProfile: (uid: number) => call<ClubProfile | null>("club_profile", { uid }),
-  /** The user's club as a squad, in the shape of the user's tactic (no XI, and a reason, without one); `atPa` judges everyone at his potential. */
-  squad: (atPa: boolean) => call<SquadView | null>("squad", { atPa }),
+  /** The user's club as a squad, in the shape of the user's tactic (no XI, and a reason, without one). */
+  squad: (mode: SquadMode, selection: SquadSelection = "mine") => call<SquadView | null>("squad", { mode, selection }),
   /** Players elsewhere who beat the starter of a slot in his role (Best available, or within limits). */
   squadOptions: (query: OptionsQuery) => call<OptionRow[]>("squad_options", { query }),
   /** The club's players at a position scored in one chosen role, best first, the XI tagged (the role picker). */
-  squadRole: (position: string, role: string, atPa: boolean) => call<DepthEntry[]>("squad_role", { position, role, atPa }),
+  squadRole: (position: string, role: string, mode: SquadMode, selection: SquadSelection = "mine") =>
+    call<DepthEntry[]>("squad_role", { position, role, mode, selection }),
   /** Backroom staff coverage overview for the user's club. */
   staffSquad: (atPa: boolean) => call<StaffSquadView | null>("staff_squad", { atPa }),
   /** Better staff targets elsewhere (or free agents) who beat `query.above` in `query.area_id`. */
