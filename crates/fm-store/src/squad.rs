@@ -62,6 +62,12 @@ pub struct DepthEntry {
     pub age: Option<i64>,
     /// When his contract at the club ends (yyyy-mm-dd), if the game says.
     pub contract_expires: Option<String>,
+    /// Guide value in whole pounds, if known.
+    pub value: Option<i64>,
+    /// Weekly wage in whole pounds, if known.
+    pub wage: Option<i64>,
+    /// Ability for the active view (`CA` in Now, 3-year forecast CA in Forecast, `PA` in PA).
+    pub ability: i64,
     pub role: String,
     pub score: f64,
     /// The starter of this slot.
@@ -299,6 +305,9 @@ struct Best {
     short_name: String,
     age: Option<i64>,
     contract_expires: Option<String>,
+    value: Option<i64>,
+    wage: Option<i64>,
+    ability: i64,
     role: String,
     score: f64,
     score_at_pa: Option<f64>,
@@ -339,11 +348,13 @@ impl Store {
         let (today, _) = self.reference_date()?;
         let mut st = self.conn.prepare(&format!(
             "SELECT r.person_uid, pe.display_name, COALESCE(NULLIF(pe.common_name, ''), NULLIF(pe.last_name, ''), pe.display_name),
-                    {age}, c.expires_on, r.score, r.score_at_pa, pe.nation_uid, COALESCE(t.team_type, -1)
+                    {age}, c.expires_on, r.score, r.score_at_pa, pe.nation_uid, COALESCE(t.team_type, -1),
+                    pl.value, c.weekly_wage, COALESCE(pl.current_ability, 0), COALESCE(pl.potential_ability, 0)
              FROM contract c
              JOIN player_role r ON r.person_uid = c.person_uid AND r.position = ?2 AND r.role = ?3
              JOIN player_position pp ON pp.person_uid = r.person_uid AND pp.position = r.position AND pp.rating >= ?4
              JOIN person pe ON pe.person_uid = c.person_uid
+             LEFT JOIN player pl ON pl.person_uid = c.person_uid
              LEFT JOIN team t ON t.team_id = c.team_id
              WHERE c.club_uid = ?1",
             age = crate::query::age_expr(&today)
@@ -352,12 +363,16 @@ impl Store {
         let rows = st.query_map(params![club_uid, position, role, MIN_SQUAD_RATING], |r| {
             let uid: u32 = r.get(0)?;
             let (now, pa): (f64, Option<f64>) = (r.get(5)?, r.get(6)?);
+            let (ca_val, pa_val): (i64, i64) = (r.get(11)?, r.get(12)?);
             Ok(DepthEntry {
                 uid,
                 name: r.get(1)?,
                 short_name: r.get(2)?,
                 age: r.get(3)?,
                 contract_expires: r.get(4)?,
+                value: r.get(9)?,
+                wage: r.get(10)?,
+                ability: if at_pa { pa_val } else { ca_val },
                 role: role.to_string(),
                 score: if at_pa { pa.unwrap_or(now) } else { now },
                 starter: false,
@@ -373,8 +388,11 @@ impl Store {
             let uids: Vec<u32> = out.iter().map(|e| e.uid).collect();
             let forecasts = self.forecast_role_scores_for_players(&uids)?;
             for e in &mut out {
-                if let Some(f_score) = forecasts.get(&e.uid).and_then(|r| forecast_role_score(r, position, role)) {
-                    e.score = f_score;
+                if let Some((f_ca, r)) = forecasts.get(&e.uid) {
+                    e.ability = *f_ca;
+                    if let Some(f_score) = forecast_role_score(r, position, role) {
+                        e.score = f_score;
+                    }
                 }
             }
         }
@@ -538,16 +556,20 @@ impl Store {
                 "SELECT r.person_uid, pe.display_name, r.position, r.role, r.score, r.score_at_pa, pe.nation_uid,
                         COALESCE(t.team_type, -1),
                         COALESCE(NULLIF(pe.common_name, ''), NULLIF(pe.last_name, ''), pe.display_name),
-                        {age}, c.expires_on
+                        {age}, c.expires_on, pl.value, c.weekly_wage,
+                        COALESCE(pl.current_ability, 0), COALESCE(pl.potential_ability, 0)
                  FROM contract c
                  JOIN player_role r ON r.person_uid = c.person_uid
                  JOIN player_position pp ON pp.person_uid = r.person_uid AND pp.position = r.position AND pp.rating >= ?2
                  JOIN person pe ON pe.person_uid = c.person_uid
+                 LEFT JOIN player pl ON pl.person_uid = c.person_uid
                  LEFT JOIN team t ON t.team_id = c.team_id
                  WHERE c.club_uid = ?1",
                 age = crate::query::age_expr(&today)
             ))?;
             let rows = st.query_map(params![club_uid, MIN_SQUAD_RATING], |r| {
+                let ca_val: i64 = r.get(13)?;
+                let pa_val: i64 = r.get(14)?;
                 Ok((
                     r.get::<_, u32>(0)?,
                     Best {
@@ -555,6 +577,9 @@ impl Store {
                         short_name: r.get(8)?,
                         age: r.get(9)?,
                         contract_expires: r.get(10)?,
+                        value: r.get(11)?,
+                        wage: r.get(12)?,
+                        ability: if at_pa { pa_val } else { ca_val },
                         role: r.get(3)?,
                         score: r.get(4)?,
                         score_at_pa: r.get(5)?,
@@ -585,8 +610,11 @@ impl Store {
             };
             for (uid, mut b, position) in raw_rows {
                 if mode == SquadMode::Forecast {
-                    if let Some(f_score) = forecasts.get(&uid).and_then(|r| forecast_role_score(r, &position, &b.role)) {
-                        b.score = f_score;
+                    if let Some((f_ca, r)) = forecasts.get(&uid) {
+                        b.ability = *f_ca;
+                        if let Some(f_score) = forecast_role_score(r, &position, &b.role) {
+                            b.score = f_score;
+                        }
                     }
                 }
                 by_role.insert((uid, position.clone(), b.role.clone()), b.clone());
@@ -672,6 +700,9 @@ impl Store {
                         short_name: b.short_name.clone(),
                         age: b.age,
                         contract_expires: b.contract_expires.clone(),
+                        value: b.value,
+                        wage: b.wage,
+                        ability: b.ability,
                         role: b.role.clone(),
                         score: b.score,
                         starter: Some(*u) == starter_uid,
@@ -719,6 +750,9 @@ impl Store {
                             short_name: b.short_name.clone(),
                             age: b.age,
                             contract_expires: b.contract_expires.clone(),
+                            value: b.value,
+                            wage: b.wage,
+                            ability: b.ability,
                             role: b.role.clone(),
                             score: b.score,
                             starter: false,

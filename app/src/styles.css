@@ -6487,11 +6487,14 @@ button.cmp-label.on {
   white-space: nowrap;
   font-size: 0.82rem;
 }
+.squad-table .squad-contract {
+  padding-left: 14px;
+}
 .squad-table td {
   padding: 5px 4px;
   border-bottom: 1px solid var(--border);
 }
-.squad-table tr[data-dim="true"] td,
+.squad-table tr[data-dim="true"] td:not(.rated),
 .squad-table tr[data-dim="true"] .link-button,
 .squad-table tr[data-dim="true"] .squad-role {
   color: var(--muted);

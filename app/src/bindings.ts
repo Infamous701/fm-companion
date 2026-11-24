@@ -459,7 +459,19 @@ age: number | null,
 /**
  * When his contract at the club ends (yyyy-mm-dd), if the game says.
  */
-contract_expires: string | null, role: string, score: number, 
+contract_expires: string | null, 
+/**
+ * Guide value in whole pounds, if known.
+ */
+value: number | null, 
+/**
+ * Weekly wage in whole pounds, if known.
+ */
+wage: number | null, 
+/**
+ * Ability for the active view (`CA` in Now, 3-year forecast CA in Forecast, `PA` in PA).
+ */
+ability: number, role: string, score: number, 
 /**
  * The starter of this slot.
  */

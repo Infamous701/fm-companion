@@ -694,7 +694,7 @@ impl Store {
     pub(crate) fn forecast_role_scores_for_players(
         &self,
         uids: &[u32],
-    ) -> Result<HashMap<u32, crate::roles::PlayerRoles>> {
+    ) -> Result<HashMap<u32, (i64, crate::roles::PlayerRoles)>> {
         let mut out = HashMap::with_capacity(uids.len());
         if uids.is_empty() {
             return Ok(out);
@@ -800,7 +800,7 @@ impl Store {
                 continue;
             };
             if let Some(rated) = crate::roles::rate(&projected, &ratings) {
-                out.insert(uid, rated);
+                out.insert(uid, (target_3y, rated));
             }
         }
         Ok(out)

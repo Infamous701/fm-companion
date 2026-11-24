@@ -10,9 +10,10 @@ import { StaffSquad } from "../components/StaffSquad";
 import { api } from "../lib/api";
 import { LEVEL_KIND, levelWord, reputationLevelWord } from "../lib/clubLevels";
 import { useApp } from "../lib/context";
-import { formatDate } from "../lib/format";
-import { formatMoney } from "../lib/money";
+import { formatMonthYear } from "../lib/format";
+import { formatMoney, formatWage } from "../lib/money";
 import { loadJson, saveJson } from "../lib/persist";
+import { abilityBand, ratingBand } from "../lib/ratings";
 import {
   depthRows,
   NEEDS_RESCAN_TEXT,
@@ -22,7 +23,6 @@ import {
   resolvePick,
   roleTarget,
   savedLabel,
-  scoreHeading,
   slotEmptyText,
   slotTarget,
   SQUAD_VIEWS,
@@ -375,8 +375,10 @@ function RankPanel({
   rolePicker?: React.ReactNode;
   onOpen: (uid: number) => void;
 }) {
+  const { money } = useApp();
   const [all, setAll] = useState(false);
   const rows = depthRows(depth, all);
+  const abilityLabel = mode === "forecast" ? "3Y" : atPa ? "PA" : "CA";
   return (
     <section className="card squad-depth" aria-label={`Squad at ${position}`}>
       <div className="squad-depth-head">
@@ -394,10 +396,11 @@ function RankPanel({
               <tr>
                 <th>Player</th>
                 <th className="num">Age</th>
-                <th>Contract</th>
-                <th>Role</th>
-                {!atPa && <th className="num">{mode === "forecast" ? "3Y" : "Now"}</th>}
-                <th className="num">{atPa ? scoreHeading(true) : "PA"}</th>
+                <th className="num">Value</th>
+                <th className="num">Wage</th>
+                <th className="squad-contract">Contract</th>
+                <th className="num">{abilityLabel}</th>
+                <th className="num">Role Rating</th>
               </tr>
             </thead>
             <tbody>
@@ -423,10 +426,11 @@ function RankPanel({
                     </div>
                   </td>
                   <td className="num squad-age">{e.age ?? ""}</td>
-                  <td className="squad-contract">{e.contract_expires ? formatDate(e.contract_expires) : ""}</td>
-                  <td className="squad-role">{e.role}</td>
-                  {!atPa && <td className="num">{e.score.toFixed(1)}</td>}
-                  <td className="num muted">{atPa ? e.score.toFixed(1) : e.score_at_pa != null ? e.score_at_pa.toFixed(1) : "—"}</td>
+                  <td className="num squad-age">{e.value == null ? "" : formatMoney(e.value, money)}</td>
+                  <td className="num squad-age">{e.wage == null ? "" : formatWage(e.wage, money)}</td>
+                  <td className="squad-contract">{e.contract_expires ? formatMonthYear(e.contract_expires) : ""}</td>
+                  <td className={`num rated ${abilityBand(e.ability)}`}>{e.ability}</td>
+                  <td className={`num rated ${ratingBand(e.score)}`}>{e.score.toFixed(1)}</td>
                 </tr>
               ))}
             </tbody>
@@ -563,8 +567,10 @@ function DepthPanel({
   rolePicker?: React.ReactNode;
   onOpen: (uid: number) => void;
 }) {
+  const { money } = useApp();
   const [all, setAll] = useState(false);
   const rows = depthRows(slot.depth, all);
+  const abilityLabel = mode === "forecast" ? "3Y" : atPa ? "PA" : "CA";
   return (
     <section className="card squad-depth" aria-label={`Depth at ${slot.position}`}>
       <div className="squad-depth-head">
@@ -582,10 +588,11 @@ function DepthPanel({
               <tr>
                 <th>Player</th>
                 <th className="num">Age</th>
-                <th>Contract</th>
-                <th>Role</th>
-                {!atPa && <th className="num">{mode === "forecast" ? "3Y" : "Now"}</th>}
-                <th className="num">{atPa ? scoreHeading(true) : "PA"}</th>
+                <th className="num">Value</th>
+                <th className="num">Wage</th>
+                <th className="squad-contract">Contract</th>
+                <th className="num">{abilityLabel}</th>
+                <th className="num">Role Rating</th>
               </tr>
             </thead>
             <tbody>
@@ -614,10 +621,11 @@ function DepthPanel({
                     </div>
                   </td>
                   <td className="num squad-age">{e.age ?? ""}</td>
-                  <td className="squad-contract">{e.contract_expires ? formatDate(e.contract_expires) : ""}</td>
-                  <td className="squad-role">{e.role}</td>
-                  {!atPa && <td className="num">{e.score.toFixed(1)}</td>}
-                  <td className="num muted">{atPa ? e.score.toFixed(1) : e.score_at_pa != null ? e.score_at_pa.toFixed(1) : "—"}</td>
+                  <td className="num squad-age">{e.value == null ? "" : formatMoney(e.value, money)}</td>
+                  <td className="num squad-age">{e.wage == null ? "" : formatWage(e.wage, money)}</td>
+                  <td className="squad-contract">{e.contract_expires ? formatMonthYear(e.contract_expires) : ""}</td>
+                  <td className={`num rated ${abilityBand(e.ability)}`}>{e.ability}</td>
+                  <td className={`num rated ${ratingBand(e.score)}`}>{e.score.toFixed(1)}</td>
                 </tr>
               ))}
             </tbody>

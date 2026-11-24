@@ -217,10 +217,10 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
               <th>Club</th>
               {target.role === null && <th>Role</th>}
               <th className="num">Age</th>
-              <th className="num">{view.mode === "forecast" ? "Forecast" : view.at_pa ? "PA" : "CA"} score</th>
               <th className="num">Value</th>
               <th className="num">Wage</th>
-              <th>Contract</th>
+              <th className="squad-contract">Contract</th>
+              <th className="num">{view.mode === "forecast" ? "Forecast" : view.at_pa ? "PA" : "CA"} score</th>
             </tr>
           </thead>
           <tbody>
@@ -247,12 +247,12 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
                 </td>
                 {target.role === null && <td className="squad-role">{r.role}</td>}
                 <td className="num squad-age">{r.age ?? ""}</td>
-                <td className="num">
-                  {r.score.toFixed(1)} <span className="squad-gap">{gapLabel(r.score, target.bar)}</span>
-                </td>
                 <td className="num squad-age">{r.value === null ? "" : formatMoney(r.value, money)}</td>
                 <td className="num squad-age">{r.wage === null ? "" : formatWage(r.wage, money)}</td>
                 <td className="squad-contract">{r.contract_expires ? formatMonthYear(r.contract_expires) : ""}</td>
+                <td className="num">
+                  {r.score.toFixed(1)} <span className="squad-gap">{gapLabel(r.score, target.bar)}</span>
+                </td>
               </tr>
             ))}
           </tbody>

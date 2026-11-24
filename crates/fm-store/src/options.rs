@@ -210,7 +210,7 @@ impl Store {
             let uids: Vec<u32> = out.iter().map(|r| r.uid).collect();
             let forecasts = self.forecast_role_scores_for_players(&uids)?;
             for row in &mut out {
-                if let Some(rated) = forecasts.get(&row.uid) {
+                if let Some((_, rated)) = forecasts.get(&row.uid) {
                     if q.role.is_some() {
                         if let Some(f_score) = crate::squad::forecast_role_score(rated, &q.position, &row.role) {
                             row.score = f_score;
