@@ -601,12 +601,12 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
         <div className="fp-roles">
           {posRoles.length > 0 ? (
             <>
-              <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                <span className="muted small fp-role-hint">Role score (1–20)</span>
-                <span className="seg" role="radiogroup" aria-label="Role rating mode">
+              <div className="fp-role-head">
+                <span className="muted small fp-role-hint">Role Rating (1–20)</span>
+                <span className="seg fp-role-mode" role="radiogroup" aria-label="Role rating mode">
                   {([
-                    ["now", "Now"],
-                    ["forecast", "3Y"],
+                    ["now", "CA"],
+                    ["forecast", "Forecast"],
                     ["pa", "PA"],
                   ] as const).map(([m, lbl]) => (
                     <button
@@ -644,7 +644,7 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
           ) : null}
           {shownRows.map((d) => (
             <div className={active(d.key) ? "sheet-row on" : "sheet-row"} key={d.key} data-field={d.key}>
-              <span className="sheet-label" title={`${d.label} role score (1–20)`}>{d.label}</span>
+              <span className="sheet-label" title={`${d.label} role rating (1–20)`}>{d.label}</span>
               <span className="sheet-boxes">
                 <BoundBox def={d} bound="min" filters={filters} update={update} />
                 <span className="muted">–</span>

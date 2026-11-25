@@ -3863,9 +3863,23 @@ table.list td .sub.clip {
   gap: 6px;
 }
 
+.fp-role-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.fp-role-mode button {
+  padding: 2px 7px;
+  font-size: 0.72rem;
+}
+
 .fp-role-hint {
   font-size: 0.78rem;
   padding: 2px 0;
+  white-space: nowrap;
 }
 
 .fp-role-chips {
