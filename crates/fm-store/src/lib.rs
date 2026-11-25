@@ -42,7 +42,7 @@ pub use query::{
     MAX_COLUMNS, MAX_LIMIT, MAX_SORTS,
 };
 pub use role_scores::RoleScore;
-pub use options::{OptionFilters, OptionRow, OptionsQuery, MAX_OPTIONS};
+pub use options::{OptionFilters, OptionRow, OptionsPage, OptionsQuery, MAX_OPTIONS};
 pub use squad::{Cover, DepthEntry, OtherPosition, SlotPick, SquadMode, SquadSelection, SquadView, TacticInfo, TacticOutcome};
 pub use staff_squad::{
     ClubStaffMember, StaffAreaStatus, StaffAreaSummary, StaffOptionFilters, StaffOptionRow,
@@ -56,7 +56,7 @@ pub use user::{
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");
 /// The schema version this build understands.
-pub const SCHEMA_VERSION: i64 = 17;
+pub const SCHEMA_VERSION: i64 = 19;
 
 /// Migrations in order: `(version it upgrades to, SQL)`. Each runs in its own transaction and
 /// sets `schema_version` itself. An existing database is upgraded in place on open.
@@ -77,6 +77,8 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (15, include_str!("../../../db/migrations/015_squad_tactic.sql")),
     (16, include_str!("../../../db/migrations/016_tactic_roles.sql")),
     (17, include_str!("../../../db/migrations/017_picked_xi.sql")),
+    (18, include_str!("../../../db/migrations/018_role_forecast.sql")),
+    (19, include_str!("../../../db/migrations/019_forecast_ca.sql")),
 ];
 
 /// Runs one migration in its own transaction. With `check_foreign_keys`, any row that breaks a foreign key
@@ -234,6 +236,8 @@ impl Store {
         // The club columns added at versions 4 and 7 are derived from the contracts of a scan already
         // stored: fill them once, after the last migration (version 4's columns alone would not take the SQL).
         let mut club_stats = false;
+        let mut role_forecast = false;
+        let mut forecast_ca = false;
         for (to, sql) in MIGRATIONS.iter().filter(|(to, _)| *to > version) {
             // Version 11 rebuilds `save`, which other tables point at: foreign keys must be off while it
             // runs (a PRAGMA does nothing inside a transaction, so it is set here) and are checked before
@@ -242,12 +246,50 @@ impl Store {
             if rebuilds_save {
                 conn.pragma_update(None, "foreign_keys", "OFF")?;
             }
-            let done = run_migration(&conn, *to, sql, rebuilds_save);
+            let done = if *to == 18
+                && conn
+                    .query_row(
+                        "SELECT 1 FROM pragma_table_info('player_role') WHERE name = 'score_forecast'",
+                        [],
+                        |_| Ok(true),
+                    )
+                    .optional()?
+                    .unwrap_or(false)
+            {
+                run_migration(
+                    &conn,
+                    *to,
+                    "CREATE INDEX IF NOT EXISTS player_role_forecast ON player_role(role, position, score_forecast);
+                     UPDATE schema_version SET version = 18;",
+                    false,
+                )
+            } else if *to == 19
+                && conn
+                    .query_row(
+                        "SELECT 1 FROM pragma_table_info('player') WHERE name = 'forecast_ca'",
+                        [],
+                        |_| Ok(true),
+                    )
+                    .optional()?
+                    .unwrap_or(false)
+            {
+                run_migration(
+                    &conn,
+                    *to,
+                    "CREATE INDEX IF NOT EXISTS player_forecast_ca ON player(forecast_ca);
+                     UPDATE schema_version SET version = 19;",
+                    false,
+                )
+            } else {
+                run_migration(&conn, *to, sql, rebuilds_save)
+            };
             if rebuilds_save {
                 conn.pragma_update(None, "foreign_keys", "ON")?;
             }
             done?;
             club_stats |= *to == 4 || *to == 7 || *to == 8;
+            role_forecast |= *to == 18;
+            forecast_ca |= *to == 19;
         }
         if club_stats {
             let tx = conn.unchecked_transaction()?;
@@ -271,7 +313,11 @@ impl Store {
         if has_data && !has_stats {
             conn.execute_batch("PRAGMA analysis_limit = 1000; ANALYZE;")?;
         }
-        Ok(Store { conn })
+        let mut store = Store { conn };
+        if (role_forecast || forecast_ca) && has_data {
+            store.backfill_role_forecast()?;
+        }
+        Ok(store)
     }
 
     /// The connection, for the modules of this crate and for tests and checks.
@@ -289,5 +335,35 @@ impl Store {
         let _ = self.conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
         summary.phases_ms.push(("checkpoint", t.elapsed().as_millis() as u64));
         Ok(summary)
+    }
+
+    /// Populates `player_role.score_forecast` for an existing database upgraded to schema version 18.
+    fn backfill_role_forecast(&mut self) -> Result<()> {
+        let uids: Vec<u32> = {
+            let mut st = self.conn.prepare("SELECT DISTINCT person_uid FROM player_role")?;
+            let rows = st.query_map([], |r| r.get::<_, u32>(0))?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        if uids.is_empty() {
+            return Ok(());
+        }
+        let forecasts = self.forecast_role_scores_for_players(&uids)?;
+        let tx = self.conn.transaction()?;
+        {
+            let mut upd_role = tx.prepare(
+                "UPDATE player_role SET score_forecast = ?4 WHERE person_uid = ?1 AND position = ?2 AND role = ?3",
+            )?;
+            let mut upd_ca = tx.prepare("UPDATE player SET forecast_ca = ?2 WHERE person_uid = ?1")?;
+            for (uid, (f_ca, rated)) in forecasts {
+                upd_ca.execute(rusqlite::params![uid, f_ca])?;
+                for p in rated.positions {
+                    for r in p.roles {
+                        upd_role.execute(rusqlite::params![uid, p.position, r.name, r.score])?;
+                    }
+                }
+            }
+        }
+        tx.commit()?;
+        Ok(())
     }
 }

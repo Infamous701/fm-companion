@@ -42,6 +42,13 @@ export const QUICK_FILTERS: QuickFilter[] = [
     filters: (c) => (c.myClubUid === null ? null : [{ field: "club_uid", op: "eq", value: c.myClubUid }]),
   },
   {
+    id: "exclude-my-team",
+    label: "Exclude my team",
+    hint: "Players not under contract at your club (including free agents)",
+    unavailable: "Your club is not known: the latest scan found no club for your manager",
+    filters: (c) => (c.myClubUid === null ? null : [{ field: "club_uid", op: "ne", value: c.myClubUid }]),
+  },
+  {
     id: "young",
     label: "Wonderkids",
     hint: "Age 21 or under with potential ability 150 or more",
@@ -55,6 +62,14 @@ export const QUICK_FILTERS: QuickFilter[] = [
     label: "Free agents",
     hint: "Players without a contract",
     filters: () => [{ field: "has_contract", op: "eq", value: false }],
+  },
+  {
+    id: "contract-ending",
+    label: "Contract ending",
+    hint: "Players whose contract expires within 12 months of the game date",
+    unavailable: "Game date is not known: run a scan first",
+    filters: (c) =>
+      c.today ? [{ field: "expires", op: "between", value: [c.today, addMonths(c.today, 12)] }] : null,
   },
   {
     id: "listed",

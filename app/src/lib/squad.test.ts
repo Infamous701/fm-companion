@@ -255,13 +255,53 @@ describe("better options", () => {
         { field: "pos.ST", op: "gte", value: 15 },
         { field: "value", op: "lte", value: 26_000_000 },
         { field: "wage", op: "lte", value: 345_000 },
-        { field: "role.Poacher", op: "gte", value: 17.4 },
+        { field: "role.ST.Poacher", op: "gte", value: 17.44 },
         { field: "age", op: "gte", value: 18 },
         { field: "age", op: "lte", value: 21 },
         { field: "pa", op: "gte", value: 150 },
         { field: "listing", op: "in", value: ["transfer", "loan", "both"] },
       ],
-      columns: ["role.Poacher"],
+      columns: ["role.ST.Poacher"],
+    });
+
+    expect(
+      targetPlayersAsk(
+        { position: "DC", role: "Ball-Playing Centre-Back", bar: 18.2 },
+        false,
+        l,
+        { ...NO_FILTERS, contract_ending: true },
+        true,
+        { club_uid: 868, is_women: false, game_date: "2026-07-20" },
+      ),
+    ).toEqual({
+      filters: [
+        { field: "pos.DC", op: "gte", value: 15 },
+        { field: "club_uid", op: "ne", value: 868 },
+        { field: "female", op: "eq", value: false },
+        { field: "role_pa.DC.Ball-Playing Centre-Back", op: "gte", value: 18.2 },
+        { field: "expires", op: "between", value: ["2026-07-20", "2027-07-20"] },
+      ],
+      columns: ["role_pa.DC.Ball-Playing Centre-Back"],
+    });
+
+    expect(
+      targetPlayersAsk(
+        { position: "ST", role: "Poacher", bar: 16.5 },
+        false,
+        l,
+        NO_FILTERS,
+        false,
+        { club_uid: 868, is_women: false, game_date: "2026-07-20" },
+        true,
+      ),
+    ).toEqual({
+      filters: [
+        { field: "pos.ST", op: "gte", value: 15 },
+        { field: "club_uid", op: "ne", value: 868 },
+        { field: "female", op: "eq", value: false },
+        { field: "role_forecast.ST.Poacher", op: "gte", value: 16.5 },
+      ],
+      columns: ["role_forecast.ST.Poacher"],
     });
   });
 

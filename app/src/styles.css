@@ -6690,8 +6690,11 @@ button.cmp-label.on {
 }
 
 /* the filters under the mode switch: age boxes and on/off chips */
+.squad-options .squad-options-hint {
+  margin: 0 0 8px;
+}
 .squad-filter-bar {
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 .squad-limit .squad-age-box {
   width: 3.2rem;

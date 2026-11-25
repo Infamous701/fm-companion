@@ -519,6 +519,14 @@ depth: Array<DepthEntry>, };
 
 export type SquadView = { club_uid: number, club_name: string, 
 /**
+ * Whether the club is a women's club.
+ */
+is_women: boolean, 
+/**
+ * In-game date (yyyy-mm-dd) used for age and contract-ending calculations.
+ */
+game_date: string, 
+/**
  * The user's tactic as last read from the save, when there is a usable one: the XI is built in its shape. Without
  * one there are no `slots`.
  */
@@ -603,6 +611,8 @@ wonderkid: boolean,
  */
 realistic_rep: boolean, };
 
+export type OptionsPage = { rows: Array<OptionRow>, total: number, };
+
 export type OptionsQuery = { position: string, 
 /**
  * The starter's role at the position: candidates are scored in it too. `None`: each candidate is scored in his own
@@ -647,6 +657,10 @@ club_uid: number | null, club_name: string | null,
  * The score the list is judged on: at PA in the PA view, today's otherwise.
  */
 score: number, score_now: number, score_at_pa: number | null, 
+/**
+ * Ability for the active view (`CA` in Now, 3-year forecast CA in Forecast, `PA` in PA).
+ */
+ability: number, 
 /**
  * The role the score is in: the query's, or the candidate's best at the position when the query named none.
  */

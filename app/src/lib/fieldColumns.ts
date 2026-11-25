@@ -7,11 +7,11 @@ import { isTopRating, ratingBand, type Band } from "./ratings";
 import { shortHeading } from "./shortNames";
 import { titleCase } from "./titleCase";
 
-/** Whether a field key is a role score (`role.*` or `role_pa.*`). */
-export const isRoleField = (key: string): boolean => /^(role|role_pa)\./.test(key);
+/** Whether a field key is a role score (`role.*`, `role_pa.*`, or `role_forecast.*`). */
+export const isRoleField = (key: string): boolean => /^(role|role_pa|role_forecast)\./.test(key);
 
 /** Attributes, position ratings, role scores and personality values are rated 1-20 and coloured by how good they are (`ratingBand`). */
-export const isRated = (key: string): boolean => /^(attr|pos|personality|role|role_pa)\./.test(key);
+export const isRated = (key: string): boolean => /^(attr|pos|personality|role|role_pa|role_forecast)\./.test(key);
 
 /** The column heading: the field's name in Title Case ("Off The Ball", "Gk", "ST", "Ball-Playing Centre-Back"). */
 export function headingOf(def: FieldDef): string {

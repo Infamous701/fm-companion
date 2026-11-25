@@ -92,7 +92,7 @@ export function rolesForPositions(defs: readonly FieldDef[], positions: Readonly
   for (const p of positions) {
     for (const name of POSITION_ROLES[p] ?? []) allowed.add(name);
   }
-  return defs.filter((d) => allowed.has(d.label));
+  return defs.filter((d) => allowed.has(d.label.replace(/ \((PA|3Y)\)$/, "")));
 }
 
 /** The role fields from `defs` belonging to `line`, in pitch-group order. */

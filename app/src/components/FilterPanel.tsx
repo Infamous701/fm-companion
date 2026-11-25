@@ -24,7 +24,13 @@ type Update = (fn: (filters: Filter[]) => Filter[]) => void;
 const APPLY_AFTER_MS = 350;
 
 /** Names the panel shows instead of the catalogue's: the acronyms scouts search by. */
-const SHEET_NAMES: Record<string, string> = { ca: "Current ability (CA)", pa: "Potential ability (PA)", preferred_job: "Preferred job", job_type: "Job" };
+const SHEET_NAMES: Record<string, string> = {
+  ca: "Current ability (CA)",
+  forecast_ca: "Forecast ability (3Y)",
+  pa: "Potential ability (PA)",
+  preferred_job: "Preferred job",
+  job_type: "Job",
+};
 
 /**
  * The filters of a list, beside its results: one collapsible section per category, each with the number
@@ -81,7 +87,10 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus]);
 
-  const roleDefs = useMemo(() => defs.filter((d) => d.key.startsWith("role.")), [defs]);
+  const roleDefs = useMemo(
+    () => defs.filter((d) => d.key.startsWith("role.") || d.key.startsWith("role_pa.") || d.key.startsWith("role_forecast.")),
+    [defs],
+  );
   const active = (key: string) => filters.some((f) => f.field === key);
   const quick = { today, myClubUid };
   // players: listings, loans, contracts, My team (several need the in-game date); staff: My team only
@@ -547,6 +556,7 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
   const f = findFilter(filters, def.key, ["eq", "in"]);
   const picked = new Set(f ? (Array.isArray(f.value) ? f.value.map(String) : [String(f.value)]) : []);
   const [pinned, setPinned] = useState<string[]>([]);
+  const [roleMode, setRoleMode] = useState<"now" | "forecast" | "pa">("now");
   const rolesRef = useRef<HTMLDivElement>(null);
 
   const set = (positions: string[]) => {
@@ -558,7 +568,9 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
 
   const active = (key: string) => filters.some((x) => x.field === key);
   const byKey = useMemo(() => new Map(roleDefs.map((d) => [d.key, d])), [roleDefs]);
-  const posRoles = useMemo(() => rolesForPositions(roleDefs, picked), [roleDefs, f]);
+  const modePrefix = roleMode === "forecast" ? "role_forecast." : roleMode === "pa" ? "role_pa." : "role.";
+  const modeRoleDefs = useMemo(() => roleDefs.filter((d) => d.key.startsWith(modePrefix)), [roleDefs, modePrefix]);
+  const posRoles = useMemo(() => rolesForPositions(modeRoleDefs, picked), [modeRoleDefs, f]);
   const shownRows = useMemo(() => {
     const keys: string[] = [];
     for (const d of roleDefs) if (active(d.key) && !keys.includes(d.key)) keys.push(d.key);
@@ -589,7 +601,27 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
         <div className="fp-roles">
           {posRoles.length > 0 ? (
             <>
-              <span className="muted small fp-role-hint">Role score (1–20)</span>
+              <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                <span className="muted small fp-role-hint">Role score (1–20)</span>
+                <span className="seg" role="radiogroup" aria-label="Role rating mode">
+                  {([
+                    ["now", "Now"],
+                    ["forecast", "3Y"],
+                    ["pa", "PA"],
+                  ] as const).map(([m, lbl]) => (
+                    <button
+                      key={m}
+                      type="button"
+                      role="radio"
+                      aria-checked={roleMode === m}
+                      className={roleMode === m ? "on" : undefined}
+                      onClick={() => setRoleMode(m)}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </span>
+              </div>
               <div className="toggles wrap fp-role-chips" role="group" aria-label="Roles for selected positions">
                 {posRoles.map((d) => {
                   const on = active(d.key) || pinned.includes(d.key);
@@ -601,7 +633,7 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
                       className="qf"
                       onClick={() => toggleRole(d.key)}
                     >
-                      {d.label}
+                      {d.label.replace(/ \((PA|3Y)\)$/, "")}
                     </button>
                   );
                 })}

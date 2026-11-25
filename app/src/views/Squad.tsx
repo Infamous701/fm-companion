@@ -38,8 +38,22 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const VIEW_KEY = "squad.view";
 const TAB_KEY = "squad.tab";
+const SELECTED_KEY = "squad.selected";
+const PANEL_KEY = "squad.panel";
 const isView = (v: unknown): v is SquadViewChoice => v === "now" || v === "forecast" || v === "pa";
 const isTab = (v: unknown): v is SquadTab => v === "players" || v === "staff";
+const isPanel = (v: unknown): v is "depth" | "options" => v === "depth" || v === "options";
+const isPicked = (v: unknown): v is Picked => {
+  if (typeof v !== "object" || v === null) return false;
+  const o = v as Record<string, unknown>;
+  return (
+    typeof o.index === "number" &&
+    Number.isInteger(o.index) &&
+    o.index >= 0 &&
+    (o.position === null || typeof o.position === "string") &&
+    typeof o.other === "boolean"
+  );
+};
 
 /**
  * The user's club: a header with its badge, nation and league; the best XI on a pitch in the shape of the user's own
@@ -55,12 +69,22 @@ export function Squad() {
   // today's scores or everyone at his potential, remembered between visits
   const [mode, setMode] = useState<SquadViewChoice>(() => loadJson(VIEW_KEY, "now", isView));
   const [tab, setTab] = useState<SquadTab>(() => loadJson(TAB_KEY, "players", isTab));
-  // what is picked on the pitch: a slot (and its position, so a new scan keeps the same position on show) or a
-  // position the tactic does not use
-  const [selected, setSelected] = useState<Picked>({ index: 0, position: null, other: false });
+  // what is picked on the pitch: a slot (and its position, so a new scan or tab switch keeps the same position on show)
+  const [selected, setSelected] = useState<Picked>(() =>
+    loadJson(SELECTED_KEY, { index: 0, position: null, other: false }, isPicked),
+  );
   const [openPerson, setOpenPerson] = useState<{ kind: "player" | "staff"; uid: number } | null>(null);
   // the panel under the club card: who covers the slot, or who could replace the starter
-  const [panel, setPanel] = useState<"depth" | "options">("depth");
+  const [panel, setPanel] = useState<"depth" | "options">(() => loadJson(PANEL_KEY, "depth", isPanel));
+
+  const chooseSelected = (next: Picked) => {
+    saveJson(SELECTED_KEY, next);
+    setSelected(next);
+  };
+  const choosePanel = (next: "depth" | "options") => {
+    saveJson(PANEL_KEY, next);
+    setPanel(next);
+  };
 
   useEffect(() => {
     setClub(null); // never show the last club's facts under a new scan's club
@@ -168,8 +192,8 @@ export function Squad() {
             others={view.other_positions}
             selected={slot?.index ?? null}
             selectedOther={other?.position ?? null}
-            onSelect={(i) => setSelected({ index: i, position: view.slots[i].position, other: false })}
-            onSelectOther={(position) => setSelected({ index: 0, position, other: true })}
+            onSelect={(i) => chooseSelected({ index: i, position: view.slots[i].position, other: false })}
+            onSelectOther={(position) => chooseSelected({ index: 0, position, other: true })}
           />
           <SidePanels
             key={other ? `o-${other.position}` : `s-${slot?.index}`}
@@ -178,7 +202,7 @@ export function Squad() {
             slot={slot}
             other={other}
             panel={panel}
-            onPanel={setPanel}
+            onPanel={choosePanel}
             onOpen={(uid) => setOpenPerson({ kind: "player", uid })}
           />
         </div>

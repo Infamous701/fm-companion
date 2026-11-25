@@ -64,6 +64,7 @@ fn generate() -> String {
         TacticInfo::decl(),
         OtherPosition::decl(),
         OptionFilters::decl(),
+        OptionsPage::decl(),
         OptionsQuery::decl(),
         OptionRow::decl(),
         StaffAreaStatus::decl(),

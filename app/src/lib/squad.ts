@@ -4,6 +4,7 @@ import type { Cover, DepthEntry, Filter, OtherPosition, SlotPick } from "../bind
 import { parseAmount } from "./filters";
 import { abbreviate, unitsPerPound, type MoneySetting } from "./money";
 import { POSITION_SPOTS } from "./pitch";
+import { addMonths } from "./quick";
 
 /** Where the screen says the club is not known (the same sentence as the My team quick filter). */
 export const NO_CLUB_TEXT = "Your club is not known: the latest scan found no club for your manager";
@@ -215,21 +216,31 @@ export function targetPlayersAsk(
   limits: Limits,
   extra: TargetFilters,
   atPa: boolean,
+  club?: { club_uid: number; is_women: boolean; game_date?: string },
+  forecast = false,
 ): { filters: Filter[]; columns?: string[] } {
   const filters = targetFilters(target.position, realistic, limits);
+  if (club) {
+    filters.push({ field: "club_uid", op: "ne", value: club.club_uid });
+    filters.push({ field: "female", op: "eq", value: club.is_women });
+  }
+  const rolePrefix = forecast ? "role_forecast" : atPa ? "role_pa" : "role";
   if (target.role && target.bar !== null) {
-    const field = `${atPa ? "role_pa" : "role"}.${target.role}`;
-    filters.push({ field, op: "gte", value: Number(target.bar.toFixed(1)) });
+    const field = `${rolePrefix}.${target.position}.${target.role}`;
+    filters.push({ field, op: "gte", value: Math.floor(target.bar * 100) / 100 });
   }
   const minAge = extra.wonderkid ? extra.min_age : extra.min_age;
   if (minAge !== null) filters.push({ field: "age", op: "gte", value: minAge });
   const maxAge = extra.wonderkid ? (extra.max_age !== null ? Math.min(extra.max_age, 21) : 21) : extra.max_age;
   if (maxAge !== null) filters.push({ field: "age", op: "lte", value: maxAge });
   if (extra.wonderkid) filters.push({ field: "pa", op: "gte", value: 150 });
+  if (extra.contract_ending && club?.game_date) {
+    filters.push({ field: "expires", op: "between", value: [club.game_date, addMonths(club.game_date, 12)] });
+  }
   if (extra.listed) filters.push({ field: "listing", op: "in", value: ["transfer", "loan", "both"] });
   return {
     filters,
-    columns: target.role ? [`role.${target.role}`] : undefined,
+    columns: target.role ? [`${rolePrefix}.${target.position}.${target.role}`] : undefined,
   };
 }
 
@@ -271,7 +282,9 @@ export const filtersActive = (f: TargetFilters): boolean => f.min_age !== null |
 
 /** "+0.7": how far above the starter a player scores; nothing when the slot has no starter. */
 export function gapLabel(score: number, starter: number | null): string {
-  return starter === null ? "" : `+${(score - starter).toFixed(1)}`;
+  if (starter === null) return "";
+  const diff = Math.abs(score - starter) < 0.05 ? 0 : score - starter;
+  return `+${diff.toFixed(1)}`;
 }
 
 /** Compact role code for pitch tokens: multi-word roles become initials ("Ball-Playing Goalkeeper" -> "BPG"),

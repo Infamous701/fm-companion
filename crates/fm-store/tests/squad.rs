@@ -559,8 +559,8 @@ fn uids(rows: &[fm_store::OptionRow]) -> Vec<u32> {
 fn better_options_are_better_players_elsewhere_best_first() {
     let s = open(&candidate_scan());
     let rows = s.squad_options(&better_than_the_striker(&s, false)).unwrap();
-    // 21 and 900 are rated 20 (level, lower id first), then 20 (rated 18). Not 22 (level), 24 (rated 14) or 23 (our own).
-    assert_eq!(uids(&rows), vec![21, 900, 20]);
+    // 21 and 900 are rated 20 (level, lower id first), then 20 (rated 18), then 22 (equals starter). Not 24 (rated 14) or 23 (our own).
+    assert_eq!(uids(&rows), vec![21, 900, 20, 22]);
     assert!(rows[0].score >= rows[1].score && rows[1].score > rows[2].score);
     let top = &rows[0];
     assert_eq!((top.club_uid, top.club_name.as_deref()), (Some(101), Some("Real Madrid C.F.")));
@@ -595,11 +595,11 @@ fn realistic_limits_cut_by_value_and_wage_and_keep_what_cannot_be_judged() {
     let s = open(&d);
     let base = better_than_the_striker(&s, false);
     let by_value = s.squad_options(&OptionsQuery { max_value: Some(10_000_000), ..base.clone() }).unwrap();
-    assert_eq!(uids(&by_value), vec![21, 900], "80M is over the limit; an unknown value is kept");
+    assert_eq!(uids(&by_value), vec![21, 900, 22], "80M is over the limit; an unknown value is kept");
     let by_wage = s.squad_options(&OptionsQuery { max_wage: Some(100_000), ..base.clone() }).unwrap();
-    assert_eq!(uids(&by_wage), vec![21, 900, 20].into_iter().filter(|u| *u != 20).collect::<Vec<_>>());
+    assert_eq!(uids(&by_wage), vec![21, 900, 22]);
     let both = s.squad_options(&OptionsQuery { max_value: Some(10_000_000), max_wage: Some(100_000), ..base }).unwrap();
-    assert_eq!(uids(&both), vec![21, 900]);
+    assert_eq!(uids(&both), vec![21, 900, 22]);
 }
 
 #[test]
@@ -622,7 +622,9 @@ fn in_the_pa_view_potential_makes_a_player_better() {
     });
     let s = open(&d);
     let now = s.squad_options(&better_than_the_striker(&s, false)).unwrap();
-    assert!(!uids(&now).contains(&30), "level today");
+    assert!(uids(&now).contains(&30), "level today is included");
+    let now_row = now.iter().find(|r| r.uid == 30).unwrap();
+    assert_eq!(now_row.score, now_row.score_now);
     let pa = s.squad_options(&better_than_the_striker(&s, true)).unwrap();
     let row = pa.iter().find(|r| r.uid == 30).expect("better at PA");
     assert!(row.score_at_pa.is_some() && row.score > row.score_now);
@@ -632,7 +634,9 @@ fn in_the_pa_view_potential_makes_a_player_better() {
 fn the_list_is_capped_and_a_slot_without_a_starter_lists_everyone_rated_15() {
     let s = open(&candidate_scan());
     let base = better_than_the_striker(&s, false);
-    assert_eq!(s.squad_options(&OptionsQuery { limit: 2, ..base.clone() }).unwrap().len(), 2);
+    let capped = s.squad_options_page(&OptionsQuery { limit: 2, ..base.clone() }).unwrap();
+    assert_eq!(capped.rows.len(), 2);
+    assert_eq!(capped.total, 4, "total reflects all matching targets before limit");
     let all = s.squad_options(&OptionsQuery { above: None, ..base }).unwrap();
     assert_eq!(uids(&all), vec![21, 900, 20, 22], "all rated 15+ elsewhere, not 24 (14) and not our own");
 }

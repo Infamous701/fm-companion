@@ -349,6 +349,7 @@ const PLAYER_COLS: &[Col] = &[
     col("height", "Height (cm)", "Identity", Number, "pl.height_cm"),
     coln("kind", "Kind (player, player_staff)", "Identity", Text, "pe.kind"),
     coln("ca", "Current ability", "Ability", Number, "pl.current_ability"),
+    coln("forecast_ca", "Forecast ability (3Y)", "Ability", Number, "COALESCE(pl.forecast_ca, pl.current_ability)"),
     coln("pa", "Potential ability", "Ability", Number, "pl.potential_ability"),
     col("home_reputation", "Home reputation", "Ability", Number, "pl.home_reputation"),
     col("current_reputation", "Current reputation", "Ability", Number, "pl.current_reputation"),
@@ -691,7 +692,13 @@ fn condition(field: &str, expr: &str, kind: FieldKind, f: &Filter, params: &mut 
         }
         (_, Op::Ne) => {
             one(&f.value, params)?;
-            Ok(if kind == Text { format!("{expr} <> ? COLLATE NOCASE") } else { format!("{expr} <> ?") })
+            Ok(if kind == Text {
+                format!("{expr} <> ? COLLATE NOCASE")
+            } else if field == "club_uid" {
+                format!("({expr} IS NULL OR {expr} <> ?)")
+            } else {
+                format!("{expr} <> ?")
+            })
         }
         (Number | Date, Op::Gte) => {
             one(&f.value, params)?;
@@ -785,8 +792,33 @@ enum Target {
     /// with a job at one of its teams). The id is a parsed number, so the SQL is safe. Like a list, the database starts
     /// from the few people listed.
     Members(String),
-    /// A player's score in an in-possession role (`role.<Role>`, `role.<POS>.<Role>`, or `role_pa.*` for score at PA).
-    Role { role: String, position: Option<String>, at_pa: bool },
+    /// A player's score in an in-possession role (`role.<Role>`, `role.<POS>.<Role>`, `role_pa.*`, or `role_forecast.*`).
+    Role { role: String, position: Option<String>, mode: RoleMode },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RoleMode {
+    Now,
+    AtPa,
+    Forecast,
+}
+
+impl RoleMode {
+    fn sql_expr(self) -> &'static str {
+        match self {
+            Self::Now => "score",
+            Self::AtPa => "COALESCE(score_at_pa, score)",
+            Self::Forecast => "COALESCE(score_forecast, score)",
+        }
+    }
+
+    fn aliased_expr(self, alias: &str) -> String {
+        match self {
+            Self::Now => format!("{alias}.score"),
+            Self::AtPa => format!("COALESCE({alias}.score_at_pa, {alias}.score)"),
+            Self::Forecast => format!("COALESCE({alias}.score_forecast, {alias}.score)"),
+        }
+    }
 }
 
 /// The list a query is about: the one named by a `list.<id>` = true filter, if any. The `added` field is the date on
@@ -860,11 +892,19 @@ fn lookup(conn: &Connection, sp: &Spec, field: &str, list: Option<i64>) -> Resul
             invalid(format!("unknown position '{pos}'"))
         };
     }
-    if let Some(rest) = field.strip_prefix("role.").or_else(|| field.strip_prefix("role_pa.")) {
+    let role_target = if let Some(rest) = field.strip_prefix("role.") {
+        Some((RoleMode::Now, rest))
+    } else if let Some(rest) = field.strip_prefix("role_pa.") {
+        Some((RoleMode::AtPa, rest))
+    } else if let Some(rest) = field.strip_prefix("role_forecast.") {
+        Some((RoleMode::Forecast, rest))
+    } else {
+        None
+    };
+    if let Some((mode, rest)) = role_target {
         if !sp.positions {
             return invalid(format!("'{field}': this list has no roles"));
         }
-        let at_pa = field.starts_with("role_pa.");
         let (position, role) = match rest.split_once('.') {
             Some((pos, name)) if crate::roles::is_known_position(pos) => (Some(pos), name),
             _ => (None, rest),
@@ -872,7 +912,7 @@ fn lookup(conn: &Connection, sp: &Spec, field: &str, list: Option<i64>) -> Resul
         if !crate::roles::is_valid_role(role, position) {
             return invalid(format!("unknown role '{field}'"));
         }
-        return Ok(Target::Role { role: role.to_string(), position: position.map(str::to_string), at_pa });
+        return Ok(Target::Role { role: role.to_string(), position: position.map(str::to_string), mode });
     }
     if let Some(name) = field.strip_prefix("personality.") {
         if !sp.personality {
@@ -947,6 +987,16 @@ fn apply_filters(conn: &Connection, sp: &Spec, today: &str, q: &Query, b: &mut B
                     cond = cond
                 ));
             }
+            Target::Column(c) if c.key == "club_uid" && f.op == Op::Ne => {
+                // Keep free agents (no contract row, or NULL club_uid) while excluding the named club.
+                let mut tmp = Vec::new();
+                let _ = condition(&f.field, "co.club_uid", c.kind, f, &mut tmp)?;
+                b.where_params.extend(tmp);
+                b.wheres.push(format!(
+                    "NOT EXISTS (SELECT 1 FROM contract co WHERE co.person_uid = {uid} AND co.club_uid = ?)",
+                    uid = sp.uid
+                ));
+            }
             Target::Column(c) => {
                 let expr = expand(c.expr, today);
                 let cond = condition(&f.field, &expr, c.kind, f, &mut b.where_params)?;
@@ -1007,10 +1057,10 @@ fn apply_filters(conn: &Connection, sp: &Spec, today: &str, q: &Query, b: &mut B
                 let cond = condition(&f.field, &format!("{a}.{value_column}"), Number, f, &mut b.where_params)?;
                 b.wheres.push(cond);
             }
-            Target::Role { role, position, at_pa } => {
+            Target::Role { role, position, mode } => {
                 alias += 1;
                 let a = format!("j{alias}");
-                let val_expr = if at_pa { "COALESCE(score_at_pa, score)" } else { "score" };
+                let val_expr = mode.sql_expr();
                 let col_expr = match position {
                     Some(pos) => {
                         b.joins.push(format!(
@@ -1019,11 +1069,7 @@ fn apply_filters(conn: &Connection, sp: &Spec, today: &str, q: &Query, b: &mut B
                         ));
                         b.join_params.push(Sql::Text(role));
                         b.join_params.push(Sql::Text(pos));
-                        if at_pa {
-                            format!("COALESCE({a}.score_at_pa, {a}.score)")
-                        } else {
-                            format!("{a}.score")
-                        }
+                        mode.aliased_expr(&a)
                     }
                     None => {
                         b.joins.push(format!(
@@ -1116,9 +1162,9 @@ fn order_by(
                 b.join_params.push(key);
                 (format!("{alias}.{value_column}"), false, true)
             }
-            Target::Role { role, position, at_pa } => {
+            Target::Role { role, position, mode } => {
                 let alias = format!("jsort{i}");
-                let val_expr = if at_pa { "COALESCE(score_at_pa, score)" } else { "score" };
+                let val_expr = mode.sql_expr();
                 match position {
                     Some(pos) => {
                         b.joins.push(format!(
@@ -1127,12 +1173,7 @@ fn order_by(
                         ));
                         b.join_params.push(Sql::Text(role));
                         b.join_params.push(Sql::Text(pos));
-                        let expr = if at_pa {
-                            format!("COALESCE({alias}.score_at_pa, {alias}.score)")
-                        } else {
-                            format!("{alias}.score")
-                        };
-                        (expr, true, false)
+                        (mode.aliased_expr(&alias), true, false)
                     }
                     None => {
                         b.joins.push(format!(
@@ -1230,8 +1271,8 @@ fn fill_extras<T: Extras>(conn: &Connection, sp: &Spec, today: &str, wanted: Vec
     // (field key, expression, kind)
     let mut plain: Vec<(String, String, FieldKind)> = Vec::new();
     let mut tall: Vec<Tall> = Vec::new();
-    // (field key, role name, optional position, at_pa)
-    let mut role_cols: Vec<(String, String, Option<String>, bool)> = Vec::new();
+    // (field key, role name, optional position, mode)
+    let mut role_cols: Vec<(String, String, Option<String>, RoleMode)> = Vec::new();
     for (field, target) in wanted {
         match target {
             Target::Column(c) => plain.push((field, expand(c.expr, today), c.kind)),
@@ -1243,7 +1284,7 @@ fn fill_extras<T: Extras>(conn: &Connection, sp: &Spec, today: &str, wanted: Vec
                 Some(t) => t.keys.push((key, field)),
                 None => tall.push(Tall { table, key_column, value_column, keys: vec![(key, field)] }),
             },
-            Target::Role { role, position, at_pa } => role_cols.push((field, role, position, at_pa)),
+            Target::Role { role, position, mode } => role_cols.push((field, role, position, mode)),
         }
     }
 
@@ -1297,7 +1338,7 @@ fn fill_extras<T: Extras>(conn: &Connection, sp: &Spec, today: &str, wanted: Vec
         }
         let role_marks = vec!["?"; distinct_roles.len()].join(", ");
         let sql = format!(
-            "SELECT person_uid, position, role, score, COALESCE(score_at_pa, score)
+            "SELECT person_uid, position, role, score, COALESCE(score_at_pa, score), COALESCE(score_forecast, score)
              FROM player_role WHERE person_uid IN ({marks}) AND role IN ({role_marks})"
         );
         let params: Vec<Sql> = ids.iter().cloned().chain(distinct_roles.into_iter().map(Sql::Text)).collect();
@@ -1309,9 +1350,14 @@ fn fill_extras<T: Extras>(conn: &Connection, sp: &Spec, today: &str, wanted: Vec
             let role: String = r.get(2)?;
             let score: f64 = r.get(3)?;
             let score_pa: f64 = r.get(4)?;
-            for (field, want_role, want_pos, at_pa) in &role_cols {
+            let score_forecast: f64 = r.get(5)?;
+            for (field, want_role, want_pos, mode) in &role_cols {
                 if want_role == &role && want_pos.as_deref().map_or(true, |p| p == pos) {
-                    let val = if *at_pa { score_pa } else { score };
+                    let val = match mode {
+                        RoleMode::Now => score,
+                        RoleMode::AtPa => score_pa,
+                        RoleMode::Forecast => score_forecast,
+                    };
                     let extra = rows[i].extra_mut();
                     let keep = match extra.get(field) {
                         Some(Value::Num(prev)) => val > *prev,
@@ -1532,13 +1578,45 @@ impl Store {
                 let pos = pos?;
                 out.push(FieldDef { key: format!("pos.{pos}"), label: pos, group: "Positions".into(), kind: Number });
             }
-            for (name, _) in crate::roles::all_roles() {
+            for (name, positions) in crate::roles::all_roles() {
                 out.push(FieldDef {
                     key: format!("role.{name}"),
-                    label: name,
+                    label: name.clone(),
                     group: "Roles".into(),
                     kind: Number,
                 });
+                out.push(FieldDef {
+                    key: format!("role_pa.{name}"),
+                    label: format!("{name} (PA)"),
+                    group: "Roles (PA)".into(),
+                    kind: Number,
+                });
+                out.push(FieldDef {
+                    key: format!("role_forecast.{name}"),
+                    label: format!("{name} (3Y)"),
+                    group: "Roles (3Y)".into(),
+                    kind: Number,
+                });
+                for pos in positions {
+                    out.push(FieldDef {
+                        key: format!("role.{pos}.{name}"),
+                        label: format!("{name} ({pos})"),
+                        group: "Condition".into(),
+                        kind: Number,
+                    });
+                    out.push(FieldDef {
+                        key: format!("role_pa.{pos}.{name}"),
+                        label: format!("{name} ({pos}, PA)"),
+                        group: "Condition".into(),
+                        kind: Number,
+                    });
+                    out.push(FieldDef {
+                        key: format!("role_forecast.{pos}.{name}"),
+                        label: format!("{name} ({pos}, 3Y)"),
+                        group: "Condition".into(),
+                        kind: Number,
+                    });
+                }
             }
         }
         if sp.personality {

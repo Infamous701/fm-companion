@@ -6,6 +6,7 @@ import { formatMonthYear } from "../lib/format";
 import { formatMoney, formatWage } from "../lib/money";
 import { useNav } from "../lib/nav";
 import { loadJson, saveJson } from "../lib/persist";
+import { abilityBand, ratingBand } from "../lib/ratings";
 import {
   gapLabel,
   limitFromText,
@@ -59,6 +60,7 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
   const [typedAge, setTypedAge] = useState<{ min_age: string | null; max_age: string | null }>({ min_age: null, max_age: null });
   const [problem, setProblem] = useState<string | null>(null);
   const [rows, setRows] = useState<OptionRow[] | null>(null);
+  const [total, setTotal] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const realistic = mode === "realistic";
@@ -70,7 +72,11 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
     setError(null);
     api
       .squadOptions({ position: target.position, role: target.role, above: target.bar, at_pa: view.at_pa, forecast: view.mode === "forecast", max_value: maxValue, max_wage: maxWage, limit: TARGETS_SHOWN, filters: { ...filters, realistic_rep: realistic } })
-      .then((r) => !cancelled && setRows(r))
+      .then((page) => {
+        if (cancelled) return;
+        setRows(page.rows);
+        setTotal(page.total);
+      })
       .catch((e) => !cancelled && setError(message(e)));
     return () => {
       cancelled = true;
@@ -152,10 +158,10 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
 
   return (
     <section className="card squad-depth squad-options" aria-label={`Transfer targets at ${target.position}`}>
-      <h3>
-        Transfer Targets <span className="muted">· {target.position}</span>
-      </h3>
-      <div className="squad-options-bar">
+      <div className="squad-depth-head">
+        <h3>
+          Transfer Targets <span className="muted">· {target.position}</span>
+        </h3>
         <div className="squad-switch" role="group" aria-label="Which players">
           {OPTION_MODES.map((o) => (
             <button key={o.value} type="button" aria-pressed={mode === o.value} onClick={() => chooseMode(o.value)}>
@@ -163,16 +169,11 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
             </button>
           ))}
         </div>
-        {realistic && (
-          <div className="squad-limits">
-            {box("value", "Value up to")}
-            {box("wage", `Wage up to (${money.period === "week" ? "a week" : money.period === "month" ? "a month" : "a year"})`)}
-          </div>
-        )}
       </div>
+      <p className="muted squad-options-hint">{targetHint(target, view.at_pa, view.mode)}</p>
       <div className="squad-options-bar squad-filter-bar">
-        {ageBox("min_age", "Age from")}
-        {ageBox("max_age", "to")}
+        {ageBox("min_age", "Age")}
+        {ageBox("max_age", "–")}
         <div className="squad-toggles" role="group" aria-label="Filters">
           {FILTER_TOGGLES.map((t) => (
             <button
@@ -188,12 +189,17 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
           ))}
         </div>
       </div>
+      {realistic && (
+        <div className="squad-options-bar squad-limits">
+          {box("value", "Value up to")}
+          {box("wage", `Wage up to (${money.period === "week" ? "a week" : money.period === "month" ? "a month" : "a year"})`)}
+        </div>
+      )}
       {problem && (
         <p className="squad-note" role="alert">
           {problem}
         </p>
       )}
-      <p className="muted squad-options-hint">{targetHint(target, view.at_pa, view.mode)}</p>
       {error && (
         <p className="squad-note" role="alert">
           {error}
@@ -220,7 +226,8 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
               <th className="num">Value</th>
               <th className="num">Wage</th>
               <th className="squad-contract">Contract</th>
-              <th className="num">{view.mode === "forecast" ? "Forecast" : view.at_pa ? "PA" : "CA"} score</th>
+              <th className="num">{view.mode === "forecast" ? "3Y" : view.at_pa ? "PA" : "CA"}</th>
+              <th className="num">Role Rating</th>
             </tr>
           </thead>
           <tbody>
@@ -250,7 +257,8 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
                 <td className="num squad-age">{r.value === null ? "" : formatMoney(r.value, money)}</td>
                 <td className="num squad-age">{r.wage === null ? "" : formatWage(r.wage, money)}</td>
                 <td className="squad-contract">{r.contract_expires ? formatMonthYear(r.contract_expires) : ""}</td>
-                <td className="num">
+                <td className={`num rated ${abilityBand(r.ability)}`}>{r.ability}</td>
+                <td className={`num rated ${ratingBand(r.score)}`}>
                   {r.score.toFixed(1)} <span className="squad-gap">{gapLabel(r.score, target.bar)}</span>
                 </td>
               </tr>
@@ -265,11 +273,11 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
             type="button"
             className="link-button"
             onClick={() => {
-              const ask = targetPlayersAsk(target, realistic, limits, filters, view.at_pa);
+              const ask = targetPlayersAsk(target, realistic, limits, filters, view.at_pa, view, view.mode === "forecast");
               openPlayers(ask.filters, ask.columns);
             }}
           >
-            See all in Players
+            See all in Players{total !== null ? ` (${total})` : ""}
           </button>
         </p>
       )}

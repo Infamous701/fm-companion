@@ -1573,3 +1573,14 @@ fn the_date_someone_was_added_is_a_field_for_one_list_or_for_any() {
     assert!(invalid(s.list_players(&q(vec![f("added", Op::Gte, txt("soon"))]))).contains("date"));
     assert!(invalid(s.list_clubs(&q(vec![f("added", Op::Gte, txt("2030-06-05"))]))).contains("clubs"));
 }
+
+#[test]
+fn excluding_a_club_keeps_free_agents() {
+    let s = store();
+    let rows = s
+        .list_players(&q(vec![f("club_uid", Op::Ne, Value::Num(10.0))]))
+        .unwrap()
+        .rows;
+    assert!(!rows.iter().any(|r| r.club.as_deref() == Some("Club Ten")));
+    assert!(rows.iter().any(|r| r.club.is_none()), "free agents have no contract row and stay included");
+}

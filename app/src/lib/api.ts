@@ -9,7 +9,7 @@ import type {
   ClubRow,
   NationalProfile,
   DepthEntry,
-  OptionRow,
+  OptionsPage,
   OptionsQuery,
   FieldDef,
   LayoutStatus,
@@ -74,7 +74,7 @@ export const api = {
   /** The user's club as a squad, in the shape of the user's tactic (no XI, and a reason, without one). */
   squad: (mode: SquadMode, selection: SquadSelection = "mine") => call<SquadView | null>("squad", { mode, selection }),
   /** Players elsewhere who beat the starter of a slot in his role (Best available, or within limits). */
-  squadOptions: (query: OptionsQuery) => call<OptionRow[]>("squad_options", { query }),
+  squadOptions: (query: OptionsQuery) => call<OptionsPage>("squad_options", { query }),
   /** The club's players at a position scored in one chosen role, best first, the XI tagged (the role picker). */
   squadRole: (position: string, role: string, mode: SquadMode, selection: SquadSelection = "mine") =>
     call<DepthEntry[]>("squad_role", { position, role, mode, selection }),

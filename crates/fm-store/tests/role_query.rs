@@ -128,3 +128,22 @@ fn unknown_role_or_invalid_position_pair_is_rejected() {
         .unwrap_err();
     assert!(matches!(err, StoreError::Invalid(_)));
 }
+
+#[test]
+fn role_forecast_uses_three_year_forecast_score() {
+    let s = setup();
+    let profile = s.player_profile(3).unwrap().unwrap();
+    let forecast_roles = profile.at_forecast.as_ref().expect("young player 3 has a 3Y forecast").roles.as_ref().unwrap();
+    let best_f = &forecast_roles.best;
+    let key = format!("role_forecast.{}.{}", best_f.position, best_f.name);
+    let page = s
+        .list_players(&Query {
+            filters: vec![Filter { field: key.clone(), op: Op::Gte, value: Value::Num(best_f.score - 0.01) }],
+            columns: vec![key.clone()],
+            ..Query::default()
+        })
+        .unwrap();
+    let row = page.rows.iter().find(|r| r.uid == 3).expect("player 3 matches at 3Y forecast");
+    let Some(Value::Num(got)) = row.extra.get(&key) else { panic!("missing {key}") };
+    assert!((*got - best_f.score).abs() < 1e-9);
+}

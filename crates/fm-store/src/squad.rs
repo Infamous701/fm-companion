@@ -167,6 +167,10 @@ pub enum SquadMode {
 pub struct SquadView {
     pub club_uid: u32,
     pub club_name: String,
+    /// Whether the club is a women's club.
+    pub is_women: bool,
+    /// In-game date (yyyy-mm-dd) used for age and contract-ending calculations.
+    pub game_date: String,
     /// The user's tactic as last read from the save, when there is a usable one: the XI is built in its shape. Without
     /// one there are no `slots`.
     pub tactic: Option<TacticInfo>,
@@ -515,17 +519,22 @@ impl Store {
             .optional()?
             .flatten();
         let Some(club_uid) = club else { return Ok(None) };
-        let club_name: Option<String> =
-            self.conn.query_row("SELECT name FROM club WHERE club_uid = ?1", params![club_uid], |r| r.get(0)).optional()?;
+        let club_row: Option<(String, bool)> = self
+            .conn
+            .query_row("SELECT name, COALESCE(is_women, 0) FROM club WHERE club_uid = ?1", params![club_uid], |r| {
+                Ok((r.get(0)?, r.get::<_, i64>(1)? != 0))
+            })
+            .optional()?;
         let players: i64 = self.conn.query_row(
             "SELECT COUNT(*) FROM contract c JOIN player pl ON pl.person_uid = c.person_uid WHERE c.club_uid = ?1",
             params![club_uid],
             |r| r.get(0),
         )?;
-        let Some(club_name) = club_name.filter(|_| players > 0) else { return Ok(None) };
+        let Some((club_name, is_women)) = club_row.filter(|_| players > 0) else { return Ok(None) };
 
         // No role scores anywhere means a database upgraded without a new scan. (A club whose players are all rated
         // below 15 is not that: it just has an empty XI.) With no usable tactic there is no XI either.
+        let (today, _) = self.reference_date()?;
         let club_top_wage: Option<i64> =
             self.conn.query_row("SELECT MAX(c.weekly_wage) FROM contract c JOIN player p ON p.person_uid = c.person_uid WHERE c.club_uid = ?1", params![club_uid], |r| r.get(0))?;
         let needs_rescan = !self.conn.query_row("SELECT EXISTS (SELECT 1 FROM player_role)", [], |r| r.get::<_, bool>(0))?;
@@ -533,6 +542,8 @@ impl Store {
             return Ok(Some(SquadView {
                 club_uid,
                 club_name,
+                is_women,
+                game_date: today,
                 tactic: tactic.map(|(_, info)| info),
                 tactic_note: note,
                 at_pa,
@@ -551,7 +562,6 @@ impl Store {
         let mut best: HashMap<(u32, String), Best> = HashMap::new();
         let mut by_role: HashMap<(u32, String, String), Best> = HashMap::new();
         {
-            let (today, _) = self.reference_date()?;
             let mut st = self.conn.prepare(&format!(
                 "SELECT r.person_uid, pe.display_name, r.position, r.role, r.score, r.score_at_pa, pe.nation_uid,
                         COALESCE(t.team_type, -1),
@@ -771,6 +781,8 @@ impl Store {
         Ok(Some(SquadView {
             club_uid,
             club_name,
+            is_women,
+            game_date: today,
             tactic: Some(info.clone()),
             tactic_note: note,
             at_pa,

@@ -204,6 +204,9 @@ describe("the my team chip", () => {
   it("names the manager's club", () => {
     expect(describeFilter(mine, clubUid, DEFAULT_MONEY, { uid: 100, name: "Manchester City" })).toBe("My team: Manchester City");
     expect(describeFilter(mine, clubUid, DEFAULT_MONEY, { uid: 100, name: null })).toBe("My team");
+    const excluded: Filter = { field: "club_uid", op: "ne", value: 100 };
+    expect(describeFilter(excluded, clubUid, DEFAULT_MONEY, { uid: 100, name: "Manchester City" })).toBe("Exclude my team: Manchester City");
+    expect(describeFilter(excluded, clubUid, DEFAULT_MONEY, { uid: 100, name: null })).toBe("Exclude my team");
   });
   it("shows the plain id for another club, or when the manager's club is not known", () => {
     expect(describeFilter(mine, clubUid, DEFAULT_MONEY, { uid: 101, name: "Real Madrid C.F." })).not.toContain("My team");

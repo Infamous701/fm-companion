@@ -593,22 +593,71 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
             // as the profile does: the day this scan was written
             None => tx.query_row("SELECT date(scanned_at) FROM scan WHERE scan_id = ?1", params![scan_id], |r| r.get(0))?,
         };
-        let ages: HashMap<u32, f64> = {
+        struct PlayerForecastCtx {
+            age_years: Option<f64>,
+            prof: Option<i64>,
+            amb: Option<i64>,
+            club_uid: Option<u32>,
+            team_type: Option<i64>,
+        }
+        let club_dev: HashMap<u32, (f64, f64, Option<f64>)> = {
             let mut st = tx.prepare(
-                "SELECT person_uid, (julianday(?1) - julianday(birth_date)) / 365.25 FROM person WHERE birth_date IS NOT NULL",
+                "SELECT c.club_uid, c.training_facilities, c.youth_facilities,
+                        (SELECT AVG(pl.current_ability)
+                         FROM contract ct
+                         JOIN team t ON t.team_id = ct.team_id AND t.team_type = 0
+                         JOIN player pl ON pl.person_uid = ct.person_uid
+                         WHERE ct.club_uid = c.club_uid)
+                 FROM club c",
             )?;
-            let rows = st.query_map(params![today], |r| Ok((r.get::<_, u32>(0)?, r.get::<_, Option<f64>>(1)?)))?;
+            let rows = st.query_map([], |r| {
+                Ok((
+                    r.get::<_, u32>(0)?,
+                    r.get::<_, Option<i64>>(1)?,
+                    r.get::<_, Option<i64>>(2)?,
+                    r.get::<_, Option<f64>>(3)?,
+                ))
+            })?;
             let mut m = HashMap::new();
             for r in rows {
-                if let (uid, Some(age)) = r? {
-                    m.insert(uid, age);
-                }
+                let (cid, tf, yf, avg) = r?;
+                m.insert(cid, (tf.unwrap_or(10) as f64, yf.unwrap_or(10) as f64, avg));
+            }
+            m
+        };
+        let player_ctx: HashMap<u32, PlayerForecastCtx> = {
+            let mut st = tx.prepare(
+                "SELECT pe.person_uid,
+                        CASE WHEN pe.birth_date IS NOT NULL THEN (julianday(?1) - julianday(pe.birth_date)) / 365.25 ELSE NULL END,
+                        pe.professionalism, pe.ambition, c.club_uid, t.team_type
+                 FROM person pe
+                 JOIN player pl ON pl.person_uid = pe.person_uid
+                 LEFT JOIN contract c ON c.person_uid = pe.person_uid
+                 LEFT JOIN team t ON t.team_id = c.team_id",
+            )?;
+            let rows = st.query_map(params![today], |r| {
+                Ok((
+                    r.get::<_, u32>(0)?,
+                    PlayerForecastCtx {
+                        age_years: r.get(1)?,
+                        prof: r.get(2)?,
+                        amb: r.get(3)?,
+                        club_uid: r.get(4)?,
+                        team_type: r.get(5)?,
+                    },
+                ))
+            })?;
+            let mut m = HashMap::new();
+            for r in rows {
+                let (uid, ctx) = r?;
+                m.insert(uid, ctx);
             }
             m
         };
         let mut st = tx.prepare(
-            "INSERT INTO player_role (person_uid, position, role, score, score_at_pa) VALUES (?1, ?2, ?3, ?4, ?5)",
+            "INSERT INTO player_role (person_uid, position, role, score, score_at_pa, score_forecast) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         )?;
+        let mut upd_forecast_ca = tx.prepare("UPDATE player SET forecast_ca = ?2 WHERE person_uid = ?1")?;
         let mut players: Vec<&crate::data::Person> = data.people.iter().filter(|p| p.player.is_some()).collect();
         players.sort_unstable_by_key(|p| p.uid);
         for p in players {
@@ -617,16 +666,50 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
                 data.player_attribute_keys.iter().cloned().zip(pl.attributes.iter().map(|v| *v as f64)).collect();
             let ratings: HashMap<String, i64> =
                 data.position_keys.iter().cloned().zip(pl.positions.iter().map(|v| *v as i64)).collect();
-            let scores = crate::role_scores::role_scores(
+            let ctx = player_ctx.get(&p.uid);
+            let age_years = ctx.and_then(|c| c.age_years);
+            let forecast_ca = age_years.filter(|&a| a >= 14.0).and_then(|age| {
+                let c = ctx?;
+                let (tf, yf, club_avg_ca) = c
+                    .club_uid
+                    .and_then(|cid| club_dev.get(&cid).copied())
+                    .unwrap_or((10.0, 10.0, None));
+                let ca_rel_club = club_avg_ca
+                    .map(|avg| ((pl.current_ability as f64 - avg) / 20.0).clamp(-2.5, 2.5))
+                    .unwrap_or(0.0);
+                let attr = |name: &str| *attributes.get(name).unwrap_or(&10.0);
+                let inp = crate::forecast::ForecastInput {
+                    age_years: age,
+                    ca: pl.current_ability as i64,
+                    pa: pl.potential_ability as i64,
+                    is_gk: pl.best_position.as_deref() == Some("GK"),
+                    professionalism: c.prof.unwrap_or(10) as f64,
+                    ambition: c.amb.unwrap_or(10) as f64,
+                    determination: attr("determination"),
+                    work_rate: attr("work_rate"),
+                    injury_proneness: attr("injury_proneness"),
+                    training_facilities: tf,
+                    youth_facilities: yf,
+                    free_agent: c.club_uid.is_none(),
+                    in_first_team: c.team_type == Some(0),
+                    ca_rel_club,
+                };
+                crate::forecast::predict_in_years(&inp, 3)
+            });
+            if let Some(f_ca) = forecast_ca {
+                upd_forecast_ca.execute(params![p.uid, f_ca])?;
+            }
+            let scores = crate::role_scores::role_scores_with_forecast(
                 &attributes,
                 &ratings,
                 pl.best_position.as_deref(),
                 pl.current_ability as i64,
                 pl.potential_ability as i64,
-                ages.get(&p.uid).copied(),
+                age_years,
+                forecast_ca,
             );
             for s in scores {
-                st.execute(params![p.uid, s.position, s.role, s.score, s.score_at_pa])?;
+                st.execute(params![p.uid, s.position, s.role, s.score, s.score_at_pa, s.score_forecast])?;
             }
         }
     }

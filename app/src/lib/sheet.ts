@@ -94,13 +94,13 @@ const ONE_TO_TWENTY = new Set([
   "academy_coaching",
   "youth_recruitment",
 ]);
-const ONE_TO_200 = new Set(["ca", "pa", "first_team_avg_ca", "first_team_avg_pa"]);
+const ONE_TO_200 = new Set(["ca", "forecast_ca", "pa", "first_team_avg_ca", "first_team_avg_pa"]);
 const ZERO_TO_10000 = new Set(["home_reputation", "current_reputation", "world_reputation", "reputation"]);
 
 /** Placeholder for a min/max box: fixed FM scales show their bounds (1–20, 1–200, 0–10000); dates show yyyy-mm-dd; open-ended numbers keep min/max. */
 export function boundPlaceholder(def: FieldDef, bound: Bound): string {
   if (def.kind === "date") return "yyyy-mm-dd";
-  if (/^(attr|pos|role|role_pa|personality)\./.test(def.key) || ONE_TO_TWENTY.has(def.key)) {
+  if (/^(attr|pos|role|role_pa|role_forecast|personality)\./.test(def.key) || ONE_TO_TWENTY.has(def.key)) {
     return bound === "min" ? "1" : "20";
   }
   if (ONE_TO_200.has(def.key)) {

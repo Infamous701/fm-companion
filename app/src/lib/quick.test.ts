@@ -15,8 +15,22 @@ describe("quick filters", () => {
     expect(addMonths("garbage", 1)).toBe("garbage");
   });
 
-  it("are the six the panel offers, in order", () => {
-    expect(QUICK_FILTERS.map((x) => x.label)).toEqual(["My team", "Wonderkids", "Free agents", "Transfer listed", "Listed for loan", "Listed (either)"]);
+  it("are the eight the panel offers, in order", () => {
+    expect(QUICK_FILTERS.map((x) => x.label)).toEqual([
+      "My team",
+      "Exclude my team",
+      "Wonderkids",
+      "Free agents",
+      "Contract ending",
+      "Transfer listed",
+      "Listed for loan",
+      "Listed (either)",
+    ]);
+    expect(q("exclude-my-team").filters(TODAY)).toEqual([{ field: "club_uid", op: "ne", value: 100 }]);
+    expect(q("contract-ending").filters(TODAY)).toEqual([
+      { field: "expires", op: "between", value: ["2030-06-21", "2031-06-21"] },
+    ]);
+    expect(q("contract-ending").filters({ today: "", myClubUid: 100 })).toBeNull();
     expect(q("young").filters(TODAY)).toEqual([
       { field: "age", op: "lte", value: 21 },
       { field: "pa", op: "gte", value: 150 },

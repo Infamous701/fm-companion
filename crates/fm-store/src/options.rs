@@ -70,6 +70,8 @@ pub struct OptionRow {
     pub score: f64,
     pub score_now: f64,
     pub score_at_pa: Option<f64>,
+    /// Ability for the active view (`CA` in Now, 3-year forecast CA in Forecast, `PA` in PA).
+    pub ability: i64,
     /// The role the score is in: the query's, or the candidate's best at the position when the query named none.
     pub role: String,
     /// Pounds.
@@ -79,10 +81,23 @@ pub struct OptionRow {
     pub contract_expires: Option<String>,
 }
 
+/// One page of better options with the total matching count before `limit`.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct OptionsPage {
+    pub rows: Vec<OptionRow>,
+    pub total: u32,
+}
+
 impl Store {
-    /// Players who beat `q.above` at `q.position` in `q.role`, best first (ties by id): not at the user's club, of the
-    /// club's gender, within the limits. Empty when the latest scan found no club for the manager.
+    /// Players who match or beat `q.above` at `q.position` in `q.role`, best first (ties by id): not at the user's club,
+    /// of the club's gender, within the limits. Empty when the latest scan found no club for the manager.
     pub fn squad_options(&self, q: &OptionsQuery) -> Result<Vec<OptionRow>> {
+        Ok(self.squad_options_page(q)?.rows)
+    }
+
+    /// Same as `squad_options`, also returning the total number of matching players before `limit`.
+    pub fn squad_options_page(&self, q: &OptionsQuery) -> Result<OptionsPage> {
         if q.limit == 0 || q.limit > MAX_OPTIONS {
             return Err(StoreError::Invalid(format!("limit must be 1 to {MAX_OPTIONS}")));
         }
@@ -95,7 +110,7 @@ impl Store {
                 |r| Ok((r.get(0)?, r.get::<_, i64>(1)? != 0)),
             )
             .optional()?;
-        let Some((Some(my_club), women)) = me else { return Ok(Vec::new()) };
+        let Some((Some(my_club), women)) = me else { return Ok(OptionsPage { rows: Vec::new(), total: 0 }) };
         let (today, _) = self.reference_date()?;
         let my_rep: Option<i64> = if q.filters.realistic_rep {
             self.conn
@@ -111,14 +126,14 @@ impl Store {
             None
         };
         let eff = if q.forecast {
-            "MAX(r.score, COALESCE(r.score_at_pa, r.score))"
+            "COALESCE(r.score_forecast, r.score)"
         } else if q.at_pa {
             "COALESCE(r.score_at_pa, r.score)"
         } else {
             "r.score"
         };
-        let above_param = if q.forecast { None } else { q.above };
-        let sql_limit = if q.forecast { (q.limit as i64).max(250) } else { q.limit as i64 };
+        let above_param = q.above;
+        let sql_limit = q.limit as i64;
         // The candidates: with a role, every player's row in it; without, each player's best role at the position (the
         // first of his roles by score, then by name).
         let (source, role_clause) = match q.role {
@@ -137,7 +152,8 @@ impl Store {
         };
         let sql = format!(
             "SELECT r.person_uid, pe.display_name, {age}, pe.nation_uid, c.club_uid, cl.name,
-                    r.score, r.score_at_pa, {eff}, pl.value, c.weekly_wage, c.expires_on, r.role
+                    r.score, r.score_at_pa, {eff}, pl.value, c.weekly_wage, c.expires_on, r.role,
+                    pl.current_ability, pl.potential_ability, COUNT(*) OVER() AS total_count
              FROM {source}
              JOIN player_position pp ON pp.person_uid = r.person_uid AND pp.position = r.position AND pp.rating >= ?1
              JOIN player pl ON pl.person_uid = r.person_uid
@@ -145,7 +161,7 @@ impl Store {
              LEFT JOIN contract c ON c.person_uid = r.person_uid
              LEFT JOIN club cl ON cl.club_uid = c.club_uid
              WHERE r.position = ?2 {role_clause}
-               AND (?4 IS NULL OR {eff} > ?4)
+               AND (?4 IS NULL OR {eff} >= ?4)
                AND (c.club_uid IS NULL OR c.club_uid <> ?5)
                AND pe.is_female = ?6
                AND (?7 IS NULL OR pl.value IS NULL OR pl.value <= ?7)
@@ -167,12 +183,13 @@ impl Store {
             age = crate::query::age_expr(&today),
         );
         let mut st = self.conn.prepare(&sql)?;
+        let mut sql_total: u32 = 0;
         let rows = st.query_map(
             params![
                 MIN_SQUAD_RATING,
                 q.position,
                 q.role,
-                q.above.and(above_param),
+                above_param,
                 my_club,
                 women,
                 q.max_value,
@@ -188,56 +205,45 @@ impl Store {
             ],
             |r| {
                 let shown: f64 = r.get(8)?;
-                Ok(OptionRow {
-                    uid: r.get(0)?,
-                    name: r.get(1)?,
-                    age: r.get(2)?,
-                    nation_uid: r.get(3)?,
-                    club_uid: r.get(4)?,
-                    club_name: r.get(5)?,
-                    score: shown,
-                    score_now: r.get(6)?,
-                    score_at_pa: r.get(7)?,
-                    role: r.get(12)?,
-                    value: r.get(9)?,
-                    wage: r.get(10)?,
-                    contract_expires: r.get(11)?,
-                })
+                let (ca_val, pa_val): (i64, i64) = (r.get(13)?, r.get(14)?);
+                let total_count: i64 = r.get(15)?;
+                Ok((
+                    total_count,
+                    OptionRow {
+                        uid: r.get(0)?,
+                        name: r.get(1)?,
+                        age: r.get(2)?,
+                        nation_uid: r.get(3)?,
+                        club_uid: r.get(4)?,
+                        club_name: r.get(5)?,
+                        score: shown,
+                        score_now: r.get(6)?,
+                        score_at_pa: r.get(7)?,
+                        ability: if q.at_pa { pa_val } else { ca_val },
+                        role: r.get(12)?,
+                        value: r.get(9)?,
+                        wage: r.get(10)?,
+                        contract_expires: r.get(11)?,
+                    },
+                ))
             },
         )?;
-        let mut out: Vec<OptionRow> = rows.collect::<rusqlite::Result<_>>()?;
+        let mut out: Vec<OptionRow> = Vec::new();
+        for item in rows {
+            let (total_count, row) = item?;
+            sql_total = total_count.max(0) as u32;
+            out.push(row);
+        }
+        let total = sql_total;
         if q.forecast && !out.is_empty() {
             let uids: Vec<u32> = out.iter().map(|r| r.uid).collect();
             let forecasts = self.forecast_role_scores_for_players(&uids)?;
             for row in &mut out {
-                if let Some((_, rated)) = forecasts.get(&row.uid) {
-                    if q.role.is_some() {
-                        if let Some(f_score) = crate::squad::forecast_role_score(rated, &q.position, &row.role) {
-                            row.score = f_score;
-                        }
-                    } else if let Some(best) = rated
-                        .positions
-                        .iter()
-                        .find(|p| p.position == q.position)
-                        .and_then(|p| {
-                            p.roles
-                                .iter()
-                                .max_by(|a, b| a.score.total_cmp(&b.score).then(b.name.cmp(&a.name)))
-                        })
-                    {
-                        row.score = best.score;
-                        row.role = best.name.clone();
-                    }
-                } else {
-                    row.score = row.score_now;
+                if let Some((f_ca, _)) = forecasts.get(&row.uid) {
+                    row.ability = *f_ca;
                 }
             }
-            if let Some(above) = q.above {
-                out.retain(|r| r.score > above);
-            }
-            out.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.uid.cmp(&b.uid)));
-            out.truncate(q.limit as usize);
         }
-        Ok(out)
+        Ok(OptionsPage { rows: out, total })
     }
 }

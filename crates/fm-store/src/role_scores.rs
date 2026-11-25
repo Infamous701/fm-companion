@@ -20,6 +20,8 @@ pub struct RoleScore {
     pub score: f64,
     /// The same role at the same position with his attributes at PA; `None` when there is nothing to project.
     pub score_at_pa: Option<f64>,
+    /// The same role at the same position with his attributes at 3-year forecast CA; `None` when there is no growth forecast.
+    pub score_forecast: Option<f64>,
 }
 
 /// His attributes projected to `pa`, rounded to the displayed scale, and the full attribute map to rate:
@@ -77,14 +79,31 @@ pub fn role_scores(
     pa: i64,
     age_years: Option<f64>,
 ) -> Vec<RoleScore> {
+    role_scores_with_forecast(attributes, ratings, best_position, ca, pa, age_years, None)
+}
+
+/// Same as `role_scores`, plus 3-year forecast role scores when `forecast_ca` is above `ca` and `age_years` is known.
+pub fn role_scores_with_forecast(
+    attributes: &HashMap<String, f64>,
+    ratings: &HashMap<String, i64>,
+    best_position: Option<&str>,
+    ca: i64,
+    pa: i64,
+    age_years: Option<f64>,
+    forecast_ca: Option<i64>,
+) -> Vec<RoleScore> {
     let Some(now) = roles::rate(attributes, ratings) else { return Vec::new() };
+    let basis = Some(now.best.position.as_str()).or(best_position);
     let at_pa = match (age_years, pa > ca) {
-        (Some(age), true) => {
-            let basis = Some(now.best.position.as_str()).or(best_position);
-            basis
-                .and_then(|pos| projected_attributes(pos, age, ca, pa, attributes))
-                .and_then(|(_, projected)| roles::rate(&projected, ratings))
-        }
+        (Some(age), true) => basis
+            .and_then(|pos| projected_attributes(pos, age, ca, pa, attributes))
+            .and_then(|(_, projected)| roles::rate(&projected, ratings)),
+        _ => None,
+    };
+    let at_forecast = match (age_years, forecast_ca) {
+        (Some(age), Some(f_ca)) if f_ca > ca => basis
+            .and_then(|pos| projected_attributes(pos, age, ca, f_ca, attributes))
+            .and_then(|(_, projected)| roles::rate(&projected, ratings)),
         _ => None,
     };
     let mut out = Vec::new();
@@ -93,7 +112,16 @@ pub fn role_scores(
             let later = at_pa.as_ref().and_then(|l| {
                 l.positions.iter().find(|x| x.position == p.position)?.roles.iter().find(|x| x.name == r.name).map(|x| x.score)
             });
-            out.push(RoleScore { position: p.position.clone(), role: r.name.clone(), score: r.score, score_at_pa: later });
+            let forecast = at_forecast.as_ref().and_then(|l| {
+                l.positions.iter().find(|x| x.position == p.position)?.roles.iter().find(|x| x.name == r.name).map(|x| x.score)
+            });
+            out.push(RoleScore {
+                position: p.position.clone(),
+                role: r.name.clone(),
+                score: r.score,
+                score_at_pa: later,
+                score_forecast: forecast,
+            });
         }
     }
     out

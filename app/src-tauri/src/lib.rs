@@ -13,7 +13,7 @@ use fm_layout::LayoutSet;
 use fm_store::{
     AtPa, ClubProfile, ClubRow, DbSummary, DepthEntry, FieldDef, Page, PersonHit, PersonLists, PlaceHit, PlayerProfile, PlayerRow, Preset, PresetDef, Query,
     Shortlist, ShortlistEntry, SquadMode, SquadSelection, SquadView, StaffOptionRow, StaffOptionsQuery, StaffProfile, StaffRow, StaffSquadView,
-    OptionRow, OptionsQuery, Store, Subject, Suggested,
+    OptionsPage, OptionsQuery, Store, Subject, Suggested,
 };
 use serde::Serialize;
 use tauri::{Emitter, Manager};
@@ -270,8 +270,8 @@ fn roles_at(position: String) -> Vec<String> {
 
 /// Better options for a slot of the squad: players at other clubs, or free agents, who beat the starter in his role.
 #[tauri::command]
-fn squad_options(state: tauri::State<AppState>, query: OptionsQuery) -> Result<Vec<OptionRow>, String> {
-    with_store(&state, |s| db(s.squad_options(&query)))
+fn squad_options(state: tauri::State<AppState>, query: OptionsQuery) -> Result<OptionsPage, String> {
+    with_store(&state, |s| db(s.squad_options_page(&query)))
 }
 
 /// The user's club as a squad: the best XI in the shape of the user's tactic (read from the save file by the scan),
