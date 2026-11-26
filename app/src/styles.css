@@ -6569,23 +6569,26 @@ button.cmp-label.on {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 16px;
+  gap: 6px 10px;
   margin-bottom: 8px;
 }
 .squad-limits {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  align-items: center;
+  gap: 6px 10px;
+  margin-left: auto;
 }
 .squad-limit {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.8rem;
+  gap: 5px;
+  font-size: 0.78rem;
   color: var(--muted);
+  white-space: nowrap;
 }
 .squad-limit input {
-  width: 6.5rem;
+  width: 4.5rem;
 }
 .squad-options-hint {
   margin: 0 0 8px;
@@ -6597,6 +6600,11 @@ button.cmp-label.on {
 .squad-see-all {
   margin: 10px 0 0;
   font-size: 0.85rem;
+}
+.squad-see-all .link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 .squad-club-cell {
   white-space: nowrap;
@@ -6711,15 +6719,15 @@ button.cmp-label.on {
   margin-bottom: 8px;
 }
 .squad-limit .squad-age-box {
-  width: 3.2rem;
+  width: 2.6rem;
 }
 .squad-toggles {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
 }
 .squad-toggle {
-  padding: 2px 10px;
+  padding: 2px 8px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: none;

@@ -11,6 +11,7 @@ import {
   ChevronsRight,
   ArrowDown,
   ArrowLeft,
+  ArrowRight,
   ArrowUp,
   Bookmark,
   Briefcase,
@@ -94,6 +95,7 @@ export const HistoryIcon = icon(History, 14);
 export const InfoIcon = icon(Info, 14);
 export const TrashIcon = icon(Trash2, 12);
 export const BackIcon = icon(ArrowLeft, 16);
+export const ArrowRightIcon = icon(ArrowRight, 14);
 export const SettingsIcon = icon(Settings, 18);
 /** The compare tray's button beside the star: a pair of scales, for weighing people against each other. */
 export function CompareIcon({ size = 15 }: { size?: number }) {

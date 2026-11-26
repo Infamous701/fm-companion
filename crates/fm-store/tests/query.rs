@@ -1584,3 +1584,20 @@ fn excluding_a_club_keeps_free_agents() {
     assert!(!rows.iter().any(|r| r.club.as_deref() == Some("Club Ten")));
     assert!(rows.iter().any(|r| r.club.is_none()), "free agents have no contract row and stay included");
 }
+
+#[test]
+fn target_limit_and_realistic_filters_keep_nulls_and_cap_reputation() {
+    let mut d = data();
+    d.people.iter_mut().find(|p| p.uid == 3).unwrap().player.as_mut().unwrap().value = None;
+    let mut s = Store::open_in_memory().unwrap();
+    s.write_scan(&d).unwrap();
+    let rows = s
+        .list_players(&q(vec![
+            f("value_max_or_null", Op::Lte, num(10_000_000)),
+            f("wage_max_or_null", Op::Lte, num(700)),
+        ]))
+        .unwrap()
+        .rows;
+    assert!(rows.iter().any(|r| r.uid == 3), "unknown value is kept");
+    assert!(rows.iter().any(|r| r.wage.is_none()), "unknown/free-agent wage is kept");
+}

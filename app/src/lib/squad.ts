@@ -204,8 +204,8 @@ export const TARGETS_SHOWN = 10;
  */
 export function targetFilters(position: string, realistic: boolean, limits: Limits): Filter[] {
   const f: Filter[] = [{ field: `pos.${position}`, op: "gte", value: MIN_SQUAD_RATING }];
-  if (realistic && limits.value !== null) f.push({ field: "value", op: "lte", value: limits.value });
-  if (realistic && limits.wage !== null) f.push({ field: "wage", op: "lte", value: limits.wage });
+  if (realistic && limits.value !== null) f.push({ field: "value_max_or_null", op: "lte", value: limits.value });
+  if (realistic && limits.wage !== null) f.push({ field: "wage_max_or_null", op: "lte", value: limits.wage });
   return f;
 }
 
@@ -223,6 +223,7 @@ export function targetPlayersAsk(
   if (club) {
     filters.push({ field: "club_uid", op: "ne", value: club.club_uid });
     filters.push({ field: "female", op: "eq", value: club.is_women });
+    if (realistic) filters.push({ field: "realistic_for", op: "eq", value: club.club_uid });
   }
   const rolePrefix = forecast ? "role_forecast" : atPa ? "role_pa" : "role";
   if (target.role && target.bar !== null) {

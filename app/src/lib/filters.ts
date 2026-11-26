@@ -199,6 +199,15 @@ export function describeFilter(f: Filter, def: FieldDef, money: MoneySetting, my
   if (def.key === "club_uid" && f.op === "ne" && myClub && f.value === myClub.uid) {
     return myClub.name ? `Exclude my team: ${myClub.name}` : "Exclude my team";
   }
+  if (f.field === "realistic_for") {
+    return myClub?.name && f.value === myClub.uid ? `Realistic for ${myClub.name}` : "Realistic";
+  }
+  if (f.field === "value_max_or_null" && typeof f.value === "number") {
+    return `Value ≤ ${formatMoney(f.value, money)} (or unknown)`;
+  }
+  if (f.field === "wage_max_or_null" && typeof f.value === "number") {
+    return `Weekly wage ≤ ${formatWage(f.value, money)} (or none)`;
+  }
   const listed = listingValues(f);
   if (listed) return describeListing(listed);
   const unit = unitOf(def.label);
@@ -267,12 +276,21 @@ export interface Chip {
   indexes: number[];
 }
 
+const INTERNAL_DEFS: Record<string, FieldDef> = {
+  value_max_or_null: { key: "value_max_or_null", label: "Value", group: "Contract", kind: "number" },
+  wage_max_or_null: { key: "wage_max_or_null", label: "Weekly wage", group: "Contract", kind: "number" },
+  realistic_for: { key: "realistic_for", label: "Realistic", group: "Reputation", kind: "number" },
+};
+
+/** Internal Transfer Targets filter fields accepted by `list_players` even though they are not in `field_catalogue`. */
+export const isInternalField = (field: string): boolean => Object.prototype.hasOwnProperty.call(INTERNAL_DEFS, field);
+
 export function chipsFor(filters: Filter[], defs: Map<string, FieldDef>, money: MoneySetting, myClub: MyClub | null = null): Chip[] {
   const chips: Chip[] = [];
   const used = new Set<number>();
   filters.forEach((f, i) => {
     if (used.has(i)) return;
-    const def = defs.get(f.field);
+    const def = defs.get(f.field) ?? INTERNAL_DEFS[f.field];
     if (!def) return;
     used.add(i);
     if (f.op === "gte" || f.op === "lte") {

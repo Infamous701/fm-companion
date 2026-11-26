@@ -15,7 +15,7 @@ import { Pager } from "../components/Pager";
 import { Rating } from "../components/Rating";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
-import { isFilterList, type MyClub } from "../lib/filters";
+import { isFilterList, isInternalField, type MyClub } from "../lib/filters";
 import { mergeFilters } from "../lib/command";
 import type { PlayersRequest } from "../lib/search";
 import { formatDate, formatNumber } from "../lib/format";
@@ -339,7 +339,10 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
 
   // a stored filter on a field that no longer exists would only make the list fail
   const known = useMemo(() => new Set((defs ?? []).map((d) => d.key)), [defs]);
-  const usable = useMemo(() => (defs ? filters.filter((f) => known.has(f.field) && f.field !== "female") : []), [defs, filters, known]);
+  const usable = useMemo(
+    () => (defs ? filters.filter((f) => (known.has(f.field) || isInternalField(f.field)) && f.field !== "female") : []),
+    [defs, filters, known],
+  );
   // a list filtered by a shortlist or a note reads again when one changes
   const shortlistTick = usesShortlist(usable) || locked.length > 0 ? shortlists.version : 0;
   // another list was picked on the Shortlists screen: back to the first page, with no profile left open

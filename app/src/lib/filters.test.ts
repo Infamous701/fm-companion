@@ -216,4 +216,22 @@ describe("the my team chip", () => {
     const chips = chipsFor([mine], new Map([["club_uid", clubUid]]), DEFAULT_MONEY, { uid: 100, name: "Manchester City" });
     expect(chips.map((c) => c.text)).toEqual(["My team: Manchester City"]);
   });
+
+  it("renders chips for Transfer Targets internal value, wage, and realistic filters even though they are not in the catalogue", () => {
+    const chips = chipsFor(
+      [
+        { field: "value_max_or_null", op: "lte", value: 26_000_000 },
+        { field: "wage_max_or_null", op: "lte", value: 345_000 },
+        { field: "realistic_for", op: "eq", value: 868 },
+      ],
+      new Map(),
+      DEFAULT_MONEY,
+      { uid: 868, name: "Paris Saint-Germain" },
+    );
+    expect(chips.map((c) => c.text)).toEqual([
+      "Value ≤ €30M (or unknown)",
+      "Weekly wage ≤ €397K (or none)",
+      "Realistic for Paris Saint-Germain",
+    ]);
+  });
 });

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ClubRow, OptionRow, SquadView } from "../bindings";
+import { ArrowRightIcon } from "./Icons";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { formatMonthYear } from "../lib/format";
@@ -188,13 +189,13 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
             </button>
           ))}
         </div>
+        {realistic && (
+          <div className="squad-limits">
+            {box("value", "Value up to")}
+            {box("wage", `Wage up to (${money.period === "week" ? "/wk" : money.period === "month" ? "/mo" : "/yr"})`)}
+          </div>
+        )}
       </div>
-      {realistic && (
-        <div className="squad-options-bar squad-limits">
-          {box("value", "Value up to")}
-          {box("wage", `Wage up to (${money.period === "week" ? "a week" : money.period === "month" ? "a month" : "a year"})`)}
-        </div>
-      )}
       {problem && (
         <p className="squad-note" role="alert">
           {problem}
@@ -277,7 +278,7 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
               openPlayers(ask.filters, ask.columns);
             }}
           >
-            See all in Players{total !== null ? ` (${total})` : ""}
+            See all in Players{total !== null ? ` (${total})` : ""} <ArrowRightIcon />
           </button>
         </p>
       )}

@@ -794,6 +794,10 @@ enum Target {
     Members(String),
     /// A player's score in an in-possession role (`role.<Role>`, `role.<POS>.<Role>`, `role_pa.*`, or `role_forecast.*`).
     Role { role: String, position: Option<String>, mode: RoleMode },
+    /// Internal Transfer Targets limit (`value_max_or_null` / `wage_max_or_null`): keeps NULLs alongside `<=`.
+    MaxOrNull(&'static str),
+    /// Internal Transfer Targets realistic reputation ceiling (`realistic_for = <club_uid>`).
+    RealisticRep,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -957,6 +961,27 @@ fn lookup(conn: &Connection, sp: &Spec, field: &str, list: Option<i64>) -> Resul
             },
         };
     }
+    if field == "value_max_or_null" {
+        return if sp.subject == Subject::Player {
+            Ok(Target::MaxOrNull("pl.value"))
+        } else {
+            invalid(format!("'{field}': only players have a value limit"))
+        };
+    }
+    if field == "wage_max_or_null" {
+        return if sp.subject == Subject::Player {
+            Ok(Target::MaxOrNull("co.weekly_wage"))
+        } else {
+            invalid(format!("'{field}': only players have a wage limit"))
+        };
+    }
+    if field == "realistic_for" {
+        return if sp.subject == Subject::Player {
+            Ok(Target::RealisticRep)
+        } else {
+            invalid(format!("'{field}': only players have realistic targets"))
+        };
+    }
     sp.cols
         .iter()
         .find(|c| c.key == field)
@@ -1083,6 +1108,40 @@ fn apply_filters(conn: &Connection, sp: &Spec, today: &str, q: &Query, b: &mut B
                 let cond = condition(&f.field, &col_expr, Number, f, &mut b.where_params)?;
                 b.wheres.push(cond);
             }
+            Target::MaxOrNull(col) => {
+                if f.op != Op::Lte {
+                    return invalid(format!("'{}' only supports '<='", f.field));
+                }
+                let cond = condition(&f.field, col, Number, f, &mut b.where_params)?;
+                b.exprs.push(col.to_string());
+                b.wheres.push(format!("({col} IS NULL OR {cond})"));
+            }
+            Target::RealisticRep => {
+                if f.op != Op::Eq {
+                    return invalid("'realistic_for' only supports '='");
+                }
+                let club_uid = match &f.value {
+                    Value::Num(n) if n.is_finite() && *n >= 0.0 && n.fract() == 0.0 => *n as i64,
+                    _ => return invalid("'realistic_for' needs a club id"),
+                };
+                let age = age_expr(today);
+                let pred = format!(
+                    "((SELECT NULLIF(MAX(t.reputation), 0) FROM team t WHERE t.club_uid = ? AND t.team_type = 0) IS NULL
+                      OR pl.current_reputation IS NULL
+                      OR pl.current_reputation <= (SELECT MAX(t.reputation) FROM team t WHERE t.club_uid = ? AND t.team_type = 0) + CASE
+                          WHEN co.club_uid IS NULL THEN 1200
+                          WHEN IFNULL(co.transfer_listed, 0) = 1 OR IFNULL(co.listed_for_loan, 0) = 1 THEN 750
+                          WHEN co.expires_on IS NOT NULL AND co.expires_on <= date(?, '+1 year') THEN 650
+                          WHEN ({age}) <= 21 THEN 0
+                          ELSE 450
+                      END)"
+                );
+                b.exprs.push(pred.clone());
+                b.wheres.push(pred);
+                b.where_params.push(Sql::Integer(club_uid));
+                b.where_params.push(Sql::Integer(club_uid));
+                b.where_params.push(Sql::Text(today.to_string()));
+            }
         }
     }
     Ok(())
@@ -1185,6 +1244,9 @@ fn order_by(
                     }
                 }
             }
+            Target::MaxOrNull(_) | Target::RealisticRep => {
+                return invalid(format!("'{}' cannot be used for sorting", s.field));
+            }
         };
         terms.push(term(&expr, nullable, s.desc));
         if i == 0 {
@@ -1285,6 +1347,9 @@ fn fill_extras<T: Extras>(conn: &Connection, sp: &Spec, today: &str, wanted: Vec
                 None => tall.push(Tall { table, key_column, value_column, keys: vec![(key, field)] }),
             },
             Target::Role { role, position, mode } => role_cols.push((field, role, position, mode)),
+            Target::MaxOrNull(_) | Target::RealisticRep => {
+                return invalid(format!("'{field}' cannot be shown as a column"));
+            }
         }
     }
 

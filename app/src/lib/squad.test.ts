@@ -231,12 +231,12 @@ describe("better options", () => {
     expect(targetFilters("DC", false, l)).toEqual([{ field: "pos.DC", op: "gte", value: 15 }]);
     expect(targetFilters("AMR", true, l)).toEqual([
       { field: "pos.AMR", op: "gte", value: 15 },
-      { field: "value", op: "lte", value: 26_000_000 },
-      { field: "wage", op: "lte", value: 345_000 },
+      { field: "value_max_or_null", op: "lte", value: 26_000_000 },
+      { field: "wage_max_or_null", op: "lte", value: 345_000 },
     ]);
     expect(targetFilters("GK", true, { value: null, wage: 345_000 })).toEqual([
       { field: "pos.GK", op: "gte", value: 15 },
-      { field: "wage", op: "lte", value: 345_000 },
+      { field: "wage_max_or_null", op: "lte", value: 345_000 },
     ]);
   });
 
@@ -253,8 +253,8 @@ describe("better options", () => {
     ).toEqual({
       filters: [
         { field: "pos.ST", op: "gte", value: 15 },
-        { field: "value", op: "lte", value: 26_000_000 },
-        { field: "wage", op: "lte", value: 345_000 },
+        { field: "value_max_or_null", op: "lte", value: 26_000_000 },
+        { field: "wage_max_or_null", op: "lte", value: 345_000 },
         { field: "role.ST.Poacher", op: "gte", value: 17.44 },
         { field: "age", op: "gte", value: 18 },
         { field: "age", op: "lte", value: 21 },
