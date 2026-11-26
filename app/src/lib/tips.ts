@@ -69,10 +69,11 @@ export const TIPS: Tip[] = [
   { id: "squad-target-filters", added: "2026-11-20", text: "In Transfer targets, narrow the list by age, or with Wonderkids, Contract ending and Transfer listed, above the table." },
   { id: "squad-options", added: "2026-11-19", text: "On the Squad screen, pick a position and open Transfer targets to see the top 10 players elsewhere who beat your starter (or your best player at a position you do not use); Realistic keeps them within your value, wage and club-reputation limits." },
   { id: "peak-forecast", added: "2026-11-21", text: "Young player profiles (under 25 with room to grow) show a realistic career Peak forecast, including how they would develop at your club's facilities." },
-  { id: "staff-pa", added: "2026-11-21", text: "In a staff member's profile, switch from CA to PA in the Attributes card to see their projected attributes if they reach their potential." },
+  { id: "staff-pa", added: "2026-11-21", text: "In a staff member's profile, switch from CA to PA in the Top jobs card to see their projected attributes and jobs if they reach their potential." },
   { id: "role-focus", added: "2026-11-21", text: "In a player's Forecast or PA view, pick a role and switch to Role focus to estimate how his headroom would concentrate into that role's key attributes." },
   { id: "player-forecast-3y", added: "2026-11-21", text: "In any player's profile, switch to Forecast to see their projected ability and attributes 3 years from now — including aging decline for veterans." },
   { id: "squad-staff", added: "2026-11-26", text: "On the Squad screen, switch to Staff to inspect first-team Coaching, Recruitment, and Medical roles, set board caps on multi-slot roles, and star targets to shortlist them." },
+  { id: "staff-top-jobs", added: "2026-11-26", text: "In a staff member's Top jobs card, switch between Best Role and Preferred, and click any job to highlight its key and preferable attributes." },
   { id: "players-role-filter", added: "2026-11-22", text: "Filter and sort the Players list by any role: pick a position on the pitch in Ability to see its roles, use the Columns menu, or type e.g. role ap 17 in the search box." },
 ];
 

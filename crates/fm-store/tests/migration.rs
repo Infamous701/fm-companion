@@ -56,9 +56,10 @@ fn migrating_a_version_10_database_keeps_everything() {
 
     let s = Store::open(&db.0).unwrap();
 
-    // upgraded through 11 to the current version (12 added the national team tables)
+    // upgraded through 11 to the current version (12 added the national team tables, 20 added staff_job_preference)
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), SCHEMA_VERSION);
     assert_eq!(count(&s, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'national_team'"), 1);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'staff_job_preference'"), 1);
     for (t, was) in TABLES.iter().zip(before) {
         assert_eq!(count(&s, &format!("SELECT COUNT(*) FROM {t}")), was, "{t} lost rows");
     }

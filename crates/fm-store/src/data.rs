@@ -215,6 +215,8 @@ pub struct StaffPart {
     pub current_reputation: Option<u16>,
     pub world_reputation: Option<u16>,
     pub preferred_job: Option<u8>,
+    /// Full job-preference (willingness) table from FM's memory (indices 0-14, values 0-20).
+    pub job_preferences: Vec<u8>,
     /// Values as shown, in `ScanData::staff_attribute_keys` order.
     pub attributes: Vec<u8>,
 }

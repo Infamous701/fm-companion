@@ -694,12 +694,56 @@ export type StaffOptionsQuery = { area_id: string, at_pa: boolean, above: number
 
 export type StaffOptionRow = { uid: number, name: string, age: number | null, nation_uid: number | null, club_uid: number | null, club_name: string | null, job_type: number | null, preferred_job: number | null, ca: number | null, pa: number | null, score: number, score_now: number, score_at_pa: number, wage: number | null, contract_expires: string | null, top_attrs: Array<NamedValue>, };
 
-export type StaffProfile = { person: PersonView, ca: number, pa: number, home_reputation: number | null, current_reputation: number | null, world_reputation: number | null, preferred_job: number | null, attributes: Array<NamedValue>, 
+export type StaffJobPreference = { 
+/**
+ * 0-14 index into FM's job_preferences table (see UI's `preferredJobName`).
+ */
+job_index: number, 
+/**
+ * 1-20 willingness/familiarity rating as stored by FM.
+ */
+rating: number, };
+
+export type StaffJobRating = { id: string, name: string, 
+/**
+ * Department: `"Coaching"`, `"Recruitment"`, or `"Medical"`.
+ */
+department: string, 
+/**
+ * Weighted average of the job's attributes on the 1-20 scale, rounded to 1 decimal.
+ */
+score: number, 
+/**
+ * Whether this job matches the staff member's `preferred_job` index.
+ */
+is_preferred: boolean, 
+/**
+ * Primary attributes (highlighted as key in the Attributes card).
+ */
+key: Array<string>, 
+/**
+ * Supporting attributes (highlighted as preferable in the Attributes card).
+ */
+preferable: Array<string>, };
+
+export type StaffProfile = { person: PersonView, ca: number, pa: number, home_reputation: number | null, current_reputation: number | null, world_reputation: number | null, preferred_job: number | null, 
+/**
+ * Non-zero entries of FM's job-preference (willingness) table, highest rating first (schema version 20).
+ */
+job_preferences: Array<StaffJobPreference>, attributes: Array<NamedValue>, 
+/**
+ * Suitability ratings for every staff job, best score first (`crate::staff_jobs`).
+ */
+jobs: Array<StaffJobRating>, 
 /**
  * Projected attributes if they reach PA (`crate::staff_potential`); `None` when PA is not above CA
  * or `preferred_job` has no model.
  */
 at_pa: Array<ProjectedValue> | null, 
+/**
+ * Job ratings on the projected attributes when `at_pa` is present; empty otherwise.
+ */
+jobs_at_pa: Array<StaffJobRating>, 
 /**
  * The national team jobs held (schema version 13), senior teams first.
  */

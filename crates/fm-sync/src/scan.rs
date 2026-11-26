@@ -496,6 +496,7 @@ fn to_scan_data(
                 current_reputation: Some(s.current_reputation),
                 world_reputation: Some(s.world_reputation),
                 preferred_job: s.preferred_job,
+                job_preferences: s.job_preferences.clone(),
                 attributes: s.attributes.iter().map(|a| a.value).collect(),
             }),
         });

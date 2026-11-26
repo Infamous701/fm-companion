@@ -8,7 +8,7 @@ use crate::query::is_iso_date;
 use crate::{Result, StoreError};
 
 /// Current-state tables, children before parents (the order rows are deleted in).
-const CURRENT_STATE: [&str; 15] = [
+const CURRENT_STATE: [&str; 16] = [
     "national_staff",
     "national_squad",
     "national_team",
@@ -16,6 +16,7 @@ const CURRENT_STATE: [&str; 15] = [
     "player_attribute",
     "player_position",
     "player",
+    "staff_job_preference",
     "staff_attribute",
     "staff",
     "contract",
@@ -488,6 +489,8 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         )?;
         let mut s_attr =
             tx.prepare("INSERT INTO staff_attribute (person_uid, attribute_id, value) VALUES (?1, ?2, ?3)")?;
+        let mut s_job_pref =
+            tx.prepare("INSERT INTO staff_job_preference (person_uid, job_index, rating) VALUES (?1, ?2, ?3)")?;
         let mut snapshot = tx.prepare(
             "INSERT INTO person_snapshot (person_uid, scan_id, current_ability, potential_ability, value, club_uid)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -572,6 +575,11 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
                 ])?;
                 for (id, value) in staff_ids.iter().zip(&stf.attributes) {
                     s_attr.execute(params![p.uid, id, value])?;
+                }
+                for (job_index, &rating) in stf.job_preferences.iter().enumerate() {
+                    if rating > 0 {
+                        s_job_pref.execute(params![p.uid, job_index as i64, rating])?;
+                    }
                 }
                 Tracked { ca: stf.current_ability, pa: stf.potential_ability, value: None, club: club_uid }
             } else {

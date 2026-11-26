@@ -4,9 +4,11 @@ import { CA_TITLE, MIN_HEADROOM, loadAttrView, saveAttrView, type AttrView } fro
 import { STAFF_GROUPS } from "../lib/groups";
 import { useApp } from "../lib/context";
 import { preferredJobName } from "../lib/jobs";
+import { filterJobsByMode, jobMarksFor, jobsFor, pickedJob, topJobs, willingnessMap, type JobListMode } from "../lib/staffJobs";
 import { AttributeGroup, Fact } from "./parts";
 import { AbilityTiles, NationalJobsFact, PersonalityGroup, ProfileHeader } from "./PlayerProfileView";
 import { ReputationBars } from "./ReputationBars";
+import { StaffJobsCard } from "./StaffJobsCard";
 
 export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
   const { unverified } = useApp();
@@ -21,6 +23,14 @@ export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
   const projected: Map<string, ProjectedValue> | undefined = showPa
     ? new Map((sp.at_pa ?? []).map((p) => [p.name, p]))
     : undefined;
+  const [picked, setPicked] = useState<string | null>(null);
+  const [jobMode, setJobMode] = useState<JobListMode>("all");
+  const prefs = willingnessMap(sp.job_preferences);
+  const shownJobs = filterJobsByMode(jobsFor(sp, showPa), prefs, jobMode);
+  const top = topJobs(shownJobs);
+  const selected = pickedJob(top, picked);
+  const marks = jobMarksFor(selected);
+
   // Coaching, Mental, Knowledge, then Personality in Scouting's place, Medical, Scouting, and the hidden ones last
   const group = (title: string) => STAFF_GROUPS.filter((g) => g.title === title);
   const before = ["Coaching", "Mental", "Knowledge"].flatMap(group);
@@ -30,6 +40,16 @@ export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
   const paTooltip = jobLabel
     ? `Potential ability: projected as ${jobLabel}.`
     : "Potential ability.";
+  const viewSwitch = hasModel ? (
+    <span className="seg" role="radiogroup" aria-label="Show attributes and jobs at">
+      <button role="radio" aria-checked={!showPa} aria-label={`Current ability ${sp.ca}`} title={CA_TITLE} className={!showPa ? "on" : undefined} onClick={() => pickView("now")}>
+        CA {sp.ca}
+      </button>
+      <button role="radio" aria-checked={showPa} aria-label={`Potential ability ${sp.pa}`} title={paTooltip} className={showPa ? "on" : undefined} onClick={() => pickView("pa")}>
+        PA {sp.pa}
+      </button>
+    </span>
+  ) : undefined;
   return (
     <>
       <ProfileHeader
@@ -48,29 +68,43 @@ export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
         }
       />
 
+      <StaffJobsCard
+        top={top}
+        now={showPa ? sp.jobs : null}
+        prefs={prefs}
+        mode={jobMode}
+        onModeChange={setJobMode}
+        viewSwitch={viewSwitch}
+        selected={selected?.id}
+        onSelect={setPicked}
+      />
+
       <section className="card">
         <div className="card-title">
           <h2>Attributes</h2>
           <span className="title-right">
-            {hasModel && (
-              <span className="seg" role="radiogroup" aria-label="Show attributes at">
-                <button role="radio" aria-checked={!showPa} aria-label={`Current ability ${sp.ca}`} title={CA_TITLE} className={!showPa ? "on" : undefined} onClick={() => pickView("now")}>
-                  CA {sp.ca}
-                </button>
-                <button role="radio" aria-checked={showPa} aria-label={`Potential ability ${sp.pa}`} title={paTooltip} className={showPa ? "on" : undefined} onClick={() => pickView("pa")}>
-                  PA {sp.pa}
-                </button>
+            {selected && (
+              <span className="mark-legend small">
+                <span className="muted">{selected.name}:</span> <i className="mark-key">key</i>{" "}
+                <i className="mark-preferable">preferable</i>
               </span>
             )}
+            {top.length === 0 ? (
+              viewSwitch
+            ) : showPa ? (
+              <span className="badge card-tag pa" title={paTooltip}>
+                PA
+              </span>
+            ) : null}
           </span>
         </div>
         <div className="attr-groups">
           {before.map((g) => (
-            <AttributeGroup key={g.title} group={g} values={values} projected={projected} isUnverified={(k) => unverified.staffAttribute(k)} />
+            <AttributeGroup key={g.title} group={g} values={values} projected={projected} marks={marks} isUnverified={(k) => unverified.staffAttribute(k)} />
           ))}
           <PersonalityGroup p={sp.person} />
           {[...after, ...hidden].map((g) => (
-            <AttributeGroup key={g.title} group={g} values={values} projected={projected} isUnverified={(k) => unverified.staffAttribute(k)} />
+            <AttributeGroup key={g.title} group={g} values={values} projected={projected} marks={marks} isUnverified={(k) => unverified.staffAttribute(k)} />
           ))}
         </div>
       </section>

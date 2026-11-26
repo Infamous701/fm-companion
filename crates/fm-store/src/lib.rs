@@ -15,6 +15,7 @@ pub mod potential;
 pub mod role_scores;
 pub mod roles;
 pub mod squad;
+pub mod staff_jobs;
 pub mod staff_potential;
 pub mod staff_squad;
 mod profile;
@@ -35,7 +36,7 @@ pub use data::{
 pub use profile::{
     AtPa, ClubProfile, ContractView, DbSummary, NamedValue, PersonHit, PersonView, PlaceHit, PlayerProfile,
     ProjectedValue, ScanInfo,
-    SquadPlace, StaffProfile, TeamView, MAX_HITS,
+    SquadPlace, StaffJobPreference, StaffProfile, TeamView, MAX_HITS,
 };
 pub use query::{
     ClubRow, FieldDef, FieldKind, Filter, Op, Page, PlayerRow, Query, Sort, StaffRow, Subject, Suggested, Value,
@@ -44,6 +45,7 @@ pub use query::{
 pub use role_scores::RoleScore;
 pub use options::{OptionFilters, OptionRow, OptionsPage, OptionsQuery, MAX_OPTIONS};
 pub use squad::{Cover, DepthEntry, OtherPosition, SlotPick, SquadMode, SquadSelection, SquadView, TacticInfo, TacticOutcome};
+pub use staff_jobs::StaffJobRating;
 pub use staff_squad::{
     ClubStaffMember, ClubStaffOverviewRow, StaffAreaStatus, StaffAreaSummary, StaffOptionFilters,
     StaffOptionRow, StaffOptionsQuery, StaffSquadView,
@@ -56,7 +58,7 @@ pub use user::{
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");
 /// The schema version this build understands.
-pub const SCHEMA_VERSION: i64 = 19;
+pub const SCHEMA_VERSION: i64 = 20;
 
 /// Migrations in order: `(version it upgrades to, SQL)`. Each runs in its own transaction and
 /// sets `schema_version` itself. An existing database is upgraded in place on open.
@@ -79,6 +81,7 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (17, include_str!("../../../db/migrations/017_picked_xi.sql")),
     (18, include_str!("../../../db/migrations/018_role_forecast.sql")),
     (19, include_str!("../../../db/migrations/019_forecast_ca.sql")),
+    (20, include_str!("../../../db/migrations/020_staff_job_preferences.sql")),
 ];
 
 /// Runs one migration in its own transaction. With `check_foreign_keys`, any row that breaks a foreign key

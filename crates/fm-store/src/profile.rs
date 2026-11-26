@@ -171,6 +171,16 @@ pub struct ProjectedValue {
     pub uncertain: bool,
 }
 
+/// One entry of a staff member's in-game job-preference (willingness) table.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct StaffJobPreference {
+    /// 0-14 index into FM's job_preferences table (see UI's `preferredJobName`).
+    pub job_index: i64,
+    /// 1-20 willingness/familiarity rating as stored by FM.
+    pub rating: i64,
+}
+
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct StaffProfile {
@@ -181,10 +191,16 @@ pub struct StaffProfile {
     pub current_reputation: Option<i64>,
     pub world_reputation: Option<i64>,
     pub preferred_job: Option<i64>,
+    /// Non-zero entries of FM's job-preference (willingness) table, highest rating first (schema version 20).
+    pub job_preferences: Vec<StaffJobPreference>,
     pub attributes: Vec<NamedValue>,
+    /// Suitability ratings for every staff job, best score first (`crate::staff_jobs`).
+    pub jobs: Vec<crate::staff_jobs::StaffJobRating>,
     /// Projected attributes if they reach PA (`crate::staff_potential`); `None` when PA is not above CA
     /// or `preferred_job` has no model.
     pub at_pa: Option<Vec<ProjectedValue>>,
+    /// Job ratings on the projected attributes when `at_pa` is present; empty otherwise.
+    pub jobs_at_pa: Vec<crate::staff_jobs::StaffJobRating>,
     /// The national team jobs held (schema version 13), senior teams first.
     pub national_jobs: Vec<crate::national::NationalJob>,
 }
@@ -999,12 +1015,24 @@ impl Store {
             )
             .optional()?;
         let Some((ca, pa, home, current, world, job)) = row else { return Ok(None) };
+        let job_preferences = {
+            let mut st = self.conn.prepare(
+                "SELECT job_index, rating FROM staff_job_preference
+                 WHERE person_uid = ?1 ORDER BY rating DESC, job_index ASC",
+            )?;
+            let rows = st.query_map(params![uid], |r| {
+                Ok(StaffJobPreference { job_index: r.get(0)?, rating: r.get(1)? })
+            })?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()?
+        };
         let attributes = self.named_values(
             "SELECT a.name, sa.value FROM staff_attribute sa
              JOIN attribute a ON a.attribute_id = sa.attribute_id
              WHERE sa.person_uid = ?1 ORDER BY a.attribute_id",
             uid,
         )?;
+        let cur: HashMap<String, f64> = attributes.iter().map(|a| (a.name.clone(), a.value as f64)).collect();
+        let jobs = crate::staff_jobs::rate(&cur, job);
         let at_pa = if let (Some(j), true) = (job, pa > ca) {
             let (today, _) = self.reference_date()?;
             let age: Option<f64> = self
@@ -1017,10 +1045,18 @@ impl Store {
                 )
                 .optional()?
                 .flatten();
-            let cur: HashMap<String, f64> = attributes.iter().map(|a| (a.name.clone(), a.value as f64)).collect();
             crate::staff_potential::project(j, age.unwrap_or(40.0), ca, pa, &cur)
         } else {
             None
+        };
+        let jobs_at_pa = if let Some(ref proj) = at_pa {
+            let mut projected_map = cur;
+            for p in proj {
+                projected_map.insert(p.name.clone(), p.value as f64);
+            }
+            crate::staff_jobs::rate(&projected_map, job)
+        } else {
+            Vec::new()
         };
         Ok(Some(StaffProfile {
             person,
@@ -1030,8 +1066,11 @@ impl Store {
             current_reputation: current,
             world_reputation: world,
             preferred_job: job,
+            job_preferences,
             attributes,
+            jobs,
             at_pa,
+            jobs_at_pa,
             national_jobs: self.national_jobs(uid)?,
         }))
     }

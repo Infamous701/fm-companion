@@ -166,7 +166,7 @@ export function CompareSheet({
               title={
                 kind === "player"
                   ? "Potential ability: attributes and roles as projected if each player reaches his PA (a ceiling, not a forecast; players with no projection stay as they are now)"
-                  : "Potential ability: attributes as projected if each staff member reaches their PA (those with no projection stay as they are now)"
+                  : "Potential ability: attributes and jobs as projected if each staff member reaches their PA (those with no projection stay as they are now)"
               }
               onClick={() => pickAttrView("pa")}
             >

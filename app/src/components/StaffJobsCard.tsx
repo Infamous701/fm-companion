@@ -1,0 +1,161 @@
+import type { ReactNode } from "react";
+import type { StaffJobRating } from "../bindings";
+import { barPercent, formatScore, scoreBand, scoreChange } from "../lib/roles";
+import {
+  jobScoreNow,
+  jobWillingness,
+  WILLING_MIN,
+  type JobListMode,
+} from "../lib/staffJobs";
+import { InfoTip } from "./parts";
+
+const RING_R = 6.5;
+const RING_C = 2 * Math.PI * RING_R;
+
+function willingnessBand(rating: number): "v5" | "v4" | "v3" | "v1" {
+  if (rating >= 15) return "v5";
+  if (rating >= 10) return "v4";
+  if (rating >= 5) return "v3";
+  return "v1";
+}
+
+function WillingnessRing({ rating }: { rating: number | undefined }) {
+  if (rating === undefined) {
+    return (
+      <span className="staff-job-will" title="No willingness recorded" aria-label="No willingness recorded">
+        <svg className="staff-will-ring" viewBox="0 0 18 18" aria-hidden="true">
+          <circle className="staff-will-track" cx="9" cy="9" r={RING_R} />
+        </svg>
+      </span>
+    );
+  }
+  const frac = Math.max(0, Math.min(1, rating / 20));
+  const offset = RING_C * (1 - frac);
+  const band = willingnessBand(rating);
+  return (
+    <span
+      className={`staff-job-will ${band}`}
+      title={`FM willingness: ${rating}/20`}
+      aria-label={`FM willingness ${rating} out of 20`}
+    >
+      <svg className="staff-will-ring" viewBox="0 0 18 18" aria-hidden="true">
+        <circle className="staff-will-track" cx="9" cy="9" r={RING_R} />
+        <circle
+          className="staff-will-arc"
+          cx="9"
+          cy="9"
+          r={RING_R}
+          strokeDasharray={RING_C}
+          strokeDashoffset={offset}
+          strokeLinecap={frac > 0 && frac < 1 ? "round" : "butt"}
+          transform="rotate(-90 9 9)"
+        />
+      </svg>
+    </span>
+  );
+}
+
+/**
+ * Top jobs card (1A — mirrors the player profile's Roles card): compact single-column ranked list
+ * with a Best Role / Preferred switch, a radial willingness ring (1–20) before the score bar,
+ * attribute-fit score bar, numeric score, and PA delta. Clicking a job highlights its key and
+ * preferable attributes.
+ */
+export function StaffJobsCard({
+  top,
+  now,
+  prefs,
+  mode,
+  onModeChange,
+  viewSwitch,
+  selected,
+  onSelect,
+}: {
+  /** The jobs to list, best first. */
+  top: StaffJobRating[];
+  /** Today's jobs, in the At PA view (for the score change); `null` in the Now view. */
+  now: StaffJobRating[] | null;
+  /** FM job-preference (willingness) lookup by job_index; empty if not scanned yet. */
+  prefs: ReadonlyMap<number, number>;
+  mode: JobListMode;
+  onModeChange: (m: JobListMode) => void;
+  /** The CA / PA switch, at the right of the heading (staff who can be projected only). */
+  viewSwitch?: ReactNode;
+  selected: string | undefined;
+  onSelect: (id: string | null) => void;
+}) {
+  if (top.length === 0) return null;
+  const hasPrefs = prefs.size > 0;
+  return (
+    <section className="card staff-jobs-card">
+      <div className="card-title roles-title">
+        <h2>Top jobs</h2>
+        <InfoTip
+          text={
+            hasPrefs
+              ? "Click a job to highlight its key and preferable attributes. The ring shows FM's job willingness (1–20); hover for the exact value."
+              : "Click a job to highlight its key and preferable attributes. Re-scan to load FM job willingness."
+          }
+        />
+        {hasPrefs && (
+          <span className="seg staff-jobs-mode" role="radiogroup" aria-label="Filter jobs by FM willingness">
+            <button
+              role="radio"
+              aria-checked={mode === "all"}
+              className={mode === "all" ? "on" : undefined}
+              title="All 15 jobs ranked by attribute fit"
+              onClick={() => onModeChange("all")}
+            >
+              Best Role
+            </button>
+            <button
+              role="radio"
+              aria-checked={mode === "willing"}
+              className={mode === "willing" ? "on" : undefined}
+              title={`Preferred jobs (FM willingness ${WILLING_MIN}+)`}
+              onClick={() => onModeChange("willing")}
+            >
+              Preferred
+            </button>
+          </span>
+        )}
+        {viewSwitch && <span className="roles-switch">{viewSwitch}</span>}
+      </div>
+      <ol className={`role-list staff-job-list${hasPrefs ? " with-prefs" : ""}`}>
+        {top.map((j, i) => {
+          const change = now ? scoreChange(jobScoreNow(now, j.id), j.score) : "";
+          const on = j.id === selected;
+          const will = hasPrefs ? jobWillingness(j, prefs) : undefined;
+          return (
+            <li key={j.id}>
+              <button
+                className="role-row staff-job-row"
+                aria-pressed={on}
+                onClick={() => onSelect(on ? null : j.id)}
+                title={`${j.name} (${j.department})${will !== undefined ? ` · FM willingness ${will}/20` : ""}: ${j.key.length} key and ${j.preferable.length} preferable attributes. Click to highlight them.`}
+              >
+                <span className="role-rank">{i + 1}</span>
+                <span className="role-name staff-job-name">
+                  <span className="staff-job-title">{j.name}</span>
+                  {j.is_preferred && (
+                    <span className="badge staff-job-pref" title="Their preferred job in FM">
+                      Preferred
+                    </span>
+                  )}
+                </span>
+                {hasPrefs && <WillingnessRing rating={will} />}
+                <span className="role-bar" aria-hidden="true">
+                  <span className={scoreBand(j.score)} style={{ width: `${barPercent(j.score)}%` }} />
+                </span>
+                <span className="role-score">{formatScore(j.score)}</span>
+                <span className={`role-change${change.startsWith("+") ? " up" : change ? " down" : ""}`} aria-hidden={!change}>
+                  {change}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}

@@ -75,6 +75,8 @@ fn generate() -> String {
         StaffOptionFilters::decl(),
         StaffOptionsQuery::decl(),
         StaffOptionRow::decl(),
+        StaffJobPreference::decl(),
+        StaffJobRating::decl(),
         StaffProfile::decl(),
         ClubProfile::decl(),
         NationalTeamView::decl(),

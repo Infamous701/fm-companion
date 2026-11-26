@@ -283,4 +283,34 @@ describe("comparing staff", () => {
     expect(s[1].rows[0].values).toEqual([19, 17]);
     expect(bestIndexes(s[1].rows[0].values)).toEqual([0]);
   });
+
+  it("includes a Jobs section with top jobs in both CA and PA views", () => {
+    const job = (id: string, name: string, score: number) => ({
+      id,
+      name,
+      department: "Coaching",
+      score,
+      is_preferred: false,
+      key: [],
+      preferable: [],
+    });
+    const a = {
+      ...staff(1, 120, 14),
+      jobs: [job("youth_dev", "Head of Youth Development", 15.2), job("coach", "Coach", 14.0)],
+      jobs_at_pa: [job("youth_dev", "Head of Youth Development", 17.5), job("coach", "Coach", 15.1)],
+    };
+    const b = {
+      ...staff(2, 160, 17),
+      jobs: [job("head_coach", "Head Coach", 16.4)],
+      jobs_at_pa: [],
+    };
+    const now = staffSections([a, b], fmt, false);
+    expect(now.map((x) => x.title)).toEqual(["Summary", "Jobs", "Coaching"]);
+    expect(row(now, "best_job").text).toEqual(["Head of Youth Development 15.2", "Head Coach 16.4"]);
+    expect(row(now, "best_job").bestAt).toEqual([1]);
+
+    const pa = staffSections([a, b], fmt, true);
+    expect(row(pa, "best_job").text).toEqual(["Head of Youth Development 17.5", "Head Coach 16.4"]);
+    expect(row(pa, "best_job").bestAt).toEqual([0]);
+  });
 });

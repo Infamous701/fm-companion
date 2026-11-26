@@ -1331,6 +1331,101 @@ table.list.dense .row-photo {
   text-align: right;
 }
 
+.staff-jobs-mode {
+  margin-left: 4px;
+}
+
+.staff-job-will {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.staff-job-will.v1 {
+  color: var(--v1);
+}
+.staff-job-will.v3 {
+  color: var(--v3);
+}
+.staff-job-will.v4 {
+  color: var(--v4);
+}
+.staff-job-will.v5 {
+  color: var(--v5);
+}
+
+.staff-will-ring {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.staff-will-track,
+.staff-will-arc {
+  fill: none;
+  stroke-width: 2.6;
+}
+
+.staff-will-track {
+  stroke: color-mix(in srgb, var(--muted) 28%, transparent);
+}
+
+.staff-will-arc {
+  stroke: currentColor;
+}
+
+.staff-jobs-card .staff-job-list {
+  margin-bottom: 0;
+  grid-template-columns: 1.2em minmax(12em, 1.9fr) minmax(4em, 1.2fr) 2.8em 2.8em;
+  column-gap: 10px;
+}
+
+.staff-jobs-card .staff-job-list.with-prefs {
+  grid-template-columns: 1.2em minmax(12em, 1.9fr) 1.6em minmax(4em, 1.15fr) 2.8em 2.8em;
+}
+
+.staff-jobs-card .staff-job-list > li,
+.staff-jobs-card .staff-job-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.staff-jobs-card .staff-job-row {
+  column-gap: 10px;
+}
+
+.staff-job-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.staff-job-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.staff-job-pref {
+  flex: 0 0 auto;
+  font-size: 0.72rem;
+  padding: 1px 6px;
+}
+
+.staff-job-dept {
+  color: var(--muted);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.staff-jobs-card .role-change {
+  white-space: nowrap;
+  text-align: right;
+}
+
 /* a small ⓘ: the long explanation is its hover text */
 .info-tip {
   display: inline-flex;

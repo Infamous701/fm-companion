@@ -10,6 +10,7 @@ import { attributeLabel, PLAYER_GROUPS, STAFF_GROUPS, type Group } from "./group
 import { preferredJobName, staffJobLabel } from "./jobs";
 import { POSITION_ORDER } from "./panel";
 import { rolesFor, topRoles } from "./roles";
+import { jobsFor, topJobs } from "./staffJobs";
 
 /** How many of each player's best roles the sheet lists. */
 const TOP_ROLES_COMPARED = 3;
@@ -253,10 +254,11 @@ export function playerSections(profiles: readonly PlayerProfile[], fmt: Formatte
   return sections;
 }
 
-/** The sections to compare staff: summary and the staff attribute groups. */
+/** The sections to compare staff: summary, top jobs, and the staff attribute groups. */
 export function staffSections(profiles: readonly StaffProfile[], fmt: Formatters, atPa = false): CompareSection[] {
   const per = <T,>(f: (p: StaffProfile) => T) => profiles.map(f);
   const c = (p: StaffProfile) => p.person.contract;
+  const jobsOf = (p: StaffProfile) => jobsFor({ jobs: p.jobs ?? [], jobs_at_pa: p.jobs_at_pa ?? [] }, atPa);
   const attributesOf = (p: StaffProfile) => {
     const m = named(p.attributes);
     if (atPa) for (const a of p.at_pa ?? []) m.set(a.name, a.value);
@@ -274,6 +276,28 @@ export function staffSections(profiles: readonly StaffProfile[], fmt: Formatters
     rep("current_reputation", "Current rep.", per((p) => p.current_reputation)),
     rep("home_reputation", "Home rep.", per((p) => p.home_reputation)),
   ];
+  const sections: CompareSection[] = [{ title: "Summary", rows: summary }];
+
+  if (profiles.some((p) => jobsOf(p).length > 0)) {
+    const tops = per((p) => topJobs(jobsOf(p), TOP_ROLES_COMPARED));
+    const rows: CompareRow[] = [];
+    for (let i = 0; i < TOP_ROLES_COMPARED; i++) {
+      const at = tops.map((t) => t[i] ?? null);
+      if (i > 0 && at.every((r) => r === null)) break;
+      const row = numeric(i === 0 ? "best_job" : `job_${i + 1}`, i === 0 ? "Best job" : `Job ${i + 1}`, at.map((r) => r?.score ?? null), { judge: true, show: (n) => n.toFixed(1) });
+      row.text = at.map((r) => (r ? `${r.name} ${r.score.toFixed(1)}` : null));
+      rows.push(row);
+    }
+    const all = rows.flatMap((r) => r.values).filter((v): v is number => v !== null);
+    const top = all.length > 0 ? Math.max(...all) : null;
+    for (const r of rows) {
+      r.judge = false;
+      r.top = top;
+      r.bestAt = top !== null && all.some((v) => v !== top) ? r.values.flatMap((v, i) => (v === top ? [i] : [])) : [];
+    }
+    sections.push({ title: "Jobs", rows });
+  }
+
   const attrs = per(attributesOf);
-  return [{ title: "Summary", rows: summary }, ...attributeSections(STAFF_GROUPS, attrs, () => false), ...personalitySection(profiles.map((p) => p.person))];
+  return [...sections, ...attributeSections(STAFF_GROUPS, attrs, () => false), ...personalitySection(profiles.map((p) => p.person))];
 }
