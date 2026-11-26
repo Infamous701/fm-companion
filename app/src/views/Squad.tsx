@@ -80,6 +80,7 @@ export function Squad() {
   // today's scores or everyone at his potential, remembered between visits
   const [mode, setMode] = useState<SquadViewChoice>(() => loadJson(VIEW_KEY, "now", isView));
   const [tab, setTab] = useState<SquadTab>(() => loadJson(TAB_KEY, "players", isTab));
+  const [staffVisited, setStaffVisited] = useState<boolean>(() => tab === "staff");
   // what is picked on the pitch: a slot (and its position, so a new scan or tab switch keeps the same position on show)
   const [selected, setSelected] = useState<Picked>(() =>
     loadJson(SELECTED_KEY, { index: 0, position: null, other: false }, isPicked),
@@ -130,7 +131,7 @@ export function Squad() {
   }, [dataVersion, attempt, mode]);
 
   useEffect(() => {
-    if (tab !== "staff") return;
+    if (!staffVisited) return;
     let cancelled = false;
     setStaffLoad((prev) => (prev.state === "ready" ? prev : { state: "loading" }));
     api
@@ -146,7 +147,7 @@ export function Squad() {
     return () => {
       cancelled = true;
     };
-  }, [tab, dataVersion, attempt, mode]);
+  }, [staffVisited, dataVersion, attempt, mode]);
 
   const chooseMode = (m: SquadViewChoice) => {
     saveJson(VIEW_KEY, m);
@@ -154,6 +155,7 @@ export function Squad() {
   };
   const chooseTab = (t: SquadTab) => {
     saveJson(TAB_KEY, t);
+    if (t === "staff") setStaffVisited(true);
     setTab(t);
   };
 
@@ -207,33 +209,36 @@ export function Squad() {
       <ClubHeader view={view} club={thisClub} tab={tab} staffView={staffView} staffCaps={staffCaps} />
       {thisClub && <ClubStrip club={thisClub} />}
       <SquadToolbar tab={tab} onTab={chooseTab} mode={mode} onMode={chooseMode} />
-      {tab === "staff" ? (
-        staffLoad.state === "loading" ? (
-          <p className="muted">Loading backroom staff…</p>
-        ) : staffLoad.state === "error" ? (
-          <p className="field-error">{staffLoad.message}</p>
-        ) : staffLoad.value === null ? (
-          <p className="muted">{NO_CLUB_TEXT}.</p>
-        ) : (
-          <StaffSquad
-            view={staffLoad.value}
-            club={thisClub}
-            category={staffCategory}
-            onCategory={chooseStaffCategory}
-            caps={staffCaps}
-            onCapsChange={updateStaffCaps}
-            onOpen={(uid) => setOpenPerson({ kind: "staff", uid })}
-          />
-        )
-      ) : slot === null && other === null ? (
-        <div className="squad-side squad-side-alone">
+      {staffVisited && (
+        <div className={tab !== "staff" ? "squad-tab-hidden" : undefined}>
+          {staffLoad.state === "loading" ? (
+            <p className="muted">Loading backroom staff…</p>
+          ) : staffLoad.state === "error" ? (
+            <p className="field-error">{staffLoad.message}</p>
+          ) : staffLoad.value === null ? (
+            <p className="muted">{NO_CLUB_TEXT}.</p>
+          ) : (
+            <StaffSquad
+              view={staffLoad.value}
+              club={thisClub}
+              category={staffCategory}
+              onCategory={chooseStaffCategory}
+              caps={staffCaps}
+              onCapsChange={updateStaffCaps}
+              onOpen={(uid) => setOpenPerson({ kind: "staff", uid })}
+            />
+          )}
+        </div>
+      )}
+      {slot === null && other === null ? (
+        <div className={`squad-side squad-side-alone${tab !== "players" ? " squad-tab-hidden" : ""}`}>
           <section className="card squad-notactic" role="note">
             <h3>Your tactic is not available</h3>
             <p className="muted">{view.tactic_note ?? NO_TACTIC_TEXT}</p>
           </section>
         </div>
       ) : (
-        <div className="squad-body squad-body-wide">
+        <div className={`squad-body squad-body-wide${tab !== "players" ? " squad-tab-hidden" : ""}`}>
           <SquadPitch
             slots={view.slots}
             others={view.other_positions}

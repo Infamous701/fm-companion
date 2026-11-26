@@ -6207,6 +6207,9 @@ button.cmp-label.on {
   border-top: none;
   border-radius: 0 0 12px 12px;
 }
+.squad-tab-hidden {
+  display: none !important;
+}
 .squad-body {
   display: grid;
   grid-template-columns: auto minmax(400px, 1fr);
