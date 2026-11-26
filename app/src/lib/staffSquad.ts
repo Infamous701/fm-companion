@@ -1,0 +1,119 @@
+// Pure helpers for the Squad -> Staff 3-category minimal view. Unit-tested.
+
+import type { NamedValue, StaffAreaSummary, StaffSquadView } from "../bindings";
+
+export const STAFF_CATEGORIES = ["Coaching", "Recruitment", "Medical"] as const;
+export type StaffDepartment = (typeof STAFF_CATEGORIES)[number];
+export type StaffCategoryTab = StaffDepartment;
+
+export type EffectiveRoleStatus = "covered" | "thin" | "missing" | "over";
+
+const ATTR_SHORT: Record<string, string> = {
+  coaching_attacking: "ATT",
+  coaching_defending: "DEF",
+  coaching_possession: "POS",
+  coaching_technical: "TEC",
+  coaching_tactical: "TAC",
+  coaching_fitness: "FIT",
+  coaching_set_pieces: "SET",
+  gk_shot_stopping: "GKS",
+  gk_handling: "GKH",
+  gk_distribution: "GKD",
+  determination: "DET",
+  motivating: "MOT",
+  people_management: "MAN",
+  working_with_youngsters: "WWY",
+  judging_player_ability: "JPA",
+  judging_player_potential: "JPP",
+  judging_staff_ability: "JSA",
+  analysing_data: "ANA",
+  tactical_knowledge: "TKN",
+  negotiating: "NEG",
+  physiotherapy: "PHY",
+  sports_science: "SSC",
+};
+
+/** 3-letter code for a staff attribute key (e.g. `gk_shot_stopping` -> `GKS`). */
+export function shortAttrCode(key: string): string {
+  return ATTR_SHORT[key] ?? key.replace(/[^a-zA-Z]/g, "").slice(0, 3).toUpperCase();
+}
+
+/** Compact inline summary of a staff member's top attributes (e.g. `GKS 13 · DET 12 · MOT 11`). */
+export function formatTopAttrs(attrs: readonly NamedValue[]): string {
+  if (attrs.length === 0) return "—";
+  return attrs.map((a) => `${shortAttrCode(a.name)} ${a.value}`).join(" · ");
+}
+
+/** True when `expires` (YYYY-MM-DD) is within `months` (default 6) of `gameDate` (YYYY-MM-DD). */
+export function isExpiringSoon(
+  expires: string | null | undefined,
+  gameDate: string | null | undefined,
+  months = 6,
+): boolean {
+  if (!expires || !gameDate) return false;
+  const exp = Date.parse(`${expires.slice(0, 10)}T00:00:00Z`);
+  const now = Date.parse(`${gameDate.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(exp) || Number.isNaN(now)) return false;
+  const cutoffMs = months * 30.4375 * 86_400_000;
+  return exp - now <= cutoffMs;
+}
+
+/** Top-level roles for a department (excludes sub-areas like Attacking/GK that live under Coaches). */
+export function topLevelRoles(areas: readonly StaffAreaSummary[], dept: StaffDepartment): StaffAreaSummary[] {
+  return areas.filter((a) => a.group === dept && a.parent_id === null);
+}
+
+/** Child training-focus areas belonging to a parent role (e.g. `coaches`). */
+export function childAreas(areas: readonly StaffAreaSummary[], parentId: string): StaffAreaSummary[] {
+  return areas.filter((a) => a.parent_id === parentId);
+}
+
+/** Effective status accounting for an optional user-entered board cap and any thin/missing child areas. */
+export function effectiveRoleStatus(
+  area: StaffAreaSummary,
+  children: readonly StaffAreaSummary[],
+  cap: number | null | undefined,
+): EffectiveRoleStatus {
+  const effectiveCap = area.singleton ? 1 : cap != null && cap > 0 ? cap : null;
+  if (effectiveCap !== null && area.count > effectiveCap) return "over";
+  if (area.count === 0) return "missing";
+  if (children.some((c) => c.status === "missing" || c.status === "thin")) return "thin";
+  return area.status;
+}
+
+/** Compact count/cap string shown inside a role pill: `0/1`, `4/14`, or `4` when no board cap is set. */
+export function roleCapLabel(count: number, singleton: boolean, cap: number | null | undefined): string {
+  if (singleton) return `${count}/1`;
+  if (cap != null && cap > 0) return `${count}/${cap}`;
+  return `${count}`;
+}
+
+/** Department summary for the 3 category tabs (headcount + whether any role needs attention). */
+export function departmentSummary(
+  view: StaffSquadView,
+  dept: StaffDepartment,
+  caps: Record<string, number>,
+): { staffCount: number; hasAttention: boolean; roles: StaffAreaSummary[] } {
+  const roles = topLevelRoles(view.areas, dept);
+  const staffCount = view.all_staff.filter((s) => s.department === dept).length;
+  const hasAttention = roles.some((r) => {
+    const status = effectiveRoleStatus(r, childAreas(view.areas, r.id), caps[r.id]);
+    return status !== "covered";
+  });
+  return { staffCount, hasAttention, roles };
+}
+
+/** Overall top-level role coverage (`covered` out of `total`). */
+export function roleCoverageCounts(
+  view: StaffSquadView,
+  caps: Record<string, number>,
+): { covered: number; total: number } {
+  const top = view.areas.filter((a) => a.parent_id === null);
+  let covered = 0;
+  for (const r of top) {
+    if (effectiveRoleStatus(r, childAreas(view.areas, r.id), caps[r.id]) === "covered") {
+      covered += 1;
+    }
+  }
+  return { covered, total: top.length };
+}

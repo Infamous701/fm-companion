@@ -29,6 +29,7 @@ import {
   type Picked,
   type SquadViewChoice,
 } from "../lib/squad";
+import { roleCoverageCounts } from "../lib/staffSquad";
 
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: SquadView | null };
 type StaffLoad = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: StaffSquadView | null };
@@ -159,9 +160,11 @@ export function Squad() {
   const other = pick.kind === "other" ? (view.other_positions.find((p) => p.position === pick.position) ?? null) : null;
   const thisClub = club?.uid === view.club_uid ? club : null;
 
+  const staffView = staffLoad.state === "ready" ? staffLoad.value : null;
+
   return (
     <div className="squad-screen">
-      <ClubHeader view={view} club={thisClub} tab={tab} />
+      <ClubHeader view={view} club={thisClub} tab={tab} staffView={staffView} />
       {thisClub && <ClubStrip club={thisClub} />}
       <SquadToolbar view={view} tab={tab} onTab={chooseTab} mode={mode} onMode={chooseMode} />
       {tab === "staff" ? (
@@ -223,10 +226,12 @@ function ClubHeader({
   view,
   club,
   tab,
+  staffView,
 }: {
   view: SquadView;
   club: ClubRow | null;
   tab: SquadTab;
+  staffView: StaffSquadView | null;
 }) {
   const { money } = useApp();
   const level = reputationLevelWord(club?.reputation_level);
@@ -234,6 +239,9 @@ function ClubHeader({
   const stale = view.tactic ? view.tactic_note : null;
   const avgCa = club?.first_team_avg_ca != null ? Math.round(club.first_team_avg_ca) : null;
   const avgPa = club?.first_team_avg_pa != null ? Math.round(club.first_team_avg_pa) : null;
+  const staffAvgCa = staffView?.avg_ca != null ? Math.round(staffView.avg_ca) : null;
+  const staffAvgPa = staffView?.avg_pa != null ? Math.round(staffView.avg_pa) : null;
+  const staffCov = staffView ? roleCoverageCounts(staffView, {}) : null;
   return (
     <header className="squad-head">
       <Badge kind="club" uid={view.club_uid} className="squad-crest" />
@@ -253,7 +261,32 @@ function ClubHeader({
           {level && <span>{level} reputation</span>}
         </div>
       </div>
-      {club && (
+      {tab === "staff" && staffView ? (
+        <div className="squad-head-metrics">
+          <div>
+            <span className="squad-metric-label">Backroom staff</span>
+            <strong className="squad-metric-value">{staffView.total_staff}</strong>
+          </div>
+          {staffCov && (
+            <div>
+              <span className="squad-metric-label">Role coverage</span>
+              <strong className="squad-metric-value">
+                {staffCov.covered} / {staffCov.total}
+              </strong>
+            </div>
+          )}
+          <div>
+            <span className="squad-metric-label">Avg staff CA / PA</span>
+            <strong className="squad-metric-value">
+              {staffAvgCa ?? "—"} / {staffAvgPa ?? "—"}
+            </strong>
+          </div>
+          <div>
+            <span className="squad-metric-label">Staff wage</span>
+            <strong className="squad-metric-value">{formatWage(staffView.total_wage, money)}</strong>
+          </div>
+        </div>
+      ) : club ? (
         <div className="squad-head-metrics">
           <div>
             <span className="squad-metric-label">First team</span>
@@ -274,7 +307,7 @@ function ClubHeader({
             <strong className="squad-metric-value">{club.balance != null ? formatMoney(club.balance, money) : "—"}</strong>
           </div>
         </div>
-      )}
+      ) : null}
       {tab === "players" && stale && (
         <p className="squad-note" role="note">
           The last read of your save failed, so this is the tactic as of the read before: {stale}
@@ -355,17 +388,20 @@ function SquadToolbar({
           className="squad-switch"
           role="group"
           aria-label={tab === "players" ? "Judge the squad" : "Judge staff"}
-          title="CA: current attributes. Forecast: expected attributes in 3 years. PA: projected attributes if they reach their potential (not a forecast; can lower an older player's score)."
+          title={
+            tab === "players"
+              ? "CA: current attributes. Forecast: expected attributes in 3 years. PA: projected attributes if they reach their potential (not a forecast; can lower an older player's score)."
+              : "CA: current attributes. PA: projected attributes if they reach their potential."
+          }
         >
-          {SQUAD_VIEWS.map((o) => {
-            const disabled = tab === "staff" && o.value === "forecast";
+          {SQUAD_VIEWS.filter((o) => tab === "players" || o.value !== "forecast").map((o) => {
+            const pressed =
+              tab === "staff" && mode === "forecast" ? o.value === "now" : mode === o.value;
             return (
               <button
                 key={o.value}
                 type="button"
-                disabled={disabled}
-                title={disabled ? "3-year forecast is for players only" : undefined}
-                aria-pressed={disabled ? false : mode === o.value}
+                aria-pressed={pressed}
                 onClick={() => onMode(o.value)}
               >
                 {o.label}

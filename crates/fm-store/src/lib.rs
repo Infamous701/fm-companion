@@ -45,8 +45,8 @@ pub use role_scores::RoleScore;
 pub use options::{OptionFilters, OptionRow, OptionsPage, OptionsQuery, MAX_OPTIONS};
 pub use squad::{Cover, DepthEntry, OtherPosition, SlotPick, SquadMode, SquadSelection, SquadView, TacticInfo, TacticOutcome};
 pub use staff_squad::{
-    ClubStaffMember, StaffAreaStatus, StaffAreaSummary, StaffOptionFilters, StaffOptionRow,
-    StaffOptionsQuery, StaffSquadView,
+    ClubStaffMember, ClubStaffOverviewRow, StaffAreaStatus, StaffAreaSummary, StaffOptionFilters,
+    StaffOptionRow, StaffOptionsQuery, StaffSquadView,
 };
 pub use roles::{BestRole, PlayerRoles, PositionRoles, RoleRating};
 pub use user::{

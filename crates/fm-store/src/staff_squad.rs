@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use rusqlite::{params, types::Value, Connection};
 use serde::{Deserialize, Serialize};
 
-use crate::{options::MAX_OPTIONS, staff_potential, Result, Store};
+use crate::{options::MAX_OPTIONS, staff_potential, NamedValue, Result, Store};
 
 /// Reputation gap floor (`my_club_rep - staff_cur_rep`) above which contracted staff
 /// will realistically consider joining (10-season dump, p05 = -1,119 across 15,849 signings).
@@ -37,6 +37,29 @@ pub struct ClubStaffMember {
     pub score: f64,
     pub score_now: f64,
     pub score_at_pa: f64,
+    pub top_attrs: Vec<NamedValue>,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, Serialize)]
+pub struct ClubStaffOverviewRow {
+    pub uid: u32,
+    pub name: String,
+    pub age: Option<i64>,
+    pub nation_uid: Option<u32>,
+    pub job_type: Option<i64>,
+    pub preferred_job: Option<i64>,
+    pub department: String,
+    pub best_area_id: Option<String>,
+    pub best_area_label: Option<String>,
+    pub ca: Option<i64>,
+    pub pa: Option<i64>,
+    pub wage: Option<i64>,
+    pub contract_expires: Option<String>,
+    pub score: f64,
+    pub score_now: f64,
+    pub score_at_pa: f64,
+    pub top_attrs: Vec<NamedValue>,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -45,6 +68,8 @@ pub struct StaffAreaSummary {
     pub id: String,
     pub label: String,
     pub group: String,
+    pub singleton: bool,
+    pub parent_id: Option<String>,
     pub status: StaffAreaStatus,
     pub count: usize,
     pub best_score: Option<f64>,
@@ -61,8 +86,13 @@ pub struct StaffSquadView {
     pub club_name: String,
     pub at_pa: bool,
     pub total_staff: usize,
+    pub avg_ca: Option<f64>,
+    pub avg_pa: Option<f64>,
+    pub total_wage: i64,
     pub top_wage: Option<i64>,
+    pub game_date: Option<String>,
     pub areas: Vec<StaffAreaSummary>,
+    pub all_staff: Vec<ClubStaffOverviewRow>,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -106,6 +136,7 @@ pub struct StaffOptionRow {
     pub score_at_pa: f64,
     pub wage: Option<i64>,
     pub contract_expires: Option<String>,
+    pub top_attrs: Vec<NamedValue>,
 }
 
 struct StaffAreaDef {
@@ -113,17 +144,70 @@ struct StaffAreaDef {
     label: &'static str,
     group: &'static str,
     singleton: bool,
+    parent_id: Option<&'static str>,
     contract_jobs: &'static [i64],
     preferred_jobs: &'static [i64],
     attrs: &'static [(&'static str, f64)],
 }
 
 const STAFF_AREAS: &[StaffAreaDef] = &[
+    // --- Coaching ---
+    StaffAreaDef {
+        id: "head_coach",
+        label: "Head Coach",
+        group: "Coaching",
+        singleton: true,
+        parent_id: None,
+        contract_jobs: &[16],
+        preferred_jobs: &[0],
+        attrs: &[
+            ("coaching_tactical", 2.5),
+            ("people_management", 2.0),
+            ("motivating", 2.0),
+            ("determination", 1.5),
+            ("tactical_knowledge", 1.5),
+        ],
+    },
+    StaffAreaDef {
+        id: "youth_dev",
+        label: "Head of Youth Dev.",
+        group: "Coaching",
+        singleton: true,
+        parent_id: None,
+        contract_jobs: &[64],
+        preferred_jobs: &[10],
+        attrs: &[
+            ("working_with_youngsters", 2.5),
+            ("judging_player_potential", 2.0),
+            ("judging_player_ability", 1.5),
+            ("people_management", 1.0),
+            ("motivating", 1.0),
+        ],
+    },
+    StaffAreaDef {
+        id: "coaches",
+        label: "Coaches",
+        group: "Coaching",
+        singleton: false,
+        parent_id: None,
+        contract_jobs: &[20, 2, 34, 26],
+        preferred_jobs: &[2, 1, 5, 6],
+        attrs: &[
+            ("coaching_tactical", 2.0),
+            ("coaching_technical", 2.0),
+            ("coaching_attacking", 1.5),
+            ("coaching_defending", 1.5),
+            ("determination", 1.0),
+            ("motivating", 1.0),
+            ("people_management", 1.0),
+        ],
+    },
     StaffAreaDef {
         id: "attacking",
         label: "Attacking",
         group: "Coaching",
         singleton: false,
+        parent_id: Some("coaches"),
         contract_jobs: &[2, 20, 16],
         preferred_jobs: &[2, 1, 0],
         attrs: &[
@@ -140,6 +224,7 @@ const STAFF_AREAS: &[StaffAreaDef] = &[
         label: "Defending",
         group: "Coaching",
         singleton: false,
+        parent_id: Some("coaches"),
         contract_jobs: &[2, 20, 16],
         preferred_jobs: &[2, 1, 0],
         attrs: &[
@@ -156,6 +241,7 @@ const STAFF_AREAS: &[StaffAreaDef] = &[
         label: "Possession",
         group: "Coaching",
         singleton: false,
+        parent_id: Some("coaches"),
         contract_jobs: &[2, 20, 16],
         preferred_jobs: &[2, 1, 0],
         attrs: &[
@@ -172,7 +258,8 @@ const STAFF_AREAS: &[StaffAreaDef] = &[
         label: "Goalkeeping",
         group: "Coaching",
         singleton: false,
-        contract_jobs: &[34, 2, 20, 16],
+        parent_id: Some("coaches"),
+        contract_jobs: &[34, 2, 20],
         preferred_jobs: &[5],
         attrs: &[
             ("gk_shot_stopping", 3.0),
@@ -186,7 +273,8 @@ const STAFF_AREAS: &[StaffAreaDef] = &[
         label: "Fitness",
         group: "Coaching",
         singleton: false,
-        contract_jobs: &[26, 2, 20, 16],
+        parent_id: Some("coaches"),
+        contract_jobs: &[26, 2, 20],
         preferred_jobs: &[6],
         attrs: &[
             ("coaching_fitness", 3.0),
@@ -197,10 +285,11 @@ const STAFF_AREAS: &[StaffAreaDef] = &[
     },
     StaffAreaDef {
         id: "set_pieces",
-        label: "Set Pieces",
+        label: "Set Piece Coach",
         group: "Coaching",
-        singleton: false,
-        contract_jobs: &[22, 2, 20, 16],
+        singleton: true,
+        parent_id: None,
+        contract_jobs: &[22],
         preferred_jobs: &[7],
         attrs: &[
             ("coaching_set_pieces", 3.0),
@@ -211,25 +300,12 @@ const STAFF_AREAS: &[StaffAreaDef] = &[
         ],
     },
     StaffAreaDef {
-        id: "scouting",
-        label: "Scouting",
-        group: "Recruitment",
-        singleton: false,
-        contract_jobs: &[14, 44],
-        preferred_jobs: &[4],
-        attrs: &[
-            ("judging_player_ability", 2.5),
-            ("judging_player_potential", 2.5),
-            ("analysing_data", 1.0),
-            ("tactical_knowledge", 1.0),
-        ],
-    },
-    StaffAreaDef {
-        id: "analysis",
-        label: "Performance Analysis",
-        group: "Recruitment",
-        singleton: false,
-        contract_jobs: &[60, 62, 58],
+        id: "head_analysis",
+        label: "Head Perf. Analyst",
+        group: "Coaching",
+        singleton: true,
+        parent_id: None,
+        contract_jobs: &[62],
         preferred_jobs: &[12],
         attrs: &[
             ("analysing_data", 3.0),
@@ -239,51 +315,27 @@ const STAFF_AREAS: &[StaffAreaDef] = &[
         ],
     },
     StaffAreaDef {
-        id: "physio",
-        label: "Physio & Medical",
-        group: "Medical",
+        id: "analysis",
+        label: "Perf. Analyst",
+        group: "Coaching",
         singleton: false,
-        contract_jobs: &[12, 50, 46, 38],
-        preferred_jobs: &[3],
+        parent_id: None,
+        contract_jobs: &[60],
+        preferred_jobs: &[12],
         attrs: &[
-            ("physiotherapy", 3.0),
-            ("determination", 1.0),
-            ("people_management", 1.0),
+            ("analysing_data", 3.0),
+            ("tactical_knowledge", 2.0),
+            ("judging_player_ability", 1.0),
+            ("judging_player_potential", 1.0),
         ],
     },
-    StaffAreaDef {
-        id: "sports_science",
-        label: "Sports Science",
-        group: "Medical",
-        singleton: false,
-        contract_jobs: &[48, 40],
-        preferred_jobs: &[13],
-        attrs: &[
-            ("sports_science", 3.0),
-            ("determination", 1.0),
-            ("people_management", 1.0),
-        ],
-    },
-    StaffAreaDef {
-        id: "youth_dev",
-        label: "Youth Development",
-        group: "Management",
-        singleton: true,
-        contract_jobs: &[64, 2, 20, 16],
-        preferred_jobs: &[10],
-        attrs: &[
-            ("working_with_youngsters", 2.5),
-            ("judging_player_potential", 2.0),
-            ("judging_player_ability", 1.5),
-            ("people_management", 1.0),
-            ("motivating", 1.0),
-        ],
-    },
+    // --- Recruitment ---
     StaffAreaDef {
         id: "general_manager",
         label: "General Manager",
-        group: "Management",
+        group: "Recruitment",
         singleton: true,
+        parent_id: None,
         contract_jobs: &[10, 24],
         preferred_jobs: &[9],
         attrs: &[
@@ -295,10 +347,26 @@ const STAFF_AREAS: &[StaffAreaDef] = &[
         ],
     },
     StaffAreaDef {
+        id: "chief_scout",
+        label: "Chief Scout",
+        group: "Recruitment",
+        singleton: true,
+        parent_id: None,
+        contract_jobs: &[44],
+        preferred_jobs: &[4],
+        attrs: &[
+            ("judging_player_ability", 2.5),
+            ("judging_player_potential", 2.5),
+            ("analysing_data", 1.0),
+            ("tactical_knowledge", 1.0),
+        ],
+    },
+    StaffAreaDef {
         id: "technical_director",
         label: "Technical Director",
-        group: "Management",
+        group: "Recruitment",
         singleton: true,
+        parent_id: None,
         contract_jobs: &[88],
         preferred_jobs: &[14],
         attrs: &[
@@ -310,10 +378,41 @@ const STAFF_AREAS: &[StaffAreaDef] = &[
         ],
     },
     StaffAreaDef {
+        id: "scouting",
+        label: "Scout",
+        group: "Recruitment",
+        singleton: false,
+        parent_id: None,
+        contract_jobs: &[14],
+        preferred_jobs: &[4],
+        attrs: &[
+            ("judging_player_ability", 2.5),
+            ("judging_player_potential", 2.5),
+            ("analysing_data", 1.0),
+            ("tactical_knowledge", 1.0),
+        ],
+    },
+    StaffAreaDef {
+        id: "rec_analysis",
+        label: "Rec. Analyst",
+        group: "Recruitment",
+        singleton: false,
+        parent_id: None,
+        contract_jobs: &[58],
+        preferred_jobs: &[12],
+        attrs: &[
+            ("analysing_data", 3.0),
+            ("judging_player_potential", 2.0),
+            ("judging_player_ability", 1.5),
+            ("tactical_knowledge", 1.0),
+        ],
+    },
+    StaffAreaDef {
         id: "loan_manager",
         label: "Loan Manager",
-        group: "Management",
+        group: "Recruitment",
         singleton: true,
+        parent_id: None,
         contract_jobs: &[86],
         preferred_jobs: &[11],
         attrs: &[
@@ -321,6 +420,77 @@ const STAFF_AREAS: &[StaffAreaDef] = &[
             ("judging_player_ability", 2.0),
             ("negotiating", 1.5),
             ("people_management", 1.5),
+        ],
+    },
+    // --- Medical ---
+    StaffAreaDef {
+        id: "physio",
+        label: "Physio",
+        group: "Medical",
+        singleton: false,
+        parent_id: None,
+        contract_jobs: &[12, 50],
+        preferred_jobs: &[3],
+        attrs: &[
+            ("physiotherapy", 3.0),
+            ("determination", 1.0),
+            ("people_management", 1.0),
+        ],
+    },
+    StaffAreaDef {
+        id: "chief_doctor",
+        label: "Chief Doctor",
+        group: "Medical",
+        singleton: true,
+        parent_id: None,
+        contract_jobs: &[38],
+        preferred_jobs: &[3],
+        attrs: &[
+            ("physiotherapy", 3.0),
+            ("determination", 1.0),
+            ("people_management", 1.0),
+        ],
+    },
+    StaffAreaDef {
+        id: "doctor",
+        label: "Doctor",
+        group: "Medical",
+        singleton: false,
+        parent_id: None,
+        contract_jobs: &[46],
+        preferred_jobs: &[3],
+        attrs: &[
+            ("physiotherapy", 3.0),
+            ("determination", 1.0),
+            ("people_management", 1.0),
+        ],
+    },
+    StaffAreaDef {
+        id: "head_sports_science",
+        label: "Head of Sports Sci.",
+        group: "Medical",
+        singleton: true,
+        parent_id: None,
+        contract_jobs: &[40],
+        preferred_jobs: &[13],
+        attrs: &[
+            ("sports_science", 3.0),
+            ("determination", 1.0),
+            ("people_management", 1.0),
+        ],
+    },
+    StaffAreaDef {
+        id: "sports_science",
+        label: "Sports Scientist",
+        group: "Medical",
+        singleton: false,
+        parent_id: None,
+        contract_jobs: &[48],
+        preferred_jobs: &[13],
+        attrs: &[
+            ("sports_science", 3.0),
+            ("determination", 1.0),
+            ("people_management", 1.0),
         ],
     },
 ];
@@ -372,18 +542,36 @@ fn project_attrs(
     out
 }
 
+fn top_area_attrs(attrs: &[(&str, f64)], values: &HashMap<String, f64>) -> Vec<NamedValue> {
+    attrs
+        .iter()
+        .filter_map(|&(name, _)| {
+            values.get(name).map(|&v| NamedValue {
+                name: name.to_string(),
+                value: v.round() as i64,
+            })
+        })
+        .take(3)
+        .collect()
+}
+
 fn area_covers_member(area: &StaffAreaDef, job_type: Option<i64>, preferred_job: Option<i64>) -> bool {
     if let Some(jt) = job_type {
-        if area.contract_jobs.contains(&jt) {
-            return true;
-        }
+        return area.contract_jobs.contains(&jt);
     }
     if let Some(pj) = preferred_job {
-        if area.preferred_jobs.contains(&pj) {
-            return true;
-        }
+        return area.preferred_jobs.contains(&pj);
     }
     false
+}
+
+fn staff_department(job_type: Option<i64>, preferred_job: Option<i64>) -> &'static str {
+    for area in STAFF_AREAS {
+        if area.parent_id.is_none() && area_covers_member(area, job_type, preferred_job) {
+            return area.group;
+        }
+    }
+    "Other"
 }
 
 fn area_status(area: &StaffAreaDef, count: usize, best_score: Option<f64>) -> StaffAreaStatus {
@@ -497,7 +685,10 @@ impl Store {
              FROM person p
              JOIN staff s ON s.person_uid = p.person_uid
              JOIN contract ct ON ct.person_uid = p.person_uid
-             WHERE ct.club_uid = ?1 AND p.kind IN ('staff', 'player_staff')
+             LEFT JOIN team t ON t.team_id = ct.team_id
+             WHERE ct.club_uid = ?1
+               AND p.kind IN ('staff', 'player_staff')
+               AND (t.team_type IS NULL OR t.team_type = 0)
              ORDER BY p.display_name",
         )?;
 
@@ -535,9 +726,22 @@ impl Store {
             .collect();
 
         let top_wage = raw_rows.iter().filter_map(|r| r.wage).max();
+        let total_wage: i64 = raw_rows.iter().filter_map(|r| r.wage).sum();
         let total_staff = raw_rows.len();
+        let ca_vals: Vec<i64> = raw_rows.iter().filter_map(|r| r.ca).collect();
+        let pa_vals: Vec<i64> = raw_rows.iter().filter_map(|r| r.pa).collect();
+        let avg_ca = if ca_vals.is_empty() {
+            None
+        } else {
+            Some(round1(ca_vals.iter().sum::<i64>() as f64 / ca_vals.len() as f64))
+        };
+        let avg_pa = if pa_vals.is_empty() {
+            None
+        } else {
+            Some(round1(pa_vals.iter().sum::<i64>() as f64 / pa_vals.len() as f64))
+        };
 
-        let areas = STAFF_AREAS
+        let areas: Vec<StaffAreaSummary> = STAFF_AREAS
             .iter()
             .map(|area| {
                 let mut members: Vec<ClubStaffMember> = raw_rows
@@ -549,6 +753,7 @@ impl Store {
                         let score_now = score_attrs(area.attrs, cur);
                         let score_at_pa = score_attrs(area.attrs, proj);
                         let score = if at_pa { score_at_pa } else { score_now };
+                        let active_vals = if at_pa { proj } else { cur };
                         ClubStaffMember {
                             uid: r.uid,
                             name: r.name.clone(),
@@ -563,6 +768,7 @@ impl Store {
                             score,
                             score_now,
                             score_at_pa,
+                            top_attrs: top_area_attrs(area.attrs, active_vals),
                         }
                     })
                     .collect();
@@ -585,6 +791,8 @@ impl Store {
                     id: area.id.to_string(),
                     label: area.label.to_string(),
                     group: area.group.to_string(),
+                    singleton: area.singleton,
+                    parent_id: area.parent_id.map(|s| s.to_string()),
                     status,
                     count,
                     best_score,
@@ -596,13 +804,81 @@ impl Store {
             })
             .collect();
 
+        // Build deduplicated All Club Staff overview list.
+        let mut all_staff: Vec<ClubStaffOverviewRow> = raw_rows
+            .iter()
+            .map(|r| {
+                let cur = attr_map.get(&r.uid).unwrap_or(&empty);
+                let proj = projected_map.get(&r.uid).unwrap_or(&empty);
+                let active_vals = if at_pa { proj } else { cur };
+                let dept = staff_department(r.job_type, r.preferred_job);
+
+                // Pick the highest-scoring area this staff member covers (preferring specific sub-areas over generic coaches).
+                let best_area = STAFF_AREAS
+                    .iter()
+                    .filter(|a| area_covers_member(a, r.job_type, r.preferred_job))
+                    .max_by(|a, b| {
+                        let sa = score_attrs(a.attrs, active_vals);
+                        let sb = score_attrs(b.attrs, active_vals);
+                        sa.total_cmp(&sb)
+                            .then_with(|| (a.parent_id.is_some()).cmp(&(b.parent_id.is_some())))
+                    });
+
+                let (best_area_id, best_area_label, score_now, score_at_pa, top_attrs) =
+                    if let Some(area) = best_area {
+                        (
+                            Some(area.id.to_string()),
+                            Some(area.label.to_string()),
+                            score_attrs(area.attrs, cur),
+                            score_attrs(area.attrs, proj),
+                            top_area_attrs(area.attrs, active_vals),
+                        )
+                    } else {
+                        (None, None, 0.0, 0.0, Vec::new())
+                    };
+                let score = if at_pa { score_at_pa } else { score_now };
+
+                ClubStaffOverviewRow {
+                    uid: r.uid,
+                    name: r.name.clone(),
+                    age: r.age,
+                    nation_uid: r.nation_uid,
+                    job_type: r.job_type,
+                    preferred_job: r.preferred_job,
+                    department: dept.to_string(),
+                    best_area_id,
+                    best_area_label,
+                    ca: r.ca,
+                    pa: r.pa,
+                    wage: r.wage,
+                    contract_expires: r.contract_expires.clone(),
+                    score,
+                    score_now,
+                    score_at_pa,
+                    top_attrs,
+                }
+            })
+            .collect();
+
+        all_staff.sort_by(|a, b| {
+            b.ca.unwrap_or(0)
+                .cmp(&a.ca.unwrap_or(0))
+                .then_with(|| b.score.total_cmp(&a.score))
+                .then_with(|| a.name.cmp(&b.name))
+        });
+
         Ok(Some(StaffSquadView {
             club_uid,
             club_name,
             at_pa,
             total_staff,
+            avg_ca,
+            avg_pa,
+            total_wage,
             top_wage,
+            game_date: Some(today),
             areas,
+            all_staff,
         }))
     }
 
@@ -758,16 +1034,18 @@ impl Store {
                 } else {
                     score_attrs(area.attrs, cur)
                 };
-                let score_at_pa = if q.at_pa {
+                let (score_at_pa, active_vals_owned) = if q.at_pa {
                     let proj = project_attrs(r.preferred_job, r.age_years, r.ca, r.pa, cur);
-                    score_attrs(area.attrs, &proj)
+                    let s = score_attrs(area.attrs, &proj);
+                    (s, Some(proj))
                 } else {
-                    score_now
+                    (score_now, None)
                 };
                 let score = if q.at_pa { score_at_pa } else { score_now };
                 if score <= q.above {
                     return None;
                 }
+                let active_vals = active_vals_owned.as_ref().unwrap_or(cur);
                 Some(StaffOptionRow {
                     uid: r.uid,
                     name: r.name,
@@ -784,6 +1062,7 @@ impl Store {
                     score_at_pa,
                     wage: r.wage,
                     contract_expires: r.contract_expires,
+                    top_attrs: top_area_attrs(area.attrs, active_vals),
                 })
             })
             .collect();
@@ -929,6 +1208,29 @@ mod tests {
             Some(2000),
             &[(8, 10), (9, 10), (10, 9), (11, 10)],
         );
+
+        // Youth team coach (team_type = 10) must be excluded from first-team staff squad.
+        insert_staff(
+            &store,
+            104,
+            "Youth Team Coach",
+            "1988-01-01",
+            150,
+            150,
+            6500,
+            2,
+            Some(1),
+            Some(2),
+            Some(5000),
+            &[(1, 18), (2, 17), (3, 17), (4, 17), (5, 17), (6, 17)],
+        );
+        store
+            .conn
+            .execute_batch(
+                "INSERT INTO team (team_id, club_uid, team_type, reputation) VALUES (10, 1, 10, 4000);
+                 UPDATE contract SET team_id = 10 WHERE person_uid = 104;",
+            )
+            .unwrap();
 
         let now = store.staff_squad(false).unwrap().expect("has club");
         assert_eq!(now.total_staff, 3);

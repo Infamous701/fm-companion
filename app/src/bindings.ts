@@ -438,7 +438,11 @@ score: number,
 /**
  * The same role at the same position with his attributes at PA; `None` when there is nothing to project.
  */
-score_at_pa: number | null, };
+score_at_pa: number | null, 
+/**
+ * The same role at the same position with his attributes at 3-year forecast CA; `None` when there is no growth forecast.
+ */
+score_forecast: number | null, };
 
 export type Cover = "Covered" | "Thin" | "None";
 
@@ -676,17 +680,19 @@ wage: number | null, contract_expires: string | null, };
 
 export type StaffAreaStatus = "missing" | "thin" | "covered";
 
-export type ClubStaffMember = { uid: number, name: string, age: number | null, nation_uid: number | null, job_type: number | null, preferred_job: number | null, ca: number | null, pa: number | null, wage: number | null, contract_expires: string | null, score: number, score_now: number, score_at_pa: number, };
+export type ClubStaffMember = { uid: number, name: string, age: number | null, nation_uid: number | null, job_type: number | null, preferred_job: number | null, ca: number | null, pa: number | null, wage: number | null, contract_expires: string | null, score: number, score_now: number, score_at_pa: number, top_attrs: Array<NamedValue>, };
 
-export type StaffAreaSummary = { id: string, label: string, group: string, status: StaffAreaStatus, count: number, best_score: number | null, best_uid: number | null, best_name: string | null, key_attributes: Array<string>, staff: Array<ClubStaffMember>, };
+export type ClubStaffOverviewRow = { uid: number, name: string, age: number | null, nation_uid: number | null, job_type: number | null, preferred_job: number | null, department: string, best_area_id: string | null, best_area_label: string | null, ca: number | null, pa: number | null, wage: number | null, contract_expires: string | null, score: number, score_now: number, score_at_pa: number, top_attrs: Array<NamedValue>, };
 
-export type StaffSquadView = { club_uid: number, club_name: string, at_pa: boolean, total_staff: number, top_wage: number | null, areas: Array<StaffAreaSummary>, };
+export type StaffAreaSummary = { id: string, label: string, group: string, singleton: boolean, parent_id: string | null, status: StaffAreaStatus, count: number, best_score: number | null, best_uid: number | null, best_name: string | null, key_attributes: Array<string>, staff: Array<ClubStaffMember>, };
+
+export type StaffSquadView = { club_uid: number, club_name: string, at_pa: boolean, total_staff: number, avg_ca: number | null, avg_pa: number | null, total_wage: number, top_wage: number | null, game_date: string | null, areas: Array<StaffAreaSummary>, all_staff: Array<ClubStaffOverviewRow>, };
 
 export type StaffOptionFilters = { free_agents_only: boolean, realistic_rep: boolean, max_wage: number | null, preferred_job_only: boolean, };
 
 export type StaffOptionsQuery = { area_id: string, at_pa: boolean, above: number, limit: number | null, filters: StaffOptionFilters, };
 
-export type StaffOptionRow = { uid: number, name: string, age: number | null, nation_uid: number | null, club_uid: number | null, club_name: string | null, job_type: number | null, preferred_job: number | null, ca: number | null, pa: number | null, score: number, score_now: number, score_at_pa: number, wage: number | null, contract_expires: string | null, };
+export type StaffOptionRow = { uid: number, name: string, age: number | null, nation_uid: number | null, club_uid: number | null, club_name: string | null, job_type: number | null, preferred_job: number | null, ca: number | null, pa: number | null, score: number, score_now: number, score_at_pa: number, wage: number | null, contract_expires: string | null, top_attrs: Array<NamedValue>, };
 
 export type StaffProfile = { person: PersonView, ca: number, pa: number, home_reputation: number | null, current_reputation: number | null, world_reputation: number | null, preferred_job: number | null, attributes: Array<NamedValue>, 
 /**

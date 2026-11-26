@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type {
   ClubRow,
-  StaffAreaStatus,
   StaffAreaSummary,
   StaffOptionRow,
   StaffSquadView,
@@ -14,24 +13,43 @@ import { preferredJobName, staffJobLabel } from "../lib/jobs";
 import { formatWage } from "../lib/money";
 import { loadJson, saveJson } from "../lib/persist";
 import { limitFromText, limitText } from "../lib/squad";
+import {
+  childAreas,
+  departmentSummary,
+  effectiveRoleStatus,
+  formatTopAttrs,
+  isExpiringSoon,
+  roleCapLabel,
+  STAFF_CATEGORIES,
+  topLevelRoles,
+  type EffectiveRoleStatus,
+  type StaffCategoryTab,
+} from "../lib/staffSquad";
 import { ListBadge, ListPhoto } from "./Badge";
+import { Star } from "./Star";
 
+const CATEGORY_KEY = "squad.staff.category";
 const TARGET_MODE_KEY = "squad.staff.options.mode";
 const FREE_ONLY_KEY = "squad.staff.options.free";
 const PREF_ONLY_KEY = "squad.staff.options.pref";
 
 type TargetMode = "anywhere" | "realistic";
 const isTargetMode = (v: unknown): v is TargetMode => v === "anywhere" || v === "realistic";
+const isCategory = (v: unknown): v is StaffCategoryTab =>
+  v === "Coaching" || v === "Recruitment" || v === "Medical";
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
+const isCapsMap = (v: unknown): v is Record<string, number> =>
+  typeof v === "object" &&
+  v !== null &&
+  Object.values(v as Record<string, unknown>).every((n) => typeof n === "number" && Number.isFinite(n) && n > 0);
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-const STATUS_LABEL: Record<StaffAreaStatus, string> = {
+const STATUS_LABEL: Record<EffectiveRoleStatus, string> = {
   missing: "Missing",
   thin: "Thin",
   covered: "Covered",
+  over: "Over cap",
 };
-
-const GROUPS = ["Coaching", "Recruitment", "Medical", "Management"] as const;
 
 export function StaffSquad({
   view,
@@ -43,16 +61,22 @@ export function StaffSquad({
   onOpen: (uid: number) => void;
 }) {
   const { dataVersion, money } = useApp();
-  const [selectedId, setSelectedId] = useState<string>(() => {
-    const firstGap = view.areas.find((a) => a.status !== "covered");
-    return firstGap?.id ?? view.areas[0]?.id ?? "attacking";
-  });
-  const [panel, setPanel] = useState<"staff" | "targets">("staff");
+  const [category, setCategory] = useState<StaffCategoryTab>(() =>
+    loadJson(CATEGORY_KEY, "Coaching", isCategory),
+  );
+  const [selectedByCat, setSelectedByCat] = useState<Record<string, string>>({});
+  const [subAreaId, setSubAreaId] = useState<string | null>(null);
   const [targetMode, setTargetMode] = useState<TargetMode>(() =>
     loadJson(TARGET_MODE_KEY, "realistic", isTargetMode),
   );
   const [freeOnly, setFreeOnly] = useState<boolean>(() => loadJson(FREE_ONLY_KEY, false, isBool));
   const [prefOnly, setPrefOnly] = useState<boolean>(() => loadJson(PREF_ONLY_KEY, false, isBool));
+
+  const capsKey = `squad.staff.caps.${view.club_uid}`;
+  const [caps, setCaps] = useState<Record<string, number>>(() => loadJson(capsKey, {}, isCapsMap));
+  useEffect(() => {
+    setCaps(loadJson(capsKey, {}, isCapsMap));
+  }, [capsKey]);
 
   const wageKey = `squad.staff.maxWage.${view.club_uid}`;
   const storedWage = loadJson<number | null>(
@@ -68,35 +92,56 @@ export function StaffSquad({
   const [targets, setTargets] = useState<StaffOptionRow[] | null>(null);
   const [targetError, setTargetError] = useState<string | null>(null);
 
-  const area = useMemo<StaffAreaSummary | null>(
-    () => view.areas.find((a) => a.id === selectedId) ?? view.areas[0] ?? null,
-    [view.areas, selectedId],
+  const catRoles = useMemo(
+    () => topLevelRoles(view.areas, category),
+    [view.areas, category],
   );
 
-  const counts = useMemo(() => {
-    let covered = 0;
-    let thin = 0;
-    let missing = 0;
-    for (const a of view.areas) {
-      if (a.status === "covered") covered += 1;
-      else if (a.status === "thin") thin += 1;
-      else missing += 1;
+  const selectedRole: StaffAreaSummary | null = useMemo(() => {
+    const saved = selectedByCat[category];
+    if (saved) {
+      const found = catRoles.find((r) => r.id === saved);
+      if (found) return found;
     }
-    return { covered, thin, missing };
-  }, [view.areas]);
+    const firstIssue = catRoles.find(
+      (r) => effectiveRoleStatus(r, childAreas(view.areas, r.id), caps[r.id]) !== "covered",
+    );
+    return firstIssue ?? catRoles[0] ?? null;
+  }, [category, selectedByCat, catRoles, view.areas, caps]);
+
+  const subAreas = useMemo(
+    () => (selectedRole ? childAreas(view.areas, selectedRole.id) : []),
+    [view.areas, selectedRole],
+  );
+
+  // Active area for the detail table & targets query (either a selected training focus or the top-level role itself).
+  const activeArea: StaffAreaSummary | null = useMemo(() => {
+    if (!selectedRole) return null;
+    if (subAreaId) {
+      const found = subAreas.find((s) => s.id === subAreaId);
+      if (found) return found;
+    }
+    return selectedRole;
+  }, [selectedRole, subAreaId, subAreas]);
+
+  const activeStatus: EffectiveRoleStatus = useMemo(() => {
+    if (!activeArea) return "covered";
+    if (activeArea.parent_id !== null) return activeArea.status;
+    return effectiveRoleStatus(activeArea, subAreas, caps[activeArea.id]);
+  }, [activeArea, subAreas, caps]);
 
   const realistic = targetMode === "realistic";
   const effectiveMaxWage = realistic ? maxWageLimit : null;
-  const aboveScore = area?.best_score ?? 0;
+  const aboveScore = activeArea?.best_score ?? 0;
 
   useEffect(() => {
-    if (!area) return;
+    if (!activeArea) return;
     let cancelled = false;
     setTargets(null);
     setTargetError(null);
     api
       .staffOptions({
-        area_id: area.id,
+        area_id: activeArea.id,
         at_pa: view.at_pa,
         above: aboveScore,
         limit: 12,
@@ -112,7 +157,32 @@ export function StaffSquad({
     return () => {
       cancelled = true;
     };
-  }, [area?.id, view.at_pa, aboveScore, freeOnly, realistic, effectiveMaxWage, prefOnly, dataVersion]);
+  }, [activeArea?.id, view.at_pa, aboveScore, freeOnly, realistic, effectiveMaxWage, prefOnly, dataVersion]);
+
+  const chooseCategory = (next: StaffCategoryTab) => {
+    saveJson(CATEGORY_KEY, next);
+    setCategory(next);
+    setSubAreaId(null);
+  };
+
+  const chooseRole = (roleId: string) => {
+    setSelectedByCat((prev) => ({ ...prev, [category]: roleId }));
+    setSubAreaId(null);
+  };
+
+  const updateCap = (roleId: string, raw: string) => {
+    const trimmed = raw.trim();
+    const next = { ...caps };
+    if (trimmed === "") {
+      delete next[roleId];
+    } else {
+      const n = Number.parseInt(trimmed, 10);
+      if (!Number.isFinite(n) || n <= 0) return;
+      next[roleId] = Math.min(n, 50);
+    }
+    setCaps(next);
+    saveJson(capsKey, next);
+  };
 
   const chooseTargetMode = (m: TargetMode) => {
     saveJson(TARGET_MODE_KEY, m);
@@ -144,248 +214,326 @@ export function StaffSquad({
     saveJson(wageKey, parsed.pounds);
   };
 
-  return (
-    <div className="squad-body squad-body-wide staff-body-wide">
-      <section className="card staff-squad-overview" aria-label="Backroom staff coverage">
-        <div className="staff-squad-summary">
-          <span className="staff-pill staff-pill-covered">{counts.covered} covered</span>
-          <span className="staff-pill staff-pill-thin">{counts.thin} thin</span>
-          <span className="staff-pill staff-pill-missing">{counts.missing} missing</span>
-          <span className="muted staff-total">{view.total_staff} staff at club</span>
-        </div>
+  const activeCap = activeArea && activeArea.parent_id === null ? (activeArea.singleton ? 1 : (caps[activeArea.id] ?? null)) : null;
+  const openSlots = activeArea && activeCap !== null ? Math.max(0, activeCap - activeArea.count) : 0;
 
-        {GROUPS.map((group) => {
-          const items = view.areas.filter((a) => a.group === group);
-          if (items.length === 0) return null;
+  return (
+    <div className="staff-minimal">
+      {/* 3 Categories */}
+      <div className="staff-cat-bar" role="tablist" aria-label="Staff departments">
+        {STAFF_CATEGORIES.map((dept) => {
+          const info = departmentSummary(view, dept, caps);
+          const active = category === dept;
           return (
-            <div key={group} className="staff-group">
-              <h3 className="staff-group-title">{group}</h3>
-              <div className="staff-area-grid">
-                {items.map((a) => {
-                  const active = area?.id === a.id;
+            <button
+              key={dept}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className={`staff-cat-tab${active ? " is-active" : ""}`}
+              onClick={() => chooseCategory(dept)}
+            >
+              <span>{dept}</span>
+              <span className="staff-cat-count">{info.staffCount}</span>
+              {info.hasAttention && <span className="staff-attention-dot" title="Has vacant, thin, or over-cap roles" />}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Minimal 1-Row Role Pill Strip */}
+          <section className="card staff-pill-strip" aria-label={`${category} roles`}>
+            <div className="staff-pill-row">
+              {catRoles.map((r) => {
+                const kids = childAreas(view.areas, r.id);
+                const status = effectiveRoleStatus(r, kids, caps[r.id]);
+                const active = selectedRole?.id === r.id;
+                const capText = roleCapLabel(r.count, r.singleton, caps[r.id]);
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    className={`staff-role-pill${active ? " is-selected" : ""}`}
+                    aria-pressed={active}
+                    onClick={() => chooseRole(r.id)}
+                  >
+                    <span className={`staff-dot staff-dot-${status}`} aria-hidden="true" />
+                    <span className="staff-role-pill-label">{r.label}</span>
+                    <span className="staff-role-pill-cap">{capText}</span>
+                    <span className={`staff-role-pill-score staff-score-${status}`}>
+                      {r.best_score !== null ? r.best_score.toFixed(1) : "—"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedRole && subAreas.length > 0 && (
+              <div className="staff-sub-row" role="group" aria-label="Training focus">
+                <span className="muted staff-sub-label">Training focus:</span>
+                <button
+                  type="button"
+                  className={`staff-sub-pill${subAreaId === null ? " is-selected" : ""}`}
+                  aria-pressed={subAreaId === null}
+                  onClick={() => setSubAreaId(null)}
+                >
+                  All {selectedRole.label}
+                  {selectedRole.best_score !== null && (
+                    <span className="staff-sub-score">{selectedRole.best_score.toFixed(1)}</span>
+                  )}
+                </button>
+                {subAreas.map((sa) => {
+                  const active = subAreaId === sa.id;
                   return (
                     <button
-                      key={a.id}
+                      key={sa.id}
                       type="button"
-                      className={`staff-area-card staff-status-${a.status}${active ? " is-selected" : ""}`}
+                      className={`staff-sub-pill${active ? " is-selected" : ""}`}
                       aria-pressed={active}
-                      onClick={() => setSelectedId(a.id)}
+                      onClick={() => setSubAreaId(sa.id)}
                     >
-                      <div className="staff-area-top">
-                        <span className="staff-area-name">{a.label}</span>
-                        <span className={`staff-badge staff-badge-${a.status}`}>{STATUS_LABEL[a.status]}</span>
-                      </div>
-                      <div className="staff-area-meta">
-                        <span className="staff-area-score">
-                          {a.best_score !== null ? a.best_score.toFixed(1) : "—"}
-                        </span>
-                        <span className="muted staff-area-best">
-                          {a.best_name ? a.best_name : "No cover"}
-                        </span>
-                        <span className="muted staff-area-count">{a.count}</span>
-                      </div>
+                      {sa.label}
+                      <span className={`staff-sub-score staff-score-${sa.status}`}>
+                        {sa.best_score !== null ? sa.best_score.toFixed(1) : "—"}
+                      </span>
                     </button>
                   );
                 })}
               </div>
-            </div>
-          );
-        })}
-      </section>
-
-      <div className="squad-panels-grid" data-active-panel={panel}>
-        <div className="squad-panel-bar squad-panel-bar-narrow">
-          <div className="squad-switch squad-panel-tabs" role="group" aria-label="Staff panel">
-            <button type="button" aria-pressed={panel === "staff"} onClick={() => setPanel("staff")}>
-              Club staff
-            </button>
-            <button type="button" aria-pressed={panel === "targets"} onClick={() => setPanel("targets")}>
-              Better targets
-            </button>
-          </div>
-        </div>
-
-        <div className="squad-col-depth">
-          {area && (
-            <section className="card squad-depth" aria-label={`Club staff for ${area.label}`}>
-              <h3>
-                {area.label} <span className={`staff-badge staff-badge-${area.status}`}>{STATUS_LABEL[area.status]}</span>
-              </h3>
-              <p className="muted staff-key-attrs">
-                Key attributes: {area.key_attributes.map(attributeLabel).join(", ")}
-              </p>
-              {area.staff.length === 0 ? (
-                <p className="muted">
-                  No one on your staff covers {area.label}. Check Better targets to find replacements.
-                </p>
-              ) : (
-                <table className="squad-table">
-                  <thead>
-                    <tr>
-                      <th>Staff</th>
-                      <th>Job</th>
-                      <th className="num">Age</th>
-                      <th className="num">CA/PA</th>
-                      <th className="num">{view.at_pa ? "PA score" : "Score"}</th>
-                      <th className="num">Wage</th>
-                      <th>Expires</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {area.staff.map((m) => (
-                      <tr key={m.uid} className="squad-row" onClick={() => onOpen(m.uid)}>
-                        <td className="squad-who">
-                          <ListPhoto uid={m.uid} name={m.name} />
-                          <ListBadge kind="nation" uid={m.nation_uid} />
-                          <span>{m.name}</span>
-                        </td>
-                        <td className="muted">{staffJobLabel(m.job_type) || preferredJobName(m.preferred_job) || "—"}</td>
-                        <td className="num">{m.age ?? "—"}</td>
-                        <td className="num muted">
-                          {m.ca ?? "—"}/{m.pa ?? "—"}
-                        </td>
-                        <td className="num">
-                          <strong>{m.score.toFixed(1)}</strong>
-                          {view.at_pa && m.score_at_pa > m.score_now && (
-                            <span className="muted"> ({m.score_now.toFixed(1)})</span>
-                          )}
-                        </td>
-                        <td className="num">{m.wage != null ? formatWage(m.wage, money) : "—"}</td>
-                        <td className="muted">{formatMonthYear(m.contract_expires) || "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </section>
-          )}
-        </div>
-
-        <div className="squad-col-options">
-          {area && (
-            <section className="card squad-depth" aria-label={`Better staff targets for ${area.label}`}>
-            <div className="staff-targets-head">
-              <h3>
-                Targets for {area.label}{" "}
-                <span className="muted">
-                  {area.best_score !== null ? `· beating ${area.best_score.toFixed(1)}` : "· open role"}
-                </span>
-              </h3>
-              <div className="squad-switch" role="group" aria-label="Target scope">
-                <button
-                  type="button"
-                  aria-pressed={targetMode === "anywhere"}
-                  onClick={() => chooseTargetMode("anywhere")}
-                >
-                  Best available
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={targetMode === "realistic"}
-                  onClick={() => chooseTargetMode("realistic")}
-                  title={
-                    club?.reputation_level
-                      ? "Keeps contracted staff within your club's realistic reputation reach and optional wage cap (free agents always pass)."
-                      : "Keeps contracted staff within realistic club reputation reach and optional wage cap."
-                  }
-                >
-                  Realistic
-                </button>
-              </div>
-            </div>
-
-            <div className="squad-filter-bar">
-              <div className="squad-toggles">
-                <button type="button" className="squad-toggle" aria-pressed={freeOnly} onClick={toggleFree}>
-                  Free agents only
-                </button>
-                <button type="button" className="squad-toggle" aria-pressed={prefOnly} onClick={togglePref}>
-                  Preferred job match
-                </button>
-              </div>
-              {realistic && (
-                <label className="squad-limit">
-                  <span className="muted">Max wage/wk</span>
-                  <input
-                    type="text"
-                    value={typedWage ?? limitText(maxWageLimit, "wage", money)}
-                    onChange={(e) => {
-                      setWageProblem(null);
-                      setTypedWage(e.target.value);
-                    }}
-                    onBlur={applyWage}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") applyWage();
-                    }}
-                    placeholder="No cap"
-                    aria-label="Max weekly wage"
-                  />
-                </label>
-              )}
-            </div>
-            {wageProblem && <p className="field-error">{wageProblem}</p>}
-
-            {targetError ? (
-              <p className="field-error">{targetError}</p>
-            ) : targets === null ? (
-              <p className="muted">Looking…</p>
-            ) : targets.length === 0 ? (
-              <p className="muted">No staff match these filters.</p>
-            ) : (
-              <table className="squad-table">
-                <thead>
-                  <tr>
-                    <th>Staff</th>
-                    <th>Club</th>
-                    <th>Job</th>
-                    <th className="num">Age</th>
-                    <th className="num">CA/PA</th>
-                    <th className="num">{view.at_pa ? "PA score" : "Score"}</th>
-                    <th className="num">Wage</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {targets.map((r) => {
-                    const diff = area.best_score !== null ? r.score - area.best_score : null;
-                    return (
-                      <tr key={r.uid} className="squad-row" onClick={() => onOpen(r.uid)}>
-                        <td className="squad-who">
-                          <ListPhoto uid={r.uid} name={r.name} />
-                          <ListBadge kind="nation" uid={r.nation_uid} />
-                          <span>{r.name}</span>
-                        </td>
-                        <td className="muted">
-                          {r.club_uid != null ? (
-                            <span className="staff-club-cell">
-                              <ListBadge kind="club" uid={r.club_uid} />
-                              {r.club_name}
-                            </span>
-                          ) : (
-                            "Free agent"
-                          )}
-                        </td>
-                        <td className="muted">
-                          {preferredJobName(r.preferred_job) || staffJobLabel(r.job_type) || "—"}
-                        </td>
-                        <td className="num">{r.age ?? "—"}</td>
-                        <td className="num muted">
-                          {r.ca ?? "—"}/{r.pa ?? "—"}
-                        </td>
-                        <td className="num">
-                          <strong>{r.score.toFixed(1)}</strong>
-                          {diff !== null && diff > 0 && <span className="staff-gain"> +{diff.toFixed(1)}</span>}
-                        </td>
-                        <td className="num">{r.wage != null ? formatWage(r.wage, money) : "Free"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
             )}
           </section>
-        )}
-        </div>
-      </div>
+
+          {/* Separate Side-by-Side Cards: Club Staff (left) + Better Targets (right) */}
+          {activeArea && (
+            <div className="staff-split-cards">
+              <section className="card staff-detail-card" aria-label={`Club staff for ${activeArea.label}`}>
+                <div className="staff-detail-head">
+                  <div className="staff-detail-title-wrap">
+                    <div className="staff-detail-title-row">
+                      <h3>{activeArea.label}</h3>
+                      <span className={`staff-badge staff-badge-${activeStatus}`}>
+                        {STATUS_LABEL[activeStatus]}
+                      </span>
+                      {activeArea.parent_id === null && (
+                        <span className="staff-cap-readout">
+                          {roleCapLabel(activeArea.count, activeArea.singleton, caps[activeArea.id])}
+                          {openSlots > 0 ? ` · ${openSlots} open` : ""}
+                        </span>
+                      )}
+                      {activeArea.parent_id === null && !activeArea.singleton && (
+                        <label className="staff-cap-edit">
+                          <span className="muted">Board cap</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={50}
+                            value={caps[activeArea.id] ?? ""}
+                            onChange={(e) => updateCap(activeArea.id, e.target.value)}
+                            placeholder="—"
+                            aria-label={`Board cap for ${activeArea.label}`}
+                          />
+                        </label>
+                      )}
+                    </div>
+                    <p className="muted staff-key-attrs">
+                      Key attributes: {activeArea.key_attributes.map(attributeLabel).join(" · ")}
+                    </p>
+                  </div>
+                </div>
+
+                {activeArea.staff.length === 0 ? (
+                  <div className="staff-empty">
+                    <p className="muted">
+                      No one on your staff currently covers {activeArea.label}. Check Better targets to fill this role.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="staff-table-wrap">
+                    <table className="squad-table">
+                      <thead>
+                        <tr>
+                          <th>Staff</th>
+                          <th>Job</th>
+                          <th>Key Attrs</th>
+                          <th className="num">Age</th>
+                          <th className="num">CA/PA</th>
+                          <th className="num">{view.at_pa ? "PA score" : "Score"}</th>
+                          <th className="num">Wage</th>
+                          <th>Expires</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {activeArea.staff.map((m) => {
+                          const expiring = isExpiringSoon(m.contract_expires, view.game_date);
+                          return (
+                            <tr key={m.uid} className="squad-row" onClick={() => onOpen(m.uid)}>
+                              <td className="squad-who">
+                                <ListPhoto uid={m.uid} name={m.name} />
+                                <ListBadge kind="nation" uid={m.nation_uid} />
+                                <span>{m.name}</span>
+                              </td>
+                              <td className="muted">
+                                {staffJobLabel(m.job_type) || preferredJobName(m.preferred_job) || "—"}
+                              </td>
+                              <td className="staff-attrs-cell">{formatTopAttrs(m.top_attrs)}</td>
+                              <td className="num">{m.age ?? "—"}</td>
+                              <td className="num muted">
+                                {m.ca ?? "—"}/{m.pa ?? "—"}
+                              </td>
+                              <td className="num">
+                                <strong>{m.score.toFixed(1)}</strong>
+                                {view.at_pa && m.score_at_pa > m.score_now && (
+                                  <span className="muted"> ({m.score_now.toFixed(1)})</span>
+                                )}
+                              </td>
+                              <td className="num">{m.wage != null ? formatWage(m.wage, money) : "—"}</td>
+                              <td className={expiring ? "staff-expiring" : "muted"}>
+                                {formatMonthYear(m.contract_expires) || "—"}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+
+              <section className="card staff-detail-card" aria-label={`Better targets for ${activeArea.label}`}>
+                <div className="staff-detail-head">
+                  <div className="staff-detail-title-wrap">
+                    <div className="staff-detail-title-row">
+                      <h3>
+                        Better targets{" "}
+                        <span className="muted">
+                          {activeArea.best_score !== null
+                            ? `· beating ${activeArea.best_score.toFixed(1)}`
+                            : "· open role"}
+                        </span>
+                      </h3>
+                    </div>
+                  </div>
+                  <div className="squad-switch" role="group" aria-label="Target scope">
+                    <button
+                      type="button"
+                      aria-pressed={targetMode === "anywhere"}
+                      onClick={() => chooseTargetMode("anywhere")}
+                    >
+                      Best available
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={targetMode === "realistic"}
+                      onClick={() => chooseTargetMode("realistic")}
+                      title={
+                        club?.reputation_level
+                          ? "Keeps contracted staff within your club's realistic reputation reach and optional wage cap (free agents always pass)."
+                          : "Keeps contracted staff within realistic club reputation reach and optional wage cap."
+                      }
+                    >
+                      Realistic
+                    </button>
+                  </div>
+                </div>
+
+                <div className="squad-filter-bar staff-targets-bar">
+                  <div className="squad-toggles">
+                    <button type="button" className="squad-toggle" aria-pressed={freeOnly} onClick={toggleFree}>
+                      Free agents only
+                    </button>
+                    <button type="button" className="squad-toggle" aria-pressed={prefOnly} onClick={togglePref}>
+                      Preferred job match
+                    </button>
+                  </div>
+                  {realistic && (
+                    <label className="squad-limit">
+                      <span className="muted">Max wage/wk</span>
+                      <input
+                        type="text"
+                        value={typedWage ?? limitText(maxWageLimit, "wage", money)}
+                        onChange={(e) => {
+                          setWageProblem(null);
+                          setTypedWage(e.target.value);
+                        }}
+                        onBlur={applyWage}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") applyWage();
+                        }}
+                        placeholder="No cap"
+                        aria-label="Max weekly wage"
+                      />
+                    </label>
+                  )}
+                </div>
+                {wageProblem && <p className="field-error">{wageProblem}</p>}
+
+                {targetError ? (
+                  <p className="field-error">{targetError}</p>
+                ) : targets === null ? (
+                  <p className="muted">Looking…</p>
+                ) : targets.length === 0 ? (
+                  <p className="muted">No staff match these filters.</p>
+                ) : (
+                  <div className="staff-table-wrap">
+                    <table className="squad-table">
+                      <thead>
+                        <tr>
+                          <th>Staff</th>
+                          <th>Club</th>
+                          <th>Job</th>
+                          <th>Key Attrs</th>
+                          <th className="num">Age</th>
+                          <th className="num">CA/PA</th>
+                          <th className="num">{view.at_pa ? "PA score" : "Score"}</th>
+                          <th className="num">Wage</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {targets.map((r) => {
+                          const diff = activeArea.best_score !== null ? r.score - activeArea.best_score : null;
+                          return (
+                            <tr key={r.uid} className="squad-row" onClick={() => onOpen(r.uid)}>
+                              <td className="squad-who">
+                                <Star uid={r.uid} name={r.name} />
+                                <ListPhoto uid={r.uid} name={r.name} />
+                                <ListBadge kind="nation" uid={r.nation_uid} />
+                                <span>{r.name}</span>
+                              </td>
+                              <td className="muted">
+                                {r.club_uid != null ? (
+                                  <span className="staff-club-cell">
+                                    <ListBadge kind="club" uid={r.club_uid} />
+                                    {r.club_name}
+                                  </span>
+                                ) : (
+                                  <span className="staff-free">Free agent</span>
+                                )}
+                              </td>
+                              <td className="muted">
+                                {preferredJobName(r.preferred_job) || staffJobLabel(r.job_type) || "—"}
+                              </td>
+                              <td className="staff-attrs-cell">{formatTopAttrs(r.top_attrs)}</td>
+                              <td className="num">{r.age ?? "—"}</td>
+                              <td className="num muted">
+                                {r.ca ?? "—"}/{r.pa ?? "—"}
+                              </td>
+                              <td className="num">
+                                <strong>{r.score.toFixed(1)}</strong>
+                                {diff !== null && diff > 0 && (
+                                  <span className="staff-gain"> +{diff.toFixed(1)}</span>
+                                )}
+                              </td>
+                              <td className="num">{r.wage != null ? formatWage(r.wage, money) : "Free"}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
     </div>
   );
 }

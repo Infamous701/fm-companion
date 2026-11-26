@@ -30,6 +30,7 @@ import {
   type Target,
 } from "../lib/squad";
 import { Badge, ListBadge, ListPhoto } from "./Badge";
+import { Star } from "./Star";
 
 const MODE_KEY = "squad.options";
 const isMode = (v: unknown): v is OptionModeChoice => v === "anywhere" || v === "realistic";
@@ -236,6 +237,7 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
               <tr key={r.uid}>
                 <td className="squad-who">
                   <div className="squad-who-in">
+                    <Star uid={r.uid} name={r.name} />
                     <ListPhoto uid={r.uid} name={r.name} />
                     <ListBadge kind="nation" uid={r.nation_uid} />
                     <button type="button" className="link-button" onClick={() => onOpen(r.uid)}>
