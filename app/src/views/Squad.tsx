@@ -29,7 +29,10 @@ import {
   type Picked,
   type SquadViewChoice,
 } from "../lib/squad";
-import { roleCoverageCounts } from "../lib/staffSquad";
+import {
+  roleCoverageCounts,
+  type StaffCategoryTab,
+} from "../lib/staffSquad";
 
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: SquadView | null };
 type StaffLoad = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: StaffSquadView | null };
@@ -41,9 +44,16 @@ const VIEW_KEY = "squad.view";
 const TAB_KEY = "squad.tab";
 const SELECTED_KEY = "squad.selected";
 const PANEL_KEY = "squad.panel";
+const STAFF_CATEGORY_KEY = "squad.staff.category";
 const isView = (v: unknown): v is SquadViewChoice => v === "now" || v === "forecast" || v === "pa";
 const isTab = (v: unknown): v is SquadTab => v === "players" || v === "staff";
 const isPanel = (v: unknown): v is "depth" | "options" => v === "depth" || v === "options";
+const isStaffCategory = (v: unknown): v is StaffCategoryTab =>
+  v === "Coaching" || v === "Recruitment" || v === "Medical";
+const isCapsMap = (v: unknown): v is Record<string, number> =>
+  typeof v === "object" &&
+  v !== null &&
+  Object.values(v as Record<string, unknown>).every((n) => typeof n === "number" && Number.isFinite(n) && n > 0);
 const isPicked = (v: unknown): v is Picked => {
   if (typeof v !== "object" || v === null) return false;
   const o = v as Record<string, unknown>;
@@ -77,6 +87,10 @@ export function Squad() {
   const [openPerson, setOpenPerson] = useState<{ kind: "player" | "staff"; uid: number } | null>(null);
   // the panel under the club card: who covers the slot, or who could replace the starter
   const [panel, setPanel] = useState<"depth" | "options">(() => loadJson(PANEL_KEY, "depth", isPanel));
+  const [staffCategory, setStaffCategory] = useState<StaffCategoryTab>(() =>
+    loadJson(STAFF_CATEGORY_KEY, "Coaching", isStaffCategory),
+  );
+  const [staffCaps, setStaffCaps] = useState<Record<string, number>>({});
 
   const chooseSelected = (next: Picked) => {
     saveJson(SELECTED_KEY, next);
@@ -85,6 +99,10 @@ export function Squad() {
   const choosePanel = (next: "depth" | "options") => {
     saveJson(PANEL_KEY, next);
     setPanel(next);
+  };
+  const chooseStaffCategory = (next: StaffCategoryTab) => {
+    saveJson(STAFF_CATEGORY_KEY, next);
+    setStaffCategory(next);
   };
 
   useEffect(() => {
@@ -117,7 +135,13 @@ export function Squad() {
     setStaffLoad((prev) => (prev.state === "ready" ? prev : { state: "loading" }));
     api
       .staffSquad(mode === "pa")
-      .then((value) => !cancelled && setStaffLoad({ state: "ready", value }))
+      .then((value) => {
+        if (cancelled) return;
+        setStaffLoad({ state: "ready", value });
+        if (value) {
+          setStaffCaps(loadJson(`squad.staff.caps.${value.club_uid}`, {}, isCapsMap));
+        }
+      })
       .catch((e) => !cancelled && setStaffLoad({ state: "error", message: message(e) }));
     return () => {
       cancelled = true;
@@ -161,12 +185,28 @@ export function Squad() {
   const thisClub = club?.uid === view.club_uid ? club : null;
 
   const staffView = staffLoad.state === "ready" ? staffLoad.value : null;
+  const updateStaffCaps = (next: Record<string, number>) => {
+    setStaffCaps(next);
+    if (staffView) saveJson(`squad.staff.caps.${staffView.club_uid}`, next);
+  };
+
+  const saved = savedLabel(view.tactic?.saved_at);
+  const tacticCaption = view.tactic ? view.tactic.name || "Your tactic" : null;
+  const hasRoles = view.slots.some((s) => s.role != null);
+  const tacticTitle = [
+    saved && `${saved} (the tactic is read from the save file when you press Update).`,
+    hasRoles
+      ? "Using the saved tactic's roles (hover or click a slot to see its role)."
+      : "Roles are not read yet: each position uses the player's best role there.",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <div className="squad-screen">
-      <ClubHeader view={view} club={thisClub} tab={tab} staffView={staffView} />
+      <ClubHeader view={view} club={thisClub} tab={tab} staffView={staffView} staffCaps={staffCaps} />
       {thisClub && <ClubStrip club={thisClub} />}
-      <SquadToolbar view={view} tab={tab} onTab={chooseTab} mode={mode} onMode={chooseMode} />
+      <SquadToolbar tab={tab} onTab={chooseTab} mode={mode} onMode={chooseMode} />
       {tab === "staff" ? (
         staffLoad.state === "loading" ? (
           <p className="muted">Loading backroom staff…</p>
@@ -178,6 +218,10 @@ export function Squad() {
           <StaffSquad
             view={staffLoad.value}
             club={thisClub}
+            category={staffCategory}
+            onCategory={chooseStaffCategory}
+            caps={staffCaps}
+            onCapsChange={updateStaffCaps}
             onOpen={(uid) => setOpenPerson({ kind: "staff", uid })}
           />
         )
@@ -195,6 +239,8 @@ export function Squad() {
             others={view.other_positions}
             selected={slot?.index ?? null}
             selectedOther={other?.position ?? null}
+            caption={tacticCaption}
+            captionTitle={tacticTitle}
             onSelect={(i) => chooseSelected({ index: i, position: view.slots[i].position, other: false })}
             onSelectOther={(position) => chooseSelected({ index: 0, position, other: true })}
           />
@@ -227,11 +273,13 @@ function ClubHeader({
   club,
   tab,
   staffView,
+  staffCaps,
 }: {
   view: SquadView;
   club: ClubRow | null;
   tab: SquadTab;
   staffView: StaffSquadView | null;
+  staffCaps: Record<string, number>;
 }) {
   const { money } = useApp();
   const level = reputationLevelWord(club?.reputation_level);
@@ -241,7 +289,7 @@ function ClubHeader({
   const avgPa = club?.first_team_avg_pa != null ? Math.round(club.first_team_avg_pa) : null;
   const staffAvgCa = staffView?.avg_ca != null ? Math.round(staffView.avg_ca) : null;
   const staffAvgPa = staffView?.avg_pa != null ? Math.round(staffView.avg_pa) : null;
-  const staffCov = staffView ? roleCoverageCounts(staffView, {}) : null;
+  const staffCov = staffView ? roleCoverageCounts(staffView, staffCaps) : null;
   return (
     <header className="squad-head">
       <Badge kind="club" uid={view.club_uid} className="squad-crest" />
@@ -343,39 +391,19 @@ function ClubStrip({ club }: { club: ClubRow }) {
 }
 
 function SquadToolbar({
-  view,
   tab,
   onTab,
   mode,
   onMode,
 }: {
-  view: SquadView;
   tab: SquadTab;
   onTab: (t: SquadTab) => void;
   mode: SquadViewChoice;
   onMode: (m: SquadViewChoice) => void;
 }) {
-  const saved = savedLabel(view.tactic?.saved_at);
-  const caption = view.tactic ? view.tactic.name || "Your tactic" : null;
-  const hasRoles = view.slots.some((s) => s.role != null);
-  const title = [
-    saved && `${saved} (the tactic is read from the save file when you press Update).`,
-    hasRoles
-      ? "Using the saved tactic's roles (hover or click a slot to see its role)."
-      : "Roles are not read yet: each position uses the player's best role there.",
-  ]
-    .filter(Boolean)
-    .join(" ");
   return (
     <div className="squad-toolbar">
       <div className="squad-toolbar-left">
-        {tab === "players" && caption && (
-          <span className="squad-shape" title={title}>
-            {caption}
-          </span>
-        )}
-      </div>
-      <div className="squad-toolbar-center">
         <div className="squad-switch" role="group" aria-label="Squad view">
           <button type="button" aria-pressed={tab === "players"} onClick={() => onTab("players")}>
             Players
@@ -384,6 +412,9 @@ function SquadToolbar({
             Staff
           </button>
         </div>
+      </div>
+      <span className="squad-toolbar-sep" aria-hidden="true" />
+      <div className="squad-toolbar-right">
         <div
           className="squad-switch"
           role="group"
@@ -410,7 +441,6 @@ function SquadToolbar({
           })}
         </div>
       </div>
-      <div className="squad-toolbar-right" aria-hidden="true" />
     </div>
   );
 }

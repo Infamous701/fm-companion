@@ -49,6 +49,8 @@ export function SquadPitch({
   others,
   selected,
   selectedOther,
+  caption,
+  captionTitle,
   onSelect,
   onSelectOther,
 }: {
@@ -58,13 +60,15 @@ export function SquadPitch({
   /** The picked slot, unless a position the tactic does not use is picked. */
   selected: number | null;
   selectedOther: string | null;
+  caption?: string | null;
+  captionTitle?: string;
   onSelect: (index: number) => void;
   onSelectOther: (position: string) => void;
 }) {
   const { listBadges } = useApp();
   const spots = slotSpots(slots.map((s) => s.position));
   return (
-    <div className="squad-pitch-wrap">
+    <div className={`squad-pitch-wrap${caption ? " has-caption" : ""}`}>
       <div className="pitch squad-pitch" role="group" aria-label="Squad XI">
         <PitchLines />
         {others.map((o) => {
@@ -128,6 +132,11 @@ export function SquadPitch({
           );
         })}
       </div>
+      {caption && (
+        <div className="squad-pitch-caption" title={captionTitle}>
+          {caption}
+        </div>
+      )}
     </div>
   );
 }

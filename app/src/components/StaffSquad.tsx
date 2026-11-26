@@ -28,20 +28,13 @@ import {
 import { ListBadge, ListPhoto } from "./Badge";
 import { Star } from "./Star";
 
-const CATEGORY_KEY = "squad.staff.category";
 const TARGET_MODE_KEY = "squad.staff.options.mode";
 const FREE_ONLY_KEY = "squad.staff.options.free";
 const PREF_ONLY_KEY = "squad.staff.options.pref";
 
 type TargetMode = "anywhere" | "realistic";
 const isTargetMode = (v: unknown): v is TargetMode => v === "anywhere" || v === "realistic";
-const isCategory = (v: unknown): v is StaffCategoryTab =>
-  v === "Coaching" || v === "Recruitment" || v === "Medical";
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
-const isCapsMap = (v: unknown): v is Record<string, number> =>
-  typeof v === "object" &&
-  v !== null &&
-  Object.values(v as Record<string, unknown>).every((n) => typeof n === "number" && Number.isFinite(n) && n > 0);
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const STATUS_LABEL: Record<EffectiveRoleStatus, string> = {
@@ -54,16 +47,21 @@ const STATUS_LABEL: Record<EffectiveRoleStatus, string> = {
 export function StaffSquad({
   view,
   club,
+  category,
+  onCategory,
+  caps,
+  onCapsChange,
   onOpen,
 }: {
   view: StaffSquadView;
   club: ClubRow | null;
+  category: StaffCategoryTab;
+  onCategory: (next: StaffCategoryTab) => void;
+  caps: Record<string, number>;
+  onCapsChange: (next: Record<string, number>) => void;
   onOpen: (uid: number) => void;
 }) {
   const { dataVersion, money } = useApp();
-  const [category, setCategory] = useState<StaffCategoryTab>(() =>
-    loadJson(CATEGORY_KEY, "Coaching", isCategory),
-  );
   const [selectedByCat, setSelectedByCat] = useState<Record<string, string>>({});
   const [subAreaId, setSubAreaId] = useState<string | null>(null);
   const [targetMode, setTargetMode] = useState<TargetMode>(() =>
@@ -72,11 +70,9 @@ export function StaffSquad({
   const [freeOnly, setFreeOnly] = useState<boolean>(() => loadJson(FREE_ONLY_KEY, false, isBool));
   const [prefOnly, setPrefOnly] = useState<boolean>(() => loadJson(PREF_ONLY_KEY, false, isBool));
 
-  const capsKey = `squad.staff.caps.${view.club_uid}`;
-  const [caps, setCaps] = useState<Record<string, number>>(() => loadJson(capsKey, {}, isCapsMap));
   useEffect(() => {
-    setCaps(loadJson(capsKey, {}, isCapsMap));
-  }, [capsKey]);
+    setSubAreaId(null);
+  }, [category]);
 
   const wageKey = `squad.staff.maxWage.${view.club_uid}`;
   const storedWage = loadJson<number | null>(
@@ -159,12 +155,6 @@ export function StaffSquad({
     };
   }, [activeArea?.id, view.at_pa, aboveScore, freeOnly, realistic, effectiveMaxWage, prefOnly, dataVersion]);
 
-  const chooseCategory = (next: StaffCategoryTab) => {
-    saveJson(CATEGORY_KEY, next);
-    setCategory(next);
-    setSubAreaId(null);
-  };
-
   const chooseRole = (roleId: string) => {
     setSelectedByCat((prev) => ({ ...prev, [category]: roleId }));
     setSubAreaId(null);
@@ -180,8 +170,7 @@ export function StaffSquad({
       if (!Number.isFinite(n) || n <= 0) return;
       next[roleId] = Math.min(n, 50);
     }
-    setCaps(next);
-    saveJson(capsKey, next);
+    onCapsChange(next);
   };
 
   const chooseTargetMode = (m: TargetMode) => {
@@ -219,31 +208,32 @@ export function StaffSquad({
 
   return (
     <div className="staff-minimal">
-      {/* 3 Categories */}
-      <div className="staff-cat-bar" role="tablist" aria-label="Staff departments">
-        {STAFF_CATEGORIES.map((dept) => {
-          const info = departmentSummary(view, dept, caps);
-          const active = category === dept;
-          return (
-            <button
-              key={dept}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              className={`staff-cat-tab${active ? " is-active" : ""}`}
-              onClick={() => chooseCategory(dept)}
-            >
-              <span>{dept}</span>
-              <span className="staff-cat-count">{info.staffCount}</span>
-              {info.hasAttention && <span className="staff-attention-dot" title="Has vacant, thin, or over-cap roles" />}
-            </button>
-          );
-        })}
-      </div>
+      {/* Compact 2-Line Pill Card: Departments above Role Pills */}
+      <section className="card staff-pill-strip" aria-label={`${category} roles`}>
+        <div className="staff-cat-bar" role="tablist" aria-label="Staff departments">
+          {STAFF_CATEGORIES.map((dept) => {
+            const info = departmentSummary(view, dept, caps);
+            const active = category === dept;
+            return (
+              <button
+                key={dept}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={`staff-cat-tab${active ? " is-active" : ""}`}
+                onClick={() => onCategory(dept)}
+              >
+                <span>{dept}</span>
+                <span className="staff-cat-count">{info.staffCount}</span>
+                {info.hasAttention && (
+                  <span className="staff-attention-dot" title="Has vacant, thin, or over-cap roles" />
+                )}
+              </button>
+            );
+          })}
+        </div>
 
-      {/* Minimal 1-Row Role Pill Strip */}
-          <section className="card staff-pill-strip" aria-label={`${category} roles`}>
-            <div className="staff-pill-row">
+        <div className="staff-pill-row staff-pill-row-divided">
               {catRoles.map((r) => {
                 const kids = childAreas(view.areas, r.id);
                 const status = effectiveRoleStatus(r, kids, caps[r.id]);
