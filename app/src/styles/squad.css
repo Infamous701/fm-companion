@@ -1,11 +1,9 @@
-/* Squad screen: aligned header, club facts strip, toolbar, and 3-column body */
+/* Squad screen: aligned header, compact club facts strip, toolbar, and full-width 3-column body */
 .squad-screen {
   display: flex;
   flex-direction: column;
   gap: 10px;
   width: 100%;
-  max-width: 1920px;
-  margin: 0 auto;
   padding-top: 4px;
 }
 .squad-screen .card {
@@ -131,14 +129,16 @@
   font-size: 0.92rem;
 }
 .squad-club-strip {
-  padding: 6px 14px;
-  width: 100%;
+  padding: 6px 16px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
 }
 .squad-club-strip dl {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 6px 24px;
+  justify-content: center;
+  gap: 6px 22px;
   margin: 0;
 }
 .squad-club-strip dl > div {
@@ -247,17 +247,17 @@
 .squad-body {
   display: grid;
   grid-template-columns: auto minmax(400px, 1fr);
-  justify-content: start;
+  width: 100%;
   gap: 18px;
   align-items: start;
 }
 .squad-body-wide {
-  grid-template-columns: auto minmax(340px, 1fr) minmax(360px, 1.15fr);
+  grid-template-columns: auto minmax(340px, 1fr) minmax(360px, 1.25fr);
 }
 .squad-panels-grid {
   display: contents;
 }
-.squad-panel-bar-narrow {
+.squad-panel-bar.squad-panel-bar-narrow {
   display: none;
 }
 .squad-depth-head {
