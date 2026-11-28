@@ -2,8 +2,7 @@
 
 Research for milestone 4 (Best XI). Goal: know the user's formation and the role in each slot, so the Best XI can use
 the tactic they actually play instead of a shape the app picks. Done 2026-11-19 on FM27 27.1 (Xbox), save
-`Test G - PSG` (manager Test G at Paris Saint-Germain). **Status: the formation is read from the save file and checked
-by one controlled change; the roles, the players in each slot and the active tactic are not decoded yet.**
+`Test G - PSG` (manager Test G at Paris Saint-Germain). **Status (updated 2026-11-28): formation, in-possession tactic roles (`3b9592e`) and picked XI (`c7e3a36`) are decoded and read from Local `.fm` saves (schemas 15–17). Still open: Cloud saves (Xbox Connected Storage), active tactic selection when multiple tactics exist, and out-of-possession shape.**
 
 ## Summary
 

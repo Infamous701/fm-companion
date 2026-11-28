@@ -4,8 +4,7 @@ Research done alongside the build plan (`docs/design.md`). Each item says what i
 where it stands. Results live in their own docs; this file only tracks them. The project-wide list of what is
 open, deferred, unchecked or decided against is `docs/backlog.md`.
 
-Last verified 2026-11-14, after PR #8: every path below exists, and the numbers match `roles/fm27.json` (its
-`scoring._note`) and `docs/potential.md`.
+Last verified 2026-11-28: updated for the 10-position FM27 CA (RCA) model, 10-season growth forecast, role-rating calibration (1–20 CA-equivalent scale), and save-file tactic roles / picked XI.
 
 Status: **done**, **open** (a question we can still answer), **future** (wanted, not now), **parked** (set aside
 on purpose).
@@ -14,12 +13,12 @@ on purpose).
 
 | Item | Result | Where |
 |---|---|---|
-| Role ratings, in possession | Score fitted to the order FM27 lists roles in: key 3, preferable 1, unnecessary -1.5, position familiarity 0.12 per point, `moves_to` on four roles (Inside Forward, Inside Winger, Playmaking Winger to AMC; Advanced Centre-Back to DM), roles listed at positions rated 12+. Kendall tau 0.83 on 181 in-game lists, 0.80 on 35 never used for fitting. Foot, versatility and a pace boost ruled out. | `roles/fm27.json`, `fm-store::roles` |
-| CA from attributes | Per-position weighted sum. Displayed 1-20 values: about 4 CA error. Raw 0-100 values, max over the positions rated 15+, plus a cost for extra positions: about 2.1 CA, 72% within 2. Not exact. | `docs/potential.md` |
-| Attributes at PA | Per-position regression, then fitted onto the target CA. About 1.3-1.5 per attribute for young players who grow (1.13 over all held-out players); holds when extrapolating. The regression is used only inside its range (at most 40 CA of change, age held to 15-24 for growth); beyond that the CA fit spreads the rest by CA cost. A ceiling, not a forecast. | `docs/potential.md`, `models/fm27-potential.json`, `fm-store::potential` |
-| Which position the projection uses | The group of his best in-possession role's position (Messi: Free Role, so AMC), not his best-rated position. | `docs/potential.md` |
+| Role ratings, in possession | Score fitted to the order FM27 lists roles in (key 3, preferable 1, unnecessary -1.5, position familiarity, `moves_to`, 12+ threshold), later calibrated per position onto a CA-equivalent 1–20 scale (`c3d22e8`). | `roles/fm27.json`, `fm-store::roles` |
+| CA from attributes (10-position RCA) | Reverse-engineered 10-position FM27 CA formula and wired into role-focused PA projection (`8b9d35c`, `0769d6b`). | `docs/potential.md`, `models/fm27-potential.json`, `fm-store::potential` |
+| 10-season growth & peak forecast | 10-season FM27 growth, staff potential & transfer willingness analysis (#47, #48); 3-year growth forecast (`forecast_ca`, `role_forecast.*`) and realistic reputation floor shipped across Squad, Profiles, Compare and Players list. | `research/growth/`, `fm-store::forecast` |
+| User's tactic & picked XI from save files | Formation, in-possession tactic roles (`3b9592e`) and picked XI (`c7e3a36`) decoded from Local `.fm` saves (schemas 15–17). Cloud saves and active-tactic selection remain open. | `docs/tactics.md`, `crates/fm-save/`, `crates/fm-sync/src/tactic.rs` |
+| Attributes at PA | Per-position regression + CA fit, role-focused PA projection, exposed via 3-way `CA \| Forecast \| PA` toggle on Profiles, Compare and Squad. | `docs/potential.md`, `models/fm27-potential.json`, `fm-store::potential` |
 | Raw attribute export | `fm-cli raw-attributes --out file.csv`: CA, PA, positions and attributes as stored (0-100). | `crates/fm-cli/src/raw_attributes.rs` |
-| Role ratings and attributes at PA in the app | A Best roles card (top 5 role-and-position pairs), a `CA | PA` switch, the PA view with its changes, role highlighting in the Attributes card. Rust scoring checked against an independent JS version and 25 of the game's own role orders. | PR #8; `app/src/components/RolesCard.tsx`, `app/src/lib/roles.ts`, `app/src/lib/atPa.ts` |
 | Third-party role-weight table (FM24 roles, 0/1/3/5) | Not usable for FM27 role ratings (worse fit to the game's role order) or for CA (7.0 CA error against 2.3). | - |
 
 ## Open
@@ -32,13 +31,6 @@ every few in-game months.
 Real development of the same players in the same world. Tests the projection and the forecast directly, shows
 how CA changes turn into raw attribute changes, and whether learning a new position uses up growth. Also fixes
 the forecast's biggest weakness: young players' PA is re-rolled in a different save.
-
-### 3. Look for the published CA formula
-
-**Needs:** a web search; the raw-value CSVs we have.
-
-FM-Arena and FM Scout threads on attribute CA costs. If a real formula exists (per-position weights, feet, extra
-positions), check it against the raw data; it might close the last 2 CA.
 
 ### 4. Winger at ML/MR, and near-ties
 
@@ -55,24 +47,9 @@ in the app.
 CA from attributes would be about twice as accurate (2.1 against 4.1 CA) and the projection a little sharper.
 Only if a feature needs that precision.
 
-### 7. The user's tactic (formation and roles), for the milestone 4 Best XI
+### 7. The user's tactic: remaining save-file gaps
 
-**Needs:** the open items in `docs/tactics.md`: role byte to role name, the players in each slot, which saved tactic
-is active, a second save.
-
-Started 2026-11-19. The formation is read from the save file: each tactic is a packed record found by name, 11 slots
-with an in-possession and an out-of-possession position each (a position bitmask), checked by moving a striker to AMC
-and saving. Memory was tried first and set aside. Players are referred to by a short ID at person + 0x8.
-
-## Future
-
-### 1. Growth forecast: how far and how fast a player will grow
-
-**Status:** future (set aside 2026-11-13 in favour of showing the attributes at PA). **Needs:** the two scan
-databases we already have; no game time.
-
-Expected CA in about four years, with a range, and the chance of reaching PA, from age, CA, PA and personality.
-Would feed the attributes-at-PA model with a realistic target instead of PA. Plan and caveats: see below.
+**Needs:** Cloud saves (Xbox Connected Storage), active tactic selection when multiple saved tactics exist, and out-of-possession shape (`docs/tactics.md`). Formation, in-possession roles and picked XI are done for Local `.fm` saves.
 
 ## Parked
 
@@ -80,18 +57,13 @@ Would feed the attributes-at-PA model with a realistic target instead of PA. Pla
 
 Set aside 2026-11-13, restarted 2026-11-14, parked 2026-11-15. `roles/fm27.json` has 39 out-of-possession roles read from FM27 profile screenshots (key and preferable attributes, role lists per position). 164 role orders (80 Liverpool, 84 Arsenal) were collected; no scoring rule holds on the second club: the best rules fitted on Liverpool reach Kendall tau 0.52-0.57 on Arsenal (0.80 for in possession on a held-out club). Only the 12+ listing threshold and an Outlet penalty hold on both. Not shown in the app. Evidence, and what reopening it needs, in `docs/backlog.md`; data and scripts in `research/roles/`.
 
-## Attributes at PA in the app: what was built, what is left
+## Attributes at PA & Forecast in the app: what was built, what is left
 
-**Built (PR #8).** A `CA 172 | PA 200` switch above the Best roles and Attributes cards. In the PA view each
-attribute shows its projected value with the change beside it (green up, red down); determination, leadership,
-aggression and jumping reach are dashed (the model is off by 2-3 for them); the feet never change. The roles are
-re-rated on the projected attributes and a bare `PA` pill marks both card headings. Players at their ceiling get the
-same switch. No probability of reaching PA and no timeline is shown: that is item 1, not built.
+**Built (PR #8, #47–#48, `0769d6b`, `d6c19d5`, `8c5aa5c`, `c7e3a36`, `af2f3d0`, `326bd02`).** A 3-way `CA | Forecast | PA` switch on Player Profiles, Player Compare and Squad (and `CA | PA` on Staff Compare), backed by the 10-position FM27 CA (RCA) model, role-focused PA projection, and the 10-season / 3-year growth forecast (`forecast_ca`, `role_forecast.*`). Role-score filters/columns (`role.*`, `role_forecast.*`, `role_pa.*`) and `forecast_ca` filters are in the Players list.
 
-**Left, all in `docs/backlog.md`:** the Players list (stored projections, "at PA" columns and filters, role-fit
-columns), age gates and guard rails, a position picker for the projection, role-focused development.
+**Left, all in `docs/backlog.md`:** per-attribute "at PA" columns/filters in the Players list, age gates and guard rails, and a manual position picker for the projection.
 
-## Item 1 in detail: growth forecast
+## Historical note: original Item 1 plan (growth forecast, now built)
 
 **Question.** Given a player today (age, CA, PA, personality, club), what will his CA be in about four
 in-game years, how wide is the range, and how likely is he to reach his PA?

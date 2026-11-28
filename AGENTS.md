@@ -10,7 +10,7 @@ Read these before making architectural or data-model changes:
 - `docs/verification.md` — what has been checked against the running game, and what has not.
 - `docs/backlog.md` — deferred, open, unchecked, and out-of-scope items.
 - `CLAUDE.md` — detailed history of what is currently built across milestones.
-- `db/schema.sql` and `db/migrations/` — SQLite schema (currently version 15).
+- `db/schema.sql` and `db/migrations/` — SQLite schema (currently version 21).
 - `layouts/` — game memory layouts (offsets as data, e.g. `layouts/fm27-27.1.json`).
 
 ## Non-Negotiable Rules

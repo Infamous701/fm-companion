@@ -4,10 +4,7 @@ Everything we have discussed and not built, set aside, left unchecked or decided
 order itself is in `docs/design.md`; the research behind some items is in `docs/research.md`, which is kept in step
 with this file.
 
-Last updated 2026-11-19: milestone 4 started (section 1; the tactic research is in `docs/tactics.md`), formation dots
-updated (section 2), position and role filters for the Players list added (section 2). Before that 2026-11-18: section 7 brought up to date with PRs #19-#35 (shortlists, compare, save identity, the
-date cross-check removed, UI polish); merged branches checked and the Genie Scout weights kept in `research/roles/`, the database backup gone (section 5). Before that 2026-11-17: CI added (section 7), its deferred parts in sections 2 and 6; shortlist undo and later ideas added (section 2). Before that 2026-11-16: sections 1 and 7 brought up to date with PRs #13-#18; start screen extras added (section 2). Before that 2026-11-15, out-of-possession roles
-parked (section 2), and 2026-11-14, after PR #8 (role ratings, attributes at potential, the Best roles card).
+Last updated 2026-11-28: milestone 4 marked complete (tactic roles, picked XI, 3-way CA | Forecast | PA, Players role filters & See all in Players, Squad Staff tab with job suitability/willingness, 10-position CA & 10-season forecast models, UI polish & modular CSS); milestone 5 ("Open in FM") parked at the user's request; deferred items verified against the codebase. Before that 2026-11-19: milestone 4 started (`docs/tactics.md`). Before that 2026-11-18: PRs #19-#35, CI, shortlists, compare, save identity.
 
 **Status words:** **next** (the plan says so), **deferred** (wanted, not now), **parked** (set aside on purpose),
 **open** (a question we have not answered), **unchecked** (built, but not seen or measured), **skipped** (offered or
@@ -17,10 +14,11 @@ discussed, not done), **decided against** (said no, with the reason, so it does 
 
 | Item | Notes |
 |---|---|
-| Names for contract job types | All 15 preferred jobs are named (matched in FM on 2026-11-14) and shown in the staff profile. The Staff list's Job column is the contract job only, and every code in the data is named. 12, 22, 26, 34 and 50 are named from a 100% pairing with the preferred job, the rest from one person per code checked in FM. The Staff list has a Preferred job column (built in #13, `lib/staffColumns.ts`; the backlog said it was missing until 2026-11-18). Preferred 8 is named "Chairperson", but Florentino Pérez (President) has it too. |
-| National teams: what is left | The nation drawer (from profiles and the search box) and the profile lines are built (2026-11-18); the Nations screen was built and removed the same day at the user's request, so there is no list of nations to browse or sort. Not built: International filters in the filter panel and search box (the `intl_*` fields exist in the store), caps and goals (`INTERNATIONAL_PLAYER_DATA`). Unchecked: the women's view in the app, and the squads against the game's own screens. |
-| Milestone 4: Best XI, squad depth, better options (players and staff) | Started 2026-11-19: steps 1-2 built (role scores stored by the scan, schema 14; the Squad screen with best XI, best fit, depth and cover), step 2a, the redesign (15+ to play a position, first-team cover per slot count, future cover, drawn pitch with photos, club header and card), and step 3 (the shape of the user's tactic, read from a Local save by the scan; the best-fit shape and the Your tactic | Best fit switch were built and then removed on 2026-11-19 at the user's request, so a save that cannot be read gives no XI, only the reason). Review of step 3 (2026-11-19), deferred minors: the tactic's name is read as ASCII text (a localised or accented name breaks; it is length-prefixed in the save, which would be exact); the back-three slots are drawn in the order the save holds them, not by side; the saves folder is guessed from `USERPROFILE\Documents` (a redirected Documents folder is missed; the "not found" note does not name the folders; no setting, only `FM_GAMES`); every scan decompresses the save again (0.5-4.6 s; skip when its size and time match the stored read); a few format rules are still in Rust (exactly one goalkeeper, the printable range, the 256-byte header search); `fm_save::fixtures` ships in the library; the plan's scan-level test of the tactic step was not written (only `find_save_tactic` is tested). Left from step 3, in `docs/tactics.md`: the tactic's roles (the role byte is not a stable number: needs a controlled experiment), Cloud saves (Xbox Connected Storage under `SystemAppData\wgs`), which tactic is "in use" once the user has more than one (the user had one on 2026-11-19), and the out-of-possession shape. Built since (2026-11-20): step 4, Transfer targets (the top 10 at a position, Best available or Realistic, with age, Wonderkids, Contract ending and Transfer listed filters), every position on the pitch (blank spots for positions the tactic does not use, each opening Squad and Transfer targets) and the role picker (step B). Not built: step 5, staff (jobs, cover, better staff elsewhere), sort options for the targets and the hidden link to the Players list (both below). The user wants their best starting XI, enough cover in every position, and players or staff elsewhere who are better now or will be. The formation can be read from the save file (`docs/tactics.md`; roles, the players in each slot and the active tactic still to decode); a best-fitting shape chosen by the app is the fallback. Needs role scores for whole squads (see "Position and role filters" in section 2). |
-| `fm-input`, milestone 5; Mac support | In `docs/design.md`; not started. Mac support (milestone 3) is parked: the user has no Mac (2026-11-17). |
+| Milestone 4: Squad (Players & Staff) — **done**, follow-ups only | Complete as of 2026-11-28 (schema 21): tactic shape, roles and picked XI read from Local `.fm` saves; 3-way `CA \| Forecast \| PA` mode; depth, cover and Transfer targets with realistic reputation floor and "See all in Players"; Squad Staff tab with 3-department pills, coverage gaps, upgrade targets, job suitability and willingness rings. Remaining follow-ups: Transfer targets sort options and Transfer-listed vs Loan-listed split (section 2), plus save-file tactic gaps: Cloud saves (Xbox Connected Storage under `SystemAppData\wgs`), picking the active tactic when multiple exist, out-of-possession shape, non-ASCII tactic names, skipping re-decompression when size and mtime match, redirected Documents folder / saves-folder setting, and a scan-level tactic test. |
+| National teams: what is left | The nation drawer (from profiles and the search box) and profile lines are built (2026-11-18); the Nations screen was removed at the user's request. Not built: dedicated International section in the filter panel / search box (`intl_*` fields exist in `fm-store::query`), caps and goals (`INTERNATIONAL_PLAYER_DATA`). Unchecked: the women's view in the app, and the squads against the game's own screens. |
+| Names for contract job types | All 15 preferred jobs and every contract job code in the data are named. Minor edge case: Preferred 8 is named "Chairperson", but Florentino Pérez (President) has it too. |
+| `fm-input` (milestone 5, "Open in FM") | **Parked (2026-11-28)** at the user's request ("do this later"). |
+| Mac support (milestone 3) | **Parked (2026-11-17)**: the user has no Mac. |
 
 ## 2. Features not built
 
@@ -109,51 +107,24 @@ on the finances, not stored: the app shows the balance.
   Greece, Wales, Scotland, Northern Ireland, Liechtenstein's FC Vaduz, the USA and Canada), and Chelsea Women. The
   cut-offs are midpoints between the nearest clubs read on either side, so a club right at a cut-off may differ.
 
-### Attributes at PA
+### Attributes at PA (remaining deferred items)
 
-- **In the Players list (deferred):** projections stored at scan time (not computed on open), "at PA" attribute
-  columns, filters such as "finishing at PA 17+", and a best-role-at-PA column. Same for role fit: a column and filter
-  on a chosen role.
+Role-focused PA projection (10-position FM27 CA model), the 3-year/10-season growth forecast (`forecast_ca`, `role_forecast.*`), and Players-list role filters/columns (`role.*`, `role_forecast.*`, `role_pa.*`) are built. What remains deferred:
+
+- **Per-attribute "at PA" columns & filters in the Players list (deferred):** e.g. "finishing at PA 17+", which would require storing projected attributes per player at scan time.
 - **Age gates and guard rails (postponed by the user, 2026-11-13):**
   - Growth stops early in the data (median CA change by age at the start: 21-22 +2, 23-24 0, 25-26 -1, 27-28 -5,
     29-30 -16), so a PA above CA for a player over about 27 is a leftover number.
   - Ideas: a note for ages 24-27 ("little growth left"); no projection from 28 ("past his growth years"); refuse a
     CA gap beyond about 60; cap a single attribute's jump to the largest seen for that attribute and age.
-  - Today only the range limits are in (the regression covers at most 40 CA, age held to 15-24 for growth, the rest
-    spread by CA cost), so Messi at 43 gives sane numbers for "if his CA were 200", not a forecast.
-- **A position picker (offered):** choose which of his positions rated 15+ drives the projection. It defaults to the
-  best role's position today. It matters with a lot of CA to find (Messi, +103 CA: acceleration 17 as an AMC against 15
-  as a winger) and barely with a little (1-2 points at +28).
-- **Role-focused development (idea, not validated):** "if trained as a Free Role" would steer the growth towards the
-  role's key and preferable attributes, like individual role training. The scans do not record training focus, so
-  how strong the steer is would be our choice, not measured. It would have to be labelled an estimate.
-- **Growth forecast (future):** expected CA in about four years with a range, and the chance of reaching PA. Full
-  plan and caveats in `docs/research.md` (item 1).
+- **A manual position picker (offered):** choose which of a player's positions rated 15+ drives the projection (defaults to his best role's position today).
 
-### Position and role filters in the Players list (discussed 2026-11-19, deferred by the user)
+### Position-rating extras in the Players list (deferred)
 
-Asked for: show every player who is best at a given position or role. Overlaps with the role-fit column under
-Attributes at PA above.
-
-- **Positions, mostly there already:** `pos st,aml` (best position, one per player) and the Position ratings section of
-  the filter panel (min/max per `pos.<P>`). Small gaps, about half a day:
-  - a search-box word for a rating (`st 15` = ST rated 15+);
-  - position ratings as list columns, so the list sorts by ST rating;
-  - optionally the game's familiarity words as toggles (Natural 20, Accomplished 15-19, ...), like `WordToggles` for
-    the club levels.
-- **Roles, not possible today:** role scores are computed only when a profile opens (`fm-store::roles::rate`), so the
-  list cannot filter or sort on them. Options weighed:
-  - **A. Best role only:** best role, its position and score as three player columns, stored at scan time. Filter
-    "best role is Advanced Playmaker". Tiny.
-  - **B. Every role offered (recommended, includes A):** a table of the score for each role at each position rated 12+,
-    filled at scan time (a schema migration; roughly 2-3M rows, to be measured against the write time and size).
-    Gives a Role picker in the filter panel, a minimum score, a sortable Role score column, and a search word such as
-    `role ap 70`. A few days. Later the same scores feed "role score at PA" and the milestone 4 Best XI.
-  - **C. Computed in SQL per query:** decided against for now; attributes are stored as rows, so it would have to pivot
-    them on every query.
-- **Open before B:** the `scoring` block was fitted to order roles *within one player* (the game's list). Ranking
-  *different players* at one role has not been tested; the position-familiarity term may favour or punish players
-  unlike the game. Spot-check against the game's own screens (e.g. a scout's or the squad view's role ratings).
+Role filters, sortable role-score columns (`role.*`, `role_forecast.*`, `role_pa.*`), and `role <name> <score>` search syntax are built (`af2f3d0`, `76de011`, `326bd02`). Small position-rating extras still not built:
+- a search-box word for a position rating (`st 15` = ST rated 15+);
+- position ratings as sortable list columns;
+- familiarity word toggles (Natural 20, Accomplished 15-19, ...) in the filter panel, like `WordToggles` for club levels.
 
 ### Shortlists: undo and later ideas (offered 2026-11-17, deferred by the user)
 
@@ -180,8 +151,7 @@ Attributes at PA above.
 
 ### Start screen extras (offered 2026-11-16, deferred by the user)
 
-The start screen (`components/StartScreen.tsx`) has the greeting, the steps, a tip and the drawn pitch
-(`components/PitchArt.tsx`). Three additions were liked and set aside:
+Note: as of `6e58329`, the app enters automatically once the database and settings load, so the start screen is mainly seen on first run / while loading. Three additions were liked earlier and set aside:
 
 - **Quick-start buttons (deferred):** beside Get started, shortcuts such as My squad, Wonderkids and Free agents, each
   opening the Players list with that quick filter (`lib/quick.ts`). Not on the first-run welcome (the database is
@@ -258,8 +228,7 @@ DLL's size or hash as well as its version.
 
 | Item | What it needs |
 |---|---|
-| **Track one save over time** | The user plays the Liverpool save on; a scan and a `fm-cli raw-attributes` export every few in-game months. Tests the projection and any forecast on one world, and removes the "young players' PA is re-rolled in another save" problem. |
-| **Published CA formula** | A web search (FM-Arena, FM Scout threads on attribute CA costs). If one exists, check it against the raw-value exports; it may close the last ~2 CA. |
+| **Track one save over time** | The user plays the Liverpool save on; a scan and a `fm-cli raw-attributes` export every few in-game months. Tests the projection and forecast on one world, and removes the "young players' PA is re-rolled in another save" problem. |
 | **Winger at ML/MR, and near-ties** | More in-game role lists of wide players. The one systematic miss left in the role order; only worth it if it shows up as a problem in the app. |
 | **Raw 0-100 attributes in the database** | A schema migration and a scanner change. CA from attributes would be about twice as accurate (2.1 against 4.1 CA) and the projection a little sharper. Only if a feature needs it. |
 
@@ -321,6 +290,10 @@ DLL's size or hash as well as its version.
 
 ## 7. Closed recently
 
+- 2026-11-20 – 2026-11-28 (PRs #38-#49 and main commits through `7be0807`):
+  - **Milestone 4 complete (Squad Players & Staff, schemas 14–21):** tactic shape, tactic roles (`3b9592e`) and picked XI (`c7e3a36`) read from Local `.fm` saves; 3-way `CA | Forecast | PA` mode on Squad, Player Profile (`d6c19d5`) and Player Compare (`8c5aa5c`), plus `CA | PA` on Staff Compare (#49); Squad state persistence (`326bd02`); Squad Staff tab with 3-department pills, coverage gaps, upgrade targets, job suitability/willingness filters, top jobs with willingness rings and shortlist stars (`2d0cccc`–`a21b00b`).
+  - **Models & Players list:** 10-season peak / 3-year growth forecast and realistic transfer-willingness reputation filter (#47, #48); 10-position FM27 CA (RCA) formula and role-focused PA projection (`8b9d35c`, `0769d6b`); role ratings calibrated onto 1–20 CA-equivalent scale (`c3d22e8`); Players list role filters/columns, Reputation section, Forecast filters, Contract Ending quick filter, and "See all in Players" re-enabled from Squad Transfer targets (`af2f3d0`, `f5693e1`, `326bd02`, `84621ea`).
+  - **Platform, National teams & UI polish:** FM 27.1 layout + nearest-match warning (#39); Verify tab removed (#40); National teams & national staff (#42); Clubs table parity (#38); auto-enter app on startup (`6e58329`); modular CSS, shared focus trap, Squad 3-column layout and accessibility polish (`006a8dc`, `ea83e1e`, `7be0807`).
 - PRs #32-#35 merged 2026-11-17:
   - Save identity (#32, #33): a save is the game's save name plus its Cloud/Local flag (`SAVE_SYSTEM + 0x28`, `+ 0x78`;
     schema version 11), so two careers with the same manager name are two saves. Tests show a rewind leaves other saves
@@ -361,21 +334,16 @@ DLL's size or hash as well as its version.
 - `docs/research.md` verified against the repo and brought up to date (2026-11-14); a stale "nothing in the app uses
   it yet" line in `docs/potential.md` fixed.
 
-## Better options review (2026-11-19), deferred minors
+## 8. Squad & Transfer targets — deferred items and review minors
 
-- The value limit starts as "no limit" until the club card loads, so Realistic can query twice and flash; if the club card fails it stays unlimited with no sign.
-- The value box rounds (26.4M shows as "26M") while the query uses the exact balance.
-- Own players out on loan may be listed as options if the scan stores the borrowing club in `club_uid` (`loan_from_club_uid` is never written): check against the game.
-- An invalid limit leaves the text and alert up; no `aria-invalid`/`aria-describedby`; the Depth | Transfer targets switch is not a tablist; "Looking…" has no `aria-live`.
-- The panel choice (Depth or Transfer targets) is not remembered.
-- Test gaps: women's club with male candidates, PA view with limits, no manager club, limit 0 or over 200, staff on the top wage, month and year wage conversion in `limitFromText`.
-
-- Transfer targets: a link under the top 10 that opens the Players list with the position (rated 15+) and the Realistic limits as filters (`targetFilters` in `lib/squad.ts`, tested, unused). Built and checked, then hidden at the user's request (2026-11-20): the list cannot filter on a role's score, so it shows more than the targets, your own players included. Needs a role or position score filter first (see the Players-list role filters item).
-
-- Squad step B, the role picker, is built (2026-11-20; see CLAUDE.md). Not done: remembering the picked role, a role picker in the cover/depth verdicts of a slot (a slot's Depth still judges cover on the starter's role).
-- Squad, other positions: no cover verdict, no future cover, no cap on the list but the "Show all" fold; the blank spots show no player.
-- Squad all-positions review (2026-11-20), deferred minors: Tab order puts the dim spots before the XI in the pitch and the group is still labelled "Best XI"; an empty dim spot prints its position twice; at the narrowest pitch width a dim spot 14-15% of the height from a used token (4-3-3 AMC under ST, DM under MC, WBL/WBR over DL/DR) can still be partly covered; the role-less options query joins the 15+ rating twice; the role-less tie-break is not tested against squad.rs's.
-
-- Transfer targets, sort options (2026-11-20, asked for later): sort the top 10 by best score, youngest, cheapest, or wage; today it is always best score first. Needs an `order` in `OptionsQuery` and a control in `BetterOptions`.
-- Transfer targets filters: a contract-ending window other than a year, a "listed for transfer" versus "listed for loan" split (today either), and a club-reputation gap limit.
-- Review of the role picker and target filters (2026-11-20), deferred minors: one error message slot is shared by the age and the money boxes (a valid entry in one hides the other's error); the empty list says "Nobody matches these filters." whenever a filter is on, even if nobody beats the bar without them; the bar in a picked role can be a youth or B-team player (the spec says the club's best); a failed `squad_role` or `roles_at` shows as an empty list, not an error; `isTargetFilters` checks types but not the 14-60 range; "Transfer listed" also matches loan-listed (the tooltip says so); the filters effect keys on `JSON.stringify(filters)` where `filters` would do; store tests lack the exact boundaries (age equal to the limits, Wonderkid 21 vs 22 and PA 149 vs 150, an already-expired contract, a contract ending exactly a year out).
+- **Transfer targets, sort options (asked for later):** sort the top 10 by best score, youngest, cheapest, or wage; today it is always best score first. Needs an `order` in `OptionsQuery` and a control in `BetterOptions`.
+- **Transfer targets filters:** a contract-ending window other than a year, and a "listed for transfer" versus "listed for loan" split (today `OptionFilters.listed` matches either).
+- **Squad role picker:** remembering the picked role, and using a picked role in the cover/depth verdicts of a slot (a slot's Depth still judges cover on the starter's role).
+- **Save-file tactic minors:** Cloud saves (Xbox Connected Storage), active tactic selection when multiple tactics exist, out-of-possession shape, length-prefixed UTF-8 tactic names (currently ASCII), skipping re-decompression when size and mtime match, redirected Documents folder / saves-folder setting, and a scan-level tactic test.
+- **Other deferred minors (2026-11-19/20 reviews):**
+  - The value limit starts as "no limit" until the club card loads, so Realistic can query twice and flash; if the club card fails it stays unlimited with no sign; the value box rounds (`26.4M` -> `26M`) while the query uses the exact balance.
+  - Own players out on loan may be listed as options if the scan stores the borrowing club in `club_uid` (`loan_from_club_uid` is never written): check against the game.
+  - An invalid limit leaves the text and alert up; no `aria-invalid`/`aria-describedby`; the Depth | Transfer targets switch is not a tablist; "Looking…" has no `aria-live`.
+  - One error message slot is shared by the age and money boxes; empty list says "Nobody matches these filters." whenever a filter is on even if nobody beats the bar without them; failed `squad_role` or `roles_at` shows as empty rather than an error; `isTargetFilters` does not check the 14-60 range.
+  - Tab order puts dim spots before the XI on the pitch; at narrowest pitch width a dim spot 14-15% from a used token can be partly covered; the role-less options query joins the 15+ rating twice.
+  - Test gaps: women's club with male candidates, PA view with limits, no manager club, limit 0 or over 200, staff on top wage, month/year wage conversion in `limitFromText`, exact age/Wonderkid/contract-expiry boundaries in store tests.

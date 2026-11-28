@@ -212,16 +212,16 @@ Milestone 1 ends when `fm-cli scan` fills the database from a live save and a sp
 
 Status (2026-11-10): steps 1 to 9 are built and run against FM27. A full save (217,623 players, 121,718 staff, 40,106 clubs) scans and writes in under a minute into a 659 MB database. What has and has not been checked against the game is in `docs/verification.md`. The formal 20-player spot-check of the stored data is deferred to the verification view in milestone 2.
 
-Status (2026-11-17): milestone 1 and milestone 2 are built. Milestone 2's last item, the shortlists (named lists per save, a default list, notes, a Shortlists screen), is done; what is deferred or open is in `docs/backlog.md`.
+Status (2026-11-28): milestones 1, 2, 4 and 6 (club finances and facilities) are built. Milestone 3 (Mac scanner) and milestone 5 ("Open in FM") are parked. What is deferred, open or unchecked is in `docs/backlog.md`.
 
-| Milestone | Delivers |
-| --- | --- |
-| 1 | Windows scanner writing players, staff and clubs to SQLite |
-| 2 | Desktop app: player, staff and club lists with stacked filters, profiles, shortlist |
-| 3 | Mac scanner |
-| 4 | Best XI, squad analysis, recommended players and staff |
-| 5 | "Open in FM" search hand-off |
-| 6 | Club finances and facilities, once their offsets are found |
+| Milestone | Delivers | Status |
+| --- | --- | --- |
+| 1 | Windows scanner writing players, staff and clubs to SQLite | Done |
+| 2 | Desktop app: player, staff and club lists with stacked filters, profiles, shortlist | Done |
+| 3 | Mac scanner | Parked (no Mac) |
+| 4 | Best XI, squad analysis, recommended players and staff | Done |
+| 5 | "Open in FM" search hand-off | Parked (2026-11-28) |
+| 6 | Club finances and facilities, once their offsets are found | Done |
 
 ## Risks and open questions
 
