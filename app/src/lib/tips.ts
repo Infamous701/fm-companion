@@ -77,7 +77,6 @@ export const TIPS: Tip[] = [
   { id: "staff-job-filters", added: "2026-11-27", text: "On the Staff screen, open Job in Filters to pick a job, switch between CA and PA rating, and filter by FM willing (10+, 15+, or 20)." },
   { id: "players-role-filter", added: "2026-11-22", text: "Filter and sort the Players list by any role: pick a position on the pitch in Ability to see its roles, use the Columns menu, or type e.g. role ap 17 in the search box." },
   { id: "nav-shortcuts", added: "2026-11-28", text: "Press Alt+1 through Alt+6 to jump directly between Players, Staff, Clubs, Squad, Shortlists and Database." },
-  { id: "settings-tips", added: "2026-11-28", text: "Open Settings (Ctrl+,) and switch to Tips & Shortcuts to browse every tip and keyboard shortcut anytime." },
 ];
 
 /**

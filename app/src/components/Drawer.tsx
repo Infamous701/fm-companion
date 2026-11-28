@@ -1,11 +1,9 @@
 import { createContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useFocusTrap } from "../lib/useFocusTrap";
 import { CloseIcon } from "./Icons";
 
 /** The room in the drawer's top bar after the close button: what is inside the drawer can put its own controls there (a portal into it). */
 export const DrawerSlot = createContext<HTMLElement | null>(null);
-
-const FOCUSABLE =
-  'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 /**
  * A panel that slides in from the right over the page, so the list behind it keeps its place.
@@ -25,13 +23,7 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, closeLabe
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const panelRef = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
-    panelRef.current?.focus();
-    return () => {
-      prev?.focus?.();
-    };
-  }, []);
+  useFocusTrap(panelRef);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -39,26 +31,6 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, closeLabe
       const typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT");
       if (e.key === "Escape" && !e.defaultPrevented) {
         onClose();
-      } else if (e.key === "Tab" && panelRef.current) {
-        const nodes = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-          (el) => el.offsetParent !== null,
-        );
-        if (nodes.length === 0) {
-          e.preventDefault();
-          panelRef.current.focus();
-          return;
-        }
-        const first = nodes[0];
-        const last = nodes[nodes.length - 1];
-        if (e.shiftKey) {
-          if (document.activeElement === first || !panelRef.current.contains(document.activeElement)) {
-            e.preventDefault();
-            last.focus();
-          }
-        } else if (document.activeElement === last || !panelRef.current.contains(document.activeElement)) {
-          e.preventDefault();
-          first.focus();
-        }
       } else if (!typing && e.key === "ArrowUp" && onPrev) {
         e.preventDefault();
         onPrev();

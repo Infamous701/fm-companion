@@ -1286,17 +1286,6 @@ table.list td .sub.clip {
   margin: 0;
 }
 
-.modal-tabs {
-  margin: 0;
-  gap: 16px;
-  border-bottom: 0;
-}
-
-.modal-tabs button {
-  padding: 2px 0 4px;
-  font-size: 1rem;
-}
-
 .set-seg button {
   display: inline-flex;
   align-items: center;
@@ -1309,71 +1298,6 @@ table.list td .sub.clip {
   display: inline-flex;
   align-items: center;
   gap: 1px;
-}
-
-.shortcuts-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 8px 20px;
-  margin: 8px 0 4px;
-}
-
-.shortcut-item {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.shortcut-item dt {
-  flex: none;
-  white-space: nowrap;
-}
-
-.shortcut-item dd {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.86rem;
-  text-align: right;
-}
-
-.tips-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 18px;
-  margin-bottom: 8px;
-}
-
-.tips-head h3 {
-  margin: 0;
-}
-
-.tips-search {
-  width: 220px;
-  max-width: 55%;
-  padding: 4px 10px;
-  font-size: 0.86rem;
-}
-
-.tips-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.tips-list li {
-  padding: 7px 0;
-  border-bottom: 1px solid var(--border);
-  font-size: 0.9rem;
-  color: var(--text);
-}
-
-.tips-list li:last-child {
-  border-bottom: 0;
 }
 
 .modal-bar .spacer {

@@ -203,6 +203,15 @@ staff and clubs. Windows first, Mac later.
 - Tauri 2 shell with a React + TypeScript UI under `app/` (milestone 2 onwards).
 - SQLite is the only data store.
 
+## UI conventions
+
+- **React + TypeScript**: Named `export function` components in `app/src/components/` and top-level views in `app/src/views/`, with inline prop types and brief JSDoc comments describing behaviour and keyboard shortcuts.
+- **Plain modular CSS + tokens (no Tailwind)**: Feature stylesheets live in `app/src/styles/` and are imported in cascade order by `app/src/styles.css`. Every colour must come from a CSS custom property in `app/src/styles/tokens.css` (enforced by `app/src/lib/themeCss.test.ts`, along with WCAG contrast and OKLab spacing).
+- **Minimal inline styles**: Use semantic CSS classes; reserve inline `style={...}` for genuinely dynamic values (e.g. coordinates, menu positions, or per-instance CSS variables like `--dd-w`).
+- **Icons**: Import `lucide-react` icons only through `app/src/components/Icons.tsx`.
+- **Logic and tests in `app/src/lib/`**: Keep `.tsx` components thin; put pure state/formatting/navigation logic in `app/src/lib/*.ts` with Vitest tests alongside them.
+- **Overlays and accessibility**: Modals and drawers set `role="dialog"` + `aria-modal="true"`, trap and restore focus with `useFocusTrap` (`app/src/lib/useFocusTrap.ts`), and close on `Escape` when `!e.defaultPrevented`.
+
 ## Rules
 
 - The scanner is strictly read-only. Open the game process with read and query rights only.
