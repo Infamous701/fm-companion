@@ -27,6 +27,7 @@ import {
   type StaffCategoryTab,
 } from "../lib/staffSquad";
 import { ListBadge, ListPhoto } from "./Badge";
+import { CompareButton } from "./CompareButton";
 import { Star } from "./Star";
 
 const TARGET_MODE_KEY = "squad.staff.options.mode";
@@ -360,6 +361,7 @@ export function StaffSquad({
                             <tr key={m.uid}>
                               <td className="squad-who">
                                 <div className="squad-who-in">
+                                  <CompareButton uid={m.uid} name={m.name} kind="staff" />
                                   <ListPhoto uid={m.uid} name={m.name} />
                                   <ListBadge kind="nation" uid={m.nation_uid} />
                                   <button type="button" className="link-button" onClick={() => onOpen(m.uid)}>
@@ -501,6 +503,7 @@ export function StaffSquad({
                               <td className="squad-who">
                                 <div className="squad-who-in">
                                   <Star uid={r.uid} name={r.name} />
+                                  <CompareButton uid={r.uid} name={r.name} kind="staff" />
                                   <ListPhoto uid={r.uid} name={r.name} />
                                   <ListBadge kind="nation" uid={r.nation_uid} />
                                   <button type="button" className="link-button" onClick={() => onOpen(r.uid)}>

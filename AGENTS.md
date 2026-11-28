@@ -27,6 +27,7 @@ Read these before making architectural or data-model changes:
 
 - **Be explicit about verification**: Anything requiring the running game cannot be verified by unit tests. State clearly what was verified, what was not, the exact command to run against FM, and the expected output. Do not claim a step works until it has been verified.
 - **Start-screen tips**: For every new user-facing feature, check `app/src/lib/tips.ts` and add a one-sentence tip (ending in a full stop, stating what to do and where) if a user could miss it. Remove or reword tips when behaviour changes. State in your report which tip was added, or why none was.
+- **UI screenshots**: After finishing any UI-related change, automatically capture and share screenshots from the live desktop app (using the `windows-ui-check` workflow against a scratch copy of `fm-companion.db` and an isolated `WEBVIEW2_USER_DATA_FOLDER`, never the root database).
 - **Branch naming**: Name branches after the work (e.g. `claude/color-themes`, `feat/staff-list`), not random words.
 
 ## Core Commands

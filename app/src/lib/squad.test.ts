@@ -2,7 +2,7 @@ import type { OtherPosition, SlotPick } from "../bindings";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MONEY, type MoneySetting } from "./money";
 import { POSITION_SPOTS } from "./pitch";
-import { coverLabel, DEPTH_SHOWN, depthRows, keepSlot, ageFromText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, targetPlayersAsk, TARGETS_SHOWN, toggleRole, limitsKey, limitText, OPTION_MODES, savedLabel, scoreHeading, shortRoleName, slotEmptyText, slotSpots, SQUAD_VIEWS, suggestedLimits } from "./squad";
+import { coverLabel, DEPTH_SHOWN, depthEntryTeamLabel, depthRows, depthTeamGroups, filterDepthByStatus, filterDepthByTeams, keepSlot, ageFromText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_DEPTH_STATUS, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, targetPlayersAsk, TARGETS_SHOWN, toggleDepthTeam, toggleRole, limitsKey, limitText, OPTION_MODES, savedLabel, scoreHeading, shortRoleName, slotEmptyText, slotSpots, SQUAD_VIEWS, suggestedLimits } from "./squad";
 
 describe("slotSpots", () => {
   it("puts a lone position on its spot", () => {
@@ -81,6 +81,62 @@ describe("depthRows", () => {
   });
   it("leaves a short list alone", () => {
     expect(depthRows([1, 2], false)).toEqual([1, 2]);
+  });
+});
+
+describe("squad depth team pills", () => {
+  const sample = [
+    { uid: 1, first_team: true, team_type: 0 },
+    { uid: 2, first_team: false, team_type: 11 },
+    { uid: 3, first_team: false, team_type: 3 },
+    { uid: 4, first_team: false, team_type: 36 },
+    { uid: 5, first_team: false, team_type: 10 },
+  ];
+
+  it("maps team_type to readable names with first_team fallback", () => {
+    expect(depthEntryTeamLabel({ first_team: true, team_type: 0 })).toBe("First team");
+    expect(depthEntryTeamLabel({ first_team: false, team_type: 3 })).toBe("B team");
+    expect(depthEntryTeamLabel({ first_team: false, team_type: 10 })).toBe("U21");
+    expect(depthEntryTeamLabel({ first_team: false, team_type: 11 })).toBe("U19");
+    expect(depthEntryTeamLabel({ first_team: false, team_type: null })).toBe("Youth / B team");
+  });
+
+  it("groups and orders only the teams present in the depth list", () => {
+    expect(depthTeamGroups(sample)).toEqual([
+      { label: "First team", count: 1 },
+      { label: "B team", count: 1 },
+      { label: "U21", count: 1 },
+      { label: "U19", count: 2 },
+    ]);
+  });
+
+  it("filters by selected teams and falls back to all when none match", () => {
+    expect(filterDepthByTeams(sample, []).map((x) => x.uid)).toEqual([1, 2, 3, 4, 5]);
+    expect(filterDepthByTeams(sample, ["First team", "U21"]).map((x) => x.uid)).toEqual([1, 5]);
+    expect(filterDepthByTeams(sample, ["U19"]).map((x) => x.uid)).toEqual([2, 4]);
+    expect(filterDepthByTeams(sample, ["U18"]).map((x) => x.uid)).toEqual([1, 2, 3, 4, 5]);
+    expect(toggleDepthTeam(["First team"], "U21")).toEqual(["First team", "U21"]);
+    expect(toggleDepthTeam(["First team", "U21"], "First team")).toEqual(["U21"]);
+  });
+
+  it("filters squad depth by contract ending window, transfer listed, and loan listed", () => {
+    const entries = [
+      { uid: 1, contract_expires: "2026-12-01", transfer_listed: true, listed_for_loan: false },
+      { uid: 2, contract_expires: "2027-06-30", transfer_listed: false, listed_for_loan: true },
+      { uid: 3, contract_expires: "2029-06-30", transfer_listed: false, listed_for_loan: false },
+    ];
+    expect(filterDepthByStatus(entries, NO_DEPTH_STATUS, "2026-07-20").map((x) => x.uid)).toEqual([1, 2, 3]);
+    expect(
+      filterDepthByStatus(entries, { ...NO_DEPTH_STATUS, contract_ending: true, contract_ending_months: 6 }, "2026-07-20").map((x) => x.uid),
+    ).toEqual([1]);
+    expect(
+      filterDepthByStatus(entries, { ...NO_DEPTH_STATUS, contract_ending: true, contract_ending_months: 12 }, "2026-07-20").map((x) => x.uid),
+    ).toEqual([1, 2]);
+    expect(filterDepthByStatus(entries, { ...NO_DEPTH_STATUS, transfer_listed: true }, "2026-07-20").map((x) => x.uid)).toEqual([1]);
+    expect(filterDepthByStatus(entries, { ...NO_DEPTH_STATUS, loan_listed: true }, "2026-07-20").map((x) => x.uid)).toEqual([2]);
+    expect(
+      filterDepthByStatus(entries, { ...NO_DEPTH_STATUS, transfer_listed: true, loan_listed: true }, "2026-07-20").map((x) => x.uid),
+    ).toEqual([1, 2]);
   });
 });
 
@@ -224,8 +280,8 @@ describe("better options", () => {
     expect(gapLabel(16, null)).toBe("");
   });
 
-  it("lists ten targets and links the rest to Players", () => {
-    expect(TARGETS_SHOWN).toBe(10);
+  it("lists fifteen targets and links the rest to Players", () => {
+    expect(TARGETS_SHOWN).toBe(15);
   });
 
   it("builds the Players filters for a slot", () => {

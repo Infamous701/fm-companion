@@ -489,6 +489,18 @@ starts_at: number | null, nation_uid: number | null,
  */
 first_team: boolean, 
 /**
+ * The player's team type code (`0` = first team, `3` = B team, `10` = U21, `11`/`36` = U19, `12` = U18, ...).
+ */
+team_type: number | null, 
+/**
+ * Listed for transfer by his club.
+ */
+transfer_listed: boolean, 
+/**
+ * Listed for loan by his club.
+ */
+listed_for_loan: boolean, 
+/**
  * The same role's score with his attributes at PA, when there is one.
  */
 score_at_pa: number | null, 

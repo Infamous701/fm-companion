@@ -77,6 +77,12 @@ pub struct DepthEntry {
     pub nation_uid: Option<u32>,
     /// In the first team: only first-team players count as cover (youth and B-team players are shown dimmed).
     pub first_team: bool,
+    /// The player's team type code (`0` = first team, `3` = B team, `10` = U21, `11`/`36` = U19, `12` = U18, ...).
+    pub team_type: Option<i64>,
+    /// Listed for transfer by his club.
+    pub transfer_listed: bool,
+    /// Listed for loan by his club.
+    pub listed_for_loan: bool,
     /// The same role's score with his attributes at PA, when there is one.
     pub score_at_pa: Option<f64>,
     /// Future cover for this slot: not in the first team or the XI, but within the gap of the starter at PA (or now, for
@@ -317,6 +323,9 @@ struct Best {
     score_at_pa: Option<f64>,
     nation_uid: Option<u32>,
     first_team: bool,
+    team_type: Option<i64>,
+    transfer_listed: bool,
+    listed_for_loan: bool,
 }
 
 impl Store {
@@ -353,7 +362,8 @@ impl Store {
         let mut st = self.conn.prepare(&format!(
             "SELECT r.person_uid, pe.display_name, COALESCE(NULLIF(pe.common_name, ''), NULLIF(pe.last_name, ''), pe.display_name),
                     {age}, c.expires_on, r.score, r.score_at_pa, pe.nation_uid, COALESCE(t.team_type, -1),
-                    pl.value, c.weekly_wage, COALESCE(pl.current_ability, 0), COALESCE(pl.potential_ability, 0)
+                    pl.value, c.weekly_wage, COALESCE(pl.current_ability, 0), COALESCE(pl.potential_ability, 0),
+                    IFNULL(c.transfer_listed, 0), IFNULL(c.listed_for_loan, 0)
              FROM contract c
              JOIN player_role r ON r.person_uid = c.person_uid AND r.position = ?2 AND r.role = ?3
              JOIN player_position pp ON pp.person_uid = r.person_uid AND pp.position = r.position AND pp.rating >= ?4
@@ -368,6 +378,7 @@ impl Store {
             let uid: u32 = r.get(0)?;
             let (now, pa): (f64, Option<f64>) = (r.get(5)?, r.get(6)?);
             let (ca_val, pa_val): (i64, i64) = (r.get(11)?, r.get(12)?);
+            let raw_tt: i64 = r.get(8)?;
             Ok(DepthEntry {
                 uid,
                 name: r.get(1)?,
@@ -382,7 +393,10 @@ impl Store {
                 starter: false,
                 starts_at: starts_in.get(&uid).copied(),
                 nation_uid: r.get(7)?,
-                first_team: r.get::<_, i64>(8)? == 0,
+                first_team: raw_tt == 0,
+                team_type: (raw_tt >= 0).then_some(raw_tt),
+                transfer_listed: r.get::<_, i64>(13)? != 0,
+                listed_for_loan: r.get::<_, i64>(14)? != 0,
                 score_at_pa: pa,
                 future: false,
             })
@@ -567,7 +581,8 @@ impl Store {
                         COALESCE(t.team_type, -1),
                         COALESCE(NULLIF(pe.common_name, ''), NULLIF(pe.last_name, ''), pe.display_name),
                         {age}, c.expires_on, pl.value, c.weekly_wage,
-                        COALESCE(pl.current_ability, 0), COALESCE(pl.potential_ability, 0)
+                        COALESCE(pl.current_ability, 0), COALESCE(pl.potential_ability, 0),
+                        IFNULL(c.transfer_listed, 0), IFNULL(c.listed_for_loan, 0)
                  FROM contract c
                  JOIN player_role r ON r.person_uid = c.person_uid
                  JOIN player_position pp ON pp.person_uid = r.person_uid AND pp.position = r.position AND pp.rating >= ?2
@@ -580,6 +595,7 @@ impl Store {
             let rows = st.query_map(params![club_uid, MIN_SQUAD_RATING], |r| {
                 let ca_val: i64 = r.get(13)?;
                 let pa_val: i64 = r.get(14)?;
+                let raw_tt: i64 = r.get(7)?;
                 Ok((
                     r.get::<_, u32>(0)?,
                     Best {
@@ -594,7 +610,10 @@ impl Store {
                         score: r.get(4)?,
                         score_at_pa: r.get(5)?,
                         nation_uid: r.get(6)?,
-                        first_team: r.get::<_, i64>(7)? == 0,
+                        first_team: raw_tt == 0,
+                        team_type: (raw_tt >= 0).then_some(raw_tt),
+                        transfer_listed: r.get::<_, i64>(15)? != 0,
+                        listed_for_loan: r.get::<_, i64>(16)? != 0,
                     },
                     r.get::<_, String>(2)?,
                 ))
@@ -719,6 +738,9 @@ impl Store {
                         starts_at: starts_in.get(u).copied(),
                         nation_uid: b.nation_uid,
                         first_team: b.first_team,
+                        team_type: b.team_type,
+                        transfer_listed: b.transfer_listed,
+                        listed_for_loan: b.listed_for_loan,
                         score_at_pa: b.score_at_pa,
                         future: false,
                     })
@@ -769,6 +791,9 @@ impl Store {
                             starts_at: starts_in.get(u).copied(),
                             nation_uid: b.nation_uid,
                             first_team: b.first_team,
+                            team_type: b.team_type,
+                            transfer_listed: b.transfer_listed,
+                            listed_for_loan: b.listed_for_loan,
                             score_at_pa: b.score_at_pa,
                             future: false,
                         })

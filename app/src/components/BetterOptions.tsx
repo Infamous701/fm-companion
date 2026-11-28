@@ -32,6 +32,7 @@ import {
   type Target,
 } from "../lib/squad";
 import { Badge, ListBadge, ListPhoto } from "./Badge";
+import { CompareButton } from "./CompareButton";
 import { Star } from "./Star";
 
 const MODE_KEY = "squad.options";
@@ -358,6 +359,7 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
                 <td className="squad-who">
                   <div className="squad-who-in">
                     <Star uid={r.uid} name={r.name} />
+                    <CompareButton uid={r.uid} name={r.name} kind="player" />
                     <ListPhoto uid={r.uid} name={r.name} />
                     <ListBadge kind="nation" uid={r.nation_uid} />
                     <button type="button" className="link-button" onClick={() => onOpen(r.uid)}>

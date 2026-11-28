@@ -5,6 +5,7 @@ import { parseAmount } from "./filters";
 import { abbreviate, unitsPerPound, type MoneySetting } from "./money";
 import { POSITION_SPOTS } from "./pitch";
 import { addMonths } from "./quick";
+import { teamTypeName } from "./teamType";
 
 /** Where the screen says the club is not known (the same sentence as the My team quick filter). */
 export const NO_CLUB_TEXT = "Your club is not known: the latest scan found no club for your manager";
@@ -73,6 +74,82 @@ export const DEPTH_SHOWN = 5;
 
 export function depthRows<T>(rows: T[], all: boolean): T[] {
   return all ? rows : rows.slice(0, DEPTH_SHOWN);
+}
+
+const DEPTH_TEAM_ORDER = ["First team", "Reserves", "B team", "2nd team", "3rd team", "U23", "U21", "U20", "U19", "U18", "Other team"];
+
+/** Human-readable team label for a Squad Depth row (e.g. "First team", "U21", "U19", "B team"). */
+export function depthEntryTeamLabel(e: Pick<DepthEntry, "first_team" | "team_type">): string {
+  if (e.team_type != null) return teamTypeName(e.team_type);
+  return e.first_team ? "First team" : "Youth / B team";
+}
+
+/** Distinct team buckets present in a depth list, ordered from First team down to youth squads. */
+export function depthTeamGroups(depth: readonly Pick<DepthEntry, "first_team" | "team_type">[]): { label: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const e of depth) {
+    const label = depthEntryTeamLabel(e);
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  const rank = (label: string) => {
+    const idx = DEPTH_TEAM_ORDER.indexOf(label);
+    return idx >= 0 ? idx : DEPTH_TEAM_ORDER.length;
+  };
+  return [...counts.entries()]
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => rank(a.label) - rank(b.label) || a.label.localeCompare(b.label));
+}
+
+/** Filter a depth list to the selected team labels; empty selection (or none present) shows everyone. */
+export function filterDepthByTeams<T extends Pick<DepthEntry, "first_team" | "team_type">>(
+  depth: readonly T[],
+  selected: readonly string[],
+): T[] {
+  if (selected.length === 0) return [...depth];
+  const active = selected.filter((lbl) => depth.some((e) => depthEntryTeamLabel(e) === lbl));
+  if (active.length === 0) return [...depth];
+  return depth.filter((e) => active.includes(depthEntryTeamLabel(e)));
+}
+
+/** Toggle a team label in a multi-select team filter. */
+export function toggleDepthTeam(selected: readonly string[], label: string): string[] {
+  return selected.includes(label) ? selected.filter((x) => x !== label) : [...selected, label];
+}
+
+/** Status filters for Squad Depth (Contract ending + Transfer listed + Loan listed). */
+export interface DepthStatusFilters {
+  contract_ending: boolean;
+  contract_ending_months: ContractWindowMonths;
+  transfer_listed: boolean;
+  loan_listed: boolean;
+}
+
+export const NO_DEPTH_STATUS: DepthStatusFilters = {
+  contract_ending: false,
+  contract_ending_months: 12,
+  transfer_listed: false,
+  loan_listed: false,
+};
+
+/** Filter a depth list by contract expiry window and transfer/loan listing flags. */
+export function filterDepthByStatus<
+  T extends Pick<DepthEntry, "contract_expires" | "transfer_listed" | "listed_for_loan">,
+>(depth: readonly T[], status: DepthStatusFilters, gameDate?: string): T[] {
+  const cutoff = status.contract_ending && gameDate ? addMonths(gameDate, status.contract_ending_months) : null;
+  return depth.filter((e) => {
+    if (status.contract_ending) {
+      if (!e.contract_expires) return false;
+      if (gameDate && cutoff && (e.contract_expires < gameDate || e.contract_expires > cutoff)) return false;
+    }
+    if (status.transfer_listed && status.loan_listed) {
+      if (!e.transfer_listed && !e.listed_for_loan) return false;
+    } else if (status.transfer_listed) {
+      if (!e.transfer_listed) return false;
+    } else if (status.loan_listed) {
+      if (!e.listed_for_loan) return false;
+    }
+    return true;
+  });
 }
 
 export function slotEmptyText(): string {
@@ -217,7 +294,7 @@ export function suggestedLimits(balance: number | null | undefined, topWage: num
 export const MIN_SQUAD_RATING = 15;
 
 /** How many transfer targets a slot lists; the Players screen has the rest. */
-export const TARGETS_SHOWN = 10;
+export const TARGETS_SHOWN = 15;
 
 /**
  * Not used yet (the link from the targets to the Players list is hidden; docs/backlog.md). The Players list that matches a slot's transfer targets as nearly as the list's filters can: everyone rated 15+ at

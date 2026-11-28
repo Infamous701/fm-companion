@@ -242,6 +242,9 @@ staff and clubs. Windows first, Mac later.
   if a user could miss it (a shortcut, a hidden gesture, a setting, a screen-specific behaviour). One sentence,
   ending in a full stop, saying what to do and where; true of the app as built. Say in the report which tip was
   added, or why none was. Remove or reword a tip when the feature it describes changes.
+- After finishing any UI-related change, automatically capture and share screenshots from the live desktop app
+  (using the `windows-ui-check` workflow against a scratch copy of `fm-companion.db` and an isolated
+  `WEBVIEW2_USER_DATA_FOLDER`, never the root database).
 
 ## Commands
 

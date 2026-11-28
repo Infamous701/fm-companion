@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import type { ClubRow, DepthEntry, OtherPosition, SlotPick, SquadMode, SquadView, StaffSquadView } from "../bindings";
 import { Badge, ListBadge, ListPhoto } from "../components/Badge";
 import { BetterOptions } from "../components/BetterOptions";
+import { CompareButton } from "../components/CompareButton";
+import { CompareTrayBar } from "../components/CompareTray";
 import { Dropdown } from "../components/Dropdown";
 import { Drawer } from "../components/Drawer";
 import { OpenPerson } from "../components/ClubProfileView";
@@ -15,9 +17,14 @@ import { formatMoney, formatWage } from "../lib/money";
 import { loadJson, saveJson } from "../lib/persist";
 import { abilityBand, ratingBand } from "../lib/ratings";
 import {
-  depthRows,
+  CONTRACT_WINDOWS,
+  depthEntryTeamLabel,
+  depthTeamGroups,
+  filterDepthByStatus,
+  filterDepthByTeams,
   NEEDS_RESCAN_TEXT,
   NO_CLUB_TEXT,
+  NO_DEPTH_STATUS,
   NO_TACTIC_TEXT,
   otherTarget,
   resolvePick,
@@ -26,6 +33,8 @@ import {
   slotEmptyText,
   slotTarget,
   SQUAD_VIEWS,
+  toggleDepthTeam,
+  type DepthStatusFilters,
   type Picked,
   type SquadViewChoice,
 } from "../lib/squad";
@@ -209,6 +218,9 @@ export function Squad() {
       <ClubHeader view={view} club={thisClub} tab={tab} staffView={staffView} staffCaps={staffCaps} />
       {thisClub && <ClubStrip club={thisClub} />}
       <SquadToolbar tab={tab} onTab={chooseTab} mode={mode} onMode={chooseMode} />
+      <div className="squad-tray-wrap">
+        <CompareTrayBar />
+      </div>
       {staffVisited && (
         <div className={tab !== "staff" ? "squad-tab-hidden" : undefined}>
           {staffLoad.state === "loading" ? (
@@ -296,7 +308,7 @@ function ClubHeader({
   const staffAvgPa = staffView?.avg_pa != null ? Math.round(staffView.avg_pa) : null;
   const staffCov = staffView ? roleCoverageCounts(staffView, staffCaps) : null;
   return (
-    <header className="squad-head">
+    <header className="card squad-head">
       <Badge kind="club" uid={view.club_uid} className="squad-crest" />
       <div className="squad-head-text">
         <h2 className="squad-title">{view.club_name}</h2>
@@ -450,6 +462,100 @@ function SquadToolbar({
   );
 }
 
+/** Multi-select team & status filter pills for Squad Depth. */
+function DepthFilters({
+  depth,
+  selectedTeams,
+  onTeams,
+  status,
+  onStatus,
+}: {
+  depth: DepthEntry[];
+  selectedTeams: string[];
+  onTeams: (next: string[]) => void;
+  status: DepthStatusFilters;
+  onStatus: (next: DepthStatusFilters) => void;
+}) {
+  if (depth.length === 0) return null;
+  const groups = depthTeamGroups(depth);
+  const active = selectedTeams.filter((lbl) => groups.some((g) => g.label === lbl));
+  return (
+    <>
+      {groups.length >= 2 && (
+        <div className="squad-options-roles" role="group" aria-label="Filter squad depth by team">
+          <div className="squad-toggles">
+            <button
+              type="button"
+              className="squad-toggle"
+              aria-pressed={active.length === 0}
+              onClick={() => onTeams([])}
+            >
+              All ({depth.length})
+            </button>
+            {groups.map((g) => (
+              <button
+                key={g.label}
+                type="button"
+                className="squad-toggle"
+                aria-pressed={active.includes(g.label)}
+                onClick={() => onTeams(toggleDepthTeam(active, g.label))}
+              >
+                {g.label} ({g.count})
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="squad-options-bar squad-filter-bar">
+        <div className="squad-toggles" role="group" aria-label="Filter squad depth by status">
+          <button
+            type="button"
+            className="squad-toggle"
+            aria-pressed={status.contract_ending}
+            title="The contract ends within the chosen window"
+            onClick={() => onStatus({ ...status, contract_ending: !status.contract_ending })}
+          >
+            Contract ending
+          </button>
+          {status.contract_ending && (
+            <span className="squad-contract-win" role="radiogroup" aria-label="Contract ending within">
+              {CONTRACT_WINDOWS.map((w) => (
+                <button
+                  key={w.months}
+                  type="button"
+                  role="radio"
+                  aria-checked={status.contract_ending_months === w.months}
+                  onClick={() => onStatus({ ...status, contract_ending_months: w.months })}
+                >
+                  {w.label}
+                </button>
+              ))}
+            </span>
+          )}
+          <button
+            type="button"
+            className="squad-toggle"
+            aria-pressed={status.transfer_listed}
+            title="Listed for transfer"
+            onClick={() => onStatus({ ...status, transfer_listed: !status.transfer_listed })}
+          >
+            Transfer listed
+          </button>
+          <button
+            type="button"
+            className="squad-toggle"
+            aria-pressed={status.loan_listed}
+            title="Listed for loan"
+            onClick={() => onStatus({ ...status, loan_listed: !status.loan_listed })}
+          >
+            Loan listed
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 /** The club's players at a position, ranked; nobody starts here (a position the tactic does not use, or one role picked). */
 function RankPanel({
   position,
@@ -458,6 +564,7 @@ function RankPanel({
   slots,
   atPa,
   mode,
+  gameDate,
   rolePicker,
   onOpen,
 }: {
@@ -467,12 +574,14 @@ function RankPanel({
   slots: SlotPick[];
   atPa: boolean;
   mode: SquadMode;
+  gameDate?: string;
   rolePicker?: React.ReactNode;
   onOpen: (uid: number) => void;
 }) {
   const { money } = useApp();
-  const [all, setAll] = useState(false);
-  const rows = depthRows(depth, all);
+  const [teams, setTeams] = useState<string[]>([]);
+  const [status, setStatus] = useState<DepthStatusFilters>(NO_DEPTH_STATUS);
+  const rows = filterDepthByStatus(filterDepthByTeams(depth, teams), status, gameDate);
   const abilityLabel = mode === "forecast" ? "3Y" : atPa ? "PA" : "CA";
   return (
     <section className="card squad-depth" aria-label={`Squad at ${position}`}>
@@ -482,60 +591,57 @@ function RankPanel({
         </h3>
         {rolePicker}
       </div>
+      <DepthFilters depth={depth} selectedTeams={teams} onTeams={setTeams} status={status} onStatus={setStatus} />
       {depth.length === 0 ? (
         <p className="muted">{slotEmptyText()}</p>
+      ) : rows.length === 0 ? (
+        <p className="muted">No squad players match these filters.</p>
       ) : (
-        <>
-          <table className="squad-table">
-            <thead>
-              <tr>
-                <th>Player</th>
-                <th className="num">Age</th>
-                <th className="num">Value</th>
-                <th className="num">Wage</th>
-                <th className="squad-contract">Contract</th>
-                <th className="num">{abilityLabel}</th>
-                <th className="num">Role Rating</th>
+        <table className="squad-table">
+          <thead>
+            <tr>
+              <th>Player</th>
+              <th className="num">Age</th>
+              <th className="num">Value</th>
+              <th className="num">Wage</th>
+              <th className="squad-contract">Contract</th>
+              <th className="num">{abilityLabel}</th>
+              <th className="num">Role Rating</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((e) => (
+              <tr key={e.uid} data-dim={!e.first_team}>
+                <td className="squad-who">
+                  <div className="squad-who-in">
+                    <CompareButton uid={e.uid} name={e.name} kind="player" />
+                    <ListPhoto uid={e.uid} name={e.name} />
+                    <ListBadge kind="nation" uid={e.nation_uid} />
+                    <button type="button" className="link-button" onClick={() => onOpen(e.uid)}>
+                      {e.name}
+                    </button>
+                    {e.starts_at !== null && slots[e.starts_at] && (
+                      <span className="squad-tag starts" title="He starts in your XI, at another position">
+                        Starts at {slots[e.starts_at].position}
+                      </span>
+                    )}
+                    {!e.first_team && (
+                      <span className="squad-tag" title={depthEntryTeamLabel(e)}>
+                        {depthEntryTeamLabel(e)}
+                      </span>
+                    )}
+                  </div>
+                </td>
+                <td className="num squad-age">{e.age ?? ""}</td>
+                <td className="num squad-age">{e.value == null ? "" : formatMoney(e.value, money)}</td>
+                <td className="num squad-age">{e.wage == null ? "" : formatWage(e.wage, money)}</td>
+                <td className="squad-contract">{e.contract_expires ? formatMonthYear(e.contract_expires) : ""}</td>
+                <td className={`num rated ${abilityBand(e.ability)}`}>{e.ability}</td>
+                <td className={`num rated ${ratingBand(e.score)}`}>{e.score.toFixed(1)}</td>
               </tr>
-            </thead>
-            <tbody>
-              {rows.map((e) => (
-                <tr key={e.uid} data-dim={!e.first_team}>
-                  <td className="squad-who">
-                    <div className="squad-who-in">
-                      <ListPhoto uid={e.uid} name={e.name} />
-                      <ListBadge kind="nation" uid={e.nation_uid} />
-                      <button type="button" className="link-button" onClick={() => onOpen(e.uid)}>
-                        {e.name}
-                      </button>
-                      {e.starts_at !== null && slots[e.starts_at] && (
-                        <span className="squad-tag starts" title="He starts in your XI, at another position">
-                          Starts at {slots[e.starts_at].position}
-                        </span>
-                      )}
-                      {!e.first_team && (
-                        <span className="squad-tag" title="Youth or B team">
-                          Youth / B team
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="num squad-age">{e.age ?? ""}</td>
-                  <td className="num squad-age">{e.value == null ? "" : formatMoney(e.value, money)}</td>
-                  <td className="num squad-age">{e.wage == null ? "" : formatWage(e.wage, money)}</td>
-                  <td className="squad-contract">{e.contract_expires ? formatMonthYear(e.contract_expires) : ""}</td>
-                  <td className={`num rated ${abilityBand(e.ability)}`}>{e.ability}</td>
-                  <td className={`num rated ${ratingBand(e.score)}`}>{e.score.toFixed(1)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {depth.length > rows.length && (
-            <button type="button" className="btn quiet squad-more" onClick={() => setAll(true)}>
-              Show all ({depth.length})
-            </button>
-          )}
-        </>
+            ))}
+          </tbody>
+        </table>
       )}
     </section>
   );
@@ -628,14 +734,14 @@ function SidePanels({
       <div className="squad-col-depth">
         {role !== null ? (
           ready ? (
-            <RankPanel position={position} note={`as ${role}`} depth={ready.rows} slots={view.slots} atPa={view.at_pa} mode={view.mode} rolePicker={rolePicker} onOpen={onOpen} />
+            <RankPanel position={position} note={`as ${role}`} depth={ready.rows} slots={view.slots} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} rolePicker={rolePicker} onOpen={onOpen} />
           ) : (
             <p className="muted">Looking…</p>
           )
         ) : other ? (
-          <RankPanel position={other.position} note="not in your formation" depth={other.depth} slots={view.slots} atPa={view.at_pa} mode={view.mode} rolePicker={rolePicker} onOpen={onOpen} />
+          <RankPanel position={other.position} note="not in your formation" depth={other.depth} slots={view.slots} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} rolePicker={rolePicker} onOpen={onOpen} />
         ) : (
-          slot && <DepthPanel key={slot.index} slot={slot} atPa={view.at_pa} mode={view.mode} rolePicker={rolePicker} onOpen={onOpen} />
+          slot && <DepthPanel key={slot.index} slot={slot} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} rolePicker={rolePicker} onOpen={onOpen} />
         )}
       </div>
       <div className="squad-col-options">
@@ -653,18 +759,21 @@ function DepthPanel({
   slot,
   atPa,
   mode,
+  gameDate,
   rolePicker,
   onOpen,
 }: {
   slot: SlotPick;
   atPa: boolean;
   mode: SquadMode;
+  gameDate?: string;
   rolePicker?: React.ReactNode;
   onOpen: (uid: number) => void;
 }) {
   const { money } = useApp();
-  const [all, setAll] = useState(false);
-  const rows = depthRows(slot.depth, all);
+  const [teams, setTeams] = useState<string[]>([]);
+  const [status, setStatus] = useState<DepthStatusFilters>(NO_DEPTH_STATUS);
+  const rows = filterDepthByStatus(filterDepthByTeams(slot.depth, teams), status, gameDate);
   const abilityLabel = mode === "forecast" ? "3Y" : atPa ? "PA" : "CA";
   return (
     <section className="card squad-depth" aria-label={`Depth at ${slot.position}`}>
@@ -674,63 +783,60 @@ function DepthPanel({
         </h3>
         {rolePicker}
       </div>
+      <DepthFilters depth={slot.depth} selectedTeams={teams} onTeams={setTeams} status={status} onStatus={setStatus} />
       {slot.depth.length === 0 ? (
         <p className="muted">{slotEmptyText()}</p>
+      ) : rows.length === 0 ? (
+        <p className="muted">No squad players match these filters.</p>
       ) : (
-        <>
-          <table className="squad-table">
-            <thead>
-              <tr>
-                <th>Player</th>
-                <th className="num">Age</th>
-                <th className="num">Value</th>
-                <th className="num">Wage</th>
-                <th className="squad-contract">Contract</th>
-                <th className="num">{abilityLabel}</th>
-                <th className="num">Role Rating</th>
+        <table className="squad-table">
+          <thead>
+            <tr>
+              <th>Player</th>
+              <th className="num">Age</th>
+              <th className="num">Value</th>
+              <th className="num">Wage</th>
+              <th className="squad-contract">Contract</th>
+              <th className="num">{abilityLabel}</th>
+              <th className="num">Role Rating</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((e) => (
+              <tr key={e.uid} data-starter={e.starter} data-dim={!e.first_team}>
+                <td className="squad-who">
+                  <div className="squad-who-in">
+                    <CompareButton uid={e.uid} name={e.name} kind="player" />
+                    <ListPhoto uid={e.uid} name={e.name} />
+                    <ListBadge kind="nation" uid={e.nation_uid} />
+                    <button type="button" className="link-button" onClick={() => onOpen(e.uid)}>
+                      {e.name}
+                    </button>
+                    {e.starter && <span className="squad-tag starts">Starts</span>}
+                    {!e.first_team && (
+                      <span
+                        className="squad-tag"
+                        title={
+                          e.starter
+                            ? `Starts, but is in ${depthEntryTeamLabel(e)}`
+                            : depthEntryTeamLabel(e)
+                        }
+                      >
+                        {depthEntryTeamLabel(e)}
+                      </span>
+                    )}
+                  </div>
+                </td>
+                <td className="num squad-age">{e.age ?? ""}</td>
+                <td className="num squad-age">{e.value == null ? "" : formatMoney(e.value, money)}</td>
+                <td className="num squad-age">{e.wage == null ? "" : formatWage(e.wage, money)}</td>
+                <td className="squad-contract">{e.contract_expires ? formatMonthYear(e.contract_expires) : ""}</td>
+                <td className={`num rated ${abilityBand(e.ability)}`}>{e.ability}</td>
+                <td className={`num rated ${ratingBand(e.score)}`}>{e.score.toFixed(1)}</td>
               </tr>
-            </thead>
-            <tbody>
-              {rows.map((e) => (
-                <tr key={e.uid} data-starter={e.starter} data-dim={!e.first_team}>
-                  <td className="squad-who">
-                    <div className="squad-who-in">
-                      <ListPhoto uid={e.uid} name={e.name} />
-                      <ListBadge kind="nation" uid={e.nation_uid} />
-                      <button type="button" className="link-button" onClick={() => onOpen(e.uid)}>
-                        {e.name}
-                      </button>
-                      {e.starter && <span className="squad-tag starts">Starts</span>}
-                      {!e.first_team && (
-                        <span
-                          className="squad-tag"
-                          title={
-                            e.starter
-                              ? "Starts, but is in a youth or B team"
-                              : "Youth or B team"
-                          }
-                        >
-                          Youth / B team
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="num squad-age">{e.age ?? ""}</td>
-                  <td className="num squad-age">{e.value == null ? "" : formatMoney(e.value, money)}</td>
-                  <td className="num squad-age">{e.wage == null ? "" : formatWage(e.wage, money)}</td>
-                  <td className="squad-contract">{e.contract_expires ? formatMonthYear(e.contract_expires) : ""}</td>
-                  <td className={`num rated ${abilityBand(e.ability)}`}>{e.ability}</td>
-                  <td className={`num rated ${ratingBand(e.score)}`}>{e.score.toFixed(1)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {slot.depth.length > rows.length && (
-            <button type="button" className="btn quiet squad-more" onClick={() => setAll(true)}>
-              Show all ({slot.depth.length})
-            </button>
-          )}
-        </>
+            ))}
+          </tbody>
+        </table>
       )}
     </section>
   );
