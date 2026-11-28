@@ -284,7 +284,7 @@ fn squad_options_speed() {
         let (mut worst, mut worst_any) = (0.0f64, 0.0f64);
         for slot in view.slots.iter().filter(|s| s.starter.is_some()) {
             let st = slot.starter.as_ref().unwrap();
-            let q = OptionsQuery { position: slot.position.clone(), role: Some(st.role.clone()), roles: Vec::new(), above: Some(st.score), at_pa, forecast: false, max_value: None, max_wage: None, limit: 50, filters: Default::default() };
+            let q = OptionsQuery { position: slot.position.clone(), role: Some(st.role.clone()), roles: Vec::new(), above: Some(st.score), at_pa, forecast: false, max_value: None, max_wage: None, limit: 50, order: Default::default(), filters: Default::default() };
             let t = Instant::now();
             let rows = store.squad_options(&q).unwrap();
             let ms = t.elapsed().as_secs_f64() * 1000.0;
@@ -295,7 +295,7 @@ fn squad_options_speed() {
         // the positions the tactic does not use: every candidate in his best role
         for other in &view.other_positions {
             let above = other.depth.first().map(|e| e.score);
-            let q = OptionsQuery { position: other.position.clone(), role: None, roles: Vec::new(), above, at_pa, forecast: false, max_value: None, max_wage: None, limit: 10, filters: Default::default() };
+            let q = OptionsQuery { position: other.position.clone(), role: None, roles: Vec::new(), above, at_pa, forecast: false, max_value: None, max_wage: None, limit: 10, order: Default::default(), filters: Default::default() };
             let t = Instant::now();
             let rows = store.squad_options(&q).unwrap();
             let ms = t.elapsed().as_secs_f64() * 1000.0;

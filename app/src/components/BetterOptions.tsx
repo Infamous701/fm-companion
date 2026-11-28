@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import type { ClubRow, OptionRow, SquadView } from "../bindings";
+import { Fragment, useEffect, useState } from "react";
+import type { ClubRow, OptionOrder, OptionRow, SquadView } from "../bindings";
 import { ArrowRightIcon } from "./Icons";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
@@ -9,6 +9,7 @@ import { useNav } from "../lib/nav";
 import { loadJson, saveJson } from "../lib/persist";
 import { abilityBand, ratingBand } from "../lib/ratings";
 import {
+  CONTRACT_WINDOWS,
   gapLabel,
   limitFromText,
   limitsKey,
@@ -34,7 +35,9 @@ import { Badge, ListBadge, ListPhoto } from "./Badge";
 import { Star } from "./Star";
 
 const MODE_KEY = "squad.options";
+const ORDER_KEY = "squad.options.order";
 const isMode = (v: unknown): v is OptionModeChoice => v === "anywhere" || v === "realistic";
+const isOrder = (v: unknown): v is OptionOrder => v === "score" || v === "youngest" || v === "cheapest" || v === "wage";
 const isLimits = (v: unknown): v is Limits => {
   const o = v as Limits | null;
   const ok = (x: unknown) => x === null || (typeof x === "number" && Number.isFinite(x));
@@ -53,6 +56,7 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
   const { openPlayers } = useNav();
   const [selectedRoles, setSelectedRoles] = useState<string[]>(() => (target.role ? [target.role] : []));
   const [mode, setMode] = useState<OptionModeChoice>(() => loadJson(MODE_KEY, "anywhere", isMode));
+  const [order, setOrder] = useState<OptionOrder>(() => loadJson(ORDER_KEY, "score", isOrder));
   const key = limitsKey(view.club_uid);
   const stored = loadJson<Limits | null>(key, null, (v): v is Limits | null => v === null || isLimits(v));
   const [edited, setEdited] = useState<Limits | null>(null);
@@ -82,7 +86,29 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
     let cancelled = false;
     setError(null);
     api
-      .squadOptions({ position: target.position, role: effectiveTarget.role, roles: selectedRoles, above: target.bar, at_pa: view.at_pa, forecast: view.mode === "forecast", max_value: maxValue, max_wage: maxWage, limit: TARGETS_SHOWN, filters: { ...filters, realistic_rep: realistic } })
+      .squadOptions({
+        position: target.position,
+        role: effectiveTarget.role,
+        roles: selectedRoles,
+        above: target.bar,
+        at_pa: view.at_pa,
+        forecast: view.mode === "forecast",
+        max_value: maxValue,
+        max_wage: maxWage,
+        limit: TARGETS_SHOWN,
+        order,
+        filters: {
+          min_age: filters.min_age,
+          max_age: filters.max_age,
+          contract_ending: filters.contract_ending,
+          contract_ending_months: filters.contract_ending ? filters.contract_ending_months : null,
+          listed: false,
+          transfer_listed: filters.transfer_listed,
+          loan_listed: filters.loan_listed,
+          wonderkid: filters.wonderkid,
+          realistic_rep: realistic,
+        },
+      })
       .then((page) => {
         if (cancelled) return;
         setRows(page.rows);
@@ -92,11 +118,17 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
     return () => {
       cancelled = true;
     };
-  }, [target.position, rolesKey, target.bar, view.at_pa, view.mode, realistic, maxValue, maxWage, JSON.stringify(filters)]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [target.position, rolesKey, target.bar, view.at_pa, view.mode, realistic, maxValue, maxWage, order, JSON.stringify(filters)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const chooseMode = (m: OptionModeChoice) => {
     saveJson(MODE_KEY, m);
     setMode(m);
+  };
+
+  const chooseOrder = (next: OptionOrder) => {
+    const resolved: OptionOrder = order === next && next !== "score" ? "score" : next;
+    saveJson(ORDER_KEY, resolved);
+    setOrder(resolved);
   };
 
   const changeFilters = (next: TargetFilters) => {
@@ -214,16 +246,32 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
         {ageBox("max_age", "–")}
         <div className="squad-toggles" role="group" aria-label="Filters">
           {FILTER_TOGGLES.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              className="squad-toggle"
-              aria-pressed={filters[t.key]}
-              title={t.hint}
-              onClick={() => changeFilters({ ...filters, [t.key]: !filters[t.key] })}
-            >
-              {t.label}
-            </button>
+            <Fragment key={t.key}>
+              <button
+                type="button"
+                className="squad-toggle"
+                aria-pressed={filters[t.key]}
+                title={t.hint}
+                onClick={() => changeFilters({ ...filters, [t.key]: !filters[t.key] })}
+              >
+                {t.label}
+              </button>
+              {t.key === "contract_ending" && filters.contract_ending && (
+                <span className="squad-contract-win" role="radiogroup" aria-label="Contract ending within">
+                  {CONTRACT_WINDOWS.map((w) => (
+                    <button
+                      key={w.months}
+                      type="button"
+                      role="radio"
+                      aria-checked={filters.contract_ending_months === w.months}
+                      onClick={() => changeFilters({ ...filters, contract_ending_months: w.months })}
+                    >
+                      {w.label}
+                    </button>
+                  ))}
+                </span>
+              )}
+            </Fragment>
           ))}
         </div>
         {realistic && (
@@ -260,12 +308,48 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
               <th>Player</th>
               <th>Club</th>
               {showRoleCol && <th>Role</th>}
-              <th className="num">Age</th>
-              <th className="num">Value</th>
-              <th className="num">Wage</th>
+              <th className="num" aria-sort={order === "youngest" ? "ascending" : "none"}>
+                <button
+                  type="button"
+                  className={order === "youngest" ? "squad-sort-btn on" : "squad-sort-btn"}
+                  title="Sort youngest first"
+                  onClick={() => chooseOrder("youngest")}
+                >
+                  Age{order === "youngest" ? " ↑" : ""}
+                </button>
+              </th>
+              <th className="num" aria-sort={order === "cheapest" ? "ascending" : "none"}>
+                <button
+                  type="button"
+                  className={order === "cheapest" ? "squad-sort-btn on" : "squad-sort-btn"}
+                  title="Sort cheapest first (free agents first)"
+                  onClick={() => chooseOrder("cheapest")}
+                >
+                  Value{order === "cheapest" ? " ↑" : ""}
+                </button>
+              </th>
+              <th className="num" aria-sort={order === "wage" ? "ascending" : "none"}>
+                <button
+                  type="button"
+                  className={order === "wage" ? "squad-sort-btn on" : "squad-sort-btn"}
+                  title="Sort lowest wage first"
+                  onClick={() => chooseOrder("wage")}
+                >
+                  Wage{order === "wage" ? " ↑" : ""}
+                </button>
+              </th>
               <th className="squad-contract">Contract</th>
               <th className="num">{view.mode === "forecast" ? "3Y" : view.at_pa ? "PA" : "CA"}</th>
-              <th className="num">Role Rating</th>
+              <th className="num" aria-sort={order === "score" ? "descending" : "none"}>
+                <button
+                  type="button"
+                  className={order === "score" ? "squad-sort-btn on" : "squad-sort-btn"}
+                  title="Sort highest role rating first"
+                  onClick={() => chooseOrder("score")}
+                >
+                  Role Rating{order === "score" ? " ↓" : ""}
+                </button>
+              </th>
             </tr>
           </thead>
           <tbody>

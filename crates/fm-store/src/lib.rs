@@ -43,7 +43,7 @@ pub use query::{
     MAX_COLUMNS, MAX_LIMIT, MAX_SORTS,
 };
 pub use role_scores::RoleScore;
-pub use options::{OptionFilters, OptionRow, OptionsPage, OptionsQuery, MAX_OPTIONS};
+pub use options::{OptionFilters, OptionOrder, OptionRow, OptionsPage, OptionsQuery, MAX_OPTIONS};
 pub use squad::{Cover, DepthEntry, OtherPosition, SlotPick, SquadMode, SquadSelection, SquadView, TacticInfo, TacticOutcome};
 pub use staff_jobs::StaffJobRating;
 pub use staff_squad::{

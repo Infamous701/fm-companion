@@ -169,16 +169,18 @@ describe("filters on the targets", () => {
   it("knows when a filter is on", () => {
     expect(filtersActive(NO_FILTERS)).toBe(false);
     expect(filtersActive({ ...NO_FILTERS, max_age: 23 })).toBe(true);
-    expect(filtersActive({ ...NO_FILTERS, listed: true })).toBe(true);
+    expect(filtersActive({ ...NO_FILTERS, transfer_listed: true })).toBe(true);
+    expect(filtersActive({ ...NO_FILTERS, loan_listed: true })).toBe(true);
   });
   it("accepts only what it saved itself", () => {
     expect(isTargetFilters(NO_FILTERS)).toBe(true);
     expect(isTargetFilters({ ...NO_FILTERS, min_age: "x" })).toBe(false);
+    expect(isTargetFilters({ ...NO_FILTERS, contract_ending_months: 9 })).toBe(false);
     expect(isTargetFilters(null)).toBe(false);
     expect(isTargetFilters({ min_age: null })).toBe(false);
   });
-  it("offers wonderkids, contract ending and transfer listed", () => {
-    expect(FILTER_TOGGLES.map((t) => t.label)).toEqual(["Wonderkids", "Contract ending", "Transfer listed"]);
+  it("offers wonderkids, contract ending, transfer listed and loan listed", () => {
+    expect(FILTER_TOGGLES.map((t) => t.label)).toEqual(["Wonderkids", "Contract ending", "Transfer listed", "Loan listed"]);
   });
 });
 
@@ -247,7 +249,7 @@ describe("better options", () => {
         { position: "ST", role: "Poacher", bar: 17.44 },
         true,
         l,
-        { min_age: 18, max_age: 24, contract_ending: false, listed: true, wonderkid: true },
+        { min_age: 18, max_age: 24, contract_ending: false, contract_ending_months: 12, transfer_listed: true, loan_listed: true, wonderkid: true },
         false,
       ),
     ).toEqual({
@@ -269,7 +271,7 @@ describe("better options", () => {
         { position: "DC", role: "Ball-Playing Centre-Back", bar: 18.2 },
         false,
         l,
-        { ...NO_FILTERS, contract_ending: true },
+        { ...NO_FILTERS, contract_ending: true, contract_ending_months: 6, transfer_listed: true },
         true,
         { club_uid: 868, is_women: false, game_date: "2026-07-20" },
       ),
@@ -279,7 +281,8 @@ describe("better options", () => {
         { field: "club_uid", op: "ne", value: 868 },
         { field: "female", op: "eq", value: false },
         { field: "role_pa.DC.Ball-Playing Centre-Back", op: "gte", value: 18.2 },
-        { field: "expires", op: "between", value: ["2026-07-20", "2027-07-20"] },
+        { field: "expires", op: "between", value: ["2026-07-20", "2027-01-20"] },
+        { field: "listing", op: "in", value: ["transfer", "both"] },
       ],
       columns: ["role_pa.DC.Ball-Playing Centre-Back"],
     });
@@ -289,7 +292,7 @@ describe("better options", () => {
         { position: "ST", role: "Poacher", bar: 16.5 },
         false,
         l,
-        NO_FILTERS,
+        { ...NO_FILTERS, loan_listed: true },
         false,
         { club_uid: 868, is_women: false, game_date: "2026-07-20" },
         true,
@@ -300,6 +303,7 @@ describe("better options", () => {
         { field: "club_uid", op: "ne", value: 868 },
         { field: "female", op: "eq", value: false },
         { field: "role_forecast.ST.Poacher", op: "gte", value: 16.5 },
+        { field: "listing", op: "in", value: ["loan", "both"] },
       ],
       columns: ["role_forecast.ST.Poacher"],
     });

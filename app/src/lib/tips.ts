@@ -66,7 +66,7 @@ export const TIPS: Tip[] = [
   { id: "squad-tactic", added: "2026-11-19", text: "Save the game in FM and press Update to see your own tactic's shape and roles on the Squad screen (Local saves)." },
   { id: "squad-positions", added: "2026-11-20", text: "On the Squad screen, click an empty spot on the pitch (a position your formation does not use) to see your best players there and who you could sign." },
   { id: "squad-role", added: "2026-11-20", text: "On the Squad screen, pick a role in the depth panel header to rank your players and transfer targets in that role at the position." },
-  { id: "squad-target-filters", added: "2026-11-20", text: "In Transfer targets, narrow the list by age, or with Wonderkids, Contract ending and Transfer listed, above the table." },
+  { id: "squad-target-filters", added: "2026-11-20", text: "In Transfer targets, narrow by age, Wonderkids, Contract ending (6m / 1y / 2y), Transfer listed or Loan listed, and click Age, Value, Wage or Role Rating to sort." },
   { id: "squad-options", added: "2026-11-19", text: "On the Squad screen, pick a position and open Transfer targets to see the top 10 players elsewhere who beat your starter (or your best player at a position you do not use); Realistic keeps them within your value, wage and club-reputation limits." },
   { id: "peak-forecast", added: "2026-11-21", text: "Young player profiles (under 25 with room to grow) show a realistic career Peak forecast, including how they would develop at your club's facilities." },
   { id: "staff-pa", added: "2026-11-21", text: "In a staff member's profile, switch from CA to PA in the Top jobs card to see their projected attributes and jobs if they reach their potential." },

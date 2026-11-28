@@ -725,6 +725,45 @@
   border-color: var(--accent);
   color: var(--accent);
 }
+.squad-contract-win {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+}
+.squad-contract-win button {
+  padding: 2px 7px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+.squad-contract-win button[aria-checked="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.squad-contract-win button:hover:not([aria-checked="true"]) {
+  color: var(--text);
+}
+.squad-sort-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.squad-sort-btn:hover {
+  color: var(--text);
+}
+.squad-sort-btn.on {
+  color: var(--accent);
+  font-weight: 600;
+}
 
 /* Staff squad overview & targets */
 .squad-head-actions {

@@ -592,6 +592,8 @@ export type OtherPosition = { position: string,
  */
 depth: Array<DepthEntry>, };
 
+export type OptionOrder = "score" | "youngest" | "cheapest" | "wage";
+
 export type OptionFilters = { 
 /**
  * Whole years at the latest scan's in-game date.
@@ -599,12 +601,25 @@ export type OptionFilters = {
 min_age: number | null, max_age: number | null, 
 /**
  * The contract ends within a year of the in-game date (free agents have none, so they do not pass).
+ * Overridden by `contract_ending_months` when set.
  */
 contract_ending: boolean, 
 /**
- * Listed for transfer or for loan.
+ * Optional custom contract-ending window in months (e.g. 6, 12, 24). Free agents do not pass.
+ */
+contract_ending_months: number | null, 
+/**
+ * Legacy combined flag: listed for transfer or for loan.
  */
 listed: boolean, 
+/**
+ * Listed for transfer.
+ */
+transfer_listed: boolean, 
+/**
+ * Listed for loan.
+ */
+loan_listed: boolean, 
 /**
  * Age 21 or under with potential ability 150 or more (the Players list's Wonderkids).
  */
@@ -651,7 +666,11 @@ max_wage: number | null,
 /**
  * How many rows, 1 to `MAX_OPTIONS`.
  */
-limit: number, filters: OptionFilters, };
+limit: number, 
+/**
+ * Sort order (`score`, `youngest`, `cheapest`, `wage`).
+ */
+order: OptionOrder, filters: OptionFilters, };
 
 export type OptionRow = { uid: number, name: string, 
 /**

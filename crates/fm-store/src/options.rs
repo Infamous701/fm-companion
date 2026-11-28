@@ -10,6 +10,22 @@ use crate::{Result, Store, StoreError};
 /// Most rows one query may ask for.
 pub const MAX_OPTIONS: u32 = 200;
 
+/// Sort order for Transfer Targets.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OptionOrder {
+    /// Highest role rating first (default).
+    #[default]
+    Score,
+    /// Youngest first (unknown age last; ties by role rating).
+    Youngest,
+    /// Cheapest first (free agents first, then lowest value, unknown value last; ties by role rating).
+    Cheapest,
+    /// Lowest weekly wage first (unknown/none last; ties by role rating).
+    Wage,
+}
+
 /// What else the targets must be: an age range, a contract that is running out, listed by their club, a wonderkid.
 /// Players with no known birth date pass the age limits.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -19,9 +35,20 @@ pub struct OptionFilters {
     pub min_age: Option<i64>,
     pub max_age: Option<i64>,
     /// The contract ends within a year of the in-game date (free agents have none, so they do not pass).
+    /// Overridden by `contract_ending_months` when set.
     pub contract_ending: bool,
-    /// Listed for transfer or for loan.
+    /// Optional custom contract-ending window in months (e.g. 6, 12, 24). Free agents do not pass.
+    #[serde(default)]
+    pub contract_ending_months: Option<u32>,
+    /// Legacy combined flag: listed for transfer or for loan.
+    #[serde(default)]
     pub listed: bool,
+    /// Listed for transfer.
+    #[serde(default)]
+    pub transfer_listed: bool,
+    /// Listed for loan.
+    #[serde(default)]
+    pub loan_listed: bool,
     /// Age 21 or under with potential ability 150 or more (the Players list's Wonderkids).
     pub wonderkid: bool,
     /// Filter out players whose reputation is above what the user's club can realistically sign
@@ -55,6 +82,9 @@ pub struct OptionsQuery {
     pub max_wage: Option<i64>,
     /// How many rows, 1 to `MAX_OPTIONS`.
     pub limit: u32,
+    /// Sort order (`score`, `youngest`, `cheapest`, `wage`).
+    #[serde(default)]
+    pub order: OptionOrder,
     pub filters: OptionFilters,
 }
 
@@ -187,6 +217,30 @@ impl Store {
                 )
             }
         };
+        let age = crate::query::age_expr(&today);
+        let order_sql = match q.order {
+            OptionOrder::Score => format!("{eff} DESC, r.person_uid"),
+            OptionOrder::Youngest => format!("({age}) IS NULL, ({age}) ASC, {eff} DESC, r.person_uid"),
+            OptionOrder::Cheapest => format!(
+                "CASE WHEN c.club_uid IS NULL THEN 0 WHEN pl.value IS NULL THEN 2 ELSE 1 END, pl.value ASC, {eff} DESC, r.person_uid"
+            ),
+            OptionOrder::Wage => format!("c.weekly_wage IS NULL, c.weekly_wage ASC, {eff} DESC, r.person_uid"),
+        };
+        let contract_window: Option<String> = q
+            .filters
+            .contract_ending_months
+            .filter(|&m| m > 0)
+            .map(|m| m.min(60))
+            .or(if q.filters.contract_ending { Some(12) } else { None })
+            .map(|m| format!("+{m} months"));
+        let want_transfer = q.filters.transfer_listed || q.filters.listed;
+        let want_loan = q.filters.loan_listed || q.filters.listed;
+        let listing_mode: i64 = match (want_transfer, want_loan) {
+            (false, false) => 0,
+            (true, false) => 1,
+            (false, true) => 2,
+            (true, true) => 3,
+        };
         let sql = format!(
             "SELECT r.person_uid, pe.display_name, {age}, pe.nation_uid, c.club_uid, cl.name,
                     r.score, r.score_at_pa, {eff}, pl.value, c.weekly_wage, c.expires_on, r.role,
@@ -205,8 +259,8 @@ impl Store {
                AND (?8 IS NULL OR c.weekly_wage IS NULL OR c.weekly_wage <= ?8)
                AND (?10 IS NULL OR {age} IS NULL OR {age} >= ?10)
                AND (?11 IS NULL OR {age} IS NULL OR {age} <= ?11)
-               AND (?12 = 0 OR (c.expires_on IS NOT NULL AND c.expires_on >= ?15 AND c.expires_on <= date(?15, '+1 year')))
-               AND (?13 = 0 OR IFNULL(c.transfer_listed, 0) = 1 OR IFNULL(c.listed_for_loan, 0) = 1)
+               AND (?12 IS NULL OR (c.expires_on IS NOT NULL AND c.expires_on >= ?15 AND c.expires_on <= date(?15, ?12)))
+               AND (?13 = 0 OR (?13 IN (1, 3) AND IFNULL(c.transfer_listed, 0) = 1) OR (?13 IN (2, 3) AND IFNULL(c.listed_for_loan, 0) = 1))
                AND (?14 = 0 OR (({age}) <= 21 AND pl.potential_ability >= 150))
                AND (?16 IS NULL OR pl.current_reputation IS NULL OR pl.current_reputation <= ?16 + CASE
                     WHEN c.club_uid IS NULL THEN 1200
@@ -215,9 +269,8 @@ impl Store {
                     WHEN ({age}) <= 21 THEN 0
                     ELSE 450
                END)
-             ORDER BY {eff} DESC, r.person_uid
+             ORDER BY {order_sql}
              LIMIT ?9",
-            age = crate::query::age_expr(&today),
         );
         let mut bind_params: Vec<SqlValue> = vec![
             SqlValue::Integer(MIN_SQUAD_RATING as i64),
@@ -231,8 +284,8 @@ impl Store {
             SqlValue::Integer(sql_limit),
             q.filters.min_age.map(SqlValue::Integer).unwrap_or(SqlValue::Null),
             q.filters.max_age.map(SqlValue::Integer).unwrap_or(SqlValue::Null),
-            SqlValue::Integer(i64::from(q.filters.contract_ending)),
-            SqlValue::Integer(i64::from(q.filters.listed)),
+            contract_window.map(SqlValue::Text).unwrap_or(SqlValue::Null),
+            SqlValue::Integer(listing_mode),
             SqlValue::Integer(i64::from(q.filters.wonderkid)),
             SqlValue::Text(today),
             my_rep.map(SqlValue::Integer).unwrap_or(SqlValue::Null),

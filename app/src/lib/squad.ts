@@ -266,38 +266,71 @@ export function targetPlayersAsk(
   if (maxAge !== null) filters.push({ field: "age", op: "lte", value: maxAge });
   if (extra.wonderkid) filters.push({ field: "pa", op: "gte", value: 150 });
   if (extra.contract_ending && club?.game_date) {
-    filters.push({ field: "expires", op: "between", value: [club.game_date, addMonths(club.game_date, 12)] });
+    filters.push({ field: "expires", op: "between", value: [club.game_date, addMonths(club.game_date, extra.contract_ending_months)] });
   }
-  if (extra.listed) filters.push({ field: "listing", op: "in", value: ["transfer", "loan", "both"] });
+  if (extra.transfer_listed && extra.loan_listed) {
+    filters.push({ field: "listing", op: "in", value: ["transfer", "loan", "both"] });
+  } else if (extra.transfer_listed) {
+    filters.push({ field: "listing", op: "in", value: ["transfer", "both"] });
+  } else if (extra.loan_listed) {
+    filters.push({ field: "listing", op: "in", value: ["loan", "both"] });
+  }
   return {
     filters,
     columns: rlist.length > 0 ? rlist.map((r) => `${rolePrefix}.${target.position}.${r}`) : undefined,
   };
 }
 
+/** Contract-ending window options in months. */
+export const CONTRACT_WINDOWS = [
+  { months: 6, label: "6m" },
+  { months: 12, label: "1y" },
+  { months: 24, label: "2y" },
+] as const;
+export type ContractWindowMonths = (typeof CONTRACT_WINDOWS)[number]["months"];
+
 /** What else the transfer targets must be (kept for every club, in local storage). */
 export interface TargetFilters {
   min_age: number | null;
   max_age: number | null;
   contract_ending: boolean;
-  listed: boolean;
+  contract_ending_months: ContractWindowMonths;
+  transfer_listed: boolean;
+  loan_listed: boolean;
   wonderkid: boolean;
 }
 
-export const NO_FILTERS: TargetFilters = { min_age: null, max_age: null, contract_ending: false, listed: false, wonderkid: false };
+export const NO_FILTERS: TargetFilters = {
+  min_age: null,
+  max_age: null,
+  contract_ending: false,
+  contract_ending_months: 12,
+  transfer_listed: false,
+  loan_listed: false,
+  wonderkid: false,
+};
 export const FILTERS_KEY = "squad.targetFilters";
 
-/** The three on/off filters, in the order they are shown. */
+/** The on/off filters, in the order they are shown. */
 export const FILTER_TOGGLES = [
   { key: "wonderkid", label: "Wonderkids", hint: "Age 21 or under with potential ability 150 or more" },
-  { key: "contract_ending", label: "Contract ending", hint: "The contract ends within a year (a free agent has none)" },
-  { key: "listed", label: "Transfer listed", hint: "Listed for transfer or for loan" },
+  { key: "contract_ending", label: "Contract ending", hint: "The contract ends within the chosen window (a free agent has none)" },
+  { key: "transfer_listed", label: "Transfer listed", hint: "Listed for transfer by their club" },
+  { key: "loan_listed", label: "Loan listed", hint: "Listed for loan by their club" },
 ] as const;
 
 export function isTargetFilters(v: unknown): v is TargetFilters {
   const o = v as TargetFilters | null;
   const age = (x: unknown) => x === null || (typeof x === "number" && Number.isInteger(x));
-  return typeof o === "object" && o !== null && age(o.min_age) && age(o.max_age) && [o.contract_ending, o.listed, o.wonderkid].every((b) => typeof b === "boolean");
+  const win = (x: unknown) => x === 6 || x === 12 || x === 24;
+  return (
+    typeof o === "object" &&
+    o !== null &&
+    age(o.min_age) &&
+    age(o.max_age) &&
+    win(o.contract_ending_months) &&
+    [o.contract_ending, o.transfer_listed, o.loan_listed, o.wonderkid].every((b) => typeof b === "boolean")
+  );
 }
 
 /** An age typed in a box: a whole number from 14 to 60; empty is no limit. */
@@ -309,7 +342,8 @@ export function ageFromText(text: string): { age: number | null } | { err: strin
 }
 
 /** Whether any of the filters is on. */
-export const filtersActive = (f: TargetFilters): boolean => f.min_age !== null || f.max_age !== null || f.contract_ending || f.listed || f.wonderkid;
+export const filtersActive = (f: TargetFilters): boolean =>
+  f.min_age !== null || f.max_age !== null || f.contract_ending || f.transfer_listed || f.loan_listed || f.wonderkid;
 
 /** "+0.7": how far above the starter a player scores; nothing when the slot has no starter. */
 export function gapLabel(score: number, starter: number | null): string {

@@ -336,8 +336,6 @@ DLL's size or hash as well as its version.
 
 ## 8. Squad & Transfer targets — deferred items and review minors
 
-- **Transfer targets, sort options (asked for later):** sort the top 10 by best score, youngest, cheapest, or wage; today it is always best score first. Needs an `order` in `OptionsQuery` and a control in `BetterOptions`.
-- **Transfer targets filters:** a contract-ending window other than a year, and a "listed for transfer" versus "listed for loan" split (today `OptionFilters.listed` matches either).
 - **Squad role picker:** remembering the picked role, and using a picked role in the cover/depth verdicts of a slot (a slot's Depth still judges cover on the starter's role).
 - **Save-file tactic minors:** Cloud saves (Xbox Connected Storage), active tactic selection when multiple tactics exist, out-of-possession shape, length-prefixed UTF-8 tactic names (currently ASCII), skipping re-decompression when size and mtime match, redirected Documents folder / saves-folder setting, and a scan-level tactic test.
 - **Other deferred minors (2026-11-19/20 reviews):**

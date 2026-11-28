@@ -548,7 +548,7 @@ fn tweak(d: &mut ScanData, uid: u32, f: impl FnOnce(&mut fm_store::Person)) {
 fn better_than_the_striker(s: &Store, at_pa: bool) -> OptionsQuery {
     let v = if at_pa { squad_in_pa(s, &SHAPE_442) } else { squad_in(s, &SHAPE_442) };
     let st = v.slots.iter().find(|x| x.position == "ST").unwrap().starter.clone().expect("a striker");
-    OptionsQuery { position: "ST".into(), role: Some(st.role), roles: Vec::new(), above: Some(st.score), at_pa, forecast: false, max_value: None, max_wage: None, limit: 50, filters: OptionFilters::default() }
+    OptionsQuery { position: "ST".into(), role: Some(st.role), roles: Vec::new(), above: Some(st.score), at_pa, forecast: false, max_value: None, max_wage: None, limit: 50, order: Default::default(), filters: OptionFilters::default() }
 }
 
 fn uids(rows: &[fm_store::OptionRow]) -> Vec<u32> {
@@ -709,7 +709,7 @@ fn no_tactic_means_no_other_positions() {
 }
 
 fn amc_query(above: Option<f64>) -> OptionsQuery {
-    OptionsQuery { position: "AMC".into(), role: None, roles: Vec::new(), above, at_pa: false, forecast: false, max_value: None, max_wage: None, limit: 50, filters: OptionFilters::default() }
+    OptionsQuery { position: "AMC".into(), role: None, roles: Vec::new(), above, at_pa: false, forecast: false, max_value: None, max_wage: None, limit: 50, order: Default::default(), filters: OptionFilters::default() }
 }
 
 #[test]
@@ -1072,6 +1072,7 @@ fn multi_role_options_match_best_of_selected_roles() {
         max_value: None,
         max_wage: None,
         limit: 50,
+        order: Default::default(),
         filters: OptionFilters::default(),
     };
     let rows = s.squad_options(&q_both).unwrap();
@@ -1137,4 +1138,99 @@ fn multi_role_options_match_best_of_selected_roles() {
         .unwrap();
     let np_uids: Vec<u32> = listed_no_pos.rows.iter().map(|r| r.uid).collect();
     assert!(np_uids.contains(&20) && np_uids.contains(&21));
+}
+
+#[test]
+fn options_sort_orders_and_split_listing_and_contract_windows() {
+    let mut d = candidate_scan();
+    // 20: age ~20, value 50M, wage 100k, transfer listed, expires in 5 months (2026-12-01)
+    tweak(&mut d, 20, |p| {
+        p.birth_date = Some("2006-01-01".into());
+        p.player.as_mut().unwrap().value = Some(50_000_000);
+        let c = p.contract.as_mut().unwrap();
+        c.weekly_wage = Some(100_000);
+        c.transfer_listed = true;
+        c.listed_for_loan = false;
+        c.expires_on = Some("2026-12-01".into());
+    });
+    // 21: age ~30, value 5M, wage 20k, loan listed, expires in 18 months (2028-01-01)
+    tweak(&mut d, 21, |p| {
+        p.birth_date = Some("1996-01-01".into());
+        p.player.as_mut().unwrap().value = Some(5_000_000);
+        let c = p.contract.as_mut().unwrap();
+        c.weekly_wage = Some(20_000);
+        c.transfer_listed = false;
+        c.listed_for_loan = true;
+        c.expires_on = Some("2028-01-01".into());
+    });
+    // 900: free agent, age ~25, value None, wage None
+    tweak(&mut d, 900, |p| {
+        p.birth_date = Some("2001-01-01".into());
+        p.player.as_mut().unwrap().value = None;
+        p.contract = None;
+    });
+    // 22: age ~28, value None (not for sale), wage 200k, expires 2030
+    tweak(&mut d, 22, |p| {
+        p.birth_date = Some("1998-01-01".into());
+        p.player.as_mut().unwrap().value = None;
+        let c = p.contract.as_mut().unwrap();
+        c.weekly_wage = Some(200_000);
+        c.expires_on = Some("2030-06-30".into());
+    });
+    let s = open(&d);
+    let base = OptionsQuery { above: None, ..better_than_the_striker(&s, false) };
+
+    // Youngest: 20 (20) -> 900 (25) -> 22 (28) -> 21 (30)
+    let youngest = s.squad_options(&OptionsQuery { order: fm_store::OptionOrder::Youngest, ..base.clone() }).unwrap();
+    assert_eq!(uids(&youngest), vec![20, 900, 22, 21]);
+
+    // Cheapest: 900 (free agent) -> 21 (5M) -> 20 (50M) -> 22 (unknown value last)
+    let cheapest = s.squad_options(&OptionsQuery { order: fm_store::OptionOrder::Cheapest, ..base.clone() }).unwrap();
+    assert_eq!(uids(&cheapest), vec![900, 21, 20, 22]);
+
+    // Wage: 21 (20k) -> 20 (100k) -> 22 (200k) -> 900 (no wage last)
+    let wage = s.squad_options(&OptionsQuery { order: fm_store::OptionOrder::Wage, ..base.clone() }).unwrap();
+    assert_eq!(uids(&wage), vec![21, 20, 22, 900]);
+
+    // Split Transfer listed vs Loan listed
+    let tl = s
+        .squad_options(&OptionsQuery {
+            filters: OptionFilters { transfer_listed: true, ..Default::default() },
+            ..base.clone()
+        })
+        .unwrap();
+    assert_eq!(uids(&tl), vec![20]);
+
+    let ll = s
+        .squad_options(&OptionsQuery {
+            filters: OptionFilters { loan_listed: true, ..Default::default() },
+            ..base.clone()
+        })
+        .unwrap();
+    assert_eq!(uids(&ll), vec![21]);
+
+    let both = s
+        .squad_options(&OptionsQuery {
+            filters: OptionFilters { transfer_listed: true, loan_listed: true, ..Default::default() },
+            ..base.clone()
+        })
+        .unwrap();
+    assert_eq!(uids(&both), vec![21, 20]);
+
+    // Contract ending windows: 6m catches 20 only; 24m catches 20 and 21 (not 22 or free agent 900)
+    let c6 = s
+        .squad_options(&OptionsQuery {
+            filters: OptionFilters { contract_ending_months: Some(6), ..Default::default() },
+            ..base.clone()
+        })
+        .unwrap();
+    assert_eq!(uids(&c6), vec![20]);
+
+    let c24 = s
+        .squad_options(&OptionsQuery {
+            filters: OptionFilters { contract_ending_months: Some(24), ..Default::default() },
+            ..base
+        })
+        .unwrap();
+    assert_eq!(uids(&c24), vec![21, 20]);
 }
