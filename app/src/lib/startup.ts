@@ -47,7 +47,7 @@ export function describeStartup(input: {
   ];
   return {
     steps,
-    ready: steps.every((s) => s.done),
+    ready: opened && settingsLoaded,
     empty: summary !== null && summary.summary.people === 0,
     scanLine: describeScan(scan)?.short ?? (scan?.running ? "Scanning the game" : null),
   };

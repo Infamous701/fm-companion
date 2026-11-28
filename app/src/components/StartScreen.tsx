@@ -17,15 +17,13 @@ const STUCK_MS = 12000;
 
 /**
  * Covers the app while it opens: the name, and the steps it is waiting for (the database, the settings, the
- * game). The screens load behind it, so they are ready when it fades. On a first run, with no game data
- * yet, it turns into a welcome that says what to do, and waits for a scan or for "Continue".
+ * game). The screens load behind it, and it fades out automatically once everything is ready. On a first run,
+ * with no game data yet, it turns into a welcome that says what to do, and waits for a scan or for "Continue".
  */
 export function StartScreen({ onFinished }: { onFinished: () => void }) {
   const { settingsLoaded, scan, dataVersion, rescan } = useApp();
   const [summary, setSummary] = useState<AppSummary | null>(null);
   const [failed, setFailed] = useState(false);
-  // the user has asked to go in (Enter, Space or the button): the screen never closes by itself
-  const [entered, setEntered] = useState(false);
   const [skipped, setSkipped] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [stuck, setStuck] = useState(false);
@@ -65,8 +63,8 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
 
   const view = describeStartup({ settingsLoaded, summary, summaryFailed: failed, scan });
   const welcome = view.ready && view.empty && !skipped;
-  // the screen ends only when the user has asked to go in, and the app is ready (or they chose to go in anyway)
-  const go = (view.ready || forced) && entered && !welcome;
+  // Enter automatically once everything is ready (or if the user forced past a stuck load), unless on first-run welcome.
+  const go = (view.ready || forced) && !welcome;
 
   useEffect(() => {
     if (!go) return;
@@ -75,8 +73,7 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
     return () => window.clearTimeout(t);
   }, [go]);
 
-  // Enter or Space goes in (on the first-run welcome only Enter or Escape, carrying on without data); the left and right
-  // arrows step through the tips
+  // On the first-run welcome, Enter or Escape carries on without data; the left and right arrows step through the tips.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || ["Shift", "Control", "Alt", "Meta"].includes(e.key)) return;
@@ -85,22 +82,14 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
         stepTip(e.key === "ArrowLeft" ? -1 : 1);
         return;
       }
-      if (welcome) {
-        if (e.key === "Escape" || e.key === "Enter") skip();
-      } else if (view.ready && (e.key === "Enter" || e.key === " ")) {
-        // on a focused button, Enter and Space do that button's own job
-        if ((e.target as HTMLElement | null)?.closest("button, a, input, select, textarea")) return;
-        e.preventDefault();
-        setEntered(true);
-      }
+      if (welcome && (e.key === "Escape" || e.key === "Enter")) skip();
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
-  }, [welcome, view.ready]);
+  }, [welcome]);
   /** Carry on from the first-run welcome without any data. */
   function skip() {
     setSkipped(true);
-    setEntered(true);
   }
   const hello = greeting(summary);
 
@@ -142,9 +131,6 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
               ))}
             </ul>
             {view.scanLine && <p className="start-scan muted">{view.scanLine}</p>}
-            <button className="btn primary start-go" disabled={!view.ready} onClick={() => setEntered(true)}>
-              {view.ready ? "Get started" : "Getting ready…"}
-            </button>
             {!view.ready && stuck && (
               <div className="start-stuck">
                 <p className="muted">This is taking longer than it should.</p>
@@ -153,7 +139,6 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
                   onClick={(e) => {
                     e.stopPropagation();
                     setForced(true);
-                    setEntered(true);
                   }}
                 >
                   Continue anyway

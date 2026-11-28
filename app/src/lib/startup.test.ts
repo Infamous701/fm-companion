@@ -8,10 +8,10 @@ const summary = (people: number): AppSummary =>
 const base = { settingsLoaded: true, summary: summary(10), summaryFailed: false, scan: idle };
 
 describe("start screen", () => {
-  it("is not ready until the database, the settings and the scan status have all arrived", () => {
+  it("is ready once the database and settings have arrived, without waiting on FM scan status", () => {
     expect(describeStartup({ ...base, summary: null }).ready).toBe(false);
     expect(describeStartup({ ...base, settingsLoaded: false }).ready).toBe(false);
-    expect(describeStartup({ ...base, scan: null }).ready).toBe(false);
+    expect(describeStartup({ ...base, scan: null }).ready).toBe(true);
     expect(describeStartup(base).ready).toBe(true);
   });
 
