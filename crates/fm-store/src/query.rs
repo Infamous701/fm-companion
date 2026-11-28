@@ -796,6 +796,8 @@ enum Target {
     Members(String),
     /// A player's score in an in-possession role (`role.<Role>`, `role.<POS>.<Role>`, `role_pa.*`, or `role_forecast.*`).
     Role { role: String, position: Option<String>, mode: RoleMode },
+    /// Internal multi-role OR filter (`role_any.<POS>`, `role_any.<POS>.<R1>|<R2>`, `role_any.<R1>|<R2>`, plus `_pa` and `_forecast`).
+    RoleAny { position: Option<String>, roles: Vec<String>, mode: RoleMode },
     /// A staff member's suitability score in a job (`job.<job_id>` or `job_pa.<job_id>`).
     StaffJob { job_id: String, at_pa: bool },
     /// A staff member's FM willingness rating in a job (`will.<job_id>`).
@@ -901,6 +903,57 @@ fn lookup(conn: &Connection, sp: &Spec, field: &str, list: Option<i64>) -> Resul
         } else {
             invalid(format!("unknown position '{pos}'"))
         };
+    }
+    let role_any_target = if let Some(rest) = field.strip_prefix("role_any.") {
+        Some((RoleMode::Now, rest))
+    } else if let Some(rest) = field.strip_prefix("role_any_pa.") {
+        Some((RoleMode::AtPa, rest))
+    } else if let Some(rest) = field.strip_prefix("role_any_forecast.") {
+        Some((RoleMode::Forecast, rest))
+    } else {
+        None
+    };
+    if let Some((mode, rest)) = role_any_target {
+        if !sp.positions {
+            return invalid(format!("'{field}': this list has no roles"));
+        }
+        let (pos, roles) = match rest.split_once('.') {
+            Some((pos, list)) => {
+                if !crate::roles::is_known_position(pos) {
+                    return invalid(format!("unknown position '{pos}' in '{field}'"));
+                }
+                let mut names: Vec<String> = Vec::new();
+                for name in list.split('|') {
+                    if !crate::roles::is_valid_role(name, Some(pos)) {
+                        return invalid(format!("unknown role '{name}' at '{pos}' in '{field}'"));
+                    }
+                    if !names.iter().any(|x| x == name) {
+                        names.push(name.to_string());
+                    }
+                }
+                if names.is_empty() {
+                    return invalid(format!("'{field}' needs at least one role"));
+                }
+                (Some(pos.to_string()), names)
+            }
+            None if crate::roles::is_known_position(rest) => (Some(rest.to_string()), Vec::new()),
+            None => {
+                let mut names: Vec<String> = Vec::new();
+                for name in rest.split('|') {
+                    if !crate::roles::is_valid_role(name, None) {
+                        return invalid(format!("unknown role '{name}' in '{field}'"));
+                    }
+                    if !names.iter().any(|x| x == name) {
+                        names.push(name.to_string());
+                    }
+                }
+                if names.is_empty() {
+                    return invalid(format!("'{field}' needs at least one role"));
+                }
+                (None, names)
+            }
+        };
+        return Ok(Target::RoleAny { position: pos, roles, mode });
     }
     let role_target = if let Some(rest) = field.strip_prefix("role.") {
         Some((RoleMode::Now, rest))
@@ -1200,6 +1253,33 @@ fn apply_filters(conn: &Connection, sp: &Spec, today: &str, q: &Query, b: &mut B
                 b.where_params.push(Sql::Integer(club_uid));
                 b.where_params.push(Sql::Text(today.to_string()));
             }
+            Target::RoleAny { position, roles, mode } => {
+                let score_expr = mode.aliased_expr("ra");
+                let mut sub_params: Vec<Sql> = Vec::new();
+                let pos_clause = if let Some(pos) = position {
+                    sub_params.push(Sql::Text(pos));
+                    " AND ra.position = ?"
+                } else {
+                    ""
+                };
+                let role_in = if roles.is_empty() {
+                    String::new()
+                } else {
+                    let ph = vec!["?"; roles.len()].join(", ");
+                    for r in roles {
+                        sub_params.push(Sql::Text(r));
+                    }
+                    format!(" AND ra.role IN ({ph})")
+                };
+                let cond = condition(&f.field, &score_expr, Number, f, &mut sub_params)?;
+                let pred = format!(
+                    "EXISTS (SELECT 1 FROM player_role ra WHERE ra.person_uid = {uid}{pos_clause}{role_in} AND {cond})",
+                    uid = sp.uid,
+                );
+                b.exprs.push(pred.clone());
+                b.wheres.push(pred);
+                b.where_params.extend(sub_params);
+            }
         }
     }
     Ok(())
@@ -1325,7 +1405,7 @@ fn order_by(
                 b.join_params.push(Sql::Integer(job_index));
                 (format!("{alias}.rating"), true, false)
             }
-            Target::MaxOrNull(_) | Target::RealisticRep => {
+            Target::MaxOrNull(_) | Target::RealisticRep | Target::RoleAny { .. } => {
                 return invalid(format!("'{}' cannot be used for sorting", s.field));
             }
         };
@@ -1443,7 +1523,7 @@ fn fill_extras<T: Extras>(conn: &Connection, sp: &Spec, today: &str, wanted: Vec
                     }),
                 }
             }
-            Target::MaxOrNull(_) | Target::RealisticRep => {
+            Target::MaxOrNull(_) | Target::RealisticRep | Target::RoleAny { .. } => {
                 return invalid(format!("'{field}' cannot be shown as a column"));
             }
         }

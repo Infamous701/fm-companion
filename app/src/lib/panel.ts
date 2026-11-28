@@ -106,7 +106,12 @@ export function buildSections(all: FieldDef[], subject: Subject = "player"): Sec
 }
 
 const isRoleKey = (field: string) =>
-  field.startsWith("role.") || field.startsWith("role_pa.") || field.startsWith("role_forecast.");
+  field.startsWith("role.") ||
+  field.startsWith("role_pa.") ||
+  field.startsWith("role_forecast.") ||
+  field.startsWith("role_any.") ||
+  field.startsWith("role_any_pa.") ||
+  field.startsWith("role_any_forecast.");
 
 const isStaffJobKey = (field: string) =>
   field.startsWith("job.") || field.startsWith("job_pa.") || field.startsWith("will.");

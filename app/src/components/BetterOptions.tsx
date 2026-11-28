@@ -24,6 +24,7 @@ import {
   targetHint,
   targetPlayersAsk,
   TARGETS_SHOWN,
+  toggleRole,
   type Limits,
   type TargetFilters,
   type OptionModeChoice,
@@ -47,9 +48,10 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * within the limits on value and wage (kept per club; they start at the club's balance and highest wage). Judged on
  * the screen's CA or PA view, like the rest of the squad.
  */
-export function BetterOptions({ target, view, club, onOpen }: { target: Target; view: SquadView; club: ClubRow | null; onOpen: (uid: number) => void }) {
+export function BetterOptions({ target, roles = [], view, club, onOpen }: { target: Target; roles?: string[]; view: SquadView; club: ClubRow | null; onOpen: (uid: number) => void }) {
   const { money } = useApp();
   const { openPlayers } = useNav();
+  const [selectedRoles, setSelectedRoles] = useState<string[]>(() => (target.role ? [target.role] : []));
   const [mode, setMode] = useState<OptionModeChoice>(() => loadJson(MODE_KEY, "anywhere", isMode));
   const key = limitsKey(view.club_uid);
   const stored = loadJson<Limits | null>(key, null, (v): v is Limits | null => v === null || isLimits(v));
@@ -68,12 +70,19 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
   const realistic = mode === "realistic";
   const maxValue = realistic ? limits.value : null;
   const maxWage = realistic ? limits.wage : null;
+  const effectiveTarget: Target = {
+    ...target,
+    role: selectedRoles.length === 1 ? selectedRoles[0] : null,
+    roles: selectedRoles,
+  };
+  const showRoleCol = selectedRoles.length !== 1;
+  const rolesKey = selectedRoles.join("|");
 
   useEffect(() => {
     let cancelled = false;
     setError(null);
     api
-      .squadOptions({ position: target.position, role: target.role, above: target.bar, at_pa: view.at_pa, forecast: view.mode === "forecast", max_value: maxValue, max_wage: maxWage, limit: TARGETS_SHOWN, filters: { ...filters, realistic_rep: realistic } })
+      .squadOptions({ position: target.position, role: effectiveTarget.role, roles: selectedRoles, above: target.bar, at_pa: view.at_pa, forecast: view.mode === "forecast", max_value: maxValue, max_wage: maxWage, limit: TARGETS_SHOWN, filters: { ...filters, realistic_rep: realistic } })
       .then((page) => {
         if (cancelled) return;
         setRows(page.rows);
@@ -83,7 +92,7 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
     return () => {
       cancelled = true;
     };
-  }, [target.position, target.role, target.bar, view.at_pa, view.mode, realistic, maxValue, maxWage, JSON.stringify(filters)]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [target.position, rolesKey, target.bar, view.at_pa, view.mode, realistic, maxValue, maxWage, JSON.stringify(filters)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const chooseMode = (m: OptionModeChoice) => {
     saveJson(MODE_KEY, m);
@@ -172,7 +181,34 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
           ))}
         </div>
       </div>
-      <p className="muted squad-options-hint">{targetHint(target, view.at_pa, view.mode)}</p>
+      <p className="muted squad-options-hint">{targetHint(effectiveTarget, view.at_pa, view.mode)}</p>
+      {roles.length > 0 && (
+        <div className="squad-options-roles" role="group" aria-label={`Roles at ${target.position}`}>
+          <span className="squad-roles-label">Roles</span>
+          <div className="squad-toggles">
+            <button
+              type="button"
+              className="squad-toggle"
+              aria-pressed={selectedRoles.length === 0}
+              title="Match any role at this position (each player scored in his best role)"
+              onClick={() => setSelectedRoles([])}
+            >
+              Any
+            </button>
+            {roles.map((r) => (
+              <button
+                key={r}
+                type="button"
+                className="squad-toggle"
+                aria-pressed={selectedRoles.includes(r)}
+                onClick={() => setSelectedRoles((cur) => toggleRole(cur, r))}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="squad-options-bar squad-filter-bar">
         {ageBox("min_age", "Age")}
         {ageBox("max_age", "–")}
@@ -214,7 +250,7 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
             ? "Nobody matches these filters."
             : target.bar === null
             ? realistic ? "Nobody within your limits is rated 15+ here." : "Nobody elsewhere is rated 15+ here."
-            : realistic ? "Nobody within your limits beats him." : target.role === null ? "Nobody elsewhere beats him." : "Nobody beats him in this role."}
+            : realistic ? "Nobody within your limits beats him." : selectedRoles.length === 0 ? "Nobody elsewhere beats him." : selectedRoles.length > 1 ? "Nobody beats him in these roles." : "Nobody beats him in this role."}
         </p>
       )}
       {rows !== null && rows.length > 0 && (
@@ -223,7 +259,7 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
             <tr>
               <th>Player</th>
               <th>Club</th>
-              {target.role === null && <th>Role</th>}
+              {showRoleCol && <th>Role</th>}
               <th className="num">Age</th>
               <th className="num">Value</th>
               <th className="num">Wage</th>
@@ -255,7 +291,7 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
                     </span>
                   )}
                 </td>
-                {target.role === null && <td className="squad-role">{r.role}</td>}
+                {showRoleCol && <td className="squad-role">{r.role}</td>}
                 <td className="num squad-age">{r.age ?? ""}</td>
                 <td className="num squad-age">{r.value === null ? "" : formatMoney(r.value, money)}</td>
                 <td className="num squad-age">{r.wage === null ? "" : formatWage(r.wage, money)}</td>
@@ -276,7 +312,7 @@ export function BetterOptions({ target, view, club, onOpen }: { target: Target; 
             type="button"
             className="link-button"
             onClick={() => {
-              const ask = targetPlayersAsk(target, realistic, limits, filters, view.at_pa, view, view.mode === "forecast");
+              const ask = targetPlayersAsk(effectiveTarget, realistic, limits, filters, view.at_pa, view, view.mode === "forecast");
               openPlayers(ask.filters, ask.columns);
             }}
           >

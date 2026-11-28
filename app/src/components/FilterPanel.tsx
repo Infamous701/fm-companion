@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FieldDef, Filter, Subject } from "../bindings";
 import { useApp } from "../lib/context";
 import { CURRENCIES, WAGE_PERIODS, type MoneySetting } from "../lib/money";
-import { fieldLabel, isMoneyField, parseValue } from "../lib/filters";
+import { buildRoleAnyField, fieldLabel, isMoneyField, parseRoleAnyField, parseValue } from "../lib/filters";
 import { filterToToggles, LISTING_FIELD, TOGGLE_LABEL, togglesToFilter, type Toggle } from "../lib/listing";
 import { attributeLabel } from "../lib/groups";
 import { activeCount, buildSections, clearSection, isOpen, isOpenMap, POSITION_ORDER, QUICK_SECTION, sectionOfField, STAFF_JOB_FIELD } from "../lib/panel";
@@ -581,6 +581,7 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
   const picked = new Set(f ? (Array.isArray(f.value) ? f.value.map(String) : [String(f.value)]) : []);
   const [pinned, setPinned] = useState<string[]>([]);
   const [roleMode, setRoleMode] = useState<"now" | "forecast" | "pa">("now");
+  const [roleMatch, setRoleMatch] = useState<"all" | "any">("all");
   const rolesRef = useRef<HTMLDivElement>(null);
 
   const set = (positions: string[]) => {
@@ -602,7 +603,74 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
     return keys.map((k) => byKey.get(k)!);
   }, [roleDefs, filters, pinned, byKey]);
 
+  const roleAnyFilter = useMemo(() => filters.find((x) => parseRoleAnyField(x.field) !== null) ?? null, [filters]);
+  const roleAnyParsed = useMemo(() => (roleAnyFilter ? parseRoleAnyField(roleAnyFilter.field) : null), [roleAnyFilter]);
+  const isAnyMode = roleAnyParsed !== null || (roleMatch === "any" && shownRows.length >= 2);
+  const roleNameOf = (d: FieldDef) => d.label.replace(/ \((PA|3Y)\)$/, "");
+  const activeAnyRoles = roleAnyParsed ? roleAnyParsed.roles : shownRows.map(roleNameOf);
+  const activeAnyMode = roleAnyParsed ? roleAnyParsed.mode : roleMode;
+  const activeAnyPos = roleAnyParsed ? roleAnyParsed.position : picked.size === 1 ? [...picked][0] : null;
+  const activeAnyKey = roleAnyFilter ? roleAnyFilter.field : buildRoleAnyField(activeAnyMode, activeAnyPos, activeAnyRoles);
+
+  const switchMatch = (next: "all" | "any") => {
+    if (next === "any") {
+      if (roleAnyParsed) return;
+      const names = [...new Set(shownRows.map(roleNameOf))];
+      if (names.length < 2) return;
+      const key = buildRoleAnyField(roleMode, picked.size === 1 ? [...picked][0] : null, names);
+      const rowKeys = new Set(shownRows.map((d) => d.key));
+      const existingGte = filters.find((x) => rowKeys.has(x.field) && x.op === "gte");
+      const existingLte = filters.find((x) => rowKeys.has(x.field) && x.op === "lte");
+      setRoleMatch("any");
+      if (existingGte || existingLte) {
+        update((all) => {
+          const rest = all.filter((x) => !rowKeys.has(x.field));
+          if (existingGte) rest.push({ field: key, op: "gte", value: existingGte.value });
+          if (existingLte) rest.push({ field: key, op: "lte", value: existingLte.value });
+          return rest;
+        });
+      }
+      requestAnimationFrame(() => {
+        rolesRef.current?.querySelector<HTMLInputElement>(`[data-field="${CSS.escape(key)}"] input`)?.focus();
+      });
+    } else {
+      setRoleMatch("all");
+      if (roleAnyFilter && roleAnyParsed) {
+        const prefix = roleAnyParsed.mode === "forecast" ? "role_forecast." : roleAnyParsed.mode === "pa" ? "role_pa." : "role.";
+        const newKeys = roleAnyParsed.roles.map((r) => `${prefix}${r}`).filter((k) => byKey.has(k));
+        setPinned(newKeys);
+        const existingGte = filters.find((x) => x.field === roleAnyFilter.field && x.op === "gte");
+        const existingLte = filters.find((x) => x.field === roleAnyFilter.field && x.op === "lte");
+        update((all) => {
+          const rest = all.filter((x) => x.field !== roleAnyFilter.field);
+          for (const k of newKeys) {
+            if (existingGte) rest.push({ field: k, op: "gte", value: existingGte.value });
+            if (existingLte) rest.push({ field: k, op: "lte", value: existingLte.value });
+          }
+          return rest;
+        });
+      }
+    }
+  };
+
   const toggleRole = (key: string) => {
+    const d = byKey.get(key);
+    if (isAnyMode && d) {
+      const name = roleNameOf(d);
+      const nextRoles = activeAnyRoles.includes(name) ? activeAnyRoles.filter((r) => r !== name) : [...activeAnyRoles, name];
+      if (roleAnyFilter && roleAnyParsed) {
+        if (nextRoles.length === 0) {
+          setRoleMatch("all");
+          setPinned([]);
+          update((all) => all.filter((x) => x.field !== roleAnyFilter.field));
+        } else {
+          const nextKey = buildRoleAnyField(roleAnyParsed.mode, roleAnyParsed.position, nextRoles);
+          update((all) => all.map((x) => (x.field === roleAnyFilter.field ? { ...x, field: nextKey } : x)));
+        }
+        return;
+      }
+      if (nextRoles.length < 2) setRoleMatch("all");
+    }
     if (active(key) || pinned.includes(key)) {
       setPinned((p) => p.filter((k) => k !== key));
       if (active(key)) update((all) => all.filter((x) => x.field !== key));
@@ -612,6 +680,22 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
         rolesRef.current?.querySelector<HTMLInputElement>(`[data-field="${CSS.escape(key)}"] input`)?.focus();
       });
     }
+  };
+
+  const clearAny = () => {
+    setRoleMatch("all");
+    setPinned([]);
+    if (roleAnyFilter) update((all) => all.filter((x) => x.field !== roleAnyFilter.field));
+  };
+
+  const anyDef: FieldDef = {
+    key: activeAnyKey,
+    label:
+      activeAnyRoles.length === 0
+        ? `${activeAnyPos ?? ""} (Any role)`.trim()
+        : `Any of ${activeAnyRoles.length} roles`,
+    group: "Roles",
+    kind: "number",
   };
 
   return (
@@ -648,7 +732,8 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
               </div>
               <div className="toggles wrap fp-role-chips" role="group" aria-label="Roles for selected positions">
                 {posRoles.map((d) => {
-                  const on = active(d.key) || pinned.includes(d.key);
+                  const name = roleNameOf(d);
+                  const on = isAnyMode ? activeAnyRoles.includes(name) : active(d.key) || pinned.includes(d.key);
                   return (
                     <button
                       key={d.key}
@@ -657,34 +742,87 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
                       className="qf"
                       onClick={() => toggleRole(d.key)}
                     >
-                      {d.label.replace(/ \((PA|3Y)\)$/, "")}
+                      {name}
                     </button>
                   );
                 })}
               </div>
             </>
-          ) : shownRows.length === 0 ? (
+          ) : shownRows.length === 0 && !roleAnyParsed ? (
             <span className="muted small fp-role-hint">Pick a position above to filter by role (1–20)</span>
           ) : null}
-          {shownRows.map((d) => (
-            <div className={active(d.key) ? "sheet-row on" : "sheet-row"} key={d.key} data-field={d.key}>
-              <span className="sheet-label" title={`${d.label} role rating (1–20)`}>{d.label}</span>
+          {(shownRows.length >= 2 || roleAnyParsed !== null) && (
+            <div className="fp-role-head">
+              <span className="muted small fp-role-hint">Match roles</span>
+              <span className="seg fp-role-mode" role="radiogroup" aria-label="Match multiple roles">
+                {(
+                  [
+                    ["all", "All"],
+                    ["any", "Any"],
+                  ] as const
+                ).map(([m, lbl]) => (
+                  <button
+                    key={m}
+                    type="button"
+                    role="radio"
+                    aria-checked={isAnyMode ? m === "any" : m === "all"}
+                    className={(isAnyMode ? m === "any" : m === "all") ? "on" : undefined}
+                    onClick={() => switchMatch(m)}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </span>
+            </div>
+          )}
+          {isAnyMode ? (
+            <div className={roleAnyFilter ? "sheet-row on" : "sheet-row"} data-field={activeAnyKey}>
+              <span
+                className="sheet-label"
+                title={
+                  activeAnyRoles.length > 0
+                    ? `Match any of: ${activeAnyRoles.join(" / ")} (1–20)`
+                    : `Match any role at ${activeAnyPos ?? "position"} (1–20)`
+                }
+              >
+                {anyDef.label}
+              </span>
               <span className="sheet-boxes">
-                <BoundBox def={d} bound="min" filters={filters} update={update} />
+                <BoundBox def={anyDef} bound="min" filters={filters} update={update} />
                 <span className="muted">–</span>
-                <BoundBox def={d} bound="max" filters={filters} update={update} />
+                <BoundBox def={anyDef} bound="max" filters={filters} update={update} />
                 <button
                   type="button"
                   className="fp-role-remove"
-                  aria-label={`Remove ${d.label}`}
-                  title={`Remove ${d.label}`}
-                  onClick={() => toggleRole(d.key)}
+                  aria-label="Clear multi-role filter"
+                  title="Clear multi-role filter"
+                  onClick={clearAny}
                 >
                   <ClearIcon />
                 </button>
               </span>
             </div>
-          ))}
+          ) : (
+            shownRows.map((d) => (
+              <div className={active(d.key) ? "sheet-row on" : "sheet-row"} key={d.key} data-field={d.key}>
+                <span className="sheet-label" title={`${d.label} role rating (1–20)`}>{d.label}</span>
+                <span className="sheet-boxes">
+                  <BoundBox def={d} bound="min" filters={filters} update={update} />
+                  <span className="muted">–</span>
+                  <BoundBox def={d} bound="max" filters={filters} update={update} />
+                  <button
+                    type="button"
+                    className="fp-role-remove"
+                    aria-label={`Remove ${d.label}`}
+                    title={`Remove ${d.label}`}
+                    onClick={() => toggleRole(d.key)}
+                  >
+                    <ClearIcon />
+                  </button>
+                </span>
+              </div>
+            ))
+          )}
         </div>
       )}
     </div>

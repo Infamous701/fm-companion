@@ -208,6 +208,20 @@ export function describeFilter(f: Filter, def: FieldDef, money: MoneySetting, my
   if (f.field === "wage_max_or_null" && typeof f.value === "number") {
     return `Weekly wage ≤ ${formatWage(f.value, money)} (or none)`;
   }
+  const roleAny = parseRoleAnyField(f.field);
+  if (roleAny) {
+    const modeTag = roleAny.mode === "pa" ? " PA" : roleAny.mode === "forecast" ? " 3Y" : "";
+    const roleDesc = roleAny.roles.length === 0 ? "Any role" : roleAny.roles.join(" / ");
+    const label = roleAny.position
+      ? `${roleAny.position} (${roleDesc}${modeTag})`
+      : modeTag
+      ? `${roleDesc} (${modeTag.trim()})`
+      : roleDesc;
+    if (f.op === "between" && Array.isArray(f.value)) {
+      return `${label} ${showValue(f.value[0], def, money)}–${showValue(f.value[1], def, money)}`;
+    }
+    return `${label} ${SYMBOL[f.op] ?? f.op} ${showValue(f.value, def, money)}`;
+  }
   const listed = listingValues(f);
   if (listed) return describeListing(listed);
   const unit = unitOf(def.label);
@@ -282,15 +296,65 @@ const INTERNAL_DEFS: Record<string, FieldDef> = {
   realistic_for: { key: "realistic_for", label: "Realistic", group: "Reputation", kind: "number" },
 };
 
+export type RoleAnyMode = "now" | "pa" | "forecast";
+
+export interface ParsedRoleAny {
+  mode: RoleAnyMode;
+  position: string | null;
+  roles: string[];
+}
+
+export function buildRoleAnyField(mode: RoleAnyMode, position: string | null, roles: readonly string[]): string {
+  const prefix = mode === "forecast" ? "role_any_forecast." : mode === "pa" ? "role_any_pa." : "role_any.";
+  if (position && roles.length > 0) return `${prefix}${position}.${roles.join("|")}`;
+  if (position) return `${prefix}${position}`;
+  return `${prefix}${roles.join("|")}`;
+}
+
+export function parseRoleAnyField(field: string): ParsedRoleAny | null {
+  let mode: RoleAnyMode;
+  let rest: string;
+  if (field.startsWith("role_any.")) {
+    mode = "now";
+    rest = field.slice("role_any.".length);
+  } else if (field.startsWith("role_any_pa.")) {
+    mode = "pa";
+    rest = field.slice("role_any_pa.".length);
+  } else if (field.startsWith("role_any_forecast.")) {
+    mode = "forecast";
+    rest = field.slice("role_any_forecast.".length);
+  } else {
+    return null;
+  }
+  if (!rest) return null;
+  const dot = rest.indexOf(".");
+  if (dot >= 0) {
+    const position = rest.slice(0, dot);
+    const roles = rest.slice(dot + 1).split("|").filter(Boolean);
+    return position ? { mode, position, roles } : null;
+  }
+  if (rest.includes("|") || !/^[A-Z]{2,3}$/.test(rest)) {
+    const roles = rest.split("|").filter(Boolean);
+    return roles.length > 0 ? { mode, position: null, roles } : null;
+  }
+  return { mode, position: rest, roles: [] };
+}
+
+function internalDefFor(field: string): FieldDef | undefined {
+  if (Object.prototype.hasOwnProperty.call(INTERNAL_DEFS, field)) return INTERNAL_DEFS[field];
+  if (parseRoleAnyField(field)) return { key: field, label: field, group: "Roles", kind: "number" };
+  return undefined;
+}
+
 /** Internal Transfer Targets filter fields accepted by `list_players` even though they are not in `field_catalogue`. */
-export const isInternalField = (field: string): boolean => Object.prototype.hasOwnProperty.call(INTERNAL_DEFS, field);
+export const isInternalField = (field: string): boolean => internalDefFor(field) !== undefined;
 
 export function chipsFor(filters: Filter[], defs: Map<string, FieldDef>, money: MoneySetting, myClub: MyClub | null = null): Chip[] {
   const chips: Chip[] = [];
   const used = new Set<number>();
   filters.forEach((f, i) => {
     if (used.has(i)) return;
-    const def = defs.get(f.field) ?? INTERNAL_DEFS[f.field];
+    const def = defs.get(f.field) ?? internalDefFor(f.field);
     if (!def) return;
     used.add(i);
     if (f.op === "gte" || f.op === "lte") {

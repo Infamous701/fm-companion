@@ -1,7 +1,7 @@
 //! Better options for a slot of the squad: players at other clubs (or free agents) who beat the starter in his role.
 //! A lookup in `player_role` (indexed by role, position and score), not a computation per player.
 
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{params, params_from_iter, types::Value as SqlValue, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::squad::MIN_SQUAD_RATING;
@@ -38,6 +38,10 @@ pub struct OptionsQuery {
     /// The starter's role at the position: candidates are scored in it too. `None`: each candidate is scored in his own
     /// best role at the position (for a position the tactic does not use, where nobody has a role).
     pub role: Option<String>,
+    /// Optional list of roles to match (OR: each candidate is scored in his best role among these).
+    /// When non-empty, takes precedence over `role`.
+    #[serde(default)]
+    pub roles: Vec<String>,
     /// The score to beat (the starter's, in the same view); `None` lists everyone rated 15+ there.
     pub above: Option<f64>,
     /// Score at PA (a projection; today's score for a player with nothing to project) instead of today's.
@@ -134,21 +138,54 @@ impl Store {
         };
         let above_param = q.above;
         let sql_limit = q.limit as i64;
-        // The candidates: with a role, every player's row in it; without, each player's best role at the position (the
-        // first of his roles by score, then by name).
-        let (source, role_clause) = match q.role {
-            Some(_) => ("player_role r".to_string(), "AND r.role = ?3"),
-            None => (
+        // Deduplicated list of roles to match: `q.roles` takes precedence over `q.role`.
+        let mut effective_roles: Vec<&str> = Vec::new();
+        for r in &q.roles {
+            if !r.is_empty() && !effective_roles.contains(&r.as_str()) {
+                effective_roles.push(r.as_str());
+            }
+        }
+        if effective_roles.is_empty() {
+            if let Some(r) = q.role.as_deref().filter(|s| !s.is_empty()) {
+                effective_roles.push(r);
+            }
+        }
+        // The candidates: with one role, every player's row in it; with 2+ roles or none, each player's best role
+        // among the allowed set (the first by effective score, then by role name).
+        let (source, role_clause, role_param, extra_roles): (String, &str, Option<&str>, &[&str]) = match effective_roles.as_slice() {
+            [single] => ("player_role r".to_string(), "AND r.role = ?3", Some(*single), &[]),
+            [] => (
                 format!(
-                    "(SELECT x.person_uid, x.position, x.role, x.score, x.score_at_pa FROM
-                        (SELECT r.person_uid, r.position, r.role, r.score, r.score_at_pa,
+                    "(SELECT x.person_uid, x.position, x.role, x.score, x.score_at_pa, x.score_forecast FROM
+                        (SELECT r.person_uid, r.position, r.role, r.score, r.score_at_pa, r.score_forecast,
                                 ROW_NUMBER() OVER (PARTITION BY r.person_uid ORDER BY {eff} DESC, r.role) AS rn
                          FROM player_role r
                          JOIN player_position q ON q.person_uid = r.person_uid AND q.position = r.position AND q.rating >= ?1
                          WHERE r.position = ?2 AND ?3 IS NULL) x WHERE x.rn = 1) r"
                 ),
                 "",
+                None,
+                &[],
             ),
+            many => {
+                let placeholders = (0..many.len())
+                    .map(|i| format!("?{}", 17 + i))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                (
+                    format!(
+                        "(SELECT x.person_uid, x.position, x.role, x.score, x.score_at_pa, x.score_forecast FROM
+                            (SELECT r.person_uid, r.position, r.role, r.score, r.score_at_pa, r.score_forecast,
+                                    ROW_NUMBER() OVER (PARTITION BY r.person_uid ORDER BY {eff} DESC, r.role) AS rn
+                             FROM player_role r
+                             JOIN player_position q ON q.person_uid = r.person_uid AND q.position = r.position AND q.rating >= ?1
+                             WHERE r.position = ?2 AND ?3 IS NULL AND r.role IN ({placeholders})) x WHERE x.rn = 1) r"
+                    ),
+                    "",
+                    None,
+                    many,
+                )
+            }
         };
         let sql = format!(
             "SELECT r.person_uid, pe.display_name, {age}, pe.nation_uid, c.club_uid, cl.name,
@@ -182,27 +219,31 @@ impl Store {
              LIMIT ?9",
             age = crate::query::age_expr(&today),
         );
+        let mut bind_params: Vec<SqlValue> = vec![
+            SqlValue::Integer(MIN_SQUAD_RATING as i64),
+            SqlValue::Text(q.position.clone()),
+            role_param.map(|s| SqlValue::Text(s.to_string())).unwrap_or(SqlValue::Null),
+            above_param.map(SqlValue::Real).unwrap_or(SqlValue::Null),
+            SqlValue::Integer(my_club as i64),
+            SqlValue::Integer(i64::from(women)),
+            q.max_value.map(SqlValue::Integer).unwrap_or(SqlValue::Null),
+            q.max_wage.map(SqlValue::Integer).unwrap_or(SqlValue::Null),
+            SqlValue::Integer(sql_limit),
+            q.filters.min_age.map(SqlValue::Integer).unwrap_or(SqlValue::Null),
+            q.filters.max_age.map(SqlValue::Integer).unwrap_or(SqlValue::Null),
+            SqlValue::Integer(i64::from(q.filters.contract_ending)),
+            SqlValue::Integer(i64::from(q.filters.listed)),
+            SqlValue::Integer(i64::from(q.filters.wonderkid)),
+            SqlValue::Text(today),
+            my_rep.map(SqlValue::Integer).unwrap_or(SqlValue::Null),
+        ];
+        for r in extra_roles {
+            bind_params.push(SqlValue::Text((*r).to_string()));
+        }
         let mut st = self.conn.prepare(&sql)?;
         let mut sql_total: u32 = 0;
         let rows = st.query_map(
-            params![
-                MIN_SQUAD_RATING,
-                q.position,
-                q.role,
-                above_param,
-                my_club,
-                women,
-                q.max_value,
-                q.max_wage,
-                sql_limit,
-                q.filters.min_age,
-                q.filters.max_age,
-                q.filters.contract_ending,
-                q.filters.listed,
-                q.filters.wonderkid,
-                today,
-                my_rep
-            ],
+            params_from_iter(bind_params),
             |r| {
                 let shown: f64 = r.get(8)?;
                 let (ca_val, pa_val): (i64, i64) = (r.get(13)?, r.get(14)?);

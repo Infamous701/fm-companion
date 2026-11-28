@@ -548,7 +548,7 @@ fn tweak(d: &mut ScanData, uid: u32, f: impl FnOnce(&mut fm_store::Person)) {
 fn better_than_the_striker(s: &Store, at_pa: bool) -> OptionsQuery {
     let v = if at_pa { squad_in_pa(s, &SHAPE_442) } else { squad_in(s, &SHAPE_442) };
     let st = v.slots.iter().find(|x| x.position == "ST").unwrap().starter.clone().expect("a striker");
-    OptionsQuery { position: "ST".into(), role: Some(st.role), above: Some(st.score), at_pa, forecast: false, max_value: None, max_wage: None, limit: 50, filters: OptionFilters::default() }
+    OptionsQuery { position: "ST".into(), role: Some(st.role), roles: Vec::new(), above: Some(st.score), at_pa, forecast: false, max_value: None, max_wage: None, limit: 50, filters: OptionFilters::default() }
 }
 
 fn uids(rows: &[fm_store::OptionRow]) -> Vec<u32> {
@@ -709,7 +709,7 @@ fn no_tactic_means_no_other_positions() {
 }
 
 fn amc_query(above: Option<f64>) -> OptionsQuery {
-    OptionsQuery { position: "AMC".into(), role: None, above, at_pa: false, forecast: false, max_value: None, max_wage: None, limit: 50, filters: OptionFilters::default() }
+    OptionsQuery { position: "AMC".into(), role: None, roles: Vec::new(), above, at_pa: false, forecast: false, max_value: None, max_wage: None, limit: 50, filters: OptionFilters::default() }
 }
 
 #[test]
@@ -1034,4 +1034,107 @@ fn picked_xi_uses_in_game_starters_when_mine_is_selected_and_best_xi_when_best()
     assert_eq!(best.selection, fm_store::SquadSelection::Best);
     assert_eq!(best.slots[9].starter.as_ref().unwrap().uid, 13);
     assert_eq!(best.slots[10].starter.as_ref().unwrap().uid, 12);
+}
+
+#[test]
+fn multi_role_options_match_best_of_selected_roles() {
+    let mut d = squad_scan_teams(&[
+        (10, 0x1000, &[("ST", 16)]), // our striker
+        (20, 0x2000, &[("ST", 20)]), // strong Target Forward elsewhere
+        (21, 0x2000, &[("ST", 20)]), // strong Poacher elsewhere
+    ]);
+    let attr_names = d.player_attribute_keys.clone();
+    let set_attrs = |pl: &mut fm_store::PlayerPart, overrides: &[(&str, u8)]| {
+        for (k, v) in overrides {
+            let idx = attr_names.iter().position(|name| name == k).expect("known attribute");
+            pl.attributes[idx] = *v;
+        }
+    };
+    let target_attrs = [
+        ("heading", 20), ("jumping_reach", 20), ("strength", 20), ("bravery", 18), ("balance", 18),
+        ("finishing", 8), ("acceleration", 8), ("pace", 8), ("off_the_ball", 8),
+    ];
+    let poacher_attrs = [
+        ("finishing", 20), ("acceleration", 20), ("pace", 20), ("off_the_ball", 20), ("anticipation", 18),
+        ("heading", 6), ("jumping_reach", 6), ("strength", 6),
+    ];
+    tweak(&mut d, 20, |p| set_attrs(p.player.as_mut().unwrap(), &target_attrs));
+    tweak(&mut d, 21, |p| set_attrs(p.player.as_mut().unwrap(), &poacher_attrs));
+    let s = open(&d);
+
+    let q_both = OptionsQuery {
+        position: "ST".into(),
+        role: None,
+        roles: vec!["Target Forward".into(), "Poacher".into()],
+        above: None,
+        at_pa: false,
+        forecast: false,
+        max_value: None,
+        max_wage: None,
+        limit: 50,
+        filters: OptionFilters::default(),
+    };
+    let rows = s.squad_options(&q_both).unwrap();
+    assert!(rows.iter().all(|r| r.uid != 10), "excludes our own club");
+    let r20 = rows.iter().find(|r| r.uid == 20).unwrap();
+    let r21 = rows.iter().find(|r| r.uid == 21).unwrap();
+    assert_eq!(r20.role, "Target Forward");
+    assert_eq!(r21.role, "Poacher");
+    assert!(rows.iter().all(|r| r.role == "Target Forward" || r.role == "Poacher"));
+
+    // Single-role `roles` matches `role: Some(...)` and restricts every player to that role.
+    let q_one = OptionsQuery {
+        roles: vec!["Poacher".into()],
+        ..q_both.clone()
+    };
+    let one_rows = s.squad_options(&q_one).unwrap();
+    assert!(one_rows.iter().all(|r| r.role == "Poacher"));
+    assert_eq!(one_rows[0].uid, 21);
+
+    // Forecast mode with multi-role succeeds without missing-column errors.
+    let q_forecast = OptionsQuery { forecast: true, ..q_both };
+    let f_rows = s.squad_options(&q_forecast).unwrap();
+    assert_eq!(f_rows.len(), rows.len());
+
+    // `role_any.<POS>.<R1>|<R2>` in `list_players` matches the exact OR set (20 as TF, 21 as Poacher).
+    let bar = r20.score.min(r21.score) - 0.01;
+    let listed = s
+        .list_players(&fm_store::Query {
+            filters: vec![
+                fm_store::Filter { field: "pos.ST".into(), op: fm_store::Op::Gte, value: fm_store::Value::Num(15.0) },
+                fm_store::Filter { field: "club_uid".into(), op: fm_store::Op::Ne, value: fm_store::Value::Num(100.0) },
+                fm_store::Filter {
+                    field: "role_any.ST.Target Forward|Poacher".into(),
+                    op: fm_store::Op::Gte,
+                    value: fm_store::Value::Num(bar),
+                },
+            ],
+            sort: None,
+            then_by: vec![],
+            limit: 50,
+            offset: 0,
+            columns: vec![],
+        })
+        .unwrap();
+    let list_uids: Vec<u32> = listed.rows.iter().map(|r| r.uid).collect();
+    assert!(list_uids.contains(&20) && list_uids.contains(&21));
+    assert!(!list_uids.contains(&10));
+
+    // Position-less `role_any.<R1>|<R2>` also matches either role at any position.
+    let listed_no_pos = s
+        .list_players(&fm_store::Query {
+            filters: vec![fm_store::Filter {
+                field: "role_any.Target Forward|Poacher".into(),
+                op: fm_store::Op::Gte,
+                value: fm_store::Value::Num(bar),
+            }],
+            sort: None,
+            then_by: vec![],
+            limit: 50,
+            offset: 0,
+            columns: vec![],
+        })
+        .unwrap();
+    let np_uids: Vec<u32> = listed_no_pos.rows.iter().map(|r| r.uid).collect();
+    assert!(np_uids.contains(&20) && np_uids.contains(&21));
 }

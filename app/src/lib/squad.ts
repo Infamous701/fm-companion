@@ -117,10 +117,23 @@ export function resolvePick(
 export interface Target {
   position: string;
   role: string | null;
+  /** Optional multi-role selection for Transfer targets (empty = any role at `position`). */
+  roles?: string[];
   bar: number | null;
   who: string | null;
   /** The role was picked by the user (the club's best in it is the bar), not the starter's. */
   picked?: boolean;
+}
+
+/** Toggle a role in a multi-role selection; removing the last role yields [] (meaning any role). */
+export function toggleRole(selected: readonly string[], role: string): string[] {
+  return selected.includes(role) ? selected.filter((r) => r !== role) : [...selected, role];
+}
+
+/** Effective role list for a target (`roles` when provided, else `[role]` or `[]`). */
+export function targetRoles(t: Pick<Target, "role" | "roles">): string[] {
+  if (t.roles !== undefined) return t.roles;
+  return t.role ? [t.role] : [];
 }
 
 export const slotTarget = (s: SlotPick): Target => ({
@@ -149,12 +162,21 @@ export const roleTarget = (position: string, role: string, rows: DepthEntry[]): 
 /** The sentence over the transfer targets, saying what they are scored against. */
 export function targetHint(t: Target, atPa: boolean, mode?: SquadViewChoice): string {
   const when = mode === "forecast" ? "in 3 years (forecast)" : atPa ? "at PA" : "today";
-  if (t.bar === null && t.role !== null) return `Players elsewhere rated 15+ at ${t.position}, scored as ${t.role}, judged ${when}. Your club has no player rated 15+ at ${t.position} to beat as ${t.role}.`;
-  if (t.bar === null) return `Players elsewhere rated 15+ at ${t.position}, each scored in his best role there, judged ${when}. Your club has no player to beat here.`;
-  if (t.picked && t.role !== null && t.bar !== null) {
-    return `Players elsewhere rated 15+ at ${t.position} who score above ${t.who} (${t.bar.toFixed(1)}), your best here as ${t.role}, judged ${when}.`;
+  const rlist = targetRoles(t);
+  if (rlist.length > 1) {
+    const desc = rlist.length === 2 ? `${rlist[0]} or ${rlist[1]}` : `${rlist.length} selected roles`;
+    if (t.bar === null) {
+      return `Players elsewhere rated 15+ at ${t.position}, best of ${desc}, judged ${when}. Your club has no player to beat here.`;
+    }
+    return `Players elsewhere rated 15+ at ${t.position} who score above ${t.who} (${t.bar.toFixed(1)}) in ${desc}, judged ${when}.`;
   }
-  if (t.role !== null) return `Players elsewhere rated 15+ at ${t.position} who score above ${t.who} in his role (${t.role}), judged ${when}.`;
+  const single = rlist[0] ?? null;
+  if (t.bar === null && single !== null) return `Players elsewhere rated 15+ at ${t.position}, scored as ${single}, judged ${when}. Your club has no player rated 15+ at ${t.position} to beat as ${single}.`;
+  if (t.bar === null) return `Players elsewhere rated 15+ at ${t.position}, each scored in his best role there, judged ${when}. Your club has no player to beat here.`;
+  if (t.picked && single !== null && t.bar !== null) {
+    return `Players elsewhere rated 15+ at ${t.position} who score above ${t.who} (${t.bar.toFixed(1)}), your best here as ${single}, judged ${when}.`;
+  }
+  if (single !== null) return `Players elsewhere rated 15+ at ${t.position} who score above ${t.who} in his role (${single}), judged ${when}.`;
   return `Players elsewhere rated 15+ at ${t.position} who score above ${t.who}, your best here (${t.bar.toFixed(1)}), each in his best role there, judged ${when}.`;
 }
 
@@ -211,7 +233,7 @@ export function targetFilters(position: string, realistic: boolean, limits: Limi
 
 /** Filters and role column for "See all in Players" from Transfer targets. */
 export function targetPlayersAsk(
-  target: Pick<Target, "position" | "role" | "bar">,
+  target: Pick<Target, "position" | "role" | "roles" | "bar">,
   realistic: boolean,
   limits: Limits,
   extra: TargetFilters,
@@ -226,9 +248,17 @@ export function targetPlayersAsk(
     if (realistic) filters.push({ field: "realistic_for", op: "eq", value: club.club_uid });
   }
   const rolePrefix = forecast ? "role_forecast" : atPa ? "role_pa" : "role";
-  if (target.role && target.bar !== null) {
-    const field = `${rolePrefix}.${target.position}.${target.role}`;
-    filters.push({ field, op: "gte", value: Math.floor(target.bar * 100) / 100 });
+  const anyPrefix = forecast ? "role_any_forecast" : atPa ? "role_any_pa" : "role_any";
+  const rlist = targetRoles(target);
+  if (target.bar !== null) {
+    const barVal = Math.floor(target.bar * 100) / 100;
+    if (rlist.length === 1) {
+      filters.push({ field: `${rolePrefix}.${target.position}.${rlist[0]}`, op: "gte", value: barVal });
+    } else if (rlist.length > 1) {
+      filters.push({ field: `${anyPrefix}.${target.position}.${rlist.join("|")}`, op: "gte", value: barVal });
+    } else {
+      filters.push({ field: `${anyPrefix}.${target.position}`, op: "gte", value: barVal });
+    }
   }
   const minAge = extra.wonderkid ? extra.min_age : extra.min_age;
   if (minAge !== null) filters.push({ field: "age", op: "gte", value: minAge });
@@ -241,7 +271,7 @@ export function targetPlayersAsk(
   if (extra.listed) filters.push({ field: "listing", op: "in", value: ["transfer", "loan", "both"] });
   return {
     filters,
-    columns: target.role ? [`${rolePrefix}.${target.position}.${target.role}`] : undefined,
+    columns: rlist.length > 0 ? rlist.map((r) => `${rolePrefix}.${target.position}.${r}`) : undefined,
   };
 }
 

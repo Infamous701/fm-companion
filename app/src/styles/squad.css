@@ -683,7 +683,19 @@
   margin-left: auto;
 }
 
-/* the filters under the mode switch: age boxes and on/off chips */
+/* the filters under the mode switch: role chips, age boxes and on/off chips */
+.squad-options-roles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-bottom: 8px;
+}
+.squad-roles-label {
+  font-size: 0.78rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
 .squad-filter-bar {
   margin-bottom: 8px;
 }

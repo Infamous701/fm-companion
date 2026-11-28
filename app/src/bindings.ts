@@ -624,6 +624,11 @@ export type OptionsQuery = { position: string,
  */
 role: string | null, 
 /**
+ * Optional list of roles to match (OR: each candidate is scored in his best role among these).
+ * When non-empty, takes precedence over `role`.
+ */
+roles: Array<string>, 
+/**
  * The score to beat (the starter's, in the same view); `None` lists everyone rated 15+ there.
  */
 above: number | null, 

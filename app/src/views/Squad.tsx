@@ -640,7 +640,7 @@ function SidePanels({
       </div>
       <div className="squad-col-options">
         {target ? (
-          <BetterOptions key={`${view.club_uid}-${position}-${role ?? "auto"}-${dataVersion}`} target={target} view={view} club={club} onOpen={onOpen} />
+          <BetterOptions key={`${view.club_uid}-${position}-${role ?? "auto"}-${dataVersion}`} target={target} roles={roles} view={view} club={club} onOpen={onOpen} />
         ) : (
           <p className="muted">Looking…</p>
         )}

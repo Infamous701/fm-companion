@@ -234,4 +234,23 @@ describe("the my team chip", () => {
       "Realistic for Paris Saint-Germain",
     ]);
   });
+
+  it("renders chips for Transfer Targets internal multi-role OR filters", () => {
+    const chips = chipsFor(
+      [
+        { field: "role_any.ST.Poacher|Target Forward", op: "gte", value: 15.6 },
+        { field: "role_any_pa.ST.Centre Forward|Channel Forward|Deep-Lying Forward", op: "gte", value: 16.2 },
+        { field: "role_any_forecast.AMC", op: "gte", value: 14.5 },
+        { field: "role_any.Inside Forward|Winger", op: "gte", value: 15.0 },
+      ],
+      new Map(),
+      DEFAULT_MONEY,
+    );
+    expect(chips.map((c) => c.text)).toEqual([
+      "ST (Poacher / Target Forward) ≥ 15.6",
+      "ST (Centre Forward / Channel Forward / Deep-Lying Forward PA) ≥ 16.2",
+      "AMC (Any role 3Y) ≥ 14.5",
+      "Inside Forward / Winger ≥ 15",
+    ]);
+  });
 });

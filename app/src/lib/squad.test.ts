@@ -2,7 +2,7 @@ import type { OtherPosition, SlotPick } from "../bindings";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MONEY, type MoneySetting } from "./money";
 import { POSITION_SPOTS } from "./pitch";
-import { coverLabel, DEPTH_SHOWN, depthRows, keepSlot, ageFromText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, targetPlayersAsk, TARGETS_SHOWN, limitsKey, limitText, OPTION_MODES, savedLabel, scoreHeading, shortRoleName, slotEmptyText, slotSpots, SQUAD_VIEWS, suggestedLimits } from "./squad";
+import { coverLabel, DEPTH_SHOWN, depthRows, keepSlot, ageFromText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, targetPlayersAsk, TARGETS_SHOWN, toggleRole, limitsKey, limitText, OPTION_MODES, savedLabel, scoreHeading, shortRoleName, slotEmptyText, slotSpots, SQUAD_VIEWS, suggestedLimits } from "./squad";
 
 describe("slotSpots", () => {
   it("puts a lone position on its spot", () => {
@@ -319,5 +319,58 @@ describe("shortRoleName", () => {
     expect(shortRoleName("Deep-Lying Playmaker")).toBe("DLP");
     expect(shortRoleName("Poacher")).toBe("POA");
     expect(shortRoleName("Winger")).toBe("WIN");
+  });
+});
+
+describe("multi-role transfer targets", () => {
+  it("toggles roles on and off, returning empty for any role", () => {
+    expect(toggleRole([], "Poacher")).toEqual(["Poacher"]);
+    expect(toggleRole(["Poacher"], "Target Forward")).toEqual(["Poacher", "Target Forward"]);
+    expect(toggleRole(["Poacher", "Target Forward"], "Poacher")).toEqual(["Target Forward"]);
+    expect(toggleRole(["Target Forward"], "Target Forward")).toEqual([]);
+  });
+
+  it("describes 2 and 3+ selected roles in targetHint", () => {
+    expect(
+      targetHint({ position: "ST", role: null, roles: ["Poacher", "Target Forward"], bar: 16.8, who: "Isak" }, false),
+    ).toBe("Players elsewhere rated 15+ at ST who score above Isak (16.8) in Poacher or Target Forward, judged today.");
+    expect(
+      targetHint(
+        { position: "ST", role: null, roles: ["Poacher", "Target Forward", "Centre Forward"], bar: 16.8, who: "Isak" },
+        true,
+      ),
+    ).toBe("Players elsewhere rated 15+ at ST who score above Isak (16.8) in 3 selected roles, judged at PA.");
+    expect(
+      targetHint({ position: "ST", role: null, roles: ["Poacher", "Target Forward"], bar: null, who: null }, false),
+    ).toBe("Players elsewhere rated 15+ at ST, best of Poacher or Target Forward, judged today. Your club has no player to beat here.");
+  });
+
+  it("adds OR role filter and all selected role columns in targetPlayersAsk", () => {
+    const ask = targetPlayersAsk(
+      { position: "ST", role: null, roles: ["Poacher", "Target Forward"], bar: 16.5 },
+      false,
+      { value: null, wage: null },
+      NO_FILTERS,
+      false,
+      { club_uid: 868, is_women: false, game_date: "2026-07-20" },
+    );
+    expect(ask.filters).toEqual([
+      { field: "pos.ST", op: "gte", value: 15 },
+      { field: "club_uid", op: "ne", value: 868 },
+      { field: "female", op: "eq", value: false },
+      { field: "role_any.ST.Poacher|Target Forward", op: "gte", value: 16.5 },
+    ]);
+    expect(ask.columns).toEqual(["role.ST.Poacher", "role.ST.Target Forward"]);
+
+    const anyAsk = targetPlayersAsk(
+      { position: "ST", role: null, roles: [], bar: 16.5 },
+      false,
+      { value: null, wage: null },
+      NO_FILTERS,
+      true,
+      { club_uid: 868, is_women: false, game_date: "2026-07-20" },
+    );
+    expect(anyAsk.filters).toContainEqual({ field: "role_any_pa.ST", op: "gte", value: 16.5 });
+    expect(anyAsk.columns).toBeUndefined();
   });
 });
