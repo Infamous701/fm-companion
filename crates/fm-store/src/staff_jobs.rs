@@ -252,6 +252,49 @@ fn round1(v: f64) -> f64 {
     (v * 10.0).round() / 10.0
 }
 
+/// Every staff job `(id, name, preferred_job_index)` in definition order.
+pub fn all_jobs() -> Vec<(&'static str, &'static str, i64)> {
+    STAFF_JOBS.iter().map(|j| (j.id, j.name, j.preferred_job)).collect()
+}
+
+/// Returns `(name, preferred_job_index)` for a known `job_id`.
+pub fn job_info(id: &str) -> Option<(&'static str, i64)> {
+    STAFF_JOBS.iter().find(|j| j.id == id).map(|j| (j.name, j.preferred_job))
+}
+
+/// Rates every staff job now and (when `preferred_job` is known and `pa > ca`) at PA.
+pub fn rate_with_pa(
+    attributes: &HashMap<String, f64>,
+    preferred_job: Option<i64>,
+    age_years: Option<f64>,
+    ca: i64,
+    pa: i64,
+) -> Vec<(StaffJobRating, Option<f64>)> {
+    let now = rate(attributes, preferred_job);
+    let pa_scores: HashMap<String, f64> = if let (Some(j), true) = (preferred_job, pa > ca) {
+        if let Some(proj) = crate::staff_potential::project(j, age_years.unwrap_or(40.0), ca, pa, attributes) {
+            let mut projected_map = attributes.clone();
+            for p in proj {
+                projected_map.insert(p.name, p.value as f64);
+            }
+            rate(&projected_map, preferred_job)
+                .into_iter()
+                .map(|r| (r.id, r.score))
+                .collect()
+        } else {
+            HashMap::new()
+        }
+    } else {
+        HashMap::new()
+    };
+    now.into_iter()
+        .map(|r| {
+            let s_pa = pa_scores.get(&r.id).copied();
+            (r, s_pa)
+        })
+        .collect()
+}
+
 /// Rates every staff job from a staff member's attributes (1-20), best score first.
 ///
 /// A job is skipped when any of its key attributes are missing. Equal scores break ties in favour

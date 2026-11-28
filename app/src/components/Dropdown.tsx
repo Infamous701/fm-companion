@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import { stepIndex } from "../lib/listNav";
 import { CheckIcon, ChevronDownIcon } from "./Icons";
 
 export interface DropdownOption<T extends string> {
   value: T;
   label: string;
+  /** Optional group header shown above the first option in each contiguous group. */
+  group?: string;
 }
 
 /**
@@ -94,22 +96,31 @@ export function Dropdown<T extends string>({ label, value, options, onChange, wi
 
         {open && (
           <div className="dd-menu" role="listbox" aria-label={label} onKeyDown={onKeyDown}>
-            {options.map((o, i) => (
-              <div
-                key={o.value}
-                ref={(el) => {
-                  items.current[i] = el;
-                }}
-                role="option"
-                tabIndex={-1}
-                aria-selected={o.value === value}
-                className="dd-option"
-                onClick={() => choose(o.value)}
-              >
-                <span className="dd-text">{o.label}</span>
-                {o.value === value && <CheckIcon />}
-              </div>
-            ))}
+            {options.map((o, i) => {
+              const showGroup = o.group && (i === 0 || options[i - 1].group !== o.group);
+              return (
+                <Fragment key={o.value}>
+                  {showGroup && (
+                    <div className="dd-group" role="presentation">
+                      {o.group}
+                    </div>
+                  )}
+                  <div
+                    ref={(el) => {
+                      items.current[i] = el;
+                    }}
+                    role="option"
+                    tabIndex={-1}
+                    aria-selected={o.value === value}
+                    className={o.group ? "dd-option grouped" : "dd-option"}
+                    onClick={() => choose(o.value)}
+                  >
+                    <span className="dd-text">{o.label}</span>
+                    {o.value === value && <CheckIcon />}
+                  </div>
+                </Fragment>
+              );
+            })}
           </div>
         )}
       </div>

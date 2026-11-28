@@ -58,7 +58,7 @@ pub use user::{
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");
 /// The schema version this build understands.
-pub const SCHEMA_VERSION: i64 = 20;
+pub const SCHEMA_VERSION: i64 = 21;
 
 /// Migrations in order: `(version it upgrades to, SQL)`. Each runs in its own transaction and
 /// sets `schema_version` itself. An existing database is upgraded in place on open.
@@ -82,6 +82,7 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (18, include_str!("../../../db/migrations/018_role_forecast.sql")),
     (19, include_str!("../../../db/migrations/019_forecast_ca.sql")),
     (20, include_str!("../../../db/migrations/020_staff_job_preferences.sql")),
+    (21, include_str!("../../../db/migrations/021_staff_job_score.sql")),
 ];
 
 /// Runs one migration in its own transaction. With `check_foreign_keys`, any row that breaks a foreign key
@@ -241,6 +242,7 @@ impl Store {
         let mut club_stats = false;
         let mut role_forecast = false;
         let mut forecast_ca = false;
+        let mut staff_job_scores = false;
         for (to, sql) in MIGRATIONS.iter().filter(|(to, _)| *to > version) {
             // Version 11 rebuilds `save`, which other tables point at: foreign keys must be off while it
             // runs (a PRAGMA does nothing inside a transaction, so it is set here) and are checked before
@@ -283,6 +285,31 @@ impl Store {
                      UPDATE schema_version SET version = 19;",
                     false,
                 )
+            } else if *to == 21
+                && conn
+                    .query_row(
+                        "SELECT 1 FROM pragma_table_info('staff') WHERE name = 'best_job'",
+                        [],
+                        |_| Ok(true),
+                    )
+                    .optional()?
+                    .unwrap_or(false)
+            {
+                run_migration(
+                    &conn,
+                    *to,
+                    "CREATE TABLE IF NOT EXISTS staff_job_score (
+                         person_uid  INTEGER NOT NULL REFERENCES staff(person_uid) ON DELETE CASCADE,
+                         job_id      TEXT NOT NULL,
+                         score       REAL NOT NULL,
+                         score_at_pa REAL,
+                         PRIMARY KEY (person_uid, job_id)
+                     ) WITHOUT ROWID;
+                     CREATE INDEX IF NOT EXISTS staff_job_score_lookup ON staff_job_score(job_id, score);
+                     CREATE INDEX IF NOT EXISTS staff_job_score_pa ON staff_job_score(job_id, score_at_pa);
+                     UPDATE schema_version SET version = 21;",
+                    false,
+                )
             } else {
                 run_migration(&conn, *to, sql, rebuilds_save)
             };
@@ -293,6 +320,7 @@ impl Store {
             club_stats |= *to == 4 || *to == 7 || *to == 8;
             role_forecast |= *to == 18;
             forecast_ca |= *to == 19;
+            staff_job_scores |= *to == 21;
         }
         if club_stats {
             let tx = conn.unchecked_transaction()?;
@@ -319,6 +347,9 @@ impl Store {
         let mut store = Store { conn };
         if (role_forecast || forecast_ca) && has_data {
             store.backfill_role_forecast()?;
+        }
+        if staff_job_scores && has_data {
+            store.backfill_staff_job_scores()?;
         }
         Ok(store)
     }
@@ -363,6 +394,59 @@ impl Store {
                     for r in p.roles {
                         upd_role.execute(rusqlite::params![uid, p.position, r.name, r.score])?;
                     }
+                }
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Populates `staff_job_score`, `staff.best_job`, and `staff.best_job_score` for an existing database upgraded to schema version 21.
+    fn backfill_staff_job_scores(&mut self) -> Result<()> {
+        let (today, _) = self.reference_date()?;
+        let staff_rows: Vec<(u32, i64, i64, Option<i64>, Option<f64>)> = {
+            let mut st = self.conn.prepare(
+                "SELECT s.person_uid, s.current_ability, s.potential_ability, s.preferred_job,
+                        CASE WHEN pe.birth_date IS NOT NULL THEN (julianday(?1) - julianday(pe.birth_date)) / 365.25 ELSE NULL END
+                 FROM staff s JOIN person pe ON pe.person_uid = s.person_uid",
+            )?;
+            let rows = st.query_map(rusqlite::params![today], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+            })?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        if staff_rows.is_empty() {
+            return Ok(());
+        }
+        let mut attrs_by_uid: std::collections::HashMap<u32, std::collections::HashMap<String, f64>> =
+            std::collections::HashMap::with_capacity(staff_rows.len());
+        {
+            let mut st = self.conn.prepare(
+                "SELECT sa.person_uid, a.name, sa.value
+                 FROM staff_attribute sa JOIN attribute a ON a.attribute_id = sa.attribute_id",
+            )?;
+            let mut rows = st.query([])?;
+            while let Some(r) = rows.next()? {
+                let uid: u32 = r.get(0)?;
+                let name: String = r.get(1)?;
+                let val: f64 = r.get(2)?;
+                attrs_by_uid.entry(uid).or_default().insert(name, val);
+            }
+        }
+        let tx = self.conn.transaction()?;
+        {
+            let mut ins = tx.prepare(
+                "INSERT OR REPLACE INTO staff_job_score (person_uid, job_id, score, score_at_pa) VALUES (?1, ?2, ?3, ?4)",
+            )?;
+            let mut upd = tx.prepare("UPDATE staff SET best_job = ?2, best_job_score = ?3 WHERE person_uid = ?1")?;
+            for (uid, ca, pa, job, age) in staff_rows {
+                let Some(attrs) = attrs_by_uid.get(&uid) else { continue };
+                let rated = crate::staff_jobs::rate_with_pa(attrs, job, age, ca, pa);
+                if let Some((best, _)) = rated.first() {
+                    upd.execute(rusqlite::params![uid, best.name, best.score])?;
+                }
+                for (r, score_pa) in rated {
+                    ins.execute(rusqlite::params![uid, r.id, r.score, score_pa])?;
                 }
             }
         }

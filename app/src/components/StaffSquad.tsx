@@ -356,11 +356,15 @@ export function StaffSquad({
                         {activeArea.staff.map((m) => {
                           const expiring = isExpiringSoon(m.contract_expires, view.game_date);
                           return (
-                            <tr key={m.uid} className="squad-row" onClick={() => onOpen(m.uid)}>
+                            <tr key={m.uid}>
                               <td className="squad-who">
-                                <ListPhoto uid={m.uid} name={m.name} />
-                                <ListBadge kind="nation" uid={m.nation_uid} />
-                                <span>{m.name}</span>
+                                <div className="squad-who-in">
+                                  <ListPhoto uid={m.uid} name={m.name} />
+                                  <ListBadge kind="nation" uid={m.nation_uid} />
+                                  <button type="button" className="link-button" onClick={() => onOpen(m.uid)}>
+                                    {m.name}
+                                  </button>
+                                </div>
                               </td>
                               <td className="muted">
                                 {staffJobLabel(m.job_type) || preferredJobName(m.preferred_job) || "—"}
@@ -482,12 +486,16 @@ export function StaffSquad({
                         {targets.map((r) => {
                           const diff = activeArea.best_score !== null ? r.score - activeArea.best_score : null;
                           return (
-                            <tr key={r.uid} className="squad-row" onClick={() => onOpen(r.uid)}>
+                            <tr key={r.uid}>
                               <td className="squad-who">
-                                <Star uid={r.uid} name={r.name} />
-                                <ListPhoto uid={r.uid} name={r.name} />
-                                <ListBadge kind="nation" uid={r.nation_uid} />
-                                <span>{r.name}</span>
+                                <div className="squad-who-in">
+                                  <Star uid={r.uid} name={r.name} />
+                                  <ListPhoto uid={r.uid} name={r.name} />
+                                  <ListBadge kind="nation" uid={r.nation_uid} />
+                                  <button type="button" className="link-button" onClick={() => onOpen(r.uid)}>
+                                    {r.name}
+                                  </button>
+                                </div>
                               </td>
                               <td className="muted">
                                 {r.club_uid != null ? (

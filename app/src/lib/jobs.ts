@@ -84,6 +84,82 @@ export const JOB_OPTIONS: Record<"preferred_job" | "job_type", JobOption[]> = {
   job_type: options(CONTRACT_JOB),
 };
 
+/** Display groups for job filter dropdowns (`Current Job` and `Preferred Job`). */
+export const JOB_GROUPS = ["Coaching", "Recruitment", "Medical", "Board"] as const;
+export type JobGroup = (typeof JOB_GROUPS)[number];
+
+const JOB_GROUP_BY_NAME: Record<string, JobGroup> = {
+  "Head Coach": "Coaching",
+  "Assistant Manager": "Coaching",
+  Coach: "Coaching",
+  "Head of Youth Development": "Coaching",
+  "Goalkeeper Coach": "Coaching",
+  "Fitness Coach": "Coaching",
+  "Set Piece Coach": "Coaching",
+  "Performance Analyst": "Coaching",
+  "Head Performance Analyst": "Coaching",
+  "General Manager": "Recruitment",
+  "Technical Director": "Recruitment",
+  "Chief Scout": "Recruitment",
+  Scout: "Recruitment",
+  "Recruitment Analyst": "Recruitment",
+  "Loan Manager": "Recruitment",
+  "Chief Doctor": "Medical",
+  Doctor: "Medical",
+  Physio: "Medical",
+  "Head of Sports Science": "Medical",
+  "Sports Scientist": "Medical",
+  Chairperson: "Board",
+  Director: "Board",
+  "Managing Director": "Board",
+  Owner: "Board",
+  President: "Board",
+};
+
+/** Display order within each group (matching FM's staff hierarchy and the Job dropdown). */
+const JOB_ORDER: readonly string[] = [
+  // Coaching
+  "Head Coach",
+  "Assistant Manager",
+  "Coach",
+  "Head of Youth Development",
+  "Goalkeeper Coach",
+  "Fitness Coach",
+  "Set Piece Coach",
+  "Head Performance Analyst",
+  "Performance Analyst",
+  // Recruitment
+  "General Manager",
+  "Technical Director",
+  "Chief Scout",
+  "Scout",
+  "Recruitment Analyst",
+  "Loan Manager",
+  // Medical
+  "Chief Doctor",
+  "Doctor",
+  "Physio",
+  "Head of Sports Science",
+  "Sports Scientist",
+  // Board
+  "Owner",
+  "President",
+  "Chairperson",
+  "Managing Director",
+  "Director",
+];
+
+/** Sort key for a job option name so dropdowns follow FM's hierarchy order. */
+export function jobOrderIndex(name: string): number {
+  const idx = JOB_ORDER.indexOf(name);
+  return idx === -1 ? JOB_ORDER.length : idx;
+}
+
+/** Group (`Coaching`, `Recruitment`, `Medical`, or `Board`) for a job option name. */
+export function jobOptionGroup(name: string): JobGroup | undefined {
+  return JOB_GROUP_BY_NAME[name];
+}
+
 export const isJobField = (key: string): key is "preferred_job" | "job_type" => key === "preferred_job" || key === "job_type";
 
 /** The job a filter's value names (one code, or the codes of one name), or null. */

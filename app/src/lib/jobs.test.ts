@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contractJobName, preferredJobName, showContractJob, staffJobLabel, JOB_OPTIONS, jobOfFilter, jobsOfFilter, jobsToFilter } from "./jobs";
+import { contractJobName, preferredJobName, showContractJob, staffJobLabel, JOB_OPTIONS, jobOfFilter, jobsOfFilter, jobsToFilter, jobOptionGroup } from "./jobs";
 
 describe("contract job type", () => {
   it("is hidden on a player, whose type is always 1", () => {
@@ -85,5 +85,11 @@ describe("job filter options", () => {
     expect(jobsOfFilter("job_type", filter!.value)).toEqual(new Set(["Head Coach", "Physio"]));
     expect(jobsToFilter("job_type", new Set(["Head Coach"]))).toEqual({ field: "job_type", op: "eq", value: 16 });
     expect(jobsToFilter("job_type", new Set())).toBeNull();
+  });
+
+  it("assigns every job option to a group", () => {
+    for (const o of [...JOB_OPTIONS.job_type, ...JOB_OPTIONS.preferred_job]) {
+      expect(jobOptionGroup(o.name), o.name).toBeDefined();
+    }
   });
 });

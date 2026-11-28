@@ -5,17 +5,19 @@ import { CURRENCIES, WAGE_PERIODS, type MoneySetting } from "../lib/money";
 import { fieldLabel, isMoneyField, parseValue } from "../lib/filters";
 import { filterToToggles, LISTING_FIELD, TOGGLE_LABEL, togglesToFilter, type Toggle } from "../lib/listing";
 import { attributeLabel } from "../lib/groups";
-import { activeCount, buildSections, clearSection, isOpen, isOpenMap, POSITION_ORDER, QUICK_SECTION, sectionOfField } from "../lib/panel";
+import { activeCount, buildSections, clearSection, isOpen, isOpenMap, POSITION_ORDER, QUICK_SECTION, sectionOfField, STAFF_JOB_FIELD } from "../lib/panel";
 import { loadJson, saveJson } from "../lib/persist";
 import { isActive, isAvailable, QUICK_FILTERS, STAFF_QUICK_FILTERS, toggleQuick } from "../lib/quick";
 import { boundPlaceholder, boundValue, boxText, findFilter, withBound, withOnly, type Bound } from "../lib/sheet";
-import { isJobField, JOB_OPTIONS, jobsOfFilter, jobsToFilter } from "../lib/jobs";
+import { isJobField, JOB_GROUPS, JOB_OPTIONS, jobOptionGroup, jobOrderIndex, jobsOfFilter, jobsToFilter } from "../lib/jobs";
+import { STAFF_JOB_DEPARTMENTS, staffJobDepartment } from "../lib/staffJobs";
 import { isWordField, pickedWords, WORD_FIELDS, wordsFilter } from "../lib/clubLevels";
 import { rolesForPositions } from "../lib/roleGroups";
 import { ChevronIcon, CollapseIcon, SlidersIcon } from "./Icons";
 import { PositionPitch } from "./PositionPitch";
 import { titleCase } from "../lib/titleCase";
 import { ClearIcon } from "./Icons";
+import { Dropdown, type DropdownOption } from "./Dropdown";
 import { SUGGESTED, SuggestList, useSuggestions, withPicked } from "./Suggest";
 
 type Update = (fn: (filters: Filter[]) => Filter[]) => void;
@@ -29,7 +31,7 @@ const SHEET_NAMES: Record<string, string> = {
   forecast_ca: "Forecast ability (3Y)",
   pa: "Potential ability (PA)",
   preferred_job: "Preferred job",
-  job_type: "Job",
+  job_type: "Current job",
 };
 
 /**
@@ -67,7 +69,12 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
 
   const matches = (d: FieldDef) => {
     const t = find.trim().toLowerCase();
-    return t === "" || label(d).toLowerCase().includes(t) || d.key.toLowerCase().includes(t);
+    if (t === "") return true;
+    if (label(d).toLowerCase().includes(t) || d.key.toLowerCase().includes(t)) return true;
+    if (d.key === STAFF_JOB_FIELD) {
+      return staffJobDefs.some((sd) => sd.label.toLowerCase().includes(t) || sd.key.toLowerCase().includes(t));
+    }
+    return false;
   };
 
   // a chip asked for a field: open its section, then put the cursor in its first box
@@ -89,6 +96,10 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
 
   const roleDefs = useMemo(
     () => defs.filter((d) => d.key.startsWith("role.") || d.key.startsWith("role_pa.") || d.key.startsWith("role_forecast.")),
+    [defs],
+  );
+  const staffJobDefs = useMemo(
+    () => defs.filter((d) => d.key.startsWith("job.") || d.key.startsWith("job_pa.") || d.key.startsWith("will.")),
     [defs],
   );
   const active = (key: string) => filters.some((f) => f.field === key);
@@ -161,15 +172,19 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
             onToggle={(o) => setOpen(s.title, o)}
             onClear={n > 0 ? () => update((f) => clearSection(f, s)) : undefined}
           >
-            {shown.map((d) => (
-              <div className={active(d.key) || (d.key === LISTING_FIELD && (active("transfer_listed") || active("listed_for_loan"))) ? "sheet-row on" : "sheet-row"} key={d.key} data-field={d.key}>
-                <span className="sheet-label" title={tip(d, money)}>
-                  {label(d)}
-                  {isMoneyField(d.key) && <span className="muted"> ({CURRENCIES[money.currency].symbol}{d.key === "wage" ? ` ${WAGE_PERIODS[money.period].suffix}` : ""}, K/M)</span>}
-                </span>
-                <FieldBoxes subject={subject} def={d} roleDefs={roleDefs} filters={filters} update={update} />
-              </div>
-            ))}
+            {shown.map((d) =>
+              d.key === STAFF_JOB_FIELD ? (
+                <StaffJobSuitability key={d.key} defs={staffJobDefs} filters={filters} update={update} />
+              ) : (
+                <div className={active(d.key) || (d.key === LISTING_FIELD && (active("transfer_listed") || active("listed_for_loan"))) ? "sheet-row on" : "sheet-row"} key={d.key} data-field={d.key}>
+                  <span className="sheet-label" title={tip(d, money)}>
+                    {label(d)}
+                    {isMoneyField(d.key) && <span className="muted"> ({CURRENCIES[money.currency].symbol}{d.key === "wage" ? ` ${WAGE_PERIODS[money.period].suffix}` : ""}, K/M)</span>}
+                  </span>
+                  <FieldBoxes subject={subject} def={d} roleDefs={roleDefs} filters={filters} update={update} />
+                </div>
+              ),
+            )}
           </Section>
         );
       })}
@@ -248,24 +263,33 @@ function FieldBoxes({ subject, def, roleDefs, filters, update }: { subject: Subj
   }
 }
 
-/** A job filter as multi-select toggles (None picked = any); a name with several codes matches all of them. */
+/** A job filter as a compact themed dropdown (empty = any); a name with several codes matches all of them. */
 function JobSelect({ field, filters, update }: { field: "preferred_job" | "job_type"; filters: Filter[]; update: Update }) {
   const current = findFilter(filters, field, ["eq", "in"]);
   const picked = current ? jobsOfFilter(field, current.value) : new Set<string>();
-  const toggle = (name: string) => {
-    const next = new Set(picked);
-    if (next.has(name)) next.delete(name);
-    else next.add(name);
-    update((all) => withOnly(all, field, jobsToFilter(field, next)));
-  };
+  const value = picked.size === 1 ? [...picked][0] : "";
+  const options = useMemo<DropdownOption<string>[]>(() => {
+    const out: DropdownOption<string>[] = [{ value: "", label: "Any" }];
+    for (const group of JOB_GROUPS) {
+      const items = JOB_OPTIONS[field]
+        .filter((o) => jobOptionGroup(o.name) === group)
+        .sort((a, b) => jobOrderIndex(a.name) - jobOrderIndex(b.name) || a.name.localeCompare(b.name));
+      for (const o of items) out.push({ value: o.name, label: o.name, group });
+    }
+    for (const o of JOB_OPTIONS[field]) {
+      if (!jobOptionGroup(o.name)) out.push({ value: o.name, label: o.name });
+    }
+    return out;
+  }, [field]);
   return (
-    <span className="toggles wrap" role="group" aria-label={field === "job_type" ? "Job" : "Preferred job"}>
-      {JOB_OPTIONS[field].map((o) => (
-        <button key={o.name} className="qf" aria-pressed={picked.has(o.name)} onClick={() => toggle(o.name)}>
-          {o.name}
-        </button>
-      ))}
-    </span>
+    <Dropdown
+      label={field === "job_type" ? "Current job" : "Preferred job"}
+      value={value}
+      options={options}
+      onChange={(name) => update((all) => withOnly(all, field, name ? jobsToFilter(field, new Set([name])) : null))}
+      width="215px"
+      showLabel={false}
+    />
   );
 }
 
@@ -663,6 +687,173 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Simplified 3-row staff job filter: Job + CA/PA, Rating (1-20), and Willing (Any / 10+ / 15+). */
+function StaffJobSuitability({ defs, filters, update }: { defs: FieldDef[]; filters: Filter[]; update: Update }) {
+  const jobOptions = useMemo(() => defs.filter((d) => d.key.startsWith("job.")), [defs]);
+  const byKey = useMemo(() => new Map(defs.map((d) => [d.key, d])), [defs]);
+  const [pickedId, setPickedId] = useState<string>(() => jobOptions[0]?.key.slice(4) ?? "head_coach");
+  const [ratingMode, setRatingMode] = useState<"now" | "pa">(() =>
+    filters.some((f) => f.field.startsWith("job_pa.")) && !filters.some((f) => f.field.startsWith("job.")) ? "pa" : "now",
+  );
+
+  const activeId = jobOptions.some((d) => d.key.slice(4) === pickedId) ? pickedId : jobOptions[0]?.key.slice(4) ?? "";
+  const ratingKey = `${ratingMode === "pa" ? "job_pa." : "job."}${activeId}`;
+  const willKey = `will.${activeId}`;
+  const ratingDef = byKey.get(ratingKey);
+
+  const switchMode = (next: "now" | "pa") => {
+    if (next === ratingMode) return;
+    const fromKey = ratingKey;
+    const toKey = `${next === "pa" ? "job_pa." : "job."}${activeId}`;
+    setRatingMode(next);
+    update((all) => {
+      const moving = all.filter((f) => f.field === fromKey);
+      if (moving.length === 0) return all;
+      const rest = all.filter((f) => f.field !== fromKey && f.field !== toKey);
+      return [...rest, ...moving.map((f) => ({ ...f, field: toKey }))];
+    });
+  };
+
+  const selectJob = (id: string) => {
+    setPickedId(id);
+    const hasPa = filters.some((f) => f.field === `job_pa.${id}`);
+    const hasNow = filters.some((f) => f.field === `job.${id}`);
+    if (hasPa && !hasNow) setRatingMode("pa");
+    else if (hasNow && !hasPa) setRatingMode("now");
+  };
+
+  const willMin = boundValue(filters, willKey, "min");
+  const willMax = boundValue(filters, willKey, "max");
+  const willPreset =
+    willMax == null ? (willMin === 10 ? "10" : willMin === 15 ? "15" : willMin === 20 ? "20" : willMin == null ? "any" : null) : null;
+
+  const activeExtraKeys = useMemo(() => {
+    const keys: string[] = [];
+    for (const d of defs) {
+      if (d.key === ratingKey || d.key === willKey) continue;
+      if (filters.some((f) => f.field === d.key) && !keys.includes(d.key)) keys.push(d.key);
+    }
+    return keys;
+  }, [defs, filters, ratingKey, willKey]);
+
+  const setWill = (min: number | null) => {
+    update((all) => {
+      const cleared = withOnly(all, willKey, null);
+      return min == null ? cleared : withBound(cleared, willKey, "min", min);
+    });
+  };
+
+  const jobDropdownOptions = useMemo<DropdownOption<string>[]>(() => {
+    const out: DropdownOption<string>[] = [];
+    for (const dept of STAFF_JOB_DEPARTMENTS) {
+      for (const d of jobOptions) {
+        if (staffJobDepartment(d.key.slice(4)) === dept) {
+          out.push({ value: d.key.slice(4), label: d.label, group: dept });
+        }
+      }
+    }
+    for (const d of jobOptions) {
+      if (!staffJobDepartment(d.key.slice(4))) out.push({ value: d.key.slice(4), label: d.label });
+    }
+    return out;
+  }, [jobOptions]);
+
+  return (
+    <div className="fp-staff-jobs" data-field={STAFF_JOB_FIELD}>
+      <div className="sheet-row">
+        <span className="sheet-label" title="Target job to evaluate for rating and willing">Job</span>
+        <Dropdown
+          label="Job"
+          value={activeId}
+          options={jobDropdownOptions}
+          onChange={selectJob}
+          width="215px"
+          showLabel={false}
+        />
+      </div>
+      {ratingDef && (
+        <div className={filters.some((f) => f.field === ratingKey) ? "sheet-row on" : "sheet-row"} data-field={ratingKey}>
+          <span className="sheet-label" title={`${ratingDef.label} suitability rating (1–20)`}>
+            Rating
+          </span>
+          <span className="seg fp-role-mode" role="radiogroup" aria-label="Job rating mode">
+            {([
+              ["now", "CA"],
+              ["pa", "PA"],
+            ] as const).map(([m, lbl]) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={ratingMode === m}
+                className={ratingMode === m ? "on" : undefined}
+                onClick={() => switchMode(m)}
+              >
+                {lbl}
+              </button>
+            ))}
+          </span>
+          <span className="sheet-boxes">
+            <BoundBox def={ratingDef} bound="min" filters={filters} update={update} />
+            <span className="muted">–</span>
+            <BoundBox def={ratingDef} bound="max" filters={filters} update={update} />
+          </span>
+        </div>
+      )}
+      <div className={filters.some((f) => f.field === willKey) ? "sheet-row on" : "sheet-row"} data-field={willKey}>
+        <span className="sheet-label" title="FM job willing rating (1–20)">Willing</span>
+        <span className="seg fp-role-mode" role="radiogroup" aria-label="Job willing">
+          {([
+            ["any", "Any", null],
+            ["10", "10+", 10],
+            ["15", "15+", 15],
+            ["20", "20", 20],
+          ] as const).map(([key, lbl, val]) => (
+            <button
+              key={key}
+              type="button"
+              role="radio"
+              aria-checked={willPreset === key}
+              className={willPreset === key ? "on" : undefined}
+              onClick={() => setWill(val)}
+            >
+              {lbl}
+            </button>
+          ))}
+        </span>
+      </div>
+      {activeExtraKeys.map((k) => {
+        const d = byKey.get(k);
+        if (!d) return null;
+        const extraLabel = k.startsWith("job.")
+          ? `${d.label} Rating`
+          : k.startsWith("job_pa.")
+            ? `${d.label.replace(/ \(PA\)$/, "")} Rating (PA)`
+            : d.label;
+        return (
+          <div className="sheet-row on" key={k} data-field={k}>
+            <span className="sheet-label" title={extraLabel}>{extraLabel}</span>
+            <span className="sheet-boxes">
+              <BoundBox def={d} bound="min" filters={filters} update={update} />
+              <span className="muted">–</span>
+              <BoundBox def={d} bound="max" filters={filters} update={update} />
+              <button
+                type="button"
+                className="fp-role-remove"
+                aria-label={`Remove ${d.label}`}
+                title={`Remove ${d.label}`}
+                onClick={() => update((all) => all.filter((x) => x.field !== k))}
+              >
+                <ClearIcon />
+              </button>
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }

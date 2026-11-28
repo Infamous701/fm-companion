@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { ClubRow, DepthEntry, OtherPosition, SlotPick, SquadMode, SquadView, StaffSquadView } from "../bindings";
 import { Badge, ListBadge, ListPhoto } from "../components/Badge";
 import { BetterOptions } from "../components/BetterOptions";
-import { ChevronDownIcon } from "../components/Icons";
+import { Dropdown } from "../components/Dropdown";
 import { Drawer } from "../components/Drawer";
 import { OpenPerson } from "../components/ClubProfileView";
 import { SquadPitch } from "../components/SquadPitch";
@@ -597,20 +597,20 @@ function SidePanels({
   const target = role !== null ? (ready ? roleTarget(position, role, ready.rows) : null) : other ? otherTarget(other) : slot ? slotTarget(slot) : null;
 
   const rolePicker = (
-    <label className="squad-role-pick">
+    <div className="squad-role-pick">
       <span className="muted">Role</span>
-      <span className="squad-select-wrap">
-        <select value={role ?? ""} onChange={(e) => setRole(e.target.value === "" ? null : e.target.value)} aria-label="Role to score in">
-          <option value="">{slot?.role ? `Tactic: ${slot.role}` : other || !slot?.starter ? "Best role" : "Starter's role"}</option>
-          {roles.map((r) => (
-            <option key={r} value={r}>
-              {r}
-            </option>
-          ))}
-        </select>
-        <ChevronDownIcon />
-      </span>
-    </label>
+      <Dropdown
+        label="Role to score in"
+        value={role ?? ""}
+        options={[
+          { value: "", label: slot?.role ? `Tactic: ${slot.role}` : other || !slot?.starter ? "Best role" : "Starter's role" },
+          ...roles.map((r) => ({ value: r, label: r })),
+        ]}
+        onChange={(v) => setRole(v === "" ? null : v)}
+        width="210px"
+        showLabel={false}
+      />
+    </div>
   );
 
   return (

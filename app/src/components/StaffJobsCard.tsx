@@ -22,7 +22,7 @@ function willingnessBand(rating: number): "v5" | "v4" | "v3" | "v1" {
 function WillingnessRing({ rating }: { rating: number | undefined }) {
   if (rating === undefined) {
     return (
-      <span className="staff-job-will" title="No willingness recorded" aria-label="No willingness recorded">
+      <span className="staff-job-will" title="No willing rating recorded" aria-label="No willing rating recorded">
         <svg className="staff-will-ring" viewBox="0 0 18 18" aria-hidden="true">
           <circle className="staff-will-track" cx="9" cy="9" r={RING_R} />
         </svg>
@@ -35,8 +35,8 @@ function WillingnessRing({ rating }: { rating: number | undefined }) {
   return (
     <span
       className={`staff-job-will ${band}`}
-      title={`FM willingness: ${rating}/20`}
-      aria-label={`FM willingness ${rating} out of 20`}
+      title={`FM willing: ${rating}/20`}
+      aria-label={`FM willing ${rating} out of 20`}
     >
       <svg className="staff-will-ring" viewBox="0 0 18 18" aria-hidden="true">
         <circle className="staff-will-track" cx="9" cy="9" r={RING_R} />
@@ -93,12 +93,12 @@ export function StaffJobsCard({
         <InfoTip
           text={
             hasPrefs
-              ? "Click a job to highlight its key and preferable attributes. The ring shows FM's job willingness (1–20); hover for the exact value."
-              : "Click a job to highlight its key and preferable attributes. Re-scan to load FM job willingness."
+              ? "Click a job to highlight its key and preferable attributes. The ring shows FM's job willing rating (1–20); hover for the exact value."
+              : "Click a job to highlight its key and preferable attributes. Re-scan to load FM job willing ratings."
           }
         />
         {hasPrefs && (
-          <span className="seg staff-jobs-mode" role="radiogroup" aria-label="Filter jobs by FM willingness">
+          <span className="seg staff-jobs-mode" role="radiogroup" aria-label="Filter jobs by FM willing rating">
             <button
               role="radio"
               aria-checked={mode === "all"}
@@ -112,7 +112,7 @@ export function StaffJobsCard({
               role="radio"
               aria-checked={mode === "willing"}
               className={mode === "willing" ? "on" : undefined}
-              title={`Preferred jobs (FM willingness ${WILLING_MIN}+)`}
+              title={`Preferred jobs (FM willing ${WILLING_MIN}+)`}
               onClick={() => onModeChange("willing")}
             >
               Preferred
@@ -132,7 +132,7 @@ export function StaffJobsCard({
                 className="role-row staff-job-row"
                 aria-pressed={on}
                 onClick={() => onSelect(on ? null : j.id)}
-                title={`${j.name} (${j.department})${will !== undefined ? ` · FM willingness ${will}/20` : ""}: ${j.key.length} key and ${j.preferable.length} preferable attributes. Click to highlight them.`}
+                title={`${j.name} (${j.department})${will !== undefined ? ` · FM willing ${will}/20` : ""}: ${j.key.length} key and ${j.preferable.length} preferable attributes. Click to highlight them.`}
               >
                 <span className="role-rank">{i + 1}</span>
                 <span className="role-name staff-job-name">

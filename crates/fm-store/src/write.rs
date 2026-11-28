@@ -8,7 +8,7 @@ use crate::query::is_iso_date;
 use crate::{Result, StoreError};
 
 /// Current-state tables, children before parents (the order rows are deleted in).
-const CURRENT_STATE: [&str; 16] = [
+const CURRENT_STATE: [&str; 17] = [
     "national_staff",
     "national_squad",
     "national_team",
@@ -16,6 +16,7 @@ const CURRENT_STATE: [&str; 16] = [
     "player_attribute",
     "player_position",
     "player",
+    "staff_job_score",
     "staff_job_preference",
     "staff_attribute",
     "staff",
@@ -718,6 +719,47 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
             );
             for s in scores {
                 st.execute(params![p.uid, s.position, s.role, s.score, s.score_at_pa, s.score_forecast])?;
+            }
+        }
+
+        // staff job suitability scores (CA and PA) + best_job on staff
+        let staff_ages: HashMap<u32, Option<f64>> = {
+            let mut st = tx.prepare(
+                "SELECT pe.person_uid,
+                        CASE WHEN pe.birth_date IS NOT NULL THEN (julianday(?1) - julianday(pe.birth_date)) / 365.25 ELSE NULL END
+                 FROM person pe JOIN staff st ON st.person_uid = pe.person_uid",
+            )?;
+            let rows = st.query_map(params![today], |r| Ok((r.get::<_, u32>(0)?, r.get::<_, Option<f64>>(1)?)))?;
+            let mut m = HashMap::new();
+            for r in rows {
+                let (uid, age) = r?;
+                m.insert(uid, age);
+            }
+            m
+        };
+        let mut s_job_st = tx.prepare(
+            "INSERT INTO staff_job_score (person_uid, job_id, score, score_at_pa) VALUES (?1, ?2, ?3, ?4)",
+        )?;
+        let mut upd_best_job = tx.prepare("UPDATE staff SET best_job = ?2, best_job_score = ?3 WHERE person_uid = ?1")?;
+        let mut staff_people: Vec<&crate::data::Person> = data.people.iter().filter(|p| p.staff.is_some()).collect();
+        staff_people.sort_unstable_by_key(|p| p.uid);
+        for p in staff_people {
+            let stf = p.staff.as_ref().expect("filtered above");
+            let attributes: HashMap<String, f64> =
+                data.staff_attribute_keys.iter().cloned().zip(stf.attributes.iter().map(|v| *v as f64)).collect();
+            let age_years = staff_ages.get(&p.uid).copied().flatten();
+            let rated = crate::staff_jobs::rate_with_pa(
+                &attributes,
+                stf.preferred_job.map(i64::from),
+                age_years,
+                stf.current_ability as i64,
+                stf.potential_ability as i64,
+            );
+            if let Some((best, _)) = rated.first() {
+                upd_best_job.execute(params![p.uid, best.name, best.score])?;
+            }
+            for (r, score_pa) in rated {
+                s_job_st.execute(params![p.uid, r.id, r.score, score_pa])?;
             }
         }
     }

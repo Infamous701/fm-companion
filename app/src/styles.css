@@ -711,6 +711,57 @@ progress::-webkit-progress-value {
   color: var(--accent);
 }
 
+.dd-group {
+  padding: 6px 8px 3px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  user-select: none;
+}
+
+.dd-group:not(:first-child) {
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.dd-option.grouped {
+  padding-left: 16px;
+}
+
+.filter-panel .dd-option.grouped {
+  padding-left: 16px;
+}
+
+.filter-panel .dd-field {
+  flex: 1;
+  min-width: 9em;
+  max-width: 16em;
+}
+
+.filter-panel .dd {
+  width: 100%;
+}
+
+.filter-panel .dd-trigger {
+  background: var(--bg);
+  padding: 3px 8px;
+  font-size: 0.9rem;
+}
+
+.filter-panel .dd-menu {
+  padding: 4px;
+  max-height: 320px;
+}
+
+.filter-panel .dd-option {
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-size: 0.9rem;
+}
+
 /* A swatch carries its own data-theme, so it shows that theme's background and accent. */
 .swatch {
   flex: none;
@@ -4004,6 +4055,20 @@ table.list td .sub.clip {
 .fp-role-remove:hover {
   color: var(--text);
   background: var(--sunken);
+}
+
+.fp-staff-jobs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+}
+
+.filter-panel .sheet-select {
+  flex: 0 1 215px;
+  min-width: 0;
+  max-width: 215px;
+  padding: 4px 8px;
 }
 
 .filter-panel .sheet-box.date {

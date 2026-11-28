@@ -31,6 +31,20 @@ describe("panel sections", () => {
     expect(sectionOfField(roleSections, "role.Poacher")).toBe("Ability");
   });
 
+  it("clubs staff job ratings and willingness under Job instead of leaking into More", () => {
+    const staffCat: FieldDef[] = [
+      d("preferred_job"), d("job_type"), d("best_job", "text"), d("best_job_score"),
+      d("job.set_pieces", "number", "Job Ratings"),
+      d("job_pa.set_pieces", "number", "Job Ratings (PA)"),
+      d("will.set_pieces", "number", "Job Willingness"),
+    ];
+    const staffSections = buildSections(staffCat, "staff");
+    expect(staffSections.find((s) => s.title === "More")?.defs ?? []).toHaveLength(0);
+    expect(staffSections.find((s) => s.title === "Contract")?.defs.map((x) => x.key)).toEqual(["job_type"]);
+    expect(sectionOfField(staffSections, "job.set_pieces")).toBe("Job");
+    expect(sectionOfField(staffSections, "will.set_pieces")).toBe("Job");
+  });
+
   it("put each field where the sheet did", () => {
     // gender is not in the panel: it is the global setting in the top bar
     expect(keysOf("Player")).toEqual(["name", "age", "nation", "height"]);
@@ -88,7 +102,8 @@ describe("panel sections for staff", () => {
   const STAFF: FieldDef[] = [
     d("name", "text"), d("age"), d("nation", "text"), d("female", "bool"), d("nation_code", "text"),
     d("ca"), d("pa"), d("current_reputation"), d("world_reputation"), d("home_reputation"),
-    d("preferred_job"), d("job_type"), d("has_contract", "bool"), d("club", "text"), d("club_uid"), d("division", "text"), d("wage"), d("expires", "date"),
+    d("preferred_job"), d("job_type"), d("job.head_coach", "number", "Job Ratings"),
+    d("has_contract", "bool"), d("club", "text"), d("club_uid"), d("division", "text"), d("wage"), d("expires", "date"),
     d("attr.coaching_attacking"), d("attr.determination"), d("attr.judging_player_ability"), d("attr.physiotherapy"), d("attr.patience"),
     d("personality.ambition", "number", "Personality"),
   ];
@@ -113,8 +128,8 @@ describe("panel sections for staff", () => {
 
   it("puts each field in the right section", () => {
     expect(keysOf("Person")).toEqual(["name", "age", "nation"]);
-    expect(keysOf("Job")).toEqual(["preferred_job", "job_type"]);
-    expect(keysOf("Contract")).toEqual(["club", "division", "has_contract", "wage", "expires"]);
+    expect(keysOf("Job")).toEqual(["staff_job"]);
+    expect(keysOf("Contract")).toEqual(["job_type", "club", "division", "has_contract", "wage", "expires"]);
     expect(keysOf("Coaching")).toContain("attr.coaching_attacking");
     expect(keysOf("Mental")).toContain("attr.determination");
   });

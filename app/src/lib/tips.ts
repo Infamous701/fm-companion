@@ -74,6 +74,7 @@ export const TIPS: Tip[] = [
   { id: "player-forecast-3y", added: "2026-11-21", text: "In any player's profile, switch to Forecast to see their projected ability and attributes 3 years from now — including aging decline for veterans." },
   { id: "squad-staff", added: "2026-11-26", text: "On the Squad screen, switch to Staff to inspect first-team Coaching, Recruitment, and Medical roles, set board caps on multi-slot roles, and star targets to shortlist them." },
   { id: "staff-top-jobs", added: "2026-11-26", text: "In a staff member's Top jobs card, switch between Best Role and Preferred, and click any job to highlight its key and preferable attributes." },
+  { id: "staff-job-filters", added: "2026-11-27", text: "On the Staff screen, open Job in Filters to pick a job, switch between CA and PA rating, and filter by FM willing (10+, 15+, or 20)." },
   { id: "players-role-filter", added: "2026-11-22", text: "Filter and sort the Players list by any role: pick a position on the pitch in Ability to see its roles, use the Columns menu, or type e.g. role ap 17 in the search box." },
 ];
 

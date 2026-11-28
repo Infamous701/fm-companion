@@ -405,6 +405,8 @@ const STAFF_COLS: &[Col] = &[
     col("world_reputation", "World reputation", "Ability", Number, "st.world_reputation"),
     col("preferred_job", "Preferred job (index)", "Job", Number, "st.preferred_job"),
     colc("job_type", "Contract job type", "Job", Number, "co.job_type"),
+    col("best_job", "Best job", "Job", Text, "st.best_job"),
+    col("best_job_score", "Best job rating", "Job", Number, "st.best_job_score"),
     col("intl_job_nation_uid", "National team job, nation id (internal)", "International", Number, "(SELECT nt.nation_uid FROM national_staff nst JOIN national_team nt USING (national_team_id) WHERE nst.person_uid = pe.person_uid ORDER BY nt.team_type LIMIT 1)"),
     col("has_contract", "Has a contract", "Contract", Bool, "(co.person_uid IS NOT NULL)"),
     colc("club", "Club", "Contract", Text, "cl.name"),
@@ -794,6 +796,10 @@ enum Target {
     Members(String),
     /// A player's score in an in-possession role (`role.<Role>`, `role.<POS>.<Role>`, `role_pa.*`, or `role_forecast.*`).
     Role { role: String, position: Option<String>, mode: RoleMode },
+    /// A staff member's suitability score in a job (`job.<job_id>` or `job_pa.<job_id>`).
+    StaffJob { job_id: String, at_pa: bool },
+    /// A staff member's FM willingness rating in a job (`will.<job_id>`).
+    StaffWill { job_index: i64 },
     /// Internal Transfer Targets limit (`value_max_or_null` / `wage_max_or_null`): keeps NULLs alongside `<=`.
     MaxOrNull(&'static str),
     /// Internal Transfer Targets realistic reputation ceiling (`realistic_for = <club_uid>`).
@@ -917,6 +923,31 @@ fn lookup(conn: &Connection, sp: &Spec, field: &str, list: Option<i64>) -> Resul
             return invalid(format!("unknown role '{field}'"));
         }
         return Ok(Target::Role { role: role.to_string(), position: position.map(str::to_string), mode });
+    }
+    let staff_job_target = if let Some(id) = field.strip_prefix("job.") {
+        Some((id, false))
+    } else if let Some(id) = field.strip_prefix("job_pa.") {
+        Some((id, true))
+    } else {
+        None
+    };
+    if let Some((id, at_pa)) = staff_job_target {
+        if sp.subject != Subject::Staff {
+            return invalid(format!("'{field}': only staff have job ratings"));
+        }
+        if crate::staff_jobs::job_info(id).is_none() {
+            return invalid(format!("unknown staff job '{field}'"));
+        }
+        return Ok(Target::StaffJob { job_id: id.to_string(), at_pa });
+    }
+    if let Some(id) = field.strip_prefix("will.") {
+        if sp.subject != Subject::Staff {
+            return invalid(format!("'{field}': only staff have job willingness"));
+        }
+        let Some((_, idx)) = crate::staff_jobs::job_info(id) else {
+            return invalid(format!("unknown staff job '{field}'"));
+        };
+        return Ok(Target::StaffWill { job_index: idx });
     }
     if let Some(name) = field.strip_prefix("personality.") {
         if !sp.personality {
@@ -1108,6 +1139,33 @@ fn apply_filters(conn: &Connection, sp: &Spec, today: &str, q: &Query, b: &mut B
                 let cond = condition(&f.field, &col_expr, Number, f, &mut b.where_params)?;
                 b.wheres.push(cond);
             }
+            Target::StaffJob { job_id, at_pa } => {
+                alias += 1;
+                let a = format!("j{alias}");
+                b.joins.push(format!(
+                    "JOIN staff_job_score {a} ON {a}.person_uid = {uid} AND {a}.job_id = ?",
+                    uid = sp.uid
+                ));
+                b.join_params.push(Sql::Text(job_id));
+                let col_expr = if at_pa {
+                    format!("COALESCE({a}.score_at_pa, {a}.score)")
+                } else {
+                    format!("{a}.score")
+                };
+                let cond = condition(&f.field, &col_expr, Number, f, &mut b.where_params)?;
+                b.wheres.push(cond);
+            }
+            Target::StaffWill { job_index } => {
+                alias += 1;
+                let a = format!("j{alias}");
+                b.joins.push(format!(
+                    "JOIN staff_job_preference {a} ON {a}.person_uid = {uid} AND {a}.job_index = ?",
+                    uid = sp.uid
+                ));
+                b.join_params.push(Sql::Integer(job_index));
+                let cond = condition(&f.field, &format!("{a}.rating"), Number, f, &mut b.where_params)?;
+                b.wheres.push(cond);
+            }
             Target::MaxOrNull(col) => {
                 if f.op != Op::Lte {
                     return invalid(format!("'{}' only supports '<='", f.field));
@@ -1244,6 +1302,29 @@ fn order_by(
                     }
                 }
             }
+            Target::StaffJob { job_id, at_pa } => {
+                let alias = format!("jsort{i}");
+                b.joins.push(format!(
+                    "LEFT JOIN staff_job_score {alias} ON {alias}.person_uid = {uid} AND {alias}.job_id = ?",
+                    uid = sp.uid
+                ));
+                b.join_params.push(Sql::Text(job_id));
+                let expr = if at_pa {
+                    format!("COALESCE({alias}.score_at_pa, {alias}.score)")
+                } else {
+                    format!("{alias}.score")
+                };
+                (expr, true, false)
+            }
+            Target::StaffWill { job_index } => {
+                let alias = format!("jsort{i}");
+                b.joins.push(format!(
+                    "LEFT JOIN staff_job_preference {alias} ON {alias}.person_uid = {uid} AND {alias}.job_index = ?",
+                    uid = sp.uid
+                ));
+                b.join_params.push(Sql::Integer(job_index));
+                (format!("{alias}.rating"), true, false)
+            }
             Target::MaxOrNull(_) | Target::RealisticRep => {
                 return invalid(format!("'{}' cannot be used for sorting", s.field));
             }
@@ -1335,6 +1416,8 @@ fn fill_extras<T: Extras>(conn: &Connection, sp: &Spec, today: &str, wanted: Vec
     let mut tall: Vec<Tall> = Vec::new();
     // (field key, role name, optional position, mode)
     let mut role_cols: Vec<(String, String, Option<String>, RoleMode)> = Vec::new();
+    // (field key, job_id, at_pa)
+    let mut staff_job_cols: Vec<(String, String, bool)> = Vec::new();
     for (field, target) in wanted {
         match target {
             Target::Column(c) => plain.push((field, expand(c.expr, today), c.kind)),
@@ -1347,6 +1430,19 @@ fn fill_extras<T: Extras>(conn: &Connection, sp: &Spec, today: &str, wanted: Vec
                 None => tall.push(Tall { table, key_column, value_column, keys: vec![(key, field)] }),
             },
             Target::Role { role, position, mode } => role_cols.push((field, role, position, mode)),
+            Target::StaffJob { job_id, at_pa } => staff_job_cols.push((field, job_id, at_pa)),
+            Target::StaffWill { job_index } => {
+                let key = Sql::Integer(job_index);
+                match tall.iter_mut().find(|t| t.table == "staff_job_preference") {
+                    Some(t) => t.keys.push((key, field)),
+                    None => tall.push(Tall {
+                        table: "staff_job_preference",
+                        key_column: "job_index",
+                        value_column: "rating",
+                        keys: vec![(key, field)],
+                    }),
+                }
+            }
             Target::MaxOrNull(_) | Target::RealisticRep => {
                 return invalid(format!("'{field}' cannot be shown as a column"));
             }
@@ -1431,6 +1527,36 @@ fn fill_extras<T: Extras>(conn: &Connection, sp: &Spec, today: &str, wanted: Vec
                     if keep {
                         extra.insert(field.clone(), Value::Num(val));
                     }
+                }
+            }
+        }
+    }
+
+    if !staff_job_cols.is_empty() {
+        let mut distinct_jobs: Vec<String> = Vec::new();
+        for (_, jid, _) in &staff_job_cols {
+            if !distinct_jobs.contains(jid) {
+                distinct_jobs.push(jid.clone());
+            }
+        }
+        let job_marks = vec!["?"; distinct_jobs.len()].join(", ");
+        let sql = format!(
+            "SELECT person_uid, job_id, score, COALESCE(score_at_pa, score)
+             FROM staff_job_score WHERE person_uid IN ({marks}) AND job_id IN ({job_marks})"
+        );
+        let params: Vec<Sql> = ids.iter().cloned().chain(distinct_jobs.into_iter().map(Sql::Text)).collect();
+        let mut st = conn.prepare(&sql)?;
+        let mut q = st.query(params_from_iter(params))?;
+        while let Some(r) = q.next()? {
+            let Some(&i) = at.get(&r.get::<_, u32>(0)?) else { continue };
+            let job_id: String = r.get(1)?;
+            let score: f64 = r.get(2)?;
+            let score_pa: f64 = r.get(3)?;
+            for (field, want_id, at_pa) in &staff_job_cols {
+                if want_id == &job_id {
+                    rows[i]
+                        .extra_mut()
+                        .insert(field.clone(), Value::Num(if *at_pa { score_pa } else { score }));
                 }
             }
         }
@@ -1682,6 +1808,28 @@ impl Store {
                         kind: Number,
                     });
                 }
+            }
+        }
+        if subject == Subject::Staff {
+            for (id, name, _) in crate::staff_jobs::all_jobs() {
+                out.push(FieldDef {
+                    key: format!("job.{id}"),
+                    label: name.into(),
+                    group: "Job Ratings".into(),
+                    kind: Number,
+                });
+                out.push(FieldDef {
+                    key: format!("job_pa.{id}"),
+                    label: format!("{name} (PA)"),
+                    group: "Job Ratings (PA)".into(),
+                    kind: Number,
+                });
+                out.push(FieldDef {
+                    key: format!("will.{id}"),
+                    label: format!("{name} Willing"),
+                    group: "Job Willing".into(),
+                    kind: Number,
+                });
             }
         }
         if sp.personality {

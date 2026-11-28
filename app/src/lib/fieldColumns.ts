@@ -10,12 +10,16 @@ import { titleCase } from "./titleCase";
 /** Whether a field key is a role score (`role.*`, `role_pa.*`, or `role_forecast.*`). */
 export const isRoleField = (key: string): boolean => /^(role|role_pa|role_forecast)\./.test(key);
 
-/** Attributes, position ratings, role scores and personality values are rated 1-20 and coloured by how good they are (`ratingBand`). */
-export const isRated = (key: string): boolean => /^(attr|pos|personality|role|role_pa|role_forecast)\./.test(key);
+/** Whether a field key is a staff job rating (`job.*`, `job_pa.*`, or `best_job_score`). */
+export const isStaffJobField = (key: string): boolean => /^(job|job_pa)\./.test(key) || key === "best_job_score";
+
+/** Attributes, position ratings, role/job scores, willingness and personality values are rated 1-20 and coloured by how good they are (`ratingBand`). */
+export const isRated = (key: string): boolean =>
+  /^(attr|pos|personality|role|role_pa|role_forecast|job|job_pa|will)\./.test(key) || key === "best_job_score";
 
 /** The column heading: the field's name in Title Case ("Off The Ball", "Gk", "ST", "Ball-Playing Centre-Back"). */
 export function headingOf(def: FieldDef): string {
-  return def.key.startsWith("pos.") || isRoleField(def.key) ? def.label : titleCase(def.label);
+  return def.key.startsWith("pos.") || isRoleField(def.key) || /^(job|job_pa)\./.test(def.key) ? def.label : titleCase(def.label);
 }
 
 /** A width that fits the heading and the usual values, before the user changes it. */
@@ -23,6 +27,9 @@ export function defaultWidthOf(def: FieldDef): number {
   if (def.key.startsWith("attr.")) return shortHeading(def.key) ? 60 : 104;
   if (def.key.startsWith("pos.")) return 64;
   if (isRoleField(def.key)) return 136;
+  if (/^(job|job_pa)\./.test(def.key)) return 136;
+  if (def.key.startsWith("will.")) return 140;
+  if (def.key === "best_job_score") return 110;
   if (def.key.startsWith("personality.")) return 150;
   switch (def.kind) {
     case "number":
@@ -56,10 +63,10 @@ export function showValue(def: FieldDef, value: Value | undefined): Shown {
   if (typeof value === "boolean") return { ...plain(value ? "Yes" : "No"), flag: value ? "yes" : "no" };
   if (typeof value === "number") {
     const rated = isRated(def.key);
-    const role = isRoleField(def.key);
-    const bandVal = role ? Math.round(value) : value;
+    const decimal = isRoleField(def.key) || isStaffJobField(def.key);
+    const bandVal = decimal ? Math.round(value) : value;
     return {
-      ...plain(role ? value.toFixed(1) : formatNumber(value)),
+      ...plain(decimal ? value.toFixed(1) : formatNumber(value)),
       band: rated ? ratingBand(bandVal) : null,
       top: rated && isTopRating(bandVal),
     };

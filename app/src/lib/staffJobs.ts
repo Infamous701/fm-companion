@@ -77,6 +77,33 @@ export function jobScoreNow(now: readonly StaffJobRating[] | null, id: string): 
   return now?.find((j) => j.id === id)?.score;
 }
 
+/** Staff job departments in display order. */
+export const STAFF_JOB_DEPARTMENTS = ["Coaching", "Recruitment", "Medical"] as const;
+export type StaffJobDepartment = (typeof STAFF_JOB_DEPARTMENTS)[number];
+
+const JOB_DEPARTMENT_BY_ID: Record<string, StaffJobDepartment> = {
+  head_coach: "Coaching",
+  assistant_manager: "Coaching",
+  coach: "Coaching",
+  youth_dev: "Coaching",
+  goalkeeping: "Coaching",
+  fitness: "Coaching",
+  set_pieces: "Coaching",
+  analysis: "Coaching",
+  general_manager: "Recruitment",
+  technical_director: "Recruitment",
+  scouting: "Recruitment",
+  rec_analysis: "Recruitment",
+  loan_manager: "Recruitment",
+  physio: "Medical",
+  sports_science: "Medical",
+};
+
+/** Department (`Coaching`, `Recruitment`, or `Medical`) for a scored job id. */
+export function staffJobDepartment(id: string): StaffJobDepartment | undefined {
+  return JOB_DEPARTMENT_BY_ID[id];
+}
+
 /** Attribute key to how the job treats it. Key wins if an attribute ever appears in both lists. */
 export function jobMarksFor(job: StaffJobRating | undefined): Map<string, Mark> {
   const m = new Map<string, Mark>();
