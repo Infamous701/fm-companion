@@ -10,8 +10,9 @@ import { useApp } from "../lib/context";
 import { formatMonthYear } from "../lib/format";
 import { attributeLabel } from "../lib/groups";
 import { preferredJobName, staffJobLabel } from "../lib/jobs";
-import { formatWage } from "../lib/money";
+import { WAGE_PERIODS, formatWage } from "../lib/money";
 import { loadJson, saveJson } from "../lib/persist";
+import { abilityBand, ratingBand } from "../lib/ratings";
 import { limitFromText, limitText } from "../lib/squad";
 import {
   childAreas,
@@ -371,11 +372,21 @@ export function StaffSquad({
                               </td>
                               <td className="staff-attrs-cell">{formatTopAttrs(m.top_attrs)}</td>
                               <td className="num">{m.age ?? "—"}</td>
-                              <td className="num muted">
-                                {m.ca ?? "—"}/{m.pa ?? "—"}
+                              <td className="num">
+                                {m.ca != null ? (
+                                  <span className={`rated ${abilityBand(m.ca)}`}>{m.ca}</span>
+                                ) : (
+                                  <span className="muted">—</span>
+                                )}
+                                <span className="muted">/</span>
+                                {m.pa != null ? (
+                                  <span className={`rated ${abilityBand(m.pa)}`}>{m.pa}</span>
+                                ) : (
+                                  <span className="muted">—</span>
+                                )}
                               </td>
                               <td className="num">
-                                <strong>{m.score.toFixed(1)}</strong>
+                                <span className={`rated ${ratingBand(m.score)}`}>{m.score.toFixed(1)}</span>
                                 {view.at_pa && m.score_at_pa > m.score_now && (
                                   <span className="muted"> ({m.score_now.toFixed(1)})</span>
                                 )}
@@ -430,7 +441,7 @@ export function StaffSquad({
                   </div>
                 </div>
 
-                <div className="squad-filter-bar staff-targets-bar">
+                <div className="squad-options-bar squad-filter-bar staff-targets-bar">
                   <div className="squad-toggles">
                     <button type="button" className="squad-toggle" aria-pressed={freeOnly} onClick={toggleFree}>
                       Free agents only
@@ -441,7 +452,7 @@ export function StaffSquad({
                   </div>
                   {realistic && (
                     <label className="squad-limit">
-                      <span className="muted">Max wage/wk</span>
+                      <span className="muted">Max wage ({WAGE_PERIODS[money.period].suffix})</span>
                       <input
                         type="text"
                         value={typedWage ?? limitText(maxWageLimit, "wage", money)}
@@ -454,7 +465,7 @@ export function StaffSquad({
                           if (e.key === "Enter") applyWage();
                         }}
                         placeholder="No cap"
-                        aria-label="Max weekly wage"
+                        aria-label={`Max wage (${WAGE_PERIODS[money.period].name.toLowerCase()})`}
                       />
                     </label>
                   )}
@@ -512,11 +523,21 @@ export function StaffSquad({
                               </td>
                               <td className="staff-attrs-cell">{formatTopAttrs(r.top_attrs)}</td>
                               <td className="num">{r.age ?? "—"}</td>
-                              <td className="num muted">
-                                {r.ca ?? "—"}/{r.pa ?? "—"}
+                              <td className="num">
+                                {r.ca != null ? (
+                                  <span className={`rated ${abilityBand(r.ca)}`}>{r.ca}</span>
+                                ) : (
+                                  <span className="muted">—</span>
+                                )}
+                                <span className="muted">/</span>
+                                {r.pa != null ? (
+                                  <span className={`rated ${abilityBand(r.pa)}`}>{r.pa}</span>
+                                ) : (
+                                  <span className="muted">—</span>
+                                )}
                               </td>
                               <td className="num">
-                                <strong>{r.score.toFixed(1)}</strong>
+                                <span className={`rated ${ratingBand(r.score)}`}>{r.score.toFixed(1)}</span>
                                 {diff !== null && diff > 0 && (
                                   <span className="staff-gain"> +{diff.toFixed(1)}</span>
                                 )}

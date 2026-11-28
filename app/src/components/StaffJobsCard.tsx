@@ -121,8 +121,8 @@ export function StaffJobsCard({
         )}
         {viewSwitch && <span className="roles-switch">{viewSwitch}</span>}
       </div>
-      <ol className={`role-list staff-job-list${hasPrefs ? " with-prefs" : ""}`}>
-        {top.map((j, i) => {
+      <ol className={`role-list staff-job-list${hasPrefs ? " with-prefs" : ""}${now ? " with-change" : ""}`}>
+        {top.map((j) => {
           const change = now ? scoreChange(jobScoreNow(now, j.id), j.score) : "";
           const on = j.id === selected;
           const will = hasPrefs ? jobWillingness(j, prefs) : undefined;
@@ -134,7 +134,6 @@ export function StaffJobsCard({
                 onClick={() => onSelect(on ? null : j.id)}
                 title={`${j.name} (${j.department})${will !== undefined ? ` · FM willing ${will}/20` : ""}: ${j.key.length} key and ${j.preferable.length} preferable attributes. Click to highlight them.`}
               >
-                <span className="role-rank">{i + 1}</span>
                 <span className="role-name staff-job-name">
                   <span className="staff-job-title">{j.name}</span>
                   {j.is_preferred && (
@@ -148,9 +147,11 @@ export function StaffJobsCard({
                   <span className={scoreBand(j.score)} style={{ width: `${barPercent(j.score)}%` }} />
                 </span>
                 <span className="role-score">{formatScore(j.score)}</span>
-                <span className={`role-change${change.startsWith("+") ? " up" : change ? " down" : ""}`} aria-hidden={!change}>
-                  {change}
-                </span>
+                {now && (
+                  <span className={`role-change${change.startsWith("+") ? " up" : change ? " down" : ""}`} aria-hidden={!change}>
+                    {change}
+                  </span>
+                )}
               </button>
             </li>
           );

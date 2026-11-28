@@ -60,8 +60,8 @@ export function PositionsRolesCard({
       <div className="positions-body">
         <PositionRatings ratings={ratings} best={best} picked={picked} />
         {top.length > 0 ? (
-          <ol className="role-list">
-            {top.map((t, i) => {
+          <ol className={`role-list${now ? " with-change" : ""}`}>
+            {top.map((t) => {
               const change = now ? scoreChange(scoreNow(now, t.position, t.role.name), t.role.score) : "";
               const on = t.id === selected;
               return (
@@ -72,7 +72,6 @@ export function PositionsRolesCard({
                     onClick={() => onSelect(on ? null : t.id)}
                     title={`${t.role.name} as ${positionName(t.position)}: ${t.role.key.length} key and ${t.role.preferable.length} preferable attributes. Click to highlight them.`}
                   >
-                    <span className="role-rank">{i + 1}</span>
                     <span className="role-name">{t.role.name}</span>
                     <span className="role-pos" title={`${positionName(t.position)}, rated ${t.rating}`}>
                       {t.position} <span className="role-rating">{t.rating}</span>
@@ -81,9 +80,11 @@ export function PositionsRolesCard({
                       <span className={scoreBand(t.role.score)} style={{ width: `${barPercent(t.role.score)}%` }} />
                     </span>
                     <span className="role-score">{formatScore(t.role.score)}</span>
-                    <span className={`role-change${change.startsWith("+") ? " up" : change ? " down" : ""}`} aria-hidden={!change}>
-                      {change}
-                    </span>
+                    {now && (
+                      <span className={`role-change${change.startsWith("+") ? " up" : change ? " down" : ""}`} aria-hidden={!change}>
+                        {change}
+                      </span>
+                    )}
                   </button>
                 </li>
               );

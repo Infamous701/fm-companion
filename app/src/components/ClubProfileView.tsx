@@ -260,7 +260,17 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
                 </thead>
                 <tbody>
                   {players.map((p) => (
-                    <tr key={p.uid} onClick={() => setPerson({ kind: "player", uid: p.uid })}>
+                    <tr
+                      key={p.uid}
+                      tabIndex={0}
+                      onClick={() => setPerson({ kind: "player", uid: p.uid })}
+                      onKeyDown={(e) => {
+                        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                          e.preventDefault();
+                          setPerson({ kind: "player", uid: p.uid });
+                        }
+                      }}
+                    >
                       <td>
                         <Star uid={p.uid} name={p.name} />
                         <CompareButton uid={p.uid} name={p.name} kind="player" />
@@ -296,7 +306,17 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
               </thead>
               <tbody>
                 {staff.map((s) => (
-                  <tr key={s.uid} onClick={() => setPerson({ kind: "staff", uid: s.uid })}>
+                  <tr
+                    key={s.uid}
+                    tabIndex={0}
+                    onClick={() => setPerson({ kind: "staff", uid: s.uid })}
+                    onKeyDown={(e) => {
+                      if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                        e.preventDefault();
+                        setPerson({ kind: "staff", uid: s.uid });
+                      }
+                    }}
+                  >
                     <td>
                       <Star uid={s.uid} name={s.name} />
                       <CompareButton uid={s.uid} name={s.name} kind="staff" />

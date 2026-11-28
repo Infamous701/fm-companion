@@ -28,17 +28,23 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
   onRequest: (r: SearchAsk) => void;
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // Ctrl+, opens the settings, as in most desktop apps
+  // Ctrl+, opens the settings; Alt+1..Alt+6 switches top-level screens
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "," && (e.ctrlKey || e.metaKey) && !e.altKey) {
         e.preventDefault();
         setSettingsOpen(true);
+      } else if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key >= "1" && e.key <= String(LINKS.length)) {
+        const target = LINKS[Number(e.key) - 1];
+        if (target) {
+          e.preventDefault();
+          onView(target.view);
+        }
       }
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
-  }, []);
+  }, [onView]);
   return (
     <header className="topnav">
       <div className="top-left">
@@ -50,11 +56,12 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
           </div>
         </div>
         <nav className="top-links" aria-label="Main">
-          {LINKS.map((l) => (
+          {LINKS.map((l, i) => (
             <button
               key={l.view}
               className={view === l.view ? "top-link active" : "top-link"}
               aria-current={view === l.view ? "page" : undefined}
+              title={`${l.label} (Alt+${i + 1})`}
               onClick={() => onView(l.view)}
             >
               {l.icon}

@@ -125,7 +125,9 @@ export function CompareSheet({
   const toolbar = (
     <>
       <h2 className="cmp-bar-title">Compare {kind === "player" ? "players" : "staff"}</h2>
-      <span className="muted small cmp-hint">Best highlighted, worst marked. Click a row to order the people by it.</span>
+      <span className="muted small cmp-hint">
+        {people.length >= 3 ? "Best highlighted, worst marked." : "Best highlighted."} Click a row to order the people by it.
+      </span>
       {sort && (
         <button className="link-button" onClick={() => setSort(null)}>
           Reset order
@@ -224,6 +226,8 @@ function Row({ row, dir, onSort }: { row: CompareRow; dir: SortDir | null; onSor
   const best = new Set(row.bestAt ?? (row.judge ? bestIndexes(row.values) : []));
   // the worst is marked in judged rows only (not the role rows: a role someone is not good at is not a weakness)
   const worst = new Set(row.judge ? worstIndexes(row.values) : []);
+  const isRoleOrJob =
+    row.key === "best_role" || row.key.startsWith("role_") || row.key === "best_job" || row.key.startsWith("job_");
   return (
     <div className="cmp-row">
       {isSortable(row) ? (
@@ -242,10 +246,21 @@ function Row({ row, dir, onSort }: { row: CompareRow; dir: SortDir | null; onSor
       {row.text.map((t, i) => {
         const v = row.values[i];
         const band = v !== null && row.scale ? (row.scale === "ability" ? abilityBand(v) : ratingBand(v)) : null;
+        const scoreSuffix = isRoleOrJob && t !== null && v !== null ? ` ${v.toFixed(1)}` : null;
+        const roleLabel = scoreSuffix && t && t.endsWith(scoreSuffix) ? t.slice(0, -scoreSuffix.length) : null;
         return (
-          <div key={i} className={best.has(i) ? "cmp-cell best" : worst.has(i) ? "cmp-cell worst" : "cmp-cell"} title={worst.has(i) ? "The lowest in this row" : undefined}>
+          <div
+            key={i}
+            className={`${best.has(i) ? "cmp-cell best" : worst.has(i) ? "cmp-cell worst" : "cmp-cell"}${roleLabel ? " cmp-cell-role" : ""}`}
+            title={worst.has(i) ? "The lowest in this row" : roleLabel && t ? t : undefined}
+          >
             {t === null ? (
               <span className="muted">–</span>
+            ) : roleLabel && v !== null ? (
+              <span className="cmp-role-cell">
+                <span className="cmp-role-name">{roleLabel}</span>
+                <span className={`cmp-role-score rated ${ratingBand(v)}`}>{v.toFixed(1)}</span>
+              </span>
             ) : band ? (
               <span className={`rated ${band}${row.scale === "rating" && v !== null && isTopRating(v) ? " top" : ""}`}>{t}</span>
             ) : (

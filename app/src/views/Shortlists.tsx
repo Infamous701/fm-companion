@@ -280,6 +280,7 @@ function ListsPanel({ selected, onPick }: { selected: number | null; onPick: (id
     <nav className="sl-lists" aria-label="Your shortlists">
       <button className={selected === null ? "sl-row all on" : "sl-row all"} aria-current={selected === null ? "true" : undefined} onClick={() => onPick(null)}>
         <span className="sl-name">All shortlisted</span>
+        <span className="sl-count">{formatNumber(sl.totalUnique)}</span>
       </button>
       <div className="sl-rule" />
       {sl.lists.map((l) => {

@@ -250,7 +250,17 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
               </thead>
               <tbody>
                 {staff.map((s) => (
-                  <tr key={s.uid} onClick={() => setPerson({ kind: s.kind, uid: s.uid })}>
+                  <tr
+                    key={s.uid}
+                    tabIndex={0}
+                    onClick={() => setPerson({ kind: s.kind, uid: s.uid })}
+                    onKeyDown={(e) => {
+                      if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                        e.preventDefault();
+                        setPerson({ kind: s.kind, uid: s.uid });
+                      }
+                    }}
+                  >
                     <td>
                       <Star uid={s.uid} name={s.name} />
                       <CompareButton uid={s.uid} name={s.name} kind={s.kind} />
@@ -294,7 +304,17 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
             </thead>
             <tbody>
               {squad.map((p) => (
-                <tr key={p.uid} onClick={() => setPerson({ kind: "player", uid: p.uid })}>
+                <tr
+                  key={p.uid}
+                  tabIndex={0}
+                  onClick={() => setPerson({ kind: "player", uid: p.uid })}
+                  onKeyDown={(e) => {
+                    if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                      e.preventDefault();
+                      setPerson({ kind: "player", uid: p.uid });
+                    }
+                  }}
+                >
                   <td className="num muted">{(order.get(p.uid) ?? 0) + 1}</td>
                   <td>
                     <Star uid={p.uid} name={p.name} />

@@ -68,7 +68,7 @@ export function SquadPitch({
   const { listBadges } = useApp();
   const spots = slotSpots(slots.map((s) => s.position));
   return (
-    <div className={`squad-pitch-wrap${caption ? " has-caption" : ""}`}>
+    <div className="squad-pitch-wrap has-caption">
       <div className="pitch squad-pitch" role="group" aria-label="Squad XI">
         <PitchLines />
         {others.map((o) => {
@@ -132,11 +132,35 @@ export function SquadPitch({
           );
         })}
       </div>
-      {caption && (
-        <div className="squad-pitch-caption" title={captionTitle}>
-          {caption}
+      <div className="squad-pitch-caption">
+        {caption && (
+          <div className="squad-pitch-tactic" title={captionTitle}>
+            {caption}
+          </div>
+        )}
+        <div className="squad-pitch-legend" aria-label="Pitch ring legend">
+          <span className="legend-item" title="Strong first-team depth">
+            <span className="legend-ring covered" aria-hidden="true" />
+            Covered
+          </span>
+          <span className="legend-item" title="Thin first-team depth">
+            <span className="legend-ring thin" aria-hidden="true" />
+            Thin
+          </span>
+          <span className="legend-item" title="No first-team backup">
+            <span className="legend-ring none" aria-hidden="true" />
+            No depth
+          </span>
+          <span className="legend-item" title="Youth or B-team prospect covers this slot">
+            <span className="legend-dot future" aria-hidden="true" />
+            Future cover
+          </span>
+          <span className="legend-item" title="Position not in your formation (click to inspect)">
+            <span className="legend-ring other" aria-hidden="true" />
+            Unused
+          </span>
         </div>
-      )}
+      </div>
     </div>
   );
 }

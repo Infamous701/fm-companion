@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import type { AppSummary } from "../bindings";
+import { CopyButton } from "../components/CopyButton";
+import { RefreshIcon } from "../components/Icons";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { formatDate, formatDuration, formatNumber, formatScanTime, formatSize } from "../lib/format";
 import { saveLabel, saveStorage } from "../lib/saveLabel";
+import { describeScan } from "../lib/scanBar";
 
 type Load<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: T };
 
@@ -37,19 +40,29 @@ export function Summary() {
 }
 
 function SummaryCards({ data }: { data: AppSummary }) {
+  const { scan: scanStatus, rescan } = useApp();
+  const scanView = describeScan(scanStatus);
   const s = data.summary;
   const scan = s.latest_scan;
 
   if (!scan) {
     return (
       <section className="card">
-        <h2>No scan yet</h2>
+        <div className="card-title">
+          <h2>No scan yet</h2>
+          <button className="btn primary" onClick={rescan} disabled={!scanView?.canUpdate}>
+            <RefreshIcon /> Update from the game
+          </button>
+        </div>
         <p>
           The database is empty. Start Football Manager and load a save: the app reads it when it opens, or press
-          Update in the bar above.
+          Update.
         </p>
-        <p className="muted">
-          Database: <code>{data.db_path}</code>
+        <p className="muted summary-path">
+          <span>
+            Database: <code>{data.db_path}</code>
+          </span>
+          <CopyButton text={data.db_path} label="Copy database path" />
         </p>
       </section>
     );
@@ -58,11 +71,16 @@ function SummaryCards({ data }: { data: AppSummary }) {
   return (
     <>
       <section className="card">
-        <h2>
-          {saveLabel(scan)}
-          {saveStorage(scan) ? <span className="muted"> · {saveStorage(scan)}</span> : null}
-          {scan.my_club ? <span className="muted"> · {scan.my_club}</span> : null}
-        </h2>
+        <div className="card-title">
+          <h2>
+            {saveLabel(scan)}
+            {saveStorage(scan) ? <span className="muted"> · {saveStorage(scan)}</span> : null}
+            {scan.my_club ? <span className="muted"> · {scan.my_club}</span> : null}
+          </h2>
+          <button className="btn" onClick={rescan} disabled={!scanView?.canUpdate}>
+            <RefreshIcon /> {scanStatus?.running ? "Updating…" : "Update from the game"}
+          </button>
+        </div>
         <dl className="facts">
           <dt>Game</dt>
           <dd>
@@ -96,11 +114,17 @@ function SummaryCards({ data }: { data: AppSummary }) {
           <Stat label="Scans" value={s.scans} />
           <Stat label="History rows" value={s.history_rows} />
         </div>
-        <p className="muted">
-          {data.db_path} · {formatSize(data.db_size_mb)} · schema version {s.schema_version}
+        <p className="muted summary-path">
+          <span>
+            Database: <code>{data.db_path}</code> · {formatSize(data.db_size_mb)} · schema version {s.schema_version}
+          </span>
+          <CopyButton text={data.db_path} label="Copy database path" />
         </p>
-        <p className="muted">
-          App log: <code>{data.log_path}</code>
+        <p className="muted summary-path">
+          <span>
+            App log: <code>{data.log_path}</code>
+          </span>
+          <CopyButton text={data.log_path} label="Copy app log path" />
         </p>
         {s.age_is_approximate && (
           <p className="badge warn">

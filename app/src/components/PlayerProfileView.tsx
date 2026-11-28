@@ -152,19 +152,28 @@ export function ProfileHeader({
             <span className="muted"> · until </span>
             {formatDate(c.expires)}
           </Fact>
-          {(c.transfer_listed || c.listed_for_loan || c.listed_by_request || c.not_for_sale || c.release_clause_set) && (
-            <Fact label="Status">
-              {[
-                c.transfer_listed && "transfer listed",
-                c.listed_for_loan && "listed for loan",
-                c.listed_by_request && "listed at own request",
-                c.not_for_sale && "not for sale",
-                c.release_clause_set && "release clause",
-              ]
-                .filter(Boolean)
-                .join(", ")}
-            </Fact>
-          )}
+          {(() => {
+            const statuses = [
+              c.transfer_listed && { label: "Transfer listed", tone: "warn" },
+              c.listed_for_loan && { label: "Listed for loan", tone: "info" },
+              c.listed_by_request && { label: "Listed at own request", tone: "warn" },
+              c.not_for_sale && !value && { label: "Not for sale", tone: "warn" },
+              c.release_clause_set && { label: "Release clause", tone: "neutral" },
+            ].filter((x): x is { label: string; tone: string } => Boolean(x));
+            return (
+              statuses.length > 0 && (
+                <Fact label="Status">
+                  <span className="status-badges">
+                    {statuses.map((s) => (
+                      <span key={s.label} className={`badge ${s.tone}`}>
+                        {s.label}
+                      </span>
+                    ))}
+                  </span>
+                </Fact>
+              )
+            );
+          })()}
         </>
       ) : (
         value
@@ -332,13 +341,15 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
         value={
             <Fact label="Value">
               {pr.person.contract?.not_for_sale ? (
-                "Not for sale"
+                <span className="badge warn">Not for sale</span>
               ) : pr.value != null ? (
                 <Money pounds={pr.value} original={false} />
               ) : (
                 "not set"
               )}{" "}
-              {unverified.playerValue && <UnverifiedBadge title="FM shows only a value range, so this cannot be compared exactly" />}
+              {unverified.playerValue && !pr.person.contract?.not_for_sale && pr.value != null && (
+                <UnverifiedBadge title="FM shows only a value range, so this cannot be compared exactly" />
+              )}
             </Fact>
         }
         national={

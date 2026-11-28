@@ -495,12 +495,18 @@ export function Clubs({ open, onOpened }: { open?: OpenRequest | null; onOpened?
                         <td className="filler" />
                       </tr>
                     ))}
-                  {rows.map((r, i) => (
+                  {rows.map((r) => (
                     <tr
                       key={r.uid}
+                      tabIndex={0}
                       className={r.uid === openUid ? "selected" : undefined}
-                      style={{ animationDelay: `${Math.min(i, 14) * 18}ms` }}
                       onClick={() => setOpenUid(r.uid)}
+                      onKeyDown={(e) => {
+                        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                          e.preventDefault();
+                          setOpenUid(r.uid);
+                        }
+                      }}
                     >
                       {columns.map((c) => (
                         <td

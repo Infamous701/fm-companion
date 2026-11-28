@@ -256,9 +256,18 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
     if (shown.includes("best_position")) for (const k of POSITION_KEYS) if (!keys.includes(k)) keys.push(k);
     return keys.filter((k) => fieldDefs.has(k)).join(",");
   }, [shown, fieldDefs]);
+  // Auto-hide the Gender column while the global Gender filter is fixed to Male or Female, unless the user explicitly toggles it on
+  const [forceGenderCol, setForceGenderCol] = useState(false);
+  useEffect(() => {
+    if (gender === "both") setForceGenderCol(false);
+  }, [gender]);
+  const visibleShown = useMemo(
+    () => (gender === "both" || forceGenderCol ? shown : shown.filter((k) => k !== "female")),
+    [shown, gender, forceGenderCol],
+  );
   const columns = useMemo(
-    () => layout.order.filter((k) => k === PINNED || shown.includes(k)).flatMap((k) => byKey.get(k) ?? []),
-    [layout.order, shown, byKey],
+    () => layout.order.filter((k) => k === PINNED || visibleShown.includes(k)).flatMap((k) => byKey.get(k) ?? []),
+    [layout.order, visibleShown, byKey],
   );
   const tableMin = totalWidth(columns.map((c) => c.key), widths);
 
@@ -394,6 +403,20 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
     setSorts(clickSort(sorts, key, additive, DESC_FIRST.has(key) || fieldDefs.get(key)?.kind === "number"));
 
   const toggleColumn = (key: string) => {
+    if (key === "female" && gender !== "both") {
+      if (!visibleShown.includes("female")) {
+        setForceGenderCol(true);
+        if (!shown.includes("female")) {
+          const next = [...shown, "female"];
+          setShown(next);
+          saveJson(`${store}.columns`, next);
+          layout.add("female");
+        }
+        return;
+      }
+      setForceGenderCol(false);
+      return;
+    }
     const next = shown.includes(key) ? shown.filter((k) => k !== key) : [...shown, key];
     setShown(next);
     saveJson(`${store}.columns`, next);
@@ -437,9 +460,10 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
   const [headerMenu, setHeaderMenu] = useState<HeaderMenuAt | null>(null);
   const closeHeaderMenu = useCallback(() => setHeaderMenu(null), []);
   /** The fields the picker offers: those that are not columns yet. */
-  const notShown = useMemo(() => menu.fields.filter((f) => !shown.includes(f.key)), [menu, shown]);
+  const notShown = useMemo(() => menu.fields.filter((f) => !visibleShown.includes(f.key)), [menu, visibleShown]);
   /** A field picked from a heading's menu: shown, straight after that heading's column. */
   const addAfterHeader = (key: string, afterKey: string) => {
+    if (key === "female" && gender !== "both") setForceGenderCol(true);
     const next = shown.includes(key) ? shown : [...shown, key];
     setShown(next);
     saveJson(`${store}.columns`, next);
@@ -616,7 +640,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
           </button>
           <ViewsButton views={views} />
           <ColumnsMenu
-            shown={shown}
+            shown={visibleShown}
             order={layout.order}
             labelOf={labelOf}
             fields={menu.fields}
@@ -667,12 +691,18 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
                     <td className="filler" />
                   </tr>
                 ))}
-              {rows.map((p, i) => (
+              {rows.map((p) => (
                 <tr
                   key={p.uid}
+                  tabIndex={0}
                   className={p.uid === openUid ? "selected" : undefined}
-                  style={{ animationDelay: `${Math.min(i, 14) * 18}ms` }}
                   onClick={() => setOpenUid(p.uid)}
+                  onKeyDown={(e) => {
+                    if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                      e.preventDefault();
+                      setOpenUid(p.uid);
+                    }
+                  }}
                 >
                   {columns.map((c) => (
                     <td

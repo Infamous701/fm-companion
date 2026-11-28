@@ -1,0 +1,1779 @@
+/* ---- players ---- */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.toolbar .spacer {
+  flex: 1;
+}
+
+.qf {
+  padding: 4px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.qf:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+/* Picked is shown by colour only: a bolder font would make the button wider and nudge its neighbours. */
+.qf[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.fchips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 34px;
+}
+
+.fchip {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  overflow: hidden;
+  animation: rise 0.2s ease-out both;
+}
+
+.fchip button {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.fchip .fchip-label {
+  padding: 3px 6px 3px 12px;
+}
+
+/* the offer to show a chip's field as a column: quiet until pointed at */
+.fchip .fchip-add {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 4px;
+  color: var(--muted);
+}
+
+.fchip .fchip-add svg {
+  display: block;
+}
+
+/* the row's "+ N columns" sits beside "Clear all" (which turns red on hover; this one does not) */
+.add-cols-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn.quiet.add-cols-btn:hover:not(:disabled) {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.fchip .fchip-x {
+  /* centre the cross on the chip's middle line (an inline icon would sit on the text baseline) */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px 3px 6px;
+  color: var(--muted);
+}
+
+.fchip .fchip-x svg {
+  display: block;
+}
+
+.fchip button:hover {
+  color: var(--accent);
+}
+
+.fchip .fchip-x:hover {
+  color: var(--bad);
+}
+
+.anchor {
+  position: relative;
+}
+
+.popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  padding: 12px;
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  animation: rise 0.15s ease-out both;
+}
+
+.popover.right {
+  left: auto;
+  right: 0;
+}
+
+.popover h3 {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.field-list {
+  max-height: 320px;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+
+.field-group {
+  margin: 8px 0 2px;
+  padding: 0 6px;
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.field-option {
+  display: block;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.field-option:hover,
+.field-option.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.editor .line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.editor input.filter-value {
+  flex: 1;
+  min-width: 90px;
+}
+
+.editor .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.field-error {
+  margin: 0;
+  color: var(--bad);
+  font-size: 0.85rem;
+}
+
+.col-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.col-list label:hover {
+  background: var(--accent-soft);
+}
+
+.list-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 0 4px;
+}
+
+.list-meta .count {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.5rem;
+  letter-spacing: 0.03em;
+}
+
+.table-card {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+/* "working": a bar along the top of the table that appears if a load takes longer than a blink */
+.load-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.load-bar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  animation: load-slide 1.1s ease-in-out infinite;
+}
+
+@keyframes load-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(222%);
+  }
+}
+
+/* with animation turned off the bar is a plain, steady strip: still "working", without moving */
+@media (prefers-reduced-motion: reduce) {
+  .load-bar::before {
+    width: 100%;
+    background: var(--accent);
+    opacity: 0.5;
+  }
+}
+
+/* the grey rows before the first page arrives */
+.skeleton {
+  display: inline-block;
+  height: 0.9em;
+  border-radius: 4px;
+  background: var(--sunken);
+  vertical-align: middle;
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+table.list tbody tr.skeleton-row {
+  cursor: default;
+}
+
+table.list tbody tr.skeleton-row:hover td {
+  background: transparent;
+}
+
+table.list tbody tr.skeleton-row:hover td.pin {
+  background: var(--surface);
+}
+
+.table-scroll {
+  max-height: calc(100vh - 290px);
+  min-height: 320px;
+  overflow: auto;
+  transition: opacity 0.15s;
+}
+
+.table-scroll.stale {
+  opacity: 0.45;
+}
+
+table.list {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+table.list th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0 10px;
+  height: 40px;
+  text-align: left;
+  white-space: nowrap;
+  background: var(--raised);
+  border-bottom: 1px solid var(--border-strong);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+table.list th[aria-sort="ascending"],
+table.list th[aria-sort="descending"] {
+  color: var(--accent);
+}
+
+table.list td {
+  padding: 0 10px;
+  height: 46px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+
+table.list.dense td {
+  height: 32px;
+}
+
+table.list .num {
+  text-align: right;
+}
+
+/* an attribute, position rating or personality value (the table, the profile’s positions): coloured by how good it is (ratingBand) */
+.rated {
+  font-weight: 700;
+}
+.rated.v1 {
+  color: var(--v1);
+}
+.rated.v2 {
+  color: var(--v2);
+}
+.rated.v3 {
+  color: var(--v3);
+}
+.rated.v4 {
+  color: var(--v4);
+}
+.rated.v5 {
+  color: var(--v5);
+}
+
+/* 20: the same tinted pill as on the profile, so the highest values stand out without relying on colour */
+.rated.top {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--v5) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v5) 45%, transparent);
+}
+
+/* the Columns menu: a search box, then a scrolling body (the shown columns, then the fields by group) */
+.col-count {
+  margin-left: 6px;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: var(--faint);
+}
+
+.col-search {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.col-body {
+  max-height: min(60vh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.col-section {
+  margin: 8px 0 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.col-section:first-child {
+  margin-top: 0;
+}
+
+.col-group {
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 0.8rem;
+  color: var(--faint);
+}
+
+/* an attribute's acronym, as its table heading shows it, beside its name in the menu */
+.col-short {
+  margin-left: 8px;
+  font-size: 0.8rem;
+  color: var(--faint);
+}
+
+.col-group-box summary {
+  display: flex;
+  align-items: center;
+  padding: 5px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.col-group-box summary:hover {
+  background: var(--accent-soft);
+}
+
+.col-group-box .col-list {
+  padding-left: 10px;
+}
+
+/* column sets: one button per family of columns; lit when all of it is shown */
+.col-sets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.chip-btn:hover {
+  background: var(--accent-soft);
+}
+
+.chip-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.chip-btn.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* the Views menu: saved filters + sort + columns, one row each */
+.view-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: min(50vh, 320px);
+  overflow-y: auto;
+}
+
+.view-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 6px;
+}
+
+.view-row.on {
+  background: var(--accent-soft);
+}
+
+.view-name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.view-name:hover,
+.view-name:focus-visible {
+  outline: none;
+  background: var(--accent-soft);
+}
+
+.view-check {
+  display: inline-flex;
+  width: 18px;
+  flex: none;
+  color: var(--accent);
+}
+
+.view-x {
+  display: inline-flex;
+  padding: 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+}
+
+.view-x:hover,
+.view-x:focus-visible {
+  outline: none;
+  color: var(--bad);
+  background: var(--bad-bg);
+}
+
+/* the button that really deletes: red, so it is not mistaken for "Keep" */
+.btn.quiet.view-delete {
+  color: var(--bad);
+  border-color: var(--bad);
+}
+
+.btn.quiet.view-delete:hover:not(:disabled),
+.btn.quiet.view-delete:focus-visible {
+  color: var(--bad);
+  border-color: var(--bad);
+  background: var(--bad-bg);
+}
+
+.view-ask {
+  flex: 1;
+  padding: 6px 8px;
+}
+
+.view-save {
+  display: flex;
+  gap: 6px;
+}
+
+.view-save .col-search {
+  margin-bottom: 0;
+}
+
+/* the right-click menu on a column heading, and its field picker */
+.ctx-menu {
+  position: fixed;
+  /* above the profile drawer (41), so a menu opened from inside a profile shows; below the dialogs (70) */
+  z-index: 60;
+  /* as wide as its widest item (the picker, once opened, sets its own width) */
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: 6px;
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  animation: rise 0.12s ease-out both;
+}
+
+.ctx-item,
+.pick-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ctx-item:hover,
+.pick-row:hover,
+.ctx-item:focus-visible,
+.pick-row:focus-visible {
+  outline: none;
+  background: var(--accent-soft);
+}
+
+/* an icon in front of an item, so all the labels line up */
+.ctx-lead {
+  display: inline-flex;
+  flex: none;
+  margin-right: 8px;
+  color: var(--muted);
+}
+
+.ctx-lead svg {
+  display: block;
+}
+
+.ctx-item:hover .ctx-lead,
+.ctx-item:focus-visible .ctx-lead {
+  color: var(--text);
+}
+
+.ctx-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
+}
+
+/* above the picker's search box: where the new column will go */
+.ctx-note {
+  margin: 0 0 8px;
+  padding: 0 4px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.ctx-note b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.ctx-picker {
+  width: 260px;
+  max-width: 100%;
+}
+
+.pick-list {
+  max-height: min(50vh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* the picker's groups: the group's name stands out on a band, its fields are indented under it with a guide line */
+.pick-list .col-group-box summary {
+  margin-top: 4px;
+  padding: 6px 8px;
+  background: var(--sunken);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.pick-list .col-group-box summary:hover {
+  background: var(--accent-soft);
+}
+
+.pick-list .col-group-box > .pick-row {
+  width: calc(100% - 16px);
+  margin-left: 16px;
+  padding-left: 14px;
+  border-left: 1px solid var(--border-strong);
+  border-radius: 0 6px 6px 0;
+}
+
+.col-none {
+  margin: 6px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+table.list tbody tr {
+  cursor: pointer;
+  animation: fade 0.08s ease-out both;
+}
+
+table.list tbody tr:focus-visible {
+  outline: none;
+}
+
+table.list tbody tr:focus-visible td {
+  background: var(--accent-soft);
+  box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent);
+}
+
+table.list tbody tr:focus-visible td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent), inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent);
+}
+
+/* every other row a touch different: a faint tint of the text colour, so it works on every theme */
+table.list tbody tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--text) 3.5%, transparent);
+}
+
+table.list tbody tr:hover td {
+  background: var(--accent-soft);
+}
+
+table.list tbody tr.selected td {
+  background: var(--accent-soft);
+  box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent);
+}
+
+table.list tbody tr.selected td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent), inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent);
+}
+
+.th-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.th-button:hover {
+  color: var(--text);
+}
+
+.cell-name {
+  font-weight: 600;
+}
+
+.sub {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+table.list td .sub.clip {
+  display: inline-block;
+  /* grows with the window, so a division name is cut off only when the screen really is narrow */
+  max-width: clamp(150px, 13vw, 340px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+/* a yes/no value in the table: "Yes" in the accent colour (yes is not always good news: "Not for sale"), "No" quiet */
+.yn {
+  display: inline-block;
+  min-width: 2.6em;
+  padding: 1px 7px;
+  border-radius: 999px;
+  text-align: center;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.yn.yes {
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.yn.no {
+  color: var(--muted);
+  background: var(--sunken);
+}
+
+.pos {
+  display: inline-block;
+  min-width: 3.2em;
+  padding: 1px 6px;
+  border-radius: 5px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  background: var(--sunken);
+}
+
+/* several positions in one cell (every one rated 18 or more): a little narrower each, side by side */
+.pos-list {
+  display: inline-flex;
+  gap: 4px;
+  vertical-align: middle;
+}
+
+.pos-list .pos {
+  min-width: 2.6em;
+  padding: 1px 4px;
+}
+
+.pos.gk {
+  color: var(--warn);
+  background: var(--warn-bg);
+}
+.pos.def {
+  color: var(--info);
+  background: color-mix(in srgb, var(--info) 14%, transparent);
+}
+.pos.mid {
+  color: var(--ok);
+  background: var(--ok-bg);
+}
+.pos.att {
+  color: var(--bad);
+  background: var(--bad-bg);
+}
+
+.rating {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 2.6em;
+}
+
+.rating b {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.rating i {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.85;
+}
+
+.rating.v1 {
+  color: var(--v1);
+}
+.rating.v2 {
+  color: var(--v2);
+}
+.rating.v3 {
+  color: var(--v3);
+}
+.rating.v4 {
+  color: var(--v4);
+}
+.rating.v5 {
+  color: var(--v5);
+}
+
+.nfs {
+  color: var(--warn);
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--raised);
+}
+
+.pager-pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* a numbered page button */
+.pager .pg {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.pager .pg:hover:not(:disabled):not(.current) {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.pager .pg.current {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  cursor: default;
+}
+
+.pager .pg:disabled:not(.current) {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.pager .pg-gap {
+  padding: 0 4px;
+  color: var(--faint);
+}
+
+.pager-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.88rem;
+}
+
+.pager-jump {
+  box-sizing: border-box;
+  width: 5.5em;
+  height: 30px;
+  padding: 3px 8px;
+  text-align: center;
+  font-size: 0.88rem;
+}
+
+.pager .spacer {
+  flex: 1;
+}
+
+.empty {
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* the start screen: covers the app while it opens, then fades; on a first run it is a welcome */
+
+.start {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg);
+  transition: opacity 0.3s ease;
+}
+
+/* The backdrop: a pitch seen from the stands (tilted back, fading into the dark).
+   Everything is the accent colour, faint, so it suits every theme. */
+.splash-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--accent);
+}
+
+.splash-svg {
+  position: absolute;
+  left: 50%;
+  bottom: -6vh;
+  width: max(1700px, 118vw);
+  transform: translateX(-50%) perspective(1600px) rotateX(52deg);
+  transform-origin: 50% 100%;
+  /* the far end of the pitch fades into the dark */
+  mask-image: linear-gradient(to top, black 45%, transparent 100%);
+}
+
+.splash-stripes rect {
+  fill: currentColor;
+  opacity: 0.05;
+}
+
+.splash-stripes {
+  animation: fade 1.4s ease-out both;
+}
+
+.splash-lines {
+  stroke: currentColor;
+  stroke-width: 3;
+  opacity: 0.22;
+}
+
+.splash-spots circle {
+  fill: currentColor;
+  opacity: 0.3;
+}
+
+/* The lines paint themselves in, a step at a time; the spots go down last. Where motion is reduced, animations are
+   switched off and everything simply shows, since the resting state is the finished drawing (the hidden start is
+   only the animation's first frame, held through its delay). */
+.splash-lines > * {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: splash-draw 1.3s cubic-bezier(0.45, 0, 0.2, 1) calc(var(--step, 0) * 200ms + 150ms) backwards;
+}
+
+@keyframes splash-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+.splash-spots {
+  animation: fade 0.6s ease-out 2s backwards;
+}
+
+.start.leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.start-card {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(460px, 100%);
+  text-align: center;
+  animation: rise 0.5s ease-out both;
+}
+
+.start-mark {
+  border-radius: 20px;
+}
+
+.start-name {
+  margin-top: 18px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 2rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.start-name span {
+  display: block;
+  margin-top: 6px;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 0.8rem;
+  letter-spacing: 0.4em;
+}
+
+.start-tag {
+  margin: 14px 0 26px;
+  color: var(--muted);
+}
+
+.start-hello {
+  margin: 14px 0 26px;
+}
+
+.start-hello p {
+  margin: 0;
+}
+
+.start-greeting {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.start-tip {
+  max-width: 560px;
+  margin: 0;
+  font-size: 0.88rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+.start-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.start-tip-count {
+  margin: 0;
+  font-size: 0.75rem;
+}
+
+.start-tip span {
+  margin-right: 4px;
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.start-stuck {
+  margin-top: 18px;
+}
+
+.start-stuck p {
+  margin: 0 0 8px;
+}
+
+/* the bottom of the screen: a tip */
+.start-foot {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 0 24px;
+}
+
+.start-go {
+  margin-top: 22px;
+  min-width: 150px;
+}
+
+/* the Enter key chip inside the button, in the button's own colour */
+.start-go .kbd {
+  margin-left: 6px;
+  border-color: color-mix(in srgb, currentColor 40%, transparent);
+  color: inherit;
+  opacity: 0.8;
+}
+
+.start-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  color: var(--muted);
+}
+
+.start-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.start-steps li.done {
+  color: var(--text);
+}
+
+.start-dot {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  color: var(--accent);
+}
+
+.start-steps li:not(.done) .start-dot {
+  animation: start-pulse 1.1s ease-in-out infinite;
+}
+
+.start-steps li.done .start-dot {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+@keyframes start-pulse {
+  50% {
+    border-color: var(--accent);
+  }
+}
+
+.start-scan {
+  margin: 14px 0 0;
+  font-size: 0.85rem;
+}
+
+.start-welcome {
+  margin-top: 26px;
+  width: 100%;
+  padding: 20px 24px;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.start-welcome h1 {
+  margin: 0 0 6px;
+}
+
+.start-welcome p {
+  margin: 0 0 8px;
+}
+
+.start-welcome ol {
+  margin: 0 0 14px;
+  padding-left: 20px;
+}
+
+.start-status {
+  font-size: 0.9rem;
+}
+
+.start-welcome progress {
+  width: 100%;
+}
+
+.start-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+/* the settings dialog: centred over the page, above the profile drawer */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: var(--scrim);
+  animation: fade 0.2s ease-out both;
+}
+
+.modal {
+  position: fixed;
+  z-index: 71;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  width: min(860px, 94vw);
+  max-height: min(720px, 92vh);
+  transform: translate(-50%, -50%);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  animation: fade 0.2s ease-out both;
+}
+
+.modal:focus {
+  outline: none;
+}
+
+.modal-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 14px 12px 22px;
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-bar h2 {
+  margin: 0;
+}
+
+.modal-tabs {
+  margin: 0;
+  gap: 16px;
+  border-bottom: 0;
+}
+
+.modal-tabs button {
+  padding: 2px 0 4px;
+  font-size: 1rem;
+}
+
+.set-seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  font-size: 0.85rem;
+}
+
+.seg-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 8px 20px;
+  margin: 8px 0 4px;
+}
+
+.shortcut-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.shortcut-item dt {
+  flex: none;
+  white-space: nowrap;
+}
+
+.shortcut-item dd {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  text-align: right;
+}
+
+.tips-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  margin-bottom: 8px;
+}
+
+.tips-head h3 {
+  margin: 0;
+}
+
+.tips-search {
+  width: 220px;
+  max-width: 55%;
+  padding: 4px 10px;
+  font-size: 0.86rem;
+}
+
+.tips-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tips-list li {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.tips-list li:last-child {
+  border-bottom: 0;
+}
+
+.modal-bar .spacer {
+  flex: 1;
+}
+
+.modal-body {
+  overflow-y: auto;
+  padding: 4px 22px 18px;
+}
+
+.set-section h3 {
+  margin: 18px 0 2px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.set-row:last-child {
+  border-bottom: 0;
+}
+
+.set-text {
+  min-width: 0;
+}
+
+.set-title {
+  font-weight: 600;
+}
+
+.set-hint {
+  margin-top: 2px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.set-control {
+  flex: none;
+}
+
+.toggle-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 40px;
+  height: 22px;
+  padding: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--sunken);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.toggle-switch:hover {
+  border-color: var(--accent);
+}
+
+.toggle-switch[aria-checked="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.toggle-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.15s, background 0.15s;
+}
+
+.toggle-switch[aria-checked="true"] .toggle-thumb {
+  transform: translateX(18px);
+  background: var(--accent-ink);
+}
+
+.summary-path {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* the photos card sits in the dialog without its own box */
+.modal .card {
+  margin-top: 10px;
+  padding: 0;
+  background: none;
+  border: 0;
+  animation: none;
+}
+
+.modal .card h2 {
+  display: none;
+}
+
+/* the profile that slides in beside the list */
+
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--scrim);
+  animation: fade 0.2s ease-out both;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.drawer {
+  position: fixed;
+  z-index: 41;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(700px, 94vw);
+  overflow-y: auto;
+  padding: 12px 14px 24px;
+  background: var(--bg);
+  border-left: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+  animation: slide 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* The profile drawer is denser than the other views. */
+.drawer .card {
+  margin-top: 10px;
+  padding: 12px 12px;
+}
+
+.drawer .card h2 {
+  margin-bottom: 8px;
+}
+
+@keyframes slide {
+  from {
+    transform: translateX(40px);
+    opacity: 0;
+  }
+}
+
+/* pulled out to the drawer's edges by exactly its padding (12px top, 14px sides), so it is no wider than the drawer
+   and never makes it scroll sideways */
+.drawer-bar {
+  position: sticky;
+  top: -12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin: -12px -14px 0;
+  padding: 6px 14px 6px 4px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+}
+
+/* the close button sits close to the corner, with no extra room around it */
+.drawer-bar .drawer-close {
+  padding: 3px;
+}
+
+.drawer-bar .spacer {
+  flex: 1;
+}
+
+.kbd {
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.cmd {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+
+.cmd-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--sunken);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.cmd-box:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.cmd-prompt {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.3rem;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.cmd-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 0;
+  border: 0;
+  background: transparent;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 0.92rem;
+}
+
+.cmd-input:focus {
+  box-shadow: none;
+}
+
+.cmd-help {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.cmd-suggest,
+.cmd-preview {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cmd-field {
+  padding: 2px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.cmd-field:hover,
+.cmd-field:first-of-type {
+  border-color: var(--accent);
+}
+
+.cmd-chip {
+  padding: 2px 10px;
+  border: 1px dashed var(--accent);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+
+.cmd-errors {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.cmd-errors li::before {
+  content: "· ";
+}
+
+.cmd-errors.shown {
+  color: var(--bad);
+}
+
+.sheet-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 1px 6px;
+  margin: 0 -6px;
+  border-radius: 6px;
+}
+
+.sheet-row.on {
+  background: var(--accent-soft);
+}
+
+.sheet-row.on .sheet-label {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.sheet-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+}
+
+.sheet-boxes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sheet-box {
+  width: 4.2em;
+  padding: 3px 6px;
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+.sheet-box.date {
+  width: 7.4em;
+}
+
+.sheet-box[aria-invalid="true"],
+.sheet-text[aria-invalid="true"] {
+  border-color: var(--bad);
+  box-shadow: 0 0 0 3px var(--bad-bg);
+}
+
+.sheet-text {
+  width: 11em;
+  padding: 3px 8px;
+  font-size: 0.9rem;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.seg button {
+  padding: 2px 9px;
+  border: 0;
+  background: var(--sunken);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.seg button + button {
+  border-left: 1px solid var(--border-strong);
+}
+
+.seg button.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.sheet-row:has(.pos-picker) {
+  flex-wrap: wrap;
+}
+
+.pos-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.pos-picker button {
+  min-width: 3.1em;
+  padding: 1px 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--sunken);
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.pos-picker button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+

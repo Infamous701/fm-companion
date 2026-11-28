@@ -28,6 +28,16 @@ discussed, not done), **decided against** (said no, with the reason, so it does 
 
 The Squad screen displays the user's picked XI read from the `.fm` save file (`My XI`), falling back to the computed XI only when no picked starters are stored yet. A UI toggle (`My XI | Best XI`) to switch to the highest-scoring lineup on demand was removed from the toolbar at the user's request (`SquadSelection::Best` remains in `fm-store` and `fm-app` if re-enabled later).
 
+### Separate dark and light rating-scale palettes (deferred 2026-11-28)
+
+Today `--v1`–`--v5` are defined once in `:root` and shared across all dark and light themes (`app/src/styles.css`, enforced by `app/src/lib/themeCss.test.ts`). Because a single mid-tone set must work on both near-black and paper-white surfaces, `v2`/`v5` sit below 4.5:1 on dark surfaces (`v5` `#129104` also appears slightly dimmer than `v4` `#678c01` on dark green attribute chips), and `v1`/`v3`/`v4`/`v5` sit between 3.1:1 and 3.9:1 on light surfaces. Wanted later: a shared dark-theme rating scale (brightening `v5` toward emerald/mint so luminance rises monotonically from 1 to 20) and a shared light-theme rating scale (deeper tones clearing WCAG AA 4.5:1), updating the shared-scale assertion in `app/src/lib/themeCss.test.ts`.
+
+### UI polish items from design review (deferred 2026-11-28)
+
+- **Unify segmented controls & tab styles**: Consolidate `.squad-switch` (pill soft-tint switch on Squad toolbar & Transfer Targets) with `.seg` (solid `--accent` fill used in Player Profile, Compare, Filter Panel, and Settings) so mode/scope switches share one visual language across dark and light themes.
+- **Squad Depth panel cover verdict**: Display `coverLabel(slot.cover, slot.needed)` and `Future cover` badges beside the `Squad Depth · <POS>` heading (matching the status pills in `StaffSquad.tsx`) to tie the pitch coverage ring directly to the depth table.
+- **Shortlists double-sidebar on narrower screens**: On viewports under ~1500px, open the Shortlists Filter panel as an overlay drawer instead of stacking the `260px` lists sidebar beside the `360px` filter panel.
+
 ### Out-of-possession roles (parked 2026-11-15: no scoring rule holds on a second club; not shown in the app)
 
 - **Data we have:** 39 roles in `roles/fm27.json`, all read from FM27 profile screenshots (Liverpool save, 2026-11-14):

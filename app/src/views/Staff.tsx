@@ -278,9 +278,18 @@ export function Staff({ open, onOpened, scope }: { open?: OpenRequest | null; on
   }, [fieldDefs, layout.widths]);
   // the columns to ask the backend for (a saved field that no longer exists would only make the list fail)
   const wantedKey = useMemo(() => extraKeys(shown, BUILT_IN).filter((k) => fieldDefs.has(k)).join(","), [shown, fieldDefs]);
+  // Auto-hide the Gender column while the global Gender filter is fixed to Male or Female, unless the user explicitly toggles it on
+  const [forceGenderCol, setForceGenderCol] = useState(false);
+  useEffect(() => {
+    if (gender === "both") setForceGenderCol(false);
+  }, [gender]);
+  const visibleShown = useMemo(
+    () => (gender === "both" || forceGenderCol ? shown : shown.filter((k) => k !== "female")),
+    [shown, gender, forceGenderCol],
+  );
   const columns = useMemo(
-    () => layout.order.filter((k) => k === PINNED || shown.includes(k)).flatMap((k) => byKey.get(k) ?? []),
-    [layout.order, shown, byKey],
+    () => layout.order.filter((k) => k === PINNED || visibleShown.includes(k)).flatMap((k) => byKey.get(k) ?? []),
+    [layout.order, visibleShown, byKey],
   );
   const tableMin = totalWidth(columns.map((c) => c.key), widths);
   const drag = useColumnDrag(
@@ -358,6 +367,18 @@ export function Staff({ open, onOpened, scope }: { open?: OpenRequest | null; on
     setSorts(clickSort(sorts, key, additive, STAFF_COLUMNS.find((c) => c.key === key)?.firstDesc === true || fieldDefs.get(key)?.kind === "number"));
 
   const toggleColumn = (key: string) => {
+    if (key === "female" && gender !== "both") {
+      if (!visibleShown.includes("female")) {
+        setForceGenderCol(true);
+        if (!shown.includes("female")) {
+          setShown([...shown, "female"]);
+          layout.add("female");
+        }
+        return;
+      }
+      setForceGenderCol(false);
+      return;
+    }
     const next = shown.includes(key) ? shown.filter((k) => k !== key) : [...shown, key];
     setShown(next);
     if (next.includes(key)) layout.add(key);
@@ -389,8 +410,9 @@ export function Staff({ open, onOpened, scope }: { open?: OpenRequest | null; on
   // the menu a right-click on a column heading opens
   const [headerMenu, setHeaderMenu] = useState<HeaderMenuAt | null>(null);
   const closeHeaderMenu = useCallback(() => setHeaderMenu(null), []);
-  const notShown = useMemo(() => menu.fields.filter((f) => !shown.includes(f.key)), [menu, shown]);
+  const notShown = useMemo(() => menu.fields.filter((f) => !visibleShown.includes(f.key)), [menu, visibleShown]);
   const addAfterHeader = (key: string, afterKey: string) => {
+    if (key === "female" && gender !== "both") setForceGenderCol(true);
     if (!shown.includes(key)) setShown([...shown, key]);
     layout.addAfter(key, afterKey);
   };
@@ -538,7 +560,7 @@ export function Staff({ open, onOpened, scope }: { open?: OpenRequest | null; on
               </button>
               <ViewsButton views={views} />
               <ColumnsMenu
-                shown={shown}
+                shown={visibleShown}
                 order={layout.order}
                 labelOf={labelOf}
                 fields={menu.fields}
@@ -587,12 +609,18 @@ export function Staff({ open, onOpened, scope }: { open?: OpenRequest | null; on
                         <td className="filler" />
                       </tr>
                     ))}
-                  {rows.map((r, i) => (
+                  {rows.map((r) => (
                     <tr
                       key={r.uid}
+                      tabIndex={0}
                       className={r.uid === openUid ? "selected" : undefined}
-                      style={{ animationDelay: `${Math.min(i, 14) * 18}ms` }}
                       onClick={() => setOpenUid(r.uid)}
+                      onKeyDown={(e) => {
+                        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                          e.preventDefault();
+                          setOpenUid(r.uid);
+                        }
+                      }}
                     >
                       {columns.map((c) => (
                         <td

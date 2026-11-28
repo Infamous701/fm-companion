@@ -1,0 +1,452 @@
+/* ---- attributes ---- */
+
+.attr-groups,
+.personality {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px 32px;
+}
+
+.attr-group h3 {
+  margin: 0 0 6px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.attr-group ul,
+.personality {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.attr-group li,
+.personality li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.attr-name {
+  flex: 1;
+}
+
+.attr-val {
+  min-width: 2.3em;
+  padding: 0 5px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.1rem;
+  border-radius: 4px;
+  background: var(--sunken);
+}
+
+.attr-val.v1 {
+  color: var(--v1);
+}
+.attr-val.v2 {
+  color: var(--v2);
+}
+.attr-val.v3 {
+  color: var(--v3);
+}
+.attr-val.v4 {
+  color: var(--v4);
+}
+.attr-val.v5 {
+  color: var(--v5);
+}
+
+/* ---- roles (profile) ---- */
+
+/* the CA / PA switch, at the right of the Positions and roles heading (it drives that card and Attributes) */
+.roles-switch {
+  margin-left: auto;
+}
+
+/* in the combined card the role list takes the room beside the pitch, and goes under it when the panel is narrow */
+.roles-card .positions-body {
+  gap: 14px 10px;
+}
+
+.roles-card .role-list {
+  flex: 1;
+  min-width: 22rem;
+}
+
+.roles-card .rating-pitch-wrap {
+  max-width: 220px;
+}
+
+/* beside the pitch the rows share one grid (subgrid), so each column is as wide as its widest entry: the score and its
+   At PA change take only what they need, the name gets the room it needs before the bar, and when space runs out the
+   name gives way first (ellipsis, full name in the tooltip) */
+.roles-card .role-list {
+  grid-template-columns: minmax(0, 1.5fr) 3.8em minmax(2.5em, 0.7fr) 2.6em;
+  column-gap: 8px;
+}
+
+.roles-card .role-list.with-change {
+  grid-template-columns: minmax(0, 1.4fr) 3.8em minmax(2.5em, 0.65fr) 2.6em 2.6em;
+}
+
+.roles-card .role-list > li,
+.roles-card .role-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.roles-card .role-row {
+  column-gap: 8px;
+}
+
+.roles-card .role-score {
+  margin-left: 6px;
+}
+
+.roles-card .role-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.roles-card .role-change {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.staff-jobs-mode {
+  margin-left: 4px;
+}
+
+.staff-job-will {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.staff-job-will.v1 {
+  color: var(--v1);
+}
+.staff-job-will.v3 {
+  color: var(--v3);
+}
+.staff-job-will.v4 {
+  color: var(--v4);
+}
+.staff-job-will.v5 {
+  color: var(--v5);
+}
+
+.staff-will-ring {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.staff-will-track,
+.staff-will-arc {
+  fill: none;
+  stroke-width: 2.6;
+}
+
+.staff-will-track {
+  stroke: color-mix(in srgb, var(--muted) 28%, transparent);
+}
+
+.staff-will-arc {
+  stroke: currentColor;
+}
+
+.staff-jobs-card .staff-job-list {
+  margin-bottom: 0;
+  grid-template-columns: minmax(12em, 1.9fr) minmax(4em, 1.2fr) 2.8em;
+  column-gap: 10px;
+}
+
+.staff-jobs-card .staff-job-list.with-change {
+  grid-template-columns: minmax(12em, 1.9fr) minmax(4em, 1.15fr) 2.8em 2.8em;
+}
+
+.staff-jobs-card .staff-job-list.with-prefs {
+  grid-template-columns: minmax(12em, 1.9fr) 1.6em minmax(4em, 1.15fr) 2.8em;
+}
+
+.staff-jobs-card .staff-job-list.with-prefs.with-change {
+  grid-template-columns: minmax(12em, 1.9fr) 1.6em minmax(4em, 1.1fr) 2.8em 2.8em;
+}
+
+.staff-jobs-card .staff-job-list > li,
+.staff-jobs-card .staff-job-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.staff-jobs-card .staff-job-row {
+  column-gap: 10px;
+}
+
+.staff-job-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.staff-job-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.staff-job-pref {
+  flex: 0 0 auto;
+  font-size: 0.72rem;
+  padding: 1px 6px;
+}
+
+.staff-job-dept {
+  color: var(--muted);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.staff-jobs-card .role-change {
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* a small ⓘ: the long explanation is its hover text */
+.info-tip {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  cursor: help;
+}
+
+.info-tip:hover,
+.info-tip:focus-visible {
+  color: var(--text);
+}
+
+.card-title.roles-title {
+  justify-content: flex-start;
+}
+
+.role-phase,
+.card-tag {
+  background: var(--sunken);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+/* the CA / PA pill is a little larger than the other tags: it is the one to read at a glance */
+.card-tag {
+  padding: 3px 13px;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+/* At PA is on: the tag takes the accent, so the mode shows wherever the page is scrolled to */
+.card-tag.pa {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* the right side of a card heading: the role legend, then the CA / PA pill, at the far edge */
+.title-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.role-rating {
+  margin-left: 2px;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+
+.role-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.role-row {
+  display: grid;
+  grid-template-columns: 1.2em minmax(9em, 1.6fr) 4.2em minmax(4em, 1.4fr) 3em 3em;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.role-row:hover {
+  background: var(--sunken);
+}
+
+.role-row[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.role-pos {
+  font-family: var(--font-display);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.role-bar {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--sunken);
+  overflow: hidden;
+}
+
+.role-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: currentColor;
+}
+
+.role-bar .v1 {
+  color: var(--v1);
+}
+.role-bar .v2 {
+  color: var(--v2);
+}
+.role-bar .v3 {
+  color: var(--v3);
+}
+.role-bar .v4 {
+  color: var(--v4);
+}
+.role-bar .v5 {
+  color: var(--v5);
+}
+
+.role-score {
+  text-align: right;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.role-change {
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.role-change.up {
+  color: var(--ok);
+}
+
+.role-change.down {
+  color: var(--bad);
+}
+
+/* the attributes a picked role counts for (key, preferable) or against: a bar in the gutter and a tint */
+.attr-group li {
+  margin-left: -8px;
+  padding-left: 8px;
+  border-radius: 4px;
+}
+
+.attr-group li.mark-key,
+.mark-legend i.mark-key {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+
+.attr-group li.mark-preferable,
+.mark-legend i.mark-preferable {
+  background: color-mix(in srgb, var(--info) 14%, transparent);
+  box-shadow: inset 3px 0 0 var(--info);
+}
+
+.attr-group li.mark-unnecessary,
+.mark-legend i.mark-unnecessary {
+  background: color-mix(in srgb, var(--bad) 10%, transparent);
+  box-shadow: inset 3px 0 0 var(--bad);
+}
+
+.mark-legend i {
+  font-style: normal;
+  padding: 1px 8px 1px 11px;
+  border-radius: 4px;
+}
+
+/* ---- attributes at PA (profile) ---- */
+
+/* a card heading with controls on the right */
+.card-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.card-title h2,
+.drawer .card .card-title h2 {
+  margin: 0;
+}
+
+/* the change to the value at PA, in its own fixed-width slot so values stay aligned */
+.attr-gain {
+  min-width: 2.2em;
+  text-align: right;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.attr-gain.up {
+  color: var(--ok);
+}
+
+.attr-gain.down {
+  color: var(--bad);
+}
+
+/* a rough guess (determination, leadership, aggression, jumping reach): dashed ring, softer */
+.attr-val.uncertain {
+  opacity: 0.6;
+  outline: 1px dashed var(--border-strong);
+  outline-offset: -1px;
+}
+
+/* 20, the highest, stands out by more than its colour: a tinted pill with a thin ring (for colour-blind eyes, and at a glance) */
+.attr-val.top {
+  background: color-mix(in srgb, var(--v5) 16%, var(--sunken));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v5) 45%, transparent);
+}
+
+.hidden-group {
+  opacity: 0.85;
+}
+

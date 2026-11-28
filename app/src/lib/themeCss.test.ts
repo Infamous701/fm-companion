@@ -5,7 +5,13 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { THEMES } from "./theme";
 
-const raw = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+const entryUrl = new URL("../styles.css", import.meta.url);
+/** Reads styles.css and inlines every local `@import "./..."` module so all stylesheets are checked together. */
+function readBundleCss(url: URL): string {
+  const text = readFileSync(url, "utf8");
+  return text.replace(/@import\s+["'](\.[^"']+)["']\s*;/g, (_, rel: string) => readBundleCss(new URL(rel, url)));
+}
+const raw = readBundleCss(entryUrl);
 const css = raw.replace(/\/\*[\s\S]*?\*\//g, "");
 
 const tokensOf = (block: string): Record<string, string> => {

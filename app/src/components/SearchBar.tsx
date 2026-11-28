@@ -9,6 +9,7 @@ import { formatNumber } from "../lib/format";
 import { addOpened, addSearch, emptyHistory, historyKey, personMeta, readHistory, type History, type Recent } from "../lib/history";
 import { staffJobLabel } from "../lib/jobs";
 import { loadJson, saveJson } from "../lib/persist";
+import { abilityBand } from "../lib/ratings";
 import { ListBadge, ListPhoto } from "./Badge";
 import { CloseIcon, HistoryIcon, SearchIcon, TrashIcon } from "./Icons";
 import { classify, clubMeta, countText, filterTrouble, nameFilter, SEARCH_CAP, visibleClubs, visibleHits, visiblePlaces, type SearchAsk } from "../lib/search";
@@ -253,7 +254,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
   };
 
   const showDropdown = open && text.trim() !== "";
-  const showRecent = open && emptyBox && recentCount > 0;
+  const showRecent = open && emptyBox;
   // what the filter terms typed so far will become, as before (also while the rest is still a name)
   const parsedFilters = intent.mode === "filter" ? intent.parsed.filters : intent.mode === "name" ? intent.parsed?.filters ?? [] : [];
   const preview = chipsFor(parsedFilters, byKey, money);
@@ -285,7 +286,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
           type="text"
           role="combobox"
           aria-label="Search players, staff and clubs, or type filters"
-          aria-expanded={showDropdown}
+          aria-expanded={showDropdown || showRecent}
           aria-controls="gsearch-list"
           placeholder="Search players, staff, clubs, or type filters…"
           value={text}
@@ -337,63 +338,70 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
       </div>
 
       {showRecent && (
-        <div className="gsearch-drop" id="gsearch-list" role="listbox" aria-label="Recent" onMouseDown={(e) => e.preventDefault()}>
-          <div className="gsearch-head gsearch-head-row">
-            <span className="gsearch-head-label">
-              <HistoryIcon />
-              {history.opened.length > 0 ? "Recently opened" : "Recent searches"}
-            </span>
-            <button
-              className="gsearch-clear"
-              onClick={() => {
-                remember(() => emptyHistory());
-                setActive(-1);
-              }}
-            >
-              <TrashIcon />
-              Clear
-            </button>
-          </div>
-          {history.opened.map((p, i) => (
-            <button
-              key={`${p.kind}:${p.uid}`}
-              role="option"
-              aria-selected={i === active}
-              className={i === active ? "gsearch-row active" : "gsearch-row"}
-              onMouseEnter={() => setActive(i)}
-              onClick={() => pickRecent(i)}
-            >
-              <span className="gsearch-name">
-                {p.name}
-                {p.kind !== "player" && <span className="gsearch-kind">{p.kind === "staff" ? "Staff" : p.kind === "club" ? "Club" : "Nation"}</span>}
-              </span>
-              <span className="gsearch-meta muted">{p.meta}</span>
-              <span className="gsearch-ca">{p.ca ?? ""}</span>
-            </button>
-          ))}
-          {history.searches.length > 0 && history.opened.length > 0 && (
-            <div className="gsearch-head">
-              <span className="gsearch-head-label">
-                <HistoryIcon />
-                Recent searches
-              </span>
-            </div>
+        <div className="gsearch-drop" id="gsearch-list" role="listbox" aria-label={recentCount > 0 ? "Recent" : "Search tips"} onMouseDown={(e) => e.preventDefault()}>
+          {recentCount > 0 && (
+            <>
+              <div className="gsearch-head gsearch-head-row">
+                <span className="gsearch-head-label">
+                  <HistoryIcon />
+                  {history.opened.length > 0 ? "Recently opened" : "Recent searches"}
+                </span>
+                <button
+                  className="gsearch-clear"
+                  onClick={() => {
+                    remember(() => emptyHistory());
+                    setActive(-1);
+                  }}
+                >
+                  <TrashIcon />
+                  Clear
+                </button>
+              </div>
+              {history.opened.map((p, i) => (
+                <button
+                  key={`${p.kind}:${p.uid}`}
+                  role="option"
+                  aria-selected={i === active}
+                  className={i === active ? "gsearch-row active" : "gsearch-row"}
+                  onMouseEnter={() => setActive(i)}
+                  onClick={() => pickRecent(i)}
+                >
+                  <span className="gsearch-name">
+                    {p.name}
+                    {p.kind !== "player" && <span className="gsearch-kind">{p.kind === "staff" ? "Staff" : p.kind === "club" ? "Club" : "Nation"}</span>}
+                  </span>
+                  <span className="gsearch-meta muted">{p.meta}</span>
+                  <span className={p.ca != null ? `gsearch-ca rated ${abilityBand(p.ca)}` : "gsearch-ca"}>{p.ca ?? ""}</span>
+                </button>
+              ))}
+              {history.searches.length > 0 && history.opened.length > 0 && (
+                <div className="gsearch-head">
+                  <span className="gsearch-head-label">
+                    <HistoryIcon />
+                    Recent searches
+                  </span>
+                </div>
+              )}
+              {history.searches.map((q, j) => {
+                const i = history.opened.length + j;
+                return (
+                  <button
+                    key={q}
+                    role="option"
+                    aria-selected={i === active}
+                    className={i === active ? "gsearch-row active" : "gsearch-row"}
+                    onMouseEnter={() => setActive(i)}
+                    onClick={() => pickRecent(i)}
+                  >
+                    <span className="gsearch-name gsearch-query">{q}</span>
+                  </button>
+                );
+              })}
+            </>
           )}
-          {history.searches.map((q, j) => {
-            const i = history.opened.length + j;
-            return (
-              <button
-                key={q}
-                role="option"
-                aria-selected={i === active}
-                className={i === active ? "gsearch-row active" : "gsearch-row"}
-                onMouseEnter={() => setActive(i)}
-                onClick={() => pickRecent(i)}
-              >
-                <span className="gsearch-name gsearch-query">{q}</span>
-              </button>
-            );
-          })}
+          <div className={recentCount > 0 ? "gsearch-foot muted small" : "gsearch-foot solo muted small"}>
+            Try filters like <code>pa 150- age -21 pos st</code>, a <code>#ID</code>, or <code>col fin,pac</code> · <kbd>Tab</kbd> completes fields
+          </div>
         </div>
       )}
 
@@ -451,7 +459,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                   {hiddenByGender ? (
                     <p className="gsearch-note muted small">
                       {formatNumber(hiddenByGender)} {hiddenByGender === 1 ? "matches" : "match"} with Gender set to Both (it is set to {GENDERS[gender]}).{" "}
-                      <button type="button" className="btn quiet" onMouseDown={(e) => e.preventDefault()} onClick={() => setGender("both")}>
+                      <button type="button" className="link-button" onMouseDown={(e) => e.preventDefault()} onClick={() => setGender("both")}>
                         Show both
                       </button>
                     </p>
@@ -486,7 +494,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                     <ListBadge kind="club" uid={h.club_uid} name={h.club} />
                     {personMeta(h.age, h.club)}
                   </span>
-                  <span className="gsearch-ca">{h.ca}</span>
+                  <span className={`gsearch-ca rated ${abilityBand(h.ca)}`}>{h.ca}</span>
                 </button>
               ))}
               {rows.length > 0 && playersHidden > 0 && <GenderHint n={playersHidden} more gender={gender} onShowBoth={() => setGender("both")} />}
@@ -521,7 +529,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                       <ListBadge kind="club" uid={h.club_uid} name={h.club} />
                       {personMeta(staffJobLabel(h.job_type), h.club)}
                     </span>
-                    <span className="gsearch-ca">{h.ca}</span>
+                    <span className={`gsearch-ca rated ${abilityBand(h.ca)}`}>{h.ca}</span>
                   </button>
                 );
               })}
@@ -595,6 +603,9 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
               {parsedHint(intent.parsed, tried)}
             </>
           )}
+          <div className="gsearch-foot muted small">
+            Filters: <code>pa 150- age -21 pos st</code> · <code>#ID</code> · <code>col fin,pac</code> · <kbd>Tab</kbd> completes fields
+          </div>
         </div>
       )}
     </div>
@@ -633,7 +644,7 @@ function GenderHint({ n, more, gender, onShowBoth }: { n: number; more: boolean;
     <p className="gsearch-note muted small">
       {more ? `${formatNumber(n)} more` : `${formatNumber(n)} ${n === 1 ? "matches" : "match"}`} with Gender set to Both (it is set to{" "}
       {GENDERS[gender]}).{" "}
-      <button type="button" className="btn quiet" onMouseDown={(e) => e.preventDefault()} onClick={onShowBoth}>
+      <button type="button" className="link-button" onMouseDown={(e) => e.preventDefault()} onClick={onShowBoth}>
         Show both
       </button>
     </p>

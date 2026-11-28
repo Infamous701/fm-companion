@@ -607,7 +607,7 @@ function SidePanels({
           ...roles.map((r) => ({ value: r, label: r })),
         ]}
         onChange={(v) => setRole(v === "" ? null : v)}
-        width="210px"
+        width="265px"
         showLabel={false}
       />
     </div>

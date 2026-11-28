@@ -12,6 +12,8 @@ interface ShortlistsValue {
   lists: Shortlist[];
   /** The lists a person is on, oldest first; empty when on none. */
   listsOf: (uid: number) => readonly number[];
+  /** Deduplicated count of unique people across all shortlists in this save. */
+  totalUnique: number;
   /** Goes up after every change, so screens showing a shortlist read it again. */
   version: number;
   /** The last change that failed, in words; cleared by the next change that works. */
@@ -43,6 +45,7 @@ const NONE: readonly number[] = [];
 const Ctx = createContext<ShortlistsValue>({
   lists: [],
   listsOf: () => NONE,
+  totalUnique: 0,
   version: 0,
   error: null,
   addDefault: async () => {},
@@ -110,6 +113,7 @@ export function ShortlistsProvider({ children }: { children: ReactNode }) {
     () => ({
       lists,
       listsOf: (uid) => members.get(uid) ?? NONE,
+      totalUnique: members.size,
       version,
       error,
       addDefault: (uid) => change(async () => void (await api.shortlistSet(uid, null, true)), undefined),
