@@ -592,11 +592,53 @@ total: number,
  */
 needs_rescan: boolean, };
 
+export type BackLineFilter = "all" | "back4" | "back3_or5";
+
+export type PinnedPlayer = { uid: number, 
+/**
+ * Specific position to lock the player into (e.g. "WBR"), or `None` for any eligible position.
+ */
+position: string | null, };
+
+export type SquadAnalysisOptions = { mode: SquadMode, back_line: BackLineFilter, allow_asymmetric: boolean, pinned: Array<PinnedPlayer>, };
+
+export type SquadPlayerOption = { uid: number, name: string, short_name: string, best_position: string, positions: Array<string>, best_score: number, ability: number, };
+
+export type ConcernSeverity = "high" | "medium" | "low";
+
+export type ConcernCategory = "tactic_fit" | "depth" | "lifecycle" | "profile" | "player";
+
+export type PillarStatus = "strong" | "solid" | "weak";
+
+export type FormationSlot = { index: number, position: string, uid: number | null, name: string | null, short_name: string | null, role: string | null, score: number | null, ability: number | null, cover: Cover, };
+
+export type FormationFit = { name: string, positions: Array<string>, is_current: boolean, is_asymmetric: boolean, xi_avg: number, xi_total: number, delta_vs_current: number | null, fit_score: number, filled_slots: number, covered_slots: number, thin_slots: number, uncovered_slots: number, top11_fit: number, dropped_top_players: Array<string>, weakest_position: string | null, weakest_score: number | null, slots: Array<FormationSlot>, };
+
+export type ConcernPlayerRef = { uid: number, name: string, note: string, };
+
+export type SquadConcern = { id: string, severity: ConcernSeverity, category: ConcernCategory, title: string, detail: string, players: Array<ConcernPlayerRef>, };
+
+export type PlayerConcernItem = { severity: ConcernSeverity, category: ConcernCategory, label: string, detail: string, };
+
+export type PlayerConcerns = { uid: number, name: string, short_name: string, position: string, age: number | null, ability: number, nation_uid: number | null, first_team: boolean, starter_slot: number | null, starter_position: string | null, starter_role: string | null, items: Array<PlayerConcernItem>, };
+
+export type AttributePillar = { key: string, label: string, avg: number, squad_avg: number, status: PillarStatus, };
+
+export type SquadAnalysisView = { club_uid: number, club_name: string, game_date: string, mode: SquadMode, needs_rescan: boolean, tactic: TacticInfo | null, formations: Array<FormationFit>, squad_players: Array<SquadPlayerOption>, pillars: Array<AttributePillar>, concerns: Array<SquadConcern>, player_concerns: Array<PlayerConcerns>, };
+
 export type TacticInfo = { name: string, 
 /**
  * When the save file was written (ISO 8601, UTC), if known: the tactic is as of then.
  */
-saved_at: string | null, };
+saved_at: string | null, 
+/**
+ * Team mentality decoded from the save file ("Balanced", "Positive", ...), if known.
+ */
+mentality: string | null, 
+/**
+ * Active team instructions decoded from the save file ("High Press", "Shorter Passing", ...).
+ */
+instructions: Array<string>, };
 
 export type OtherPosition = { position: string, 
 /**

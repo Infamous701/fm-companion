@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ClubRow, DepthEntry, OtherPosition, SlotPick, SquadMode, SquadView, StaffSquadView } from "../bindings";
+import type { BackLineFilter, ClubRow, DepthEntry, OtherPosition, PinnedPlayer, SlotPick, SquadAnalysisView, SquadMode, SquadView, StaffSquadView } from "../bindings";
 import { Badge, ListBadge, ListPhoto } from "../components/Badge";
 import { BetterOptions } from "../components/BetterOptions";
 import { CompareButton } from "../components/CompareButton";
@@ -7,6 +7,7 @@ import { CompareTrayBar } from "../components/CompareTray";
 import { Dropdown } from "../components/Dropdown";
 import { Drawer } from "../components/Drawer";
 import { OpenPerson } from "../components/ClubProfileView";
+import { SquadAnalysis } from "../components/SquadAnalysis";
 import { SquadPitch } from "../components/SquadPitch";
 import { StaffSquad } from "../components/StaffSquad";
 import { api } from "../lib/api";
@@ -44,8 +45,9 @@ import {
 } from "../lib/staffSquad";
 
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: SquadView | null };
+type AnalysisLoad = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: SquadAnalysisView | null };
 type StaffLoad = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: StaffSquadView | null };
-type SquadTab = "players" | "staff";
+type SquadTab = "players" | "analysis" | "staff";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -55,7 +57,7 @@ const SELECTED_KEY = "squad.selected";
 const PANEL_KEY = "squad.panel";
 const STAFF_CATEGORY_KEY = "squad.staff.category";
 const isView = (v: unknown): v is SquadViewChoice => v === "now" || v === "forecast" || v === "pa";
-const isTab = (v: unknown): v is SquadTab => v === "players" || v === "staff";
+const isTab = (v: unknown): v is SquadTab => v === "players" || v === "analysis" || v === "staff";
 const isPanel = (v: unknown): v is "depth" | "options" => v === "depth" || v === "options";
 const isStaffCategory = (v: unknown): v is StaffCategoryTab =>
   v === "Coaching" || v === "Recruitment" || v === "Medical";
@@ -83,12 +85,17 @@ const isPicked = (v: unknown): v is Picked => {
 export function Squad() {
   const { dataVersion } = useApp();
   const [load, setLoad] = useState<Load>({ state: "loading" });
+  const [analysisLoad, setAnalysisLoad] = useState<AnalysisLoad>({ state: "loading" });
   const [staffLoad, setStaffLoad] = useState<StaffLoad>({ state: "loading" });
   const [club, setClub] = useState<ClubRow | null>(null);
   const [attempt, setAttempt] = useState(0);
   // today's scores or everyone at his potential, remembered between visits
   const [mode, setMode] = useState<SquadViewChoice>(() => loadJson(VIEW_KEY, "now", isView));
   const [tab, setTab] = useState<SquadTab>(() => loadJson(TAB_KEY, "players", isTab));
+  const [analysisVisited, setAnalysisVisited] = useState<boolean>(() => tab === "analysis");
+  const [backLine, setBackLine] = useState<BackLineFilter>("all");
+  const [allowAsymmetric, setAllowAsymmetric] = useState<boolean>(false);
+  const [pinned, setPinned] = useState<PinnedPlayer[]>([]);
   const [staffVisited, setStaffVisited] = useState<boolean>(() => tab === "staff");
   // what is picked on the pitch: a slot (and its position, so a new scan or tab switch keeps the same position on show)
   const [selected, setSelected] = useState<Picked>(() =>
@@ -140,6 +147,24 @@ export function Squad() {
   }, [dataVersion, attempt, mode]);
 
   useEffect(() => {
+    if (!analysisVisited) return;
+    let cancelled = false;
+    setAnalysisLoad((prev) => (prev.state === "ready" ? prev : { state: "loading" }));
+    api
+      .squadAnalysis({
+        mode,
+        back_line: backLine,
+        allow_asymmetric: allowAsymmetric,
+        pinned,
+      })
+      .then((value) => !cancelled && setAnalysisLoad({ state: "ready", value }))
+      .catch((e) => !cancelled && setAnalysisLoad({ state: "error", message: message(e) }));
+    return () => {
+      cancelled = true;
+    };
+  }, [analysisVisited, dataVersion, attempt, mode, backLine, allowAsymmetric, pinned]);
+
+  useEffect(() => {
     if (!staffVisited) return;
     let cancelled = false;
     setStaffLoad((prev) => (prev.state === "ready" ? prev : { state: "loading" }));
@@ -164,6 +189,7 @@ export function Squad() {
   };
   const chooseTab = (t: SquadTab) => {
     saveJson(TAB_KEY, t);
+    if (t === "analysis") setAnalysisVisited(true);
     if (t === "staff") setStaffVisited(true);
     setTab(t);
   };
@@ -221,6 +247,28 @@ export function Squad() {
       <div className="squad-tray-wrap">
         <CompareTrayBar />
       </div>
+      {analysisVisited && (
+        <div className={tab !== "analysis" ? "squad-tab-hidden" : undefined}>
+          {analysisLoad.state === "loading" ? (
+            <p className="muted">Analyzing your squad…</p>
+          ) : analysisLoad.state === "error" ? (
+            <p className="field-error">{analysisLoad.message}</p>
+          ) : analysisLoad.value === null ? (
+            <p className="muted">{NO_CLUB_TEXT}.</p>
+          ) : (
+            <SquadAnalysis
+              view={analysisLoad.value}
+              backLine={backLine}
+              onBackLine={setBackLine}
+              allowAsymmetric={allowAsymmetric}
+              onAllowAsymmetric={setAllowAsymmetric}
+              pinned={pinned}
+              onPinned={setPinned}
+              onOpen={(uid) => setOpenPerson({ kind: "player", uid })}
+            />
+          )}
+        </div>
+      )}
       {staffVisited && (
         <div className={tab !== "staff" ? "squad-tab-hidden" : undefined}>
           {staffLoad.state === "loading" ? (
@@ -425,6 +473,9 @@ function SquadToolbar({
           <button type="button" aria-pressed={tab === "players"} onClick={() => onTab("players")}>
             Players
           </button>
+          <button type="button" aria-pressed={tab === "analysis"} onClick={() => onTab("analysis")}>
+            Analysis
+          </button>
           <button type="button" aria-pressed={tab === "staff"} onClick={() => onTab("staff")}>
             Staff
           </button>
@@ -442,7 +493,7 @@ function SquadToolbar({
               : "CA: current attributes. PA: projected attributes if they reach their potential."
           }
         >
-          {SQUAD_VIEWS.filter((o) => tab === "players" || o.value !== "forecast").map((o) => {
+          {SQUAD_VIEWS.filter((o) => tab !== "staff" || o.value !== "forecast").map((o) => {
             const pressed =
               tab === "staff" && mode === "forecast" ? o.value === "now" : mode === o.value;
             return (

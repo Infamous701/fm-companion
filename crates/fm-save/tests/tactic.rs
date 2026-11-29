@@ -302,3 +302,40 @@ fn decodes_picked_short_ids_before_tactic() {
     let expected: Vec<Option<u32>> = starters.iter().map(|&id| (id != u32::MAX).then_some(id)).collect();
     assert_eq!(found.picked_short_ids, expected);
 }
+
+#[test]
+fn decodes_mentality_and_team_instructions_from_tactic_header() {
+    let fmt = format();
+    let name = "Positive 4-3-3 DM Wide - Control Possession";
+    let mut b = vec![0x00, 0x00, 0x22, 0x44, 0x00, 0x1b, 0x01, 0x00, 0x01, 0x00];
+    b.extend_from_slice(&(name.len() as u32).to_le_bytes());
+    b.extend_from_slice(name.as_bytes());
+    // 12 zero bytes + 6 bytes (mentality at +14 = 0x05 Positive) + 12 bytes team instruction bitfield
+    b.extend_from_slice(&[0u8; 12]);
+    b.extend_from_slice(&[0x04, 0x02, 0x05, 0x07, 0x02, 0x03]);
+    // Set bits 3 (Shorter Passing), 48 (Lower Tempo), 57 (Higher Defensive Line), 61 (High Press), 66 (Trigger Press More Often), 70 (Counter-Press)
+    let mut ti = [0u8; 12];
+    for bit in [3usize, 48, 57, 61, 66, 70] {
+        ti[bit / 8] |= 1 << (bit % 8);
+    }
+    b.extend_from_slice(&ti);
+    b.extend_from_slice(&[0xff, 0x12, 0x00, 0x00, 0x00]);
+    b.extend_from_slice(b"Control PossessionTNOC");
+    for (i, p) in SHAPE_433.iter().enumerate() {
+        b.extend(record(bit(p), if i % 2 == 0 { 0x20 } else { 0 }, 2, 30));
+        b.extend(record(bit(p), 0, 1, 40));
+    }
+    let found = find_tactic(&b, &fmt).expect("tactic with instructions");
+    assert_eq!(found.mentality.as_deref(), Some("Positive"));
+    assert_eq!(
+        found.instructions,
+        vec![
+            "Shorter Passing",
+            "Lower Tempo",
+            "Higher Defensive Line",
+            "High Press",
+            "Trigger Press More Often",
+            "Counter-Press",
+        ]
+    );
+}

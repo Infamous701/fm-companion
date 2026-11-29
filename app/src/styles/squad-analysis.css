@@ -1,0 +1,486 @@
+/* Squad Analysis sub-tab: tactic instructions strip, best formations + preview pitch, attribute pillars,
+   areas of concern, and per-player concerns table. Every colour uses tokens from tokens.css. */
+
+.sa-view {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sa-tactic-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  padding: 12px 16px;
+}
+
+.sa-tactic-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.sa-tactic-name {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sa-mentality-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--accent-soft);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+}
+
+.sa-instr-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sa-instr-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--sunken);
+  border: 1px solid var(--border);
+}
+
+.sa-top-grid {
+  display: grid;
+  grid-template-columns: minmax(420px, 490px) minmax(440px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1080px) {
+  .sa-top-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sa-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.sa-card-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.sa-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sa-pin-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--sunken);
+  border: 1px solid var(--border);
+}
+
+.sa-pin-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.sa-pin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 9px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  font-size: 12px;
+  color: var(--text);
+}
+
+.sa-pin-name {
+  font-weight: 600;
+}
+
+.sa-pin-pos {
+  background: var(--sunken);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 11px;
+  padding: 1px 4px;
+}
+
+.sa-pin-remove {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 3px;
+}
+
+.sa-pin-remove:hover {
+  color: var(--bad);
+}
+
+.sa-pin-clear {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sa-top11-badge {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.sa-top11-badge[data-full="true"] {
+  color: var(--ok);
+}
+
+.sa-dropped-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sa-formations-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.sa-formations-table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sa-formations-table th.num,
+.sa-formations-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sa-formations-table tbody tr {
+  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+  transition: background-color 120ms ease;
+}
+
+.sa-formations-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.sa-formations-table tbody tr:hover {
+  background: var(--raised);
+}
+
+.sa-formations-table tbody tr[data-selected="true"] {
+  background: var(--accent-soft);
+}
+
+.sa-formations-table td {
+  padding: 8px;
+  vertical-align: middle;
+}
+
+.sa-form-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.sa-rank {
+  display: inline-block;
+  min-width: 20px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+
+.sa-current-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.sa-delta {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sa-delta[data-sign="pos"] {
+  color: var(--ok);
+}
+
+.sa-delta[data-sign="neg"] {
+  color: var(--bad);
+}
+
+.sa-delta[data-sign="flat"] {
+  color: var(--muted);
+}
+
+/* Preview pitch card */
+.sa-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sa-preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Attribute pillars */
+.sa-pillars-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 10px;
+}
+
+.sa-pillar {
+  background: var(--sunken);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sa-pillar-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sa-pillar-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sa-pillar-val {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sa-pillar[data-status="strong"] .sa-pillar-val {
+  color: var(--ok);
+}
+
+.sa-pillar[data-status="weak"] .sa-pillar-val {
+  color: var(--bad);
+}
+
+.sa-pillar-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.sa-pillar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.sa-pillar[data-status="strong"] .sa-pillar-fill {
+  background: var(--ok);
+}
+
+.sa-pillar[data-status="weak"] .sa-pillar-fill {
+  background: var(--bad);
+}
+
+/* Concerns list */
+.sa-concerns-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sa-concern-item {
+  background: var(--sunken);
+  border: 1px solid var(--border);
+  border-left-width: 3px;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sa-concern-item[data-severity="high"] {
+  border-left-color: var(--bad);
+}
+
+.sa-concern-item[data-severity="medium"] {
+  border-left-color: var(--warn);
+}
+
+.sa-concern-item[data-severity="low"] {
+  border-left-color: var(--info);
+}
+
+.sa-concern-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sa-sev-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.sa-sev-pill[data-severity="high"] {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+.sa-sev-pill[data-severity="medium"] {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.sa-sev-pill[data-severity="low"] {
+  background: var(--accent-soft);
+  color: var(--info);
+}
+
+.sa-cat-pill {
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+.sa-concern-title {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.sa-concern-detail {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sa-concern-players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.sa-player-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.sa-player-chip:hover {
+  border-color: var(--border-strong);
+  background: var(--raised);
+}
+
+.sa-player-chip-note {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* Per-player concerns table */
+.sa-player-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.sa-flag-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  border: 1px solid var(--border);
+}
+
+.sa-flag-tag[data-severity="high"] {
+  background: var(--bad-bg);
+  color: var(--bad);
+  border-color: transparent;
+}
+
+.sa-flag-tag[data-severity="medium"] {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border-color: transparent;
+}
+
+.sa-flag-tag[data-severity="low"] {
+  background: var(--sunken);
+  color: var(--muted);
+}

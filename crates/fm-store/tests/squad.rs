@@ -366,6 +366,8 @@ fn read(name: &str, list: &[&str]) -> TacticOutcome {
         positions: positions(list),
         roles: Vec::new(),
         picked_players: Vec::new(),
+        mentality: None,
+        instructions: Vec::new(),
         saved_at: Some("2026-11-19 14:53".into()),
     }
 }
@@ -966,6 +968,8 @@ fn tactic_roles_score_each_slot_in_its_role() {
             positions: positions(&SHAPE_442),
             roles,
             picked_players: Vec::new(),
+            mentality: None,
+            instructions: Vec::new(),
             saved_at: Some("2026-11-22T12:00:00Z".into()),
         },
     )
@@ -1017,6 +1021,8 @@ fn picked_xi_uses_in_game_starters_when_mine_is_selected_and_best_xi_when_best()
             positions: positions(&SHAPE_442),
             roles,
             picked_players: picked,
+            mentality: None,
+            instructions: Vec::new(),
             saved_at: Some("2026-11-24T22:00:00Z".into()),
         },
     )

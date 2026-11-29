@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use fm_layout::LayoutSet;
 use fm_store::{
     AtPa, ClubProfile, ClubRow, DbSummary, DepthEntry, FieldDef, Page, PersonHit, PersonLists, PlaceHit, PlayerProfile, PlayerRow, Preset, PresetDef, Query,
-    Shortlist, ShortlistEntry, SquadMode, SquadSelection, SquadView, StaffOptionRow, StaffOptionsQuery, StaffProfile, StaffRow, StaffSquadView,
+    Shortlist, ShortlistEntry, SquadAnalysisOptions, SquadAnalysisView, SquadMode, SquadSelection, SquadView, StaffOptionRow, StaffOptionsQuery, StaffProfile, StaffRow, StaffSquadView,
     OptionsPage, OptionsQuery, Store, Subject, Suggested,
 };
 use serde::Serialize;
@@ -286,6 +286,20 @@ fn squad(
 ) -> Result<Option<SquadView>, String> {
     let m = mode.unwrap_or(if at_pa.unwrap_or(false) { SquadMode::Pa } else { SquadMode::Now });
     with_store(&state, |s| db(s.squad_view(m, selection.unwrap_or_default())))
+}
+
+/// Best formations, squad areas of concern, and per-player concerns for the user's club.
+#[tauri::command]
+fn squad_analysis(
+    state: tauri::State<AppState>,
+    mode: Option<SquadMode>,
+    options: Option<SquadAnalysisOptions>,
+) -> Result<Option<SquadAnalysisView>, String> {
+    let opts = options.unwrap_or(SquadAnalysisOptions {
+        mode: mode.unwrap_or_default(),
+        ..Default::default()
+    });
+    with_store(&state, |s| db(s.squad_analysis_with_options(&opts)))
 }
 
 /// Backroom staff coverage overview for the user's club.
@@ -619,6 +633,7 @@ pub fn run() {
             staff_profile,
             club_profile,
             squad,
+            squad_analysis,
             squad_options,
             squad_role,
             staff_squad,

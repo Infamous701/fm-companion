@@ -50,6 +50,8 @@ pub fn find_save_tactic_with_ids(
                 positions: t.positions,
                 roles: t.roles,
                 picked_players,
+                mentality: t.mentality,
+                instructions: t.instructions,
                 saved_at: std::fs::metadata(&path)
                     .and_then(|m| m.modified())
                     .ok()
@@ -133,7 +135,7 @@ mod tests {
         ];
         let dir = games_with("ok", Some(&save_with_tactic_roles(&fmt, "Positive 5-2-3 DM Wide", &SHAPE, &role_list)));
         let o = find_save_tactic(layout, Some("Test G - PSG"), Some(false), None, dir.to_str());
-        let TacticOutcome::Read { name, positions, roles, picked_players: _, saved_at } = o else { panic!("not read: {o:?}") };
+        let TacticOutcome::Read { name, positions, roles, picked_players: _, mentality: _, instructions: _, saved_at } = o else { panic!("not read: {o:?}") };
         assert_eq!(name, "Positive 5-2-3 DM Wide");
         assert_eq!(positions, SHAPE.map(String::from).to_vec());
         assert_eq!(roles, role_list.map(|r| r.map(String::from)).to_vec());

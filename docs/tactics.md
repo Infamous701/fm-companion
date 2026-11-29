@@ -180,3 +180,13 @@ Controlled saves of `Test G - PSG.fm` across all 40 FM27 in-possession roles rev
   `squad_tactic.roles`, and `Store::squad` scores each slot's Best XI assignment, depth list, cover verdict, and
   default transfer-target role in that slot's tactic role (falling back to each player's best role at the position
   when a slot's role is absent or unrecognised).
+
+## Team mentality & instructions decoded (2026-11-29)
+
+Controlled saves of `Test G - PSG.fm` (comparing Control Possession, Route One, and individual instruction toggles in FM27) revealed the team-instruction header immediately after the tactic name (`22 44 00 1b ... <name_len u32> <name>`):
+
+- **Mentality (`mid + 14`):** `u8` 1–7 (`1` Very Defensive, `2` Defensive, `3` Cautious, `4` Balanced [verified], `5` Positive [verified], `6` Attacking, `7` Very Attacking).
+- **Team Instructions (`mid + 18..30`, 12 bytes = 96-bit bitfield):** each active team instruction sets a dedicated bit, recorded in `layouts/fm27-27.0.json` under `save_file.tactic.instruction_bits`:
+  - In Possession: `3` Shorter Passing, `4` More Direct Passing, `18` Play for Set Pieces, `47` Higher Tempo, `48` Lower Tempo, `51` Wider, `54` Counter, `55` Hold Shape.
+  - Out of Possession: `57` Higher Defensive Line, `59` Lower Defensive Line, `61` High Press, `62` Mid Block, `63` Low Block, `66` Trigger Press More Often, `70` Counter-Press, `71` Regroup, `72` Get Stuck In, `73` Stay On Feet, `76` Drop Off More.
+- **Wired end-to-end (schema 22):** `fm-save` decodes `SaveTactic.mentality` and `SaveTactic.instructions`, `fm-sync` stores them in `squad_tactic`, and `Store::squad_analysis` uses them for tactic-fit and per-player concerns on the Squad **Analysis** tab.

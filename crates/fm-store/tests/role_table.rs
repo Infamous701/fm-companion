@@ -91,7 +91,7 @@ fn a_version_13_database_gains_an_empty_table_on_open() {
     }
     let s = Store::open(&t.0).unwrap();
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
-    assert_eq!(fm_store::SCHEMA_VERSION, 21);
+    assert_eq!(fm_store::SCHEMA_VERSION, 22);
     assert_eq!(count(&s, "SELECT COUNT(*) FROM player_role"), 0);
     assert!(count(&s, "SELECT COUNT(*) FROM player") > 0, "the players stay");
 }
@@ -124,9 +124,11 @@ fn a_version_15_database_gains_the_roles_column_on_open() {
     }
     {
         let c = Connection::open(&t.0).unwrap();
-        c.execute_batch("ALTER TABLE squad_tactic DROP COLUMN roles; ALTER TABLE squad_tactic DROP COLUMN picked_players; ALTER TABLE person DROP COLUMN short_id; UPDATE schema_version SET version = 15;").unwrap();
+        c.execute_batch("ALTER TABLE squad_tactic DROP COLUMN roles; ALTER TABLE squad_tactic DROP COLUMN picked_players; ALTER TABLE squad_tactic DROP COLUMN mentality; ALTER TABLE squad_tactic DROP COLUMN instructions; ALTER TABLE person DROP COLUMN short_id; UPDATE schema_version SET version = 15;").unwrap();
     }
     let s = Store::open(&t.0).unwrap();
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
     assert_eq!(count(&s, "SELECT COUNT(*) FROM pragma_table_info('squad_tactic') WHERE name = 'roles'"), 1);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM pragma_table_info('squad_tactic') WHERE name = 'mentality'"), 1);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM pragma_table_info('squad_tactic') WHERE name = 'instructions'"), 1);
 }

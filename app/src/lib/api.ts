@@ -26,6 +26,8 @@ import type {
   ScanStatus,
   ShortlistEntry,
   Shortlist,
+  SquadAnalysisOptions,
+  SquadAnalysisView,
   SquadMode,
   SquadSelection,
   SquadView,
@@ -73,6 +75,9 @@ export const api = {
   clubProfile: (uid: number) => call<ClubProfile | null>("club_profile", { uid }),
   /** The user's club as a squad, in the shape of the user's tactic (no XI, and a reason, without one). */
   squad: (mode: SquadMode, selection: SquadSelection = "mine") => call<SquadView | null>("squad", { mode, selection }),
+  /** Best formations, squad areas of concern, and per-player concerns. */
+  squadAnalysis: (options: SquadAnalysisOptions) =>
+    call<SquadAnalysisView | null>("squad_analysis", { options }),
   /** Players elsewhere who beat the starter of a slot in his role (Best available, or within limits). */
   squadOptions: (query: OptionsQuery) => call<OptionsPage>("squad_options", { query }),
   /** The club's players at a position scored in one chosen role, best first, the XI tagged (the role picker). */

@@ -49,6 +49,13 @@ pub struct TacticFormat {
     selection_end_marker: Option<Vec<u8>>,
     selection_prefix: Option<Vec<u8>>,
     selection_sub_slots: usize,
+    header_marker: Option<Vec<u8>>,
+    name_len_offset: usize,
+    mentality_offset: Option<usize>,
+    mentality_names: HashMap<u8, String>,
+    instructions_offset: Option<usize>,
+    instructions_len: usize,
+    instruction_bits: HashMap<u32, String>,
 }
 
 fn hex(s: &str) -> Option<Vec<u8>> {
@@ -84,6 +91,24 @@ impl TacticFormat {
                     .collect()
             })
             .unwrap_or_default();
+        let mentality_names: HashMap<u8, String> = v
+            .get("mentality_names")
+            .and_then(|o| o.as_object())
+            .map(|obj| {
+                obj.iter()
+                    .filter_map(|(k, val)| Some((k.parse::<u8>().ok()?, val.as_str()?.to_string())))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let instruction_bits: HashMap<u32, String> = v
+            .get("instruction_bits")
+            .and_then(|o| o.as_object())
+            .map(|obj| {
+                obj.iter()
+                    .filter_map(|(k, val)| Some((k.parse::<u32>().ok()?, val.as_str()?.to_string())))
+                    .collect()
+            })
+            .unwrap_or_default();
         let fmt = TacticFormat {
             marker: hex(v.get("record_marker")?.as_str()?)?,
             position_at: num("position_at")?,
@@ -102,6 +127,13 @@ impl TacticFormat {
             selection_end_marker: v.get("selection_end_marker").and_then(|s| s.as_str()).and_then(hex),
             selection_prefix: v.get("selection_prefix").and_then(|s| s.as_str()).and_then(hex),
             selection_sub_slots: num("selection_sub_slots").unwrap_or(0),
+            header_marker: v.get("header_marker").and_then(|s| s.as_str()).and_then(hex),
+            name_len_offset: num("name_len_offset").unwrap_or(8),
+            mentality_offset: num("mentality_offset"),
+            mentality_names,
+            instructions_offset: num("instructions_offset"),
+            instructions_len: num("instructions_len").unwrap_or(0),
+            instruction_bits,
         };
         let sane = fmt.slots > 0 && fmt.records_per_slot > 0 && !fmt.position_bits.is_empty() && fmt.position_bits.len() <= 16;
         sane.then_some(fmt)
@@ -148,6 +180,10 @@ pub struct SaveTactic {
     /// The short person ID (`person + 0x8`) picked in each starter slot, aligned with `positions`; empty when the
     /// layout or save has no selection block, or `None` for an unpicked slot (`0xFFFFFFFF`).
     pub picked_short_ids: Vec<Option<u32>>,
+    /// The tactic's team mentality (e.g. "Balanced", "Positive"), when decoded from the tactic header.
+    pub mentality: Option<String>,
+    /// Active team instructions decoded from the tactic header's bitfield (e.g. "High Press", "Shorter Passing").
+    pub instructions: Vec<String>,
 }
 
 /// Is there a slot record at `i`? The marker, a single-bit position the layout names, and the fixed check bytes.
@@ -218,7 +254,56 @@ fn tactic_of(data: &[u8], run: &[usize], f: &TacticFormat) -> Option<SaveTactic>
     runs.retain(|r| r.len() >= f.name_min_run);
     let name = runs.len().checked_sub(2).map(|k| String::from_utf8_lossy(runs[k]).trim().to_string()).unwrap_or_default();
     let picked_short_ids = find_picked_short_ids(data, first, f);
-    Some(SaveTactic { name, positions, roles, picked_short_ids })
+    let (mentality, instructions) = find_header_instructions(data, first, f);
+    Some(SaveTactic { name, positions, roles, picked_short_ids, mentality, instructions })
+}
+
+/// Decodes mentality and team instruction names from the tactic header preceding `first_record`.
+fn find_header_instructions(data: &[u8], first_record: usize, f: &TacticFormat) -> (Option<String>, Vec<String>) {
+    let Some(hdr_marker) = f.header_marker.as_deref().filter(|m| !m.is_empty()) else {
+        return (None, Vec::new());
+    };
+    let from = first_record.saturating_sub(f.name_search_back);
+    let window = &data[from..first_record.min(data.len())];
+    // Search backwards for the header marker closest to the slot records.
+    let Some(hdr) = window.windows(hdr_marker.len()).rposition(|w| w == hdr_marker) else {
+        return (None, Vec::new());
+    };
+    let len_at = hdr + f.name_len_offset;
+    if len_at + 4 > window.len() {
+        return (None, Vec::new());
+    }
+    let name_len = u32::from_le_bytes(window[len_at..len_at + 4].try_into().unwrap()) as usize;
+    let mid_start = len_at + 4 + name_len;
+    if mid_start > window.len() {
+        return (None, Vec::new());
+    }
+    let mid = &window[mid_start..];
+    let mentality = f
+        .mentality_offset
+        .and_then(|off| mid.get(off))
+        .and_then(|code| f.mentality_names.get(code))
+        .cloned();
+    let mut instructions = Vec::new();
+    if let Some(off) = f.instructions_offset {
+        if f.instructions_len > 0 && off + f.instructions_len <= mid.len() {
+            let bits = &mid[off..off + f.instructions_len];
+            let mut matched: Vec<(u32, String)> = Vec::new();
+            for (byte_i, &b) in bits.iter().enumerate() {
+                for bit_i in 0..8u32 {
+                    if (b & (1 << bit_i)) != 0 {
+                        let bit_idx = (byte_i as u32) * 8 + bit_i;
+                        if let Some(label) = f.instruction_bits.get(&bit_idx) {
+                            matched.push((bit_idx, label.clone()));
+                        }
+                    }
+                }
+            }
+            matched.sort_by_key(|(bit, _)| *bit);
+            instructions = matched.into_iter().map(|(_, label)| label).collect();
+        }
+    }
+    (mentality, instructions)
 }
 
 /// Reads the `slots` starter short IDs (`person + 0x8`) from the team-selection block preceding `first_record`.

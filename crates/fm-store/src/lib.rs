@@ -15,6 +15,7 @@ pub mod potential;
 pub mod role_scores;
 pub mod roles;
 pub mod squad;
+pub mod squad_analysis;
 pub mod staff_jobs;
 pub mod staff_potential;
 pub mod staff_squad;
@@ -45,6 +46,11 @@ pub use query::{
 pub use role_scores::RoleScore;
 pub use options::{OptionFilters, OptionOrder, OptionRow, OptionsPage, OptionsQuery, MAX_OPTIONS};
 pub use squad::{Cover, DepthEntry, OtherPosition, SlotPick, SquadMode, SquadSelection, SquadView, TacticInfo, TacticOutcome};
+pub use squad_analysis::{
+    AttributePillar, BackLineFilter, ConcernCategory, ConcernPlayerRef, ConcernSeverity, FormationFit, FormationSlot,
+    PillarStatus, PinnedPlayer, PlayerConcernItem, PlayerConcerns, SquadAnalysisOptions, SquadAnalysisView,
+    SquadConcern, SquadPlayerOption,
+};
 pub use staff_jobs::StaffJobRating;
 pub use staff_squad::{
     ClubStaffMember, ClubStaffOverviewRow, StaffAreaStatus, StaffAreaSummary, StaffOptionFilters,
@@ -58,7 +64,7 @@ pub use user::{
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");
 /// The schema version this build understands.
-pub const SCHEMA_VERSION: i64 = 21;
+pub const SCHEMA_VERSION: i64 = 22;
 
 /// Migrations in order: `(version it upgrades to, SQL)`. Each runs in its own transaction and
 /// sets `schema_version` itself. An existing database is upgraded in place on open.
@@ -83,6 +89,7 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (19, include_str!("../../../db/migrations/019_forecast_ca.sql")),
     (20, include_str!("../../../db/migrations/020_staff_job_preferences.sql")),
     (21, include_str!("../../../db/migrations/021_staff_job_score.sql")),
+    (22, include_str!("../../../db/migrations/022_tactic_instructions.sql")),
 ];
 
 /// Runs one migration in its own transaction. With `check_foreign_keys`, any row that breaks a foreign key

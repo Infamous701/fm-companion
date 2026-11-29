@@ -130,17 +130,24 @@ pub struct TacticInfo {
     pub name: String,
     /// When the save file was written (ISO 8601, UTC), if known: the tactic is as of then.
     pub saved_at: Option<String>,
+    /// Team mentality decoded from the save file ("Balanced", "Positive", ...), if known.
+    pub mentality: Option<String>,
+    /// Active team instructions decoded from the save file ("High Press", "Shorter Passing", ...).
+    pub instructions: Vec<String>,
 }
 
 /// What the scan found when it looked for the tactic in the save file.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TacticOutcome {
-    /// The tactic: its name, its 11 in-possession positions, optional roles, and optional picked starter `person_uid`s.
+    /// The tactic: its name, its 11 in-possession positions, optional roles, picked starter `person_uid`s,
+    /// mentality, and decoded team instructions.
     Read {
         name: String,
         positions: Vec<String>,
         roles: Vec<Option<String>>,
         picked_players: Vec<Option<u32>>,
+        mentality: Option<String>,
+        instructions: Vec<String>,
         saved_at: Option<String>,
     },
     /// It could not be read (and why); the last good tactic, if there is one, stays.
@@ -438,15 +445,30 @@ impl Store {
         };
         let mut note = stored.as_ref().and_then(|t| t.note.clone());
         let usable: Option<(Formation, TacticInfo)> = match &stored {
-            Some(StoredTactic { name: Some(name), positions: Some(list), roles, picked_players, saved_at, .. }) => {
-                match tactic_formation(list, roles.as_deref(), picked_players.as_deref()) {
-                    Ok(f) => Some((f, TacticInfo { name: name.clone(), saved_at: saved_at.clone() })),
-                    Err(why) => {
-                        note = Some(why);
-                        None
-                    }
+            Some(StoredTactic {
+                name: Some(name),
+                positions: Some(list),
+                roles,
+                picked_players,
+                mentality,
+                instructions,
+                saved_at,
+                ..
+            }) => match tactic_formation(list, roles.as_deref(), picked_players.as_deref()) {
+                Ok(f) => Some((
+                    f,
+                    TacticInfo {
+                        name: name.clone(),
+                        saved_at: saved_at.clone(),
+                        mentality: mentality.clone(),
+                        instructions: instructions.clone(),
+                    },
+                )),
+                Err(why) => {
+                    note = Some(why);
+                    None
                 }
-            }
+            },
             _ => None,
         };
         if usable.is_none() && note.is_none() {
@@ -464,7 +486,7 @@ impl Store {
     /// tactic and only records why.
     pub fn set_squad_tactic(&self, save_id: i64, outcome: &TacticOutcome) -> Result<()> {
         match outcome {
-            TacticOutcome::Read { name, positions, roles, picked_players, saved_at } => {
+            TacticOutcome::Read { name, positions, roles, picked_players, mentality, instructions, saved_at } => {
                 let roles_col: Option<String> = if roles.iter().any(|r| r.is_some()) {
                     Some(roles.iter().map(|r| r.as_deref().unwrap_or("")).collect::<Vec<_>>().join(","))
                 } else {
@@ -481,11 +503,13 @@ impl Store {
                 } else {
                     None
                 };
+                let instructions_col: Option<String> = (!instructions.is_empty())
+                    .then(|| serde_json::to_string(instructions).unwrap_or_default());
                 self.conn.execute(
-                    "INSERT INTO squad_tactic (save_id, name, positions, roles, picked_players, saved_at, read_at, note)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, datetime('now'), NULL)
-                     ON CONFLICT(save_id) DO UPDATE SET name = ?2, positions = ?3, roles = ?4, picked_players = ?5, saved_at = ?6, read_at = datetime('now'), note = NULL",
-                    params![save_id, name, positions.join(","), roles_col, picked_col, saved_at],
+                    "INSERT INTO squad_tactic (save_id, name, positions, roles, picked_players, mentality, instructions, saved_at, read_at, note)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, datetime('now'), NULL)
+                     ON CONFLICT(save_id) DO UPDATE SET name = ?2, positions = ?3, roles = ?4, picked_players = ?5, mentality = ?6, instructions = ?7, saved_at = ?8, read_at = datetime('now'), note = NULL",
+                    params![save_id, name, positions.join(","), roles_col, picked_col, mentality, instructions_col, saved_at],
                 )?;
             }
             TacticOutcome::Unavailable { note } => {
@@ -499,20 +523,27 @@ impl Store {
         Ok(())
     }
 
-    fn squad_tactic(&self, save_id: i64) -> Result<Option<StoredTactic>> {
+    pub(crate) fn squad_tactic(&self, save_id: i64) -> Result<Option<StoredTactic>> {
         Ok(self
             .conn
             .query_row(
-                "SELECT name, positions, roles, picked_players, saved_at, note FROM squad_tactic WHERE save_id = ?1",
+                "SELECT name, positions, roles, picked_players, mentality, instructions, saved_at, note FROM squad_tactic WHERE save_id = ?1",
                 params![save_id],
                 |r| {
+                    let raw_instr: Option<String> = r.get(5)?;
+                    let instructions: Vec<String> = raw_instr
+                        .as_deref()
+                        .and_then(|s| serde_json::from_str(s).ok())
+                        .unwrap_or_default();
                     Ok(StoredTactic {
                         name: r.get(0)?,
                         positions: r.get(1)?,
                         roles: r.get(2)?,
                         picked_players: r.get(3)?,
-                        saved_at: r.get(4)?,
-                        note: r.get(5)?,
+                        mentality: r.get(4)?,
+                        instructions,
+                        saved_at: r.get(6)?,
+                        note: r.get(7)?,
                     })
                 },
             )
@@ -834,13 +865,15 @@ pub(crate) fn forecast_role_score(ratings: &crate::roles::PlayerRoles, position:
 }
 
 /// A row of `squad_tactic`.
-struct StoredTactic {
-    name: Option<String>,
-    positions: Option<String>,
-    roles: Option<String>,
-    picked_players: Option<String>,
-    saved_at: Option<String>,
-    note: Option<String>,
+pub(crate) struct StoredTactic {
+    pub(crate) name: Option<String>,
+    pub(crate) positions: Option<String>,
+    pub(crate) roles: Option<String>,
+    pub(crate) picked_players: Option<String>,
+    pub(crate) mentality: Option<String>,
+    pub(crate) instructions: Vec<String>,
+    pub(crate) saved_at: Option<String>,
+    pub(crate) note: Option<String>,
 }
 
 /// The tactic's shape as a formation the squad can be built in: 11 positions the squad plays (a sweeper as a
