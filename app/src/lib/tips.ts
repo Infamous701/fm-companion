@@ -78,6 +78,7 @@ export const TIPS: Tip[] = [
   { id: "players-role-filter", added: "2026-11-22", text: "Filter and sort the Players list by any role: pick a position on the pitch in Ability to see its roles (and switch Match roles to Any for OR), use the Columns menu, or type e.g. role ap 17 in the search box." },
   { id: "nav-shortcuts", added: "2026-11-28", text: "Press Alt+1 through Alt+6 to jump directly between Players, Staff, Clubs, Squad, Shortlists and Database." },
   { id: "squad-multi-role", added: "2026-11-28", text: "In Transfer targets on the Squad screen, toggle multiple role chips (or Any) to find players who fit any of those roles at the position." },
+  { id: "theme-swatches", added: "2026-11-29", text: "Open Settings (Ctrl+,) under Appearance to preview and switch between the Dark and Light theme palettes live." },
 ];
 
 /**

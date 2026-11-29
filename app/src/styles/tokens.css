@@ -1,56 +1,110 @@
-/* FM Companion: a floodlit scouting room.
-   Near-black pitch greens, chalk-lime as the single accent, condensed type for headings and figures. Dark is the default; [data-theme="light"] is the paper-and-chalk variant. */
+/* FM Companion colour tokens.
+   Dark defaults to Void (near-black charcoal, dark slate surfaces, and a quiet silver accent so the 1-20 rating scale
+   stands out without background hue noise). Light defaults to Stone (an airy neutral page with white cards).
+   Every palette defines the exact same custom properties and is checked for WCAG contrast by themeCss.test.ts. */
 
 /* Hanken Grotesk for text and Sofia Sans Condensed for headings and figures: variable fonts, so every weight
    comes from one file each. Both are bundled (open licence), so the app needs no network. */
 
+/* Void (default dark): near-black void, whisper-dark slate panels, soft silver accent. */
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0a0f0c;
-  --sunken: #0d1410;
-  --surface: #121a15;
-  --raised: #18221c;
-  --border: #233029;
-  --border-strong: #35453c;
-  --text: #e8eee7;
-  --muted: #8d9b92;
-  --faint: #5d6b63;
-  --accent: #cdf24a;
-  --accent-ink: #11190a;
-  --accent-soft: rgba(205, 242, 74, 0.11);
+  --bg: #08090b;
+  --sunken: #0c0e11;
+  --surface: #121418;
+  --raised: #1a1d23;
+  --border: #232730;
+  --border-strong: #353b48;
+  --text: #edf0f5;
+  --muted: #939aa8;
+  --faint: #6f7787;
+  --accent: #cbd5e1;
+  --accent-ink: #0a0c0f;
+  --accent-soft: rgba(203, 213, 225, 0.12);
   --ok: #4cc38a;
-  --ok-bg: rgba(76, 195, 138, 0.13);
+  --ok-bg: rgba(76, 195, 138, 0.12);
   --warn: #f2b84b;
   --warn-bg: rgba(242, 184, 75, 0.13);
-  --bad: #f2675c;
-  --bad-bg: rgba(242, 103, 92, 0.13);
+  --bad: #f26b61;
+  --bad-bg: rgba(242, 107, 97, 0.13);
   --info: #6cb4f2;
-  --shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
 }
 
-[data-theme="light"] {
-  color-scheme: light;
-  --bg: #efeee6;
-  --sunken: #e6e5db;
-  --surface: #faf9f3;
-  --raised: #ffffff;
-  --border: #dad8ca;
-  --border-strong: #c3c1b0;
-  --text: #17211a;
-  --muted: #5b685f;
-  --faint: #7a857d;
-  --accent: #1d6b37;
-  --accent-ink: #ffffff;
-  --accent-soft: rgba(29, 107, 55, 0.1);
-  --ok: #1d7a47;
-  --ok-bg: rgba(29, 122, 71, 0.12);
-  --warn: #946200;
-  --warn-bg: rgba(148, 98, 0, 0.12);
-  --bad: #b3372d;
-  --bad-bg: rgba(179, 55, 45, 0.1);
-  --info: #1f66a8;
-  --shadow: 0 24px 60px rgba(40, 45, 30, 0.22);
+/* Slate: lifted charcoal canvas with clearer cool slate-grey card separation for bright rooms. */
+[data-theme="slate"] {
+  color-scheme: dark;
+  --bg: #0b0d10;
+  --sunken: #101318;
+  --surface: #161a21;
+  --raised: #20252f;
+  --border: #2b3240;
+  --border-strong: #3e4759;
+  --text: #eef2f6;
+  --muted: #96a2b4;
+  --faint: #748094;
+  --accent: #dbe4ef;
+  --accent-ink: #0c0f14;
+  --accent-soft: rgba(219, 228, 239, 0.13);
+  --ok: #4cc38a;
+  --ok-bg: rgba(76, 195, 138, 0.12);
+  --warn: #f2b84b;
+  --warn-bg: rgba(242, 184, 75, 0.13);
+  --bad: #f47066;
+  --bad-bg: rgba(244, 112, 102, 0.13);
+  --info: #72b8f5;
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+/* Frost: dark charcoal-slate surfaces with a calm steel-blue accent on active controls. */
+[data-theme="frost"] {
+  color-scheme: dark;
+  --bg: #090b0f;
+  --sunken: #0d1016;
+  --surface: #12161e;
+  --raised: #1a202b;
+  --border: #252c3a;
+  --border-strong: #374256;
+  --text: #ebf0f7;
+  --muted: #939fb2;
+  --faint: #6f7b8f;
+  --accent: #7aa8f8;
+  --accent-ink: #081224;
+  --accent-soft: rgba(122, 168, 248, 0.13);
+  --ok: #4cc38a;
+  --ok-bg: rgba(76, 195, 138, 0.12);
+  --warn: #f2b84b;
+  --warn-bg: rgba(242, 184, 75, 0.13);
+  --bad: #f26b61;
+  --bad-bg: rgba(242, 107, 97, 0.13);
+  --info: #72b8f5;
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.62);
+}
+
+/* Pitch: dark neutral charcoal surfaces with a restrained sage-turf accent on active controls. */
+[data-theme="pitch"] {
+  color-scheme: dark;
+  --bg: #0a0b0d;
+  --sunken: #0e1013;
+  --surface: #131619;
+  --raised: #1b1f24;
+  --border: #262b32;
+  --border-strong: #38404a;
+  --text: #ecf0ef;
+  --muted: #959e9c;
+  --faint: #707a78;
+  --accent: #58c98a;
+  --accent-ink: #07170e;
+  --accent-soft: rgba(88, 201, 138, 0.13);
+  --ok: #58c98a;
+  --ok-bg: rgba(88, 201, 138, 0.12);
+  --warn: #f2b84b;
+  --warn-bg: rgba(242, 184, 75, 0.13);
+  --bad: #f26b61;
+  --bad-bg: rgba(242, 107, 97, 0.13);
+  --info: #6cb4f2;
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.62);
 }
 
 /* Chalk: pure black and white, the highest contrast in the app. Borders are solid, accents are yellow. */
@@ -78,154 +132,104 @@
   --shadow: 0 24px 60px rgba(0, 0, 0, 0.9);
 }
 
-/* Matchday blue: a night-match navy with a cyan accent. */
-[data-theme="blue"] {
-  color-scheme: dark;
-  --bg: #07111f;
-  --sunken: #0a1728;
-  --surface: #0e1c31;
-  --raised: #142640;
-  --border: #1f3553;
-  --border-strong: #2e4a72;
-  --text: #e6f0ff;
-  --muted: #9fb4d1;
-  --faint: #6f88aa;
-  --accent: #4fd1ff;
-  --accent-ink: #04121f;
-  --accent-soft: rgba(79, 209, 255, 0.13);
-  --ok: #3dd68c;
-  --ok-bg: rgba(61, 214, 140, 0.13);
-  --warn: #ffc247;
-  --warn-bg: rgba(255, 194, 71, 0.13);
-  --bad: #ff7b7b;
-  --bad-bg: rgba(255, 123, 123, 0.13);
-  --info: #8fb8ff;
-  --shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
-}
-
-/* Ember: a warm near-black with an orange accent. */
-[data-theme="ember"] {
-  color-scheme: dark;
-  --bg: #0f0a07;
-  --sunken: #130d09;
-  --surface: #1a120d;
-  --raised: #231913;
-  --border: #38281e;
-  --border-strong: #52392a;
-  --text: #f3e9e1;
-  --muted: #b39a89;
-  --faint: #977f6d;
-  --accent: #ff8a3d;
-  --accent-ink: #1a0b02;
-  --accent-soft: rgba(255, 138, 61, 0.13);
-  --ok: #4cc38a;
-  --ok-bg: rgba(76, 195, 138, 0.13);
-  --warn: #ffd24a;
-  --warn-bg: rgba(255, 210, 74, 0.13);
-  --bad: #ff7070;
-  --bad-bg: rgba(255, 112, 112, 0.13);
-  --info: #6cb4f2;
-  --shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
-}
-
-/* Violet night: a deep purple-black with a violet accent. */
-[data-theme="violet"] {
-  color-scheme: dark;
-  --bg: #0c0a14;
-  --sunken: #100d1a;
-  --surface: #161225;
-  --raised: #1e1933;
-  --border: #2c2547;
-  --border-strong: #43396b;
-  --text: #ece8fa;
-  --muted: #a399c7;
-  --faint: #837aa8;
-  --accent: #b794ff;
-  --accent-ink: #140a2a;
-  --accent-soft: rgba(183, 148, 255, 0.13);
-  --ok: #4cc38a;
-  --ok-bg: rgba(76, 195, 138, 0.13);
-  --warn: #f2b84b;
-  --warn-bg: rgba(242, 184, 75, 0.13);
-  --bad: #ff7a8a;
-  --bad-bg: rgba(255, 122, 138, 0.13);
-  --info: #6cb4f2;
-  --shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
-}
-
-/* Sky: a pale blue-grey page with a blue accent. */
-[data-theme="sky"] {
+/* Stone (default light): airy neutral light canvas, soft slate wells, pure white cards, deep slate ink. */
+[data-theme="light"] {
   color-scheme: light;
-  --bg: #eaf1f8;
-  --sunken: #e0eaf4;
-  --surface: #f6f9fc;
+  --bg: #f8f9fb;
+  --sunken: #f1f3f7;
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --border: #e1e5ec;
+  --border-strong: #c7cedb;
+  --text: #111827;
+  --muted: #4b5563;
+  --faint: #646d7a;
+  --accent: #1e293b;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(30, 41, 59, 0.08);
+  --ok: #187544;
+  --ok-bg: rgba(24, 117, 68, 0.11);
+  --warn: #8a5a00;
+  --warn-bg: rgba(138, 90, 0, 0.11);
+  --bad: #b3372d;
+  --bad-bg: rgba(179, 55, 45, 0.1);
+  --info: #1961a3;
+  --shadow: 0 24px 60px rgba(15, 23, 42, 0.16);
+}
+
+/* Mist: soft anti-glare slate-blue daylight page with a cobalt-slate accent. */
+[data-theme="mist"] {
+  color-scheme: light;
+  --bg: #eef3f8;
+  --sunken: #e4ecf4;
+  --surface: #f9fbfd;
   --raised: #ffffff;
   --border: #cfdbe8;
-  --border-strong: #b4c5d8;
-  --text: #14202e;
-  --muted: #4c5d70;
-  --faint: #5a6c80;
-  --accent: #1b66d1;
+  --border-strong: #b3c4d8;
+  --text: #132030;
+  --muted: #495a6e;
+  --faint: #5b6d82;
+  --accent: #1d5bbf;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(27, 102, 209, 0.1);
-  --ok: #1d7a47;
-  --ok-bg: rgba(29, 122, 71, 0.12);
-  --warn: #946200;
-  --warn-bg: rgba(148, 98, 0, 0.12);
+  --accent-soft: rgba(29, 91, 191, 0.09);
+  --ok: #187544;
+  --ok-bg: rgba(24, 117, 68, 0.11);
+  --warn: #8a5a00;
+  --warn-bg: rgba(138, 90, 0, 0.11);
   --bad: #b3372d;
   --bad-bg: rgba(179, 55, 45, 0.1);
-  --info: #0e6f8f;
-  --shadow: 0 24px 60px rgba(20, 40, 70, 0.2);
+  --info: #0e6b8a;
+  --shadow: 0 24px 60px rgba(20, 40, 70, 0.18);
 }
 
-/* Sand: a warm cream page with a terracotta accent. */
+/* Warm Paper: soft newsprint cream with espresso ink for comfortable daytime reading. */
 [data-theme="sand"] {
   color-scheme: light;
-  --bg: #f3ece0;
-  --sunken: #ebe3d4;
-  --surface: #fbf7f0;
+  --bg: #f6f2ea;
+  --sunken: #ede7db;
+  --surface: #fcfaf6;
   --raised: #ffffff;
-  --border: #ddd2bf;
-  --border-strong: #c4b59d;
-  --text: #2a2118;
-  --muted: #5f5244;
-  --faint: #7e6f5a;
-  --accent: #b0481a;
+  --border: #dfd7c8;
+  --border-strong: #c6baa5;
+  --text: #231d16;
+  --muted: #594f43;
+  --faint: #706456;
+  --accent: #3d342b;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(176, 72, 26, 0.1);
-  --ok: #1d7a47;
-  --ok-bg: rgba(29, 122, 71, 0.12);
+  --accent-soft: rgba(61, 52, 43, 0.09);
+  --ok: #187544;
+  --ok-bg: rgba(24, 117, 68, 0.11);
   --warn: #8a5a00;
-  --warn-bg: rgba(138, 90, 0, 0.12);
+  --warn-bg: rgba(138, 90, 0, 0.11);
   --bad: #b3202e;
   --bad-bg: rgba(179, 32, 46, 0.1);
-  --info: #1f66a8;
-  --shadow: 0 24px 60px rgba(60, 40, 15, 0.18);
+  --info: #1961a3;
+  --shadow: 0 24px 60px rgba(60, 40, 15, 0.16);
 }
 
-/* Lavender: a pale lilac page with a violet accent. */
-[data-theme="lavender"] {
+/* Daylight Pitch: crisp neutral off-white with a turf-green accent on active controls. */
+[data-theme="turf"] {
   color-scheme: light;
-  --bg: #efebf8;
-  --sunken: #e6e0f3;
-  --surface: #f8f6fd;
+  --bg: #f6f7f5;
+  --sunken: #eef0ec;
+  --surface: #ffffff;
   --raised: #ffffff;
-  --border: #d8d0ec;
-  --border-strong: #bdb0dc;
-  --text: #1e1a2e;
-  --muted: #51496e;
-  --faint: #6f6494;
-  --accent: #6a3dd0;
+  --border: #dce1da;
+  --border-strong: #c2cac0;
+  --text: #141c16;
+  --muted: #4c574f;
+  --faint: #646f67;
+  --accent: #1b6e3a;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(106, 61, 208, 0.1);
-  --ok: #1d7a47;
-  --ok-bg: rgba(29, 122, 71, 0.12);
+  --accent-soft: rgba(27, 110, 58, 0.09);
+  --ok: #187544;
+  --ok-bg: rgba(24, 117, 68, 0.11);
   --warn: #8a5a00;
-  --warn-bg: rgba(138, 90, 0, 0.12);
+  --warn-bg: rgba(138, 90, 0, 0.11);
   --bad: #b3372d;
   --bad-bg: rgba(179, 55, 45, 0.1);
-  --info: #0e6f8f;
-  --shadow: 0 24px 60px rgba(40, 25, 80, 0.18);
+  --info: #1961a3;
+  --shadow: 0 24px 60px rgba(25, 35, 25, 0.16);
 }
 
 /* Paper: pure white and black, the highest-contrast light theme. Borders are solid black, accents are deep blue. */
@@ -307,4 +311,3 @@ body {
   background: var(--accent);
   color: var(--accent-ink);
 }
-

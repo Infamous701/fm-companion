@@ -58,9 +58,7 @@ export function SettingsDialog({ theme, onTheme, onClose }: { theme: Theme; onTh
         <div className="modal-body">
           <section className="set-section" aria-label="Appearance">
             <h3>Appearance</h3>
-            <Row title="Theme" hint="The colours of the app. “System” follows your device’s light or dark setting.">
-              <ThemePicker theme={theme} onChange={onTheme} showLabel={false} />
-            </Row>
+            <ThemePicker theme={theme} onChange={onTheme} />
           </section>
 
           <section className="set-section" aria-label="Lists and profiles">

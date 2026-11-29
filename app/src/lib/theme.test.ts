@@ -8,6 +8,7 @@ describe("theme", () => {
   it("accepts every listed theme and nothing else", () => {
     for (const t of THEMES) expect(isTheme(t.id)).toBe(true);
     expect(isTheme("sepia")).toBe(false);
+    expect(isTheme("ember")).toBe(false);
     expect(isTheme(undefined)).toBe(false);
   });
   it("has unique ids and labels", () => {
@@ -22,7 +23,7 @@ describe("theme", () => {
   it("System becomes light or dark from the device, and other themes stay as they are", () => {
     expect(resolveTheme("system", true)).toBe("light");
     expect(resolveTheme("system", false)).toBe("dark");
-    expect(resolveTheme("ember", true)).toBe("ember");
+    expect(resolveTheme("slate", true)).toBe("slate");
     expect(resolveTheme("paper", false)).toBe("paper");
   });
 });

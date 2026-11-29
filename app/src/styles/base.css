@@ -450,29 +450,175 @@ progress::-webkit-progress-value {
   font-size: 0.9rem;
 }
 
-/* A swatch carries its own data-theme, so it shows that theme's background and accent. */
-.swatch {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 1px solid var(--border-strong);
-  background: linear-gradient(135deg, var(--bg) 0 52%, var(--accent) 52% 100%);
+/* Visual theme picker in Settings -> Appearance: each mini window carries its own data-theme, so its surfaces,
+   borders and accent come straight from tokens.css with no extra colour values here. */
+.tp {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 0 6px;
 }
 
-.swatch-split {
+.tp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.tp-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tp-group-label {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.tp-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .tp-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.tp-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--sunken);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s, box-shadow 0.14s;
+}
+
+.tp-card.tp-system {
+  min-width: 158px;
+}
+
+.tp-card:hover {
+  border-color: var(--border-strong);
+}
+
+.tp-card.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.tp-win {
   flex: none;
-  display: inline-flex;
-  width: 18px;
-  height: 18px;
+  display: grid;
+  grid-template-columns: 10px 1fr;
+  width: 32px;
+  height: 24px;
   overflow: hidden;
-  border-radius: 50%;
-  border: 1px solid var(--muted);
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
 }
 
-.swatch-half {
-  flex: 1;
+.tp-side {
+  background: var(--sunken);
+  border-right: 1px solid var(--border);
+}
+
+.tp-main {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 4px;
+  background: var(--surface);
+}
+
+.tp-bar {
+  width: 78%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--muted);
+}
+
+.tp-dot {
+  align-self: flex-end;
+  width: 9px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.tp-win.tp-split {
+  grid-template-columns: 1fr 1fr;
+}
+
+.tp-half {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 3px;
   background: var(--bg);
+}
+
+.tp-half:first-child {
+  border-right: 1px solid var(--border-strong);
+}
+
+.tp-half .tp-dot {
+  width: 6px;
+  height: 4px;
+}
+
+.tp-meta {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.tp-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tp-name svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--accent);
+}
+
+.tp-hint {
+  font-size: 10.5px;
+  line-height: 1.2;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .visually-hidden {
