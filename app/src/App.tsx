@@ -8,7 +8,7 @@ import { CompareTrayProvider } from "./lib/compareTray";
 import { CompareTraySheet } from "./components/CompareTray";
 import { describeScan } from "./lib/scanBar";
 import type { OpenRequest, PlayersRequest, SearchAsk } from "./lib/search";
-import { applyTheme, loadTheme, saveTheme, watchSystemTheme, type Theme } from "./lib/theme";
+import { applyTheme, loadTheme, saveTheme, watchSystemTheme, type ThemePrefs } from "./lib/theme";
 import { Players } from "./views/Players";
 import { Clubs } from "./views/Clubs";
 import { Drawer } from "./components/Drawer";
@@ -32,7 +32,7 @@ export function App() {
 
 function Shell() {
   const [view, setView] = useState<View>("players");
-  const [theme, setTheme] = useState<Theme>(loadTheme);
+  const [theme, setTheme] = useState<ThemePrefs>(loadTheme);
   const [request, setRequest] = useState<PlayersRequest | null>(null);
   // a staff or club profile the search box asked for; cleared once the screen has opened it, so a later visit
   // to the screen does not open it again
@@ -68,8 +68,8 @@ function Shell() {
   useEffect(() => {
     applyTheme(theme);
     saveTheme(theme);
-    // "System" follows the device, so re-apply when it switches between dark and light.
-    return theme === "system" ? watchSystemTheme(() => applyTheme(theme)) : undefined;
+    // "System (Auto)" follows the device, switching between the user's chosen Dark and Light pair.
+    return theme.auto ? watchSystemTheme(() => applyTheme(theme)) : undefined;
   }, [theme]);
 
   return (

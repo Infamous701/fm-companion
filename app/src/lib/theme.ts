@@ -1,16 +1,18 @@
-// Dark (Void) is the default. The choice is remembered and applied before the first paint.
-// Each theme is one block of colour tokens in styles.css, selected by `data-theme` on <html>.
-// "system" is not a palette: it picks Void (dark) or Stone (light) from the device's setting.
+// Void ("dark") is the default. The user's choice is remembered and applied before the first paint.
+// Each palette is one block of colour tokens in tokens.css, selected by `data-theme` on <html>.
+// Turning on `auto` ("System (Auto)") switches automatically between the user's chosen Dark and Light pair.
 
 import { loadJson, saveJson } from "./persist";
 
-export const THEMES = [
-  { id: "system", label: "System", hint: "Follows device", group: "system" },
+export const DARK_THEMES = [
   { id: "dark", label: "Void", hint: "Default stealth", group: "dark" },
   { id: "slate", label: "Slate", hint: "Lifted cool slate", group: "dark" },
   { id: "frost", label: "Frost", hint: "Charcoal & ice blue", group: "dark" },
   { id: "pitch", label: "Pitch", hint: "Subtle turf", group: "dark" },
   { id: "chalk", label: "Chalk", hint: "High contrast", group: "dark" },
+] as const;
+
+export const LIGHT_THEMES = [
   { id: "light", label: "Stone", hint: "Default airy light", group: "light" },
   { id: "mist", label: "Mist", hint: "Cool slate-blue", group: "light" },
   { id: "sand", label: "Warm Paper", hint: "Editorial cream", group: "light" },
@@ -18,25 +20,94 @@ export const THEMES = [
   { id: "paper", label: "Paper", hint: "High contrast", group: "light" },
 ] as const;
 
-/** The picker lists themes under these headings. */
-export const THEME_GROUPS = [
-  { id: "system", label: "Automatic" },
-  { id: "dark", label: "Dark themes" },
-  { id: "light", label: "Light themes" },
+export const THEMES = [
+  { id: "system", label: "System", hint: "Follows device", group: "system" },
+  ...DARK_THEMES,
+  ...LIGHT_THEMES,
 ] as const;
 
+export const THEME_GROUPS = [
+  { id: "system", label: "Automatic" },
+  { id: "dark", label: "Dark" },
+  { id: "light", label: "Light" },
+] as const;
+
+export type DarkPalette = (typeof DARK_THEMES)[number]["id"];
+export type LightPalette = (typeof LIGHT_THEMES)[number]["id"];
+export type Palette = DarkPalette | LightPalette;
 export type Theme = (typeof THEMES)[number]["id"];
 
-/** A theme that has its own palette in styles.css. */
-export type Palette = Exclude<Theme, "system">;
+/** Stored theme preference: either one fixed `active` palette, or `auto` switching between `dark` and `light`. */
+export interface ThemePrefs {
+  auto: boolean;
+  active: Palette;
+  dark: DarkPalette;
+  light: LightPalette;
+}
 
+export const isDarkPalette = (v: unknown): v is DarkPalette => DARK_THEMES.some((t) => t.id === v);
+export const isLightPalette = (v: unknown): v is LightPalette => LIGHT_THEMES.some((t) => t.id === v);
+export const isPalette = (v: unknown): v is Palette => isDarkPalette(v) || isLightPalette(v);
 export const isTheme = (v: unknown): v is Theme => THEMES.some((t) => t.id === v);
 
-export const DEFAULT_THEME: Theme = "dark";
+export const DEFAULT_THEME: Palette = "dark";
 
-/** The palette to show for a theme: "system" becomes light (Stone) or dark (Void), everything else is itself. */
-export function resolveTheme(theme: Theme, systemPrefersLight: boolean): Palette {
-  if (theme === "system") return systemPrefersLight ? "light" : "dark";
+export const DEFAULT_THEME_PREFS: ThemePrefs = {
+  auto: false,
+  active: "dark",
+  dark: "dark",
+  light: "light",
+};
+
+export function isThemePrefs(v: unknown): v is ThemePrefs {
+  if (!v || typeof v !== "object") return false;
+  const o = v as Record<string, unknown>;
+  return typeof o.auto === "boolean" && isPalette(o.active) && isDarkPalette(o.dark) && isLightPalette(o.light);
+}
+
+/** Converts either a saved ThemePrefs object or a legacy single-string theme into valid ThemePrefs. */
+export function normalizeThemePrefs(raw: unknown): ThemePrefs {
+  if (isThemePrefs(raw)) return raw;
+  if (raw === "system") return { ...DEFAULT_THEME_PREFS, auto: true };
+  if (isDarkPalette(raw)) return { auto: false, active: raw, dark: raw, light: DEFAULT_THEME_PREFS.light };
+  if (isLightPalette(raw)) return { auto: false, active: raw, dark: DEFAULT_THEME_PREFS.dark, light: raw };
+  return DEFAULT_THEME_PREFS;
+}
+
+/** Picks a swatch: updates `active` when manual, and always updates that group's preferred Dark/Light slot. */
+export function pickPalette(prefs: ThemePrefs, palette: Palette): ThemePrefs {
+  if (isDarkPalette(palette)) {
+    return {
+      ...prefs,
+      active: prefs.auto ? prefs.active : palette,
+      dark: palette,
+    };
+  }
+  return {
+    ...prefs,
+    active: prefs.auto ? prefs.active : palette,
+    light: palette,
+  };
+}
+
+/** Toggles automatic OS following; turning it off keeps whichever palette was currently on screen. */
+export function toggleAutoTheme(prefs: ThemePrefs, systemIsLight: boolean): ThemePrefs {
+  if (prefs.auto) {
+    const current = systemIsLight ? prefs.light : prefs.dark;
+    return { ...prefs, auto: false, active: current };
+  }
+  return { ...prefs, auto: true };
+}
+
+/** The palette to apply to `<html data-theme="...">`. */
+export function resolveThemePrefs(prefs: ThemePrefs, systemIsLight: boolean): Palette {
+  if (prefs.auto) return systemIsLight ? prefs.light : prefs.dark;
+  return prefs.active;
+}
+
+/** Legacy helper kept for direct single-theme resolution. */
+export function resolveTheme(theme: Theme, systemIsLight: boolean): Palette {
+  if (theme === "system") return systemIsLight ? "light" : "dark";
   return theme;
 }
 
@@ -50,8 +121,8 @@ export function systemPrefersLight(): boolean {
   }
 }
 
-export function applyTheme(theme: Theme): void {
-  document.documentElement.dataset.theme = resolveTheme(theme, systemPrefersLight());
+export function applyTheme(prefs: ThemePrefs): void {
+  document.documentElement.dataset.theme = resolveThemePrefs(prefs, systemPrefersLight());
 }
 
 /** Calls `onChange` when the device switches between dark and light. Returns a function that stops it. */
@@ -65,10 +136,13 @@ export function watchSystemTheme(onChange: () => void): () => void {
   }
 }
 
-export function loadTheme(): Theme {
-  return loadJson<Theme>("theme", DEFAULT_THEME, isTheme);
+const isRawStored = (v: unknown): v is ThemePrefs | Theme => isThemePrefs(v) || isTheme(v);
+
+export function loadTheme(): ThemePrefs {
+  const raw = loadJson<ThemePrefs | Theme>("theme", DEFAULT_THEME_PREFS, isRawStored);
+  return normalizeThemePrefs(raw);
 }
 
-export function saveTheme(theme: Theme): void {
-  saveJson("theme", theme);
+export function saveTheme(prefs: ThemePrefs): void {
+  saveJson("theme", prefs);
 }

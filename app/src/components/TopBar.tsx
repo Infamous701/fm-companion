@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import type { Theme } from "../lib/theme";
+import type { ThemePrefs } from "../lib/theme";
 import { useApp } from "../lib/context";
 import { describeScan } from "../lib/scanBar";
 import type { SearchAsk } from "../lib/search";
@@ -23,8 +23,8 @@ const LINKS: { view: View; label: string; icon: ReactNode }[] = [
 export function TopBar({ view, onView, theme, onTheme, onRequest }: {
   view: View;
   onView: (v: View) => void;
-  theme: Theme;
-  onTheme: (t: Theme) => void;
+  theme: ThemePrefs;
+  onTheme: (t: ThemePrefs) => void;
   onRequest: (r: SearchAsk) => void;
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);

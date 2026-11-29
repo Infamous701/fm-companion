@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useApp } from "../lib/context";
 import { GENDERS, GENDER_CODES } from "../lib/gender";
 import { CURRENCIES, CURRENCY_CODES, WAGE_PERIODS, WAGE_PERIOD_CODES } from "../lib/money";
-import type { Theme } from "../lib/theme";
+import type { ThemePrefs } from "../lib/theme";
 import { useFocusTrap } from "../lib/useFocusTrap";
 import { CloseIcon, FemaleIcon, MaleIcon } from "./Icons";
 import { PhotosCard } from "./PhotosCard";
@@ -26,7 +26,7 @@ function Row({ title, hint, children }: { title: string; hint: string; children:
  * Every user setting in one place, over the page: the colour theme, how money and people are shown, and where
  * the pictures come from. Changes apply immediately.
  */
-export function SettingsDialog({ theme, onTheme, onClose }: { theme: Theme; onTheme: (t: Theme) => void; onClose: () => void }) {
+export function SettingsDialog({ theme, onTheme, onClose }: { theme: ThemePrefs; onTheme: (t: ThemePrefs) => void; onClose: () => void }) {
   const { money, setMoney, gender, setGender, listBadges, setListBadges, listPhotos, setListPhotos } = useApp();
   const root = useRef<HTMLDivElement>(null);
 

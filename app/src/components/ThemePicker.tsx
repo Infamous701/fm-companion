@@ -1,126 +1,200 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { stepIndex } from "../lib/listNav";
-import { THEMES, THEME_GROUPS, type Palette, type Theme } from "../lib/theme";
-import { CheckIcon } from "./Icons";
+import {
+  DARK_THEMES,
+  LIGHT_THEMES,
+  pickPalette,
+  systemPrefersLight,
+  toggleAutoTheme,
+  type DarkPalette,
+  type LightPalette,
+  type Palette,
+  type ThemePrefs,
+} from "../lib/theme";
 
-/** Mini window preview carrying its own `data-theme`, so every surface, border and accent comes straight from tokens.css. */
-function MiniWindow({ palette }: { palette: Palette }) {
+const ALL_PALETTES = [...DARK_THEMES, ...LIGHT_THEMES] as const;
+
+function paletteInfo(id: Palette) {
+  return ALL_PALETTES.find((t) => t.id === id) ?? DARK_THEMES[0];
+}
+
+/** Compact mini window carrying its own `data-theme`, so every colour comes straight from tokens.css. */
+function SwatchChip({ palette }: { palette: Palette }) {
   return (
-    <span className="tp-win" data-theme={palette} aria-hidden="true">
-      <span className="tp-side" />
-      <span className="tp-main">
-        <span className="tp-bar" />
-        <span className="tp-dot" />
+    <span className="tp-sw-inner" data-theme={palette} aria-hidden="true">
+      <span className="tp-sw-side" />
+      <span className="tp-sw-main">
+        <span className="tp-sw-dot" />
       </span>
     </span>
   );
 }
 
-/** Split dark/light mini window for the automatic "System" option. */
-function SystemWindow() {
+/** Split mini window showing the user's chosen Dark + Light pair next to System (Auto). */
+function PairWindow({ dark, light }: { dark: DarkPalette; light: LightPalette }) {
   return (
-    <span className="tp-win tp-split" aria-hidden="true">
-      <span className="tp-half" data-theme="dark">
-        <span className="tp-dot" />
+    <span className="tp-pair-win" aria-hidden="true">
+      <span className="tp-pair-half" data-theme={dark}>
+        <span className="tp-sw-dot" />
       </span>
-      <span className="tp-half" data-theme="light">
-        <span className="tp-dot" />
+      <span className="tp-pair-half" data-theme={light}>
+        <span className="tp-sw-dot" />
       </span>
     </span>
   );
 }
 
 /**
- * Visual theme picker in Settings -> Appearance: an Automatic ("System") toggle beside the heading, followed by
- * symmetric Dark and Light swatch grids that apply immediately so the app updates live behind the modal.
+ * Right-aligned compact theme picker in Settings -> Appearance:
+ * - Left: "Theme" + live selection badge + short hint.
+ * - Right (flush-aligned with Gender/Currency/Pictures):
+ *   1) Unmistakable "System (Auto)" toggle switch (matching the Pictures switches) + pair preview.
+ *   2) Compact Dark and Light swatch tracks aligned to the right edge.
  */
-export function ThemePicker({ theme, onChange }: { theme: Theme; onChange: (t: Theme) => void }) {
-  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  const ordered = THEME_GROUPS.flatMap((g) => THEMES.filter((t) => t.group === g.id));
-  const systemTheme = THEMES[0];
-  const paletteGroups = THEME_GROUPS.filter((g) => g.id !== "system");
+export function ThemePicker({ theme, onChange }: { theme: ThemePrefs; onChange: (t: ThemePrefs) => void }) {
+  const [hovered, setHovered] = useState<Palette | null>(null);
+  const darkBtns = useRef<(HTMLButtonElement | null)[]>([]);
+  const lightBtns = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
+  const badgeText = (() => {
+    if (hovered) {
+      const h = paletteInfo(hovered);
+      return `${h.label} · ${h.hint}`;
+    }
+    if (theme.auto) {
+      return `Auto · ${paletteInfo(theme.dark).label} / ${paletteInfo(theme.light).label}`;
+    }
+    const cur = paletteInfo(theme.active);
+    return `${cur.label} · ${cur.hint}`;
+  })();
+
+  const onTrackKeyDown = (
+    e: React.KeyboardEvent,
+    items: readonly { id: Palette }[],
+    refs: React.MutableRefObject<(HTMLButtonElement | null)[]>,
+  ) => {
     const key = e.key === "ArrowRight" ? "ArrowDown" : e.key === "ArrowLeft" ? "ArrowUp" : e.key;
-    const at = buttons.current.findIndex((el) => el === document.activeElement);
-    const to = stepIndex(key, at < 0 ? 0 : at, ordered.length);
+    const at = refs.current.findIndex((el) => el === document.activeElement);
+    const to = stepIndex(key, at < 0 ? 0 : at, items.length);
     if (to !== null) {
       e.preventDefault();
-      const next = ordered[to];
+      const next = items[to];
       if (next) {
-        onChange(next.id);
-        buttons.current[to]?.focus();
+        onChange(pickPalette(theme, next.id));
+        refs.current[to]?.focus();
       }
     }
   };
 
-  let index = 0;
   return (
-    <div className="tp" role="radiogroup" aria-label="Theme" onKeyDown={onKeyDown}>
-      <div className="tp-header">
-        <div className="set-text">
-          <div className="set-title">Theme</div>
-          <div className="set-hint">The colours of the app. “System” follows your device’s light or dark setting.</div>
-        </div>
-        <button
-          ref={(el) => {
-            buttons.current[0] = el;
-          }}
-          type="button"
-          role="radio"
-          aria-checked={theme === systemTheme.id}
-          tabIndex={theme === systemTheme.id ? 0 : -1}
-          className={theme === systemTheme.id ? "tp-card tp-system active" : "tp-card tp-system"}
-          onClick={() => onChange(systemTheme.id)}
-        >
-          <SystemWindow />
-          <span className="tp-meta">
-            <span className="tp-name">
-              {systemTheme.label}
-              {theme === systemTheme.id && <CheckIcon />}
-            </span>
-            <span className="tp-hint">{systemTheme.hint}</span>
+    <div className="set-row tp-row">
+      <div className="set-text">
+        <div className="set-title tp-title-row">
+          <span>Theme</span>
+          <span className="tp-badge" aria-live="polite">
+            {badgeText}
           </span>
-        </button>
+        </div>
+        <div className="set-hint">
+          {theme.auto
+            ? "Switching automatically between your chosen Dark and Light pair."
+            : "Pick any swatch, or turn on System (Auto) to pair Dark and Light."}
+        </div>
       </div>
 
-      {paletteGroups.map((g) => (
-        <div key={g.id} className="tp-group" role="group" aria-label={g.label}>
-          <div className="tp-group-label" aria-hidden="true">
-            {g.label}
-          </div>
-          <div className="tp-grid">
-            {THEMES.filter((t): t is Extract<(typeof THEMES)[number], { id: Palette }> => t.group === g.id).map((t) => {
-              index += 1;
-              const i = index;
-              const active = theme === t.id;
+      <div className="tp-right">
+        <div className="tp-auto-row">
+          <PairWindow dark={theme.dark} light={theme.light} />
+          <span className={theme.auto ? "tp-auto-label on" : "tp-auto-label"}>
+            System (Auto)
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={theme.auto}
+            aria-label="System (Auto)"
+            className="toggle-switch tp-auto-switch"
+            onClick={() => onChange(toggleAutoTheme(theme, systemPrefersLight()))}
+            title="Automatically switch between your chosen Dark and Light themes"
+          >
+            <span className="toggle-thumb" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="tp-shelf">
+          <span className="tp-track-label" id="tp-dark-lbl">
+            Dark
+          </span>
+          <div
+            className="tp-swatches"
+            role="radiogroup"
+            aria-labelledby="tp-dark-lbl"
+            onKeyDown={(e) => onTrackKeyDown(e, DARK_THEMES, darkBtns)}
+          >
+            {DARK_THEMES.map((t, i) => {
+              const selected = theme.auto ? theme.dark === t.id : theme.active === t.id;
               return (
                 <button
                   key={t.id}
                   ref={(el) => {
-                    buttons.current[i] = el;
+                    darkBtns.current[i] = el;
                   }}
                   type="button"
                   role="radio"
-                  aria-checked={active}
-                  tabIndex={active ? 0 : -1}
-                  className={active ? "tp-card active" : "tp-card"}
-                  onClick={() => onChange(t.id)}
+                  aria-checked={selected}
+                  aria-label={`${t.label} (${t.hint})`}
+                  title={`${t.label} — ${t.hint}`}
+                  tabIndex={selected || (!theme.auto && i === 0 && theme.active !== DARK_THEMES.find((d) => d.id === theme.active)?.id) ? 0 : -1}
+                  className={selected ? "tp-sw on" : "tp-sw"}
+                  onClick={() => onChange(pickPalette(theme, t.id))}
+                  onMouseEnter={() => setHovered(t.id)}
+                  onMouseLeave={() => setHovered((h) => (h === t.id ? null : h))}
+                  onFocus={() => setHovered(t.id)}
+                  onBlur={() => setHovered((h) => (h === t.id ? null : h))}
                 >
-                  <MiniWindow palette={t.id} />
-                  <span className="tp-meta">
-                    <span className="tp-name">
-                      {t.label}
-                      {active && <CheckIcon />}
-                    </span>
-                    <span className="tp-hint">{t.hint}</span>
-                  </span>
+                  <SwatchChip palette={t.id} />
+                </button>
+              );
+            })}
+          </div>
+
+          <span className="tp-track-label" id="tp-light-lbl">
+            Light
+          </span>
+          <div
+            className="tp-swatches"
+            role="radiogroup"
+            aria-labelledby="tp-light-lbl"
+            onKeyDown={(e) => onTrackKeyDown(e, LIGHT_THEMES, lightBtns)}
+          >
+            {LIGHT_THEMES.map((t, i) => {
+              const selected = theme.auto ? theme.light === t.id : theme.active === t.id;
+              return (
+                <button
+                  key={t.id}
+                  ref={(el) => {
+                    lightBtns.current[i] = el;
+                  }}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  aria-label={`${t.label} (${t.hint})`}
+                  title={`${t.label} — ${t.hint}`}
+                  tabIndex={selected || (!theme.auto && i === 0 && theme.active !== LIGHT_THEMES.find((l) => l.id === theme.active)?.id) ? 0 : -1}
+                  className={selected ? "tp-sw on" : "tp-sw"}
+                  onClick={() => onChange(pickPalette(theme, t.id))}
+                  onMouseEnter={() => setHovered(t.id)}
+                  onMouseLeave={() => setHovered((h) => (h === t.id ? null : h))}
+                  onFocus={() => setHovered(t.id)}
+                  onBlur={() => setHovered((h) => (h === t.id ? null : h))}
+                >
+                  <SwatchChip palette={t.id} />
                 </button>
               );
             })}
           </div>
         </div>
-      ))}
+      </div>
     </div>
   );
 }
