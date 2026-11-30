@@ -1202,10 +1202,76 @@ impl Store {
             .filter_map(|s| s.starter.as_ref().map(|e| (e.uid, s.future_cover)))
             .collect();
 
+        let league_pos = self.load_league_position_baselines(squad.club_uid, mode)?;
+
         for pl in &players {
             let is_starter = starter_info.contains_key(&pl.uid);
             if !pl.first_team && !is_starter {
                 continue;
+            }
+            if let Some(lp) = &league_pos {
+                let st_entry = starter_info.get(&pl.uid);
+                let pos = st_entry.map(|x| x.1.as_str()).unwrap_or(pl.best_position.as_str());
+                let pos_rat = pl.pos_ratings.get(pos).copied().unwrap_or(0);
+                // Only benchmark against league peers at this position when the player is actually
+                // familiar there (>= 15); out-of-position starters are already flagged separately.
+                if pos_rat >= MIN_SQUAD_RATING {
+                    let role_score = st_entry
+                        .map(|x| x.3)
+                        .or_else(|| pl.best_at.get(pos).map(|(_, sc)| *sc));
+                    if let (Some(sc), Some(&lg_avg)) = (role_score, lp.role_avg.get(pos)) {
+                        let gap = lg_avg - sc;
+                        if gap >= 1.0 {
+                            let sev = if is_starter && gap >= 2.0 {
+                                ConcernSeverity::High
+                            } else if is_starter {
+                                ConcernSeverity::Medium
+                            } else {
+                                ConcernSeverity::Low
+                            };
+                            per_player.entry(pl.uid).or_default().push(PlayerConcernItem {
+                                severity: sev,
+                                category: ConcernCategory::Player,
+                                label: format!("Below league {pos} avg (-{gap:.1})"),
+                                detail: format!(
+                                    "Scores {sc:.2} at {pos} vs {lg_avg:.2} {} {pos} average.",
+                                    lp.league_name
+                                ),
+                            });
+                        }
+                    }
+
+                    let mut worst_attr: Option<(&str, i64, f64, f64)> = None;
+                    for &(attr_key, attr_label) in position_key_attrs(pos) {
+                        if let (Some(val), Some(&lg_val)) = (
+                            pl.attr(attr_key),
+                            lp.attr_avg.get(&(pos.to_string(), attr_key.to_string())),
+                        ) {
+                            let gap = lg_val - val as f64;
+                            if gap >= 3.0 && worst_attr.is_none_or(|w| gap > w.3) {
+                                worst_attr = Some((attr_label, val, lg_val, gap));
+                            }
+                        }
+                    }
+                    if let Some((attr_label, val, lg_val, gap)) = worst_attr {
+                        let sev = if is_starter && gap >= 4.0 {
+                            ConcernSeverity::High
+                        } else if is_starter {
+                            ConcernSeverity::Medium
+                        } else {
+                            ConcernSeverity::Low
+                        };
+                        per_player.entry(pl.uid).or_default().push(PlayerConcernItem {
+                            severity: sev,
+                            category: ConcernCategory::Player,
+                            label: format!("Low {attr_label} for {pos} ({val})"),
+                            detail: format!(
+                                "{attr_label} is {val} vs {lg_val:.1} {} {pos} average (-{gap:.1}).",
+                                lp.league_name
+                            ),
+                        });
+                    }
+                }
             }
             if let Some(exp) = &pl.contract_expires {
                 if let Some(months) = months_until(&squad.game_date, exp) {
@@ -2206,5 +2272,161 @@ impl Store {
             }),
             league_attrs,
         ))
+    }
+
+    fn load_league_position_baselines(
+        &self,
+        club_uid: u32,
+        mode: SquadMode,
+    ) -> Result<Option<LeaguePositionBaselines>> {
+        let comp: Option<(u32, String)> = self
+            .conn
+            .query_row(
+                "SELECT t.competition_uid, comp.name
+                 FROM team t
+                 JOIN competition comp ON comp.competition_uid = t.competition_uid
+                 WHERE t.club_uid = ?1 AND t.team_type = 0 AND t.competition_uid IS NOT NULL
+                 LIMIT 1",
+                params![club_uid],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let Some((comp_uid, league_name)) = comp else {
+            return Ok(None);
+        };
+
+        let score_col = match mode {
+            SquadMode::Now => "r.score",
+            SquadMode::Forecast => "COALESCE(r.score_forecast, r.score)",
+            SquadMode::Pa => "COALESCE(r.score_at_pa, r.score)",
+        };
+        let mut role_avg: HashMap<String, f64> = HashMap::new();
+        let mut rst = self.conn.prepare(&format!(
+            "SELECT position, AVG(best_sc)
+             FROM (
+                 SELECT r.person_uid, r.position, MAX({score_col}) AS best_sc
+                 FROM team t
+                 JOIN contract c ON c.team_id = t.team_id
+                 JOIN player_role r ON r.person_uid = c.person_uid
+                 JOIN player_position pp ON pp.person_uid = r.person_uid AND pp.position = r.position AND pp.rating >= ?2
+                 WHERE t.competition_uid = ?1 AND t.team_type = 0
+                 GROUP BY r.person_uid, r.position
+             )
+             GROUP BY position"
+        ))?;
+        let rrows = rst.query_map(params![comp_uid, MIN_SQUAD_RATING], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?))
+        })?;
+        for row in rrows {
+            let (pos, avg) = row?;
+            role_avg.insert(pos, avg);
+        }
+
+        let mut all_keys: Vec<&str> = Vec::new();
+        for pos in ["GK", "DC", "DR", "DL", "WBR", "WBL", "DM", "MC", "MR", "ML", "AMR", "AML", "AMC", "ST"] {
+            for &(k, _) in position_key_attrs(pos) {
+                if !all_keys.contains(&k) {
+                    all_keys.push(k);
+                }
+            }
+        }
+        let mut attr_avg: HashMap<(String, String), f64> = HashMap::new();
+        if !all_keys.is_empty() {
+            let placeholders = vec!["?"; all_keys.len()].join(",");
+            let sql = format!(
+                "SELECT pp.position, a.name, AVG(pa.value)
+                 FROM team t
+                 JOIN contract c ON c.team_id = t.team_id
+                 JOIN player_position pp ON pp.person_uid = c.person_uid AND pp.rating >= ?2
+                 JOIN player_attribute pa ON pa.person_uid = c.person_uid
+                 JOIN attribute a ON a.attribute_id = pa.attribute_id
+                 WHERE t.competition_uid = ?1 AND t.team_type = 0 AND a.name IN ({placeholders})
+                 GROUP BY pp.position, a.name"
+            );
+            let mut ast = self.conn.prepare(&sql)?;
+            let mut dyn_params: Vec<rusqlite::types::Value> = Vec::with_capacity(2 + all_keys.len());
+            dyn_params.push(rusqlite::types::Value::Integer(comp_uid as i64));
+            dyn_params.push(rusqlite::types::Value::Integer(MIN_SQUAD_RATING));
+            for &k in &all_keys {
+                dyn_params.push(rusqlite::types::Value::Text(k.to_string()));
+            }
+            let arows = ast.query_map(rusqlite::params_from_iter(dyn_params), |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, f64>(2)?))
+            })?;
+            for row in arows {
+                let (pos, k, avg) = row?;
+                attr_avg.insert((pos, k), avg);
+            }
+        }
+
+        Ok(Some(LeaguePositionBaselines { league_name, role_avg, attr_avg }))
+    }
+}
+
+struct LeaguePositionBaselines {
+    league_name: String,
+    role_avg: HashMap<String, f64>,
+    attr_avg: HashMap<(String, String), f64>,
+}
+
+fn position_key_attrs(pos: &str) -> &'static [(&'static str, &'static str)] {
+    match pos {
+        "GK" => &[
+            ("reflexes", "Reflexes"),
+            ("handling", "Handling"),
+            ("one_on_ones", "One on Ones"),
+            ("positioning", "Positioning"),
+            ("agility", "Agility"),
+        ],
+        "DC" => &[
+            ("marking", "Marking"),
+            ("tackling", "Tackling"),
+            ("positioning", "Positioning"),
+            ("jumping_reach", "Jumping"),
+            ("pace", "Pace"),
+        ],
+        "DR" | "DL" | "WBR" | "WBL" => &[
+            ("pace", "Pace"),
+            ("tackling", "Tackling"),
+            ("positioning", "Positioning"),
+            ("crossing", "Crossing"),
+            ("stamina", "Stamina"),
+        ],
+        "DM" => &[
+            ("tackling", "Tackling"),
+            ("positioning", "Positioning"),
+            ("passing", "Passing"),
+            ("decisions", "Decisions"),
+            ("work_rate", "Work Rate"),
+        ],
+        "MC" => &[
+            ("passing", "Passing"),
+            ("decisions", "Decisions"),
+            ("work_rate", "Work Rate"),
+            ("first_touch", "First Touch"),
+            ("vision", "Vision"),
+        ],
+        "MR" | "ML" | "AMR" | "AML" => &[
+            ("pace", "Pace"),
+            ("dribbling", "Dribbling"),
+            ("crossing", "Crossing"),
+            ("off_the_ball", "Off the Ball"),
+            ("first_touch", "First Touch"),
+        ],
+        "AMC" => &[
+            ("passing", "Passing"),
+            ("vision", "Vision"),
+            ("decisions", "Decisions"),
+            ("first_touch", "First Touch"),
+            ("off_the_ball", "Off the Ball"),
+        ],
+        "ST" => &[
+            ("finishing", "Finishing"),
+            ("off_the_ball", "Off the Ball"),
+            ("composure", "Composure"),
+            ("pace", "Pace"),
+            ("first_touch", "First Touch"),
+        ],
+        _ => &[],
     }
 }
