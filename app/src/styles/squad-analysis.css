@@ -175,6 +175,28 @@
   color: var(--muted);
 }
 
+.sa-weakest {
+  white-space: nowrap;
+}
+
+.sa-weakest-diff {
+  margin-left: 4px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sa-lines {
+  white-space: nowrap;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sa-line-sep {
+  margin: 0 3px;
+  color: var(--faint);
+}
+
 .sa-formations-table {
   width: 100%;
   border-collapse: separate;
@@ -193,14 +215,29 @@
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  padding: 6px 8px;
+  padding: 6px 14px;
   border-bottom: 1px solid var(--border);
+  white-space: nowrap;
 }
 
 .sa-formations-table th.num,
 .sa-formations-table td.num {
   text-align: right;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sa-formations-table th.sa-col-lines,
+.sa-formations-table td.sa-col-lines {
+  text-align: center;
+  padding-left: 22px;
+  padding-right: 22px;
+  white-space: nowrap;
+}
+
+.sa-formations-table th.sa-col-top11,
+.sa-formations-table td.sa-col-top11 {
+  padding-left: 18px;
 }
 
 .sa-formations-table tbody tr {
@@ -225,7 +262,7 @@
 }
 
 .sa-formations-table td {
-  padding: 8px;
+  padding: 8px 14px;
   vertical-align: middle;
 }
 
@@ -320,6 +357,14 @@
 .sa-preview-card .squad-pitch {
   max-width: 520px;
   margin: auto;
+}
+
+.sa-preview-card .token-ring {
+  border: 0;
+}
+
+.sa-preview-card .squad-token[data-empty="true"] .token-ring {
+  border: 2px dashed var(--faint);
 }
 
 .sa-preview-meta {

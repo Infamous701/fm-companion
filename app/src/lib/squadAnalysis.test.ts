@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { FormationFit, PlayerConcerns, SquadConcern } from "../bindings";
+import type { FormationFit, FormationSlot, PlayerConcerns, SquadConcern } from "../bindings";
 import {
   concernCounts,
   filterConcerns,
   filterPlayerConcerns,
   formatFormationDelta,
   formatTop11Fit,
+  formatWeakestDiff,
+  formationLineAverages,
 } from "./squadAnalysis";
 
 const mkConcern = (id: string, category: SquadConcern["category"], severity: SquadConcern["severity"]): SquadConcern => ({
@@ -103,10 +105,42 @@ describe("squadAnalysis helpers", () => {
     expect(formatTop11Fit(mkFormation({ top11_fit: 11, dropped_top_players: [] }))).toEqual({
       badge: "11/11",
       dropped: null,
+      tooltip: "All 11 of your highest-rated players start in this formation",
     });
     expect(formatTop11Fit(mkFormation({ top11_fit: 9, dropped_top_players: ["Mendes", "Neves"] }))).toEqual({
       badge: "9/11",
-      dropped: "Drops Mendes, Neves",
+      dropped: "Out: Mendes, Neves",
+      tooltip: "9 of your 11 highest-rated players start. Left out: Mendes, Neves",
     });
+    expect(formatWeakestDiff(13.8, 15.2)).toBe("−1.40");
+    expect(formatWeakestDiff(15.2, 15.2)).toBe("0.00");
+    expect(formatWeakestDiff(15.5, 15.2)).toBe("+0.30");
+  });
+
+  it("computes DEF / MID / ATT line averages excluding GK", () => {
+    const mkSlot = (position: string, score: number | null): FormationSlot => ({
+      index: 0,
+      position,
+      uid: score !== null ? 1 : null,
+      name: "P",
+      short_name: "P",
+      role: null,
+      score,
+      ability: null,
+      cover: "Covered",
+    });
+    const avg = formationLineAverages([
+      mkSlot("GK", 18.0),
+      mkSlot("DL", 12.0),
+      mkSlot("DC", 14.0),
+      mkSlot("DM", 13.0),
+      mkSlot("MC", 15.0),
+      mkSlot("AML", 16.0),
+      mkSlot("ST", 14.0),
+      mkSlot("DR", null),
+    ]);
+    expect(avg.def).toBeCloseTo(13.0);
+    expect(avg.mid).toBeCloseTo(14.0);
+    expect(avg.att).toBeCloseTo(15.0);
   });
 });

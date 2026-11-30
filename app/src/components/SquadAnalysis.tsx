@@ -16,6 +16,8 @@ import {
   filterPlayerConcerns,
   formatFormationDelta,
   formatTop11Fit,
+  formatWeakestDiff,
+  formationLineAverages,
   SEVERITY_LABELS,
   type ConcernFilter,
   type PlayerConcernFilter,
@@ -219,8 +221,24 @@ export function SquadAnalysis({
                     <th>Formation</th>
                     <th className="num">XI Avg</th>
                     <th className="num">vs Current</th>
-                    <th>Top 11 Fit</th>
-                    <th className="num">Weakest</th>
+                    <th
+                      className="sa-col-lines"
+                      title="Average starter rating by outfield line (excludes GK): DEF (DL/DC/DR/WB) / MID (DM/ML/MC/MR) / ATT (AM/ST)"
+                    >
+                      DEF / MID / ATT
+                    </th>
+                    <th
+                      className="sa-col-top11"
+                      title="How many of your squad's 11 highest-rated players make this formation's starting XI"
+                    >
+                      Best 11 Used
+                    </th>
+                    <th
+                      className="num"
+                      title="Lowest-rated starter in this XI and how far it sits below the XI average"
+                    >
+                      Weakest
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -234,6 +252,9 @@ export function SquadAnalysis({
                           ? "pos"
                           : "neg";
                     const topFit = formatTop11Fit(f);
+                    const weakDiff =
+                      f.weakest_score !== null ? formatWeakestDiff(f.weakest_score, f.xi_avg) : null;
+                    const lines = formationLineAverages(f.slots);
                     return (
                       <tr
                         key={f.name}
@@ -253,7 +274,25 @@ export function SquadAnalysis({
                             {delta}
                           </span>
                         </td>
-                        <td>
+                        <td
+                          className="sa-col-lines"
+                          title={`DEF ${lines.def !== null ? lines.def.toFixed(2) : "—"} · MID ${lines.mid !== null ? lines.mid.toFixed(2) : "—"} · ATT ${lines.att !== null ? lines.att.toFixed(2) : "—"} (excludes GK)`}
+                        >
+                          <span className="sa-lines">
+                            <span className={lines.def !== null ? `rated ${ratingBand(lines.def)}` : "muted"}>
+                              {lines.def !== null ? lines.def.toFixed(1) : "—"}
+                            </span>
+                            <span className="sa-line-sep">/</span>
+                            <span className={lines.mid !== null ? `rated ${ratingBand(lines.mid)}` : "muted"}>
+                              {lines.mid !== null ? lines.mid.toFixed(1) : "—"}
+                            </span>
+                            <span className="sa-line-sep">/</span>
+                            <span className={lines.att !== null ? `rated ${ratingBand(lines.att)}` : "muted"}>
+                              {lines.att !== null ? lines.att.toFixed(1) : "—"}
+                            </span>
+                          </span>
+                        </td>
+                        <td className="sa-col-top11" title={topFit.tooltip}>
                           <span className="sa-top11-badge" data-full={f.top11_fit === 11}>
                             {topFit.badge}
                           </span>
@@ -261,13 +300,21 @@ export function SquadAnalysis({
                             <span className="sa-dropped-note"> · {topFit.dropped}</span>
                           )}
                         </td>
-                        <td className="num">
+                        <td
+                          className="num"
+                          title={
+                            f.weakest_position && f.weakest_score !== null && weakDiff
+                              ? `Weakest starter: ${f.weakest_position} (${f.weakest_score.toFixed(2)}), ${weakDiff} vs XI avg (${f.xi_avg.toFixed(2)})`
+                              : undefined
+                          }
+                        >
                           {f.weakest_position && f.weakest_score !== null ? (
-                            <span className="muted">
-                              {f.weakest_position}{" "}
+                            <span className="sa-weakest">
+                              <span className="muted">{f.weakest_position}</span>{" "}
                               <strong className={`rated ${ratingBand(f.weakest_score)}`}>
                                 {f.weakest_score.toFixed(2)}
                               </strong>
+                              {weakDiff && <span className="sa-weakest-diff">({weakDiff})</span>}
                             </span>
                           ) : (
                             "—"
@@ -280,10 +327,13 @@ export function SquadAnalysis({
                 {view.current_formation && (() => {
                   const cur = view.current_formation;
                   const curTopFit = formatTop11Fit(cur);
+                  const curWeakDiff =
+                    cur.weakest_score !== null ? formatWeakestDiff(cur.weakest_score, cur.xi_avg) : null;
+                  const curLines = formationLineAverages(cur.slots);
                   return (
                     <tfoot className="sa-current-tfoot" aria-label="Your current formation">
                       <tr className="sa-current-label-row">
-                        <td colSpan={5}>Your Formation</td>
+                        <td colSpan={6}>Your Formation</td>
                       </tr>
                       <tr className="sa-current-row">
                         <td>
@@ -296,7 +346,25 @@ export function SquadAnalysis({
                         <td className="num">
                           <span className="sa-delta" data-sign="flat">Current</span>
                         </td>
-                        <td>
+                        <td
+                          className="sa-col-lines"
+                          title={`DEF ${curLines.def !== null ? curLines.def.toFixed(2) : "—"} · MID ${curLines.mid !== null ? curLines.mid.toFixed(2) : "—"} · ATT ${curLines.att !== null ? curLines.att.toFixed(2) : "—"} (excludes GK)`}
+                        >
+                          <span className="sa-lines">
+                            <span className={curLines.def !== null ? `rated ${ratingBand(curLines.def)}` : "muted"}>
+                              {curLines.def !== null ? curLines.def.toFixed(1) : "—"}
+                            </span>
+                            <span className="sa-line-sep">/</span>
+                            <span className={curLines.mid !== null ? `rated ${ratingBand(curLines.mid)}` : "muted"}>
+                              {curLines.mid !== null ? curLines.mid.toFixed(1) : "—"}
+                            </span>
+                            <span className="sa-line-sep">/</span>
+                            <span className={curLines.att !== null ? `rated ${ratingBand(curLines.att)}` : "muted"}>
+                              {curLines.att !== null ? curLines.att.toFixed(1) : "—"}
+                            </span>
+                          </span>
+                        </td>
+                        <td className="sa-col-top11" title={curTopFit.tooltip}>
                           <span className="sa-top11-badge" data-full={cur.top11_fit === 11}>
                             {curTopFit.badge}
                           </span>
@@ -304,13 +372,21 @@ export function SquadAnalysis({
                             <span className="sa-dropped-note"> · {curTopFit.dropped}</span>
                           )}
                         </td>
-                        <td className="num">
+                        <td
+                          className="num"
+                          title={
+                            cur.weakest_position && cur.weakest_score !== null && curWeakDiff
+                              ? `Weakest starter: ${cur.weakest_position} (${cur.weakest_score.toFixed(2)}), ${curWeakDiff} vs XI avg (${cur.xi_avg.toFixed(2)})`
+                              : undefined
+                          }
+                        >
                           {cur.weakest_position && cur.weakest_score !== null ? (
-                            <span className="muted">
-                              {cur.weakest_position}{" "}
+                            <span className="sa-weakest">
+                              <span className="muted">{cur.weakest_position}</span>{" "}
                               <strong className={`rated ${ratingBand(cur.weakest_score)}`}>
                                 {cur.weakest_score.toFixed(2)}
                               </strong>
+                              {curWeakDiff && <span className="sa-weakest-diff">({curWeakDiff})</span>}
                             </span>
                           ) : (
                             "—"
@@ -692,7 +768,7 @@ function FormationPreviewCard({
         <span>
           XI Avg: <strong className={`rated ${ratingBand(formation.xi_avg)}`}>{formation.xi_avg.toFixed(2)}</strong>
         </span>
-        <span>Top 11 Fit: {formation.top11_fit}/11</span>
+        <span>Best 11 Used: {formation.top11_fit}/11</span>
       </div>
       <div className="squad-pitch-wrap">
         <div className="pitch squad-pitch" role="group" aria-label={`${formation.name} optimal XI`}>
@@ -709,7 +785,6 @@ function FormationPreviewCard({
                 key={`${formation.name}-${slot.index}`}
                 type="button"
                 className="squad-token"
-                data-cover={slot.cover.toLowerCase()}
                 data-empty={empty}
                 style={{ left: `${spots[i].x}%`, top: `${spots[i].y}%` }}
                 onClick={() => slot.uid !== null && onOpen(slot.uid)}
