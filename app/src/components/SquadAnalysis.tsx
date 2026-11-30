@@ -327,6 +327,7 @@ export function SquadAnalysis({
 
       <div className="sa-bottom-grid">
       <section className="card sa-concerns-card" aria-label="Areas of concern">
+        <div className="sa-bottom-inner">
         <div className="sa-card-head">
           <h3>
             Areas of Concern <span className="muted">({view.concerns.length})</span>
@@ -352,6 +353,7 @@ export function SquadAnalysis({
             ))}
           </div>
         </div>
+        <div className="sa-bottom-scroll">
         {visibleConcerns.length === 0 ? (
           <p className="muted">
             {view.concerns.length === 0
@@ -389,9 +391,12 @@ export function SquadAnalysis({
             ))}
           </div>
         )}
+        </div>
+        </div>
       </section>
 
       <section className="card sa-player-concerns-card" aria-label="Concerns per player">
+        <div className="sa-bottom-inner">
         <div className="sa-card-head">
           <h3>
             Player Concerns <span className="muted">({view.player_concerns.length} flagged)</span>
@@ -422,10 +427,11 @@ export function SquadAnalysis({
             ))}
           </div>
         </div>
+        <div className="sa-bottom-scroll">
         {visiblePlayers.length === 0 ? (
           <p className="muted">No players match this filter.</p>
         ) : (
-          <table className="squad-table">
+          <table className="squad-table sa-players-table">
             <thead>
               <tr>
                 <th>Player</th>
@@ -475,6 +481,8 @@ export function SquadAnalysis({
             </tbody>
           </table>
         )}
+        </div>
+        </div>
       </section>
 
       {view.profile && <SquadProfileCard profile={view.profile} />}

@@ -399,11 +399,41 @@
   display: grid;
   grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr) minmax(340px, 0.95fr);
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .sa-concerns-card,
-.sa-player-concerns-card,
+.sa-player-concerns-card {
+  position: relative;
+  padding: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sa-bottom-inner {
+  position: absolute;
+  inset: 0;
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sa-bottom-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: auto;
+  scrollbar-gutter: stable;
+}
+
+.sa-players-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
 .sa-profile-card {
   min-width: 0;
   overflow-x: auto;
@@ -412,6 +442,12 @@
 @media (max-width: 1360px) {
   .sa-bottom-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sa-bottom-inner {
+    position: static;
+  }
+  .sa-bottom-scroll {
+    max-height: 440px;
   }
   .sa-profile-card {
     grid-column: 1 / -1;
