@@ -1043,6 +1043,53 @@ fn picked_xi_uses_in_game_starters_when_mine_is_selected_and_best_xi_when_best()
 }
 
 #[test]
+fn picked_xi_keeps_out_of_position_starters_on_pitch() {
+    // Player 10 is a natural DC (20) with DR rating 14 (< 15); player 11 is a natural DR (20) with DC rating 1.
+    let d = squad_scan_teams(&[
+        (10, 0x1000, &[("DC", 20), ("DR", 14)]),
+        (11, 0x1000, &[("DR", 20), ("DC", 1)]),
+    ]);
+    let (s, save) = open_with_save(&d);
+    let pos = positions(&SHAPE_442);
+    let dr_idx = pos.iter().position(|p| p == "DR").unwrap();
+    let dc_idx = pos.iter().position(|p| p == "DC").unwrap();
+    // Swap them in the saved tactic: uid 10 at DR, uid 11 at DC.
+    let mut picked = vec![None; 11];
+    picked[dr_idx] = Some(10);
+    picked[dc_idx] = Some(11);
+    let mut roles = vec![None; 11];
+    roles[dr_idx] = Some("Inside Full-Back".into());
+    roles[dc_idx] = Some("Centre-Back".into());
+    s.set_squad_tactic(
+        save,
+        &TacticOutcome::Read {
+            name: "Swapped 4-4-2".into(),
+            positions: pos,
+            roles,
+            picked_players: picked,
+            mentality: None,
+            instructions: Vec::new(),
+            saved_at: Some("2026-11-30T06:00:00Z".into()),
+        },
+    )
+    .unwrap();
+
+    let mine = s.squad_view(fm_store::SquadMode::Now, fm_store::SquadSelection::Mine).unwrap().unwrap();
+    let dr_starter = mine.slots[dr_idx].starter.as_ref().expect("out-of-position DR starter should be shown in My XI");
+    assert_eq!(dr_starter.uid, 10);
+    let dc_starter = mine.slots[dc_idx].starter.as_ref().expect("out-of-position DC starter should be shown in My XI");
+    assert_eq!(dc_starter.uid, 11);
+
+    // Best XI still uses natural positions (rating >= 15) and is unaffected by out-of-position fallback.
+    let best = s.squad_view(fm_store::SquadMode::Now, fm_store::SquadSelection::Best).unwrap().unwrap();
+    assert_eq!(best.slots[dr_idx].starter.as_ref().unwrap().uid, 11);
+    assert!(
+        best.slots.iter().any(|sl| sl.position == "DC" && sl.starter.as_ref().is_some_and(|e| e.uid == 10)),
+        "uid 10 should start at DC in Best XI"
+    );
+}
+
+#[test]
 fn multi_role_options_match_best_of_selected_roles() {
     let mut d = squad_scan_teams(&[
         (10, 0x1000, &[("ST", 16)]), // our striker

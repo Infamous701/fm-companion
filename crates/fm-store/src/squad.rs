@@ -688,7 +688,30 @@ impl Store {
                 }
             }
         }
-        let mut members: Vec<u32> = best.keys().map(|(u, _)| *u).collect::<HashSet<_>>().into_iter().collect();
+        let mut member_set: HashSet<u32> = best.keys().map(|(u, _)| *u).collect();
+
+        // In My XI mode, keep picked starters even if their familiarity at that slot is < 15
+        // (out-of-position picks) so they still appear on the pitch instead of "Nobody rated 15+".
+        let mut out_of_pos_picked: HashMap<(usize, u32), Best> = HashMap::new();
+        if selection == SquadSelection::Mine {
+            for (s, pos) in shape.positions.iter().enumerate() {
+                let Some(uid) = shape.picked_players.get(s).copied().flatten() else { continue };
+                let role = shape.roles.get(s).and_then(|r| r.as_deref());
+                let has_natural = role
+                    .and_then(|r| by_role.get(&(uid, pos.clone(), r.to_string())))
+                    .or_else(|| best.get(&(uid, pos.clone())))
+                    .is_some();
+                if has_natural {
+                    continue;
+                }
+                if let Some(b) = self.load_picked_fallback(club_uid, uid, pos, role, &today, mode)? {
+                    member_set.insert(uid);
+                    out_of_pos_picked.insert((s, uid), b);
+                }
+            }
+        }
+
+        let mut members: Vec<u32> = member_set.into_iter().collect();
         members.sort_unstable();
         let member_index: HashMap<u32, usize> = members.iter().enumerate().map(|(i, &u)| (u, i)).collect();
         let has_picked_xi = shape.picked_players.iter().flatten().any(|uid| member_index.contains_key(uid));
@@ -722,7 +745,7 @@ impl Store {
                     let role = shape.roles.get(s).and_then(|r| r.as_deref());
                     let uid = shape.picked_players.get(s).copied().flatten()?;
                     let m = *member_index.get(&uid)?;
-                    score_for(uid, pos, role).is_some().then_some(m)
+                    (score_for(uid, pos, role).is_some() || out_of_pos_picked.contains_key(&(s, uid))).then_some(m)
                 })
                 .collect()
         } else {
@@ -742,7 +765,14 @@ impl Store {
             }
             assigned
         };
-        let total: f64 = picked.iter().enumerate().filter_map(|(s, m)| m.and_then(|m| matrix[s][m])).sum();
+        let total: f64 = picked
+            .iter()
+            .enumerate()
+            .filter_map(|(s, m)| {
+                let m = (*m)?;
+                matrix[s][m].or_else(|| out_of_pos_picked.get(&(s, members[m])).map(|b| b.score))
+            })
+            .sum();
         let in_xi: HashSet<u32> = picked.iter().flatten().map(|m| members[*m]).collect();
         let starts_in: HashMap<u32, usize> =
             picked.iter().enumerate().filter_map(|(slot, m)| m.map(|m| (members[m], slot))).collect();
@@ -754,7 +784,9 @@ impl Store {
             let mut depth: Vec<DepthEntry> = members
                 .iter()
                 .filter_map(|u| {
-                    score_for(*u, position, slot_role.as_deref()).map(|b| DepthEntry {
+                    let b = score_for(*u, position, slot_role.as_deref())
+                        .or_else(|| (Some(*u) == starter_uid).then(|| out_of_pos_picked.get(&(index, *u))).flatten())?;
+                    Some(DepthEntry {
                         uid: *u,
                         name: b.name.clone(),
                         short_name: b.short_name.clone(),
@@ -851,6 +883,96 @@ impl Store {
             total,
             needs_rescan: false,
         }))
+    }
+
+    /// Loads a picked starter who is playing out of position (`player_position.rating < 15`) so
+    /// My XI still renders them on the pitch with their real role score (or `0.0` if no role row
+    /// exists for that position).
+    fn load_picked_fallback(
+        &self,
+        club_uid: u32,
+        uid: u32,
+        position: &str,
+        slot_role: Option<&str>,
+        today: &str,
+        mode: SquadMode,
+    ) -> Result<Option<Best>> {
+        let at_pa = mode == SquadMode::Pa;
+        let age = crate::query::age_expr(today);
+        let mut st = self.conn.prepare(&format!(
+            "SELECT pe.display_name,
+                    COALESCE(NULLIF(pe.common_name, ''), NULLIF(pe.last_name, ''), pe.display_name),
+                    {age}, c.expires_on, pl.value, c.weekly_wage,
+                    COALESCE(pl.current_ability, 0), COALESCE(pl.potential_ability, 0),
+                    pe.nation_uid, COALESCE(t.team_type, -1),
+                    IFNULL(c.transfer_listed, 0), IFNULL(c.listed_for_loan, 0)
+             FROM contract c
+             JOIN person pe ON pe.person_uid = c.person_uid
+             LEFT JOIN player pl ON pl.person_uid = c.person_uid
+             LEFT JOIN team t ON t.team_id = c.team_id
+             WHERE c.club_uid = ?1 AND c.person_uid = ?2
+             LIMIT 1"
+        ))?;
+        let base = st
+            .query_row(params![club_uid, uid], |r| {
+                let ca_val: i64 = r.get(6)?;
+                let pa_val: i64 = r.get(7)?;
+                let raw_tt: i64 = r.get(9)?;
+                Ok(Best {
+                    name: r.get(0)?,
+                    short_name: r.get(1)?,
+                    age: r.get(2)?,
+                    contract_expires: r.get(3)?,
+                    value: r.get(4)?,
+                    wage: r.get(5)?,
+                    ability: if at_pa { pa_val } else { ca_val },
+                    role: slot_role.unwrap_or_default().to_string(),
+                    score: 0.0,
+                    score_at_pa: None,
+                    nation_uid: r.get(8)?,
+                    first_team: raw_tt == 0,
+                    team_type: (raw_tt >= 0).then_some(raw_tt),
+                    transfer_listed: r.get::<_, i64>(10)? != 0,
+                    listed_for_loan: r.get::<_, i64>(11)? != 0,
+                })
+            })
+            .optional()?;
+        let Some(mut b) = base else { return Ok(None) };
+
+        // Prefer the tactic's role at this position, else the player's highest-scoring role there.
+        let mut role_st = self.conn.prepare(
+            "SELECT role, score, score_at_pa
+             FROM player_role
+             WHERE person_uid = ?1 AND position = ?2",
+        )?;
+        let role_rows: Vec<(String, f64, Option<f64>)> = role_st
+            .query_map(params![uid, position], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let chosen = slot_role
+            .and_then(|sr| role_rows.iter().find(|(r, _, _)| r == sr))
+            .or_else(|| {
+                role_rows.iter().max_by(|a, b| {
+                    let sa = if at_pa { a.2.unwrap_or(a.1) } else { a.1 };
+                    let sb = if at_pa { b.2.unwrap_or(b.1) } else { b.1 };
+                    sa.total_cmp(&sb).then(b.0.cmp(&a.0))
+                })
+            });
+        if let Some((r, sc, sc_pa)) = chosen {
+            b.role = r.clone();
+            b.score = if at_pa { sc_pa.unwrap_or(*sc) } else { *sc };
+            b.score_at_pa = *sc_pa;
+        }
+        if mode == SquadMode::Forecast {
+            if let Ok(forecasts) = self.forecast_role_scores_for_players(&[uid]) {
+                if let Some((f_ca, ratings)) = forecasts.get(&uid) {
+                    b.ability = *f_ca;
+                    if let Some(f_score) = forecast_role_score(ratings, position, &b.role) {
+                        b.score = f_score;
+                    }
+                }
+            }
+        }
+        Ok(Some(b))
     }
 }
 
