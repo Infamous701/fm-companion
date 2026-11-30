@@ -700,6 +700,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 10px;
+  align-items: start;
 }
 
 .sa-concern-item {
@@ -807,6 +808,13 @@
 .sa-player-chip-note {
   color: var(--muted);
   font-size: 11px;
+}
+
+.sa-chip-more {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--border-strong);
+  font-weight: 600;
 }
 
 /* Per-player concerns table */

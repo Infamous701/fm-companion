@@ -22,6 +22,13 @@ import {
 } from "../lib/squadAnalysis";
 
 const MAX_PINS = 3;
+const MAX_CONCERN_CHIPS = 4;
+
+/** Shortens verbose chip notes like "11m left (2031-06-30)" -> "11m" while preserving full note in tooltip. */
+function compactChipNote(note: string): string {
+  const m = /^(\d+m)\s+left\b/.exec(note);
+  return m ? m[1] : note;
+}
 
 /**
  * Squad Analysis sub-tab: shows decoded tactic instructions, dynamically discovers the best
@@ -51,6 +58,10 @@ export function SquadAnalysis({
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const [concernFilter, setConcernFilter] = useState<ConcernFilter>("all");
   const [playerFilter, setPlayerFilter] = useState<PlayerConcernFilter>("all");
+  const [expandedConcerns, setExpandedConcerns] = useState<Record<string, boolean>>({});
+
+  const toggleConcern = (id: string) =>
+    setExpandedConcerns((prev) => ({ ...prev, [id]: !prev[id] }));
 
   const selectedFormation: FormationFit | null =
     view.formations.find((f) => f.name === selectedName) ?? view.formations[0] ?? null;
@@ -372,21 +383,36 @@ export function SquadAnalysis({
                   <span className="sa-concern-title">{c.title}</span>
                 </div>
                 <p className="sa-concern-detail">{c.detail}</p>
-                {c.players.length > 0 && (
-                  <div className="sa-concern-players">
-                    {c.players.map((p) => (
-                      <button
-                        key={p.uid}
-                        type="button"
-                        className="sa-player-chip"
-                        onClick={() => onOpen(p.uid)}
-                      >
-                        <span>{p.name}</span>
-                        <span className="sa-player-chip-note">{p.note}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
+                {c.players.length > 0 && (() => {
+                  const expanded = Boolean(expandedConcerns[c.id]);
+                  const overflow = c.players.length - MAX_CONCERN_CHIPS;
+                  const shown = expanded || overflow <= 0 ? c.players : c.players.slice(0, MAX_CONCERN_CHIPS);
+                  return (
+                    <div className="sa-concern-players">
+                      {shown.map((p) => (
+                        <button
+                          key={p.uid}
+                          type="button"
+                          className="sa-player-chip"
+                          title={p.note}
+                          onClick={() => onOpen(p.uid)}
+                        >
+                          <span>{p.name}</span>
+                          <span className="sa-player-chip-note">{compactChipNote(p.note)}</span>
+                        </button>
+                      ))}
+                      {overflow > 0 && (
+                        <button
+                          type="button"
+                          className="sa-player-chip sa-chip-more"
+                          onClick={() => toggleConcern(c.id)}
+                        >
+                          {expanded ? "Show less" : `+${overflow} more`}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
               </article>
             ))}
           </div>
