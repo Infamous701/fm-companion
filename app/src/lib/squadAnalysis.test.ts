@@ -96,8 +96,9 @@ describe("squadAnalysis helpers", () => {
 
   it("formats formation deltas and top-11 fit summaries", () => {
     expect(formatFormationDelta(mkFormation({ is_current: true, delta_vs_current: 0 }))).toBe("Current");
-    expect(formatFormationDelta(mkFormation({ delta_vs_current: 0.4 }))).toBe("+0.4");
-    expect(formatFormationDelta(mkFormation({ delta_vs_current: -0.3 }))).toBe("−0.3");
+    expect(formatFormationDelta(mkFormation({ delta_vs_current: 0.42 }))).toBe("+0.42");
+    expect(formatFormationDelta(mkFormation({ delta_vs_current: -0.35 }))).toBe("−0.35");
+    expect(formatFormationDelta(mkFormation({ delta_vs_current: 0.001 }))).toBe("0.00");
     expect(formatFormationDelta(mkFormation({ delta_vs_current: null }))).toBe("—");
     expect(formatTop11Fit(mkFormation({ top11_fit: 11, dropped_top_players: [] }))).toEqual({
       badge: "11/11",

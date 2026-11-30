@@ -160,7 +160,7 @@ export function SquadAnalysis({
                     { value: "", label: pinned.length === 0 ? "+ Pin a player…" : "+ Add player…" },
                     ...pinCandidates.map((p) => ({
                       value: String(p.uid),
-                      label: `${p.name} (${p.best_position} · ${p.best_score.toFixed(1)})`,
+                      label: `${p.name} (${p.best_position} · ${p.best_score.toFixed(2)})`,
                     })),
                   ]}
                   onChange={addPin}
@@ -200,7 +200,7 @@ export function SquadAnalysis({
                   const isSel = selectedFormation?.name === f.name;
                   const delta = formatFormationDelta(f);
                   const sign =
-                    f.is_current || f.delta_vs_current === null || Math.abs(f.delta_vs_current) < 0.05
+                    f.is_current || f.delta_vs_current === null || Math.abs(f.delta_vs_current) < 0.005
                       ? "flat"
                       : f.delta_vs_current > 0
                         ? "pos"
@@ -219,7 +219,7 @@ export function SquadAnalysis({
                           {f.is_current && <span className="sa-current-badge">Current</span>}
                         </div>
                       </td>
-                      <td className={`num rated ${ratingBand(f.xi_avg)}`}>{f.xi_avg.toFixed(1)}</td>
+                      <td className={`num rated ${ratingBand(f.xi_avg)}`}>{f.xi_avg.toFixed(2)}</td>
                       <td className="num">
                         <span className="sa-delta" data-sign={sign}>
                           {delta}
@@ -238,7 +238,7 @@ export function SquadAnalysis({
                           <span className="muted">
                             {f.weakest_position}{" "}
                             <strong className={`rated ${ratingBand(f.weakest_score)}`}>
-                              {f.weakest_score.toFixed(1)}
+                              {f.weakest_score.toFixed(2)}
                             </strong>
                           </span>
                         ) : (
@@ -452,7 +452,7 @@ function FormationPreviewCard({
       </div>
       <div className="sa-preview-meta">
         <span>
-          XI Avg: <strong className={`rated ${ratingBand(formation.xi_avg)}`}>{formation.xi_avg.toFixed(1)}</strong>
+          XI Avg: <strong className={`rated ${ratingBand(formation.xi_avg)}`}>{formation.xi_avg.toFixed(2)}</strong>
         </span>
         <span>Top 11 Fit: {formation.top11_fit}/11</span>
       </div>
@@ -464,7 +464,7 @@ function FormationPreviewCard({
             const roleShort = slot.role ? shortRoleName(slot.role) : null;
             const label =
               slot.uid !== null && slot.name
-                ? `${slot.position}: ${slot.name}${slot.role ? ` (${slot.role})` : ""}${slot.score !== null ? ` ${slot.score.toFixed(1)}` : ""}`
+                ? `${slot.position}: ${slot.name}${slot.role ? ` (${slot.role})` : ""}${slot.score !== null ? ` ${slot.score.toFixed(2)}` : ""}`
                 : `${slot.position}: no eligible player`;
             return (
               <button
@@ -484,7 +484,7 @@ function FormationPreviewCard({
                   ) : (
                     <span className="token-photo token-none">{slot.position}</span>
                   )}
-                  {slot.score !== null && <span className="token-score">{slot.score.toFixed(1)}</span>}
+                  {slot.score !== null && <span className="token-score">{slot.score.toFixed(2)}</span>}
                 </span>
                 <span className="token-name">{slot.short_name ?? slot.position}</span>
                 {roleShort && <span className="token-role">{roleShort}</span>}

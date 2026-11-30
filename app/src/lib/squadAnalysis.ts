@@ -55,14 +55,14 @@ export function filterPlayerConcerns(
   return players;
 }
 
-/** Format a formation's delta against the user's current tactic ("+0.4", "−0.2", "Current", or "—"). */
+/** Format a formation's delta against the user's current tactic ("+0.12", "−0.05", "Current", or "—"). */
 export function formatFormationDelta(f: FormationFit): string {
   if (f.is_current) return "Current";
   if (f.delta_vs_current === null) return "—";
-  if (Math.abs(f.delta_vs_current) < 0.05) return "0.0";
+  if (Math.abs(f.delta_vs_current) < 0.005) return "0.00";
   return f.delta_vs_current > 0
-    ? `+${f.delta_vs_current.toFixed(1)}`
-    : `−${Math.abs(f.delta_vs_current).toFixed(1)}`;
+    ? `+${f.delta_vs_current.toFixed(2)}`
+    : `−${Math.abs(f.delta_vs_current).toFixed(2)}`;
 }
 
 /** Format how many of the club's top 11 players fit into the formation. */

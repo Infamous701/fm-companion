@@ -457,8 +457,8 @@ fn shape_signature(positions: &[String]) -> Vec<String> {
     s
 }
 
-fn round1(v: f64) -> f64 {
-    (v * 10.0).round() / 10.0
+fn round2(v: f64) -> f64 {
+    (v * 100.0).round() / 100.0
 }
 
 fn months_until(from_iso: &str, to_iso: &str) -> Option<i64> {
@@ -631,7 +631,7 @@ fn score_formation(
                 name: Some(pl.name.clone()),
                 short_name: Some(pl.short_name.clone()),
                 role: Some(role),
-                score: Some(round1(score)),
+                score: Some(round2(score)),
                 ability: Some(pl.ability(mode)),
                 cover: cov,
             });
@@ -682,7 +682,7 @@ fn score_formation(
         top11_fit,
         dropped_top_players,
         weakest_position: weakest.as_ref().map(|(p, _)| p.clone()),
-        weakest_score: weakest.map(|(_, s)| round1(s)),
+        weakest_score: weakest.map(|(_, s)| round2(s)),
         slots,
     })
 }
@@ -732,7 +732,7 @@ impl Store {
             .map(|p| {
                 let mut pos_list: Vec<(String, f64)> = p.best_at.iter().map(|(pos, (_, sc))| (pos.clone(), *sc)).collect();
                 pos_list.sort_by(|a, b| b.1.total_cmp(&a.1));
-                let best_score = pos_list.first().map(|(_, s)| round1(*s)).unwrap_or(0.0);
+                let best_score = pos_list.first().map(|(_, s)| round2(*s)).unwrap_or(0.0);
                 SquadPlayerOption {
                     uid: p.uid,
                     name: p.name.clone(),
@@ -788,7 +788,7 @@ impl Store {
 
         if let Some(cur_avg) = current_baseline_avg {
             for f in &mut formations {
-                f.delta_vs_current = Some(round1(f.xi_avg - cur_avg));
+                f.delta_vs_current = Some(round2(f.xi_avg - cur_avg));
             }
         }
 
@@ -802,9 +802,9 @@ impl Store {
         });
 
         for f in &mut formations {
-            f.xi_avg = round1(f.xi_avg);
-            f.xi_total = round1(f.xi_total);
-            f.fit_score = round1(f.fit_score);
+            f.xi_avg = round2(f.xi_avg);
+            f.xi_total = round2(f.xi_total);
+            f.fit_score = round2(f.fit_score);
         }
 
         // Keep top 12 formations + always retain the current formation if it ranked lower.
@@ -886,13 +886,13 @@ impl Store {
                         weak_starters.push(ConcernPlayerRef {
                             uid: st.uid,
                             name: st.name.clone(),
-                            note: format!("{} ({:.1} vs {:.1} XI avg)", slot.position, st.score, xi_mean),
+                            note: format!("{} ({:.2} vs {:.2} XI avg)", slot.position, st.score, xi_mean),
                         });
                         per_player.entry(st.uid).or_default().push(PlayerConcernItem {
                             severity: ConcernSeverity::Medium,
                             category: ConcernCategory::Depth,
                             label: "Below XI level".into(),
-                            detail: format!("Scores {:.1} at {} (XI avg {:.1})", st.score, slot.position, xi_mean),
+                            detail: format!("Scores {:.2} at {} (XI avg {:.2})", st.score, slot.position, xi_mean),
                         });
                     }
                     if let Some(pl) = by_uid.get(&st.uid) {
@@ -944,7 +944,7 @@ impl Store {
                     severity: ConcernSeverity::Medium,
                     category: ConcernCategory::Depth,
                     title: format!("{} starter{} noticeably below XI average", weak_starters.len(), if weak_starters.len() == 1 { "" } else { "s" }),
-                    detail: format!("These starting slots trail the XI average ({:.1}) by 1.5+ role rating points.", xi_mean),
+                    detail: format!("These starting slots trail the XI average ({:.2}) by 1.5+ role rating points.", xi_mean),
                     players: weak_starters,
                 });
             }
@@ -961,15 +961,15 @@ impl Store {
         }
 
         if let (Some(best), Some(cur_avg)) = (formations.first(), current_baseline_avg) {
-            let cur_r = round1(cur_avg);
+            let cur_r = round2(cur_avg);
             if !best.is_current && best.xi_avg - cur_r >= 0.3 {
                 concerns.push(SquadConcern {
                     id: "tactic-better-shape".into(),
                     severity: ConcernSeverity::Low,
                     category: ConcernCategory::TacticFit,
-                    title: format!("{} fits your squad better (+{:.1} XI avg)", best.name, best.xi_avg - cur_r),
+                    title: format!("{} fits your squad better (+{:.2} XI avg)", best.name, best.xi_avg - cur_r),
                     detail: format!(
-                        "{} averages {:.1} across the XI ({}/11 of your top players), vs {:.1} in your current shape.",
+                        "{} averages {:.2} across the XI ({}/11 of your top players), vs {:.2} in your current shape.",
                         best.name, best.xi_avg, best.top11_fit, cur_r
                     ),
                     players: Vec::new(),
