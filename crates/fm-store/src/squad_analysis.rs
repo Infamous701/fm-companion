@@ -517,6 +517,99 @@ fn identify_top11(players: &[ClubPlayer], at_pa: bool) -> Vec<usize> {
     top
 }
 
+/// Builds a `FormationFit` directly from the user's in-game picked XI (`squad.slots`) so the
+/// "Your Formation" pitch and footer row mirror the exact players and tactic roles from FM.
+fn formation_from_picked_squad(
+    name: &str,
+    squad_slots: &[crate::squad::SlotPick],
+    players: &[ClubPlayer],
+    top11: &[usize],
+) -> FormationFit {
+    let mut slots = Vec::with_capacity(squad_slots.len());
+    let mut positions = Vec::with_capacity(squad_slots.len());
+    let mut picked_uids: HashSet<u32> = HashSet::new();
+    let mut xi_total = 0.0_f64;
+    let mut filled = 0usize;
+    let mut weakest_position: Option<String> = None;
+    let mut weakest_score: Option<f64> = None;
+    let mut covered_slots = 0usize;
+    let mut thin_slots = 0usize;
+    let mut empty_cover_slots = 0usize;
+
+    for s in squad_slots {
+        positions.push(s.position.clone());
+        match s.cover {
+            Cover::Covered => covered_slots += 1,
+            Cover::Thin => thin_slots += 1,
+            Cover::None => empty_cover_slots += 1,
+        }
+        if let Some(st) = &s.starter {
+            picked_uids.insert(st.uid);
+            xi_total += st.score;
+            filled += 1;
+            if weakest_score.is_none_or(|w| st.score < w) {
+                weakest_score = Some(st.score);
+                weakest_position = Some(s.position.clone());
+            }
+            slots.push(FormationSlot {
+                index: s.index,
+                position: s.position.clone(),
+                uid: Some(st.uid),
+                name: Some(st.name.clone()),
+                short_name: Some(st.short_name.clone()),
+                role: Some(st.role.clone()),
+                score: Some(round2(st.score)),
+                ability: Some(st.ability),
+                cover: s.cover,
+            });
+        } else {
+            slots.push(FormationSlot {
+                index: s.index,
+                position: s.position.clone(),
+                uid: None,
+                name: None,
+                short_name: None,
+                role: s.role.clone(),
+                score: None,
+                ability: None,
+                cover: s.cover,
+            });
+        }
+    }
+
+    let xi_avg = if filled > 0 { xi_total / filled as f64 } else { 0.0 };
+    let mut top11_fit = 0usize;
+    let mut dropped_top_players = Vec::new();
+    for &pi in top11 {
+        let pl = &players[pi];
+        if picked_uids.contains(&pl.uid) {
+            top11_fit += 1;
+        } else {
+            dropped_top_players.push(pl.short_name.clone());
+        }
+    }
+
+    FormationFit {
+        name: name.to_string(),
+        positions,
+        is_current: true,
+        is_asymmetric: false,
+        xi_avg,
+        xi_total,
+        fit_score: xi_avg,
+        delta_vs_current: Some(0.0),
+        top11_fit,
+        dropped_top_players,
+        weakest_position,
+        weakest_score: weakest_score.map(round2),
+        filled_slots: filled,
+        covered_slots,
+        thin_slots,
+        uncovered_slots: empty_cover_slots,
+        slots,
+    }
+}
+
 fn score_formation(
     name: &str,
     positions: &[String],
@@ -771,8 +864,9 @@ impl Store {
             })
             .collect();
 
-        // Always compute the user's current shape baseline (unpinned) for delta_vs_current
-        // and for the left-hand Current Formation preview pitch.
+        // Build the user's "Your Formation" baseline: prefer their actual in-game picked XI & roles
+        // when available so it matches the Players tab pitch; otherwise fall back to the optimal XI
+        // in their current formation shape.
         let mut current_formation = current_positions.as_ref().and_then(|cur_pos| {
             if cur_pos.len() != 11 {
                 return None;
@@ -783,7 +877,11 @@ impl Store {
                 .map(|g| g.name.clone())
                 .or_else(|| squad.tactic.as_ref().map(|t| t.name.clone()))
                 .unwrap_or_else(|| "Current tactic".into());
-            score_formation(&cur_name, cur_pos, true, false, &players, &top11, &[], mode)
+            if squad.has_picked_xi && squad.slots.len() == 11 {
+                Some(formation_from_picked_squad(&cur_name, &squad.slots, &players, &top11))
+            } else {
+                score_formation(&cur_name, cur_pos, true, false, &players, &top11, &[], mode)
+            }
         });
         let current_baseline_avg = current_formation.as_ref().map(|f| f.xi_avg);
         if let Some(cf) = current_formation.as_mut() {
