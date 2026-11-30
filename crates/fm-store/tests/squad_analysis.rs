@@ -117,12 +117,12 @@ fn ranks_formations_and_flags_tactic_instruction_and_player_concerns() {
     assert!(view.concerns.iter().any(|c| c.id == "lifecycle-contracts"));
 
     let slow = view.player_concerns.iter().find(|p| p.uid == 3).expect("Slow Defender flagged");
-    assert!(slow.items.iter().any(|i| i.label.contains("Slow for high defensive line")));
+    assert!(!slow.items.iter().any(|i| i.label.contains("Slow for high defensive line")));
     assert!(slow.items.iter().any(|i| i.label.contains("Injury prone")));
     assert!(slow.items.iter().any(|i| i.label.contains("Contract expiring")));
 
     let lazy = view.player_concerns.iter().find(|p| p.uid == 7).expect("Lazy Playmaker flagged");
-    assert!(lazy.items.iter().any(|i| i.label.contains("Low press")));
+    assert!(!lazy.items.iter().any(|i| i.label.contains("Low press")));
     assert!(lazy.items.iter().any(|i| i.label.contains("Inconsistent")));
 
     // Pillars are currently hidden.

@@ -1073,7 +1073,7 @@ impl Store {
             .unwrap_or_default();
 
         if !instructions.is_empty() && !outfield_starters.is_empty() {
-            analyze_tactic_instructions(&instructions, &starters, &outfield_starters, &starter_info, &mut concerns, &mut per_player);
+            analyze_tactic_instructions(&instructions, &starters, &outfield_starters, &starter_info, &mut concerns);
         }
 
         // 2b. Depth & Role-Fit Gaps.
@@ -1390,7 +1390,7 @@ impl Store {
             if let Some(dirt) = pl.attr("dirtiness") {
                 if dirt >= 15 {
                     per_player.entry(pl.uid).or_default().push(PlayerConcernItem {
-                        severity: if instructions.contains("Get Stuck In") { ConcernSeverity::High } else { ConcernSeverity::Low },
+                        severity: ConcernSeverity::Low,
                         category: ConcernCategory::Player,
                         label: format!("Dirty ({dirt})"),
                         detail: format!("Hidden Dirtiness is {dirt}/20 — elevated yellow/red card risk."),
@@ -1641,7 +1641,6 @@ fn analyze_tactic_instructions(
     outfield: &[&ClubPlayer],
     starter_info: &HashMap<u32, (usize, String, Option<String>, f64)>,
     concerns: &mut Vec<SquadConcern>,
-    per_player: &mut HashMap<u32, Vec<PlayerConcernItem>>,
 ) {
     let pressing_labels: Vec<&str> = ["High Press", "Counter-Press", "Trigger Press Much More Often", "Trigger Press More Often"]
         .into_iter()
@@ -1657,12 +1656,6 @@ fn analyze_tactic_instructions(
                     uid: pl.uid,
                     name: pl.name.clone(),
                     note: format!("WR {wr}, Sta {sta}"),
-                });
-                per_player.entry(pl.uid).or_default().push(PlayerConcernItem {
-                    severity: if wr <= 9 || sta <= 9 { ConcernSeverity::High } else { ConcernSeverity::Medium },
-                    category: ConcernCategory::TacticFit,
-                    label: "Low press stamina/work rate".into(),
-                    detail: format!("Work Rate {wr} / Stamina {sta} struggles under {}.", pressing_labels.join(" + ")),
                 });
             }
         }
@@ -1690,12 +1683,6 @@ fn analyze_tactic_instructions(
                         name: pl.name.clone(),
                         note: format!("Pac {pace}, Acc {acc}"),
                     });
-                    per_player.entry(pl.uid).or_default().push(PlayerConcernItem {
-                        severity: if pace <= 10 || acc <= 10 { ConcernSeverity::High } else { ConcernSeverity::Medium },
-                        category: ConcernCategory::TacticFit,
-                        label: "Slow for high defensive line".into(),
-                        detail: format!("Pace {pace} / Acceleration {acc} at DC leaves space behind a Higher Defensive Line."),
-                    });
                 }
             }
         }
@@ -1722,12 +1709,6 @@ fn analyze_tactic_instructions(
                     uid: pl.uid,
                     name: pl.name.clone(),
                     note: format!("Pas {pas}, FT {ft}, Cmp {comp}"),
-                });
-                per_player.entry(pl.uid).or_default().push(PlayerConcernItem {
-                    severity: ConcernSeverity::Medium,
-                    category: ConcernCategory::TacticFit,
-                    label: "Weak on the ball for short buildup".into(),
-                    detail: format!("Passing {pas} / First Touch {ft} / Composure {comp} risks turnovers in buildup."),
                 });
             }
         }
@@ -1760,12 +1741,6 @@ fn analyze_tactic_instructions(
                     uid: pl.uid,
                     name: pl.name.clone(),
                     note: format!("Dec {dec}, FT {ft}"),
-                });
-                per_player.entry(pl.uid).or_default().push(PlayerConcernItem {
-                    severity: ConcernSeverity::Medium,
-                    category: ConcernCategory::TacticFit,
-                    label: "Rushed under Higher Tempo".into(),
-                    detail: format!("Decisions {dec} / First Touch {ft} leads to rushed passes at Higher Tempo."),
                 });
             }
         }
@@ -1875,12 +1850,6 @@ fn analyze_tactic_instructions(
                     uid: pl.uid,
                     name: pl.name.clone(),
                     note: format!("Dirt {dirt}, Agg {agg}, Tck {tack}"),
-                });
-                per_player.entry(pl.uid).or_default().push(PlayerConcernItem {
-                    severity: ConcernSeverity::High,
-                    category: ConcernCategory::TacticFit,
-                    label: "Card risk (Get Stuck In)".into(),
-                    detail: format!("Dirtiness {dirt} / Aggression {agg} / Tackling {tack} risks bookings and sendings-off."),
                 });
             }
         }
