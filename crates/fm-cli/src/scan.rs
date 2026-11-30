@@ -41,6 +41,7 @@ pub fn run(args: &Args) -> Result<()> {
         db: args.db.clone(),
         save: args.save.clone(),
         max_failed_percent: args.max_failed_percent,
+        skip_if_save_unchanged: false,
     };
     run_scan(&opts, &mut |p| match p {
         Progress::Stage(_) => {}
