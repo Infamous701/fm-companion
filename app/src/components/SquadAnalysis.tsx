@@ -492,7 +492,7 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
     profile.xi_important_matches !== null ||
     profile.xi_professionalism !== null ||
     profile.xi_injury_proneness !== null;
-  const { growth, league } = profile;
+  const { league } = profile;
 
   const fmtDelta = (d: number) => `${d > 0 ? "+" : ""}${d.toFixed(1)}`;
 
@@ -501,6 +501,48 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
       <div className="sa-card-head">
         <h3>Squad Profile</h3>
         <span className="muted">First Team ({profile.first_team_count})</span>
+      </div>
+
+      <div className="sa-prof-pair">
+        <div className="sa-prof-block">
+          <div className="sa-prof-title">
+            <span>Age Curve</span>
+            {profile.xi_avg_age !== null && <span>XI {profile.xi_avg_age.toFixed(1)}</span>}
+          </div>
+          {profile.age_buckets.map((b) => (
+            <div key={b.label} className="sa-bar-row">
+              <span className="muted">{b.label}</span>
+              <div className="sa-bar-track">
+                <div
+                  className="sa-bar-fill"
+                  data-tone={b.tone}
+                  style={{ width: `${Math.round((b.count / maxAge) * 100)}%` }}
+                />
+              </div>
+              <span className="num">{b.count}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="sa-prof-block">
+          <div className="sa-prof-title">
+            <span>Contracts</span>
+            <span>Expiring</span>
+          </div>
+          {profile.contract_buckets.map((b) => (
+            <div key={b.label} className="sa-bar-row">
+              <span className="muted">{b.label}</span>
+              <div className="sa-bar-track">
+                <div
+                  className="sa-bar-fill"
+                  data-tone={b.tone}
+                  style={{ width: `${Math.round((b.count / maxContract) * 100)}%` }}
+                />
+              </div>
+              <span className="num">{b.count}</span>
+            </div>
+          ))}
+        </div>
       </div>
 
       {league && (
@@ -557,48 +599,6 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
           </table>
         </div>
       )}
-
-      <div className="sa-prof-pair">
-        <div className="sa-prof-block">
-          <div className="sa-prof-title">
-            <span>Age Curve</span>
-            {profile.xi_avg_age !== null && <span>XI {profile.xi_avg_age.toFixed(1)}</span>}
-          </div>
-          {profile.age_buckets.map((b) => (
-            <div key={b.label} className="sa-bar-row">
-              <span className="muted">{b.label}</span>
-              <div className="sa-bar-track">
-                <div
-                  className="sa-bar-fill"
-                  data-tone={b.tone}
-                  style={{ width: `${Math.round((b.count / maxAge) * 100)}%` }}
-                />
-              </div>
-              <span className="num">{b.count}</span>
-            </div>
-          ))}
-        </div>
-
-        <div className="sa-prof-block">
-          <div className="sa-prof-title">
-            <span>Contracts</span>
-            <span>Expiring</span>
-          </div>
-          {profile.contract_buckets.map((b) => (
-            <div key={b.label} className="sa-bar-row">
-              <span className="muted">{b.label}</span>
-              <div className="sa-bar-track">
-                <div
-                  className="sa-bar-fill"
-                  data-tone={b.tone}
-                  style={{ width: `${Math.round((b.count / maxContract) * 100)}%` }}
-                />
-              </div>
-              <span className="num">{b.count}</span>
-            </div>
-          ))}
-        </div>
-      </div>
 
       {(profile.xi_strengths.length > 0 || profile.xi_weaknesses.length > 0) && (
         <div className="sa-prof-block">
@@ -689,43 +689,6 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
           </div>
         </div>
       )}
-
-      <div className="sa-prof-block">
-        <div className="sa-prof-title">
-          <span>Growth &amp; Headroom</span>
-          <span>PA Gap +{growth.pa_headroom.toFixed(1)}</span>
-        </div>
-        <div className="sa-mental-grid">
-          <div className="sa-mental-item">
-            <span className="muted">Avg CA / PA</span>
-            <strong>
-              {growth.avg_ca.toFixed(1)} / {growth.avg_pa.toFixed(1)}
-            </strong>
-          </div>
-          {growth.net_3y_ca !== null && (
-            <div className="sa-mental-item">
-              <span className="muted">3Y Net CA</span>
-              <strong
-                className={
-                  growth.net_3y_ca > 0
-                    ? "sa-mental-ok"
-                    : growth.net_3y_ca < 0
-                      ? "sa-mental-bad"
-                      : "muted"
-                }
-              >
-                {growth.net_3y_ca > 0 ? "+" : ""}
-                {growth.net_3y_ca.toFixed(1)}
-              </strong>
-            </div>
-          )}
-        </div>
-        <div className="sa-prof-pills">
-          <span className="sa-prof-pill" data-tone="ok">Developing {growth.developing}</span>
-          <span className="sa-prof-pill" data-tone="info">Peaked {growth.peaked}</span>
-          <span className="sa-prof-pill" data-tone="warn">Declining {growth.declining}</span>
-        </div>
-      </div>
     </section>
   );
 }
