@@ -126,31 +126,47 @@ fn run_migration(conn: &Connection, to: i64, sql: &str, check_foreign_keys: bool
 /// are loaded and the indexes rebuilt; the store runs it once after upgrading a database past version 4 or 7.
 pub(crate) const CLUB_FIRST_TEAM_SQL: &str = "
 UPDATE club SET
-  first_team_players = (SELECT COUNT(*) FROM contract co
-                        JOIN player pl ON pl.person_uid = co.person_uid
-                        JOIN team t ON t.team_id = co.team_id AND t.team_type = 0
-                        WHERE co.club_uid = club.club_uid),
-  first_team_avg_ca  = (SELECT AVG(pl.current_ability) FROM contract co
-                        JOIN player pl ON pl.person_uid = co.person_uid
-                        JOIN team t ON t.team_id = co.team_id AND t.team_type = 0
-                        WHERE co.club_uid = club.club_uid),
-  first_team_avg_pa  = (SELECT AVG(pl.potential_ability) FROM contract co
-                        JOIN player pl ON pl.person_uid = co.person_uid
-                        JOIN team t ON t.team_id = co.team_id AND t.team_type = 0
-                        WHERE co.club_uid = club.club_uid),
-  first_team_avg_age = (SELECT AVG((julianday(COALESCE((SELECT game_date FROM scan WHERE game_date IS NOT NULL
-                                                        ORDER BY scan_id DESC LIMIT 1), date('now')))
-                                    - julianday(pe.birth_date)) / 365.2425)
-                        FROM contract co
-                        JOIN player pl ON pl.person_uid = co.person_uid
-                        JOIN person pe ON pe.person_uid = co.person_uid
-                        JOIN team t ON t.team_id = co.team_id AND t.team_type = 0
-                        WHERE co.club_uid = club.club_uid AND pe.birth_date IS NOT NULL),
-  head_coach_uid     = (SELECT co.person_uid FROM contract co
-                        JOIN staff st ON st.person_uid = co.person_uid
-                        JOIN team t ON t.team_id = co.team_id AND t.team_type = 0
-                        WHERE co.club_uid = club.club_uid AND co.job_type = 16
-                        ORDER BY st.current_ability DESC, co.person_uid LIMIT 1);
+  first_team_players = 0,
+  first_team_avg_ca  = NULL,
+  first_team_avg_pa  = NULL,
+  first_team_avg_age = NULL,
+  head_coach_uid     = NULL;
+
+UPDATE club SET
+  first_team_players = s.cnt,
+  first_team_avg_ca  = s.avg_ca,
+  first_team_avg_pa  = s.avg_pa,
+  first_team_avg_age = s.avg_age
+FROM (
+  SELECT co.club_uid,
+         COUNT(*) AS cnt,
+         AVG(pl.current_ability) AS avg_ca,
+         AVG(pl.potential_ability) AS avg_pa,
+         AVG(CASE WHEN pe.birth_date IS NOT NULL
+                  THEN (julianday(ref.today) - julianday(pe.birth_date)) / 365.2425
+             END) AS avg_age
+  FROM (SELECT COALESCE((SELECT game_date FROM scan WHERE game_date IS NOT NULL
+                         ORDER BY scan_id DESC LIMIT 1), date('now')) AS today) ref
+  JOIN contract co ON co.club_uid IS NOT NULL
+  JOIN player pl ON pl.person_uid = co.person_uid
+  JOIN person pe ON pe.person_uid = co.person_uid
+  JOIN team t ON t.team_id = co.team_id AND t.team_type = 0
+  GROUP BY co.club_uid
+) s
+WHERE club.club_uid = s.club_uid;
+
+UPDATE club SET head_coach_uid = hc.person_uid
+FROM (
+  SELECT club_uid, person_uid FROM (
+    SELECT co.club_uid, co.person_uid,
+           ROW_NUMBER() OVER (PARTITION BY co.club_uid ORDER BY st.current_ability DESC, co.person_uid) AS rn
+    FROM contract co
+    JOIN staff st ON st.person_uid = co.person_uid
+    JOIN team t ON t.team_id = co.team_id AND t.team_type = 0
+    WHERE co.club_uid IS NOT NULL AND co.job_type = 16
+  ) WHERE rn = 1
+) hc
+WHERE club.club_uid = hc.club_uid;
 
 -- The reputation level the game shows (0 Obscure, 1 Local, 2 Regional, 3 National, 4 Continental, 5 Worldwide).
 -- Read off FM27 for 61 clubs (2026-11-15), all reproduced by this rule: Continental and Worldwide are fixed

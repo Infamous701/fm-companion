@@ -126,8 +126,10 @@ const CHECKED_REFERENCES: [&str; 5] = ["club", "competition", "team", "person", 
 pub(crate) fn write_scan(conn: &mut Connection, data: &ScanData) -> Result<ScanSummary> {
     check(data)?;
     let normal: i64 = conn.query_row("PRAGMA cache_size", [], |r| r.get(0))?;
+    let temp_store: i64 = conn.query_row("PRAGMA temp_store", [], |r| r.get(0))?;
     let foreign_keys: i64 = conn.query_row("PRAGMA foreign_keys", [], |r| r.get(0))?;
     conn.pragma_update(None, "cache_size", -WRITE_CACHE_KIB)?;
+    conn.pragma_update(None, "temp_store", "MEMORY")?;
     // Enforcing foreign keys row by row makes the bulk load several times slower: every insert looks
     // up its parent, and with enforcement on, DELETE removes rows one at a time instead of dropping
     // whole tables. It is switched off for the write (it can only be changed outside a transaction)
@@ -158,6 +160,7 @@ pub(crate) fn write_scan(conn: &mut Connection, data: &ScanData) -> Result<ScanS
         Ok(summary)
     })();
     conn.pragma_update(None, "foreign_keys", foreign_keys)?;
+    conn.pragma_update(None, "temp_store", temp_store)?;
     conn.pragma_update(None, "cache_size", normal)?;
     result
 }
@@ -671,56 +674,82 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         let mut upd_forecast_ca = tx.prepare("UPDATE player SET forecast_ca = ?2 WHERE person_uid = ?1")?;
         let mut players: Vec<&crate::data::Person> = data.people.iter().filter(|p| p.player.is_some()).collect();
         players.sort_unstable_by_key(|p| p.uid);
-        for p in players {
-            let pl = p.player.as_ref().expect("filtered above");
-            let attributes: HashMap<String, f64> =
-                data.player_attribute_keys.iter().cloned().zip(pl.attributes.iter().map(|v| *v as f64)).collect();
-            let ratings: HashMap<String, i64> =
-                data.position_keys.iter().cloned().zip(pl.positions.iter().map(|v| *v as i64)).collect();
-            let ctx = player_ctx.get(&p.uid);
-            let age_years = ctx.and_then(|c| c.age_years);
-            let forecast_ca = age_years.filter(|&a| a >= 14.0).and_then(|age| {
-                let c = ctx?;
-                let (tf, yf, club_avg_ca) = c
-                    .club_uid
-                    .and_then(|cid| club_dev.get(&cid).copied())
-                    .unwrap_or((10.0, 10.0, None));
-                let ca_rel_club = club_avg_ca
-                    .map(|avg| ((pl.current_ability as f64 - avg) / 20.0).clamp(-2.5, 2.5))
-                    .unwrap_or(0.0);
-                let attr = |name: &str| *attributes.get(name).unwrap_or(&10.0);
-                let inp = crate::forecast::ForecastInput {
-                    age_years: age,
-                    ca: pl.current_ability as i64,
-                    pa: pl.potential_ability as i64,
-                    is_gk: pl.best_position.as_deref() == Some("GK"),
-                    professionalism: c.prof.unwrap_or(10) as f64,
-                    ambition: c.amb.unwrap_or(10) as f64,
-                    determination: attr("determination"),
-                    work_rate: attr("work_rate"),
-                    injury_proneness: attr("injury_proneness"),
-                    training_facilities: tf,
-                    youth_facilities: yf,
-                    free_agent: c.club_uid.is_none(),
-                    in_first_team: c.team_type == Some(0),
-                    ca_rel_club,
-                };
-                crate::forecast::predict_in_years(&inp, 3)
+
+        // Compute 3-year forecasts and role scores in parallel across CPU cores, then insert in
+        // sorted uid order for optimal SQLite B-tree locality.
+        let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).min(16);
+        let chunk_size = (players.len() / threads).max(256);
+        let computed_chunks: Vec<_> =
+            std::thread::scope(|scope| {
+                let mut handles = Vec::new();
+                for chunk in players.chunks(chunk_size) {
+                    let attr_keys = &data.player_attribute_keys;
+                    let pos_keys = &data.position_keys;
+                    let player_ctx = &player_ctx;
+                    let club_dev = &club_dev;
+                    handles.push(scope.spawn(move || {
+                        let mut out = Vec::with_capacity(chunk.len());
+                        for &p in chunk {
+                            let pl = p.player.as_ref().expect("filtered above");
+                            let attributes: HashMap<String, f64> =
+                                attr_keys.iter().cloned().zip(pl.attributes.iter().map(|v| *v as f64)).collect();
+                            let ratings: HashMap<String, i64> =
+                                pos_keys.iter().cloned().zip(pl.positions.iter().map(|v| *v as i64)).collect();
+                            let ctx = player_ctx.get(&p.uid);
+                            let age_years = ctx.and_then(|c| c.age_years);
+                            let forecast_ca = age_years.filter(|&a| a >= 14.0).and_then(|age| {
+                                let c = ctx?;
+                                let (tf, yf, club_avg_ca) = c
+                                    .club_uid
+                                    .and_then(|cid| club_dev.get(&cid).copied())
+                                    .unwrap_or((10.0, 10.0, None));
+                                let ca_rel_club = club_avg_ca
+                                    .map(|avg| ((pl.current_ability as f64 - avg) / 20.0).clamp(-2.5, 2.5))
+                                    .unwrap_or(0.0);
+                                let attr = |name: &str| *attributes.get(name).unwrap_or(&10.0);
+                                let inp = crate::forecast::ForecastInput {
+                                    age_years: age,
+                                    ca: pl.current_ability as i64,
+                                    pa: pl.potential_ability as i64,
+                                    is_gk: pl.best_position.as_deref() == Some("GK"),
+                                    professionalism: c.prof.unwrap_or(10) as f64,
+                                    ambition: c.amb.unwrap_or(10) as f64,
+                                    determination: attr("determination"),
+                                    work_rate: attr("work_rate"),
+                                    injury_proneness: attr("injury_proneness"),
+                                    training_facilities: tf,
+                                    youth_facilities: yf,
+                                    free_agent: c.club_uid.is_none(),
+                                    in_first_team: c.team_type == Some(0),
+                                    ca_rel_club,
+                                };
+                                crate::forecast::predict_in_years(&inp, 3)
+                            });
+                            let scores = crate::role_scores::role_scores_with_forecast(
+                                &attributes,
+                                &ratings,
+                                pl.best_position.as_deref(),
+                                pl.current_ability as i64,
+                                pl.potential_ability as i64,
+                                age_years,
+                                forecast_ca,
+                            );
+                            out.push((p.uid, forecast_ca, scores));
+                        }
+                        out
+                    }));
+                }
+                handles.into_iter().map(|h| h.join().expect("role scoring worker panicked")).collect()
             });
-            if let Some(f_ca) = forecast_ca {
-                upd_forecast_ca.execute(params![p.uid, f_ca])?;
-            }
-            let scores = crate::role_scores::role_scores_with_forecast(
-                &attributes,
-                &ratings,
-                pl.best_position.as_deref(),
-                pl.current_ability as i64,
-                pl.potential_ability as i64,
-                age_years,
-                forecast_ca,
-            );
-            for s in scores {
-                st.execute(params![p.uid, s.position, s.role, s.score, s.score_at_pa, s.score_forecast])?;
+
+        for chunk in computed_chunks {
+            for (uid, forecast_ca, scores) in chunk {
+                if let Some(f_ca) = forecast_ca {
+                    upd_forecast_ca.execute(params![uid, f_ca])?;
+                }
+                for s in scores {
+                    st.execute(params![uid, s.position, s.role, s.score, s.score_at_pa, s.score_forecast])?;
+                }
             }
         }
 
