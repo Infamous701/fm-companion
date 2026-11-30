@@ -87,26 +87,6 @@
   scrollbar-gutter: stable;
 }
 
-.sa-current-footer {
-  flex: none;
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border-strong);
-}
-
-.sa-current-footer-label {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  margin-bottom: 4px;
-}
-
-.sa-current-table tbody tr {
-  background: var(--sunken);
-}
-
 .sa-top-grid[data-cols="2"] {
   grid-template-columns: minmax(440px, 1fr) minmax(400px, 560px);
 }
@@ -241,14 +221,15 @@
 
 .sa-formations-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 13px;
 }
 
 .sa-formations-table th {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
   background: var(--surface);
   text-align: left;
   font-weight: 600;
@@ -268,25 +249,65 @@
 
 .sa-formations-table tbody tr {
   cursor: pointer;
-  border-bottom: 1px solid var(--border);
   transition: background-color 120ms ease;
 }
 
-.sa-formations-table tbody tr:last-child {
+.sa-formations-table tbody td {
+  border-bottom: 1px solid var(--border);
+}
+
+.sa-formations-table tbody tr:last-child td {
   border-bottom: none;
 }
 
-.sa-formations-table tbody tr:hover {
+.sa-formations-table tbody tr:hover td {
   background: var(--raised);
 }
 
-.sa-formations-table tbody tr[data-selected="true"] {
+.sa-formations-table tbody tr[data-selected="true"] td {
   background: var(--accent-soft);
 }
 
 .sa-formations-table td {
   padding: 8px;
   vertical-align: middle;
+}
+
+.sa-current-tfoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+}
+
+.sa-current-tfoot tr {
+  cursor: default;
+}
+
+.sa-current-label-row td {
+  background: var(--surface);
+  border-top: 1px solid var(--border-strong);
+  padding: 8px 8px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.sa-current-row td {
+  background: var(--sunken);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.sa-current-row td:first-child {
+  border-top-left-radius: 6px;
+  border-bottom-left-radius: 6px;
+}
+
+.sa-current-row td:last-child {
+  border-top-right-radius: 6px;
+  border-bottom-right-radius: 6px;
 }
 
 .sa-form-name {
