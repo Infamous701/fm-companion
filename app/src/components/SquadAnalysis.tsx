@@ -75,9 +75,17 @@ export function SquadAnalysis({
     onPinned(pinned.filter((p) => p.uid !== uid));
   };
 
+  const hasDecodedTactic = Boolean(
+    view.tactic?.mentality || (view.tactic?.instructions.length ?? 0) > 0,
+  );
+
   return (
     <div className="sa-view">
-      <TacticInstructionsStrip view={view} />
+      {!hasDecodedTactic && (
+        <p className="muted sa-tactic-notice">
+          Save in FM and press Update to read mentality &amp; team instructions for tactic-fit checks.
+        </p>
+      )}
 
       <div className="sa-top-grid" data-cols={view.current_formation ? "3" : "2"}>
         {view.current_formation && (
@@ -466,31 +474,6 @@ export function SquadAnalysis({
         )}
       </section>
     </div>
-  );
-}
-
-function TacticInstructionsStrip({ view }: { view: SquadAnalysisView }) {
-  const t = view.tactic;
-  return (
-    <section className="card sa-tactic-strip" aria-label="Saved tactic instructions">
-      <div className="sa-tactic-meta">
-        <span className="sa-tactic-name">{t?.name || "No saved tactic read yet"}</span>
-        {t?.mentality && <span className="sa-mentality-pill">{t.mentality} Mentality</span>}
-      </div>
-      {t && t.instructions.length > 0 ? (
-        <div className="sa-instr-pills" aria-label="Decoded team instructions">
-          {t.instructions.map((instr) => (
-            <span key={instr} className="sa-instr-pill">
-              {instr}
-            </span>
-          ))}
-        </div>
-      ) : (
-        <span className="muted">
-          Save in FM and press Update to read mentality &amp; team instructions for tactic-fit checks.
-        </span>
-      )}
-    </section>
   );
 }
 
