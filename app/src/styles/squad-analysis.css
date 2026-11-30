@@ -59,16 +59,16 @@
 
 .sa-top-grid {
   display: grid;
-  grid-template-columns: minmax(420px, 1fr) minmax(460px, 1.12fr) minmax(420px, 1fr);
+  grid-template-columns: minmax(380px, 500px) minmax(460px, 1fr) minmax(380px, 500px);
   gap: 16px;
   align-items: start;
 }
 
 .sa-top-grid[data-cols="2"] {
-  grid-template-columns: minmax(440px, 1fr) minmax(420px, 500px);
+  grid-template-columns: minmax(440px, 1fr) minmax(380px, 500px);
 }
 
-@media (max-width: 1400px) {
+@media (max-width: 1320px) {
   .sa-top-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -278,6 +278,11 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.sa-preview-card .squad-pitch {
+  max-width: 460px;
+  margin: 0 auto;
 }
 
 .sa-preview-meta {
