@@ -572,11 +572,7 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
                 <td className="muted">Avg Age</td>
                 <td className="num"><strong>{league.avg_age.toFixed(1)}</strong></td>
                 <td className="num muted">{league.league_avg_age.toFixed(1)}</td>
-                <td className="num">
-                  <span className="sa-rank-pill" title="Youngest average age = #1">
-                    #{league.age_rank}
-                  </span>
-                </td>
+                <td className="num"><span className="sa-rank-pill">#{league.age_rank}</span></td>
               </tr>
               <tr>
                 <td className="muted">Wage Bill</td>
@@ -599,7 +595,7 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
         <div className="sa-prof-block">
           <div className="sa-prof-title">
             <span>XI Strengths &amp; Gaps</span>
-            <span>{league ? "Avg (vs Lg)" : "Avg / 20"}</span>
+            <span>{league ? `XI Avg (vs ${league.league_name})` : "XI Avg / 20"}</span>
           </div>
           <div className="sa-sw-grid">
             <div className="sa-sw-col" data-kind="str">
