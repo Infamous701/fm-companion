@@ -126,10 +126,8 @@ const CHECKED_REFERENCES: [&str; 5] = ["club", "competition", "team", "person", 
 pub(crate) fn write_scan(conn: &mut Connection, data: &ScanData) -> Result<ScanSummary> {
     check(data)?;
     let normal: i64 = conn.query_row("PRAGMA cache_size", [], |r| r.get(0))?;
-    let temp_store: i64 = conn.query_row("PRAGMA temp_store", [], |r| r.get(0))?;
     let foreign_keys: i64 = conn.query_row("PRAGMA foreign_keys", [], |r| r.get(0))?;
     conn.pragma_update(None, "cache_size", -WRITE_CACHE_KIB)?;
-    conn.pragma_update(None, "temp_store", "MEMORY")?;
     // Enforcing foreign keys row by row makes the bulk load several times slower: every insert looks
     // up its parent, and with enforcement on, DELETE removes rows one at a time instead of dropping
     // whole tables. It is switched off for the write (it can only be changed outside a transaction)
@@ -160,7 +158,6 @@ pub(crate) fn write_scan(conn: &mut Connection, data: &ScanData) -> Result<ScanS
         Ok(summary)
     })();
     conn.pragma_update(None, "foreign_keys", foreign_keys)?;
-    conn.pragma_update(None, "temp_store", temp_store)?;
     conn.pragma_update(None, "cache_size", normal)?;
     result
 }
