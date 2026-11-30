@@ -1381,7 +1381,7 @@ fn analyze_tactic_instructions(
         }
     }
 
-    if instructions.contains("Higher Defensive Line") {
+    if instructions.contains("Higher Defensive Line") || instructions.contains("Much Higher Defensive Line") {
         let mut slow_cbs = Vec::new();
         for &pl in starters {
             if starter_info.get(&pl.uid).map(|x| x.1.as_str()) == Some("DC") {
@@ -1484,7 +1484,7 @@ fn analyze_tactic_instructions(
         }
     }
 
-    if instructions.contains("More Direct Passing") {
+    if instructions.contains("More Direct Passing") || instructions.contains("Much More Direct Passing") {
         let strikers: Vec<&ClubPlayer> = starters
             .iter()
             .copied()
