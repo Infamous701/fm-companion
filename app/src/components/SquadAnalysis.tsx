@@ -83,7 +83,7 @@ export function SquadAnalysis({
         {view.current_formation && (
           <FormationPreviewCard
             formation={view.current_formation}
-            subtitle="Current Formation"
+            heading="Your Formation"
             mode={view.mode}
             onOpen={onOpen}
           />
@@ -261,7 +261,7 @@ export function SquadAnalysis({
         {selectedFormation && (
           <FormationPreviewCard
             formation={selectedFormation}
-            subtitle="Selected Formation"
+            heading="Selected Formation"
             mode={view.mode}
             onOpen={onOpen}
           />
@@ -449,22 +449,24 @@ function TacticInstructionsStrip({ view }: { view: SquadAnalysisView }) {
 
 function FormationPreviewCard({
   formation,
-  subtitle,
+  heading,
   mode,
   onOpen,
 }: {
   formation: FormationFit;
-  subtitle?: string;
+  heading: string;
   mode: SquadMode;
   onOpen: (uid: number) => void;
 }) {
   const spots = slotSpots(formation.positions);
-  const modeLabel = mode === "forecast" ? "3Y Forecast" : mode === "pa" ? "At PA" : "Current";
+  const modeLabel = mode === "forecast" ? "3Y Forecast" : mode === "pa" ? "At PA" : "CA";
   return (
-    <section className="card sa-preview-card" aria-label={`${subtitle ?? "Best XI"}: ${formation.name}`}>
+    <section className="card sa-preview-card" aria-label={`${heading}: ${formation.name}`}>
       <div className="sa-card-head">
-        <h3>{formation.name}</h3>
-        <span className="muted">{subtitle ? `${subtitle} · ${modeLabel}` : `${modeLabel} Best XI`}</span>
+        <h3>
+          {heading} <span className="muted">· {formation.name}</span>
+        </h3>
+        <span className="muted">{modeLabel}</span>
       </div>
       <div className="sa-preview-meta">
         <span>

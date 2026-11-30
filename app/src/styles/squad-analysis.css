@@ -59,16 +59,16 @@
 
 .sa-top-grid {
   display: grid;
-  grid-template-columns: minmax(320px, 390px) minmax(460px, 1fr) minmax(320px, 390px);
+  grid-template-columns: minmax(420px, 1fr) minmax(460px, 1.12fr) minmax(420px, 1fr);
   gap: 16px;
   align-items: start;
 }
 
 .sa-top-grid[data-cols="2"] {
-  grid-template-columns: minmax(440px, 1fr) minmax(360px, 440px);
+  grid-template-columns: minmax(440px, 1fr) minmax(420px, 500px);
 }
 
-@media (max-width: 1320px) {
+@media (max-width: 1400px) {
   .sa-top-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
