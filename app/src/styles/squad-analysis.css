@@ -394,6 +394,26 @@
   background: var(--bad);
 }
 
+/* Concerns row: Areas of Concern + Player Concerns side by side */
+.sa-bottom-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.sa-concerns-card,
+.sa-player-concerns-card {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+@media (max-width: 1100px) {
+  .sa-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Concerns list */
 .sa-concerns-list {
   display: flex;

@@ -323,7 +323,8 @@ export function SquadAnalysis({
         )}
       </div>
 
-      <section className="card" aria-label="Areas of concern">
+      <div className="sa-bottom-grid">
+      <section className="card sa-concerns-card" aria-label="Areas of concern">
         <div className="sa-card-head">
           <h3>
             Areas of Concern <span className="muted">({view.concerns.length})</span>
@@ -388,7 +389,7 @@ export function SquadAnalysis({
         )}
       </section>
 
-      <section className="card" aria-label="Concerns per player">
+      <section className="card sa-player-concerns-card" aria-label="Concerns per player">
         <div className="sa-card-head">
           <h3>
             Player Concerns <span className="muted">({view.player_concerns.length} flagged)</span>
@@ -473,6 +474,7 @@ export function SquadAnalysis({
           </table>
         )}
       </section>
+      </div>
     </div>
   );
 }
