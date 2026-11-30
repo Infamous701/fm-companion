@@ -1346,7 +1346,7 @@ fn analyze_tactic_instructions(
     concerns: &mut Vec<SquadConcern>,
     per_player: &mut HashMap<u32, Vec<PlayerConcernItem>>,
 ) {
-    let pressing_labels: Vec<&str> = ["High Press", "Counter-Press", "Trigger Press More Often"]
+    let pressing_labels: Vec<&str> = ["High Press", "Counter-Press", "Trigger Press Much More Often", "Trigger Press More Often"]
         .into_iter()
         .filter(|i| instructions.contains(i))
         .collect();
@@ -1414,7 +1414,7 @@ fn analyze_tactic_instructions(
         }
     }
 
-    if instructions.contains("Shorter Passing") {
+    if instructions.contains("Shorter Passing") || instructions.contains("Play Through Press") {
         let mut poor_passers = Vec::new();
         for &pl in outfield {
             let pas = pl.attr("passing").unwrap_or(12);
@@ -1429,24 +1429,31 @@ fn analyze_tactic_instructions(
                 per_player.entry(pl.uid).or_default().push(PlayerConcernItem {
                     severity: ConcernSeverity::Medium,
                     category: ConcernCategory::TacticFit,
-                    label: "Weak on the ball for Shorter Passing".into(),
+                    label: "Weak on the ball for short buildup".into(),
                     detail: format!("Passing {pas} / First Touch {ft} / Composure {comp} risks turnovers in buildup."),
                 });
             }
         }
         if !poor_passers.is_empty() {
+            let trigger = if instructions.contains("Shorter Passing") && instructions.contains("Play Through Press") {
+                "Shorter Passing & Play Through Press"
+            } else if instructions.contains("Play Through Press") {
+                "Play Through Press"
+            } else {
+                "Shorter Passing"
+            };
             concerns.push(SquadConcern {
                 id: "tactic-short-passing".into(),
                 severity: if poor_passers.len() >= 3 { ConcernSeverity::High } else { ConcernSeverity::Medium },
                 category: ConcernCategory::TacticFit,
-                title: "Technical buildup risk for Shorter Passing".into(),
+                title: format!("Technical buildup risk for {trigger}"),
                 detail: "Starters averaging under 11 in Passing/First Touch/Composure may struggle under pressure.".into(),
                 players: poor_passers,
             });
         }
     }
 
-    if instructions.contains("Higher Tempo") {
+    if instructions.contains("Higher Tempo") || instructions.contains("Much Higher Tempo") {
         let mut tempo_risk = Vec::new();
         for &pl in outfield {
             let dec = pl.attr("decisions").unwrap_or(12);
