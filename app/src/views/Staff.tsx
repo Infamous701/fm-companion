@@ -43,12 +43,11 @@ import { loadJson, saveJson } from "../lib/persist";
 import type { OpenRequest } from "../lib/search";
 import { columnFields, selectableFields } from "../lib/sheet";
 import { shortHeading } from "../lib/shortNames";
-import { LOADING_BAR_DELAY, SKELETON_ROWS, skeletonWidth } from "../lib/skeleton";
+import { SKELETON_ROWS, skeletonWidth } from "../lib/skeleton";
 import { clickSort, parseSavedSorts, querySorts, sortsOf } from "../lib/sorting";
 import { STAFF_COLUMNS, STAFF_DEFAULT_SORT } from "../lib/staffColumns";
 import { useColumnDrag } from "../lib/useColumnDrag";
 import { useColumnLayout } from "../lib/useColumnLayout";
-import { useDelayedFlag } from "../lib/useDelayedFlag";
 import { useSavedViews } from "../lib/useSavedViews";
 import { applyColumns, viewDef } from "../lib/views";
 
@@ -169,7 +168,6 @@ export function Staff({ open, onOpened, scope }: { open?: OpenRequest | null; on
   const [pageNo, setPageNo] = useState(0);
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [fetching, setFetching] = useState(false);
-  const slowLoad = useDelayedFlag(fetching, LOADING_BAR_DELAY);
   const [openUid, setOpenUid] = useState<number | null>(null);
   // after the profile arrow crosses to another page: which row of that page to open once it has loaded
   const [pendingOpen, setPendingOpen] = useState<"first" | "last" | null>(null);
@@ -576,7 +574,6 @@ export function Staff({ open, onOpened, scope }: { open?: OpenRequest | null; on
           </div>
 
           <div className={drag.resizing ? "table-card resizing" : drag.dragKey ? "table-card moving" : "table-card"}>
-            {slowLoad && <div className="load-bar" role="progressbar" aria-label="Loading staff" />}
             <div className={fetching && page ? "table-scroll stale" : "table-scroll"} aria-busy={fetching}>
               <table ref={tableRef} className={density === "compact" ? "list fixed dense" : "list fixed"} style={{ minWidth: tableMin }}>
                 <TableHead

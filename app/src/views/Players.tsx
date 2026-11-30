@@ -31,9 +31,8 @@ import { useColumnLayout } from "../lib/useColumnLayout";
 import { defaultWidthOf, extraKeys, headingOf as fieldHeading, showValue } from "../lib/fieldColumns";
 import { columnFields, selectableFields } from "../lib/sheet";
 import { shortHeading } from "../lib/shortNames";
-import { LOADING_BAR_DELAY, SKELETON_ROWS, skeletonWidth } from "../lib/skeleton";
+import { SKELETON_ROWS, skeletonWidth } from "../lib/skeleton";
 import { clickSort, parseSavedSorts, querySorts, sortsOf } from "../lib/sorting";
-import { useDelayedFlag } from "../lib/useDelayedFlag";
 import { applyColumns, DEFAULT_SORT, viewDef } from "../lib/views";
 import { columnOffer, groupFields, menuFields } from "../lib/columnMenu";
 import { useColumnDrag } from "../lib/useColumnDrag";
@@ -197,8 +196,6 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
   const [pendingOpen, setPendingOpen] = useState<"first" | "last" | null>(null);
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [fetching, setFetching] = useState(false);
-  // the loading bar only appears once a load has taken a moment
-  const slowLoad = useDelayedFlag(fetching, LOADING_BAR_DELAY);
   const [openUid, setOpenUid] = useState<number | null>(null);
   // the screen stays mounted behind the others: a profile left open would still answer the arrow keys there
   useEffect(() => {
@@ -656,8 +653,6 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
       </div>
 
       <div className={drag.resizing ? "table-card resizing" : drag.dragKey ? "table-card moving" : "table-card"}>
-        {/* a bar along the top while a load takes longer than a blink */}
-        {slowLoad && <div className="load-bar" role="progressbar" aria-label="Loading players" />}
         <div className={fetching && page ? "table-scroll stale" : "table-scroll"} aria-busy={fetching}>
           <table ref={tableRef} className={density === "compact" ? "list fixed dense" : "list fixed"} style={{ minWidth: tableMin }}>
             <TableHead

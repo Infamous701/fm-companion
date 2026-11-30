@@ -246,47 +246,6 @@
   overflow: hidden;
 }
 
-/* "working": a bar along the top of the table that appears if a load takes longer than a blink */
-.load-bar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 6;
-  height: 3px;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.load-bar::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 45%;
-  background: linear-gradient(90deg, transparent, var(--accent), transparent);
-  animation: load-slide 1.1s ease-in-out infinite;
-}
-
-@keyframes load-slide {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(222%);
-  }
-}
-
-/* with animation turned off the bar is a plain, steady strip: still "working", without moving */
-@media (prefers-reduced-motion: reduce) {
-  .load-bar::before {
-    width: 100%;
-    background: var(--accent);
-    opacity: 0.5;
-  }
-}
-
 /* the grey rows before the first page arrives */
 .skeleton {
   display: inline-block;
