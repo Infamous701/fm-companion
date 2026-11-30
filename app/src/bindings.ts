@@ -624,7 +624,13 @@ export type PlayerConcerns = { uid: number, name: string, short_name: string, po
 
 export type AttributePillar = { key: string, label: string, avg: number, squad_avg: number, status: PillarStatus, };
 
-export type SquadAnalysisView = { club_uid: number, club_name: string, game_date: string, mode: SquadMode, needs_rescan: boolean, tactic: TacticInfo | null, current_formation: FormationFit | null, current_formation_rank: number | null, formations: Array<FormationFit>, squad_players: Array<SquadPlayerOption>, pillars: Array<AttributePillar>, concerns: Array<SquadConcern>, player_concerns: Array<PlayerConcerns>, };
+export type ProfileBucket = { label: string, count: number, tone: string, };
+
+export type AttrAvg = { label: string, avg: number, };
+
+export type SquadProfile = { first_team_count: number, xi_avg_age: number | null, age_buckets: Array<ProfileBucket>, contract_buckets: Array<ProfileBucket>, xi_strengths: Array<AttrAvg>, xi_weaknesses: Array<AttrAvg>, xi_consistency: number | null, xi_important_matches: number | null, xi_professionalism: number | null, xi_injury_proneness: number | null, };
+
+export type SquadAnalysisView = { club_uid: number, club_name: string, game_date: string, mode: SquadMode, needs_rescan: boolean, tactic: TacticInfo | null, current_formation: FormationFit | null, current_formation_rank: number | null, formations: Array<FormationFit>, squad_players: Array<SquadPlayerOption>, pillars: Array<AttributePillar>, profile: SquadProfile | null, concerns: Array<SquadConcern>, player_concerns: Array<PlayerConcerns>, };
 
 export type TacticInfo = { name: string, 
 /**

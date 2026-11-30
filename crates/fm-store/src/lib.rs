@@ -47,9 +47,9 @@ pub use role_scores::RoleScore;
 pub use options::{OptionFilters, OptionOrder, OptionRow, OptionsPage, OptionsQuery, MAX_OPTIONS};
 pub use squad::{Cover, DepthEntry, OtherPosition, SlotPick, SquadMode, SquadSelection, SquadView, TacticInfo, TacticOutcome};
 pub use squad_analysis::{
-    AttributePillar, BackLineFilter, ConcernCategory, ConcernPlayerRef, ConcernSeverity, FormationFit, FormationSlot,
-    PillarStatus, PinnedPlayer, PlayerConcernItem, PlayerConcerns, SquadAnalysisOptions, SquadAnalysisView,
-    SquadConcern, SquadPlayerOption,
+    AttrAvg, AttributePillar, BackLineFilter, ConcernCategory, ConcernPlayerRef, ConcernSeverity, FormationFit,
+    FormationSlot, PillarStatus, PinnedPlayer, PlayerConcernItem, PlayerConcerns, ProfileBucket, SquadAnalysisOptions,
+    SquadAnalysisView, SquadConcern, SquadPlayerOption, SquadProfile,
 };
 pub use staff_jobs::StaffJobRating;
 pub use staff_squad::{

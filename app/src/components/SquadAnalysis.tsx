@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { BackLineFilter, FormationFit, PinnedPlayer, SquadAnalysisView, SquadMode } from "../bindings";
+import type { BackLineFilter, FormationFit, PinnedPlayer, SquadAnalysisView, SquadMode, SquadProfile } from "../bindings";
 import { ListBadge, ListPhoto } from "./Badge";
 import { CompareButton } from "./CompareButton";
 import { Dropdown } from "./Dropdown";
@@ -474,8 +474,149 @@ export function SquadAnalysis({
           </table>
         )}
       </section>
+
+      {view.profile && <SquadProfileCard profile={view.profile} />}
       </div>
     </div>
+  );
+}
+
+function SquadProfileCard({ profile }: { profile: SquadProfile }) {
+  const maxAge = Math.max(1, ...profile.age_buckets.map((b) => b.count));
+  const maxContract = Math.max(1, ...profile.contract_buckets.map((b) => b.count));
+  const hasMentals =
+    profile.xi_consistency !== null ||
+    profile.xi_important_matches !== null ||
+    profile.xi_professionalism !== null ||
+    profile.xi_injury_proneness !== null;
+
+  return (
+    <section className="card sa-profile-card" aria-label="Squad profile">
+      <div className="sa-card-head">
+        <h3>Squad Profile</h3>
+        <span className="muted">First Team ({profile.first_team_count})</span>
+      </div>
+
+      <div className="sa-prof-block">
+        <div className="sa-prof-title">
+          <span>Age Curve</span>
+          {profile.xi_avg_age !== null && <span>XI Avg {profile.xi_avg_age.toFixed(1)}</span>}
+        </div>
+        {profile.age_buckets.map((b) => (
+          <div key={b.label} className="sa-bar-row">
+            <span className="muted">{b.label}</span>
+            <div className="sa-bar-track">
+              <div
+                className="sa-bar-fill"
+                data-tone={b.tone}
+                style={{ width: `${Math.round((b.count / maxAge) * 100)}%` }}
+              />
+            </div>
+            <span className="num">{b.count}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="sa-prof-block">
+        <div className="sa-prof-title">
+          <span>Contracts Expiring</span>
+          <span>First Team</span>
+        </div>
+        {profile.contract_buckets.map((b) => (
+          <div key={b.label} className="sa-bar-row">
+            <span className="muted">{b.label}</span>
+            <div className="sa-bar-track">
+              <div
+                className="sa-bar-fill"
+                data-tone={b.tone}
+                style={{ width: `${Math.round((b.count / maxContract) * 100)}%` }}
+              />
+            </div>
+            <span className="num">{b.count}</span>
+          </div>
+        ))}
+      </div>
+
+      {(profile.xi_strengths.length > 0 || profile.xi_weaknesses.length > 0) && (
+        <div className="sa-prof-block">
+          <div className="sa-prof-title">
+            <span>XI Strengths &amp; Gaps</span>
+            <span>Avg / 20</span>
+          </div>
+          <div className="sa-sw-grid">
+            <div className="sa-sw-col" data-kind="str">
+              <h4>Strongest</h4>
+              {profile.xi_strengths.map((a) => (
+                <div key={a.label} className="sa-sw-item">
+                  <span>{a.label}</span>
+                  <span className="sa-sw-val">{a.avg.toFixed(2)}</span>
+                </div>
+              ))}
+            </div>
+            <div className="sa-sw-col" data-kind="wk">
+              <h4>Weakest</h4>
+              {profile.xi_weaknesses.map((a) => (
+                <div key={a.label} className="sa-sw-item">
+                  <span>{a.label}</span>
+                  <span className="sa-sw-val">{a.avg.toFixed(2)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {hasMentals && (
+        <div className="sa-prof-block">
+          <div className="sa-prof-title">
+            <span>XI Hidden DNA</span>
+            <span>Avg / 20</span>
+          </div>
+          <div className="sa-mental-grid">
+            {profile.xi_consistency !== null && (
+              <div className="sa-mental-item">
+                <span className="muted">Consistency</span>
+                <strong className={`rated ${ratingBand(profile.xi_consistency)}`}>
+                  {profile.xi_consistency.toFixed(2)}
+                </strong>
+              </div>
+            )}
+            {profile.xi_important_matches !== null && (
+              <div className="sa-mental-item">
+                <span className="muted">Big Matches</span>
+                <strong className={`rated ${ratingBand(profile.xi_important_matches)}`}>
+                  {profile.xi_important_matches.toFixed(2)}
+                </strong>
+              </div>
+            )}
+            {profile.xi_professionalism !== null && (
+              <div className="sa-mental-item">
+                <span className="muted">Professionalism</span>
+                <strong className={`rated ${ratingBand(profile.xi_professionalism)}`}>
+                  {profile.xi_professionalism.toFixed(2)}
+                </strong>
+              </div>
+            )}
+            {profile.xi_injury_proneness !== null && (
+              <div className="sa-mental-item">
+                <span className="muted">Injury Prone</span>
+                <strong
+                  className={
+                    profile.xi_injury_proneness >= 13
+                      ? "sa-mental-bad"
+                      : profile.xi_injury_proneness >= 10
+                        ? "sa-mental-warn"
+                        : "sa-mental-ok"
+                  }
+                >
+                  {profile.xi_injury_proneness.toFixed(2)}
+                </strong>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 

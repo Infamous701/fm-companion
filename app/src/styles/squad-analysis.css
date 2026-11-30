@@ -394,24 +394,172 @@
   background: var(--bad);
 }
 
-/* Concerns row: Areas of Concern + Player Concerns side by side */
+/* Concerns row: Areas of Concern + Player Concerns + Squad Profile */
 .sa-bottom-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr) minmax(290px, 0.85fr);
   gap: 16px;
   align-items: start;
 }
 
 .sa-concerns-card,
-.sa-player-concerns-card {
+.sa-player-concerns-card,
+.sa-profile-card {
   min-width: 0;
   overflow-x: auto;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1360px) {
+  .sa-bottom-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sa-profile-card {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 900px) {
   .sa-bottom-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Squad Profile card */
+.sa-profile-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sa-prof-block {
+  background: var(--sunken);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 11px;
+}
+
+.sa-prof-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-bottom: 7px;
+}
+
+.sa-bar-row {
+  display: grid;
+  grid-template-columns: 56px 1fr 24px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+
+.sa-bar-row:last-child {
+  margin-bottom: 0;
+}
+
+.sa-bar-row .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.sa-bar-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.sa-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--info);
+}
+
+.sa-bar-fill[data-tone="ok"] {
+  background: var(--ok);
+}
+
+.sa-bar-fill[data-tone="warn"] {
+  background: var(--warn);
+}
+
+.sa-bar-fill[data-tone="bad"] {
+  background: var(--bad);
+}
+
+.sa-sw-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.sa-sw-col h4 {
+  margin: 0 0 5px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sa-sw-col[data-kind="str"] h4,
+.sa-sw-col[data-kind="str"] .sa-sw-val {
+  color: var(--ok);
+}
+
+.sa-sw-col[data-kind="wk"] h4,
+.sa-sw-col[data-kind="wk"] .sa-sw-val {
+  color: var(--bad);
+}
+
+.sa-sw-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  padding: 2px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.sa-sw-item:last-child {
+  border-bottom: none;
+}
+
+.sa-sw-val {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sa-mental-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+}
+
+.sa-mental-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sa-mental-ok {
+  color: var(--ok);
+}
+
+.sa-mental-warn {
+  color: var(--warn);
+}
+
+.sa-mental-bad {
+  color: var(--bad);
 }
 
 /* Concerns list */

@@ -176,6 +176,36 @@ pub struct AttributePillar {
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ProfileBucket {
+    pub label: String,
+    pub count: usize,
+    pub tone: String,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AttrAvg {
+    pub label: String,
+    pub avg: f64,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SquadProfile {
+    pub first_team_count: usize,
+    pub xi_avg_age: Option<f64>,
+    pub age_buckets: Vec<ProfileBucket>,
+    pub contract_buckets: Vec<ProfileBucket>,
+    pub xi_strengths: Vec<AttrAvg>,
+    pub xi_weaknesses: Vec<AttrAvg>,
+    pub xi_consistency: Option<f64>,
+    pub xi_important_matches: Option<f64>,
+    pub xi_professionalism: Option<f64>,
+    pub xi_injury_proneness: Option<f64>,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SquadAnalysisView {
     pub club_uid: u32,
     pub club_name: String,
@@ -188,6 +218,7 @@ pub struct SquadAnalysisView {
     pub formations: Vec<FormationFit>,
     pub squad_players: Vec<SquadPlayerOption>,
     pub pillars: Vec<AttributePillar>,
+    pub profile: Option<SquadProfile>,
     pub concerns: Vec<SquadConcern>,
     pub player_concerns: Vec<PlayerConcerns>,
 }
@@ -812,6 +843,7 @@ impl Store {
                 formations: Vec::new(),
                 squad_players: Vec::new(),
                 pillars: Vec::new(),
+                profile: None,
                 concerns: Vec::new(),
                 player_concerns: Vec::new(),
             }));
@@ -1322,6 +1354,8 @@ impl Store {
                 .then(a.name.cmp(&b.name))
         });
 
+        let profile = Some(build_squad_profile(&players, &starters, &outfield_starters, &squad.game_date));
+
         Ok(Some(SquadAnalysisView {
             club_uid: squad.club_uid,
             club_name: squad.club_name,
@@ -1334,6 +1368,7 @@ impl Store {
             formations,
             squad_players,
             pillars,
+            profile,
             concerns,
             player_concerns,
         }))
@@ -1709,5 +1744,129 @@ fn analyze_tactic_instructions(
                 players: card_risk,
             });
         }
+    }
+}
+
+const OUTFIELD_VISIBLE_ATTRS: &[(&str, &str)] = &[
+    ("passing", "Passing"),
+    ("first_touch", "First Touch"),
+    ("technique", "Technique"),
+    ("dribbling", "Dribbling"),
+    ("finishing", "Finishing"),
+    ("crossing", "Crossing"),
+    ("tackling", "Tackling"),
+    ("marking", "Marking"),
+    ("heading", "Heading"),
+    ("long_shots", "Long Shots"),
+    ("decisions", "Decisions"),
+    ("anticipation", "Anticipation"),
+    ("composure", "Composure"),
+    ("concentration", "Concentration"),
+    ("positioning", "Positioning"),
+    ("off_the_ball", "Off the Ball"),
+    ("vision", "Vision"),
+    ("work_rate", "Work Rate"),
+    ("teamwork", "Teamwork"),
+    ("determination", "Determination"),
+    ("bravery", "Bravery"),
+    ("aggression", "Aggression"),
+    ("pace", "Pace"),
+    ("acceleration", "Acceleration"),
+    ("stamina", "Stamina"),
+    ("strength", "Strength"),
+    ("jumping_reach", "Jumping"),
+    ("agility", "Agility"),
+    ("balance", "Balance"),
+    ("natural_fitness", "Nat. Fitness"),
+];
+
+fn build_squad_profile(
+    players: &[ClubPlayer],
+    starters: &[&ClubPlayer],
+    outfield_starters: &[&ClubPlayer],
+    game_date: &str,
+) -> SquadProfile {
+    let first_team: Vec<&ClubPlayer> = players.iter().filter(|p| p.first_team).collect();
+    let pool: Vec<&ClubPlayer> = if first_team.is_empty() { players.iter().collect() } else { first_team };
+
+    let mut u21 = 0usize;
+    let mut a22_26 = 0usize;
+    let mut a27_29 = 0usize;
+    let mut a30p = 0usize;
+    let mut c_12m = 0usize;
+    let mut c_1_2y = 0usize;
+    let mut c_2_3y = 0usize;
+    let mut c_3yp = 0usize;
+
+    for p in &pool {
+        if let Some(age) = p.age {
+            match age {
+                ..=21 => u21 += 1,
+                22..=26 => a22_26 += 1,
+                27..=29 => a27_29 += 1,
+                _ => a30p += 1,
+            }
+        }
+        if let Some(exp) = &p.contract_expires {
+            if let Some(m) = months_until(game_date, exp) {
+                match m {
+                    ..=12 => c_12m += 1,
+                    13..=24 => c_1_2y += 1,
+                    25..=36 => c_2_3y += 1,
+                    _ => c_3yp += 1,
+                }
+            }
+        }
+    }
+
+    let age_vals: Vec<f64> = starters.iter().filter_map(|p| p.age.map(|a| a as f64)).collect();
+    let xi_avg_age = (!age_vals.is_empty()).then(|| round2(age_vals.iter().sum::<f64>() / age_vals.len() as f64));
+
+    let mut attr_avgs: Vec<AttrAvg> = OUTFIELD_VISIBLE_ATTRS
+        .iter()
+        .filter_map(|&(key, label)| {
+            let vals: Vec<f64> = outfield_starters.iter().filter_map(|p| p.attr(key).map(|v| v as f64)).collect();
+            if vals.is_empty() {
+                return None;
+            }
+            Some(AttrAvg {
+                label: label.into(),
+                avg: round2(vals.iter().sum::<f64>() / vals.len() as f64),
+            })
+        })
+        .collect();
+    attr_avgs.sort_by(|a, b| b.avg.total_cmp(&a.avg).then(a.label.cmp(&b.label)));
+
+    let xi_strengths: Vec<AttrAvg> = attr_avgs.iter().take(3).cloned().collect();
+    let xi_weaknesses: Vec<AttrAvg> = attr_avgs.iter().rev().take(3).cloned().collect();
+
+    let avg_attr = |key: &str| -> Option<f64> {
+        let vals: Vec<f64> = starters.iter().filter_map(|p| p.attr(key).map(|v| v as f64)).collect();
+        (!vals.is_empty()).then(|| round2(vals.iter().sum::<f64>() / vals.len() as f64))
+    };
+    let prof_vals: Vec<f64> = starters.iter().filter_map(|p| p.professionalism.map(|v| v as f64)).collect();
+    let xi_professionalism = (!prof_vals.is_empty()).then(|| round2(prof_vals.iter().sum::<f64>() / prof_vals.len() as f64));
+
+    SquadProfile {
+        first_team_count: pool.len(),
+        xi_avg_age,
+        age_buckets: vec![
+            ProfileBucket { label: "≤ 21".into(), count: u21, tone: "info".into() },
+            ProfileBucket { label: "22 – 26".into(), count: a22_26, tone: "ok".into() },
+            ProfileBucket { label: "27 – 29".into(), count: a27_29, tone: "ok".into() },
+            ProfileBucket { label: "30+".into(), count: a30p, tone: "warn".into() },
+        ],
+        contract_buckets: vec![
+            ProfileBucket { label: "≤ 12m".into(), count: c_12m, tone: "bad".into() },
+            ProfileBucket { label: "1 – 2 yr".into(), count: c_1_2y, tone: "warn".into() },
+            ProfileBucket { label: "2 – 3 yr".into(), count: c_2_3y, tone: "info".into() },
+            ProfileBucket { label: "3+ yr".into(), count: c_3yp, tone: "ok".into() },
+        ],
+        xi_strengths,
+        xi_weaknesses,
+        xi_consistency: avg_attr("consistency"),
+        xi_important_matches: avg_attr("important_matches"),
+        xi_professionalism,
+        xi_injury_proneness: avg_attr("injury_proneness"),
     }
 }
