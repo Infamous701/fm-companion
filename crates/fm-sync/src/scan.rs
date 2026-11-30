@@ -48,6 +48,9 @@ pub struct ScanOptions {
     pub save: Option<String>,
     /// Abort, writing nothing, if more than this percentage of people cannot be read.
     pub max_failed_percent: f64,
+    /// When true (startup auto-scan), skip the full memory read & DB write if the Local `.fm`
+    /// save file's mtime + size and the in-game date match the last scan in the database.
+    pub skip_if_save_unchanged: bool,
 }
 
 impl ScanOptions {
@@ -59,6 +62,7 @@ impl ScanOptions {
             db: db.into(),
             save: None,
             max_failed_percent: DEFAULT_MAX_FAILED_PERCENT,
+            skip_if_save_unchanged: false,
         }
     }
 }
@@ -109,7 +113,30 @@ pub struct ScanOutcome {
     pub layout_id: String,
     /// The layout matched the game version exactly (otherwise it is the nearest, unverified).
     pub layout_exact: bool,
+    /// True when the scan was skipped because the `.fm` save file and in-game date matched the last scan.
+    pub skipped: bool,
     pub duration_ms: i64,
+}
+
+const LAST_SAVE_FILE_SIG_KEY: &str = "last_save_file_sig";
+
+fn save_file_signature(layout: &fm_layout::Layout, save_name: Option<&str>, cloud: Option<bool>) -> Option<String> {
+    if cloud == Some(true) {
+        return None;
+    }
+    let name = save_name?.trim();
+    if name.is_empty() {
+        return None;
+    }
+    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from);
+    let chosen = std::env::var("FM_GAMES").ok();
+    let dirs = fm_save::games_dirs(home.as_deref().unwrap_or(Path::new("")), &layout.game, chosen.as_deref())
+        .into_iter()
+        .filter(|_| home.is_some() || chosen.is_some());
+    let path = dirs.filter_map(|d| fm_save::save_path(&d, name)).find(|p| p.is_file())?;
+    let meta = std::fs::metadata(&path).ok()?;
+    let mtime = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+    Some(format!("{}|{}|{}", name.to_lowercase(), mtime, meta.len()))
 }
 
 fn secs(t: Instant) -> String {
@@ -170,6 +197,48 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
     }));
     for p in &save.problems {
         progress(Progress::Warning(p.to_string()));
+    }
+
+    let current_sig = save_file_signature(layout, save.name.as_deref(), save.cloud);
+    if opts.skip_if_save_unchanged && opts.db.is_file() {
+        if let Some(sig) = &current_sig {
+            if let Ok(store) = Store::open(&opts.db) {
+                let saved_sig = store.setting_get(LAST_SAVE_FILE_SIG_KEY).ok().flatten();
+                let db_sum = store.summary().ok();
+                if saved_sig.as_deref() == Some(sig.as_str()) {
+                    if let Some(ds) = db_sum {
+                        if let Some(ls) = ds.latest_scan {
+                            let same_date = clock.current_iso().is_none() || ls.game_date == clock.current_iso();
+                            if same_date && ds.players > 0 {
+                                progress(Progress::Line(format!(
+                                    "skipped      save file unchanged since last scan ({}); press Update for a live scan  [{}]",
+                                    save.name.as_deref().unwrap_or(""),
+                                    secs(total)
+                                )));
+                                return Ok(ScanOutcome {
+                                    summary: ScanSummary {
+                                        people: (ds.players + ds.staff) as usize,
+                                        players: ds.players as usize,
+                                        staff: ds.staff as usize,
+                                        clubs: ds.clubs as usize,
+                                        ..Default::default()
+                                    },
+                                    manager: ls.manager_name,
+                                    save_name: save.name,
+                                    club: ls.my_club,
+                                    game_date: ls.game_date,
+                                    game_version: s.version.clone(),
+                                    layout_id: layout.id.clone(),
+                                    layout_exact: selection.is_exact(),
+                                    skipped: true,
+                                    duration_ms: total.elapsed().as_millis() as i64,
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     progress(Progress::Stage(Stage::Reading));
@@ -294,6 +363,9 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
     if let Err(e) = store.set_squad_tactic(sum.save_id, &outcome) {
         progress(Progress::Warning(format!("the tactic could not be stored: {e}")));
     }
+    if let Some(sig) = &current_sig {
+        let _ = store.setting_set(LAST_SAVE_FILE_SIG_KEY, sig);
+    }
     drop(store);
     progress(Progress::Line(format!(
         "             write phases: {}",
@@ -311,6 +383,7 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
         game_version: s.version.clone(),
         layout_id: layout.id.clone(),
         layout_exact: selection.is_exact(),
+        skipped: false,
         duration_ms: total.elapsed().as_millis() as i64,
     })
 }

@@ -22,10 +22,6 @@ discussed, not done), **decided against** (said no, with the reason, so it does 
 
 ## 2. Features not built
 
-### Skip startup auto-scan when `.fm` save file hasn't changed (deferred 2026-11-30)
-
-On massive databases (200k+ players), running a full scan on every app startup takes noticeable time even when reopening the same save. Wanted later: check the Local `.fm` save file's `mtime` + size (along with `save_name` / `my_club_uid`) against the last scan before auto-scanning on startup, and skip to **Up to date** when unchanged (the user can still click **Update** manually to pull unsaved in-memory changes).
-
 ### Squad Analysis — league-relative Tactic Fit thresholds (deferred 2026-11-30)
 
 Today `analyze_tactic_instructions()` in `crates/fm-store/src/squad_analysis.rs` uses fixed attribute cutoffs (e.g. Work Rate / Stamina `≤ 10` for pressing, DC Pace / Acc `≤ 11` for Higher Defensive Line, Passing/First Touch/Composure `< 11` for Shorter Passing). In lower leagues, fixed cutoffs can over-flag starters who are actually above average for their division. Wanted later: calibrate visible-attribute tactic-fit checks against the club's division (`team.competition_uid`) averages (e.g. DC Pace vs league ST avg Pace, ST Jumping vs league DC avg Jumping, pressing/buildup stats vs league first-team avg), while keeping absolute/hidden checks (familiarity `< 15`, contracts, 3Y decline, hidden attributes) fixed.

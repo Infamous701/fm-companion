@@ -109,10 +109,14 @@ pub fn finished(result: Result<ScanOutcome, anyhow::Error>, warnings: Vec<String
     match result {
         Ok(o) => ScanFinished {
             kind: FinishKind::Done,
-            message: format!(
-                "Read {} people and {} clubs from the game.",
-                o.summary.people, o.summary.clubs
-            ),
+            message: if o.skipped {
+                "Save unchanged since last scan. Click Update to read live memory.".to_string()
+            } else {
+                format!(
+                    "Read {} people and {} clubs from the game.",
+                    o.summary.people, o.summary.clubs
+                )
+            },
             game_date: o.game_date,
             people: Some(o.summary.people as u32),
             seconds: Some(o.duration_ms as f64 / 1000.0),
@@ -235,6 +239,7 @@ mod tests {
             game_version: "27.2.0.0".into(),
             layout_id: "fm27-27.1".into(),
             layout_exact: exact,
+            skipped: false,
             duration_ms: 1000,
         }
     }

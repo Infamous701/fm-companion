@@ -455,7 +455,7 @@ fn setting_set(state: tauri::State<AppState>, key: String, value: String) -> Res
 }
 
 /// Starts a scan of the game on a background thread. `false` if one is already running.
-pub fn start_scan(app: &tauri::AppHandle) -> bool {
+pub fn start_scan(app: &tauri::AppHandle, is_startup: bool) -> bool {
     let state = app.state::<AppState>();
     if !state.scan.begin() {
         return false;
@@ -474,7 +474,8 @@ pub fn start_scan(app: &tauri::AppHandle) -> bool {
         return false;
     };
     let save = state.store.lock().ok().and_then(|g| g.as_ref().ok().and_then(|s| s.setting_get(sync::SAVE_SETTING).ok().flatten()));
-    let opts = sync::options(layouts, state.db_path.clone(), save);
+    let mut opts = sync::options(layouts, state.db_path.clone(), save);
+    opts.skip_if_save_unchanged = is_startup;
     state.log.line(&format!("scan: starting (database {})", opts.db.display()));
     let handle = app.clone();
     std::thread::spawn(move || {
@@ -531,7 +532,7 @@ fn show_window(app: tauri::AppHandle) {
 /// Starts a scan; `false` if one is already running.
 #[tauri::command]
 fn scan_start(app: tauri::AppHandle) -> bool {
-    start_scan(&app)
+    start_scan(&app, false)
 }
 
 pub fn run() {
@@ -600,7 +601,7 @@ pub fn run() {
             }
             app.manage(AppState { db_path, log, layouts_dir, store: Mutex::new(store), scan: ScanState::default(), photos });
             // The data should be the game's current data whenever the app opens: scan now if FM is running.
-            start_scan(app.handle());
+            start_scan(app.handle(), true);
             #[cfg(windows)]
             if let Some(w) = app.get_webview_window("main") {
                 set_taskbar_icon(&w);
