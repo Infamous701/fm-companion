@@ -2198,9 +2198,9 @@ impl Store {
             let sql = format!(
                 "SELECT a.name, AVG(pa.value)
                  FROM team t
-                 JOIN contract c ON c.team_id = t.team_id
-                 JOIN player_attribute pa ON pa.person_uid = c.person_uid
-                 JOIN attribute a ON a.attribute_id = pa.attribute_id
+                 CROSS JOIN contract c ON c.team_id = t.team_id
+                 CROSS JOIN player_attribute pa ON pa.person_uid = c.person_uid
+                 CROSS JOIN attribute a ON a.attribute_id = pa.attribute_id
                  WHERE t.competition_uid = ?1 AND t.team_type = 0 AND a.name IN ({placeholders})
                  GROUP BY a.name"
             );
@@ -2305,10 +2305,10 @@ impl Store {
             let sql = format!(
                 "SELECT pp.position, a.name, AVG(pa.value)
                  FROM team t
-                 JOIN contract c ON c.team_id = t.team_id
-                 JOIN player_position pp ON pp.person_uid = c.person_uid AND pp.rating >= ?2
-                 JOIN player_attribute pa ON pa.person_uid = c.person_uid
-                 JOIN attribute a ON a.attribute_id = pa.attribute_id
+                 CROSS JOIN contract c ON c.team_id = t.team_id
+                 CROSS JOIN player_position pp ON pp.person_uid = c.person_uid AND pp.rating >= ?2
+                 CROSS JOIN player_attribute pa ON pa.person_uid = c.person_uid
+                 CROSS JOIN attribute a ON a.attribute_id = pa.attribute_id
                  WHERE t.competition_uid = ?1 AND t.team_type = 0 AND a.name IN ({placeholders})
                  GROUP BY pp.position, a.name"
             );
