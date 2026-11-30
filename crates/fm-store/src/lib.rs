@@ -48,8 +48,9 @@ pub use options::{OptionFilters, OptionOrder, OptionRow, OptionsPage, OptionsQue
 pub use squad::{Cover, DepthEntry, OtherPosition, SlotPick, SquadMode, SquadSelection, SquadView, TacticInfo, TacticOutcome};
 pub use squad_analysis::{
     AttrAvg, AttributePillar, BackLineFilter, ConcernCategory, ConcernPlayerRef, ConcernSeverity, FormationFit,
-    FormationSlot, PillarStatus, PinnedPlayer, PlayerConcernItem, PlayerConcerns, ProfileBucket, SquadAnalysisOptions,
-    SquadAnalysisView, SquadConcern, SquadPlayerOption, SquadProfile,
+    FormationSlot, LeagueBenchmark, PillarStatus, PinnedPlayer, PlayerConcernItem, PlayerConcerns, ProfileBucket,
+    SquadAnalysisOptions, SquadAnalysisView, SquadComposition, SquadConcern, SquadFinances, SquadGrowth,
+    SquadPlayerOption, SquadProfile, ValuedPlayer,
 };
 pub use staff_jobs::StaffJobRating;
 pub use staff_squad::{

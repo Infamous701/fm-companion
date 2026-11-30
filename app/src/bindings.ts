@@ -626,9 +626,19 @@ export type AttributePillar = { key: string, label: string, avg: number, squad_a
 
 export type ProfileBucket = { label: string, count: number, tone: string, };
 
-export type AttrAvg = { label: string, avg: number, };
+export type AttrAvg = { label: string, avg: number, league_avg: number | null, };
 
-export type SquadProfile = { first_team_count: number, xi_avg_age: number | null, age_buckets: Array<ProfileBucket>, contract_buckets: Array<ProfileBucket>, xi_strengths: Array<AttrAvg>, xi_weaknesses: Array<AttrAvg>, xi_consistency: number | null, xi_important_matches: number | null, xi_professionalism: number | null, xi_injury_proneness: number | null, };
+export type ValuedPlayer = { uid: number, short_name: string, value: number, };
+
+export type SquadGrowth = { avg_ca: number, avg_pa: number, pa_headroom: number, net_3y_ca: number | null, developing: number, peaked: number, declining: number, };
+
+export type SquadFinances = { weekly_wage_total: number, top3_wage_pct: number, age30_wage_pct: number, total_value: number, top_valued: Array<ValuedPlayer>, };
+
+export type SquadComposition = { domestic_count: number, foreign_count: number, left_footed: number, right_footed: number, either_footed: number, };
+
+export type LeagueBenchmark = { league_name: string, club_count: number, avg_ca: number, league_avg_ca: number, ca_rank: number, avg_pa: number, league_avg_pa: number, pa_rank: number, avg_age: number, league_avg_age: number, weekly_wage: number, league_avg_wage: number, wage_rank: number, total_value: number, league_avg_value: number, value_rank: number, };
+
+export type SquadProfile = { first_team_count: number, xi_avg_age: number | null, age_buckets: Array<ProfileBucket>, contract_buckets: Array<ProfileBucket>, xi_strengths: Array<AttrAvg>, xi_weaknesses: Array<AttrAvg>, xi_consistency: number | null, xi_important_matches: number | null, xi_professionalism: number | null, xi_injury_proneness: number | null, growth: SquadGrowth, finances: SquadFinances, composition: SquadComposition, league: LeagueBenchmark | null, };
 
 export type SquadAnalysisView = { club_uid: number, club_name: string, game_date: string, mode: SquadMode, needs_rescan: boolean, tactic: TacticInfo | null, current_formation: FormationFit | null, current_formation_rank: number | null, formations: Array<FormationFit>, squad_players: Array<SquadPlayerOption>, pillars: Array<AttributePillar>, profile: SquadProfile | null, concerns: Array<SquadConcern>, player_concerns: Array<PlayerConcerns>, };
 

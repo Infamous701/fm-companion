@@ -5,6 +5,8 @@ import { CompareButton } from "./CompareButton";
 import { Dropdown } from "./Dropdown";
 import { PitchLines } from "./PitchLines";
 import { TokenPhoto } from "./SquadPitch";
+import { useApp } from "../lib/context";
+import { formatMoney, formatWage } from "../lib/money";
 import { abilityBand, ratingBand } from "../lib/ratings";
 import { shortRoleName, slotSpots } from "../lib/squad";
 import {
@@ -475,13 +477,14 @@ export function SquadAnalysis({
         )}
       </section>
 
-      {view.profile && <SquadProfileCard profile={view.profile} />}
+      {view.profile && <SquadProfileCard profile={view.profile} onOpen={onOpen} />}
       </div>
     </div>
   );
 }
 
-function SquadProfileCard({ profile }: { profile: SquadProfile }) {
+function SquadProfileCard({ profile, onOpen }: { profile: SquadProfile; onOpen: (uid: number) => void }) {
+  const { money } = useApp();
   const maxAge = Math.max(1, ...profile.age_buckets.map((b) => b.count));
   const maxContract = Math.max(1, ...profile.contract_buckets.map((b) => b.count));
   const hasMentals =
@@ -489,6 +492,9 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
     profile.xi_important_matches !== null ||
     profile.xi_professionalism !== null ||
     profile.xi_injury_proneness !== null;
+  const { growth, finances, composition, league } = profile;
+
+  const fmtDelta = (d: number) => `${d > 0 ? "+" : ""}${d.toFixed(1)}`;
 
   return (
     <section className="card sa-profile-card" aria-label="Squad profile">
@@ -496,6 +502,57 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
         <h3>Squad Profile</h3>
         <span className="muted">First Team ({profile.first_team_count})</span>
       </div>
+
+      {league && (
+        <div className="sa-prof-block">
+          <div className="sa-prof-title">
+            <span>vs {league.league_name}</span>
+            <span>{league.club_count} clubs</span>
+          </div>
+          <table className="sa-league-table">
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th className="num">You</th>
+                <th className="num">League</th>
+                <th className="num">Rank</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className="muted">Avg CA</td>
+                <td className="num"><strong>{league.avg_ca.toFixed(1)}</strong></td>
+                <td className="num muted">{league.league_avg_ca.toFixed(1)}</td>
+                <td className="num"><span className="sa-rank-pill">#{league.ca_rank}</span></td>
+              </tr>
+              <tr>
+                <td className="muted">Avg PA</td>
+                <td className="num"><strong>{league.avg_pa.toFixed(1)}</strong></td>
+                <td className="num muted">{league.league_avg_pa.toFixed(1)}</td>
+                <td className="num"><span className="sa-rank-pill">#{league.pa_rank}</span></td>
+              </tr>
+              <tr>
+                <td className="muted">Avg Age</td>
+                <td className="num"><strong>{league.avg_age.toFixed(1)}</strong></td>
+                <td className="num muted">{league.league_avg_age.toFixed(1)}</td>
+                <td className="num muted">—</td>
+              </tr>
+              <tr>
+                <td className="muted">Wage Bill</td>
+                <td className="num"><strong>{formatWage(league.weekly_wage, money)}</strong></td>
+                <td className="num muted">{formatWage(league.league_avg_wage, money)}</td>
+                <td className="num"><span className="sa-rank-pill">#{league.wage_rank}</span></td>
+              </tr>
+              <tr>
+                <td className="muted">Squad Value</td>
+                <td className="num"><strong>{formatMoney(league.total_value, money)}</strong></td>
+                <td className="num muted">{formatMoney(league.league_avg_value, money)}</td>
+                <td className="num"><span className="sa-rank-pill">#{league.value_rank}</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <div className="sa-prof-block">
         <div className="sa-prof-title">
@@ -541,7 +598,7 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
         <div className="sa-prof-block">
           <div className="sa-prof-title">
             <span>XI Strengths &amp; Gaps</span>
-            <span>Avg / 20</span>
+            <span>{league ? "Avg (vs Lg)" : "Avg / 20"}</span>
           </div>
           <div className="sa-sw-grid">
             <div className="sa-sw-col" data-kind="str">
@@ -549,7 +606,12 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
               {profile.xi_strengths.map((a) => (
                 <div key={a.label} className="sa-sw-item">
                   <span>{a.label}</span>
-                  <span className="sa-sw-val">{a.avg.toFixed(2)}</span>
+                  <span className="sa-sw-val">
+                    {a.avg.toFixed(2)}
+                    {a.league_avg !== null && (
+                      <span className="sa-sw-lg"> ({fmtDelta(a.avg - a.league_avg)})</span>
+                    )}
+                  </span>
                 </div>
               ))}
             </div>
@@ -558,7 +620,12 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
               {profile.xi_weaknesses.map((a) => (
                 <div key={a.label} className="sa-sw-item">
                   <span>{a.label}</span>
-                  <span className="sa-sw-val">{a.avg.toFixed(2)}</span>
+                  <span className="sa-sw-val">
+                    {a.avg.toFixed(2)}
+                    {a.league_avg !== null && (
+                      <span className="sa-sw-lg"> ({fmtDelta(a.avg - a.league_avg)})</span>
+                    )}
+                  </span>
                 </div>
               ))}
             </div>
@@ -616,6 +683,104 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
           </div>
         </div>
       )}
+
+      <div className="sa-prof-block">
+        <div className="sa-prof-title">
+          <span>Growth &amp; Headroom</span>
+          <span>PA Gap +{growth.pa_headroom.toFixed(1)}</span>
+        </div>
+        <div className="sa-mental-grid">
+          <div className="sa-mental-item">
+            <span className="muted">Avg CA / PA</span>
+            <strong>
+              {growth.avg_ca.toFixed(1)} / {growth.avg_pa.toFixed(1)}
+            </strong>
+          </div>
+          {growth.net_3y_ca !== null && (
+            <div className="sa-mental-item">
+              <span className="muted">3Y Net CA</span>
+              <strong
+                className={
+                  growth.net_3y_ca > 0
+                    ? "sa-mental-ok"
+                    : growth.net_3y_ca < 0
+                      ? "sa-mental-bad"
+                      : "muted"
+                }
+              >
+                {growth.net_3y_ca > 0 ? "+" : ""}
+                {growth.net_3y_ca.toFixed(1)}
+              </strong>
+            </div>
+          )}
+        </div>
+        <div className="sa-prof-pills">
+          <span className="sa-prof-pill" data-tone="ok">Developing {growth.developing}</span>
+          <span className="sa-prof-pill" data-tone="info">Peaked {growth.peaked}</span>
+          <span className="sa-prof-pill" data-tone="warn">Declining {growth.declining}</span>
+        </div>
+      </div>
+
+      <div className="sa-prof-block">
+        <div className="sa-prof-title">
+          <span>Wages &amp; Value</span>
+          <span>{formatMoney(finances.total_value, money)}</span>
+        </div>
+        <div className="sa-mental-grid">
+          <div className="sa-mental-item">
+            <span className="muted">Wage Bill</span>
+            <strong>{formatWage(finances.weekly_wage_total, money)}</strong>
+          </div>
+          <div className="sa-mental-item">
+            <span className="muted">Top 3 Share</span>
+            <strong>{finances.top3_wage_pct.toFixed(1)}%</strong>
+          </div>
+          <div className="sa-mental-item">
+            <span className="muted">Aged 30+ Wage</span>
+            <strong className={finances.age30_wage_pct >= 35 ? "sa-mental-warn" : ""}>
+              {finances.age30_wage_pct.toFixed(1)}%
+            </strong>
+          </div>
+        </div>
+        {finances.top_valued.length > 0 && (
+          <div className="sa-valued-list">
+            {finances.top_valued.map((vp) => (
+              <button
+                key={vp.uid}
+                type="button"
+                className="sa-player-chip"
+                onClick={() => onOpen(vp.uid)}
+              >
+                <span>{vp.short_name}</span>
+                <span className="sa-player-chip-note">{formatMoney(vp.value, money)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="sa-prof-block">
+        <div className="sa-prof-title">
+          <span>Composition</span>
+          <span>First Team</span>
+        </div>
+        <div className="sa-mental-grid">
+          {(composition.domestic_count > 0 || composition.foreign_count > 0) && (
+            <div className="sa-mental-item">
+              <span className="muted">Dom / For</span>
+              <strong>
+                {composition.domestic_count} / {composition.foreign_count}
+              </strong>
+            </div>
+          )}
+          <div className="sa-mental-item">
+            <span className="muted">Foot (R / L / E)</span>
+            <strong>
+              {composition.right_footed} / {composition.left_footed} / {composition.either_footed}
+            </strong>
+          </div>
+        </div>
+      </div>
     </section>
   );
 }

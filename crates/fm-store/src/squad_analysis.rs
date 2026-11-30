@@ -5,7 +5,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::squad::{assign, cover, Cover, SquadMode, SquadSelection, TacticInfo, MIN_SQUAD_RATING};
@@ -187,6 +187,68 @@ pub struct ProfileBucket {
 pub struct AttrAvg {
     pub label: String,
     pub avg: f64,
+    pub league_avg: Option<f64>,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ValuedPlayer {
+    pub uid: u32,
+    pub short_name: String,
+    pub value: i64,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SquadGrowth {
+    pub avg_ca: f64,
+    pub avg_pa: f64,
+    pub pa_headroom: f64,
+    pub net_3y_ca: Option<f64>,
+    pub developing: usize,
+    pub peaked: usize,
+    pub declining: usize,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SquadFinances {
+    pub weekly_wage_total: i64,
+    pub top3_wage_pct: f64,
+    pub age30_wage_pct: f64,
+    pub total_value: i64,
+    pub top_valued: Vec<ValuedPlayer>,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SquadComposition {
+    pub domestic_count: usize,
+    pub foreign_count: usize,
+    pub left_footed: usize,
+    pub right_footed: usize,
+    pub either_footed: usize,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct LeagueBenchmark {
+    pub league_name: String,
+    pub club_count: usize,
+    pub avg_ca: f64,
+    pub league_avg_ca: f64,
+    pub ca_rank: usize,
+    pub avg_pa: f64,
+    pub league_avg_pa: f64,
+    pub pa_rank: usize,
+    pub avg_age: f64,
+    pub league_avg_age: f64,
+    pub weekly_wage: i64,
+    pub league_avg_wage: i64,
+    pub wage_rank: usize,
+    pub total_value: i64,
+    pub league_avg_value: i64,
+    pub value_rank: usize,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -202,6 +264,10 @@ pub struct SquadProfile {
     pub xi_important_matches: Option<f64>,
     pub xi_professionalism: Option<f64>,
     pub xi_injury_proneness: Option<f64>,
+    pub growth: SquadGrowth,
+    pub finances: SquadFinances,
+    pub composition: SquadComposition,
+    pub league: Option<LeagueBenchmark>,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -235,6 +301,11 @@ struct ClubPlayer {
     pa: i64,
     forecast_ca: Option<i64>,
     nation_uid: Option<u32>,
+    second_nation_uid: Option<u32>,
+    weekly_wage: Option<i64>,
+    value: Option<i64>,
+    left_foot: Option<i64>,
+    right_foot: Option<i64>,
     first_team: bool,
     professionalism: Option<i64>,
     temperament: Option<i64>,
@@ -1354,7 +1425,13 @@ impl Store {
                 .then(a.name.cmp(&b.name))
         });
 
-        let profile = Some(build_squad_profile(&players, &starters, &outfield_starters, &squad.game_date));
+        let profile = Some(self.build_squad_profile(
+            squad.club_uid,
+            &players,
+            &starters,
+            &outfield_starters,
+            &squad.game_date,
+        )?);
 
         Ok(Some(SquadAnalysisView {
             club_uid: squad.club_uid,
@@ -1382,7 +1459,8 @@ impl Store {
                     {age}, c.expires_on,
                     p.current_ability, p.potential_ability, p.forecast_ca,
                     pe.nation_uid, COALESCE(t.team_type, -1),
-                    pe.professionalism, pe.temperament, pe.controversy
+                    pe.professionalism, pe.temperament, pe.controversy,
+                    pe.second_nation_uid, c.weekly_wage, p.value, p.left_foot, p.right_foot
              FROM contract c
              JOIN player p ON p.person_uid = c.person_uid
              JOIN person pe ON pe.person_uid = c.person_uid
@@ -1406,6 +1484,11 @@ impl Store {
                     pa: r.get(7)?,
                     forecast_ca: r.get(8)?,
                     nation_uid: r.get(9)?,
+                    second_nation_uid: r.get(14)?,
+                    weekly_wage: r.get(15)?,
+                    value: r.get(16)?,
+                    left_foot: r.get(17)?,
+                    right_foot: r.get(18)?,
                     first_team: raw_tt == 0,
                     professionalism: r.get(11)?,
                     temperament: r.get(12)?,
@@ -1780,93 +1863,345 @@ const OUTFIELD_VISIBLE_ATTRS: &[(&str, &str)] = &[
     ("natural_fitness", "Nat. Fitness"),
 ];
 
-fn build_squad_profile(
-    players: &[ClubPlayer],
-    starters: &[&ClubPlayer],
-    outfield_starters: &[&ClubPlayer],
-    game_date: &str,
-) -> SquadProfile {
-    let first_team: Vec<&ClubPlayer> = players.iter().filter(|p| p.first_team).collect();
-    let pool: Vec<&ClubPlayer> = if first_team.is_empty() { players.iter().collect() } else { first_team };
+impl Store {
+    fn build_squad_profile(
+        &self,
+        club_uid: u32,
+        players: &[ClubPlayer],
+        starters: &[&ClubPlayer],
+        outfield_starters: &[&ClubPlayer],
+        game_date: &str,
+    ) -> Result<SquadProfile> {
+        let first_team: Vec<&ClubPlayer> = players.iter().filter(|p| p.first_team).collect();
+        let pool: Vec<&ClubPlayer> = if first_team.is_empty() { players.iter().collect() } else { first_team };
 
-    let mut u21 = 0usize;
-    let mut a22_26 = 0usize;
-    let mut a27_29 = 0usize;
-    let mut a30p = 0usize;
-    let mut c_12m = 0usize;
-    let mut c_1_2y = 0usize;
-    let mut c_2_3y = 0usize;
-    let mut c_3yp = 0usize;
+        let club_nation: Option<u32> = self
+            .conn
+            .query_row("SELECT nation_uid FROM club WHERE club_uid = ?1", params![club_uid], |r| r.get(0))
+            .optional()?
+            .flatten();
 
-    for p in &pool {
-        if let Some(age) = p.age {
-            match age {
-                ..=21 => u21 += 1,
-                22..=26 => a22_26 += 1,
-                27..=29 => a27_29 += 1,
-                _ => a30p += 1,
+        let mut u21 = 0usize;
+        let mut a22_26 = 0usize;
+        let mut a27_29 = 0usize;
+        let mut a30p = 0usize;
+        let mut c_6m = 0usize;
+        let mut c_6_12m = 0usize;
+        let mut c_1_2y = 0usize;
+        let mut c_2_3y = 0usize;
+        let mut c_3yp = 0usize;
+
+        let mut ca_sum = 0.0_f64;
+        let mut pa_sum = 0.0_f64;
+        let mut net_3y_sum = 0.0_f64;
+        let mut net_3y_n = 0usize;
+        let mut developing = 0usize;
+        let mut peaked = 0usize;
+        let mut declining = 0usize;
+
+        let mut wages: Vec<i64> = Vec::new();
+        let mut wage_30p = 0i64;
+        let mut total_value = 0i64;
+        let mut valued: Vec<ValuedPlayer> = Vec::new();
+
+        let mut domestic_count = 0usize;
+        let mut foreign_count = 0usize;
+        let mut left_footed = 0usize;
+        let mut right_footed = 0usize;
+        let mut either_footed = 0usize;
+
+        for p in &pool {
+            if let Some(age) = p.age {
+                match age {
+                    ..=21 => u21 += 1,
+                    22..=26 => a22_26 += 1,
+                    27..=29 => a27_29 += 1,
+                    _ => a30p += 1,
+                }
             }
-        }
-        if let Some(exp) = &p.contract_expires {
-            if let Some(m) = months_until(game_date, exp) {
-                match m {
-                    ..=12 => c_12m += 1,
-                    13..=24 => c_1_2y += 1,
-                    25..=36 => c_2_3y += 1,
-                    _ => c_3yp += 1,
+            if let Some(exp) = &p.contract_expires {
+                if let Some(m) = months_until(game_date, exp) {
+                    match m {
+                        ..=6 => c_6m += 1,
+                        7..=12 => c_6_12m += 1,
+                        13..=24 => c_1_2y += 1,
+                        25..=36 => c_2_3y += 1,
+                        _ => c_3yp += 1,
+                    }
+                }
+            }
+            ca_sum += p.ca as f64;
+            pa_sum += p.pa as f64;
+            if let Some(f_ca) = p.forecast_ca {
+                let diff = f_ca - p.ca;
+                net_3y_sum += diff as f64;
+                net_3y_n += 1;
+                if diff >= 5 {
+                    developing += 1;
+                } else if diff <= -5 {
+                    declining += 1;
+                } else {
+                    peaked += 1;
+                }
+            }
+            if let Some(w) = p.weekly_wage.filter(|&w| w > 0) {
+                wages.push(w);
+                if p.age.is_some_and(|a| a >= 30) {
+                    wage_30p += w;
+                }
+            }
+            if let Some(v) = p.value.filter(|&v| v > 0) {
+                total_value += v;
+                valued.push(ValuedPlayer { uid: p.uid, short_name: p.short_name.clone(), value: v });
+            }
+            if let Some(cn) = club_nation {
+                if p.nation_uid == Some(cn) || p.second_nation_uid == Some(cn) {
+                    domestic_count += 1;
+                } else if p.nation_uid.is_some() {
+                    foreign_count += 1;
+                }
+            }
+            if let (Some(lf), Some(rf)) = (p.left_foot, p.right_foot) {
+                if lf >= 15 && rf >= 15 {
+                    either_footed += 1;
+                } else if lf > rf {
+                    left_footed += 1;
+                } else {
+                    right_footed += 1;
                 }
             }
         }
+
+        let n_pool = pool.len().max(1) as f64;
+        let avg_ca = round2(ca_sum / n_pool);
+        let avg_pa = round2(pa_sum / n_pool);
+        let growth = SquadGrowth {
+            avg_ca,
+            avg_pa,
+            pa_headroom: round2(avg_pa - avg_ca),
+            net_3y_ca: (net_3y_n > 0).then(|| round2(net_3y_sum / net_3y_n as f64)),
+            developing,
+            peaked,
+            declining,
+        };
+
+        wages.sort_unstable_by(|a, b| b.cmp(a));
+        let weekly_wage_total: i64 = wages.iter().sum();
+        let top3_wage: i64 = wages.iter().take(3).sum();
+        let top3_wage_pct = if weekly_wage_total > 0 {
+            round2(top3_wage as f64 * 100.0 / weekly_wage_total as f64)
+        } else {
+            0.0
+        };
+        let age30_wage_pct = if weekly_wage_total > 0 {
+            round2(wage_30p as f64 * 100.0 / weekly_wage_total as f64)
+        } else {
+            0.0
+        };
+        valued.sort_by(|a, b| b.value.cmp(&a.value).then(a.uid.cmp(&b.uid)));
+        valued.truncate(3);
+        let finances = SquadFinances {
+            weekly_wage_total,
+            top3_wage_pct,
+            age30_wage_pct,
+            total_value,
+            top_valued: valued,
+        };
+
+        let composition = SquadComposition {
+            domestic_count,
+            foreign_count,
+            left_footed,
+            right_footed,
+            either_footed,
+        };
+
+        let age_vals: Vec<f64> = starters.iter().filter_map(|p| p.age.map(|a| a as f64)).collect();
+        let xi_avg_age = (!age_vals.is_empty()).then(|| round2(age_vals.iter().sum::<f64>() / age_vals.len() as f64));
+
+        let mut keyed_avgs: Vec<(&str, &str, f64)> = OUTFIELD_VISIBLE_ATTRS
+            .iter()
+            .filter_map(|&(key, label)| {
+                let vals: Vec<f64> = outfield_starters.iter().filter_map(|p| p.attr(key).map(|v| v as f64)).collect();
+                if vals.is_empty() {
+                    return None;
+                }
+                Some((key, label, round2(vals.iter().sum::<f64>() / vals.len() as f64)))
+            })
+            .collect();
+        keyed_avgs.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.1.cmp(b.1)));
+
+        let top3: Vec<(&str, &str, f64)> = keyed_avgs.iter().take(3).copied().collect();
+        let bot3: Vec<(&str, &str, f64)> = keyed_avgs.iter().rev().take(3).copied().collect();
+        let attr_keys: Vec<&str> = top3.iter().chain(bot3.iter()).map(|x| x.0).collect();
+
+        let (league, league_attrs) = self.load_league_benchmark(club_uid, game_date, &attr_keys)?;
+
+        let xi_strengths: Vec<AttrAvg> = top3
+            .into_iter()
+            .map(|(k, label, avg)| AttrAvg { label: label.into(), avg, league_avg: league_attrs.get(k).copied() })
+            .collect();
+        let xi_weaknesses: Vec<AttrAvg> = bot3
+            .into_iter()
+            .map(|(k, label, avg)| AttrAvg { label: label.into(), avg, league_avg: league_attrs.get(k).copied() })
+            .collect();
+
+        let avg_attr = |key: &str| -> Option<f64> {
+            let vals: Vec<f64> = starters.iter().filter_map(|p| p.attr(key).map(|v| v as f64)).collect();
+            (!vals.is_empty()).then(|| round2(vals.iter().sum::<f64>() / vals.len() as f64))
+        };
+        let prof_vals: Vec<f64> = starters.iter().filter_map(|p| p.professionalism.map(|v| v as f64)).collect();
+        let xi_professionalism = (!prof_vals.is_empty()).then(|| round2(prof_vals.iter().sum::<f64>() / prof_vals.len() as f64));
+
+        Ok(SquadProfile {
+            first_team_count: pool.len(),
+            xi_avg_age,
+            age_buckets: vec![
+                ProfileBucket { label: "≤ 21".into(), count: u21, tone: "info".into() },
+                ProfileBucket { label: "22 – 26".into(), count: a22_26, tone: "ok".into() },
+                ProfileBucket { label: "27 – 29".into(), count: a27_29, tone: "ok".into() },
+                ProfileBucket { label: "30+".into(), count: a30p, tone: "warn".into() },
+            ],
+            contract_buckets: vec![
+                ProfileBucket { label: "≤ 6m".into(), count: c_6m, tone: "bad".into() },
+                ProfileBucket { label: "6 – 12m".into(), count: c_6_12m, tone: "warn".into() },
+                ProfileBucket { label: "1 – 2 yr".into(), count: c_1_2y, tone: "warn".into() },
+                ProfileBucket { label: "2 – 3 yr".into(), count: c_2_3y, tone: "info".into() },
+                ProfileBucket { label: "3+ yr".into(), count: c_3yp, tone: "ok".into() },
+            ],
+            xi_strengths,
+            xi_weaknesses,
+            xi_consistency: avg_attr("consistency"),
+            xi_important_matches: avg_attr("important_matches"),
+            xi_professionalism,
+            xi_injury_proneness: avg_attr("injury_proneness"),
+            growth,
+            finances,
+            composition,
+            league,
+        })
     }
 
-    let age_vals: Vec<f64> = starters.iter().filter_map(|p| p.age.map(|a| a as f64)).collect();
-    let xi_avg_age = (!age_vals.is_empty()).then(|| round2(age_vals.iter().sum::<f64>() / age_vals.len() as f64));
+    fn load_league_benchmark(
+        &self,
+        club_uid: u32,
+        today: &str,
+        attr_keys: &[&str],
+    ) -> Result<(Option<LeagueBenchmark>, HashMap<String, f64>)> {
+        let comp: Option<(u32, String)> = self
+            .conn
+            .query_row(
+                "SELECT t.competition_uid, comp.name
+                 FROM team t
+                 JOIN competition comp ON comp.competition_uid = t.competition_uid
+                 WHERE t.club_uid = ?1 AND t.team_type = 0 AND t.competition_uid IS NOT NULL
+                 LIMIT 1",
+                params![club_uid],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let Some((comp_uid, league_name)) = comp else {
+            return Ok((None, HashMap::new()));
+        };
 
-    let mut attr_avgs: Vec<AttrAvg> = OUTFIELD_VISIBLE_ATTRS
-        .iter()
-        .filter_map(|&(key, label)| {
-            let vals: Vec<f64> = outfield_starters.iter().filter_map(|p| p.attr(key).map(|v| v as f64)).collect();
-            if vals.is_empty() {
-                return None;
+        let age = crate::query::age_expr(today);
+        let mut st = self.conn.prepare(&format!(
+            "SELECT t.club_uid,
+                    AVG(p.current_ability),
+                    AVG(p.potential_ability),
+                    AVG({age}),
+                    SUM(COALESCE(c.weekly_wage, 0)),
+                    SUM(COALESCE(p.value, 0))
+             FROM team t
+             JOIN contract c ON c.team_id = t.team_id
+             JOIN player p ON p.person_uid = c.person_uid
+             JOIN person pe ON pe.person_uid = c.person_uid
+             WHERE t.competition_uid = ?1 AND t.team_type = 0
+             GROUP BY t.club_uid"
+        ))?;
+        struct ClubRow {
+            club_uid: u32,
+            avg_ca: f64,
+            avg_pa: f64,
+            avg_age: f64,
+            wage: i64,
+            value: i64,
+        }
+        let rows: Vec<ClubRow> = st
+            .query_map(params![comp_uid], |r| {
+                Ok(ClubRow {
+                    club_uid: r.get(0)?,
+                    avg_ca: r.get::<_, Option<f64>>(1)?.unwrap_or(0.0),
+                    avg_pa: r.get::<_, Option<f64>>(2)?.unwrap_or(0.0),
+                    avg_age: r.get::<_, Option<f64>>(3)?.unwrap_or(0.0),
+                    wage: r.get::<_, Option<i64>>(4)?.unwrap_or(0),
+                    value: r.get::<_, Option<i64>>(5)?.unwrap_or(0),
+                })
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+
+        let Some(mine) = rows.iter().find(|r| r.club_uid == club_uid) else {
+            return Ok((None, HashMap::new()));
+        };
+        let n = rows.len().max(1) as f64;
+        let league_avg_ca = round2(rows.iter().map(|r| r.avg_ca).sum::<f64>() / n);
+        let league_avg_pa = round2(rows.iter().map(|r| r.avg_pa).sum::<f64>() / n);
+        let league_avg_age = round2(rows.iter().map(|r| r.avg_age).sum::<f64>() / n);
+        let league_avg_wage = (rows.iter().map(|r| r.wage).sum::<i64>() as f64 / n).round() as i64;
+        let league_avg_value = (rows.iter().map(|r| r.value).sum::<i64>() as f64 / n).round() as i64;
+
+        let ca_rank = rows.iter().filter(|r| r.avg_ca > mine.avg_ca).count() + 1;
+        let pa_rank = rows.iter().filter(|r| r.avg_pa > mine.avg_pa).count() + 1;
+        let wage_rank = rows.iter().filter(|r| r.wage > mine.wage).count() + 1;
+        let value_rank = rows.iter().filter(|r| r.value > mine.value).count() + 1;
+
+        let mut league_attrs: HashMap<String, f64> = HashMap::new();
+        if !attr_keys.is_empty() {
+            let placeholders = vec!["?"; attr_keys.len()].join(",");
+            let sql = format!(
+                "SELECT a.name, AVG(pa.value)
+                 FROM team t
+                 JOIN contract c ON c.team_id = t.team_id
+                 JOIN player_attribute pa ON pa.person_uid = c.person_uid
+                 JOIN attribute a ON a.attribute_id = pa.attribute_id
+                 WHERE t.competition_uid = ?1 AND t.team_type = 0 AND a.name IN ({placeholders})
+                 GROUP BY a.name"
+            );
+            let mut ast = self.conn.prepare(&sql)?;
+            let mut dyn_params: Vec<rusqlite::types::Value> = Vec::with_capacity(1 + attr_keys.len());
+            dyn_params.push(rusqlite::types::Value::Integer(comp_uid as i64));
+            for &k in attr_keys {
+                dyn_params.push(rusqlite::types::Value::Text(k.to_string()));
             }
-            Some(AttrAvg {
-                label: label.into(),
-                avg: round2(vals.iter().sum::<f64>() / vals.len() as f64),
-            })
-        })
-        .collect();
-    attr_avgs.sort_by(|a, b| b.avg.total_cmp(&a.avg).then(a.label.cmp(&b.label)));
+            let arows = ast.query_map(rusqlite::params_from_iter(dyn_params), |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?))
+            })?;
+            for row in arows {
+                let (k, avg) = row?;
+                league_attrs.insert(k, round2(avg));
+            }
+        }
 
-    let xi_strengths: Vec<AttrAvg> = attr_avgs.iter().take(3).cloned().collect();
-    let xi_weaknesses: Vec<AttrAvg> = attr_avgs.iter().rev().take(3).cloned().collect();
-
-    let avg_attr = |key: &str| -> Option<f64> {
-        let vals: Vec<f64> = starters.iter().filter_map(|p| p.attr(key).map(|v| v as f64)).collect();
-        (!vals.is_empty()).then(|| round2(vals.iter().sum::<f64>() / vals.len() as f64))
-    };
-    let prof_vals: Vec<f64> = starters.iter().filter_map(|p| p.professionalism.map(|v| v as f64)).collect();
-    let xi_professionalism = (!prof_vals.is_empty()).then(|| round2(prof_vals.iter().sum::<f64>() / prof_vals.len() as f64));
-
-    SquadProfile {
-        first_team_count: pool.len(),
-        xi_avg_age,
-        age_buckets: vec![
-            ProfileBucket { label: "≤ 21".into(), count: u21, tone: "info".into() },
-            ProfileBucket { label: "22 – 26".into(), count: a22_26, tone: "ok".into() },
-            ProfileBucket { label: "27 – 29".into(), count: a27_29, tone: "ok".into() },
-            ProfileBucket { label: "30+".into(), count: a30p, tone: "warn".into() },
-        ],
-        contract_buckets: vec![
-            ProfileBucket { label: "≤ 12m".into(), count: c_12m, tone: "bad".into() },
-            ProfileBucket { label: "1 – 2 yr".into(), count: c_1_2y, tone: "warn".into() },
-            ProfileBucket { label: "2 – 3 yr".into(), count: c_2_3y, tone: "info".into() },
-            ProfileBucket { label: "3+ yr".into(), count: c_3yp, tone: "ok".into() },
-        ],
-        xi_strengths,
-        xi_weaknesses,
-        xi_consistency: avg_attr("consistency"),
-        xi_important_matches: avg_attr("important_matches"),
-        xi_professionalism,
-        xi_injury_proneness: avg_attr("injury_proneness"),
+        Ok((
+            Some(LeagueBenchmark {
+                league_name,
+                club_count: rows.len(),
+                avg_ca: round2(mine.avg_ca),
+                league_avg_ca,
+                ca_rank,
+                avg_pa: round2(mine.avg_pa),
+                league_avg_pa,
+                pa_rank,
+                avg_age: round2(mine.avg_age),
+                league_avg_age,
+                weekly_wage: mine.wage,
+                league_avg_wage,
+                wage_rank,
+                total_value: mine.value,
+                league_avg_value,
+                value_rank,
+            }),
+            league_attrs,
+        ))
     }
 }
