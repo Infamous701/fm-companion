@@ -61,7 +61,13 @@
   display: grid;
   grid-template-columns: minmax(400px, 560px) minmax(460px, 1fr) minmax(400px, 560px);
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
+}
+
+.sa-formations-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .sa-top-grid[data-cols="2"] {
@@ -278,11 +284,12 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
 }
 
 .sa-preview-card .squad-pitch {
   max-width: 520px;
-  margin: 0 auto;
+  margin: auto;
 }
 
 .sa-preview-meta {
