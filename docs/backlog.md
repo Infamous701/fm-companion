@@ -22,6 +22,10 @@ discussed, not done), **decided against** (said no, with the reason, so it does 
 
 ## 2. Features not built
 
+### Squad Analysis — league-relative Tactic Fit thresholds (deferred 2026-11-30)
+
+Today `analyze_tactic_instructions()` in `crates/fm-store/src/squad_analysis.rs` uses fixed attribute cutoffs (e.g. Work Rate / Stamina `≤ 10` for pressing, DC Pace / Acc `≤ 11` for Higher Defensive Line, Passing/First Touch/Composure `< 11` for Shorter Passing). In lower leagues, fixed cutoffs can over-flag starters who are actually above average for their division. Wanted later: calibrate visible-attribute tactic-fit checks against the club's division (`team.competition_uid`) averages (e.g. DC Pace vs league ST avg Pace, ST Jumping vs league DC avg Jumping, pressing/buildup stats vs league first-team avg), while keeping absolute/hidden checks (familiarity `< 15`, contracts, 3Y decline, hidden attributes) fixed.
+
 ### Best XI toggle on the Squad screen (deferred 2026-11-24)
 
 The Squad screen displays the user's picked XI read from the `.fm` save file (`My XI`), falling back to the computed XI only when no picked starters are stored yet. A UI toggle (`My XI | Best XI`) to switch to the highest-scoring lineup on demand was removed from the toolbar at the user's request (`SquadSelection::Best` remains in `fm-store` and `fm-app` if re-enabled later).
