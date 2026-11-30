@@ -51,7 +51,12 @@ export function SquadAnalysis({
   const [playerFilter, setPlayerFilter] = useState<PlayerConcernFilter>("all");
 
   const selectedFormation: FormationFit | null =
-    view.formations.find((f) => f.name === selectedName) ?? view.formations[0] ?? null;
+    view.formations.find((f) => f.name === selectedName) ??
+    (view.current_formation && view.current_formation.name === selectedName
+      ? view.current_formation
+      : null) ??
+    view.formations[0] ??
+    null;
 
   const counts = concernCounts(view.concerns);
   const visibleConcerns = filterConcerns(view.concerns, concernFilter);
@@ -90,6 +95,7 @@ export function SquadAnalysis({
         )}
 
         <section className="card sa-formations-card" aria-label="Best formations for your squad">
+          <div className="sa-formations-inner">
           <div className="sa-card-head">
             <h3>Best Formations</h3>
             <div className="sa-controls">
@@ -190,60 +196,115 @@ export function SquadAnalysis({
               No valid formations match these filters and pinned players. Try unlocking a position or clearing a pin.
             </p>
           ) : (
-            <table className="sa-formations-table">
-              <thead>
-                <tr>
-                  <th>Formation</th>
-                  <th className="num">XI Avg</th>
-                  <th className="num">vs Current</th>
-                  <th>Top 11 Fit</th>
-                  <th className="num">Weakest</th>
-                </tr>
-              </thead>
-              <tbody>
-                {view.formations.map((f, idx) => {
-                  const isSel = selectedFormation?.name === f.name;
-                  const delta = formatFormationDelta(f);
-                  const sign =
-                    f.is_current || f.delta_vs_current === null || Math.abs(f.delta_vs_current) < 0.005
-                      ? "flat"
-                      : f.delta_vs_current > 0
-                        ? "pos"
-                        : "neg";
-                  const topFit = formatTop11Fit(f);
-                  return (
+            <div className="sa-formations-scroll">
+              <table className="sa-formations-table">
+                <thead>
+                  <tr>
+                    <th>Formation</th>
+                    <th className="num">XI Avg</th>
+                    <th className="num">vs Current</th>
+                    <th>Top 11 Fit</th>
+                    <th className="num">Weakest</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {view.formations.map((f, idx) => {
+                    const isSel = selectedFormation?.name === f.name;
+                    const delta = formatFormationDelta(f);
+                    const sign =
+                      f.is_current || f.delta_vs_current === null || Math.abs(f.delta_vs_current) < 0.005
+                        ? "flat"
+                        : f.delta_vs_current > 0
+                          ? "pos"
+                          : "neg";
+                    const topFit = formatTop11Fit(f);
+                    return (
+                      <tr
+                        key={f.name}
+                        data-selected={isSel}
+                        onClick={() => setSelectedName(f.name)}
+                      >
+                        <td>
+                          <div className="sa-form-name">
+                            <span className="sa-rank">#{idx + 1}</span>
+                            <span>{f.name}</span>
+                            {f.is_current && <span className="sa-current-badge">Current</span>}
+                          </div>
+                        </td>
+                        <td className={`num rated ${ratingBand(f.xi_avg)}`}>{f.xi_avg.toFixed(2)}</td>
+                        <td className="num">
+                          <span className="sa-delta" data-sign={sign}>
+                            {delta}
+                          </span>
+                        </td>
+                        <td>
+                          <span className="sa-top11-badge" data-full={f.top11_fit === 11}>
+                            {topFit.badge}
+                          </span>
+                          {topFit.dropped && (
+                            <span className="sa-dropped-note"> · {topFit.dropped}</span>
+                          )}
+                        </td>
+                        <td className="num">
+                          {f.weakest_position && f.weakest_score !== null ? (
+                            <span className="muted">
+                              {f.weakest_position}{" "}
+                              <strong className={`rated ${ratingBand(f.weakest_score)}`}>
+                                {f.weakest_score.toFixed(2)}
+                              </strong>
+                            </span>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {view.current_formation && (() => {
+            const cur = view.current_formation;
+            const curTopFit = formatTop11Fit(cur);
+            const isSel = selectedFormation?.name === cur.name;
+            return (
+              <div className="sa-current-footer" aria-label="Your current formation">
+                <div className="sa-current-footer-label">Your Formation</div>
+                <table className="sa-formations-table sa-current-table">
+                  <tbody>
                     <tr
-                      key={f.name}
                       data-selected={isSel}
-                      onClick={() => setSelectedName(f.name)}
+                      onClick={() => setSelectedName(cur.name)}
                     >
                       <td>
                         <div className="sa-form-name">
-                          <span className="sa-rank">#{idx + 1}</span>
-                          <span>{f.name}</span>
-                          {f.is_current && <span className="sa-current-badge">Current</span>}
+                          <span className="sa-rank">
+                            {view.current_formation_rank != null ? `#${view.current_formation_rank}` : "—"}
+                          </span>
+                          <span>{cur.name}</span>
+                          <span className="sa-current-badge">Current</span>
                         </div>
                       </td>
-                      <td className={`num rated ${ratingBand(f.xi_avg)}`}>{f.xi_avg.toFixed(2)}</td>
+                      <td className={`num rated ${ratingBand(cur.xi_avg)}`}>{cur.xi_avg.toFixed(2)}</td>
                       <td className="num">
-                        <span className="sa-delta" data-sign={sign}>
-                          {delta}
-                        </span>
+                        <span className="sa-delta" data-sign="flat">Current</span>
                       </td>
                       <td>
-                        <span className="sa-top11-badge" data-full={f.top11_fit === 11}>
-                          {topFit.badge}
+                        <span className="sa-top11-badge" data-full={cur.top11_fit === 11}>
+                          {curTopFit.badge}
                         </span>
-                        {topFit.dropped && (
-                          <span className="sa-dropped-note"> · {topFit.dropped}</span>
+                        {curTopFit.dropped && (
+                          <span className="sa-dropped-note"> · {curTopFit.dropped}</span>
                         )}
                       </td>
                       <td className="num">
-                        {f.weakest_position && f.weakest_score !== null ? (
+                        {cur.weakest_position && cur.weakest_score !== null ? (
                           <span className="muted">
-                            {f.weakest_position}{" "}
-                            <strong className={`rated ${ratingBand(f.weakest_score)}`}>
-                              {f.weakest_score.toFixed(2)}
+                            {cur.weakest_position}{" "}
+                            <strong className={`rated ${ratingBand(cur.weakest_score)}`}>
+                              {cur.weakest_score.toFixed(2)}
                             </strong>
                           </span>
                         ) : (
@@ -251,11 +312,12 @@ export function SquadAnalysis({
                         )}
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })()}
+          </div>
         </section>
 
         {selectedFormation && (

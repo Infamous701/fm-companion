@@ -624,7 +624,7 @@ export type PlayerConcerns = { uid: number, name: string, short_name: string, po
 
 export type AttributePillar = { key: string, label: string, avg: number, squad_avg: number, status: PillarStatus, };
 
-export type SquadAnalysisView = { club_uid: number, club_name: string, game_date: string, mode: SquadMode, needs_rescan: boolean, tactic: TacticInfo | null, current_formation: FormationFit | null, formations: Array<FormationFit>, squad_players: Array<SquadPlayerOption>, pillars: Array<AttributePillar>, concerns: Array<SquadConcern>, player_concerns: Array<PlayerConcerns>, };
+export type SquadAnalysisView = { club_uid: number, club_name: string, game_date: string, mode: SquadMode, needs_rescan: boolean, tactic: TacticInfo | null, current_formation: FormationFit | null, current_formation_rank: number | null, formations: Array<FormationFit>, squad_players: Array<SquadPlayerOption>, pillars: Array<AttributePillar>, concerns: Array<SquadConcern>, player_concerns: Array<PlayerConcerns>, };
 
 export type TacticInfo = { name: string, 
 /**

@@ -184,6 +184,7 @@ pub struct SquadAnalysisView {
     pub needs_rescan: bool,
     pub tactic: Option<TacticInfo>,
     pub current_formation: Option<FormationFit>,
+    pub current_formation_rank: Option<usize>,
     pub formations: Vec<FormationFit>,
     pub squad_players: Vec<SquadPlayerOption>,
     pub pillars: Vec<AttributePillar>,
@@ -421,9 +422,12 @@ fn name_formation(
     if wb > 0 {
         tags.push("WB".into());
     }
-    if wg == 2 && amc == 0 {
+    let collapsed_front =
+        front_three && (dm > 0 && mc > 0 || mid_line == 3 || mid_line == 2)
+        || (!(dm > 0 && mc > 0) && amc == 0 && wg == 2 && st == 2 && mid_line == 2);
+    if wg == 2 && collapsed_front {
         tags.push("Wide".into());
-    } else if wg == 2 && amc > 0 {
+    } else if wg == 2 {
         tags.push("AM Wide".into());
     } else if wm == 2 && base != "4-4-2" {
         tags.push("Wide".into());
@@ -711,6 +715,7 @@ impl Store {
                 needs_rescan: true,
                 tactic: squad.tactic,
                 current_formation: None,
+                current_formation_rank: None,
                 formations: Vec::new(),
                 squad_players: Vec::new(),
                 pillars: Vec::new(),
@@ -822,17 +827,9 @@ impl Store {
             f.fit_score = round2(f.fit_score);
         }
 
-        // Keep top 12 formations + always retain the current formation if it ranked lower.
-        if formations.len() > 12 {
-            let cur_pos_idx = formations.iter().position(|f| f.is_current);
-            let mut kept: Vec<FormationFit> = formations.iter().take(12).cloned().collect();
-            if let Some(idx) = cur_pos_idx {
-                if idx >= 12 {
-                    kept.push(formations[idx].clone());
-                }
-            }
-            formations = kept;
-        }
+        // Record the current formation's 1-based rank among all evaluated shapes, then keep top 15.
+        let current_formation_rank = formations.iter().position(|f| f.is_current).map(|i| i + 1);
+        formations.truncate(15);
 
         let by_uid: HashMap<u32, &ClubPlayer> = players.iter().map(|p| (p.uid, p)).collect();
 
@@ -1235,6 +1232,7 @@ impl Store {
             needs_rescan: false,
             tactic: squad.tactic,
             current_formation,
+            current_formation_rank,
             formations,
             squad_players,
             pillars,
