@@ -183,6 +183,7 @@ pub struct SquadAnalysisView {
     pub mode: SquadMode,
     pub needs_rescan: bool,
     pub tactic: Option<TacticInfo>,
+    pub current_formation: Option<FormationFit>,
     pub formations: Vec<FormationFit>,
     pub squad_players: Vec<SquadPlayerOption>,
     pub pillars: Vec<AttributePillar>,
@@ -709,6 +710,7 @@ impl Store {
                 mode,
                 needs_rescan: true,
                 tactic: squad.tactic,
+                current_formation: None,
                 formations: Vec::new(),
                 squad_players: Vec::new(),
                 pillars: Vec::new(),
@@ -764,14 +766,27 @@ impl Store {
             })
             .collect();
 
-        // Always compute the user's current shape baseline (unpinned) for delta_vs_current,
-        // and include the current shape in the list if it wasn't generated and fits pins.
-        let current_baseline_avg = current_positions.as_ref().and_then(|cur_pos| {
-            (cur_pos.len() == 11)
-                .then(|| score_formation("Current", cur_pos, true, false, &players, &top11, &[], mode))
-                .flatten()
-                .map(|f| f.xi_avg)
+        // Always compute the user's current shape baseline (unpinned) for delta_vs_current
+        // and for the left-hand Current Formation preview pitch.
+        let mut current_formation = current_positions.as_ref().and_then(|cur_pos| {
+            if cur_pos.len() != 11 {
+                return None;
+            }
+            let cur_name = generated
+                .iter()
+                .find(|g| current_sig.as_ref().is_some_and(|sig| shape_signature(&g.positions) == *sig))
+                .map(|g| g.name.clone())
+                .or_else(|| squad.tactic.as_ref().map(|t| t.name.clone()))
+                .unwrap_or_else(|| "Current tactic".into());
+            score_formation(&cur_name, cur_pos, true, false, &players, &top11, &[], mode)
         });
+        let current_baseline_avg = current_formation.as_ref().map(|f| f.xi_avg);
+        if let Some(cf) = current_formation.as_mut() {
+            cf.delta_vs_current = Some(0.0);
+            cf.xi_avg = round2(cf.xi_avg);
+            cf.xi_total = round2(cf.xi_total);
+            cf.fit_score = round2(cf.fit_score);
+        }
 
         if let Some(cur_pos) = current_positions.as_ref() {
             if !matched_current && cur_pos.len() == 11 && opts.back_line == BackLineFilter::All {
@@ -1219,6 +1234,7 @@ impl Store {
             mode,
             needs_rescan: false,
             tactic: squad.tactic,
+            current_formation,
             formations,
             squad_players,
             pillars,

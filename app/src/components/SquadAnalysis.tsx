@@ -79,12 +79,17 @@ export function SquadAnalysis({
     <div className="sa-view">
       <TacticInstructionsStrip view={view} />
 
-      <div className="sa-top-grid">
-        {selectedFormation && (
-          <FormationPreviewCard formation={selectedFormation} mode={view.mode} onOpen={onOpen} />
+      <div className="sa-top-grid" data-cols={view.current_formation ? "3" : "2"}>
+        {view.current_formation && (
+          <FormationPreviewCard
+            formation={view.current_formation}
+            subtitle="Current Formation"
+            mode={view.mode}
+            onOpen={onOpen}
+          />
         )}
 
-        <section className="card" aria-label="Best formations for your squad">
+        <section className="card sa-formations-card" aria-label="Best formations for your squad">
           <div className="sa-card-head">
             <h3>Best Formations</h3>
             <div className="sa-controls">
@@ -252,6 +257,15 @@ export function SquadAnalysis({
             </table>
           )}
         </section>
+
+        {selectedFormation && (
+          <FormationPreviewCard
+            formation={selectedFormation}
+            subtitle="Selected Formation"
+            mode={view.mode}
+            onOpen={onOpen}
+          />
+        )}
       </div>
 
       <section className="card" aria-label="Areas of concern">
@@ -435,20 +449,22 @@ function TacticInstructionsStrip({ view }: { view: SquadAnalysisView }) {
 
 function FormationPreviewCard({
   formation,
+  subtitle,
   mode,
   onOpen,
 }: {
   formation: FormationFit;
+  subtitle?: string;
   mode: SquadMode;
   onOpen: (uid: number) => void;
 }) {
   const spots = slotSpots(formation.positions);
   const modeLabel = mode === "forecast" ? "3Y Forecast" : mode === "pa" ? "At PA" : "Current";
   return (
-    <section className="card sa-preview-card" aria-label={`Best XI for ${formation.name}`}>
+    <section className="card sa-preview-card" aria-label={`${subtitle ?? "Best XI"}: ${formation.name}`}>
       <div className="sa-card-head">
         <h3>{formation.name}</h3>
-        <span className="muted">{modeLabel} Best XI</span>
+        <span className="muted">{subtitle ? `${subtitle} · ${modeLabel}` : `${modeLabel} Best XI`}</span>
       </div>
       <div className="sa-preview-meta">
         <span>

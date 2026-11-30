@@ -45,7 +45,7 @@ export function slotSpots(positions: string[]): { x: number; y: number }[] {
     if (fiveBack && p === "DR" && n === 1) return { x: 89, y: 74.5 };
 
     // Lift a 3-CB line slightly when a GK is present so the central CB clears the GK's score badge.
-    const y = p === "DC" && threeDc && hasGk ? 77 : spot.y;
+    const y = p === "DC" && threeDc && hasGk ? 75 : spot.y;
 
     if (n === 1) return { x: spot.x, y };
     let step = n === 2 ? 30 : n === 3 ? 25 : 20;
