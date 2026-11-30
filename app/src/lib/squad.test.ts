@@ -31,6 +31,14 @@ describe("slotSpots", () => {
       expect(s.x).toBeLessThanOrEqual(95);
     }
   });
+
+  it("spaces a 5-defender back line (DR + 3 DC + DL) evenly without overlap and clears GK", () => {
+    const spots = slotSpots(["GK", "DR", "DC", "DC", "DC", "DL", "MC", "MC", "AMR", "AML", "ST"]);
+    const [gk, dr, rcb, cb, lcb, dl] = spots;
+    expect([dl.x, lcb.x, cb.x, rcb.x, dr.x]).toEqual([11, 30, 50, 70, 89]);
+    expect(dr.y).toBeLessThan(cb.y);
+    expect(gk.y - cb.y).toBeGreaterThanOrEqual(15);
+  });
 });
 
 describe("labels", () => {

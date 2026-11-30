@@ -26,16 +26,33 @@ const clamp = (x: number) => Math.min(95, Math.max(5, x));
 export function slotSpots(positions: string[]): { x: number; y: number }[] {
   const total = new Map<string, number>();
   for (const p of positions) total.set(p, (total.get(p) ?? 0) + 1);
+  const hasFullBacks = (total.get("DL") ?? 0) > 0 || (total.get("DR") ?? 0) > 0;
+  const hasWideMids = (total.get("ML") ?? 0) > 0 || (total.get("MR") ?? 0) > 0;
+  const hasGk = (total.get("GK") ?? 0) > 0;
+  const threeDc = (total.get("DC") ?? 0) >= 3;
+  const fiveBack = threeDc && hasFullBacks;
+
   const seen = new Map<string, number>();
   return positions.map((p) => {
     const spot = POSITION_SPOTS[p] ?? { x: 50, y: 50 };
     const n = total.get(p) ?? 1;
     const i = seen.get(p) ?? 0;
     seen.set(p, i + 1);
-    if (n === 1) return { ...spot };
-    const step = n === 2 ? 30 : n === 3 ? 25 : 20;
+
+    // In a 5-defender back line (DL/DR + 3 DC), push full-backs wider & slightly higher and
+    // tighten the 3 DCs so all 5 defenders have even horizontal spacing without overlapping.
+    if (fiveBack && p === "DL" && n === 1) return { x: 11, y: 74.5 };
+    if (fiveBack && p === "DR" && n === 1) return { x: 89, y: 74.5 };
+
+    // Lift a 3-CB line slightly when a GK is present so the central CB clears the GK's score badge.
+    const y = p === "DC" && threeDc && hasGk ? 77 : spot.y;
+
+    if (n === 1) return { x: spot.x, y };
+    let step = n === 2 ? 30 : n === 3 ? 25 : 20;
+    if (p === "DC" && fiveBack) step = 20;
+    if (p === "MC" && n === 3 && hasWideMids) step = 20;
     // FM stores same-position slots right-to-left (e.g. right DC before left DC, right MC before left MC).
-    return { x: clamp(spot.x + ((n - 1) / 2 - i) * step), y: spot.y };
+    return { x: clamp(spot.x + ((n - 1) / 2 - i) * step), y };
   });
 }
 
