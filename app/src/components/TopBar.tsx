@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { ThemePrefs } from "../lib/theme";
 import { useApp } from "../lib/context";
+import { useGlobalLoading } from "../lib/loading";
 import { describeScan } from "../lib/scanBar";
 import type { SearchAsk } from "../lib/search";
 import { SearchBar } from "./SearchBar";
@@ -28,6 +29,7 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
   onRequest: (r: SearchAsk) => void;
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const loading = useGlobalLoading();
   // Ctrl+, opens the settings; Alt+1..Alt+6 switches top-level screens
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -78,6 +80,7 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
         </button>
       </div>
       {settingsOpen && <SettingsDialog theme={theme} onTheme={onTheme} onClose={() => setSettingsOpen(false)} />}
+      {loading && <div className="topnav-loader" role="progressbar" aria-label="Loading" aria-busy="true" />}
     </header>
   );
 }

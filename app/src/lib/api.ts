@@ -2,6 +2,7 @@
 // bindings.ts, which is generated from the Rust types (cargo test -p fm-app --test bindings).
 
 import { invoke } from "@tauri-apps/api/core";
+import { beginLoad, endLoad } from "./loading";
 import type {
   AppSummary,
   AtPa,
@@ -43,11 +44,26 @@ import type {
 /** A command failed: the message is already written for the user. */
 export class ApiError extends Error {}
 
+/** Commands that run in the background or silently and should not show the global loading bar. */
+const QUIET_COMMANDS = new Set([
+  "scan_status",
+  "show_window",
+  "setting_get",
+  "setting_set",
+  "photos_status",
+  "layout_status_cmd",
+  "person_photo",
+]);
+
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  const track = !QUIET_COMMANDS.has(command);
+  if (track) beginLoad();
   try {
     return await invoke<T>(command, args);
   } catch (e) {
     throw new ApiError(typeof e === "string" ? e : e instanceof Error ? e.message : String(e));
+  } finally {
+    if (track) endLoad();
   }
 }
 

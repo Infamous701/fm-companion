@@ -284,6 +284,7 @@
 /* ---- top bar ---- */
 
 .topnav {
+  position: relative;
   flex: none;
   z-index: 20;
   display: flex;
@@ -293,6 +294,52 @@
   padding: 0 12px;
   background: var(--sunken);
   border-bottom: 1px solid var(--border);
+}
+
+/* Slim indeterminate global loading bar along the bottom edge of the top bar */
+.topnav-loader {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--accent-soft);
+}
+
+.topnav-loader::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -35%;
+  width: 35%;
+  background: var(--accent);
+  animation: topnav-load 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes topnav-load {
+  0% {
+    left: -35%;
+    width: 35%;
+  }
+  50% {
+    left: 35%;
+    width: 45%;
+  }
+  100% {
+    left: 100%;
+    width: 25%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topnav-loader::after {
+    left: 0;
+    width: 100%;
+    animation: none;
+  }
 }
 
 .top-links {
