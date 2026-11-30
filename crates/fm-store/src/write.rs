@@ -28,6 +28,70 @@ const CURRENT_STATE: [&str; 17] = [
     "nation",
 ];
 
+/// Large per-player detail tables that are updated incrementally when re-scanning the same save
+/// and <= 30% of players changed, avoiding 15M-row deletes + index rebuilds on massive databases.
+const HEAVY_PLAYER_TABLES: [&str; 3] = ["player_role", "player_attribute", "player_position"];
+
+fn fnv1a_init() -> u64 {
+    0xcbf29ce484222325
+}
+
+fn fnv1a_bytes(mut h: u64, bytes: &[u8]) -> u64 {
+    for &b in bytes {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
+fn hash_player_attrs(attr_ids: &[i64], attrs: &[u8], pos_keys: &[String], positions: &[u8]) -> i64 {
+    let mut h = fnv1a_init();
+    for (&id, &v) in attr_ids.iter().zip(attrs) {
+        h = fnv1a_bytes(h, &id.to_le_bytes());
+        h = fnv1a_bytes(h, &[v]);
+    }
+    h = fnv1a_bytes(h, &[0xff]);
+    for (k, &r) in pos_keys.iter().zip(positions) {
+        h = fnv1a_bytes(h, k.as_bytes());
+        h = fnv1a_bytes(h, &[0, r]);
+    }
+    h as i64
+}
+
+#[allow(clippy::too_many_arguments)]
+fn hash_player_roles(
+    attrs_hash: i64,
+    ca: u16,
+    pa: u16,
+    best_pos: Option<&str>,
+    age_years: Option<f64>,
+    prof: Option<i64>,
+    amb: Option<i64>,
+    club_uid: Option<u32>,
+    team_type: Option<i64>,
+    tf: f64,
+    yf: f64,
+    club_avg_ca: Option<f64>,
+) -> i64 {
+    let mut h = fnv1a_init();
+    h = fnv1a_bytes(h, &attrs_hash.to_le_bytes());
+    h = fnv1a_bytes(h, &ca.to_le_bytes());
+    h = fnv1a_bytes(h, &pa.to_le_bytes());
+    h = fnv1a_bytes(h, best_pos.unwrap_or("").as_bytes());
+    h = fnv1a_bytes(h, &[0]);
+    let age_bucket: i64 = age_years.map(|a| (a * 100.0).round() as i64).unwrap_or(-1);
+    h = fnv1a_bytes(h, &age_bucket.to_le_bytes());
+    h = fnv1a_bytes(h, &prof.unwrap_or(-1).to_le_bytes());
+    h = fnv1a_bytes(h, &amb.unwrap_or(-1).to_le_bytes());
+    h = fnv1a_bytes(h, &club_uid.map(|c| c as i64).unwrap_or(-1).to_le_bytes());
+    h = fnv1a_bytes(h, &team_type.unwrap_or(-1).to_le_bytes());
+    h = fnv1a_bytes(h, &(tf.round() as i64).to_le_bytes());
+    h = fnv1a_bytes(h, &(yf.round() as i64).to_le_bytes());
+    let avg_bucket: i64 = club_avg_ca.map(|a| (a * 10.0).round() as i64).unwrap_or(-1);
+    h = fnv1a_bytes(h, &avg_bucket.to_le_bytes());
+    h as i64
+}
+
 /// The values a history row tracks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Tracked {
@@ -373,14 +437,80 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         ],
     )?;
     let scan_id = tx.last_insert_rowid();
+    let player_ids = attribute_ids(tx, "player", &data.player_attribute_keys)?;
+    let staff_ids = attribute_ids(tx, "staff", &data.staff_attribute_keys)?;
+
+    // Check whether we can take the incremental diff path for the 3 large player tables
+    // (player_attribute, player_position, player_role): same save_id as the previous scan,
+    // hashes already stored, and <= 30% of players added/removed/changed.
+    let prev_scan_save: Option<i64> = tx
+        .query_row("SELECT save_id FROM scan WHERE scan_id < ?1 ORDER BY scan_id DESC LIMIT 1", params![scan_id], |r| r.get(0))
+        .optional()?;
+    let prev_players: HashMap<u32, (i64, i64, Option<i64>)> = if prev_scan_save == Some(save_id) {
+        let mut st = tx.prepare(
+            "SELECT person_uid, attrs_hash, roles_hash, forecast_ca
+             FROM player
+             WHERE attrs_hash IS NOT NULL AND roles_hash IS NOT NULL",
+        )?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, u32>(0)?, (r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, Option<i64>>(3)?))))?;
+        let mut m = HashMap::new();
+        for r in rows {
+            let (uid, vals) = r?;
+            m.insert(uid, vals);
+        }
+        m
+    } else {
+        HashMap::new()
+    };
+
+    let mut new_attrs_hash: HashMap<u32, i64> = HashMap::with_capacity(players);
+    for p in &data.people {
+        if let Some(pl) = &p.player {
+            new_attrs_hash.insert(p.uid, hash_player_attrs(&player_ids, &pl.attributes, &data.position_keys, &pl.positions));
+        }
+    }
+
+    let mut removed_player_uids: Vec<u32> = Vec::new();
+    let mut attrs_changed_uids: Vec<u32> = Vec::new();
+    let mut attrs_changed_set: std::collections::HashSet<u32> = std::collections::HashSet::new();
+    let use_incremental = if !prev_players.is_empty() && !new_attrs_hash.is_empty() {
+        for &uid in prev_players.keys() {
+            if !new_attrs_hash.contains_key(&uid) {
+                removed_player_uids.push(uid);
+            }
+        }
+        let mut added_or_changed = removed_player_uids.len();
+        for (&uid, &ah) in &new_attrs_hash {
+            match prev_players.get(&uid) {
+                Some(&(prev_ah, _, _)) if prev_ah == ah => {}
+                Some(_) => {
+                    attrs_changed_uids.push(uid);
+                    attrs_changed_set.insert(uid);
+                    added_or_changed += 1;
+                }
+                None => {
+                    attrs_changed_set.insert(uid);
+                    added_or_changed += 1;
+                }
+            }
+        }
+        added_or_changed * 100 <= new_attrs_hash.len().max(1) * 30
+    } else {
+        false
+    };
     ph.end("history read");
 
     // ---- replace current state
-    // Bulk load: drop the secondary indexes of the current-state tables, load, then rebuild them
-    // from their own definitions. Rebuilding sorts once instead of updating each index in random
-    // order for every row. Index changes are part of the transaction, so a rollback restores them.
+    // Bulk load: drop the secondary indexes of the tables we are replacing, load, then rebuild them.
+    // On the incremental path we keep player_attribute, player_position, and player_role (plus their
+    // indexes) intact and only touch changed/removed players.
+    let replaced_tables: Vec<&str> = CURRENT_STATE
+        .iter()
+        .copied()
+        .filter(|t| !use_incremental || !HEAVY_PLAYER_TABLES.contains(t))
+        .collect();
     let indexes: Vec<(String, String)> = {
-        let tables = CURRENT_STATE.map(|t| format!("'{t}'")).join(", ");
+        let tables = replaced_tables.iter().map(|t| format!("'{t}'")).collect::<Vec<_>>().join(", ");
         let mut st = tx.prepare(&format!(
             "SELECT name, sql FROM sqlite_master
              WHERE type = 'index' AND sql IS NOT NULL AND tbl_name IN ({tables})"
@@ -391,8 +521,22 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
     for (name, _) in &indexes {
         tx.execute(&format!("DROP INDEX \"{name}\""), [])?;
     }
-    for table in CURRENT_STATE {
+    for table in &replaced_tables {
         tx.execute(&format!("DELETE FROM {table}"), [])?;
+    }
+    if use_incremental {
+        let mut del_attr = tx.prepare("DELETE FROM player_attribute WHERE person_uid = ?1")?;
+        let mut del_pos = tx.prepare("DELETE FROM player_position WHERE person_uid = ?1")?;
+        let mut del_role = tx.prepare("DELETE FROM player_role WHERE person_uid = ?1")?;
+        for &uid in &removed_player_uids {
+            del_attr.execute(params![uid])?;
+            del_pos.execute(params![uid])?;
+            del_role.execute(params![uid])?;
+        }
+        for &uid in &attrs_changed_uids {
+            del_attr.execute(params![uid])?;
+            del_pos.execute(params![uid])?;
+        }
     }
     ph.end("delete");
 
@@ -457,9 +601,6 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         }
     }
 
-    let player_ids = attribute_ids(tx, "player", &data.player_attribute_keys)?;
-    let staff_ids = attribute_ids(tx, "staff", &data.staff_attribute_keys)?;
-
     let mut snapshots_written = 0;
     {
         let mut person = tx.prepare(
@@ -477,8 +618,8 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         let mut player = tx.prepare(
             "INSERT INTO player (person_uid, current_ability, potential_ability, home_reputation,
                                  current_reputation, world_reputation, height_cm, left_foot, right_foot, morale,
-                                 value, value_is_estimate, best_position)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                                 value, value_is_estimate, best_position, forecast_ca, attrs_hash, roles_hash)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
         )?;
         let mut position = tx.prepare("INSERT INTO player_position (person_uid, position, rating) VALUES (?1, ?2, ?3)")?;
         let mut p_attr =
@@ -542,6 +683,12 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
             }
 
             let tracked = if let Some(pl) = &p.player {
+                let ah = new_attrs_hash.get(&p.uid).copied();
+                let (prev_rh, prev_fca) = if use_incremental {
+                    prev_players.get(&p.uid).map(|&(_, rh, fca)| (Some(rh), fca)).unwrap_or((None, None))
+                } else {
+                    (None, None)
+                };
                 player.execute(params![
                     p.uid,
                     pl.current_ability,
@@ -556,12 +703,17 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
                     pl.value,
                     pl.value_is_estimate,
                     pl.best_position,
+                    prev_fca,
+                    ah,
+                    prev_rh,
                 ])?;
-                for (key, rating) in data.position_keys.iter().zip(&pl.positions) {
-                    position.execute(params![p.uid, key, rating])?;
-                }
-                for (id, value) in player_ids.iter().zip(&pl.attributes) {
-                    p_attr.execute(params![p.uid, id, value])?;
+                if !use_incremental || attrs_changed_set.contains(&p.uid) {
+                    for (key, rating) in data.position_keys.iter().zip(&pl.positions) {
+                        position.execute(params![p.uid, key, rating])?;
+                    }
+                    for (id, value) in player_ids.iter().zip(&pl.attributes) {
+                        p_attr.execute(params![p.uid, id, value])?;
+                    }
                 }
                 Tracked { ca: pl.current_ability, pa: pl.potential_ability, value: pl.value, club: club_uid }
             } else if let Some(stf) = &p.staff {
@@ -668,25 +820,61 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         let mut st = tx.prepare(
             "INSERT INTO player_role (person_uid, position, role, score, score_at_pa, score_forecast) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         )?;
-        let mut upd_forecast_ca = tx.prepare("UPDATE player SET forecast_ca = ?2 WHERE person_uid = ?1")?;
+        let mut del_role = tx.prepare("DELETE FROM player_role WHERE person_uid = ?1")?;
+        let mut upd_forecast_ca = tx.prepare("UPDATE player SET forecast_ca = ?2, roles_hash = ?3 WHERE person_uid = ?1")?;
         let mut players: Vec<&crate::data::Person> = data.people.iter().filter(|p| p.player.is_some()).collect();
         players.sort_unstable_by_key(|p| p.uid);
+
+        // Compute new roles_hash for every player and filter down to only those whose role/forecast
+        // inputs actually changed when taking the incremental path.
+        let mut work_players: Vec<(&crate::data::Person, i64, bool)> = Vec::new();
+        for &p in &players {
+            let pl = p.player.as_ref().expect("filtered above");
+            let ah = new_attrs_hash.get(&p.uid).copied().unwrap_or(0);
+            let ctx = player_ctx.get(&p.uid);
+            let age_years = ctx.and_then(|c| c.age_years);
+            let (tf, yf, club_avg_ca) = ctx
+                .and_then(|c| c.club_uid)
+                .and_then(|cid| club_dev.get(&cid).copied())
+                .unwrap_or((10.0, 10.0, None));
+            let rh = hash_player_roles(
+                ah,
+                pl.current_ability,
+                pl.potential_ability,
+                pl.best_position.as_deref(),
+                age_years,
+                ctx.and_then(|c| c.prof),
+                ctx.and_then(|c| c.amb),
+                ctx.and_then(|c| c.club_uid),
+                ctx.and_then(|c| c.team_type),
+                tf,
+                yf,
+                club_avg_ca,
+            );
+            let existed = prev_players.contains_key(&p.uid);
+            if use_incremental && prev_players.get(&p.uid).map(|x| x.1) == Some(rh) {
+                continue;
+            }
+            work_players.push((p, rh, existed));
+        }
 
         // Compute 3-year forecasts and role scores in parallel across CPU cores, then insert in
         // sorted uid order for optimal SQLite B-tree locality.
         let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).min(16);
-        let chunk_size = (players.len() / threads).max(256);
-        let computed_chunks: Vec<_> =
+        let chunk_size = (work_players.len() / threads).max(256);
+        let computed_chunks: Vec<_> = if work_players.is_empty() {
+            Vec::new()
+        } else {
             std::thread::scope(|scope| {
                 let mut handles = Vec::new();
-                for chunk in players.chunks(chunk_size) {
+                for chunk in work_players.chunks(chunk_size) {
                     let attr_keys = &data.player_attribute_keys;
                     let pos_keys = &data.position_keys;
                     let player_ctx = &player_ctx;
                     let club_dev = &club_dev;
                     handles.push(scope.spawn(move || {
                         let mut out = Vec::with_capacity(chunk.len());
-                        for &p in chunk {
+                        for &(p, rh, existed) in chunk {
                             let pl = p.player.as_ref().expect("filtered above");
                             let attributes: HashMap<String, f64> =
                                 attr_keys.iter().cloned().zip(pl.attributes.iter().map(|v| *v as f64)).collect();
@@ -731,19 +919,21 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
                                 age_years,
                                 forecast_ca,
                             );
-                            out.push((p.uid, forecast_ca, scores));
+                            out.push((p.uid, forecast_ca, rh, existed, scores));
                         }
                         out
                     }));
                 }
                 handles.into_iter().map(|h| h.join().expect("role scoring worker panicked")).collect()
-            });
+            })
+        };
 
         for chunk in computed_chunks {
-            for (uid, forecast_ca, scores) in chunk {
-                if let Some(f_ca) = forecast_ca {
-                    upd_forecast_ca.execute(params![uid, f_ca])?;
+            for (uid, forecast_ca, rh, existed, scores) in chunk {
+                if use_incremental && existed {
+                    del_role.execute(params![uid])?;
                 }
+                upd_forecast_ca.execute(params![uid, forecast_ca, rh])?;
                 for s in scores {
                     st.execute(params![uid, s.position, s.role, s.score, s.score_at_pa, s.score_forecast])?;
                 }

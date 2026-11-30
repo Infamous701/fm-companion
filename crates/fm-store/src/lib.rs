@@ -65,7 +65,7 @@ pub use user::{
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");
 /// The schema version this build understands.
-pub const SCHEMA_VERSION: i64 = 22;
+pub const SCHEMA_VERSION: i64 = 23;
 
 /// Migrations in order: `(version it upgrades to, SQL)`. Each runs in its own transaction and
 /// sets `schema_version` itself. An existing database is upgraded in place on open.
@@ -91,6 +91,7 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (20, include_str!("../../../db/migrations/020_staff_job_preferences.sql")),
     (21, include_str!("../../../db/migrations/021_staff_job_score.sql")),
     (22, include_str!("../../../db/migrations/022_tactic_instructions.sql")),
+    (23, include_str!("../../../db/migrations/023_player_diff_hashes.sql")),
 ];
 
 /// Runs one migration in its own transaction. With `check_foreign_keys`, any row that breaks a foreign key
@@ -334,6 +335,17 @@ impl Store {
                      UPDATE schema_version SET version = 21;",
                     false,
                 )
+            } else if *to == 23
+                && conn
+                    .query_row(
+                        "SELECT 1 FROM pragma_table_info('player') WHERE name = 'attrs_hash'",
+                        [],
+                        |_| Ok(true),
+                    )
+                    .optional()?
+                    .is_some()
+            {
+                run_migration(&conn, *to, "UPDATE schema_version SET version = 23;", false)
             } else {
                 run_migration(&conn, *to, sql, rebuilds_save)
             };

@@ -91,7 +91,7 @@ fn a_version_13_database_gains_an_empty_table_on_open() {
     }
     let s = Store::open(&t.0).unwrap();
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
-    assert_eq!(fm_store::SCHEMA_VERSION, 22);
+    assert_eq!(fm_store::SCHEMA_VERSION, 23);
     assert_eq!(count(&s, "SELECT COUNT(*) FROM player_role"), 0);
     assert!(count(&s, "SELECT COUNT(*) FROM player") > 0, "the players stay");
 }
