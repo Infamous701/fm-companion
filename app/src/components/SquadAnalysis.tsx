@@ -487,11 +487,6 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
   const { money } = useApp();
   const maxAge = Math.max(1, ...profile.age_buckets.map((b) => b.count));
   const maxContract = Math.max(1, ...profile.contract_buckets.map((b) => b.count));
-  const hasMentals =
-    profile.xi_consistency !== null ||
-    profile.xi_important_matches !== null ||
-    profile.xi_professionalism !== null ||
-    profile.xi_injury_proneness !== null;
   const { league } = profile;
 
   const fmtDelta = (d: number) => `${d > 0 ? "+" : ""}${d.toFixed(1)}`;
@@ -635,57 +630,6 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
                 </div>
               ))}
             </div>
-          </div>
-        </div>
-      )}
-
-      {hasMentals && (
-        <div className="sa-prof-block">
-          <div className="sa-prof-title">
-            <span>XI Hidden DNA</span>
-            <span>Avg / 20</span>
-          </div>
-          <div className="sa-mental-grid">
-            {profile.xi_consistency !== null && (
-              <div className="sa-mental-item">
-                <span className="muted">Consistency</span>
-                <strong className={`rated ${ratingBand(profile.xi_consistency)}`}>
-                  {profile.xi_consistency.toFixed(2)}
-                </strong>
-              </div>
-            )}
-            {profile.xi_important_matches !== null && (
-              <div className="sa-mental-item">
-                <span className="muted">Big Matches</span>
-                <strong className={`rated ${ratingBand(profile.xi_important_matches)}`}>
-                  {profile.xi_important_matches.toFixed(2)}
-                </strong>
-              </div>
-            )}
-            {profile.xi_professionalism !== null && (
-              <div className="sa-mental-item">
-                <span className="muted">Professionalism</span>
-                <strong className={`rated ${ratingBand(profile.xi_professionalism)}`}>
-                  {profile.xi_professionalism.toFixed(2)}
-                </strong>
-              </div>
-            )}
-            {profile.xi_injury_proneness !== null && (
-              <div className="sa-mental-item">
-                <span className="muted">Injury Prone</span>
-                <strong
-                  className={
-                    profile.xi_injury_proneness >= 13
-                      ? "sa-mental-bad"
-                      : profile.xi_injury_proneness >= 10
-                        ? "sa-mental-warn"
-                        : "sa-mental-ok"
-                  }
-                >
-                  {profile.xi_injury_proneness.toFixed(2)}
-                </strong>
-              </div>
-            )}
           </div>
         </div>
       )}

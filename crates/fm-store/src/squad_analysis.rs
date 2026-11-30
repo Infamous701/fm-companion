@@ -2032,17 +2032,17 @@ impl Store {
             .collect();
         keyed_avgs.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.1.cmp(b.1)));
 
-        let top3: Vec<(&str, &str, f64)> = keyed_avgs.iter().take(3).copied().collect();
-        let bot3: Vec<(&str, &str, f64)> = keyed_avgs.iter().rev().take(3).copied().collect();
-        let attr_keys: Vec<&str> = top3.iter().chain(bot3.iter()).map(|x| x.0).collect();
+        let top5: Vec<(&str, &str, f64)> = keyed_avgs.iter().take(5).copied().collect();
+        let bot5: Vec<(&str, &str, f64)> = keyed_avgs.iter().rev().take(5).copied().collect();
+        let attr_keys: Vec<&str> = top5.iter().chain(bot5.iter()).map(|x| x.0).collect();
 
         let (league, league_attrs) = self.load_league_benchmark(club_uid, game_date, &attr_keys)?;
 
-        let xi_strengths: Vec<AttrAvg> = top3
+        let xi_strengths: Vec<AttrAvg> = top5
             .into_iter()
             .map(|(k, label, avg)| AttrAvg { label: label.into(), avg, league_avg: league_attrs.get(k).copied() })
             .collect();
-        let xi_weaknesses: Vec<AttrAvg> = bot3
+        let xi_weaknesses: Vec<AttrAvg> = bot5
             .into_iter()
             .map(|(k, label, avg)| AttrAvg { label: label.into(), avg, league_avg: league_attrs.get(k).copied() })
             .collect();
