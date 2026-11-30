@@ -243,6 +243,7 @@ pub struct LeagueBenchmark {
     pub pa_rank: usize,
     pub avg_age: f64,
     pub league_avg_age: f64,
+    pub age_rank: usize,
     pub weekly_wage: i64,
     pub league_avg_wage: i64,
     pub wage_rank: usize,
@@ -2152,6 +2153,7 @@ impl Store {
 
         let ca_rank = rows.iter().filter(|r| r.avg_ca > mine.avg_ca).count() + 1;
         let pa_rank = rows.iter().filter(|r| r.avg_pa > mine.avg_pa).count() + 1;
+        let age_rank = rows.iter().filter(|r| r.avg_age < mine.avg_age).count() + 1;
         let wage_rank = rows.iter().filter(|r| r.wage > mine.wage).count() + 1;
         let value_rank = rows.iter().filter(|r| r.value > mine.value).count() + 1;
 
@@ -2194,6 +2196,7 @@ impl Store {
                 pa_rank,
                 avg_age: round2(mine.avg_age),
                 league_avg_age,
+                age_rank,
                 weekly_wage: mine.wage,
                 league_avg_wage,
                 wage_rank,

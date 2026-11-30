@@ -636,7 +636,7 @@ export type SquadFinances = { weekly_wage_total: number, top3_wage_pct: number, 
 
 export type SquadComposition = { domestic_count: number, foreign_count: number, left_footed: number, right_footed: number, either_footed: number, };
 
-export type LeagueBenchmark = { league_name: string, club_count: number, avg_ca: number, league_avg_ca: number, ca_rank: number, avg_pa: number, league_avg_pa: number, pa_rank: number, avg_age: number, league_avg_age: number, weekly_wage: number, league_avg_wage: number, wage_rank: number, total_value: number, league_avg_value: number, value_rank: number, };
+export type LeagueBenchmark = { league_name: string, club_count: number, avg_ca: number, league_avg_ca: number, ca_rank: number, avg_pa: number, league_avg_pa: number, pa_rank: number, avg_age: number, league_avg_age: number, age_rank: number, weekly_wage: number, league_avg_wage: number, wage_rank: number, total_value: number, league_avg_value: number, value_rank: number, };
 
 export type SquadProfile = { first_team_count: number, xi_avg_age: number | null, age_buckets: Array<ProfileBucket>, contract_buckets: Array<ProfileBucket>, xi_strengths: Array<AttrAvg>, xi_weaknesses: Array<AttrAvg>, xi_consistency: number | null, xi_important_matches: number | null, xi_professionalism: number | null, xi_injury_proneness: number | null, growth: SquadGrowth, finances: SquadFinances, composition: SquadComposition, league: LeagueBenchmark | null, };
 
