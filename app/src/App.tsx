@@ -32,6 +32,11 @@ export function App() {
 
 function Shell() {
   const [view, setView] = useState<View>("players");
+  // Mount Staff lazily on first visit, then keep it mounted (like Players) so switching back is instant.
+  const [staffMounted, setStaffMounted] = useState(false);
+  useEffect(() => {
+    if (view === "staff") setStaffMounted(true);
+  }, [view]);
   const [theme, setTheme] = useState<ThemePrefs>(loadTheme);
   const [request, setRequest] = useState<PlayersRequest | null>(null);
   // a staff or club profile the search box asked for; cleared once the screen has opened it, so a later visit
@@ -118,7 +123,11 @@ function Shell() {
         <div className="players-view" hidden={view !== "players"}>
           <Players request={request} active={view === "players"} />
         </div>
-        {view === "staff" && <Staff open={staffOpen} onOpened={() => setStaffOpen(null)} />}
+        {staffMounted && (
+          <div className="players-view" hidden={view !== "staff"}>
+            <Staff open={staffOpen} onOpened={() => setStaffOpen(null)} active={view === "staff"} />
+          </div>
+        )}
         {view === "clubs" && <Clubs open={clubOpen} onOpened={() => setClubOpen(null)} />}
         {view === "squad" && <Squad />}
         {view === "shortlists" && <Shortlists />}

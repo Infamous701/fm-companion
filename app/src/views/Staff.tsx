@@ -129,7 +129,7 @@ type Load = { state: "loading" } | { state: "error"; message: string } | { state
  * works as the players table does: any staff field can be a column (the Columns menu, a heading's right-click menu,
  * the + on a filter chip), columns move and resize, and filters, sort and columns can be saved as a view.
  */
-export function Staff({ open, onOpened, scope }: { open?: OpenRequest | null; onOpened?: () => void; scope?: ListScope } = {}) {
+export function Staff({ open, onOpened, scope, active = true }: { open?: OpenRequest | null; onOpened?: () => void; scope?: ListScope; active?: boolean } = {}) {
   const { gender, setGender, dataVersion, money } = useApp();
   // on the Shortlists screen: own saved layout, a list that always applies, and the note column on by default
   const store = scope?.store ?? "staff";
@@ -169,6 +169,10 @@ export function Staff({ open, onOpened, scope }: { open?: OpenRequest | null; on
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [fetching, setFetching] = useState(false);
   const [openUid, setOpenUid] = useState<number | null>(null);
+  // the screen stays mounted behind the others: a profile left open would still answer the arrow keys there
+  useEffect(() => {
+    if (!active) setOpenUid(null);
+  }, [active]);
   // after the profile arrow crosses to another page: which row of that page to open once it has loaded
   const [pendingOpen, setPendingOpen] = useState<"first" | "last" | null>(null);
   // columns a search-box request asked to show, waiting for the field list
@@ -347,6 +351,7 @@ export function Staff({ open, onOpened, scope }: { open?: OpenRequest | null; on
 
   // [ and ] turn the page, Ctrl+Home / Ctrl+End go to the first / last (not while typing, not behind the profile)
   useEffect(() => {
+    if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
@@ -358,7 +363,7 @@ export function Staff({ open, onOpened, scope }: { open?: OpenRequest | null; on
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pageNo, pages, openUid]);
+  }, [active, pageNo, pages, openUid]);
 
   /** A click on a heading; with Shift, as another level of the sort (up to three). */
   const sortBy = (key: string, additive: boolean) =>

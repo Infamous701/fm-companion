@@ -499,6 +499,29 @@ fn find_area(id: &str) -> Option<&'static StaffAreaDef> {
     STAFF_AREAS.iter().find(|a| a.id == id)
 }
 
+/// Maps a `STAFF_AREAS` id to its matching precomputed `staff_job_score.job_id` when the
+/// attribute weights are identical. Only the three coaching sub-areas (`attacking`, `defending`,
+/// `possession`) are not precomputed in `staff_job_score`.
+fn area_job_score_id(area_id: &str) -> Option<&'static str> {
+    match area_id {
+        "head_coach" => Some("head_coach"),
+        "youth_dev" => Some("youth_dev"),
+        "coaches" => Some("coach"),
+        "goalkeeping" => Some("goalkeeping"),
+        "fitness" => Some("fitness"),
+        "set_pieces" => Some("set_pieces"),
+        "head_analysis" | "analysis" => Some("analysis"),
+        "general_manager" => Some("general_manager"),
+        "chief_scout" | "scouting" => Some("scouting"),
+        "technical_director" => Some("technical_director"),
+        "rec_analysis" => Some("rec_analysis"),
+        "loan_manager" => Some("loan_manager"),
+        "physio" | "chief_doctor" | "doctor" => Some("physio"),
+        "head_sports_science" | "sports_science" => Some("sports_science"),
+        _ => None,
+    }
+}
+
 fn round1(v: f64) -> f64 {
     (v * 10.0).round() / 10.0
 }
@@ -919,13 +942,6 @@ impl Store {
             return Ok(Vec::new());
         }
 
-        // Weighted SQL score for `score_now` so we can pre-rank candidates cleanly in SQLite.
-        let mut num_cases = String::new();
-        let mut den_cases = String::new();
-        for (name, w) in area.attrs {
-            num_cases.push_str(&format!("WHEN '{name}' THEN sa.value * {w} "));
-            den_cases.push_str(&format!("WHEN '{name}' THEN {w} "));
-        }
         let pref_list = area
             .preferred_jobs
             .iter()
@@ -935,91 +951,211 @@ impl Store {
 
         let candidate_cap = if q.at_pa { 400 } else { limit };
 
-        let sql = format!(
-            "WITH cand_scores AS (
-                SELECT sa.person_uid,
-                       ROUND(SUM(CASE a.name {num_cases} ELSE 0.0 END)
-                             / NULLIF(SUM(CASE a.name {den_cases} ELSE 0.0 END), 0.0), 1) AS score_now
-                FROM staff_attribute sa
-                JOIN attribute a ON a.attribute_id = sa.attribute_id
-                WHERE a.applies_to = 'staff'
-                GROUP BY sa.person_uid
-             )
-             SELECT p.person_uid,
-                    p.display_name,
-                    CASE WHEN p.birth_date IS NOT NULL
-                         THEN CAST((julianday(?3) - julianday(p.birth_date)) / 365.2425 AS INTEGER)
-                    END AS age,
-                    CASE WHEN p.birth_date IS NOT NULL
-                         THEN (julianday(?3) - julianday(p.birth_date)) / 365.2425
-                    END AS age_years,
-                    p.nation_uid,
-                    ct.club_uid,
-                    c.name AS club_name,
-                    ct.job_type,
-                    s.preferred_job,
-                    s.current_ability,
-                    s.potential_ability,
-                    ct.weekly_wage,
-                    ct.expires_on,
-                    cs.score_now
-             FROM person p
-             JOIN staff s ON s.person_uid = p.person_uid
-             JOIN cand_scores cs ON cs.person_uid = p.person_uid
-             LEFT JOIN contract ct ON ct.person_uid = p.person_uid
-             LEFT JOIN club c ON c.club_uid = ct.club_uid
-             WHERE p.kind IN ('staff', 'player_staff')
-               AND COALESCE(ct.club_uid, -1) != ?1
-               AND (?4 = 0 OR ct.person_uid IS NULL)
-               AND (?5 IS NULL OR ct.person_uid IS NULL OR ct.weekly_wage IS NULL OR ct.weekly_wage <= ?5)
-               AND (?6 IS NULL OR ct.person_uid IS NULL OR COALESCE(s.current_reputation, 0) <= ?6 + {rep_buf})
-               AND (?7 = 0 OR s.preferred_job IN ({pref_list}))
-               AND (?8 = 1 OR cs.score_now > ?2)
-             ORDER BY CASE WHEN ?8 = 1
-                           THEN cs.score_now + MAX(0, COALESCE(s.potential_ability, 0) - COALESCE(s.current_ability, 0)) * 0.08
-                           ELSE cs.score_now
-                      END DESC,
-                      p.display_name ASC
-             LIMIT ?9",
-            rep_buf = REALISTIC_STAFF_REP_BUFFER,
-        );
+        // Fast path: use the precomputed, indexed `staff_job_score` table when this area matches
+        // a job_id and the table is populated (avoids scanning 5M+ `staff_attribute` rows).
+        let precomputed_job_id = area_job_score_id(area.id).filter(|job_id| {
+            self.conn
+                .query_row(
+                    "SELECT 1 FROM staff_job_score WHERE job_id = ?1 LIMIT 1",
+                    params![job_id],
+                    |_| Ok(true),
+                )
+                .unwrap_or(false)
+        });
 
-        let mut stmt = self.conn.prepare(&sql)?;
-        let raw_rows: Vec<(RawStaff, f64)> = stmt
-            .query_map(
-                params![
-                    my_club,
-                    q.above,
-                    today,
-                    if q.filters.free_agents_only { 1i64 } else { 0i64 },
-                    q.filters.max_wage,
-                    my_rep,
-                    if q.filters.preferred_job_only { 1i64 } else { 0i64 },
-                    if q.at_pa { 1i64 } else { 0i64 },
-                    candidate_cap as i64,
-                ],
-                |r| {
-                    Ok((
-                        RawStaff {
-                            uid: r.get(0)?,
-                            name: r.get(1)?,
-                            age: r.get(2)?,
-                            age_years: r.get(3)?,
-                            nation_uid: r.get(4)?,
-                            club_uid: r.get(5)?,
-                            club_name: r.get(6)?,
-                            job_type: r.get(7)?,
-                            preferred_job: r.get(8)?,
-                            ca: r.get(9)?,
-                            pa: r.get(10)?,
-                            wage: r.get(11)?,
-                            contract_expires: r.get(12)?,
+        let raw_rows: Vec<(RawStaff, f64)> = if let Some(job_id) = precomputed_job_id {
+            let run_indexed = |extra_where: &str, order_col: &str| -> Result<Vec<(RawStaff, f64)>> {
+                let sql = format!(
+                    "SELECT p.person_uid,
+                            p.display_name,
+                            CASE WHEN p.birth_date IS NOT NULL
+                                 THEN CAST((julianday(?3) - julianday(p.birth_date)) / 365.2425 AS INTEGER)
+                            END AS age,
+                            CASE WHEN p.birth_date IS NOT NULL
+                                 THEN (julianday(?3) - julianday(p.birth_date)) / 365.2425
+                            END AS age_years,
+                            p.nation_uid,
+                            ct.club_uid,
+                            c.name AS club_name,
+                            ct.job_type,
+                            s.preferred_job,
+                            s.current_ability,
+                            s.potential_ability,
+                            ct.weekly_wage,
+                            ct.expires_on,
+                            sjs.score
+                     FROM staff_job_score sjs
+                     JOIN person p ON p.person_uid = sjs.person_uid
+                     JOIN staff s ON s.person_uid = sjs.person_uid
+                     LEFT JOIN contract ct ON ct.person_uid = sjs.person_uid
+                     LEFT JOIN club c ON c.club_uid = ct.club_uid
+                     WHERE sjs.job_id = ?9
+                       AND p.kind IN ('staff', 'player_staff')
+                       AND COALESCE(ct.club_uid, -1) != ?1
+                       AND (?4 = 0 OR ct.person_uid IS NULL)
+                       AND (?5 IS NULL OR ct.person_uid IS NULL OR ct.weekly_wage IS NULL OR ct.weekly_wage <= ?5)
+                       AND (?6 IS NULL OR ct.person_uid IS NULL OR COALESCE(s.current_reputation, 0) <= ?6 + {rep_buf})
+                       AND (?7 = 0 OR s.preferred_job IN ({pref_list}))
+                       {extra_where}
+                     ORDER BY {order_col} DESC, p.display_name ASC
+                     LIMIT ?8",
+                    rep_buf = REALISTIC_STAFF_REP_BUFFER,
+                );
+                let mut stmt = self.conn.prepare(&sql)?;
+                let rows = stmt
+                    .query_map(
+                        params![
+                            my_club,
+                            q.above,
+                            today,
+                            if q.filters.free_agents_only { 1i64 } else { 0i64 },
+                            q.filters.max_wage,
+                            my_rep,
+                            if q.filters.preferred_job_only { 1i64 } else { 0i64 },
+                            limit as i64,
+                            job_id,
+                        ],
+                        |r| {
+                            Ok((
+                                RawStaff {
+                                    uid: r.get(0)?,
+                                    name: r.get(1)?,
+                                    age: r.get(2)?,
+                                    age_years: r.get(3)?,
+                                    nation_uid: r.get(4)?,
+                                    club_uid: r.get(5)?,
+                                    club_name: r.get(6)?,
+                                    job_type: r.get(7)?,
+                                    preferred_job: r.get(8)?,
+                                    ca: r.get(9)?,
+                                    pa: r.get(10)?,
+                                    wage: r.get(11)?,
+                                    contract_expires: r.get(12)?,
+                                },
+                                r.get::<_, f64>(13)?,
+                            ))
                         },
-                        r.get::<_, f64>(13)?,
-                    ))
-                },
-            )?
-            .collect::<rusqlite::Result<_>>()?;
+                    )?
+                    .collect::<rusqlite::Result<_>>()?;
+                Ok(rows)
+            };
+
+            if q.at_pa {
+                // `COALESCE(score_at_pa, score)` would prevent SQLite from using either index.
+                // Taking the top `limit` from `staff_job_score_pa` (non-null `score_at_pa`) and
+                // the top `limit` from `staff_job_score_lookup` (null `score_at_pa`) is exact and
+                // uses both indexes in ~2-3 ms.
+                let mut rows = run_indexed("AND sjs.score_at_pa > ?2", "sjs.score_at_pa")?;
+                rows.extend(run_indexed(
+                    "AND sjs.score_at_pa IS NULL AND sjs.score > ?2",
+                    "sjs.score",
+                )?);
+                rows
+            } else {
+                run_indexed("AND sjs.score > ?2", "sjs.score")?
+            }
+        } else {
+            // Fallback for coaching sub-areas (`attacking`, `defending`, `possession`) or databases
+            // without `staff_job_score`. Filter `attribute` to only this area's 5-7 attributes so
+            // SQLite does not scan all 50 staff attributes.
+            let mut num_cases = String::new();
+            let mut den_cases = String::new();
+            let mut attr_names = Vec::with_capacity(area.attrs.len());
+            for (name, w) in area.attrs {
+                num_cases.push_str(&format!("WHEN '{name}' THEN sa.value * {w} "));
+                den_cases.push_str(&format!("WHEN '{name}' THEN {w} "));
+                attr_names.push(format!("'{name}'"));
+            }
+            let attr_in = attr_names.join(", ");
+
+            let sql = format!(
+                "WITH cand_scores AS (
+                    SELECT sa.person_uid,
+                           ROUND(SUM(CASE a.name {num_cases} ELSE 0.0 END)
+                                 / NULLIF(SUM(CASE a.name {den_cases} ELSE 0.0 END), 0.0), 1) AS score_now
+                    FROM staff_attribute sa
+                    JOIN attribute a ON a.attribute_id = sa.attribute_id
+                    WHERE a.applies_to = 'staff'
+                      AND a.name IN ({attr_in})
+                    GROUP BY sa.person_uid
+                 )
+                 SELECT p.person_uid,
+                        p.display_name,
+                        CASE WHEN p.birth_date IS NOT NULL
+                             THEN CAST((julianday(?3) - julianday(p.birth_date)) / 365.2425 AS INTEGER)
+                        END AS age,
+                        CASE WHEN p.birth_date IS NOT NULL
+                             THEN (julianday(?3) - julianday(p.birth_date)) / 365.2425
+                        END AS age_years,
+                        p.nation_uid,
+                        ct.club_uid,
+                        c.name AS club_name,
+                        ct.job_type,
+                        s.preferred_job,
+                        s.current_ability,
+                        s.potential_ability,
+                        ct.weekly_wage,
+                        ct.expires_on,
+                        cs.score_now
+                 FROM person p
+                 JOIN staff s ON s.person_uid = p.person_uid
+                 JOIN cand_scores cs ON cs.person_uid = p.person_uid
+                 LEFT JOIN contract ct ON ct.person_uid = p.person_uid
+                 LEFT JOIN club c ON c.club_uid = ct.club_uid
+                 WHERE p.kind IN ('staff', 'player_staff')
+                   AND COALESCE(ct.club_uid, -1) != ?1
+                   AND (?4 = 0 OR ct.person_uid IS NULL)
+                   AND (?5 IS NULL OR ct.person_uid IS NULL OR ct.weekly_wage IS NULL OR ct.weekly_wage <= ?5)
+                   AND (?6 IS NULL OR ct.person_uid IS NULL OR COALESCE(s.current_reputation, 0) <= ?6 + {rep_buf})
+                   AND (?7 = 0 OR s.preferred_job IN ({pref_list}))
+                   AND (?8 = 1 OR cs.score_now > ?2)
+                 ORDER BY CASE WHEN ?8 = 1
+                               THEN cs.score_now + MAX(0, COALESCE(s.potential_ability, 0) - COALESCE(s.current_ability, 0)) * 0.08
+                               ELSE cs.score_now
+                          END DESC,
+                          p.display_name ASC
+                 LIMIT ?9",
+                rep_buf = REALISTIC_STAFF_REP_BUFFER,
+            );
+
+            let mut stmt = self.conn.prepare(&sql)?;
+            let rows = stmt
+                .query_map(
+                    params![
+                        my_club,
+                        q.above,
+                        today,
+                        if q.filters.free_agents_only { 1i64 } else { 0i64 },
+                        q.filters.max_wage,
+                        my_rep,
+                        if q.filters.preferred_job_only { 1i64 } else { 0i64 },
+                        if q.at_pa { 1i64 } else { 0i64 },
+                        candidate_cap as i64,
+                    ],
+                    |r| {
+                        Ok((
+                            RawStaff {
+                                uid: r.get(0)?,
+                                name: r.get(1)?,
+                                age: r.get(2)?,
+                                age_years: r.get(3)?,
+                                nation_uid: r.get(4)?,
+                                club_uid: r.get(5)?,
+                                club_name: r.get(6)?,
+                                job_type: r.get(7)?,
+                                preferred_job: r.get(8)?,
+                                ca: r.get(9)?,
+                                pa: r.get(10)?,
+                                wage: r.get(11)?,
+                                contract_expires: r.get(12)?,
+                            },
+                            r.get::<_, f64>(13)?,
+                        ))
+                    },
+                )?
+                .collect::<rusqlite::Result<_>>()?;
+            rows
+        };
 
         let uids: Vec<u32> = raw_rows.iter().map(|(r, _)| r.uid).collect();
         let attr_map = load_staff_attributes(&self.conn, &uids)?;
@@ -1360,5 +1496,89 @@ mod tests {
             .unwrap();
         assert_eq!(free_only.len(), 1);
         assert_eq!(free_only[0].uid, 203);
+    }
+
+    #[test]
+    fn staff_options_uses_precomputed_job_scores_for_now_and_pa() {
+        let store = test_store();
+        insert_staff(
+            &store,
+            101,
+            "My Scout",
+            "1985-01-01",
+            120,
+            120,
+            6000,
+            4,
+            Some(1),
+            Some(14),
+            Some(3000),
+            &[(8, 12), (9, 12), (10, 12), (11, 12)],
+        );
+        insert_staff(
+            &store,
+            201,
+            "Veteran Scout",
+            "1980-01-01",
+            150,
+            150,
+            7200,
+            4,
+            Some(2),
+            Some(14),
+            Some(5000),
+            &[(8, 16), (9, 16), (10, 15), (11, 15)],
+        );
+        insert_staff(
+            &store,
+            202,
+            "Young Prodigy Scout",
+            "1996-01-01",
+            115,
+            185,
+            6500,
+            4,
+            None,
+            None,
+            None,
+            &[(8, 13), (9, 13), (10, 12), (11, 12)],
+        );
+        // Populate precomputed `staff_job_score` to exercise the indexed fast path.
+        store
+            .conn
+            .execute_batch(
+                "INSERT INTO staff_job_score (person_uid, job_id, score, score_at_pa) VALUES
+                   (101, 'scouting', 12.0, NULL),
+                   (201, 'scouting', 15.7, NULL),
+                   (202, 'scouting', 12.7, 17.4);",
+            )
+            .unwrap();
+
+        let now = store
+            .staff_options(&StaffOptionsQuery {
+                area_id: "scouting".into(),
+                at_pa: false,
+                above: 12.0,
+                limit: Some(10),
+                filters: StaffOptionFilters::default(),
+            })
+            .unwrap();
+        assert_eq!(now.len(), 2);
+        assert_eq!(now[0].uid, 201);
+        assert_eq!(now[1].uid, 202);
+
+        let pa = store
+            .staff_options(&StaffOptionsQuery {
+                area_id: "scouting".into(),
+                at_pa: true,
+                above: 12.0,
+                limit: Some(10),
+                filters: StaffOptionFilters::default(),
+            })
+            .unwrap();
+        assert_eq!(pa.len(), 2);
+        // Young Prodigy Scout has much higher PA projection than Veteran Scout
+        assert_eq!(pa[0].uid, 202);
+        assert!(pa[0].score_at_pa > pa[0].score_now);
     }
 }

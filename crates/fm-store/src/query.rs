@@ -1076,14 +1076,6 @@ fn lookup(conn: &Connection, sp: &Spec, field: &str, list: Option<i64>) -> Resul
 /// Adds every filter of `q` to `b`.
 fn apply_filters(conn: &Connection, sp: &Spec, today: &str, q: &Query, b: &mut Built) -> Result<()> {
     let list = list_context(&q.filters);
-    // The game keeps a record for the platform profile (an Xbox profile name, say) as a person born on the placeholder
-    // date: it is not a player or a member of staff, so no list shows it.
-    if sp.subject != Subject::Club {
-        b.wheres.push(format!(
-            "NOT EXISTS (SELECT 1 FROM person np WHERE np.person_uid = {} AND np.birth_date = '{PLACEHOLDER_BIRTH_DATE}')",
-            sp.uid
-        ));
-    }
     let mut alias = 0;
     for f in &q.filters {
         match lookup(conn, sp, &f.field, list)? {
@@ -1385,16 +1377,15 @@ fn order_by(
             Target::StaffJob { job_id, at_pa } => {
                 let alias = format!("jsort{i}");
                 b.joins.push(format!(
-                    "LEFT JOIN staff_job_score {alias} ON {alias}.person_uid = {uid} AND {alias}.job_id = ?",
+                    "JOIN staff_job_score {alias} ON {alias}.person_uid = {uid} AND {alias}.job_id = ?",
                     uid = sp.uid
                 ));
                 b.join_params.push(Sql::Text(job_id));
-                let expr = if at_pa {
-                    format!("COALESCE({alias}.score_at_pa, {alias}.score)")
+                if at_pa {
+                    (format!("COALESCE({alias}.score_at_pa, {alias}.score)"), true, false)
                 } else {
-                    format!("{alias}.score")
-                };
-                (expr, true, false)
+                    (format!("{alias}.score"), false, true)
+                }
             }
             Target::StaffWill { job_index } => {
                 let alias = format!("jsort{i}");
@@ -1674,15 +1665,56 @@ impl Store {
         let mut b = Built::new();
         apply_filters(&self.conn, sp, &today, q, &mut b)?;
 
+        // The game keeps a record for the platform profile (an Xbox profile name, say) as a person born on the
+        // placeholder date: it is not a player or a member of staff, so no list shows it. When `person pe` is
+        // already joined, filter `pe.birth_date` directly to avoid a second lookup per row.
+        let placeholder_cond = |pe_joined: bool| -> Option<String> {
+            if sp.subject == Subject::Club {
+                None
+            } else if pe_joined {
+                Some(format!("(pe.birth_date IS NULL OR pe.birth_date <> '{PLACEHOLDER_BIRTH_DATE}')"))
+            } else {
+                Some(format!(
+                    "NOT EXISTS (SELECT 1 FROM person np WHERE np.person_uid = {} AND np.birth_date = '{PLACEHOLDER_BIRTH_DATE}')",
+                    sp.uid
+                ))
+            }
+        };
+
         // The count needs only the joins the filters use.
+        let mut count_from = from_clause(sp, Some(&b.exprs));
+        let count_has_pe = count_from.contains("JOIN person pe ");
+        // When counting staff with only `person` filters (e.g. the default Male filter), SQLite otherwise walks
+        // `staff_ca` (ordered by CA) and does 117k random PK lookups into `person` (~380 ms). Scanning `person`
+        // sequentially and probing `staff` by PK takes ~70 ms.
+        if sp.subject == Subject::Staff
+            && count_from == "FROM staff st JOIN person pe ON pe.person_uid = st.person_uid"
+            && b.joins.is_empty()
+            && b.wheres.iter().all(|w| !w.contains("st."))
+        {
+            count_from = "FROM person pe CROSS JOIN staff st ON st.person_uid = pe.person_uid".into();
+        }
+        let mut count_wheres = b.wheres.clone();
+        if let Some(cond) = placeholder_cond(count_has_pe) {
+            count_wheres.push(cond);
+        }
+        let count_where_sql = if count_wheres.is_empty() {
+            String::new()
+        } else {
+            format!("WHERE {}", count_wheres.join(" AND "))
+        };
         let count_sql = format!(
-            "SELECT COUNT(*) {} {} {}",
-            from_clause(sp, Some(&b.exprs)),
+            "SELECT COUNT(*) {count_from} {} {count_where_sql}",
             b.joins.join(" "),
-            b.where_sql()
         );
         let count_params: Vec<Sql> = b.join_params.iter().chain(&b.where_params).cloned().collect();
         let total: i64 = self.conn.query_row(&count_sql, params_from_iter(count_params), |r| r.get(0))?;
+
+        // All subsequent queries join `person pe` (for non-club subjects), so filter `pe.birth_date` directly.
+        if let Some(cond) = placeholder_cond(true) {
+            b.exprs.push("pe.birth_date".into());
+            b.wheres.push(cond);
+        }
 
         let filtered = b.clone();
         let ordering = order_by(&self.conn, sp, &today, q.sort.as_ref(), &q.then_by, list, &mut b)?;
