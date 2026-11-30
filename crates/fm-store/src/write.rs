@@ -611,13 +611,15 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         }
         let club_dev: HashMap<u32, (f64, f64, Option<f64>)> = {
             let mut st = tx.prepare(
-                "SELECT c.club_uid, c.training_facilities, c.youth_facilities,
-                        (SELECT AVG(pl.current_ability)
-                         FROM contract ct
-                         JOIN team t ON t.team_id = ct.team_id AND t.team_type = 0
-                         JOIN player pl ON pl.person_uid = ct.person_uid
-                         WHERE ct.club_uid = c.club_uid)
-                 FROM club c",
+                "SELECT c.club_uid, c.training_facilities, c.youth_facilities, a.avg_ca
+                 FROM club c
+                 LEFT JOIN (
+                     SELECT ct.club_uid, AVG(pl.current_ability) AS avg_ca
+                     FROM contract ct
+                     JOIN team t ON t.team_id = ct.team_id AND t.team_type = 0
+                     JOIN player pl ON pl.person_uid = ct.person_uid
+                     GROUP BY ct.club_uid
+                 ) a ON a.club_uid = c.club_uid",
             )?;
             let rows = st.query_map([], |r| {
                 Ok((

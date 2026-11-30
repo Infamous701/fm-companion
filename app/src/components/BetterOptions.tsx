@@ -402,7 +402,7 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
               openPlayers(ask.filters, ask.columns);
             }}
           >
-            See all in Players{total !== null ? ` (${total})` : ""} <ArrowRightIcon />
+            See all in Players{total !== null ? ` (${total > 1000 ? "1,000+" : total})` : ""} <ArrowRightIcon />
           </button>
         </p>
       )}

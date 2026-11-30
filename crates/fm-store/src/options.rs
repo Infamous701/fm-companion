@@ -241,11 +241,8 @@ impl Store {
             (false, true) => 2,
             (true, true) => 3,
         };
-        let sql = format!(
-            "SELECT r.person_uid, pe.display_name, {age}, pe.nation_uid, c.club_uid, cl.name,
-                    r.score, r.score_at_pa, {eff}, pl.value, c.weekly_wage, c.expires_on, r.role,
-                    pl.current_ability, pl.potential_ability, COUNT(*) OVER() AS total_count
-             FROM {source}
+        let from_where = format!(
+            "FROM {source}
              JOIN player_position pp ON pp.person_uid = r.person_uid AND pp.position = r.position AND pp.rating >= ?1
              JOIN player pl ON pl.person_uid = r.person_uid
              JOIN person pe ON pe.person_uid = r.person_uid
@@ -268,7 +265,13 @@ impl Store {
                     WHEN c.expires_on IS NOT NULL AND c.expires_on <= date(?15, '+1 year') THEN 650
                     WHEN ({age}) <= 21 THEN 0
                     ELSE 450
-               END)
+               END)"
+        );
+        let sql = format!(
+            "SELECT r.person_uid, pe.display_name, {age}, pe.nation_uid, c.club_uid, cl.name,
+                    r.score, r.score_at_pa, {eff}, pl.value, c.weekly_wage, c.expires_on, r.role,
+                    pl.current_ability, pl.potential_ability
+             {from_where}
              ORDER BY {order_sql}
              LIMIT ?9",
         );
@@ -294,41 +297,44 @@ impl Store {
             bind_params.push(SqlValue::Text((*r).to_string()));
         }
         let mut st = self.conn.prepare(&sql)?;
-        let mut sql_total: u32 = 0;
         let rows = st.query_map(
-            params_from_iter(bind_params),
+            params_from_iter(bind_params.iter()),
             |r| {
                 let shown: f64 = r.get(8)?;
                 let (ca_val, pa_val): (i64, i64) = (r.get(13)?, r.get(14)?);
-                let total_count: i64 = r.get(15)?;
-                Ok((
-                    total_count,
-                    OptionRow {
-                        uid: r.get(0)?,
-                        name: r.get(1)?,
-                        age: r.get(2)?,
-                        nation_uid: r.get(3)?,
-                        club_uid: r.get(4)?,
-                        club_name: r.get(5)?,
-                        score: shown,
-                        score_now: r.get(6)?,
-                        score_at_pa: r.get(7)?,
-                        ability: if q.at_pa { pa_val } else { ca_val },
-                        role: r.get(12)?,
-                        value: r.get(9)?,
-                        wage: r.get(10)?,
-                        contract_expires: r.get(11)?,
-                    },
-                ))
+                Ok(OptionRow {
+                    uid: r.get(0)?,
+                    name: r.get(1)?,
+                    age: r.get(2)?,
+                    nation_uid: r.get(3)?,
+                    club_uid: r.get(4)?,
+                    club_name: r.get(5)?,
+                    score: shown,
+                    score_now: r.get(6)?,
+                    score_at_pa: r.get(7)?,
+                    ability: if q.at_pa { pa_val } else { ca_val },
+                    role: r.get(12)?,
+                    value: r.get(9)?,
+                    wage: r.get(10)?,
+                    contract_expires: r.get(11)?,
+                })
             },
         )?;
         let mut out: Vec<OptionRow> = Vec::new();
         for item in rows {
-            let (total_count, row) = item?;
-            sql_total = total_count.max(0) as u32;
-            out.push(row);
+            out.push(item?);
         }
-        let total = sql_total;
+        // Cap the total count at 1,001 so massive databases don't scan 30k+ rows just for the
+        // "See all in Players (1,000+)" badge.
+        let total = if out.len() < q.limit as usize {
+            out.len() as u32
+        } else {
+            const COUNT_CAP: i64 = 1001;
+            bind_params[8] = SqlValue::Integer(COUNT_CAP);
+            let count_sql = format!("SELECT COUNT(*) FROM (SELECT 1 {from_where} LIMIT ?9)");
+            let cnt: i64 = self.conn.query_row(&count_sql, params_from_iter(bind_params.iter()), |r| r.get(0))?;
+            cnt.max(0) as u32
+        };
         if q.forecast && !out.is_empty() {
             let uids: Vec<u32> = out.iter().map(|r| r.uid).collect();
             let forecasts = self.forecast_role_scores_for_players(&uids)?;
