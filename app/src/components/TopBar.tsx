@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { ThemePrefs } from "../lib/theme";
 import { useApp } from "../lib/context";
 import { useGlobalLoading } from "../lib/loading";
+import { hasBlockingModal } from "../lib/useFocusTrap";
 import { describeScan } from "../lib/scanBar";
 import type { SearchAsk } from "../lib/search";
 import { SearchBar } from "./SearchBar";
@@ -30,9 +31,10 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const loading = useGlobalLoading();
-  // Ctrl+, opens the settings; Alt+1..Alt+6 switches top-level screens
+  // Ctrl+, opens the settings; Alt+1..Alt+6 switches top-level screens (not behind Settings or StartScreen)
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (hasBlockingModal()) return;
       if (e.key === "," && (e.ctrlKey || e.metaKey) && !e.altKey) {
         e.preventDefault();
         setSettingsOpen(true);

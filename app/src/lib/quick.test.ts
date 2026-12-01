@@ -31,6 +31,10 @@ describe("quick filters", () => {
       { field: "expires", op: "between", value: ["2030-06-21", "2031-06-21"] },
     ]);
     expect(q("contract-ending").filters({ today: "", myClubUid: 100 })).toBeNull();
+    expect(isAvailable(q("contract-ending"), { today: "", myClubUid: 100 })).toBe(false);
+    expect(isAvailable(q("young"), { today: "", myClubUid: null })).toBe(true);
+    expect(isAvailable(q("free"), { today: "", myClubUid: null })).toBe(true);
+    expect(isAvailable(q("listed"), { today: "", myClubUid: null })).toBe(true);
     expect(q("young").filters(TODAY)).toEqual([
       { field: "age", op: "lte", value: 21 },
       { field: "pa", op: "gte", value: 150 },

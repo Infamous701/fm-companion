@@ -238,7 +238,7 @@ function profileGroups(goalkeeper: boolean): { shown: Group[]; hidden: Group[] }
 }
 
 export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
-  const { unverified } = useApp();
+  const { unverified, dataVersion } = useApp();
   const values = new Map(pr.attributes.map((a) => [a.name, a.value]));
   const shownPositions = pr.positions.filter((x) => x.value >= 10);
   const positionRatings = new Map(pr.positions.map((x) => [x.name, x.value]));
@@ -261,6 +261,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
   const [picked, setPicked] = useState<string | null>(null);
   const [roleFocus, setRoleFocus] = useState(false);
   const [focusedAtPa, setFocusedAtPa] = useState<AtPa | null>(null);
+  const [focusStatus, setFocusStatus] = useState<"idle" | "loading" | "error">("idle");
   const focusCache = useRef(new Map<string, AtPa | null>());
 
   const baseRoles = showProj ? baseProj?.roles ?? pr.roles : pr.roles;
@@ -275,28 +276,38 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
   useEffect(() => {
     if (!canFocusRole || !roleFocus || !focusTarget) {
       setFocusedAtPa(null);
+      setFocusStatus("idle");
       return;
     }
     const targetArg = showForecast ? projGoal : undefined;
-    const key = `${pr.person.uid}:${targetArg ?? "pa"}:${focusTarget.position}:${focusTarget.role.name}`;
+    const key = `${dataVersion}:${pr.person.uid}:${targetArg ?? "pa"}:${focusTarget.position}:${focusTarget.role.name}`;
     if (focusCache.current.has(key)) {
       setFocusedAtPa(focusCache.current.get(key) ?? null);
+      setFocusStatus("idle");
       return;
     }
     let cancelled = false;
+    setFocusedAtPa(null);
+    setFocusStatus("loading");
     api
       .playerAtPaForRole(pr.person.uid, focusTarget.position, focusTarget.role.name, targetArg)
       .then((res) => {
         focusCache.current.set(key, res);
-        if (!cancelled) setFocusedAtPa(res);
+        if (!cancelled) {
+          setFocusedAtPa(res);
+          setFocusStatus("idle");
+        }
       })
       .catch(() => {
-        if (!cancelled) setFocusedAtPa(null);
+        if (!cancelled) {
+          setFocusedAtPa(null);
+          setFocusStatus("error");
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [canFocusRole, roleFocus, showForecast, projGoal, pr.person.uid, focusTarget?.position, focusTarget?.role.name]);
+  }, [canFocusRole, roleFocus, showForecast, projGoal, pr.person.uid, focusTarget?.position, focusTarget?.role.name, dataVersion]);
 
   const activeProj = canFocusRole && roleFocus && focusedAtPa ? focusedAtPa : baseProj;
   const projected = showProj ? projectionMap({ at_pa: activeProj }) : undefined;
@@ -430,14 +441,23 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
                   role="radio"
                   aria-checked={roleFocus}
                   className={roleFocus ? "on" : undefined}
-                  title={`Targeted growth for ${focusTarget.role.name} (${focusTarget.position}). Pick any role above to switch.`}
+                  title={
+                    focusStatus === "error"
+                      ? `Could not load role-focused projection for ${focusTarget.role.name}; showing Typical instead.`
+                      : `Targeted growth for ${focusTarget.role.name} (${focusTarget.position}). Pick any role above to switch.`
+                  }
                   onClick={() => {
                     if (!picked) setPicked(focusTarget.id);
                     setRoleFocus(true);
                   }}
                 >
-                  Role focus
+                  {roleFocus && focusStatus === "loading" ? "Role focus…" : "Role focus"}
                 </button>
+              </span>
+            )}
+            {roleFocus && focusStatus === "error" && (
+              <span className="muted small" role="status">
+                Role focus unavailable (showing Typical)
               </span>
             )}
             {tag}

@@ -26,6 +26,10 @@ describe("money", () => {
     expect(abbreviate(1_600_000)).toBe("1.6M");
     expect(abbreviate(169_000_000)).toBe("169M");
     expect(abbreviate(2_400_000_000)).toBe("2.4B");
+    // boundary rounding: never emit "1000K" or "1000M"
+    expect(abbreviate(999.6)).toBe("1K");
+    expect(abbreviate(999_975.6)).toBe("1M");
+    expect(abbreviate(999_800_000)).toBe("1B");
   });
 
   it("converts stored pounds at the chosen rate", () => {
@@ -36,11 +40,14 @@ describe("money", () => {
     expect(formatMoney(945, usd)).toBe("$1.2K");
     expect(formatMoney(161_577_216, eur)).toBe("€183M");
     expect(formatMoney(0, eur)).toBe("€0");
+    expect(formatMoney(-5_000_000, gbp)).toBe("-£5M");
+    expect(formatMoney(-4_424_779, eur)).toBe("-€5M");
   });
 
   it("shows the stored amount exactly", () => {
     expect(formatPounds(1500)).toBe("£1,500");
     expect(formatPounds(576_610)).toBe("£576,610");
+    expect(formatPounds(-1500)).toBe("-£1,500");
   });
 
   it("accepts only sensible rates", () => {

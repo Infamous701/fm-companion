@@ -86,6 +86,8 @@ export function StaffJobsCard({
 }) {
   if (top.length === 0) return null;
   const hasPrefs = prefs.size > 0;
+  const hasPreferred = [...prefs.values()].some((r) => r >= WILLING_MIN);
+  const activeMode: JobListMode = hasPreferred ? mode : "all";
   return (
     <section className="card staff-jobs-card">
       <div className="card-title roles-title">
@@ -101,8 +103,8 @@ export function StaffJobsCard({
           <span className="seg staff-jobs-mode" role="radiogroup" aria-label="Filter jobs by FM willing rating">
             <button
               role="radio"
-              aria-checked={mode === "all"}
-              className={mode === "all" ? "on" : undefined}
+              aria-checked={activeMode === "all"}
+              className={activeMode === "all" ? "on" : undefined}
               title="All 15 jobs ranked by attribute fit"
               onClick={() => onModeChange("all")}
             >
@@ -110,9 +112,10 @@ export function StaffJobsCard({
             </button>
             <button
               role="radio"
-              aria-checked={mode === "willing"}
-              className={mode === "willing" ? "on" : undefined}
-              title={`Preferred jobs (FM willing ${WILLING_MIN}+)`}
+              aria-checked={activeMode === "willing"}
+              className={activeMode === "willing" ? "on" : undefined}
+              disabled={!hasPreferred}
+              title={hasPreferred ? `Preferred jobs (FM willing ${WILLING_MIN}+)` : `No jobs with FM willing ${WILLING_MIN}+`}
               onClick={() => onModeChange("willing")}
             >
               Preferred

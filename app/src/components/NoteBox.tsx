@@ -20,25 +20,41 @@ export function NoteBox({ uid, name }: { uid: number; name: string }) {
   const [text, setText] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("idle");
   const [problem, setProblem] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   // what is typed and not saved yet, and the timer that will save it
   const pending = useRef<string | null>(null);
   const timer = useRef<number | null>(null);
   // the last text saved (or read): saving the same text again is skipped
   const stored = useRef("");
+  // track the currently displayed uid and mount state so late async saves from a previous profile never overwrite this one
+  const activeUid = useRef(uid);
+  activeUid.current = uid;
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
-  const save = async (forUid: number, value: string) => {
-    if (value.trim() === stored.current.trim()) return;
-    setStatus("saving");
+  const save = async (forUid: number, value: string, baseStored: string) => {
+    if (value.trim() === baseStored.trim()) return;
+    const isCurrent = () => mounted.current && activeUid.current === forUid;
+    if (isCurrent()) setStatus("saving");
     try {
       await api.noteSet(forUid, value);
-      stored.current = value;
-      setStatus("saved");
-      setProblem(null);
       touch();
+      if (isCurrent()) {
+        stored.current = value;
+        setStatus("saved");
+        setProblem(null);
+      }
     } catch (e) {
-      setStatus("error");
-      setProblem(e instanceof Error ? e.message : String(e));
+      if (isCurrent()) {
+        setStatus("error");
+        setProblem(e instanceof Error ? e.message : String(e));
+      }
     }
   };
   const flush = (forUid: number) => {
@@ -46,7 +62,7 @@ export function NoteBox({ uid, name }: { uid: number; name: string }) {
     timer.current = null;
     const value = pending.current;
     pending.current = null;
-    if (value !== null) void save(forUid, value);
+    if (value !== null) void save(forUid, value, stored.current);
   };
 
   useEffect(() => {
@@ -54,6 +70,8 @@ export function NoteBox({ uid, name }: { uid: number; name: string }) {
     setText(null);
     setOpen(false);
     setStatus("idle");
+    setProblem(null);
+    setLoadError(null);
     api
       .personLists(uid)
       .then((p) => {
@@ -61,7 +79,10 @@ export function NoteBox({ uid, name }: { uid: number; name: string }) {
         stored.current = p.note ?? "";
         setText(p.note ?? "");
       })
-      .catch(() => !cancelled && setText(""));
+      .catch((e) => {
+        if (cancelled) return;
+        setLoadError(e instanceof Error ? e.message : String(e));
+      });
     return () => {
       cancelled = true;
       // a note typed for this person is saved before another profile takes its place
@@ -80,7 +101,7 @@ export function NoteBox({ uid, name }: { uid: number; name: string }) {
           type="button"
           className={has ? "note-preview" : "note-add"}
           disabled={text === null}
-          title={has ? "Edit note" : `Add a note on ${name}, for this save`}
+          title={loadError ? "Could not load note" : has ? "Edit note" : `Add a note on ${name}, for this save`}
           onClick={() => setOpen(true)}
         >
           {has ? (
@@ -94,6 +115,11 @@ export function NoteBox({ uid, name }: { uid: number; name: string }) {
             </>
           )}
         </button>
+        {loadError && (
+          <p className="note-problem" role="alert">
+            Could not load note: {loadError}
+          </p>
+        )}
         {problem && (
           <p className="note-problem" role="alert">
             The note was not saved: {problem}
@@ -120,6 +146,19 @@ export function NoteBox({ uid, name }: { uid: number; name: string }) {
         placeholder={text === null ? "" : `Your notes on ${name}, for this save`}
         disabled={text === null}
         value={text ?? ""}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            if (timer.current !== null) window.clearTimeout(timer.current);
+            timer.current = null;
+            pending.current = null;
+            setText(stored.current);
+            setStatus("idle");
+            setProblem(null);
+            setOpen(false);
+          }
+        }}
         onChange={(e) => {
           setText(e.target.value);
           setStatus("idle");

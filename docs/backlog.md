@@ -31,9 +31,10 @@ The Squad screen displays the user's picked XI read from the `.fm` save file (`M
 
 Today `--v1`–`--v5` are defined once in `:root` and shared across all dark and light themes (`app/src/styles.css`, enforced by `app/src/lib/themeCss.test.ts`). Because a single mid-tone set must work on both near-black and paper-white surfaces, `v2`/`v5` sit below 4.5:1 on dark surfaces (`v5` `#129104` also appears slightly dimmer than `v4` `#678c01` on dark green attribute chips), and `v1`/`v3`/`v4`/`v5` sit between 3.1:1 and 3.9:1 on light surfaces. Wanted later: a shared dark-theme rating scale (brightening `v5` toward emerald/mint so luminance rises monotonically from 1 to 20) and a shared light-theme rating scale (deeper tones clearing WCAG AA 4.5:1), updating the shared-scale assertion in `app/src/lib/themeCss.test.ts`.
 
-### UI polish items from design review (deferred 2026-11-28)
+### UI polish items from design review (deferred 2026-11-28, expanded 2026-12-01)
 
-- **Shortlists double-sidebar on narrower screens**: On viewports under ~1500px, open the Shortlists Filter panel as an overlay drawer instead of stacking the `260px` lists sidebar beside the `360px` filter panel.
+- **Full-app UI & frontend audit tracker (2026-12-01)**: All 15 finding groups (Batches A–D: functional/layering bugs, cross-screen consistency, Settings modal clipping, popup/ARIA gaps, CSS tokens/contrast, and responsive polish) are tracked with checkboxes and line references in `docs/ui-audit.md`.
+- **Shortlists double-sidebar on narrower screens**: On viewports under ~1500px, open the Shortlists Filter panel as an overlay drawer instead of stacking the `260px` lists sidebar beside the `360px` filter panel (tracked under D4 in `docs/ui-audit.md`).
 
 ### Out-of-possession roles (parked 2026-11-15: no scoring rule holds on a second club; not shown in the app)
 

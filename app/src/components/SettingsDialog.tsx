@@ -4,7 +4,7 @@ import { useApp } from "../lib/context";
 import { GENDERS, GENDER_CODES } from "../lib/gender";
 import { CURRENCIES, CURRENCY_CODES, WAGE_PERIODS, WAGE_PERIOD_CODES } from "../lib/money";
 import type { ThemePrefs } from "../lib/theme";
-import { useFocusTrap } from "../lib/useFocusTrap";
+import { isTopModalLayer, useFocusTrap } from "../lib/useFocusTrap";
 import { CloseIcon, FemaleIcon, MaleIcon } from "./Icons";
 import { PhotosCard } from "./PhotosCard";
 import { ThemePicker } from "./ThemePicker";
@@ -30,18 +30,21 @@ export function SettingsDialog({ theme, onTheme, onClose }: { theme: ThemePrefs;
   const { money, setMoney, gender, setGender, listBadges, setListBadges, listPhotos, setListPhotos } = useApp();
   const root = useRef<HTMLDivElement>(null);
 
-  useFocusTrap(root);
+  const layerId = useFocusTrap(root, "modal");
 
   // Escape closes (a dropdown that is open closes first: it handles Escape itself and stops it here).
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) onClose();
+      if (e.key === "Escape" && !e.defaultPrevented && isTopModalLayer(layerId)) {
+        e.preventDefault();
+        onClose();
+      }
     };
     document.addEventListener("keydown", key);
     return () => {
       document.removeEventListener("keydown", key);
     };
-  }, [onClose]);
+  }, [layerId, onClose]);
 
   // drawn straight into the page body: the top bar it is opened from has its own layer, which would trap a fixed box
   return createPortal(

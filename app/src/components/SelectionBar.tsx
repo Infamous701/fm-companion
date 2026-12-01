@@ -56,12 +56,16 @@ export function SelectionBar({
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [selectError, setSelectError] = useState<string | null>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const n = selected.size;
   const currentName = sl.lists.find((l) => l.id === current)?.name ?? null;
 
   // the question is about these people: ticking or unticking someone withdraws it
-  useEffect(() => setPending(null), [selected]);
+  useEffect(() => {
+    setPending(null);
+    setSelectError(null);
+  }, [selected]);
   // Enter (on the focused button) goes ahead; Escape cancels
   useEffect(() => {
     if (!pending) return;
@@ -152,11 +156,23 @@ export function SelectionBar({
               disabled={picking}
               onClick={async () => {
                 setPicking(true);
-                await onSelectAll().finally(() => setPicking(false));
+                setSelectError(null);
+                try {
+                  await onSelectAll();
+                } catch (e) {
+                  setSelectError(e instanceof Error ? e.message : String(e));
+                } finally {
+                  setPicking(false);
+                }
               }}
             >
               {picking ? "Selecting…" : `Select all ${total}`}
             </button>
+          )}
+          {selectError && (
+            <span className="sel-problem" role="alert">
+              {selectError}
+            </span>
           )}
           <span className="sel-sep" aria-hidden="true" />
           {onCompare && n >= MIN_COMPARE && (

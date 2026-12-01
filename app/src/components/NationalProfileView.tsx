@@ -232,7 +232,9 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
           </div>
         )}
         {teams.length === 0 ? (
-          <p className="muted">{np.name} has no {gender === "female" ? "women's" : "men's"} national team in this save.</p>
+          <p className="muted">
+            {np.name} has no {gender === "both" ? "national team" : gender === "female" ? "women's national team" : "men's national team"} in this save.
+          </p>
         ) : tab === "staff" ? (
           staff.length === 0 ? (
             <p className="muted">No staff at {name}.</p>
@@ -364,6 +366,7 @@ export function OpenNation({ uid }: { uid: number }) {
   useEffect(() => {
     let cancelled = false;
     setError(null);
+    setProfile((prev) => (prev && prev.nation_uid === uid ? prev : undefined));
     api
       .nationalProfile(uid)
       .then((p) => !cancelled && setProfile(p))

@@ -30,7 +30,8 @@ import { withGender } from "../lib/gender";
 import { formatMoney, type MoneySetting } from "../lib/money";
 import { isWidthOrNull, OVERLAY_BELOW, panelWidth } from "../lib/panelWidth";
 import { PAGE_SIZE, clampPage, pageCount, pageForKey, stepProfile } from "../lib/paging";
-import { loadJson, saveJson } from "../lib/persist";
+import { hasOpenModalLayer } from "../lib/useFocusTrap";
+import { loadJson, saveJson, subscribeJson } from "../lib/persist";
 import type { OpenRequest } from "../lib/search";
 import { columnFields } from "../lib/sheet";
 import { SKELETON_ROWS, skeletonWidth } from "../lib/skeleton";
@@ -162,6 +163,7 @@ export function Clubs({ open, onOpened }: { open?: OpenRequest | null; onOpened?
 
   // the panel's width is shared with the players list: what the user dragged it to, else one that suits the window
   const [remembered, setRemembered] = useState<number | null>(() => loadJson("panel.width", null, isWidthOrNull));
+  useEffect(() => subscribeJson("panel.width", isWidthOrNull, setRemembered), []);
   const [viewport, setViewport] = useState(window.innerWidth);
   useEffect(() => {
     const onResize = () => setViewport(window.innerWidth);
@@ -283,12 +285,12 @@ export function Clubs({ open, onOpened }: { open?: OpenRequest | null; onOpened?
     if (settled && pageNo > pages - 1) setPageNo(clampPage(pageNo, pages));
   }, [settled, pageNo, pages]);
 
-  // [ and ] turn the page, Ctrl+Home / Ctrl+End go to the first / last (not while typing, not behind the profile)
+  // [ and ] turn the page, Ctrl+Home / Ctrl+End go to the first / last (not while typing, not behind a drawer/modal)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
-      if (openUid !== null) return;
+      if (openUid !== null || hasOpenModalLayer()) return;
       const to = pageForKey(e, pageNo, pages);
       if (to === null) return;
       e.preventDefault();

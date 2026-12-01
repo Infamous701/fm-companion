@@ -2,6 +2,7 @@
 // Kept in the viewer's local storage and never sent anywhere. Pure list logic; unit-tested.
 
 export type RecentKind = "player" | "staff" | "club" | "nation";
+export type SearchTarget = "player" | "staff" | "club";
 
 /** Something opened from the search box, as it looked then. */
 export interface Recent {
@@ -19,6 +20,8 @@ export interface History {
   opened: Recent[];
   /** What was typed and run: a name, or a line of filters. */
   searches: string[];
+  /** Optional target screen for non-player recent searches (keyed by lowercased search string). */
+  searchTargets?: Record<string, SearchTarget>;
 }
 
 /** How many of each are kept. */
@@ -38,10 +41,22 @@ const isRecent = (r: unknown): r is Recent => {
 
 const isSearches = (v: unknown): v is string[] => Array.isArray(v) && v.every((s) => typeof s === "string");
 
+const isSearchTarget = (v: unknown): v is SearchTarget => v === "player" || v === "staff" || v === "club";
+
+const isSearchTargets = (v: unknown): v is Record<string, SearchTarget> => {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return false;
+  return Object.values(v as Record<string, unknown>).every(isSearchTarget);
+};
+
 export function isHistory(v: unknown): v is History {
   if (typeof v !== "object" || v === null) return false;
   const h = v as History;
-  return isSearches(h.searches) && Array.isArray(h.opened) && h.opened.every(isRecent);
+  return (
+    isSearches(h.searches) &&
+    Array.isArray(h.opened) &&
+    h.opened.every(isRecent) &&
+    (h.searchTargets === undefined || isSearchTargets(h.searchTargets))
+  );
 }
 
 /**
@@ -79,10 +94,23 @@ export function addOpened(h: History, item: Recent): History {
   return { ...h, opened: [r, ...h.opened.filter((x) => !same(x))].slice(0, HISTORY_LIMIT) };
 }
 
+/** The target screen remembered for a recent search (defaults to `"player"`). */
+export const searchTargetOf = (h: History, text: string): SearchTarget =>
+  h.searchTargets?.[text.trim().replace(/\s+/g, " ").toLowerCase()] ?? "player";
+
 /** `text` at the front, ignoring case and extra spaces when it is already there. Blank text is not kept. */
-export function addSearch(h: History, text: string): History {
+export function addSearch(h: History, text: string, target: SearchTarget = "player"): History {
   const t = text.trim().replace(/\s+/g, " ");
   if (t === "") return h;
-  const same = (s: string) => s.toLowerCase() === t.toLowerCase();
-  return { ...h, searches: [t, ...h.searches.filter((s) => !same(s))].slice(0, HISTORY_LIMIT) };
+  const key = t.toLowerCase();
+  const same = (s: string) => s.toLowerCase() === key;
+  const searches = [t, ...h.searches.filter((s) => !same(s))].slice(0, HISTORY_LIMIT);
+  const kept = new Set(searches.map((s) => s.toLowerCase()));
+  const nextTargets: Record<string, SearchTarget> = {};
+  for (const [k, v] of Object.entries(h.searchTargets ?? {})) {
+    if (kept.has(k) && v !== "player") nextTargets[k] = v;
+  }
+  if (target !== "player") nextTargets[key] = target;
+  else delete nextTargets[key];
+  return Object.keys(nextTargets).length > 0 ? { ...h, searches, searchTargets: nextTargets } : { opened: h.opened, searches };
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FieldDef, Filter, Subject } from "../bindings";
 import { useApp } from "../lib/context";
 import { CURRENCIES, WAGE_PERIODS, type MoneySetting } from "../lib/money";
@@ -6,7 +6,7 @@ import { buildRoleAnyField, fieldLabel, isMoneyField, parseRoleAnyField, parseVa
 import { filterToToggles, LISTING_FIELD, TOGGLE_LABEL, togglesToFilter, type Toggle } from "../lib/listing";
 import { attributeLabel } from "../lib/groups";
 import { activeCount, buildSections, clearSection, isOpen, isOpenMap, POSITION_ORDER, QUICK_SECTION, sectionOfField, STAFF_JOB_FIELD } from "../lib/panel";
-import { loadJson, saveJson } from "../lib/persist";
+import { loadJson, saveJson, subscribeJson } from "../lib/persist";
 import { isActive, isAvailable, QUICK_FILTERS, STAFF_QUICK_FILTERS, toggleQuick } from "../lib/quick";
 import { boundPlaceholder, boundValue, boxText, findFilter, withBound, withOnly, type Bound } from "../lib/sheet";
 import { isJobField, JOB_GROUPS, JOB_OPTIONS, jobOptionGroup, jobOrderIndex, jobsOfFilter, jobsToFilter } from "../lib/jobs";
@@ -22,6 +22,9 @@ import { SUGGESTED, SuggestList, useSuggestions, withPicked } from "./Suggest";
 
 type Update = (fn: (filters: Filter[]) => Filter[]) => void;
 
+/** Incremented when Clear all / section clear runs so inputs cancel pending debounces and drop stale drafts/errors. */
+const ClearSeqContext = createContext(0);
+
 /** How long typing must pause before a box is applied. */
 const APPLY_AFTER_MS = 350;
 
@@ -30,6 +33,7 @@ const SHEET_NAMES: Record<string, string> = {
   ca: "Current ability (CA)",
   forecast_ca: "Forecast ability (3Y)",
   pa: "Potential ability (PA)",
+  wage: "Wage",
   preferred_job: "Preferred job",
   job_type: "Current job",
 };
@@ -55,9 +59,12 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
 }) {
   const { money } = useApp();
   const [find, setFind] = useState("");
+  const [clearSeq, setClearSeq] = useState(0);
+  const bumpClear = () => setClearSeq((n) => n + 1);
   const root = useRef<HTMLElement>(null);
   const sections = useMemo(() => buildSections(defs, subject), [defs, subject]);
   const [remembered, setRemembered] = useState<Record<string, boolean>>(() => loadJson("panel.sections", {}, isOpenMap));
+  useEffect(() => subscribeJson("panel.sections", isOpenMap, setRemembered), []);
   const searching = find.trim() !== "";
 
   const setOpen = (title: string, open: boolean) =>
@@ -86,7 +93,7 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
     const sel = `[data-field="${CSS.escape(focus.field === "transfer_listed" || focus.field === "listed_for_loan" ? "listing" : focus.field)}"]`;
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        const el = root.current?.querySelector<HTMLElement>(`${sel} input, ${sel} select, ${sel} button`);
+        const el = root.current?.querySelector<HTMLElement>(`${sel} input, ${sel} button`);
         el?.scrollIntoView({ block: "center" });
         el?.focus();
       }),
@@ -104,19 +111,25 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
   );
   const active = (key: string) => filters.some((f) => f.field === key);
   const quick = { today, myClubUid };
-  // players: listings, loans, contracts, My team (several need the in-game date); staff: My team only
+  // each quick filter decides its own availability (e.g. Contract ending requires `today`; My team requires `myClubUid`)
   const quickList = subject === "staff" ? STAFF_QUICK_FILTERS : QUICK_FILTERS;
-  const quickReady = subject === "staff" || today !== "";
-  const quickOn = quickReady ? quickList.filter((q) => isActive(q, quick, filters)).length : 0;
+  const quickOn = quickList.filter((q) => isAvailable(q, quick) && isActive(q, quick, filters)).length;
 
   return (
+    <ClearSeqContext.Provider value={clearSeq}>
     <aside className="filter-panel" ref={root} aria-label="Filters">
       <div className="fp-top">
         <h2>
           <SlidersIcon /> Filters
         </h2>
         {filters.length > 0 && (
-          <button className="btn quiet fp-clearall clear-btn" onClick={() => update(() => [])}>
+          <button
+            className="btn quiet fp-clearall clear-btn"
+            onClick={() => {
+              bumpClear();
+              update(() => []);
+            }}
+          >
             <ClearIcon />
             Clear all
           </button>
@@ -133,7 +146,13 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
         value={find}
         onChange={(e) => setFind(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter") root.current?.querySelector<HTMLElement>(".fp-body .sheet-row input:not([type=search]), .fp-body .sheet-row select")?.focus();
+          if (e.key === "Enter") {
+            root.current
+              ?.querySelector<HTMLElement>(
+                ".fp-body .sheet-row input:not([type=search]), .fp-body .sheet-row button.dd-trigger, .fp-body .sheet-row button",
+              )
+              ?.focus();
+          }
         }}
       />
 
@@ -141,7 +160,7 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
         <Section title={QUICK_SECTION} open={isOpen(remembered, QUICK_SECTION)} count={quickOn} onToggle={(o) => setOpen(QUICK_SECTION, o)}>
           <div className="fp-quick" role="group" aria-label="Quick filters">
             {quickList.map((q) => {
-              const usable = quickReady && isAvailable(q, quick);
+              const usable = isAvailable(q, quick);
               return (
                 <button
                   key={q.id}
@@ -170,7 +189,14 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
             open={searching || isOpen(remembered, s.title)}
             count={n}
             onToggle={(o) => setOpen(s.title, o)}
-            onClear={n > 0 ? () => update((f) => clearSection(f, s)) : undefined}
+            onClear={
+              n > 0
+                ? () => {
+                    bumpClear();
+                    update((f) => clearSection(f, s));
+                  }
+                : undefined
+            }
           >
             {shown.map((d) =>
               d.key === STAFF_JOB_FIELD ? (
@@ -190,6 +216,7 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
       })}
       {searching && sections.every((s) => s.defs.filter(matches).length === 0) && <p className="muted small fp-none">No field matches “{find}”.</p>}
     </aside>
+    </ClearSeqContext.Provider>
   );
 }
 
@@ -293,7 +320,7 @@ function JobSelect({ field, filters, update }: { field: "preferred_job" | "job_t
   );
 }
 
-/** Runs `fn` once typing has paused; `now` runs it at once (Enter, leaving the box). */
+/** Runs `fn` once typing has paused; `now` runs it at once (Enter, leaving the box); `cancel` drops a pending run. */
 function useDelayed() {
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -304,23 +331,49 @@ function useDelayed() {
     },
     now: (fn: () => void) => {
       window.clearTimeout(timer.current);
+      timer.current = undefined;
       fn();
+    },
+    cancel: () => {
+      window.clearTimeout(timer.current);
+      timer.current = undefined;
     },
   };
 }
 
 function BoundBox({ def, bound, filters, update }: { def: FieldDef; bound: Bound; filters: Filter[]; update: Update }) {
   const { money } = useApp();
+  const clearSeq = useContext(ClearSeqContext);
   // what the user is typing; `null` shows the applied value
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const delay = useDelayed();
-  const shown = draft ?? boxText(def, boundValue(filters, def.key, bound), money);
+  const applied = boundValue(filters, def.key, bound);
+  const appliedKey = JSON.stringify(applied);
+  const selfApplied = useRef<string | null>(null);
+  const prevClearSeq = useRef(clearSeq);
+  const shown = draft ?? boxText(def, applied, money);
+
+  // Cancel pending timers and drop stale drafts/errors whenever cleared or changed externally (chip ×, Saved View, Clear all).
+  useEffect(() => {
+    const cleared = clearSeq !== prevClearSeq.current;
+    prevClearSeq.current = clearSeq;
+    if (!cleared && selfApplied.current === appliedKey) {
+      selfApplied.current = null;
+      return;
+    }
+    selfApplied.current = null;
+    delay.cancel();
+    setDraft(null);
+    setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appliedKey, clearSeq]);
 
   /** Applies the text; `false` if it is not a valid value (the box then stays as typed). */
   const apply = (text: string): boolean => {
     if (text.trim() === "") {
       setError(null);
+      selfApplied.current = JSON.stringify(undefined);
       update((f) => withBound(f, def.key, bound, null));
       return true;
     }
@@ -330,6 +383,7 @@ function BoundBox({ def, bound, filters, update }: { def: FieldDef; bound: Bound
       return false;
     }
     setError(null);
+    selfApplied.current = JSON.stringify(r.v);
     update((f) => withBound(f, def.key, bound, r.v));
     return true;
   };
@@ -348,7 +402,15 @@ function BoundBox({ def, bound, filters, update }: { def: FieldDef; bound: Bound
         setDraft(t);
         delay.later(() => apply(t));
       }}
-      onKeyDown={(e) => e.key === "Enter" && delay.now(() => apply(shown))}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          let ok = false;
+          delay.now(() => {
+            ok = apply(shown);
+          });
+          if (ok) setDraft(null);
+        }
+      }}
       onBlur={() => {
         if (draft === null) return;
         let ok = false;
@@ -392,15 +454,31 @@ const TEXT_EXAMPLES: Record<Subject, Record<string, string>> = {
 const textExample =(subject: Subject, key: string): string => TEXT_EXAMPLES[subject][key] ?? "Type to filter";
 
 function TextBox({ subject, def, filters, update }: { subject: Subject; def: FieldDef; filters: Filter[]; update: Update }) {
+  const clearSeq = useContext(ClearSeqContext);
   const [draft, setDraft] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const delay = useDelayed();
   const current = findFilter(filters, def.key, ["contains", "eq", "in"]);
   const applied = current ? (Array.isArray(current.value) ? current.value.join(", ") : String(current.value)) : "";
+  const selfApplied = useRef<string | null>(null);
+  const prevClearSeq = useRef(clearSeq);
   const shown = draft ?? applied;
   // a nation is picked from a list, so it must match exactly; club and division match part of the name
   const exact = def.key === "nation" || def.key === "nation_code";
+
+  useEffect(() => {
+    const cleared = clearSeq !== prevClearSeq.current;
+    prevClearSeq.current = clearSeq;
+    if (!cleared && selfApplied.current === applied) {
+      selfApplied.current = null;
+      return;
+    }
+    selfApplied.current = null;
+    delay.cancel();
+    setDraft(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [applied, clearSeq]);
 
   const { values: items, total } = useSuggestions(subject, def.key, shown, open && SUGGESTED.has(def.key));
   const typing = shown.split(",").pop()?.trim() ?? "";
@@ -415,6 +493,7 @@ function TextBox({ subject, def, filters, update }: { subject: Subject; def: Fie
         : parts.length > 1
           ? { field: def.key, op: exact ? "in" : "contains", value: parts } // a nation is exact; other text contains any of them
           : { field: def.key, op: exact ? "eq" : "contains", value: parts[0] };
+    selfApplied.current = parts.join(", ");
     update((list) => withOnly(list, def.key, f));
   };
 
@@ -457,7 +536,10 @@ function TextBox({ subject, def, filters, update }: { subject: Subject; def: Fie
             setOpen(false);
           } else if (e.key === "Enter") {
             if (listed && active >= 0 && items[active]) pick(items[active]);
-            else delay.now(() => apply(shown));
+            else {
+              delay.now(() => apply(shown));
+              setDraft(null);
+            }
           }
         }}
         onBlur={() => {
@@ -577,12 +659,39 @@ function Gender({ def, filters, update }: { def: FieldDef; filters: Filter[]; up
 
 /** Best position on a pitch: one picked means "is", several mean "is one of". */
 function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; roleDefs: FieldDef[]; filters: Filter[]; update: Update }) {
+  const clearSeq = useContext(ClearSeqContext);
   const f = findFilter(filters, def.key, ["eq", "in"]);
   const picked = new Set(f ? (Array.isArray(f.value) ? f.value.map(String) : [String(f.value)]) : []);
   const [pinned, setPinned] = useState<string[]>([]);
   const [roleMode, setRoleMode] = useState<"now" | "forecast" | "pa">("now");
   const [roleMatch, setRoleMatch] = useState<"all" | "any">("all");
   const rolesRef = useRef<HTMLDivElement>(null);
+  const prevClearSeq = useRef(clearSeq);
+  const prevActiveRoles = useRef<Set<string>>(new Set());
+
+  // Reset local pinned role rows / "any" mode when Clear all, section clear, chip removal, or Saved Views remove role filters.
+  useEffect(() => {
+    const activeRoles = new Set(
+      filters
+        .map((x) => x.field)
+        .filter((k) => k.startsWith("role.") || k.startsWith("role_pa.") || k.startsWith("role_forecast.")),
+    );
+    const hasAnyRole = filters.some((x) => parseRoleAnyField(x.field) !== null);
+    const cleared = clearSeq !== prevClearSeq.current;
+    prevClearSeq.current = clearSeq;
+    const removed = [...prevActiveRoles.current].filter((k) => !activeRoles.has(k));
+    prevActiveRoles.current = activeRoles;
+
+    if (cleared || filters.length === 0) {
+      setPinned([]);
+      setRoleMatch("all");
+      return;
+    }
+    if (removed.length > 0) {
+      setPinned((cur) => cur.filter((k) => !removed.includes(k)));
+      if (!hasAnyRole && activeRoles.size < 2) setRoleMatch("all");
+    }
+  }, [filters, clearSeq]);
 
   const set = (positions: string[]) => {
     const list = POSITION_ORDER.filter((x) => positions.includes(x));

@@ -29,6 +29,7 @@ export function Dropdown<T extends string>({ label, value, options, onChange, wi
   const trigger = useRef<HTMLButtonElement>(null);
   const items = useRef<(HTMLDivElement | null)[]>([]);
   const current = options.find((o) => o.value === value) ?? options[0];
+  const currentLabel = current?.label ?? "";
 
   // Opening puts the keyboard on the chosen option.
   useEffect(() => {
@@ -78,19 +79,20 @@ export function Dropdown<T extends string>({ label, value, options, onChange, wi
           ref={trigger}
           type="button"
           className="dd-trigger"
-          aria-label={`${label}: ${current.label}`}
+          disabled={options.length === 0}
+          aria-label={currentLabel ? `${label}: ${currentLabel}` : label}
           title={label}
           aria-haspopup="listbox"
           aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => options.length > 0 && setOpen((o) => !o)}
           onKeyDown={(e) => {
-            if (e.key === "ArrowDown" && !open) {
+            if (e.key === "ArrowDown" && !open && options.length > 0) {
               e.preventDefault();
               setOpen(true);
             }
           }}
         >
-          <span className="dd-text">{current.label}</span>
+          <span className="dd-text">{currentLabel}</span>
           <ChevronDownIcon />
         </button>
 

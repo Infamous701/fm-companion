@@ -6,7 +6,7 @@ import { api } from "../lib/api";
 import { chipsFor, fieldLabel } from "../lib/filters";
 import { GENDERS, type Gender } from "../lib/gender";
 import { formatNumber } from "../lib/format";
-import { addOpened, addSearch, emptyHistory, historyKey, personMeta, readHistory, type History, type Recent } from "../lib/history";
+import { addOpened, addSearch, emptyHistory, historyKey, personMeta, readHistory, searchTargetOf, type History, type Recent, type SearchTarget } from "../lib/history";
 import { staffJobLabel } from "../lib/jobs";
 import { loadJson, saveJson } from "../lib/persist";
 import { abilityBand } from "../lib/ratings";
@@ -16,6 +16,8 @@ import { classify, clubMeta, countText, filterTrouble, nameFilter, SEARCH_CAP, v
 import { selectableFields } from "../lib/sheet";
 import { useShortlists } from "../lib/shortlists";
 import { useDebounced } from "../lib/useDebounced";
+import { hasBlockingModal } from "../lib/useFocusTrap";
+import { closeOpenPopovers } from "./Popover";
 
 /**
  * One box for finding things. Type a name (or #id) and the matching players, staff, clubs and nations are listed;
@@ -54,14 +56,15 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
     };
   }, [dataVersion, target, listNames]);
   /** Typed filters (and `col` fields) go to the Staff or Clubs list when that is the screen, else to Players. */
-  const sendFilters = (filters: Filter[], columns: string[]) =>
+  const sendFiltersFor = (forTarget: SearchTarget, filters: Filter[], columns: string[]) =>
     onRequest(
-      target === "staff"
+      forTarget === "staff"
         ? { kind: "staffFilters", filters, columns }
-        : target === "club"
+        : forTarget === "club"
           ? { kind: "clubFilters", filters, columns }
           : { kind: "filters", filters, columns },
     );
+  const sendFilters = (filters: Filter[], columns: string[]) => sendFiltersFor(target, filters, columns);
 
   useEffect(() => {
     api.summary().then((s) => setSaveId(s.summary.latest_scan?.save_id ?? null)).catch(() => {});
@@ -77,13 +80,15 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
     });
   };
 
-  // `/` (outside a text box) and Ctrl+K focus the search
+  // `/` (outside a text box) and Ctrl+K focus the search (not behind Settings or StartScreen)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (hasBlockingModal()) return;
       const t = e.target as HTMLElement | null;
       const typing = !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
       if ((e.key === "k" && (e.ctrlKey || e.metaKey)) || (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey)) {
         e.preventDefault();
+        closeOpenPopovers();
         input.current?.focus();
         input.current?.select();
       }
@@ -95,14 +100,12 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
   const intent = useMemo(() => classify(text, defs, money), [text, defs, money]);
   const query = useDebounced(intent.mode === "name" ? intent.text : "", 180);
 
-  // names: look up when typing pauses; a stale answer is ignored
+  // names: look up when typing pauses; clear prior results while fetching so stale hits cannot be clicked
   useEffect(() => {
-    if (query === "") {
-      setHits(null);
-      setStaffHits([]);
-      setPlaces([]);
-      return;
-    }
+    setHits(null);
+    setStaffHits([]);
+    setPlaces([]);
+    if (query === "") return;
     let cancelled = false;
     api.searchPlayers(query).then((h) => !cancelled && setHits(h)).catch(() => !cancelled && setHits([]));
     api.searchStaff(query).then((h) => !cancelled && setStaffHits(h)).catch(() => !cancelled && setStaffHits([]));
@@ -113,19 +116,20 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
     };
   }, [query, dataVersion]);
 
-  const view = useMemo(() => (hits ? visibleHits(hits, gender) : null), [hits, gender]);
-  const rows = intent.mode === "name" && view ? view.shown : [];
   const nameText = intent.mode === "name" ? intent.text : "";
+  const fresh = intent.mode === "name" && nameText === query;
+  const view = useMemo(() => (fresh && hits ? visibleHits(hits, gender) : null), [fresh, hits, gender]);
+  const rows = view ? view.shown : [];
   // a name shorter than two characters is not looked up (the database needs two)
   const tooShort = intent.mode === "name" && nameText.length < 2 && !/^\d+$/.test(nameText);
   // staff, clubs and nations follow the player rows, so the arrow keys walk through them all in that order
-  const staffView = useMemo(() => visibleHits(staffHits, gender, "staff"), [staffHits, gender]);
+  const staffView = useMemo(() => visibleHits(fresh ? staffHits : [], gender, "staff"), [fresh, staffHits, gender]);
   const staffRows = intent.mode === "name" && !tooShort && view ? staffView.shown : [];
   const named = intent.mode === "name" && !tooShort && !/^\d+$/.test(nameText);
-  const clubView = useMemo(() => visibleClubs(places, gender), [places, gender]);
+  const clubView = useMemo(() => visibleClubs(fresh ? places : [], gender), [fresh, places, gender]);
   // a club's ID finds it too; nations are only looked up by name
-  const clubRows = intent.mode === "name" && !tooShort ? clubView.shown : [];
-  const nationRows = named ? visiblePlaces(places, gender).filter((p) => p.kind === "nation") : [];
+  const clubRows = intent.mode === "name" && !tooShort && fresh ? clubView.shown : [];
+  const nationRows = named && fresh ? visiblePlaces(places, gender).filter((p) => p.kind === "nation") : [];
   const shownPlaces = [...clubRows, ...nationRows];
   const firstStaff = rows.length;
   const firstClub = firstStaff + staffRows.length;
@@ -146,6 +150,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
   const clear = () => {
     setText("");
     setHits(null);
+    setStaffHits([]);
     setPlaces([]);
     setTried(false);
     close();
@@ -199,17 +204,26 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
   const addFilters = () => {
     if (intent.mode !== "filter") return;
     sendFilters(intent.parsed.filters, intent.parsed.columns);
-    remember((x) => addSearch(x, text));
+    remember((x) => addSearch(x, text, target));
     clear();
     input.current?.blur();
   };
-  /** A recent search again: a line of filters adds them, anything else lists the matching players. */
-  const runSearch = (q: string) => {
-    const i = classify(q, defs, money);
-    if (i.mode === "filter") sendFilters(i.parsed.filters, i.parsed.columns);
-    else if (i.mode === "name") onRequest({ kind: "filters", filters: [nameFilter(i.text)] });
+  /** A recent search again: runs against the screen it was saved on (players, staff, or clubs). */
+  const runSearch = async (q: string) => {
+    const savedTarget = searchTargetOf(history, q);
+    let forDefs = defs;
+    if (savedTarget !== target) {
+      try {
+        forDefs = selectableFields(await api.fieldCatalogue(savedTarget));
+      } catch {
+        forDefs = defs;
+      }
+    }
+    const i = classify(q, forDefs, money);
+    if (i.mode === "filter") sendFiltersFor(savedTarget, i.parsed.filters, i.parsed.columns);
+    else if (i.mode === "name") sendFiltersFor(savedTarget, [nameFilter(i.text)], []);
     else return;
-    remember((x) => addSearch(x, q));
+    remember((x) => addSearch(x, q, savedTarget));
     clear();
     input.current?.blur();
   };
@@ -292,7 +306,10 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
           value={text}
           spellCheck={false}
           autoComplete="off"
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            closeOpenPopovers();
+            setOpen(true);
+          }}
           onChange={(e) => {
             setText(e.target.value);
             setOpen(true);
@@ -302,8 +319,14 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
           onKeyDown={(e) => {
             if (e.key === "Enter") submit(e.shiftKey);
             else if (e.key === "Escape") {
-              if (text === "") input.current?.blur();
-              else clear();
+              e.preventDefault();
+              e.stopPropagation();
+              if (text === "") {
+                setOpen(false);
+                input.current?.blur();
+              } else {
+                clear();
+              }
             } else if (e.key === "ArrowDown" && itemCount > 0) {
               e.preventDefault();
               setActive((a) => (a + 1) % itemCount);
@@ -384,6 +407,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
               )}
               {history.searches.map((q, j) => {
                 const i = history.opened.length + j;
+                const savedTarget = searchTargetOf(history, q);
                 return (
                   <button
                     key={q}
@@ -393,7 +417,10 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                     onMouseEnter={() => setActive(i)}
                     onClick={() => pickRecent(i)}
                   >
-                    <span className="gsearch-name gsearch-query">{q}</span>
+                    <span className="gsearch-name gsearch-query">
+                      {q}
+                      {savedTarget !== "player" && <span className="gsearch-kind">{savedTarget === "staff" ? "Staff" : "Club"}</span>}
+                    </span>
                   </button>
                 );
               })}
@@ -413,7 +440,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
               {suggestions.map((d) => (
                 <button key={d.key} className="cmd-field" onClick={() => complete(d)}>
                   {fieldLabel(d.label)}
-                  <span className="muted"> · {d.key.replace(/^(attr|pos|personality)./, "").toLowerCase()}</span>
+                  <span className="muted"> · {d.key.replace(/^(attr|pos|personality)\./, "").toLowerCase()}</span>
                 </button>
               ))}
             </div>
@@ -600,7 +627,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                   </div>
                 );
               })}
-              {parsedHint(intent.parsed, tried)}
+              {!( !tooShort && view && rows.length === 0 && !hiddenByGender && trouble.length > 0 ) && parsedHint(intent.parsed, tried)}
             </>
           )}
           <div className="gsearch-foot muted small">

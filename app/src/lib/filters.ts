@@ -7,7 +7,7 @@ import { wordsCover } from "./clubLevels";
 import { isJobField, jobOfFilter } from "./jobs";
 import { formatDate } from "./format";
 import { describeListing, listingValues } from "./listing";
-import { formatMoney, formatWage, unitsPerPound, type MoneySetting } from "./money";
+import { WAGE_PERIODS, formatMoney, formatWage, unitsPerPound, type MoneySetting } from "./money";
 
 export interface FilterRow {
   /** Identity for React; not sent. */
@@ -41,15 +41,30 @@ export const opsFor = (kind: FieldKind): Op[] => OPS[kind];
 
 /** Fields whose stored value is pounds; the user types them in the chosen currency. */
 const MONEY_FIELDS = new Set(["value", "wage", "balance"]);
+/** Money fields that can legitimately be negative (clubs in debt). */
+const SIGNED_MONEY_FIELDS = new Set(["balance"]);
 export const isMoneyField = (key: string): boolean => MONEY_FIELDS.has(key);
 
-/** "5m" -> 5_000_000, "350k" -> 350_000, "1,200" -> 1200, "1.5m" -> 1_500_000. `null` if not a number. */
-export function parseAmount(text: string): number | null {
-  const t = text.trim().toLowerCase().replace(/[,\s_]/g, "").replace(/^[£€$]/, "");
+/** "5m" -> 5_000_000, "350k" -> 350_000, "1,200" -> 1200, "-5m" -> -5_000_000 (when `allowNegative`). `null` if not a number. */
+export function parseAmount(text: string, allowNegative = false): number | null {
+  let t = text.trim().toLowerCase().replace(/[,\s_]/g, "");
+  let sign = 1;
+  if (t.startsWith("-")) {
+    if (!allowNegative) return null;
+    sign = -1;
+    t = t.slice(1);
+  }
+  t = t.replace(/^[£€$]/, "");
+  if (t.startsWith("-")) {
+    if (!allowNegative || sign === -1) return null;
+    sign = -1;
+    t = t.slice(1);
+  }
   const m = /^(\d+(?:\.\d+)?|\.\d+)([kmb]?)$/.exec(t);
   if (!m) return null;
   const mult = { "": 1, k: 1e3, m: 1e6, b: 1e9 }[m[2] as "" | "k" | "m" | "b"];
-  return Number(m[1]) * mult;
+  const value = sign * Number(m[1]) * mult;
+  return Object.is(value, -0) ? 0 : value;
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -79,8 +94,11 @@ export function parseValue(def: FieldDef, text: string, money: MoneySetting): { 
   switch (def.kind) {
     case "number": {
       if (isMoneyField(def.key)) {
-        const n = parseAmount(text);
-        return n === null ? { err: "enter an amount like 500K or 5M" } : { v: Math.round(n / unitsPerPound(def.key, money)) };
+        const signed = SIGNED_MONEY_FIELDS.has(def.key);
+        const n = parseAmount(text, signed);
+        return n === null
+          ? { err: signed ? "enter an amount like -5M, 500K or 5M" : "enter an amount like 500K or 5M" }
+          : { v: Math.round(n / unitsPerPound(def.key, money)) };
       }
       const n = Number(text.trim().replace(",", "."));
       return text.trim() !== "" && Number.isFinite(n) ? { v: n } : { err: "enter a number" };
@@ -173,8 +191,8 @@ export const fieldLabel = (label: string): string => {
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
 
-/** Chips say CA and PA, the way scouts write them. */
-const CHIP_NAMES: Record<string, string> = { ca: "CA", pa: "PA" };
+/** Chips say CA, PA and Wage, the way scouts write them. */
+const CHIP_NAMES: Record<string, string> = { ca: "CA", pa: "PA", wage: "Wage" };
 
 /** A label's unit, if it has one: "Height (cm)" -> "cm". */
 export const unitOf = (label: string): string | null => /\((cm)\)\s*$/.exec(label)?.[1] ?? null;
@@ -206,7 +224,7 @@ export function describeFilter(f: Filter, def: FieldDef, money: MoneySetting, my
     return `Value ≤ ${formatMoney(f.value, money)} (or unknown)`;
   }
   if (f.field === "wage_max_or_null" && typeof f.value === "number") {
-    return `Weekly wage ≤ ${formatWage(f.value, money)} (or none)`;
+    return `Wage ≤ ${formatWage(f.value, money)}${WAGE_PERIODS[money.period].suffix} (or none)`;
   }
   const roleAny = parseRoleAnyField(f.field);
   if (roleAny) {
@@ -226,7 +244,7 @@ export function describeFilter(f: Filter, def: FieldDef, money: MoneySetting, my
   if (listed) return describeListing(listed);
   const unit = unitOf(def.label);
   const name = CHIP_NAMES[def.key] ?? fieldLabel(def.label.replace(/\s*\(cm\)\s*$/, ""));
-  const u = unit ? ` ${unit}` : "";
+  const u = def.key === "wage" ? WAGE_PERIODS[money.period].suffix : unit ? ` ${unit}` : "";
   const v = f.value;
   if (def.key === "female" && f.op === "eq" && typeof v === "boolean") return v ? "Gender: Female" : "Gender: Male";
   if (isJobField(def.key) && (f.op === "eq" || f.op === "in")) {
@@ -292,7 +310,7 @@ export interface Chip {
 
 const INTERNAL_DEFS: Record<string, FieldDef> = {
   value_max_or_null: { key: "value_max_or_null", label: "Value", group: "Contract", kind: "number" },
-  wage_max_or_null: { key: "wage_max_or_null", label: "Weekly wage", group: "Contract", kind: "number" },
+  wage_max_or_null: { key: "wage_max_or_null", label: "Wage", group: "Contract", kind: "number" },
   realistic_for: { key: "realistic_for", label: "Realistic", group: "Reputation", kind: "number" },
 };
 

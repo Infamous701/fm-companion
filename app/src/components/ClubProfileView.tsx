@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { ClubProfile, PlayerProfile, StaffProfile, TeamView } from "../bindings";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
@@ -12,6 +12,7 @@ import { tabForKey } from "../lib/tabs";
 import { teamLabels } from "../lib/teamType";
 import { NavProvider } from "../lib/nav";
 import { OpenNation } from "./NationalProfileView";
+import { DrawerStepLock } from "./Drawer";
 import { Badge, ListBadge, ListPhoto } from "./Badge";
 import { Star } from "./Star";
 import { CompareButton } from "./CompareButton";
@@ -44,6 +45,14 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
   const { money } = useApp();
   const [person, setPerson] = useState<Person | null>(null);
   const [team, setTeam] = useState<TeamKey>(() => initialTeam(cp.teams));
+  const playerCount = countByTeam(cp.players, cp.squads, cp.teams);
+  const staffCount = countByTeam(cp.staff, cp.squads, cp.teams);
+  const hasNoTeam = (playerCount.get(null) ?? 0) + (staffCount.get(null) ?? 0) > 0;
+  // reconcile the selected team if a rescan changed the club's teams (e.g. a youth/B team disappeared)
+  useEffect(() => {
+    const valid = team === null ? hasNoTeam : cp.teams.some((t) => t.team_id === team);
+    if (!valid) setTeam(initialTeam(cp.teams));
+  }, [cp.teams, hasNoTeam, team]);
   // kept while switching teams and while a person is open (this component stays mounted)
   const [tab, setTab] = useState<SquadTab>("players");
   const tabRefs = useRef<Partial<Record<SquadTab, HTMLButtonElement | null>>>({});
@@ -64,11 +73,9 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
     );
   }
 
-  const playerCount = countByTeam(cp.players, cp.squads, cp.teams);
-  const staffCount = countByTeam(cp.staff, cp.squads, cp.teams);
   const labels = teamLabels(cp.teams.map((t) => t.team_type));
   const rows: { key: TeamKey; team?: TeamView; label: string }[] = cp.teams.map((t, i) => ({ key: t.team_id, team: t, label: labels[i] }));
-  if ((playerCount.get(null) ?? 0) + (staffCount.get(null) ?? 0) > 0) rows.push({ key: null, label: "No team" });
+  if (hasNoTeam) rows.push({ key: null, label: "No team" });
   const selectedRow = rows.find((r) => r.key === team);
 
   const players = sortSquad(membersOf(cp.players, cp.squads, cp.teams, team), playerSort, (p, k) =>
@@ -388,16 +395,13 @@ export function OpenPerson({ person }: { person: Person }) {
  */
 export function WithPlaceProfile({ name, children }: { name: string; children: ReactNode }) {
   const [place, setPlace] = useState<{ kind: "club" | "nation"; uid: number } | null>(null);
-  // with a club or nation shown, the drawer's ↑ ↓ (previous / next person) must not move on to another person
-  // underneath: they scroll the place's profile instead
+  const setStepLock = useContext(DrawerStepLock);
+  // with a club or nation shown, pause the outer drawer's ↑ ↓ person stepping (and hide its hint) without
+  // blocking arrow keys inside the club/nation view itself
   useEffect(() => {
-    if (place === null) return;
-    const hold = (e: KeyboardEvent) => {
-      if (e.key === "ArrowUp" || e.key === "ArrowDown") e.stopPropagation();
-    };
-    window.addEventListener("keydown", hold, true);
-    return () => window.removeEventListener("keydown", hold, true);
-  }, [place]);
+    setStepLock?.(place !== null);
+    return () => setStepLock?.(false);
+  }, [place, setStepLock]);
   return (
     <NavProvider value={{ openClub: (uid) => setPlace({ kind: "club", uid }), openNation: (uid) => setPlace({ kind: "nation", uid }) }}>
       {place !== null && (
@@ -420,6 +424,7 @@ export function OpenClub({ uid }: { uid: number }) {
   useEffect(() => {
     let cancelled = false;
     setError(null);
+    setProfile((prev) => (prev && prev.club.uid === uid ? prev : undefined));
     api
       .clubProfile(uid)
       .then((p) => !cancelled && setProfile(p))

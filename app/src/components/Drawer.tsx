@@ -1,9 +1,12 @@
 import { createContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { useFocusTrap } from "../lib/useFocusTrap";
+import { isTopModalLayer, useFocusTrap } from "../lib/useFocusTrap";
 import { CloseIcon } from "./Icons";
 
 /** The room in the drawer's top bar after the close button: what is inside the drawer can put its own controls there (a portal into it). */
 export const DrawerSlot = createContext<HTMLElement | null>(null);
+
+/** Lets nested drill-down views (e.g. a club or nation opened inside a person drawer) temporarily suppress ↑/↓ person stepping. */
+export const DrawerStepLock = createContext<((locked: boolean) => void) | null>(null);
 
 /**
  * A panel that slides in from the right over the page, so the list behind it keeps its place.
@@ -21,27 +24,32 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, closeLabe
   children: ReactNode;
 }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [stepLocked, setStepLocked] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
 
-  useFocusTrap(panelRef);
+  const layerId = useFocusTrap(panelRef, "drawer");
+  const effectivePrev = stepLocked ? undefined : onPrev;
+  const effectiveNext = stepLocked ? undefined : onNext;
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (!isTopModalLayer(layerId)) return;
       const t = e.target as HTMLElement | null;
-      const typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT");
+      const typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
       if (e.key === "Escape" && !e.defaultPrevented) {
+        e.preventDefault();
         onClose();
-      } else if (!typing && e.key === "ArrowUp" && onPrev) {
+      } else if (!typing && !e.defaultPrevented && e.key === "ArrowUp" && effectivePrev) {
         e.preventDefault();
-        onPrev();
-      } else if (!typing && e.key === "ArrowDown" && onNext) {
+        effectivePrev();
+      } else if (!typing && !e.defaultPrevented && e.key === "ArrowDown" && effectiveNext) {
         e.preventDefault();
-        onNext();
+        effectiveNext();
       }
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
-  }, [onClose, onPrev, onNext]);
+  }, [layerId, onClose, effectivePrev, effectiveNext]);
 
   return (
     <>
@@ -58,7 +66,7 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, closeLabe
           <button className="btn quiet icon drawer-close" onClick={onClose} aria-label={closeLabel} title="Esc to close">
             <CloseIcon />
           </button>
-          {(onPrev || onNext) && (
+          {(effectivePrev || effectiveNext) && (
             <span className="muted small">
               <span className="kbd">↑</span> <span className="kbd">↓</span> previous / next
             </span>
@@ -66,7 +74,9 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, closeLabe
           <span className="drawer-slot" ref={setSlot} />
           <span className="spacer" />
         </div>
-        <DrawerSlot.Provider value={slot}>{children}</DrawerSlot.Provider>
+        <DrawerStepLock.Provider value={setStepLocked}>
+          <DrawerSlot.Provider value={slot}>{children}</DrawerSlot.Provider>
+        </DrawerStepLock.Provider>
       </aside>
     </>
   );

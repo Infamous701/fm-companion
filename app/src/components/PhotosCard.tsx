@@ -28,7 +28,7 @@ export function PhotosCard() {
           setStatus(s);
           if (s.folder != null && s.mapped == null) timer = window.setTimeout(poll, 1000);
         })
-        .catch((e: Error) => !cancelled && setError(e.message));
+        .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
     poll();
     return () => {
       cancelled = true;

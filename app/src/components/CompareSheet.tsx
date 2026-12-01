@@ -55,6 +55,11 @@ export function CompareSheet({
   const { money, dataVersion } = useApp();
   const slot = useContext(DrawerSlot);
   const [ids, setIds] = useState<number[]>(uids);
+  const uidsKey = uids.join(",");
+  useEffect(() => {
+    setIds(uids);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uidsKey]);
   // today's attributes (and roles for players), 3-year forecast (players), or at PA (kept; separate from the profile's switch)
   const [attrView, setAttrView] = useState<AttrView>(() =>
     loadJson<AttrView>("compare.attrView", "now", (v): v is AttrView => v === "now" || v === "forecast" || v === "pa"),

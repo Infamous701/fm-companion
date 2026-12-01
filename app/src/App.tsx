@@ -51,14 +51,21 @@ function Shell() {
   const [starting, setStarting] = useState(true);
   // the layout warning the user dismissed (its sentence names the versions): hidden until the app restarts
   const [dismissedWarning, setDismissedWarning] = useState<string | null>(null);
+  const onView = (v: View) => {
+    setNationUid(null);
+    setView(v);
+  };
   /** The search box asks for a player, filters, a member of staff or a club, and takes the user to that screen. */
   const onSearch = (r: SearchAsk) => {
     nonce.current += 1;
+    if (r.kind === "nation") {
+      setNationUid(r.uid);
+      return;
+    }
+    setNationUid(null);
     if (r.kind === "staff" || r.kind === "staffFilters") {
       setStaffOpen(r.kind === "staff" ? { uid: r.uid, filters: [], nonce: nonce.current } : { uid: null, filters: r.filters, columns: r.columns, nonce: nonce.current });
       setView("staff");
-    } else if (r.kind === "nation") {
-      setNationUid(r.uid);
     } else if (r.kind === "club" || r.kind === "clubFilters") {
       setClubOpen(r.kind === "club" ? { uid: r.uid, filters: [], nonce: nonce.current } : { uid: null, filters: r.filters, columns: r.columns, nonce: nonce.current });
       setView("clubs");
@@ -80,7 +87,7 @@ function Shell() {
   return (
     <div className="app">
       {starting && <StartScreen onFinished={() => setStarting(false)} />}
-      <TopBar view={view} onView={setView} theme={theme} onTheme={setTheme} onRequest={onSearch} />
+      <TopBar view={view} onView={onView} theme={theme} onTheme={setTheme} onRequest={onSearch} />
 
       {problem?.tone === "problem" && (
         <div className="banner" role="alert">
@@ -104,15 +111,6 @@ function Shell() {
         </div>
       )}
 
-      {/* the comparison of the people picked from profiles and squads (the tray bar is in each list's count row); a name in it opens their profile */}
-      <CompareTraySheet onOpen={(kind, uid) => onSearch(kind === "player" ? { kind: "open", uid } : { kind: "staff", uid })} />
-
-      {nationUid !== null && (
-        <Drawer title="National teams" onClose={() => setNationUid(null)}>
-          <OpenNation uid={nationUid} />
-        </Drawer>
-      )}
-
       <NavProvider value={{
         openClub: (uid) => onSearch({ kind: "club", uid }),
         openNation,
@@ -134,6 +132,15 @@ function Shell() {
         {view === "shortlists" && <Shortlists />}
         {view === "summary" && <Summary />}
       </main>
+
+      {/* rendered after <main> so app-level drawers stack above any open screen drawer at the same z-index */}
+      <CompareTraySheet onOpen={(kind, uid) => onSearch(kind === "player" ? { kind: "open", uid } : { kind: "staff", uid })} />
+
+      {nationUid !== null && (
+        <Drawer title="National teams" onClose={() => setNationUid(null)}>
+          <OpenNation uid={nationUid} />
+        </Drawer>
+      )}
       </NavProvider>
     </div>
   );

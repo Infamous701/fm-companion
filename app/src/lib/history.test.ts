@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addOpened, addSearch, emptyHistory, HISTORY_LIMIT, historyKey, isEmpty, isHistory, personMeta, readHistory, type Recent } from "./history";
+import { addOpened, addSearch, emptyHistory, HISTORY_LIMIT, historyKey, isEmpty, isHistory, personMeta, readHistory, searchTargetOf, type Recent } from "./history";
 
 const player = (uid: number): Recent => ({ kind: "player", uid, name: `P${uid}`, meta: "20 · FC", ca: 100 });
 
@@ -47,6 +47,19 @@ describe("recent searches", () => {
     let h = emptyHistory();
     for (let i = 0; i < HISTORY_LIMIT + 2; i++) h = addSearch(h, `s${i}`);
     expect(h.searches).toHaveLength(HISTORY_LIMIT);
+  });
+  it("remembers the target screen for non-player recent searches and prunes evicted entries", () => {
+    let h = emptyHistory();
+    h = addSearch(h, "job scout", "staff");
+    h = addSearch(h, "reputation 7000-", "club");
+    h = addSearch(h, "pa 160-");
+    expect(searchTargetOf(h, "job scout")).toBe("staff");
+    expect(searchTargetOf(h, "reputation 7000-")).toBe("club");
+    expect(searchTargetOf(h, "pa 160-")).toBe("player");
+    expect(isHistory(h)).toBe(true);
+    for (let i = 0; i < HISTORY_LIMIT; i++) h = addSearch(h, `p${i}`);
+    expect(h.searchTargets).toBeUndefined();
+    expect(searchTargetOf(h, "job scout")).toBe("player");
   });
 });
 

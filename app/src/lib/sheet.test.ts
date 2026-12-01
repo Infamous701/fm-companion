@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FieldDef, Filter } from "../bindings";
-import { DEFAULT_MONEY } from "./money";
+import { DEFAULT_MONEY, type MoneySetting } from "./money";
+import { parseValue } from "./filters";
 import { PLAYER_GROUPS, allKeys } from "./groups";
 import { attributeSections, boundPlaceholder, boundValue, boxText, columnFields, selectableFields, SET_PIECE_KEYS, withBound, withOnly } from "./sheet";
 
@@ -36,12 +37,30 @@ describe("filter sheet", () => {
     expect(withOnly([f("pa", "gte", 1)], "female", f("female", "eq", true))).toEqual([f("pa", "gte", 1), f("female", "eq", true)]);
   });
 
-  it("shows money in the chosen currency, abbreviated", () => {
+  it("shows money in the chosen currency and wage period, abbreviated, and round-trips", () => {
     const value: FieldDef = { key: "value", label: "Value", kind: "number", group: "g" };
+    const wage: FieldDef = { key: "wage", label: "Weekly wage, pounds", kind: "number", group: "g" };
     const age: FieldDef = { key: "age", label: "Age", kind: "number", group: "g" };
     expect(boxText(value, 4_347_826, DEFAULT_MONEY)).toBe("5M");
     expect(boxText(age, 21, DEFAULT_MONEY)).toBe("21");
     expect(boxText(age, undefined, DEFAULT_MONEY)).toBe("");
+
+    const gbpYear: MoneySetting = { currency: "GBP", rates: { GBP: 1, EUR: 1.15, USD: 1.32 }, period: "year" };
+    const gbpMonth: MoneySetting = { ...gbpYear, period: "month" };
+    const eurYear: MoneySetting = { ...DEFAULT_MONEY, period: "year" };
+
+    const parsedYear = parseValue(wage, "1M", gbpYear);
+    expect(parsedYear).toEqual({ v: 19_231 });
+    expect(boxText(wage, "v" in parsedYear ? parsedYear.v : undefined, gbpYear)).toBe("1M");
+
+    const parsedMonth = parseValue(wage, "50K", gbpMonth);
+    expect(parsedMonth).toEqual({ v: 11_538 });
+    expect(boxText(wage, "v" in parsedMonth ? parsedMonth.v : undefined, gbpMonth)).toBe("50K");
+
+    const parsedEurYear = parseValue(wage, "1M", eurYear);
+    expect("v" in parsedEurYear && boxText(wage, parsedEurYear.v, eurYear)).toBe("1M");
+    const parsedEurYear15 = parseValue(wage, "1.5M", eurYear);
+    expect("v" in parsedEurYear15 && boxText(wage, parsedEurYear15.v, eurYear)).toBe("1.5M");
   });
 });
 
@@ -109,6 +128,12 @@ describe("attribute sections of the sheet", () => {
     expect(boundPlaceholder(def("attr.pace"), "max")).toBe("20");
     expect(boundPlaceholder(def("pos.ST"), "max")).toBe("20");
     expect(boundPlaceholder(def("role.Poacher"), "min")).toBe("1");
+    expect(boundPlaceholder(def("role_any.ST.Poacher|Target Forward"), "min")).toBe("1");
+    expect(boundPlaceholder(def("role_any_pa.ST.Poacher"), "max")).toBe("20");
+    expect(boundPlaceholder(def("role_any_forecast.AMC"), "max")).toBe("20");
+    expect(boundPlaceholder(def("job.Scout"), "min")).toBe("1");
+    expect(boundPlaceholder(def("job_pa.Scout"), "max")).toBe("20");
+    expect(boundPlaceholder(def("will.Coach"), "min")).toBe("1");
     expect(boundPlaceholder(def("personality.ambition"), "max")).toBe("20");
     expect(boundPlaceholder(def("training_facilities"), "max")).toBe("20");
     expect(boundPlaceholder(def("ca"), "min")).toBe("1");

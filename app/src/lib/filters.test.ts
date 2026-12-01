@@ -22,6 +22,11 @@ describe("amounts", () => {
     expect(parseAmount("")).toBeNull();
     expect(parseAmount("five")).toBeNull();
     expect(parseAmount("1e6")).toBeNull();
+    expect(parseAmount("-5m")).toBeNull();
+    expect(parseAmount("-5m", true)).toBe(-5_000_000);
+    expect(parseAmount("-€5m", true)).toBe(-5_000_000);
+    expect(parseAmount("€-5m", true)).toBe(-5_000_000);
+    expect(parseAmount("-0", true)).toBe(0);
   });
 });
 
@@ -80,6 +85,13 @@ describe("one filter", () => {
       filter: { field: "wage", op: "between", value: [10_000, 20_000] },
     });
     expect(toFilter(row("value", "gte", "lots"), defs.get("value")!, eur)).toMatchObject({ ok: false });
+    expect(toFilter(row("value", "lte", "-5m"), defs.get("value")!, eur)).toMatchObject({ ok: false });
+    const balance = def("balance", "number", "Balance, pounds");
+    expect(toFilter(row("balance", "lte", "-5m"), balance, gbp)).toEqual({
+      ok: true,
+      filter: { field: "balance", op: "lte", value: -5_000_000 },
+    });
+    expect(describeFilter({ field: "balance", op: "lte", value: -5_000_000 }, balance, gbp)).toBe("Balance ≤ -£5M");
   });
 });
 
@@ -171,8 +183,18 @@ describe("chip grouping", () => {
     expect(chips.map((c) => [c.text, c.indexes])).toEqual([
       ["CA 140–160", [0, 2]],
       ["Gender: Female", [1]],
-      ["Wage ≤ £20K", [3]],
+      ["Wage ≤ £20K/wk", [3]],
     ]);
+  });
+
+  it("shows wage chips with the active wage period suffix and strips Weekly", () => {
+    const weeklyWage = def("wage", "number", "Weekly wage, pounds");
+    const yearly: MoneySetting = { ...gbp, period: "year" };
+    const monthly: MoneySetting = { ...gbp, period: "month" };
+    expect(describeFilter({ field: "wage", op: "lte", value: 19_231 }, weeklyWage, yearly)).toBe("Wage ≤ £1M/yr");
+    expect(describeFilter({ field: "wage", op: "between", value: [10_000, 20_000] }, weeklyWage, yearly)).toBe("Wage £520K–£1M/yr");
+    expect(describeFilter({ field: "wage", op: "lte", value: 11_538 }, weeklyWage, monthly)).toBe("Wage ≤ £50K/mo");
+    expect(describeFilter({ field: "wage_max_or_null", op: "lte", value: 19_231 }, weeklyWage, yearly)).toBe("Wage ≤ £1M/yr (or none)");
   });
 });
 
@@ -230,7 +252,7 @@ describe("the my team chip", () => {
     );
     expect(chips.map((c) => c.text)).toEqual([
       "Value ≤ €30M (or unknown)",
-      "Weekly wage ≤ €397K (or none)",
+      "Wage ≤ €397K/wk (or none)",
       "Realistic for Paris Saint-Germain",
     ]);
   });

@@ -24,7 +24,8 @@ import { WAGE_PERIODS, formatMoney, formatWage } from "../lib/money";
 import { insertAfter, PINNED, totalWidth } from "../lib/columns";
 import { isWidthOrNull, OVERLAY_BELOW, panelWidth } from "../lib/panelWidth";
 import { clampPage, PAGE_SIZE, pageCount, pageForKey, stepProfile } from "../lib/paging";
-import { loadJson, saveJson } from "../lib/persist";
+import { hasOpenModalLayer } from "../lib/useFocusTrap";
+import { loadJson, saveJson, subscribeJson } from "../lib/persist";
 import { positionGroup } from "../lib/ratings";
 import { highPositions, POSITION_KEYS, positionsTitle } from "../lib/positions";
 import { useColumnLayout } from "../lib/useColumnLayout";
@@ -185,7 +186,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
     // once, when the table opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const sel = useSelection(lockedKey);
+  const sel = useSelection(`${lockedKey}:${dataVersion}:${gender}`);
   // tick boxes: always on the Shortlists screen's tables, and on this screen too (to compare, or add people to a list)
   const selectable = scope ? !!scope.selectable : true;
   // the people being compared side by side (two to five ticked on the Shortlists screen)
@@ -197,9 +198,16 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [fetching, setFetching] = useState(false);
   const [openUid, setOpenUid] = useState<number | null>(null);
-  // the screen stays mounted behind the others: a profile left open would still answer the arrow keys there
+  // the menu a right-click on a column heading opens: for which column, and where
+  const [headerMenu, setHeaderMenu] = useState<HeaderMenuAt | null>(null);
+  const closeHeaderMenu = useCallback(() => setHeaderMenu(null), []);
+  // the screen stays mounted behind the others: any drawer or menu left open would still trap focus or answer keys there
   useEffect(() => {
-    if (!active) setOpenUid(null);
+    if (!active) {
+      setOpenUid(null);
+      setCompare(null);
+      setHeaderMenu(null);
+    }
   }, [active]);
   const [panelShown, setPanelShown] = useState(() => loadJson(`${store}.panel`, !scope && window.innerWidth >= 1100, (v): v is boolean => typeof v === "boolean"));
   // the field a chip click asked the panel to show (a fresh object each time, so the same field again refocuses)
@@ -309,6 +317,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
   useEffect(() => saveJson(`${store}.filters`, filters), [filters]);
   // the panel's width: what the user dragged it to, else a width that suits this window
   const [remembered, setRemembered] = useState<number | null>(() => loadJson("panel.width", null, isWidthOrNull));
+  useEffect(() => subscribeJson("panel.width", isWidthOrNull, setRemembered), []);
   const [viewport, setViewport] = useState(window.innerWidth);
   useEffect(() => {
     const onResize = () => setViewport(window.innerWidth);
@@ -453,9 +462,6 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
     saveJson(`${store}.columns`, next);
     for (const k of next) if (!shown.includes(k)) layout.add(k);
   };
-  // the menu a right-click on a column heading opens: for which column, and where
-  const [headerMenu, setHeaderMenu] = useState<HeaderMenuAt | null>(null);
-  const closeHeaderMenu = useCallback(() => setHeaderMenu(null), []);
   /** The fields the picker offers: those that are not columns yet. */
   const notShown = useMemo(() => menu.fields.filter((f) => !visibleShown.includes(f.key)), [menu, visibleShown]);
   /** A field picked from a heading's menu: shown, straight after that heading's column. */
@@ -468,6 +474,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
   };
   /** Back to the default columns, order and widths. */
   const resetColumns = () => {
+    setForceGenderCol(false);
     setShown(defaultShown);
     saveJson(`${store}.columns`, defaultShown);
     layout.reset(defaultShown);
@@ -495,12 +502,13 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
     setPendingOpen(null);
   }, [pendingOpen, settled, rows]);
 
-  // [ and ] turn the page, Ctrl+Home / Ctrl+End go to the first / last (not while typing, not behind the profile)
+  // [ and ] turn the page, Ctrl+Home / Ctrl+End go to the first / last (not while hidden, typing, or behind a drawer/modal)
   useEffect(() => {
+    if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
-      if (openUid !== null) return;
+      if (openUid !== null || compare !== null || hasOpenModalLayer()) return;
       const to = pageForKey(e, pageNo, pages);
       if (to === null) return;
       e.preventDefault();
@@ -508,7 +516,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pageNo, pages, openUid]);
+  }, [active, pageNo, pages, openUid, compare]);
 
   return (
     <>
@@ -788,6 +796,7 @@ function OpenPlayer({ uid }: { uid: number }) {
   useEffect(() => {
     let cancelled = false;
     setError(null);
+    setProfile((prev) => (prev && prev.person.uid === uid ? prev : undefined));
     api
       .playerProfile(uid)
       .then((p) => !cancelled && setProfile(p))

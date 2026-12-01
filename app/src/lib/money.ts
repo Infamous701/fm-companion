@@ -77,25 +77,31 @@ function trim(n: number): string {
 /** The way FM abbreviates: 950, 1.7K, 12K, 350K, 1.6M, 169M. */
 export function abbreviate(n: number): string {
   const a = Math.abs(n);
-  if (a < 1_000) return String(Math.round(n));
+  if (a < 999.5) return String(Math.round(n));
   if (a < 10_000) return `${trim(n / 1_000)}K`;
-  if (a < 1_000_000) return `${Math.round(n / 1_000)}K`;
+  if (a < 999_500) return `${Math.round(n / 1_000)}K`;
   if (a < 10_000_000) return `${trim(n / 1_000_000)}M`;
-  if (a < 1_000_000_000) return `${Math.round(n / 1_000_000)}M`;
+  if (a < 999_500_000) return `${Math.round(n / 1_000_000)}M`;
   return `${trim(n / 1_000_000_000)}B`;
 }
 
-/** Stored pounds in the chosen currency, abbreviated: "€1.7K". */
+/** Stored pounds in the chosen currency, abbreviated: "€1.7K", "-€5M". */
 export function formatMoney(pounds: number, m: MoneySetting): string {
-  return `${CURRENCIES[m.currency].symbol}${abbreviate(convert(pounds, m))}`;
+  const v = convert(pounds, m);
+  const sign = v < 0 ? "-" : "";
+  return `${sign}${CURRENCIES[m.currency].symbol}${abbreviate(Math.abs(v))}`;
 }
 
 /** A stored weekly wage in the chosen currency and period, abbreviated: "€7.4K". */
 export function formatWage(weeklyPounds: number, m: MoneySetting): string {
-  return `${CURRENCIES[m.currency].symbol}${abbreviate(weeklyPounds * unitsPerPound("wage", m))}`;
+  const v = weeklyPounds * unitsPerPound("wage", m);
+  const sign = v < 0 ? "-" : "";
+  return `${sign}${CURRENCIES[m.currency].symbol}${abbreviate(Math.abs(v))}`;
 }
 
-/** The stored amount exactly, in pounds: "£1,500". */
+/** The stored amount exactly, in pounds: "£1,500", "-£1,500". */
 export function formatPounds(pounds: number): string {
-  return `£${Math.round(pounds).toLocaleString("en-GB")}`;
+  const rounded = Math.round(pounds);
+  const sign = rounded < 0 ? "-" : "";
+  return `${sign}£${Math.abs(rounded).toLocaleString("en-GB")}`;
 }

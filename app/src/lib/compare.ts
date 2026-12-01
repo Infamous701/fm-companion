@@ -190,7 +190,7 @@ export function playerSections(profiles: readonly PlayerProfile[], fmt: Formatte
     return m;
   };
   const summary: CompareRow[] = [
-    words("age", "Age · position", per((p) => `${p.person.age} · ${p.best_position ?? "–"}`)),
+    words("age", "Age · position", per((p) => `${p.person.age ?? "–"} · ${p.best_position ?? "–"}`)),
     numeric("ca", "Current ability", per((p) => p.ca), { judge: true, scale: "ability" }),
     ...(profiles.some((p) => p.at_forecast != null)
       ? [numeric("forecast_ca", "3-yr forecast", per((p) => p.at_forecast?.target ?? null), { judge: true, scale: "ability" })]

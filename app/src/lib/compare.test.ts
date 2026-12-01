@@ -10,7 +10,7 @@ function player(over: {
   name: string;
   ca: number;
   pa: number;
-  age?: number;
+  age?: number | null;
   pos?: string;
   attrs?: Record<string, number>;
   positions?: Record<string, number>;
@@ -24,7 +24,7 @@ function player(over: {
     person: {
       uid: over.uid,
       name: over.name,
-      age: over.age ?? 25,
+      age: over.age === undefined ? 25 : over.age,
       kind: "player",
       contract: { wage: over.wage ?? null, expires: "2030-06-30", not_for_sale: over.notForSale ?? false },
     },
@@ -312,5 +312,10 @@ describe("comparing staff", () => {
     const pa = staffSections([a, b], fmt, true);
     expect(row(pa, "best_job").text).toEqual(["Head of Youth Development 17.5", "Head Coach 16.4"]);
     expect(row(pa, "best_job").bestAt).toEqual([0]);
+  });
+
+  it("renders a dash instead of null when player age is missing", () => {
+    const s = playerSections([player({ uid: 1, name: "A", ca: 150, pa: 170, age: null })], fmt);
+    expect(row(s, "age").text).toEqual(["– · ST"]);
   });
 });

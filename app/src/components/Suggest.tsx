@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Subject, Suggested } from "../bindings";
 import { api } from "../lib/api";
+import { useApp } from "../lib/context";
 import { useDebounced } from "../lib/useDebounced";
 
 const NONE: Suggested = { values: [], total: 0 };
@@ -13,6 +14,7 @@ export const SUGGESTED = new Set(["club", "nation", "nation_code", "division", "
  * "one of" lists). Nothing until two characters are typed; a stale answer is ignored.
  */
 export function useSuggestions(subject: Subject, field: string, text: string, enabled: boolean): Suggested {
+  const { dataVersion } = useApp();
   const last = useDebounced(text.split(",").pop()?.trim() ?? "", 200);
   const [found, setFound] = useState<Suggested>(NONE);
   useEffect(() => {
@@ -28,7 +30,7 @@ export function useSuggestions(subject: Subject, field: string, text: string, en
     return () => {
       cancelled = true;
     };
-  }, [subject, field, last, enabled]);
+  }, [subject, field, last, enabled, dataVersion]);
   return found;
 }
 

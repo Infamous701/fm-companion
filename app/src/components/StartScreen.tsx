@@ -7,6 +7,7 @@ import { describeScan } from "../lib/scanBar";
 import { describeStartup, greeting } from "../lib/startup";
 import { loadJson, saveJson } from "../lib/persist";
 import { markSeen, tipOrder, TIPS } from "../lib/tips";
+import { useModalLayer } from "../lib/useFocusTrap";
 import { CheckIcon, PageNextIcon, PagePrevIcon } from "./Icons";
 import { PitchArt } from "./PitchArt";
 
@@ -26,6 +27,7 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
   const [failed, setFailed] = useState(false);
   const [skipped, setSkipped] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  useModalLayer("modal", !leaving);
   const [stuck, setStuck] = useState(false);
   const [forced, setForced] = useState(false);
   // the tips in the order to show them (unseen first, newest first), worked out once per start; the arrows step
@@ -73,7 +75,7 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
     return () => window.clearTimeout(t);
   }, [go]);
 
-  // On the first-run welcome, Enter or Escape carries on without data; the left and right arrows step through the tips.
+  // On the first-run welcome, Escape (or Enter outside a button) carries on without data; left/right arrows step tips.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || ["Shift", "Control", "Alt", "Meta"].includes(e.key)) return;
@@ -82,7 +84,17 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
         stepTip(e.key === "ArrowLeft" ? -1 : 1);
         return;
       }
-      if (welcome && (e.key === "Escape" || e.key === "Enter")) skip();
+      if (!welcome) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        skip();
+      } else if (e.key === "Enter") {
+        const t = e.target as HTMLElement | null;
+        if (!t?.closest("button, a, input, textarea, select")) {
+          e.preventDefault();
+          skip();
+        }
+      }
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
@@ -134,13 +146,7 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
             {!view.ready && stuck && (
               <div className="start-stuck">
                 <p className="muted">This is taking longer than it should.</p>
-                <button
-                  className="btn"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setForced(true);
-                  }}
-                >
+                <button className="btn" onClick={() => setForced(true)}>
                   Continue anyway
                 </button>
               </div>
@@ -177,8 +183,7 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
       {/* at the bottom of the screen: a tip */}
       {tip && (
         <div className="start-foot">
-          {/* the arrows only browse: a click on them must not count as "go in" */}
-          <div className="start-tip-row" onClick={(e) => e.stopPropagation()}>
+          <div className="start-tip-row">
             <button className="btn quiet icon start-tip-step" onClick={() => stepTip(-1)} aria-label="Previous tip" title="Previous tip (←)">
               <PagePrevIcon />
             </button>
