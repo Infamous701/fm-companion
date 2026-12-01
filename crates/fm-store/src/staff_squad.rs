@@ -1036,6 +1036,8 @@ impl Store {
                        AND (?4 = 0 OR ct.person_uid IS NULL)
                        AND (?5 IS NULL OR ct.person_uid IS NULL OR ct.weekly_wage IS NULL OR ct.weekly_wage <= ?5)
                        AND (?6 IS NULL OR COALESCE(s.current_reputation, 0) <= ?6 + CASE WHEN ct.person_uid IS NULL THEN {free_rep_buf} ELSE {rep_buf} END)
+                       AND COALESCE(ct.job_type, -1) NOT IN (4, 6, 8, 66, 70)
+                       AND COALESCE(s.preferred_job, -1) != 8
                        AND (?7 = 0 OR s.preferred_job IN ({pref_list}))
                        {extra_where}
                      ORDER BY {order_sql}
@@ -1149,6 +1151,8 @@ impl Store {
                    AND (?4 = 0 OR ct.person_uid IS NULL)
                    AND (?5 IS NULL OR ct.person_uid IS NULL OR ct.weekly_wage IS NULL OR ct.weekly_wage <= ?5)
                    AND (?6 IS NULL OR COALESCE(s.current_reputation, 0) <= ?6 + CASE WHEN ct.person_uid IS NULL THEN {free_rep_buf} ELSE {rep_buf} END)
+                   AND COALESCE(ct.job_type, -1) NOT IN (4, 6, 8, 66, 70)
+                   AND COALESCE(s.preferred_job, -1) != 8
                    AND (?7 = 0 OR s.preferred_job IN ({pref_list}))
                    AND (?8 = 1 OR cs.score_now > ?2)
                  ORDER BY CASE WHEN ?8 = 1

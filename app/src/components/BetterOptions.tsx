@@ -4,7 +4,7 @@ import { ArrowRightIcon } from "./Icons";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { formatMonthYear } from "../lib/format";
-import { formatMoney, formatWage } from "../lib/money";
+import { CURRENCIES, formatMoney, formatWage } from "../lib/money";
 import { useNav } from "../lib/nav";
 import { loadJson, saveJson } from "../lib/persist";
 import { abilityBand, ratingBand } from "../lib/ratings";
@@ -287,8 +287,8 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
         </div>
         {realistic && (
           <div className="squad-limits">
-            {box("value", "Value up to")}
-            {box("wage", `Wage up to (${money.period === "week" ? "/wk" : money.period === "month" ? "/mo" : "/yr"})`)}
+            {box("value", `Value up to (${CURRENCIES[money.currency].symbol})`)}
+            {box("wage", `Wage up to (${CURRENCIES[money.currency].symbol}${money.period === "week" ? "/wk" : money.period === "month" ? "/mo" : "/yr"})`)}
           </div>
         )}
       </div>

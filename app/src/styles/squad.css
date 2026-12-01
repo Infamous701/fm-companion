@@ -59,12 +59,17 @@
 }
 .squad-side-alone {
   max-width: 600px;
+  width: 100%;
+  margin: 12px auto 0;
 }
 .squad-notactic h3 {
   margin: 0 0 6px;
 }
 .squad-notactic p {
   margin: 0;
+}
+.squad-notactic-action {
+  margin-top: 10px !important;
 }
 .squad-shape-box {
   display: flex;

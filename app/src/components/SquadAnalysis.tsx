@@ -209,7 +209,7 @@ export function SquadAnalysis({
                   <tr>
                     <th>Formation</th>
                     <th className="num">XI Avg</th>
-                    <th className="num">vs Current</th>
+                    {view.current_formation && <th className="num">vs Current</th>}
                     <th
                       className="sa-col-lines"
                       title="Average starter rating by outfield line (excludes GK): DEF (DL/DC/DR/WB) / MID (DM/ML/MC/MR) / ATT (AM/ST)"
@@ -258,11 +258,13 @@ export function SquadAnalysis({
                           </div>
                         </td>
                         <td className={`num rated ${ratingBand(f.xi_avg)}`}>{f.xi_avg.toFixed(2)}</td>
-                        <td className="num">
-                          <span className="sa-delta" data-sign={sign}>
-                            {delta}
-                          </span>
-                        </td>
+                        {view.current_formation && (
+                          <td className="num">
+                            <span className="sa-delta" data-sign={sign}>
+                              {delta}
+                            </span>
+                          </td>
+                        )}
                         <td
                           className="sa-col-lines"
                           title={`DEF ${lines.def !== null ? lines.def.toFixed(2) : "—"} · MID ${lines.mid !== null ? lines.mid.toFixed(2) : "—"} · ATT ${lines.att !== null ? lines.att.toFixed(2) : "—"} (excludes GK)`}
@@ -547,8 +549,11 @@ export function SquadAnalysis({
                         {p.name}
                       </button>
                       {p.starter_position && (
-                        <span className="squad-tag starts" title={p.starter_role ?? undefined}>
-                          XI · {p.starter_position}
+                        <span
+                          className="squad-tag starts"
+                          title={p.starter_role ? `${p.starter_position} · ${p.starter_role}` : p.starter_position}
+                        >
+                          XI
                         </span>
                       )}
                     </div>
@@ -731,6 +736,32 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
           </div>
         </div>
       )}
+      <div className="sa-prof-pair">
+        <div className="sa-prof-block">
+          <div className="sa-prof-title">
+            <span>3Y Outlook</span>
+            <span>PA +{profile.growth.pa_headroom.toFixed(1)}</span>
+          </div>
+          <div className="sa-sw-item">
+            <span className="muted">Developing / Peaked / Declining</span>
+            <span className="sa-sw-val">
+              {profile.growth.developing} / {profile.growth.peaked} / {profile.growth.declining}
+            </span>
+          </div>
+        </div>
+        <div className="sa-prof-block">
+          <div className="sa-prof-title">
+            <span>Composition</span>
+            <span>{profile.composition.domestic_count} dom · {profile.composition.foreign_count} fgn</span>
+          </div>
+          <div className="sa-sw-item">
+            <span className="muted">Footedness (L / R / E)</span>
+            <span className="sa-sw-val">
+              {profile.composition.left_footed} / {profile.composition.right_footed} / {profile.composition.either_footed}
+            </span>
+          </div>
+        </div>
+      </div>
     </section>
   );
 }

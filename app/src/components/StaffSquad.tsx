@@ -11,7 +11,7 @@ import { useApp } from "../lib/context";
 import { formatMonthYear } from "../lib/format";
 import { attributeLabel } from "../lib/groups";
 import { preferredJobName, staffJobLabel } from "../lib/jobs";
-import { WAGE_PERIODS, formatWage } from "../lib/money";
+import { CURRENCIES, WAGE_PERIODS, formatWage } from "../lib/money";
 import { useNav } from "../lib/nav";
 import { loadJson, saveJson } from "../lib/persist";
 import { abilityBand, ratingBand } from "../lib/ratings";
@@ -117,9 +117,12 @@ export function StaffSquad({
       const found = catRoles.find((r) => r.id === saved);
       if (found) return found;
     }
-    const firstIssue = catRoles.find(
-      (r) => effectiveRoleStatus(r, childAreas(view.areas, r.id), caps[r.id]) !== "covered",
+    const firstStaffIssue = catRoles.find(
+      (r) => r.id !== "head_coach" && effectiveRoleStatus(r, childAreas(view.areas, r.id), caps[r.id]) !== "covered",
     );
+    const firstIssue =
+      firstStaffIssue ??
+      catRoles.find((r) => effectiveRoleStatus(r, childAreas(view.areas, r.id), caps[r.id]) !== "covered");
     return firstIssue ?? catRoles[0] ?? null;
   }, [category, selectedByCat, catRoles, view.areas, caps]);
 
@@ -480,7 +483,9 @@ export function StaffSquad({
                   </div>
                   {realistic && (
                     <label className="squad-limit">
-                      <span className="muted">Max wage ({WAGE_PERIODS[money.period].suffix})</span>
+                      <span className="muted">
+                        Max wage ({CURRENCIES[money.currency].symbol}{WAGE_PERIODS[money.period].suffix})
+                      </span>
                       <input
                         type="text"
                         value={typedWage ?? limitText(maxWageLimit, "wage", money)}

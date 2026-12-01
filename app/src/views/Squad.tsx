@@ -370,6 +370,11 @@ export function Squad() {
           <section className="card squad-notactic" role="note">
             <h3>Your tactic is not available</h3>
             <p className="muted">{view.tactic_note ?? NO_TACTIC_TEXT}</p>
+            <p className="squad-notactic-action">
+              <button type="button" className="link-button" onClick={() => chooseTab("analysis")}>
+                View best formations in Analysis →
+              </button>
+            </p>
           </section>
         </div>
       ) : (
