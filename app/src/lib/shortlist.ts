@@ -57,16 +57,17 @@ export function starAction(onLists: readonly number[], defaultId: number | null)
 }
 
 /** The star's tooltip: what a click will do, and which lists the person is on (the default list first). */
-export function starTitle(onLists: readonly number[], lists: readonly Shortlist[]): string {
+export function starTitle(onLists: readonly number[], lists: readonly Shortlist[], hotkey = false): string {
   const dflt = defaultList(lists);
-  if (onLists.length === 0) return `Add to ${defaultListName(lists)} (S). Right-click to choose a list.`;
+  const key = hotkey ? " (S)" : "";
+  if (onLists.length === 0) return `Add to ${defaultListName(lists)}${key}. Right-click to choose a list.`;
   const names = [...onLists]
     .sort((a, b) => Number(b === dflt?.id) - Number(a === dflt?.id))
     .map((id) => lists.find((l) => l.id === id)?.name)
     .filter((n): n is string => !!n);
   const on = names.length > 0 ? names.join(", ") : "a shortlist";
   return starAction(onLists, dflt?.id ?? null) === "remove"
-    ? `On ${on}. Click to remove (S). Right-click to choose lists.`
+    ? `On ${on}. Click to remove${key}. Right-click to choose lists.`
     : `On ${on}. Click to choose lists.`;
 }
 

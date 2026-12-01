@@ -147,6 +147,10 @@
   font-weight: 600;
 }
 
+.btn.primary:disabled {
+  opacity: 0.65;
+}
+
 .btn.good {
   background: var(--ok-bg);
   border-color: var(--ok);

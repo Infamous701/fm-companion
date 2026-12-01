@@ -190,11 +190,15 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
   /** Every member of staff, or every club, whose name matches: the Staff or Clubs list filtered by name. */
   const seeAllStaff = () => {
     onRequest({ kind: "staffFilters", filters: [nameFilter(nameText)] });
-    done();
+    remember((x) => addSearch(x, text, "staff"));
+    clear();
+    input.current?.blur();
   };
   const seeAllClubs = () => {
     onRequest({ kind: "clubFilters", filters: [nameFilter(nameText)] });
-    done();
+    remember((x) => addSearch(x, text, "club"));
+    clear();
+    input.current?.blur();
   };
   /** Players at a club, or of a nation: a filter on the Players list. */
   const filterBy = (p: PlaceHit) => {
@@ -302,7 +306,13 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
           aria-label="Search players, staff and clubs, or type filters"
           aria-expanded={showDropdown || showRecent}
           aria-controls="gsearch-list"
-          placeholder="Search players, staff, clubs, or type filters…"
+          placeholder={
+            target === "staff"
+              ? "Search players, staff, clubs, or type staff filters…"
+              : target === "club"
+                ? "Search players, staff, clubs, or type club filters…"
+                : "Search players, staff, clubs, or type filters…"
+          }
           value={text}
           spellCheck={false}
           autoComplete="off"
@@ -427,7 +437,19 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
             </>
           )}
           <div className={recentCount > 0 ? "gsearch-foot muted small" : "gsearch-foot solo muted small"}>
-            Try filters like <code>pa 150- age -21 pos st</code>, a <code>#ID</code>, or <code>col fin,pac</code> · <kbd>Tab</kbd> completes fields
+            {target === "staff" ? (
+              <>
+                Try staff filters like <code>ca 150- age -45</code>, a <code>#ID</code>, or <code>col att,def</code> · <kbd>Tab</kbd> completes fields
+              </>
+            ) : target === "club" ? (
+              <>
+                Try club filters like <code>rep 7000- balance 50m-</code>, a <code>#ID</code>, or <code>col rep,bal</code> · <kbd>Tab</kbd> completes fields
+              </>
+            ) : (
+              <>
+                Try filters like <code>pa 150- age -21 pos st</code>, a <code>#ID</code>, or <code>col fin,pac</code> · <kbd>Tab</kbd> completes fields
+              </>
+            )}
           </div>
         </div>
       )}
@@ -498,8 +520,19 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                     </ul>
                   ) : staffRows.length > 0 || shownPlaces.length > 0 ? null : (
                     <p className="gsearch-note muted small">
-                      Try a surname, a <code>#ID</code>, filters such as <code>pa 150- age -21</code>, or columns
-                      such as <code>col fin,dri,pac</code>.
+                      {target === "staff" ? (
+                        <>
+                          Try a surname, a <code>#ID</code>, filters such as <code>ca 150- age -45</code>, or columns such as <code>col att,def</code>.
+                        </>
+                      ) : target === "club" ? (
+                        <>
+                          Try a club name, a <code>#ID</code>, filters such as <code>rep 7000- balance 50m-</code>, or columns such as <code>col rep,bal</code>.
+                        </>
+                      ) : (
+                        <>
+                          Try a surname, a <code>#ID</code>, filters such as <code>pa 150- age -21</code>, or columns such as <code>col fin,dri,pac</code>.
+                        </>
+                      )}
                     </p>
                   )}
                 </div>
@@ -531,7 +564,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                   title="Staff"
                   sep
                   see={
-                    staffRows.length > 0 && staffView.total > staffRows.length
+                    staffView.total > 0
                       ? { count: countText(staffView.total, staffHits.length >= SEARCH_CAP), what: "staff", onClick: seeAllStaff }
                       : undefined
                   }
@@ -567,7 +600,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                   title="Clubs"
                   sep
                   see={
-                    clubRows.length > 0 && clubView.total > clubRows.length
+                    clubView.total > 0
                       ? { count: countText(clubView.total, clubView.capped), what: "clubs", onClick: seeAllClubs }
                       : undefined
                   }

@@ -41,10 +41,11 @@ describe("projectionMap and projectedTitle", () => {
     expect(m.get("finishing")?.value).toBe(15);
     expect(projectionMap({ at_pa: null }).size).toBe(0);
   });
-  it("explains fixed, uncertain and ordinary values", () => {
+  it("explains fixed, uncertain and ordinary values in both PA and forecast modes", () => {
     expect(projectedTitle(20, pv("left_foot", 20, { fixed: true }))).toContain("does not change");
     expect(projectedTitle(12, pv("determination", 15, { uncertain: true }))).toContain("Uncertain");
-    expect(projectedTitle(11, pv("pace", 16))).toContain("about 16");
+    expect(projectedTitle(11, pv("pace", 16))).toContain("about 16 if they reach their PA");
+    expect(projectedTitle(11, pv("pace", 14), "forecast")).toContain("about 14 in 3 years");
   });
 });
 

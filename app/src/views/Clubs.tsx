@@ -73,7 +73,7 @@ function builtInCell(key: string, money: MoneySetting): (r: ClubRow) => ReactNod
     case "reputation":
       return (r) => (r.reputation == null ? "" : <ReputationBar n={r.reputation} />);
     case "first_team_players":
-      return (r) => r.first_team_players;
+      return (r) => formatNumber(r.first_team_players);
     case "first_team_avg_ca":
       return (r) => (r.first_team_avg_ca == null ? "" : <Rating n={Math.round(r.first_team_avg_ca)} />);
     case "first_team_avg_pa":
@@ -446,19 +446,22 @@ export function Clubs({ open, onOpened, active = true }: { open?: OpenRequest | 
             <span className="count" aria-live="polite">
               {fetching || !page ? "Searching…" : formatNumber(total)}
             </span>
-            <span className="muted">{!fetching && page ? `clubs${usable.length > 0 ? " match" : ""}` : ""}</span>
+            <span className="muted">
+              {!fetching && page ? `club${total === 1 ? "" : "s"}${usable.length > 0 ? (total === 1 ? " matches" : " match") : ""}` : ""}
+            </span>
             <span className="list-spacer">
               <CompareTrayBar />
             </span>
             <div className="list-tools">
               <button
                 className="btn quiet"
+                aria-pressed={density === "compact"}
                 onClick={() => {
                   const next = density === "comfortable" ? "compact" : "comfortable";
                   setDensity(next);
                   saveJson(`${STORE}.density`, next);
                 }}
-                title="Row height"
+                title={density === "comfortable" ? "Switch to compact rows" : "Switch to comfortable rows"}
               >
                 <DensityIcon /> {density === "comfortable" ? "Comfortable" : "Compact"}
               </button>

@@ -105,7 +105,7 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
   }
   const hello = greeting(summary);
 
-  const scanView = describeScan(scan);
+  const scanView = describeScan(scan, { hasData: !welcome });
   const scanning = scan?.running === true;
 
   return (
@@ -134,9 +134,9 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
             )}
             <ul className="start-steps">
               {view.steps.map((s) => (
-                <li key={s.label} className={s.done ? "done" : undefined}>
+                <li key={s.label} className={s.failed ? "problem" : s.done ? "done" : undefined}>
                   <span className="start-dot" aria-hidden="true">
-                    {s.done && <CheckIcon />}
+                    {s.done && !s.failed && <CheckIcon />}
                   </span>
                   {s.label}
                 </li>

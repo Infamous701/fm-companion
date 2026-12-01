@@ -40,17 +40,19 @@ export function layoutWarning(gameVersion: string): string {
   return `This app hasn't been checked with FM ${shortVersion(gameVersion)} yet, so some figures may be wrong. An app update will fix this.`;
 }
 
-export function describeScan(s: ScanStatus | null): ScanBarView | null {
+export function describeScan(s: ScanStatus | null, opts?: { hasData?: boolean }): ScanBarView | null {
   if (!s) return null;
   if (s.running) {
     const steps = s.steps || 4;
+    const step = Math.max(1, s.step);
     const stage = s.stage ?? "Scanning the game";
+    const hasData = opts?.hasData ?? true;
     return {
       tone: "busy",
       short: stage,
       text: `${stage}…`,
-      detail: `Step ${Math.max(1, s.step)} of ${steps}. The data stays usable meanwhile.`,
-      progress: Math.max(0, s.step - 1) / steps,
+      detail: hasData ? `Step ${step} of ${steps}. The data stays usable meanwhile.` : `Step ${step} of ${steps}.`,
+      progress: Math.min(0.95, (step - 0.5) / steps),
       canUpdate: false,
     };
   }

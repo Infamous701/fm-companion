@@ -8,6 +8,7 @@ import { describeScan } from "./scanBar";
 export interface StartStep {
   label: string;
   done: boolean;
+  failed?: boolean;
 }
 
 export interface StartView {
@@ -41,7 +42,7 @@ export function describeStartup(input: {
   const opened = summary !== null || summaryFailed;
   const scanKnown = scan !== null;
   const steps: StartStep[] = [
-    { label: "Opening the database", done: opened },
+    { label: "Opening the database", done: summary !== null, failed: summaryFailed },
     { label: "Loading your settings", done: settingsLoaded },
     { label: "Looking for Football Manager", done: scanKnown },
   ];

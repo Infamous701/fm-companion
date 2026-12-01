@@ -568,12 +568,13 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
             <div className={selectable && sel.selected.size > 0 ? "list-tools hidden" : "list-tools"}>
               <button
                 className="btn quiet"
+                aria-pressed={density === "compact"}
                 onClick={() => {
                   const next = density === "comfortable" ? "compact" : "comfortable";
                   setDensity(next);
                   saveJson(`${store}.density`, next);
                 }}
-                title="Row height"
+                title={density === "comfortable" ? "Switch to compact rows" : "Switch to comfortable rows"}
               >
                 <DensityIcon /> {density === "comfortable" ? "Comfortable" : "Compact"}
               </button>

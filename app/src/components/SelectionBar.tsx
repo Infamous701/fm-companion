@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
+import { formatNumber } from "../lib/format";
 import { bulkMessage, confirmLabel, confirmQuestion, MAX_BULK, targetLists, whoText, type BulkKind } from "../lib/selection";
 import { MAX_COMPARE, MIN_COMPARE } from "../lib/compare";
 import { listNameProblem, MAX_LIST_NAME } from "../lib/shortlist";
@@ -149,7 +150,7 @@ export function SelectionBar({
         </>
       ) : n > 0 ? (
         <>
-          <strong className="sel-count">{n} selected</strong>
+          <strong className="sel-count">{formatNumber(n)} selected</strong>
           {n < total && total <= MAX_BULK && (
             <button
               className="btn quiet"
@@ -166,7 +167,7 @@ export function SelectionBar({
                 }
               }}
             >
-              {picking ? "Selecting…" : `Select all ${total}`}
+              {picking ? "Selecting…" : `Select all ${formatNumber(total)}`}
             </button>
           )}
           {selectError && (
@@ -318,7 +319,7 @@ function TargetMenu({
         {targets.map((l, i) => (
           <button key={l.id} ref={i === 0 ? first : undefined} type="button" className="ctx-item" role="menuitem" onClick={() => onPick(l.id, l.name)}>
             <span className="ctx-label">{l.name}</span>
-            <span className="ctx-count">{l.players + l.staff}</span>
+            <span className="ctx-count">{formatNumber(l.players + l.staff)}</span>
           </button>
         ))}
         {targets.length > 0 && <div className="ctx-sep" />}

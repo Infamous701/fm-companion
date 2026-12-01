@@ -24,12 +24,15 @@ describe("scan bar", () => {
   });
 
   it("shows the phase and a progress fraction while scanning, and disables Update", () => {
+    const v1 = describeScan({ ...idle, running: true, stage: "Connecting", step: 1 }, { hasData: false })!;
+    expect(v1.progress).toBeGreaterThan(0);
+    expect(v1.detail).toBe("Step 1 of 4.");
     const v = describeScan({ ...idle, running: true, stage: "Reading players, staff and clubs", step: 3 })!;
     expect(v.tone).toBe("busy");
     expect(v.text).toBe("Reading players, staff and clubs…");
     expect(v.short).toBe("Reading players, staff and clubs");
     expect(v.detail).toContain("Step 3 of 4");
-    expect(v.progress).toBe(0.5);
+    expect(v.progress).toBe(0.625);
     expect(v.canUpdate).toBe(false);
   });
 

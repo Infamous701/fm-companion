@@ -58,11 +58,12 @@ export interface Row {
  * others keep today's value. With `marks` (a role picked in the Roles card), the attributes it counts or
  * counts against are highlighted.
  */
-export function AttributeGroup({ group, values, isUnverified, projected, marks }: {
+export function AttributeGroup({ group, values, isUnverified, projected, projectedMode = "pa", marks }: {
   group: Group;
   values: Map<string, number>;
   isUnverified: (key: string) => boolean;
   projected?: Map<string, ProjectedValue>;
+  projectedMode?: "pa" | "forecast";
   marks?: Map<string, Mark>;
 }) {
   const rows: Row[] = group.keys
@@ -87,7 +88,7 @@ export function AttributeGroup({ group, values, isUnverified, projected, marks }
               )}
               <span
                 className={`attr-val ${ratingBand(shown)}${isTopRating(shown) ? " top" : ""}${p?.uncertain ? " uncertain" : ""}`}
-                title={p ? projectedTitle(r.value, p) : undefined}
+                title={p ? projectedTitle(r.value, p, projectedMode) : undefined}
               >
                 {shown}
               </span>

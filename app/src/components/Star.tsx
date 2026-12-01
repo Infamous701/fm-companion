@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
+import { formatNumber } from "../lib/format";
 import { useShortlists } from "../lib/shortlists";
 import { defaultList, listNameProblem, MAX_LIST_NAME, starAction, starTitle } from "../lib/shortlist";
 import { ContextMenu } from "./ContextMenu";
@@ -55,7 +56,7 @@ export function Star({ uid, name, hotkey = false, size }: { uid: number; name: s
         aria-label={
           action === "remove" ? `${name} is on the default shortlist: remove` : pressed ? `${name} is on a shortlist: choose lists` : `Add ${name} to the default shortlist`
         }
-        title={starTitle(on, sl.lists)}
+        title={starTitle(on, sl.lists, hotkey)}
         onClick={(e) => {
           e.stopPropagation();
           act();
@@ -125,7 +126,7 @@ export function ListMenu({ uid, name, x, y, onClose }: { uid: number; name: stri
                   <DefaultMarkIcon size={14} />
                 </span>
               )}
-              <span className="ctx-count">{l.players + l.staff}</span>
+              <span className="ctx-count">{formatNumber(l.players + l.staff)}</span>
             </button>
           );
         })}

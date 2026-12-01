@@ -80,7 +80,7 @@ export function TableHead({
                 onClick={(e) => {
                   if (!drag.justMoved.current) onSort(c.key, e.shiftKey);
                 }}
-                title={`${c.short ? `${c.label}: click` : "Click"} to sort, Shift+click to add as another sort${pinned ? "" : ", drag to move"}`}
+                title={`${c.short ? `${c.label}: click` : "Click"} to sort, Shift+click to add as another sort${pinned ? "" : ", drag to move"}, right-click for column options`}
               >
                 {pinned && pinnedLead}
                 {pinned && nameLead && <NameLead />}

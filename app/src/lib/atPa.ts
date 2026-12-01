@@ -44,9 +44,9 @@ export function gainText(now: number, projected: number): string {
 }
 
 /** The tooltip on a projected value. */
-export function projectedTitle(now: number, p: ProjectedValue): string {
+export function projectedTitle(now: number, p: ProjectedValue, mode: "pa" | "forecast" = "pa"): string {
   if (p.fixed) return `${now} now; does not change with development`;
-  const base = `${now} now; about ${p.value} if he reaches his PA`;
+  const base = mode === "forecast" ? `${now} now; about ${p.value} in 3 years` : `${now} now; about ${p.value} if they reach their PA`;
   return p.uncertain
     ? `${base}. Uncertain: this one changes with personality and events, so the estimate is off by 2-3 on average`
     : `${base} (give or take about 1.5)`;

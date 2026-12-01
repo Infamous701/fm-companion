@@ -18,7 +18,7 @@ export const DEFAULT_OPEN = [QUICK_SECTION, "Player", "Person", "Ability", "Club
 
 /** Fields placed by hand, by section; everything else in the catalogue goes under "More". */
 const LAYOUT: { title: string; keys: string[] }[] = [
-  { title: "Player", keys: ["name", "age", "nation", "female", "height"] },
+  { title: "Player", keys: ["name", "age", "nation", "height"] },
   { title: "Ability", keys: ["ca", "forecast_ca", "pa", "best_position"] },
   { title: "Reputation", keys: ["current_reputation", "world_reputation", "home_reputation"] },
   { title: "Contract", keys: ["club", "division", "has_contract", "value", "wage", "expires", "release_clause"] },
@@ -30,7 +30,7 @@ export const STAFF_JOB_FIELD = "staff_job";
 
 /** The same for staff: no positions or listing, a Job section (added when job ratings exist), and Contract with Current job. */
 const STAFF_LAYOUT: { title: string; keys: string[] }[] = [
-  { title: "Person", keys: ["name", "age", "nation", "female"] },
+  { title: "Person", keys: ["name", "age", "nation"] },
   { title: "Ability", keys: ["ca", "pa"] },
   { title: "Reputation", keys: ["current_reputation", "world_reputation", "home_reputation"] },
   { title: "Contract", keys: ["job_type", "club", "division", "has_contract", "wage", "expires"] },

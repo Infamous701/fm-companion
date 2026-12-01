@@ -20,8 +20,10 @@ describe("start screen", () => {
     expect(v.steps.map((s) => s.done)).toEqual([false, true, false]);
   });
 
-  it("steps aside when the database could not be opened, so the screens can say why", () => {
-    expect(describeStartup({ ...base, summary: null, summaryFailed: true }).ready).toBe(true);
+  it("steps aside when the database could not be opened, without marking it done", () => {
+    const v = describeStartup({ ...base, summary: null, summaryFailed: true });
+    expect(v.ready).toBe(true);
+    expect(v.steps[0]).toEqual({ label: "Opening the database", done: false, failed: true });
   });
 
   it("is a first run when the database holds nobody", () => {

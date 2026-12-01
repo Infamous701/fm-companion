@@ -284,7 +284,7 @@ function FieldBoxes({ subject, def, roleDefs, filters, update }: { subject: Subj
         </span>
       );
     case "bool":
-      return def.key === "female" ? <Gender def={def} filters={filters} update={update} /> : <YesNo def={def} filters={filters} update={update} />;
+      return <YesNo def={def} filters={filters} update={update} />;
     case "text":
       return <TextBox subject={subject} def={def} filters={filters} update={update} />;
   }
@@ -630,27 +630,6 @@ function WordToggles({ def, filters, update }: { def: FieldDef; filters: Filter[
       {WORD_FIELDS[def.key].map((o) => (
         <button key={o.word} className="qf" aria-pressed={picked.has(o.word)} onClick={() => toggle(o.word)}>
           {o.word}
-        </button>
-      ))}
-    </span>
-  );
-}
-
-/** Gender as Both / Male / Female (stored as the yes/no field "female"). */
-function Gender({ def, filters, update }: { def: FieldDef; filters: Filter[]; update: Update }) {
-  const f = findFilter(filters, def.key, ["eq"]);
-  const value = f === undefined ? "both" : f.value === true ? "female" : "male";
-  return (
-    <span className="seg" role="radiogroup" aria-label="Gender">
-      {(["both", "male", "female"] as const).map((v) => (
-        <button
-          key={v}
-          role="radio"
-          aria-checked={value === v}
-          className={value === v ? "on" : undefined}
-          onClick={() => update((list) => withOnly(list, def.key, v === "both" ? null : { field: def.key, op: "eq", value: v === "female" }))}
-        >
-          {titleCase(v)}
         </button>
       ))}
     </span>

@@ -78,9 +78,11 @@ describe("the star", () => {
     expect(defaultListName(LISTS)).toBe("Shortlist");
     expect(defaultListName([])).toBe("Shortlist");
     expect(defaultListName([list(7, "January targets"), list(9, "Goalkeepers", true)])).toBe("Goalkeepers");
-    expect(starTitle([], LISTS)).toBe("Add to Shortlist (S). Right-click to choose a list.");
-    expect(starTitle([], [list(7, "Targets", true)])).toBe("Add to Targets (S). Right-click to choose a list.");
-    expect(starTitle([3], LISTS)).toBe("On Shortlist. Click to remove (S). Right-click to choose lists.");
+    expect(starTitle([], LISTS)).toBe("Add to Shortlist. Right-click to choose a list.");
+    expect(starTitle([], LISTS, true)).toBe("Add to Shortlist (S). Right-click to choose a list.");
+    expect(starTitle([], [list(7, "Targets", true)])).toBe("Add to Targets. Right-click to choose a list.");
+    expect(starTitle([3], LISTS)).toBe("On Shortlist. Click to remove. Right-click to choose lists.");
+    expect(starTitle([3], LISTS, true)).toBe("On Shortlist. Click to remove (S). Right-click to choose lists.");
     expect(starTitle([9, 3], LISTS)).toBe("On Shortlist, Goalkeepers. Click to choose lists.");
     expect(starTitle([7], LISTS)).toBe("On January targets. Click to choose lists.");
     // a list deleted a moment ago is left out

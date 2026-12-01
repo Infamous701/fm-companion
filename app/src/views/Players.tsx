@@ -607,7 +607,9 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
             <span className="count" aria-live="polite">
               {fetching || !page ? "Searching…" : formatNumber(total)}
             </span>
-            <span className="muted">{!fetching && page ? `player${total === 1 ? "" : "s"}${usable.length > 0 ? " match" : ""}` : ""}</span>
+            <span className="muted">
+              {!fetching && page ? `player${total === 1 ? "" : "s"}${usable.length > 0 ? (total === 1 ? " matches" : " match") : ""}` : ""}
+            </span>
           </>
         )}
         <span className="list-spacer">
@@ -643,12 +645,13 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
         <div className={selectable && sel.selected.size > 0 ? "list-tools hidden" : "list-tools"}>
           <button
             className="btn quiet"
+            aria-pressed={density === "compact"}
             onClick={() => {
               const next = density === "comfortable" ? "compact" : "comfortable";
               setDensity(next);
               saveJson(`${store}.density`, next);
             }}
-            title="Row height"
+            title={density === "comfortable" ? "Switch to compact rows" : "Switch to comfortable rows"}
           >
             <DensityIcon /> {density === "comfortable" ? "Comfortable" : "Compact"}
           </button>

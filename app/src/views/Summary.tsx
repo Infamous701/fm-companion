@@ -52,18 +52,24 @@ function SummaryCards({ data }: { data: AppSummary }) {
   const s = data.summary;
   const scan = s.latest_scan;
 
+  const updateDisabledTitle = !scanView?.canUpdate
+    ? scanStatus?.running
+      ? "A scan is already running"
+      : "Waiting for scan status"
+    : undefined;
+
   if (!scan) {
     return (
       <section className="card">
         <div className="card-title">
           <h2>No scan yet</h2>
-          <button className="btn primary" onClick={rescan} disabled={!scanView?.canUpdate}>
+          <button className="btn primary" onClick={rescan} disabled={!scanView?.canUpdate} title={updateDisabledTitle}>
             <RefreshIcon /> Update from the game
           </button>
         </div>
         <p>
-          The database is empty. Start Football Manager and load a save: the app reads it when it opens, or press
-          Update.
+          The database is empty. Start Football Manager and load a save: the app reads it when it opens, or press Update
+          from the game.
         </p>
         <p className="muted summary-path">
           <span>
@@ -90,7 +96,7 @@ function SummaryCards({ data }: { data: AppSummary }) {
             {saveStorage(scan) ? <span className="muted"> · {saveStorage(scan)}</span> : null}
             {scan.my_club ? <span className="muted"> · {scan.my_club}</span> : null}
           </h2>
-          <button className="btn" onClick={rescan} disabled={!scanView?.canUpdate}>
+          <button className="btn" onClick={rescan} disabled={!scanView?.canUpdate} title={updateDisabledTitle}>
             <RefreshIcon /> {scanStatus?.running ? "Updating…" : "Update from the game"}
           </button>
         </div>
@@ -125,7 +131,7 @@ function SummaryCards({ data }: { data: AppSummary }) {
           <Stat label="Clubs" value={s.clubs} />
           <Stat label="Teams" value={s.teams} />
           <Stat label="Scans" value={s.scans} />
-          <Stat label="History rows" value={s.history_rows} />
+          <Stat label="Scan snapshots" value={s.history_rows} title="Player and staff snapshots saved across scans" />
         </div>
         <p className="muted summary-path">
           <span>
@@ -149,9 +155,9 @@ function SummaryCards({ data }: { data: AppSummary }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function Stat({ label, value, title }: { label: string; value: number; title?: string }) {
   return (
-    <div className="stat">
+    <div className="stat" title={title}>
       <div className="stat-value">{formatNumber(value)}</div>
       <div className="stat-label">{label}</div>
     </div>

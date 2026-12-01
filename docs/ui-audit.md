@@ -11,7 +11,7 @@ Full-app review of all screens (`Players`, `Staff`, `Clubs`, `Shortlists`, `Data
 | Batch | Focus | Items | Status |
 |---|---|---|---|
 | **Batch A** | Critical Functional, Layering & State Bugs | A1–A5 | Done (5/5) |
-| **Batch B** | Cross-Screen Consistency, Settings Clipping & Copy Polish | B1–B4 | In progress (3/4) |
+| **Batch B** | Cross-Screen Consistency, Settings Clipping & Copy Polish | B1–B4 | Done (4/4) |
 | **Batch C** | Popups, Keyboard Navigation & Accessibility | C1–C2 | Open |
 | **Batch D** | CSS Design System, Theme Contrast & Responsive Layout | D1–D4 | Open |
 
@@ -105,19 +105,19 @@ Full-app review of all screens (`Players`, `Staff`, `Clubs`, `Shortlists`, `Data
   - Added `App log` path to `Summary.tsx` `"No scan yet"` empty state.
   - Surfaced `shortlists.error` when row `Star` toggles fail on `Players`/`Staff`, and kept `.list-tools` visible while `sel.notice` is shown with no rows selected.
 
-### B4. Stale Copy, Pronouns, Grammar & Dead TSX Code
-- [ ] **Welcome screen during initial scan** (`app/src/components/StartScreen.tsx`): Don't show `"The data stays usable meanwhile."` alongside `"There is no game data yet"`, improve disabled primary button contrast, and avoid showing a green checkmark on `"Opening the database"` when `summaryFailed` is true (`app/src/lib/startup.ts:44`).
-- [ ] **Neutralize pronouns & fix Forecast tooltip** (`app/src/lib/atPa.ts:49`, `app/src/components/PlayerProfileView.tsx:379, 419, 424`, `app/src/components/CompareSheet.tsx:170`): Replace hardcoded `"he"`/`"his"` and make `projectedTitle()` + `aria-label` distinguish **3-year Forecast** vs **PA** mode.
-- [ ] **Fix pluralization & tooltips**:
-  - `"1 club"` / `"1 club matches"` (`Clubs.tsx:435`) and `"1 player matches"` (`Players.tsx:593`).
-  - Only show `(S)` in `Star` tooltip when `hotkey` is actually enabled (`Star.tsx:58`, `lib/shortlist.ts:62, 69`).
-  - Replace `"filter sheet"` with `"Filters"` (`FilterChips.tsx:38`), and disable click-to-edit on non-panel chips (`club_uid`, `realistic_for`, `value_max_or_null`, `wage_max_or_null`).
-  - Clarify Shortlists empty hint to mention right-clicking ★ for non-default lists (`Shortlists.tsx:131`).
-  - Match Database copy `"Update from the game"` (`Summary.tsx:58-59`), add disabled `title` on `"Update from the game"` (`Summary.tsx:53, 80`), and clarify `"History rows"` (`Summary.tsx:115`).
-  - Format raw integers with `formatNumber()` in `SelectionBar.tsx:148, 158, 296`, `Star.tsx:128`, and `Clubs.tsx:75`.
-  - Make `SearchBar` placeholder & footer examples context-aware (`SearchBar.tsx:288, 403, 607`), record `seeAllStaff`/`seeAllClubs` in search history (`186-193`), and align `See all` threshold.
-  - Mention right-click in `TableHead.tsx:83` tooltip, add `aria-pressed` + clearer tooltip to Row Density toggle, and show non-zero progress during Step 1 in `lib/scanBar.ts:53`.
-  - Remove unreachable dead `Gender` filter branch in `FilterPanel.tsx:260, 558-576` & `lib/panel.ts:21, 33`.
+### B4. Stale Copy, Pronouns, Grammar & Dead TSX Code — **Fixed**
+- [x] **Welcome screen during initial scan** (`app/src/components/StartScreen.tsx`, `app/src/lib/startup.ts`, `app/src/lib/scanBar.ts`, `app/src/styles/base.css`): Omitted `"The data stays usable meanwhile."` when no data is loaded yet, raised `.btn.primary:disabled` opacity to `0.65`, and avoided marking `"Opening the database"` as done when `summaryFailed` is `true`.
+- [x] **Neutralize pronouns & fix Forecast tooltip** (`app/src/lib/atPa.ts`, `app/src/components/parts.tsx`, `app/src/components/PlayerProfileView.tsx`): Replaced `"he"`/`"his"` with neutral `"they"`/`"their"`, and passed `projectedMode` (`"forecast"` vs `"pa"`) so `projectedTitle()` and `aria-label` distinguish **3-year Forecast** from **PA** mode.
+- [x] **Fix pluralization, tooltips, formatting & dead code**:
+  - Fixed `"1 club"` / `"1 club matches"` (`Clubs.tsx`) and `"1 player matches"` (`Players.tsx`).
+  - Only show `(S)` in `Star` tooltip when `hotkey` is enabled (`Star.tsx`, `lib/shortlist.ts`).
+  - Replaced `"filter sheet"` with `"Filters"` (`FilterChips.tsx`) and made non-panel chips (`club_uid`, `realistic_for`, `value_max_or_null`, `wage_max_or_null`) non-clickable.
+  - Clarified Shortlists empty hint to mention right-clicking ★ for non-default lists (`Shortlists.tsx`).
+  - Matched Database copy `"Update from the game"`, added disabled `title` on `"Update from the game"`, and renamed `"History rows"` to `"Scan snapshots"` with tooltip (`Summary.tsx`).
+  - Formatted raw integers with `formatNumber()` in `SelectionBar.tsx`, `Star.tsx`, and `Clubs.tsx`.
+  - Made `SearchBar` placeholder & footer examples context-aware, recorded `seeAllStaff`/`seeAllClubs` in search history, and aligned the `See all` threshold (`SearchBar.tsx`).
+  - Added right-click mention in `TableHead.tsx` tooltip, `aria-pressed` + clearer tooltip on Row Density toggles, and non-zero Step 1 progress in `scanBar.ts`.
+  - Removed the unreachable dead `Gender` filter branch in `FilterPanel.tsx` and `"female"` from `panel.ts` layouts.
 
 ---
 

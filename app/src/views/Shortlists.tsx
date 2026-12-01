@@ -135,7 +135,7 @@ export function Shortlists() {
                     No {tab === "players" ? "players" : "staff"} on <strong>{list.name}</strong> yet.
                   </p>
                   <p className="muted">
-                    Click the <StarIcon size={14} /> beside a name, or press S in a profile, then choose this list.
+                    Right-click the <StarIcon size={14} /> beside a name (or left-click for your default list), or press S in a profile, then choose this list.
                   </p>
                 </>
               ) : (

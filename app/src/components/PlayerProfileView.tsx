@@ -387,7 +387,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
         positions={shownPositions}
         viewSwitch={
           (hasForecast || paState !== "none") && (
-            <span className="seg" role="radiogroup" aria-label="Show his attributes and roles at">
+            <span className="seg" role="radiogroup" aria-label="Show attributes and roles at">
               <button role="radio" aria-checked={!showProj} aria-label={`Current ability ${pr.ca}`} title={CA_TITLE} className={!showProj ? "on" : undefined} onClick={() => pickView("now")}>
                 CA {pr.ca}
               </button>
@@ -427,12 +427,12 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
               </span>
             )}
             {canFocusRole && focusTarget && (
-              <span className="seg" role="radiogroup" aria-label="PA projection style">
+              <span className="seg" role="radiogroup" aria-label={showForecast ? "3-year forecast projection style" : "PA projection style"}>
                 <button
                   role="radio"
                   aria-checked={!roleFocus}
                   className={!roleFocus ? "on" : undefined}
-                  title={`Balanced growth for his position (${baseProj?.position ?? focusTarget.position}).`}
+                  title={`Balanced growth for their position (${baseProj?.position ?? focusTarget.position}).`}
                   onClick={() => setRoleFocus(false)}
                 >
                   Typical
@@ -465,7 +465,15 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
         </div>
         <div className="attr-groups">
           {groups.shown.map((g) => (
-            <AttributeGroup key={g.title} group={g} values={values} isUnverified={(k) => unverified.playerAttribute(k)} projected={projected} marks={marks} />
+            <AttributeGroup
+              key={g.title}
+              group={g}
+              values={values}
+              isUnverified={(k) => unverified.playerAttribute(k)}
+              projected={projected}
+              projectedMode={showForecast ? "forecast" : "pa"}
+              marks={marks}
+            />
           ))}
           <PersonalityGroup p={pr.person} />
           {groups.hidden.map((g) => (

@@ -5,9 +5,11 @@ import { offeredFields } from "../lib/columnMenu";
 import { chipsFor, type MyClub } from "../lib/filters";
 import { ClearIcon, CloseIcon, PlusIcon } from "./Icons";
 
+const NON_PANEL_FIELDS = new Set(["club_uid", "realistic_for", "value_max_or_null", "wage_max_or_null"]);
+
 /**
  * What is filtering the list, one chip per condition (a field's min and max share a chip). The ×
- * removes it; clicking the chip asks for that field to be shown in the filter sheet.
+ * removes it; clicking the chip asks for that field to be shown in Filters.
  */
 export function FilterChips({ defs, filters, onChange, onEdit, offerColumn, onAddColumn, onAddColumns, myClub = null }: {
   defs: FieldDef[];
@@ -33,11 +35,16 @@ export function FilterChips({ defs, filters, onChange, onEdit, offerColumn, onAd
     <div className="fchips" aria-label="Active filters">
       {chips.map((c) => {
         const offer = onAddColumn ? offerColumn?.(c.field) ?? null : null;
+        const editable = !NON_PANEL_FIELDS.has(c.field);
         return (
         <span className="fchip" key={c.key}>
-          <button className="fchip-label" title="Change this in the filter sheet" onClick={() => onEdit(c.field)}>
-            {c.text}
-          </button>
+          {editable ? (
+            <button className="fchip-label" title="Change this in Filters" onClick={() => onEdit(c.field)}>
+              {c.text}
+            </button>
+          ) : (
+            <span className="fchip-label">{c.text}</span>
+          )}
           {offer && (
             <button className="fchip-add" title={`Show ${offer} as a column`} aria-label={`Show ${offer} as a column`} onClick={() => onAddColumn?.(c.field)}>
               <PlusIcon />
