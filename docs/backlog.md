@@ -4,7 +4,7 @@ Everything we have discussed and not built, set aside, left unchecked or decided
 order itself is in `docs/design.md`; the research behind some items is in `docs/research.md`, which is kept in step
 with this file.
 
-Last updated 2026-11-28: milestone 4 marked complete (tactic roles, picked XI, 3-way CA | Forecast | PA, Players role filters & See all in Players, Squad Staff tab with job suitability/willingness, 10-position CA & 10-season forecast models, UI polish & modular CSS); milestone 5 ("Open in FM") parked at the user's request; deferred items verified against the codebase. Before that 2026-11-19: milestone 4 started (`docs/tactics.md`). Before that 2026-11-18: PRs #19-#35, CI, shortlists, compare, save identity.
+Last updated 2026-12-01: Squad Analysis + tactic mentality/instructions (schema 22), incremental diff writes (schema 23), startup auto-scan skip, Staff performance indexing, global loading bar, and `docs/macos.md` / `docs/release-plan.md` added. Before that 2026-11-28: milestone 4 marked complete (tactic roles, picked XI, 3-way CA | Forecast | PA, Players role filters & See all in Players, Squad Staff tab with job suitability/willingness, 10-position CA & 10-season forecast models, UI polish & modular CSS); milestone 5 ("Open in FM") parked at the user's request. Before that 2026-11-19: milestone 4 started (`docs/tactics.md`). Before that 2026-11-18: PRs #19-#35, CI, shortlists, compare, save identity.
 
 **Status words:** **next** (the plan says so), **deferred** (wanted, not now), **parked** (set aside on purpose),
 **open** (a question we have not answered), **unchecked** (built, but not seen or measured), **skipped** (offered or
@@ -14,11 +14,12 @@ discussed, not done), **decided against** (said no, with the reason, so it does 
 
 | Item | Notes |
 |---|---|
-| Milestone 4: Squad (Players & Staff) — **done**, follow-ups only | Complete as of 2026-11-28 (schema 21): tactic shape, roles and picked XI read from Local `.fm` saves; 3-way `CA \| Forecast \| PA` mode; depth, cover and Transfer targets with realistic reputation floor and "See all in Players"; Squad Staff tab with 3-department pills, coverage gaps, upgrade targets, job suitability and willingness rings. Remaining follow-ups: Transfer targets sort options and Transfer-listed vs Loan-listed split (section 2), plus save-file tactic gaps: Cloud saves (Xbox Connected Storage under `SystemAppData\wgs`), picking the active tactic when multiple exist, out-of-possession shape, non-ASCII tactic names, skipping re-decompression when size and mtime match, redirected Documents folder / saves-folder setting, and a scan-level tactic test. |
+| Milestone 4: Squad (Players, Staff & Analysis) — **done**, follow-ups only | Complete as of 2026-11-28 (expanded 2026-11-29/30 with Squad Analysis and tactic mentality/instructions, schema 22): tactic shape, roles, picked XI, mentality, and 48 team instructions read from Local `.fm` saves; 3-way `CA \| Forecast \| PA` mode; depth, cover and Transfer targets with realistic reputation floor and "See all in Players"; Squad Staff tab with 3-department pills, coverage gaps, upgrade targets, job suitability and willingness rings; Squad Analysis tab with Best 11 Used, DEF/MID/ATT splits, weakest-slot diff, and tactic-fit concerns. Remaining follow-ups: league-relative Tactic Fit thresholds, Transfer targets sort options and Transfer-listed vs Loan-listed split (section 2), plus save-file tactic gaps: Cloud saves (Xbox Connected Storage under `SystemAppData\wgs`), picking the active tactic when multiple exist, out-of-possession shape, non-ASCII tactic names, skipping re-decompression when size and mtime match, redirected Documents folder / saves-folder setting, and a scan-level tactic test. |
 | National teams: what is left | The nation drawer (from profiles and the search box) and profile lines are built (2026-11-18); the Nations screen was removed at the user's request. Not built: dedicated International section in the filter panel / search box (`intl_*` fields exist in `fm-store::query`), caps and goals (`INTERNATIONAL_PLAYER_DATA`). Unchecked: the women's view in the app, and the squads against the game's own screens. |
 | Names for contract job types | All 15 preferred jobs and every contract job code in the data are named. Minor edge case: Preferred 8 is named "Chairperson", but Florentino Pérez (President) has it too. |
 | `fm-input` (milestone 5, "Open in FM") | **Parked (2026-11-28)** at the user's request ("do this later"). |
-| Mac support (milestone 3) | **Parked (2026-11-17)**: the user has no Mac. |
+| Public Windows release | **Next** once app features are ready: Tauri bundling, `layouts/` resource loading, GitHub Releases workflow, auto-updater, signing, `LICENSE` and README overhaul. Checklist in `docs/release-plan.md`. |
+| Mac support (milestone 3) | **Parked (2026-11-17)**: the user has no Mac. Notes and plan for supporting macOS without owning one are in `docs/macos.md`. |
 
 ## 2. Features not built
 
@@ -187,18 +188,12 @@ became two saves with flags 1 and 0, and the first scan of one did not touch the
 once and not on a repeat scan. Note: the first scan after the upgrade adopts the one unnamed save with that manager
 name, whatever career it is. Scan the older career first (for Test G, Liverpool) so it keeps its lists.
 
-### CI: Mac job and release build (deferred 2026-11-17)
+### CI: Mac job and release build (tracked in `docs/macos.md` & `docs/release-plan.md`)
 
-CI today is one Windows job (`.github/workflows/ci.yml`). Two additions were discussed and set aside:
+CI today is one Windows job (`.github/workflows/ci.yml`).
 
-- **Mac job (deferred by the user, "can be done later"):** only makes sense with milestone 3 (Mac support), which needs a
-  Mac and a library loaded into the game (`docs/design.md`). Until then a Mac runner would only repeat the front-end
-  tests.
-- **Release build (not recommended yet):** the installer someone else downloads. Make one when there is someone else to
-  run it: the app is run without the dev tools, handed to another person, a Mac build needs testing (milestone 3), or a
-  tagged version is wanted to roll back to. It would run on a version tag (`v0.1.0`), not on every push. Before the
-  first one: switch `bundle.active` on in `app/src-tauri/tauri.conf.json` (it is `false`), decide on code signing
-  (unsigned Windows installers show a SmartScreen warning) and on updates.
+- **Mac job:** tracked in `docs/macos.md` (milestone 3, parked while no Mac is available).
+- **Release build:** planned for public Windows release — see `docs/release-plan.md` for the full checklist (`bundle.active`, `layouts/` resource bundling, `.github/workflows/release.yml`, `tauri-plugin-updater`, and Windows code signing).
 
 ### Getting a new layout to users after a game update (discussed 2026-11-18; both options wanted, in this order)
 
@@ -294,6 +289,10 @@ DLL's size or hash as well as its version.
 
 ## 7. Closed recently
 
+- 2026-11-29 – 2026-12-01 (main commits through `ca3e8a2` + docs):
+  - **Squad Analysis & tactic instructions (schema 22):** decoded team mentality and 48 team instruction bits from Local `.fm` saves (`docs/tactics.md`); added Squad Analysis tab with Best 11 Used breakdown, DEF/MID/ATT unit splits, weakest-slot diff, and capped concern chips (`a7888c5`, `025a3f8`).
+  - **Scan & UI performance (schema 23):** incremental diff writes for player attributes, positions, and roles (`9cfaa12`); skip startup auto-scan when Local `.fm` save file and in-game date match last scan (`a17d8f1`, `ca3e8a2`); parallel player role/forecast scoring and single-pass `CLUB_FIRST_TEAM_SQL` (`3afe136`, `f2d85c7`); Staff `staff_options`/job sort index and `COUNT(*)` optimization (`d1e6993`); slim global top loading bar replacing per-table bars (`495c65d`, `937dbde`).
+  - **Planning docs:** added `docs/macos.md` (Milestone 3 plan without owning a Mac) and `docs/release-plan.md` (public Windows release checklist).
 - 2026-11-20 – 2026-11-28 (PRs #38-#49 and main commits through `7be0807`):
   - **Milestone 4 complete (Squad Players & Staff, schemas 14–21):** tactic shape, tactic roles (`3b9592e`) and picked XI (`c7e3a36`) read from Local `.fm` saves; 3-way `CA | Forecast | PA` mode on Squad, Player Profile (`d6c19d5`) and Player Compare (`8c5aa5c`), plus `CA | PA` on Staff Compare (#49); Squad state persistence (`326bd02`); Squad Staff tab with 3-department pills, coverage gaps, upgrade targets, job suitability/willingness filters, top jobs with willingness rings and shortlist stars (`2d0cccc`–`a21b00b`).
   - **Models & Players list:** 10-season peak / 3-year growth forecast and realistic transfer-willingness reputation filter (#47, #48); 10-position FM27 CA (RCA) formula and role-focused PA projection (`8b9d35c`, `0769d6b`); role ratings calibrated onto 1–20 CA-equivalent scale (`c3d22e8`); Players list role filters/columns, Reputation section, Forecast filters, Contract Ending quick filter, and "See all in Players" re-enabled from Squad Transfer targets (`af2f3d0`, `f5693e1`, `326bd02`, `84621ea`).

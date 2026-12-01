@@ -1,8 +1,7 @@
 # Attributes at potential
 
 How the app estimates a player's attributes once his current ability (CA) reaches his potential ability (PA).
-Researched 2026-11-13; the model is `models/fm27-potential.json`, used by `fm-store::potential` for the PA view of the
-profile (PR #8, 2026-11-14). Not yet in the Players list.
+Researched 2026-11-13; the model is `models/fm27-potential.json`, used by `fm-store::potential` for the PA view of profiles, Compare, and Squad (updated with the 10-position FM27 CA formula and role-focused PA projection). Role PA scores (`role_pa.*`) are in the Players list; per-attribute "at PA" columns remain deferred.
 
 ## What it is, and what it is not
 

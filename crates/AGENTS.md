@@ -6,7 +6,7 @@ These rules apply when working on `fm-layout`, `fm-memory`, `fm-save`, `fm-scan`
 - **Trait-backed memory access**: Keep `fm-memory` behind its trait so `fm-scan` tests run against fake memory images without a live FM process.
 - **Whitelisted SQL queries**: Filters and sorts in `fm-store` are built in Rust from explicit whitelists. Never accept raw SQL fragments from the UI.
 - **SQLite migrations**:
-  - Add numbered migrations in `db/migrations/` (next is `016_*.sql`), keep `db/schema.sql` aligned, and add coverage in `crates/fm-store/tests/migration.rs`.
+  - Add numbered migrations in `db/migrations/` (next is `024_*.sql`), keep `db/schema.sql` aligned, and add coverage in `crates/fm-store/tests/migration.rs`.
   - Keep scan writes transactional so a failed or partial scan leaves the database untouched.
 - **TypeScript bindings**: Any change to a `ts-rs` exported type in `fm-store` requires regenerating `app/src/bindings.ts` via `UPDATE_BINDINGS=1 cargo test -p fm-app --test bindings` (in PowerShell: `$env:UPDATE_BINDINGS="1"; cargo test -p fm-app --test bindings`).
 - **Performance checks**: Use `--release` when running ignored benchmarks against real data:

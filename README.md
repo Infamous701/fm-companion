@@ -4,8 +4,7 @@ A local desktop companion for Football Manager. It reads the running game's data
 memory (read-only) into SQLite, and a desktop UI searches, filters and compares players, staff
 and clubs. Windows first, Mac later.
 
-Status: milestone 1 (the Windows scanner) is done; milestone 2 (the desktop app) is under way. See
-`docs/design.md` for the architecture and build order.
+Status: milestones 1 (Windows scanner), 2 (desktop app), 4 (squad depth, tactic analysis & growth forecasting), and 6 (club finances & facilities) are built for FM27 27.1 (SQLite schema v23). Milestones 3 (macOS, `docs/macos.md`) and 5 ("Open in FM") are parked. See `docs/design.md` for architecture, `docs/backlog.md` for open items, and `docs/release-plan.md` for the public release checklist.
 
 ## Credits
 

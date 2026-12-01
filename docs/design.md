@@ -212,7 +212,7 @@ Milestone 1 ends when `fm-cli scan` fills the database from a live save and a sp
 
 Status (2026-11-10): steps 1 to 9 are built and run against FM27. A full save (217,623 players, 121,718 staff, 40,106 clubs) scans and writes in under a minute into a 659 MB database. What has and has not been checked against the game is in `docs/verification.md`. The formal 20-player spot-check of the stored data is deferred to the verification view in milestone 2.
 
-Status (2026-11-28): milestones 1, 2, 4 and 6 (club finances and facilities) are built. Milestone 3 (Mac scanner) and milestone 5 ("Open in FM") are parked. What is deferred, open or unchecked is in `docs/backlog.md`.
+Status (2026-12-01): milestones 1, 2, 4 (including Squad Analysis and tactic instructions) and 6 (club finances and facilities) are built (SQLite schema v23). Milestone 3 (Mac scanner, `docs/macos.md`) and milestone 5 ("Open in FM") are parked. What is deferred, open or unchecked is in `docs/backlog.md`; the public release checklist is in `docs/release-plan.md`.
 
 | Milestone | Delivers | Status |
 | --- | --- | --- |
@@ -242,5 +242,5 @@ Open questions:
 
 - [x] Development target: FM27, version 27.0.0.2493426 (match engine v27.0.0.0), using layout fm27-27.0. Confirmed: `game_plugin.dll` on disk reads 27.0.0.0, an exact match for the layout.
 - [x] Do you have a Mac available for milestone 3? No (2026-11-17). Milestone 3 is parked until one is available.
-- [ ] Is this for personal use, or will it be released publicly? Public release adds signing, an updater and crediting the sources of the offsets.
+- [x] Is this for personal use, or will it be released publicly? Public Windows release (decided 2026-12-01; see `docs/release-plan.md`).
 - [ ] Will you contact tdg6661 about the club and competition offsets?

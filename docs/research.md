@@ -4,7 +4,7 @@ Research done alongside the build plan (`docs/design.md`). Each item says what i
 where it stands. Results live in their own docs; this file only tracks them. The project-wide list of what is
 open, deferred, unchecked or decided against is `docs/backlog.md`.
 
-Last verified 2026-11-28: updated for the 10-position FM27 CA (RCA) model, 10-season growth forecast, role-rating calibration (1–20 CA-equivalent scale), and save-file tactic roles / picked XI.
+Last verified 2026-12-01: updated for the 10-position FM27 CA (RCA) model, 10-season growth forecast, role-rating calibration (1–20 CA-equivalent scale), and save-file tactic roles, picked XI, and team mentality/instructions (schema 22).
 
 Status: **done**, **open** (a question we can still answer), **future** (wanted, not now), **parked** (set aside
 on purpose).
@@ -16,7 +16,7 @@ on purpose).
 | Role ratings, in possession | Score fitted to the order FM27 lists roles in (key 3, preferable 1, unnecessary -1.5, position familiarity, `moves_to`, 12+ threshold), later calibrated per position onto a CA-equivalent 1–20 scale (`c3d22e8`). | `roles/fm27.json`, `fm-store::roles` |
 | CA from attributes (10-position RCA) | Reverse-engineered 10-position FM27 CA formula and wired into role-focused PA projection (`8b9d35c`, `0769d6b`). | `docs/potential.md`, `models/fm27-potential.json`, `fm-store::potential` |
 | 10-season growth & peak forecast | 10-season FM27 growth, staff potential & transfer willingness analysis (#47, #48); 3-year growth forecast (`forecast_ca`, `role_forecast.*`) and realistic reputation floor shipped across Squad, Profiles, Compare and Players list. | `research/growth/`, `fm-store::forecast` |
-| User's tactic & picked XI from save files | Formation, in-possession tactic roles (`3b9592e`) and picked XI (`c7e3a36`) decoded from Local `.fm` saves (schemas 15–17). Cloud saves and active-tactic selection remain open. | `docs/tactics.md`, `crates/fm-save/`, `crates/fm-sync/src/tactic.rs` |
+| User's tactic, picked XI & instructions from save files | Formation (schema 15), all 40 in-possession tactic roles (schema 16), picked XI (schema 17), and team mentality + 48 instructions (schema 22) decoded from Local `.fm` saves. Cloud saves, active-tactic selection and OOP shape remain open. | `docs/tactics.md`, `crates/fm-save/`, `crates/fm-sync/src/tactic.rs` |
 | Attributes at PA | Per-position regression + CA fit, role-focused PA projection, exposed via 3-way `CA \| Forecast \| PA` toggle on Profiles, Compare and Squad. | `docs/potential.md`, `models/fm27-potential.json`, `fm-store::potential` |
 | Raw attribute export | `fm-cli raw-attributes --out file.csv`: CA, PA, positions and attributes as stored (0-100). | `crates/fm-cli/src/raw_attributes.rs` |
 | Third-party role-weight table (FM24 roles, 0/1/3/5) | Not usable for FM27 role ratings (worse fit to the game's role order) or for CA (7.0 CA error against 2.3). | - |

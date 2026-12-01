@@ -78,8 +78,7 @@ The layout files carry the same status field by field (`verified`, `unverified_k
 
 - Loan club, second nation, club and competition nation, nation EU membership.
 - Staff tactical style, preferred formations, coaching qualification.
-- The user's tactic: not read by the scanner. Its formation is read from the save file, checked by one change on
-  2026-11-19 (`docs/tactics.md`); roles and the players in each slot are not decoded.
+- The user's tactic: not read from memory. From Local `.fm` saves (`docs/tactics.md`), formation (schema 15), all 40 in-possession roles (schema 16), picked XI (schema 17), and mentality + 48 team instructions (schema 22) are decoded and verified. Still open: Cloud saves (Xbox Connected Storage), active tactic selection when multiple tactics exist, and out-of-possession shape.
 
 ## Known gaps in a full scan
 

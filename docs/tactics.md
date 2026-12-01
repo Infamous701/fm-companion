@@ -2,7 +2,7 @@
 
 Research for milestone 4 (Best XI). Goal: know the user's formation and the role in each slot, so the Best XI can use
 the tactic they actually play instead of a shape the app picks. Done 2026-11-19 on FM27 27.1 (Xbox), save
-`Test G - PSG` (manager Test G at Paris Saint-Germain). **Status (updated 2026-11-28): formation, in-possession tactic roles (`3b9592e`) and picked XI (`c7e3a36`) are decoded and read from Local `.fm` saves (schemas 15–17). Still open: Cloud saves (Xbox Connected Storage), active tactic selection when multiple tactics exist, and out-of-possession shape.**
+`Test G - PSG` (manager Test G at Paris Saint-Germain). **Status (updated 2026-12-01): formation (schema 15), all 40 in-possession tactic roles (schema 16), picked XI (schema 17), and team mentality + 48 team instructions (schema 22) are decoded and read from Local `.fm` saves. Still open: Cloud saves (Xbox Connected Storage), active tactic selection when multiple tactics exist, and out-of-possession shape.**
 
 ## Summary
 
@@ -94,15 +94,15 @@ The tools used were throwaway (a memory text search, a memory dump and compare, 
 
 ## Open
 
-| Item | What it needs |
+| Item | Status / What it needs |
 |---|---|
-| Role byte -> role name | Change one slot's role in the game and save, per position; or match the byte to the order of `roles/fm27.json`'s roles at that position. |
-| Which player is in each slot | Decode the 21-entry ID lists before the record, or find the selection elsewhere in the save. |
-| Which record is the active tactic | Find the club's or manager's pointer to the tactic slot in use, or compare saves after switching slots. |
-| Left and right (`side` 0x10 / 0x20) | A shape with one DC, or swap two players. |
-| A second save and a game patch | Read the Liverpool or Aveley save; check the record after the next FM update. |
-| The short person ID in the scan | Add `person + 0x8` to the layout and store it, so the tactic's players map to `person_uid`. |
-| How the app would read the save | Which save file (the scan knows the save name and Cloud/Local flag), reading it in the background (about 200 MB to decompress), and what to do when the save is older than the scan. |
+| In-possession role -> role name | **Done (2026-11-22, schema 16)** — decoded via 64-bit role bitfield at `oop - 8..oop` (see below). |
+| Picked XI (which player is in each slot) | **Done (2026-11-24, schema 17)** — decoded and stored in `picked_xi`. |
+| Left and right (`side` 0x10 / 0x20) | **Done (2026-11-22)** — verified `0x00` centre, `0x10` left, `0x20` right. |
+| Team mentality & instructions | **Done (2026-11-29, schema 22)** — mentality + 48 instruction bits decoded (see below). |
+| Which record is the active tactic | **Open** — compare saves after switching between multiple user tactics. |
+| Out-of-possession shape | **Open** — paired OOP slot records exist in the save; not wired into the app. |
+| Cloud saves (Xbox Connected Storage) | **Open** — saves under `SystemAppData\wgs` are not decoded yet. |
 
 ## Step 3 research, later the same day (2026-11-19)
 
