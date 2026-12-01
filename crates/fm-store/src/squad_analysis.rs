@@ -1065,18 +1065,7 @@ impl Store {
         let mut concerns: Vec<SquadConcern> = Vec::new();
         let mut per_player: HashMap<u32, Vec<PlayerConcernItem>> = HashMap::new();
 
-        // 2a. Tactic & Instruction Fit concerns.
-        let instructions: HashSet<&str> = squad
-            .tactic
-            .as_ref()
-            .map(|t| t.instructions.iter().map(|s| s.as_str()).collect())
-            .unwrap_or_default();
-
-        if !instructions.is_empty() && !outfield_starters.is_empty() {
-            analyze_tactic_instructions(&instructions, &starters, &outfield_starters, &starter_info, &mut concerns);
-        }
-
-        // 2b. Depth & Role-Fit Gaps.
+        // 2a. Depth & Role-Fit Gaps.
         if !squad.slots.is_empty() {
             let mut no_cover_slots = Vec::new();
             let mut thin_no_future = Vec::new();
@@ -1241,19 +1230,20 @@ impl Store {
                         }
                     }
 
-                    let mut worst_attr: Option<(&str, i64, f64, f64)> = None;
+                    let mut low_attrs: Vec<(&str, i64, f64, f64)> = Vec::new();
                     for &(attr_key, attr_label) in position_key_attrs(pos) {
                         if let (Some(val), Some(&lg_val)) = (
                             pl.attr(attr_key),
                             lp.attr_avg.get(&(pos.to_string(), attr_key.to_string())),
                         ) {
                             let gap = lg_val - val as f64;
-                            if gap >= 3.0 && worst_attr.is_none_or(|w| gap > w.3) {
-                                worst_attr = Some((attr_label, val, lg_val, gap));
+                            if gap >= 3.0 {
+                                low_attrs.push((attr_label, val, lg_val, gap));
                             }
                         }
                     }
-                    if let Some((attr_label, val, lg_val, gap)) = worst_attr {
+                    low_attrs.sort_by(|a, b| b.3.total_cmp(&a.3));
+                    for (attr_label, val, lg_val, gap) in low_attrs {
                         let sev = if is_starter && gap >= 4.0 {
                             ConcernSeverity::High
                         } else if is_starter {
@@ -1348,7 +1338,27 @@ impl Store {
                 }
             }
             if let Some(con) = pl.attr("consistency") {
-                if con <= 8 {
+                if let Some((lp, lg_con)) = league_pos.as_ref().and_then(|lp| lp.hidden_avg.get("consistency").map(|&v| (lp, v))) {
+                    let gap = lg_con - con as f64;
+                    if gap >= 3.0 {
+                        let sev = if is_starter && gap >= 4.5 {
+                            ConcernSeverity::High
+                        } else if is_starter || gap >= 4.5 {
+                            ConcernSeverity::Medium
+                        } else {
+                            ConcernSeverity::Low
+                        };
+                        per_player.entry(pl.uid).or_default().push(PlayerConcernItem {
+                            severity: sev,
+                            category: ConcernCategory::Player,
+                            label: format!("Inconsistent ({con})"),
+                            detail: format!(
+                                "Hidden Consistency is {con} vs {lg_con:.1} {} avg (-{gap:.1}) — form will fluctuate significantly.",
+                                lp.league_name
+                            ),
+                        });
+                    }
+                } else if con <= 8 {
                     per_player.entry(pl.uid).or_default().push(PlayerConcernItem {
                         severity: if con <= 6 { ConcernSeverity::High } else { ConcernSeverity::Medium },
                         category: ConcernCategory::Player,
@@ -1358,7 +1368,27 @@ impl Store {
                 }
             }
             if let Some(imp) = pl.attr("important_matches") {
-                if imp <= 8 {
+                if let Some((lp, lg_imp)) = league_pos.as_ref().and_then(|lp| lp.hidden_avg.get("important_matches").map(|&v| (lp, v))) {
+                    let gap = lg_imp - imp as f64;
+                    if gap >= 3.0 {
+                        let sev = if is_starter && gap >= 4.5 {
+                            ConcernSeverity::High
+                        } else if is_starter || gap >= 4.5 {
+                            ConcernSeverity::Medium
+                        } else {
+                            ConcernSeverity::Low
+                        };
+                        per_player.entry(pl.uid).or_default().push(PlayerConcernItem {
+                            severity: sev,
+                            category: ConcernCategory::Player,
+                            label: format!("Shy in big matches ({imp})"),
+                            detail: format!(
+                                "Hidden Important Matches is {imp} vs {lg_imp:.1} {} avg (-{gap:.1}) — underperforms in finals and big games.",
+                                lp.league_name
+                            ),
+                        });
+                    }
+                } else if imp <= 8 {
                     per_player.entry(pl.uid).or_default().push(PlayerConcernItem {
                         severity: if imp <= 6 { ConcernSeverity::High } else { ConcernSeverity::Medium },
                         category: ConcernCategory::Player,
@@ -1368,7 +1398,25 @@ impl Store {
                 }
             }
             if let Some(prof) = pl.professionalism {
-                if prof <= 8 {
+                if let Some((lp, lg_prof)) = league_pos.as_ref().and_then(|lp| lp.hidden_avg.get("professionalism").map(|&v| (lp, v))) {
+                    let gap = lg_prof - prof as f64;
+                    if gap >= 3.0 {
+                        let sev = if gap >= 4.5 || (is_starter && gap >= 4.0) {
+                            ConcernSeverity::Medium
+                        } else {
+                            ConcernSeverity::Low
+                        };
+                        per_player.entry(pl.uid).or_default().push(PlayerConcernItem {
+                            severity: sev,
+                            category: ConcernCategory::Player,
+                            label: format!("Low professionalism ({prof})"),
+                            detail: format!(
+                                "Hidden Professionalism is {prof} vs {lg_prof:.1} {} avg (-{gap:.1}) — slower training growth and attitude risk.",
+                                lp.league_name
+                            ),
+                        });
+                    }
+                } else if prof <= 8 {
                     per_player.entry(pl.uid).or_default().push(PlayerConcernItem {
                         severity: if prof <= 6 { ConcernSeverity::Medium } else { ConcernSeverity::Low },
                         category: ConcernCategory::Player,
@@ -1632,237 +1680,6 @@ impl Store {
         }
 
         Ok(players)
-    }
-}
-
-fn analyze_tactic_instructions(
-    instructions: &HashSet<&str>,
-    starters: &[&ClubPlayer],
-    outfield: &[&ClubPlayer],
-    starter_info: &HashMap<u32, (usize, String, Option<String>, f64)>,
-    concerns: &mut Vec<SquadConcern>,
-) {
-    let pressing_labels: Vec<&str> = ["High Press", "Counter-Press", "Trigger Press Much More Often", "Trigger Press More Often"]
-        .into_iter()
-        .filter(|i| instructions.contains(i))
-        .collect();
-    if !pressing_labels.is_empty() {
-        let mut low_press = Vec::new();
-        for &pl in outfield {
-            let wr = pl.attr("work_rate").unwrap_or(12);
-            let sta = pl.attr("stamina").unwrap_or(12);
-            if wr <= 10 || sta <= 10 {
-                low_press.push(ConcernPlayerRef {
-                    uid: pl.uid,
-                    name: pl.name.clone(),
-                    note: format!("WR {wr}, Sta {sta}"),
-                });
-            }
-        }
-        if !low_press.is_empty() {
-            concerns.push(SquadConcern {
-                id: "tactic-press-fitness".into(),
-                severity: if low_press.len() >= 3 { ConcernSeverity::High } else { ConcernSeverity::Medium },
-                category: ConcernCategory::TacticFit,
-                title: format!("Pressing intensity risk ({})", pressing_labels.join(", ")),
-                detail: "Starters with low Work Rate or Stamina (≤10) will fatigue early and leave gaps in the press.".into(),
-                players: low_press,
-            });
-        }
-    }
-
-    if instructions.contains("Higher Defensive Line") || instructions.contains("Much Higher Defensive Line") {
-        let mut slow_cbs = Vec::new();
-        for &pl in starters {
-            if starter_info.get(&pl.uid).map(|x| x.1.as_str()) == Some("DC") {
-                let pace = pl.attr("pace").unwrap_or(12);
-                let acc = pl.attr("acceleration").unwrap_or(12);
-                if pace <= 11 || acc <= 11 {
-                    slow_cbs.push(ConcernPlayerRef {
-                        uid: pl.uid,
-                        name: pl.name.clone(),
-                        note: format!("Pac {pace}, Acc {acc}"),
-                    });
-                }
-            }
-        }
-        if !slow_cbs.is_empty() {
-            concerns.push(SquadConcern {
-                id: "tactic-high-line-pace".into(),
-                severity: ConcernSeverity::High,
-                category: ConcernCategory::TacticFit,
-                title: "Slow centre-backs in a Higher Defensive Line".into(),
-                detail: "Playing a high line with DCs at ≤11 Pace or Acceleration invites balls in behind.".into(),
-                players: slow_cbs,
-            });
-        }
-    }
-
-    if instructions.contains("Shorter Passing") || instructions.contains("Play Through Press") {
-        let mut poor_passers = Vec::new();
-        for &pl in outfield {
-            let pas = pl.attr("passing").unwrap_or(12);
-            let ft = pl.attr("first_touch").unwrap_or(12);
-            let comp = pl.attr("composure").unwrap_or(12);
-            if (pas + ft + comp) as f64 / 3.0 < 11.0 {
-                poor_passers.push(ConcernPlayerRef {
-                    uid: pl.uid,
-                    name: pl.name.clone(),
-                    note: format!("Pas {pas}, FT {ft}, Cmp {comp}"),
-                });
-            }
-        }
-        if !poor_passers.is_empty() {
-            let trigger = if instructions.contains("Shorter Passing") && instructions.contains("Play Through Press") {
-                "Shorter Passing & Play Through Press"
-            } else if instructions.contains("Play Through Press") {
-                "Play Through Press"
-            } else {
-                "Shorter Passing"
-            };
-            concerns.push(SquadConcern {
-                id: "tactic-short-passing".into(),
-                severity: if poor_passers.len() >= 3 { ConcernSeverity::High } else { ConcernSeverity::Medium },
-                category: ConcernCategory::TacticFit,
-                title: format!("Technical buildup risk for {trigger}"),
-                detail: "Starters averaging under 11 in Passing/First Touch/Composure may struggle under pressure.".into(),
-                players: poor_passers,
-            });
-        }
-    }
-
-    if instructions.contains("Higher Tempo") || instructions.contains("Much Higher Tempo") {
-        let mut tempo_risk = Vec::new();
-        for &pl in outfield {
-            let dec = pl.attr("decisions").unwrap_or(12);
-            let ft = pl.attr("first_touch").unwrap_or(12);
-            if dec <= 10 && ft <= 11 {
-                tempo_risk.push(ConcernPlayerRef {
-                    uid: pl.uid,
-                    name: pl.name.clone(),
-                    note: format!("Dec {dec}, FT {ft}"),
-                });
-            }
-        }
-        if !tempo_risk.is_empty() {
-            concerns.push(SquadConcern {
-                id: "tactic-higher-tempo".into(),
-                severity: ConcernSeverity::Medium,
-                category: ConcernCategory::TacticFit,
-                title: "Decision-making strain under Higher Tempo".into(),
-                detail: "Higher Tempo punishes starters with low Decisions and First Touch.".into(),
-                players: tempo_risk,
-            });
-        }
-    }
-
-    if instructions.contains("More Direct Passing") || instructions.contains("Much More Direct Passing") {
-        let strikers: Vec<&ClubPlayer> = starters
-            .iter()
-            .copied()
-            .filter(|p| starter_info.get(&p.uid).map(|x| x.1.as_str()) == Some("ST"))
-            .collect();
-        let weak_aerial_st: Vec<ConcernPlayerRef> = strikers
-            .iter()
-            .filter(|p| p.attr("jumping_reach").unwrap_or(12) <= 10)
-            .map(|p| ConcernPlayerRef {
-                uid: p.uid,
-                name: p.name.clone(),
-                note: format!("Jump {}", p.attr("jumping_reach").unwrap_or(0)),
-            })
-            .collect();
-        if !strikers.is_empty() && weak_aerial_st.len() == strikers.len() {
-            concerns.push(SquadConcern {
-                id: "tactic-direct-aerial".into(),
-                severity: ConcernSeverity::Medium,
-                category: ConcernCategory::TacticFit,
-                title: "No aerial target for More Direct Passing".into(),
-                detail: "Your starting striker(s) have ≤10 Jumping Reach, limiting direct long-ball retention.".into(),
-                players: weak_aerial_st,
-            });
-        }
-    }
-
-    if instructions.contains("Wider") {
-        let mut weak_wide = Vec::new();
-        for &pl in starters {
-            let pos = starter_info.get(&pl.uid).map(|x| x.1.as_str()).unwrap_or("");
-            if matches!(pos, "AML" | "AMR" | "ML" | "MR" | "WBL" | "WBR") {
-                let cro = pl.attr("crossing").unwrap_or(12);
-                let pac = pl.attr("pace").unwrap_or(12);
-                if cro <= 10 && pac <= 12 {
-                    weak_wide.push(ConcernPlayerRef {
-                        uid: pl.uid,
-                        name: pl.name.clone(),
-                        note: format!("{pos}: Cro {cro}, Pac {pac}"),
-                    });
-                }
-            }
-        }
-        if !weak_wide.is_empty() {
-            concerns.push(SquadConcern {
-                id: "tactic-wider-flanks".into(),
-                severity: ConcernSeverity::Low,
-                category: ConcernCategory::TacticFit,
-                title: "Limited flank threat for Wider shape".into(),
-                detail: "Wide starters with low Crossing and Pace reduce the payoff of stretching play wide.".into(),
-                players: weak_wide,
-            });
-        }
-    }
-
-    if instructions.contains("Counter") {
-        let mut slow_attack = Vec::new();
-        for &pl in starters {
-            let pos = starter_info.get(&pl.uid).map(|x| x.1.as_str()).unwrap_or("");
-            if matches!(pos, "ST" | "AML" | "AMR" | "AMC") {
-                let pac = pl.attr("pace").unwrap_or(12);
-                let acc = pl.attr("acceleration").unwrap_or(12);
-                if pac <= 11 && acc <= 11 {
-                    slow_attack.push(ConcernPlayerRef {
-                        uid: pl.uid,
-                        name: pl.name.clone(),
-                        note: format!("{pos}: Pac {pac}, Acc {acc}"),
-                    });
-                }
-            }
-        }
-        if !slow_attack.is_empty() {
-            concerns.push(SquadConcern {
-                id: "tactic-counter-pace".into(),
-                severity: ConcernSeverity::Medium,
-                category: ConcernCategory::TacticFit,
-                title: "Slow attackers for Counter transitions".into(),
-                detail: "Counter-attacking relies on quick forwards (Pace/Acceleration > 11) to exploit space.".into(),
-                players: slow_attack,
-            });
-        }
-    }
-
-    if instructions.contains("Get Stuck In") {
-        let mut card_risk = Vec::new();
-        for &pl in outfield {
-            let dirt = pl.attr("dirtiness").unwrap_or(10);
-            let agg = pl.attr("aggression").unwrap_or(10);
-            let tack = pl.attr("tackling").unwrap_or(12);
-            if dirt >= 14 || (agg >= 15 && tack <= 10) {
-                card_risk.push(ConcernPlayerRef {
-                    uid: pl.uid,
-                    name: pl.name.clone(),
-                    note: format!("Dirt {dirt}, Agg {agg}, Tck {tack}"),
-                });
-            }
-        }
-        if !card_risk.is_empty() {
-            concerns.push(SquadConcern {
-                id: "tactic-get-stuck-in".into(),
-                severity: ConcernSeverity::High,
-                category: ConcernCategory::TacticFit,
-                title: "Disciplinary risk with Get Stuck In".into(),
-                detail: "Aggressive or high-dirtiness starters are likely to accumulate cards and suspensions.".into(),
-                players: card_risk,
-            });
-        }
     }
 }
 
@@ -2328,7 +2145,45 @@ impl Store {
             }
         }
 
-        Ok(Some(LeaguePositionBaselines { league_name, role_avg, attr_avg }))
+        let mut hidden_avg: HashMap<String, f64> = HashMap::new();
+        {
+            let mut hst = self.conn.prepare(
+                "SELECT a.name, AVG(pa.value)
+                 FROM team t
+                 CROSS JOIN contract c ON c.team_id = t.team_id
+                 CROSS JOIN player_attribute pa ON pa.person_uid = c.person_uid
+                 CROSS JOIN attribute a ON a.attribute_id = pa.attribute_id
+                 WHERE t.competition_uid = ?1 AND t.team_type = 0
+                   AND a.name IN ('consistency', 'important_matches')
+                 GROUP BY a.name",
+            )?;
+            let hrows = hst.query_map(params![comp_uid], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?))
+            })?;
+            for row in hrows {
+                let (k, avg) = row?;
+                hidden_avg.insert(k, avg);
+            }
+            let prof_avg: Option<f64> = self
+                .conn
+                .query_row(
+                    "SELECT AVG(pe.professionalism)
+                     FROM team t
+                     CROSS JOIN contract c ON c.team_id = t.team_id
+                     CROSS JOIN player p ON p.person_uid = c.person_uid
+                     CROSS JOIN person pe ON pe.person_uid = c.person_uid
+                     WHERE t.competition_uid = ?1 AND t.team_type = 0 AND pe.professionalism IS NOT NULL",
+                    params![comp_uid],
+                    |r| r.get(0),
+                )
+                .optional()?
+                .flatten();
+            if let Some(avg) = prof_avg {
+                hidden_avg.insert("professionalism".into(), avg);
+            }
+        }
+
+        Ok(Some(LeaguePositionBaselines { league_name, role_avg, attr_avg, hidden_avg }))
     }
 }
 
@@ -2336,6 +2191,7 @@ struct LeaguePositionBaselines {
     league_name: String,
     role_avg: HashMap<String, f64>,
     attr_avg: HashMap<(String, String), f64>,
+    hidden_avg: HashMap<String, f64>,
 }
 
 fn position_key_attrs(pos: &str) -> &'static [(&'static str, &'static str)] {
