@@ -77,6 +77,15 @@ pub fn read_clock(
             ));
             continue;
         };
+        // FM leaves unset clock fields at 1900-01-01 (year 1900, day 0) on the start menu or mid-load.
+        if date.year < 1990 {
+            clock.problems.push(format!(
+                "clock.{name}: {class} + {} holds sentinel date {} ({raw:#010X}), ignored",
+                field.offset,
+                date.iso().unwrap_or_default()
+            ));
+            continue;
+        }
         match name.as_str() {
             "current_date" => clock.current = Some(date),
             "start_date" => clock.start = Some(date),

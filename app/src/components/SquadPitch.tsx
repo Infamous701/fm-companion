@@ -3,6 +3,7 @@ import type { OtherPosition, SlotPick } from "../bindings";
 import { useApp } from "../lib/context";
 import { pictureUrl } from "../lib/pictures";
 import { POSITION_SPOTS } from "../lib/pitch";
+import { formatScore } from "../lib/roles";
 import { coverLabel, shortRoleName, slotEmptyText, slotSpots } from "../lib/squad";
 import { Badge } from "./Badge";
 import { TokenSilhouetteIcon } from "./Icons";
@@ -77,7 +78,7 @@ export function SquadPitch({
           // the full backs sit further out than a used slot would, clear of a back three's spread
           const spot = { ...home, x: OTHER_SPOT_X[o.position] ?? home.x };
           const label = best
-            ? `${o.position}, not in your formation. Your best here: ${best.name}, ${best.role} ${best.score.toFixed(2)}`
+            ? `${o.position}, not in your formation. Your best here: ${best.name}, ${best.role} ${formatScore(best.score)}`
             : `${o.position}, not in your formation. ${slotEmptyText()}`;
           const picked = o.position === selectedOther;
           return (
@@ -104,7 +105,7 @@ export function SquadPitch({
           const who = slot.starter;
           const roleName = slot.role ?? who?.role ?? null;
           const label = who
-            ? `${slot.position}: ${who.name}, ${roleName ?? who.role} ${who.score.toFixed(2)}. ${coverLabel(slot.cover, slot.needed)}${slot.future_cover ? ", future cover in the youth or B team" : ""}${who && !who.first_team ? ". He is not in the first team" : ""}`
+            ? `${slot.position}: ${who.name}, ${roleName ?? who.role} ${formatScore(who.score)}. ${coverLabel(slot.cover, slot.needed)}${slot.future_cover ? ", future cover in the youth or B team" : ""}${who && !who.first_team ? ". He is not in the first team" : ""}`
             : `${slot.position}${slot.role ? ` (${slot.role})` : ""}: ${slotEmptyText()}`;
           return (
             <button
@@ -122,7 +123,7 @@ export function SquadPitch({
             >
               <span className="token-ring">
                 {who ? <TokenPhoto uid={who.uid} /> : <span className="token-photo token-none">{slot.position}</span>}
-                {who && <span className="token-score">{who.score.toFixed(2)}</span>}
+                {who && <span className="token-score">{formatScore(who.score)}</span>}
                 {who && listBadges && <Badge kind="nation" uid={who.nation_uid} className="token-flag" />}
                 {slot.future_cover && <span className="token-future" />}
               </span>

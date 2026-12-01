@@ -73,13 +73,15 @@ describe("comparing players", () => {
     expect(row(s, "value").text).toEqual(["£216000000", "Not for sale"]);
     expect(row(s, "wage").text).toEqual(["£663000/wk", null]);
     expect(row(s, "build").text).toEqual(["180 cm · Right footed", "180 cm · Right footed"]);
-    expect(row(s, "age").text).toEqual(["27 · ST", "25 · ST"]);
+    expect(row(s, "age").values).toEqual([27, 25]);
+    expect(row(s, "age").text).toEqual(["27", "25"]);
+    expect(row(s, "position").text).toEqual(["ST", "ST"]);
     expect(row(s, "expires").text[0]).toMatch(/^[A-Za-z]{3} 2030$/);
   });
 
   it("names the best role and judges it by its score", () => {
     const r = row(s, "best_role");
-    expect(r.text).toEqual(["Advanced Forward (ST) 18.14", "Poacher (ST) 17.60"]);
+    expect(r.text).toEqual(["Advanced Forward (ST) 18.14", "Poacher (ST) 17.6"]);
     expect(r.values).toEqual([18.14, 17.6]);
     expect(playerSections([player({ uid: 3, name: "C", ca: 1, pa: 1 })], fmt).some((x) => x.title === "Roles")).toBe(false);
   });
@@ -101,9 +103,9 @@ describe("comparing players", () => {
     const x = withRoles(1, [["Poacher", 17.0], ["Target Man", 15.0]], [["Free Role", 17.8], ["Enganche", 12.0]]);
     const y = withRoles(2, [["Poacher", 16.0]], []);
     const t = playerSections([x, y], fmt);
-    expect(row(t, "best_role").text).toEqual(["Free Role (AMC) 17.80", "Poacher (ST) 16.00"]);
-    expect(row(t, "role_2").text).toEqual(["Poacher (ST) 17.00", null]);
-    expect(row(t, "role_3").text).toEqual(["Target Man (ST) 15.00", null]);
+    expect(row(t, "best_role").text).toEqual(["Free Role (AMC) 17.8", "Poacher (ST) 16"]);
+    expect(row(t, "role_2").text).toEqual(["Poacher (ST) 17", null]);
+    expect(row(t, "role_3").text).toEqual(["Target Man (ST) 15", null]);
     // only the single best score of all the role rows is highlighted
     expect(row(t, "best_role").bestAt).toEqual([0]);
     expect(row(t, "role_2").bestAt).toEqual([]);
@@ -119,7 +121,8 @@ describe("comparing players", () => {
     expect(nextSort({ key: "ca", dir: "asc" }, "ca")).toBe(null);
     expect(nextSort({ key: "ca", dir: "asc" }, "pa")).toEqual({ key: "pa", dir: "desc" });
     expect(isSortable(row(s, "ca"))).toBe(true);
-    expect(isSortable(row(s, "age"))).toBe(false); // words
+    expect(isSortable(row(s, "age"))).toBe(true);
+    expect(isSortable(row(s, "position"))).toBe(false); // words
   });
 
   it("sorts value and wage by their numbers, and still shows the words", () => {
@@ -314,8 +317,10 @@ describe("comparing staff", () => {
     expect(row(pa, "best_job").bestAt).toEqual([0]);
   });
 
-  it("renders a dash instead of null when player age is missing", () => {
+  it("leaves player age cell null (rendered as dash) when age is missing, keeping position separate", () => {
     const s = playerSections([player({ uid: 1, name: "A", ca: 150, pa: 170, age: null })], fmt);
-    expect(row(s, "age").text).toEqual(["– · ST"]);
+    expect(row(s, "age").values).toEqual([null]);
+    expect(row(s, "age").text).toEqual([null]);
+    expect(row(s, "position").text).toEqual(["ST"]);
   });
 });

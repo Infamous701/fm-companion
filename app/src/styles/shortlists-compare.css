@@ -491,8 +491,15 @@ table.list td .star:focus-visible {
   column-gap: 16px;
 }
 
-.list-meta.scoped .list-spacer {
+.list-meta.scoped .list-spacer:empty {
   display: none;
+}
+
+.list-meta.scoped .list-spacer {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: start;
+  margin-top: 6px;
 }
 
 .sl-left {

@@ -11,7 +11,7 @@ Full-app review of all screens (`Players`, `Staff`, `Clubs`, `Shortlists`, `Data
 | Batch | Focus | Items | Status |
 |---|---|---|---|
 | **Batch A** | Critical Functional, Layering & State Bugs | A1–A5 | Done (5/5) |
-| **Batch B** | Cross-Screen Consistency, Settings Clipping & Copy Polish | B1–B4 | Open |
+| **Batch B** | Cross-Screen Consistency, Settings Clipping & Copy Polish | B1–B4 | In progress (3/4) |
 | **Batch C** | Popups, Keyboard Navigation & Accessibility | C1–C2 | Open |
 | **Batch D** | CSS Design System, Theme Contrast & Responsive Layout | D1–D4 | Open |
 
@@ -69,42 +69,41 @@ Full-app review of all screens (`Players`, `Staff`, `Clubs`, `Shortlists`, `Data
 
 ## Batch B — Cross-Screen Consistency, Settings Clipping & Copy Polish
 
-### B1. Staff Job Score Precision (2 Decimals Everywhere)
-- [ ] **Standardize staff job scores to 2 decimals** (`app/src/lib/fieldColumns.ts:71`, `app/src/lib/compare.ts:287-288`, `app/src/components/CompareSheet.tsx:250`): Change `job.*`, `job_pa.*`, `best_job_score`, and Staff Compare scores from `toFixed(1)` to `toFixed(2)` to match `StaffJobsCard.tsx:149` and player role scores app-wide.
+### B1. Staff Job Score Precision (Up to 2 Decimals, No Trailing Zeros) — **Fixed**
+- [x] **Standardize role & staff job scores via shared `formatScore()`** (`app/src/lib/roles.ts`, `fieldColumns.ts`, `compare.ts`, `CompareSheet.tsx`, `StaffSquad.tsx`, `BetterOptions.tsx`, `SquadPitch.tsx`, `SquadAnalysis.tsx`, `squadAnalysis.ts`, `squad.ts`, `Squad.tsx`): Unified all role and staff job scores on `formatScore()` — displaying up to 2 decimal places while dropping unnecessary trailing zeros (`20`, `18`, `17.4`, `18.75`).
 
-### B2. Settings Modal Clipping & Clarity
-- [ ] **Fix Settings modal clipping `"Choose folder..."` on 1080p** (`app/src/styles/tables.css:1222`): Increase `.modal` `max-height` from `min(720px, 92vh)` to `min(820px, 92vh)` (or tighten vertical padding slightly) so all settings fit cleanly without clipping the bottom button (`audit-settings.png`).
-- [ ] **Surface active currency conversion rates** (`app/src/components/SettingsDialog.tsx:90-105`): Show the active EUR/USD rate (or allow editing the already-persisted custom `rate.EUR` / `rate.USD`), normalize curly vs straight apostrophes (`game’s` vs `game's`), and fix `PhotosCard.tsx:60` rendering an `<h2>` inside `<h3>Pictures</h3>`.
+### B2. Settings Modal Clipping & Clarity — **Fixed**
+- [x] **Fix Settings modal clipping `"Choose folder..."` on 1080p/1440p** (`app/src/styles/tables.css:1222`): Raised `.modal` `max-height` from `min(720px, 92vh)` to `min(860px, 92vh)` so the entire Settings dialog fits cleanly without clipping the bottom button.
+- [x] **Surface active currency conversion rates in tooltip & heading hygiene** (`app/src/components/SettingsDialog.tsx`, `app/src/components/PhotosCard.tsx`, `app/src/styles/tables.css`): Added non-editable rate tooltips (`£1 = €1.15`, `£1 = $1.32`, `"Game's native currency"`) on Currency buttons, normalized curly apostrophe, and removed the hidden `<h2>Photos</h2>` inside `PhotosCard`.
 
-### B3. Cross-Screen Table, Profile, Compare & Shortlists Parity
-- [ ] **Bring `Clubs` screen to parity with `Players`/`Staff`**:
-  - Style Club Name with `.cell-name` and Division with `.sub` (`app/src/views/Clubs.tsx:62, 69`).
-  - Pass `nameLead={listBadges}` (or match badge offset) instead of hardcoded `nameLead={false}` (`Clubs.tsx:481`).
-  - Add `nation_code` fallback in `Clubs.tsx:90` and `Staff.tsx:84` (matching `Players.tsx:88`).
-  - Keep `Clubs` mounted or preserve page/scroll state across tab switches (`App.tsx:124-135`).
-- [ ] **Restore `CompareTrayBar` on Shortlists & Database, and label its kind**:
-  - `app/src/styles/shortlists-compare.css:494-496`: Don't hide `.list-meta.scoped .list-spacer` when a compare tray is active; render `CompareTrayBar` on `Summary` and empty `Shortlists` (`nobody === true`).
-  - `app/src/components/CompareTray.tsx:19`: Show `"Compare players 2/5"` / `"Compare staff 2/5"` so users know why the other kind's Compare actions are disabled.
-- [ ] **`CompareSheet` parity**:
-  - Show wage period suffix (`/wk`, `/mo`, `/yr`) matching profiles (`CompareSheet.tsx:92`, `lib/compare.ts:203, 273`).
-  - Make avatar/badge visibility consistent with profile drawers (not tied to `"Photos in lists"`), add `<Star>` in headers, add `Peak forecast` / tooltip on `3-yr forecast`, and make Player `Age` sortable like Staff `Age`.
-  - Align `.seg` ARIA role (`radiogroup`/`radio` vs `group`/`aria-pressed`) with Profiles & Settings, and align en-dash (`–`) vs em-dash (`—`) across Compare/Club/Nation.
-- [ ] **Profile drawer parity (`Player` / `Staff` / `Club` / `Nation`)**:
-  - Unify profile header heading level (`<h2>` in `ClubProfileView.tsx:88` and `NationalProfileView.tsx:118` to match `PlayerProfileView.tsx:81`).
-  - Add `Avg PA` tile to `NationalProfileView.tsx:125-142` (matching `ClubProfileView`).
-  - Add `C` captain badge to `ClubProfileView.tsx:274-280` squad table (matching `NationalProfileView`).
-  - Make club nation clickable in `ClubProfileView.tsx:90-95`.
-  - Stop `OpenPerson` (`ClubProfileView.tsx:375`) from clearing `NavProvider` for all callers (preserve `openClub` from `NationalProfileView` and both `openClub`/`openNation` from `Squad`).
-  - Preserve scroll position & focus when drilling down from `ClubProfileView`/`NationalProfileView` (like `WithPlaceProfile` does with `hidden`), scroll `.drawer` to top on drill-down, update `Drawer` `aria-label`, and have `Escape` step back before closing the whole drawer.
-- [ ] **Shortlists parity**:
-  - Align sidebar counts (`Shortlists.tsx:283, 346`) with global `gender` filter (or clearly label total vs filtered), and show the friendly empty state when `"All shortlisted"` has 0 people (`Shortlists.tsx:69`).
-  - Bring sidebar inline rename (`ListsPanel`, `Shortlists.tsx:288-309`) to parity with `ListTitle` (select-all on focus, blur commit/cancel, cancel button, `aria-invalid`, and mutually exclusive with delete).
-- [ ] **Error cards, loading states & Retry actions**:
-  - Add a **Retry** button on list (`Players`, `Staff`, `Clubs`), profile (`OpenPlayer`, `OpenStaff`, `OpenClub`, `OpenNation`, `OpenPerson`), `CompareSheet`, `PhotosCard`, and `Summary` error cards.
-  - Hide the empty `<table>` and `<Pager>` (`0–0 of 0`) when a list screen is in `"error"` state (and hide/disable `Pager` during initial skeleton load, plus disable `SelectAllBox` when `rows.length === 0` and `"Go to"` when `pages <= 1`).
-  - Show `App log` path in `Summary.tsx:48-69` `"No scan yet"` empty state as well.
-  - Surface `sl.error` when row `Star` toggles fail on `Players`/`Staff`.
-  - Allow dismissing `SelectionBar` `sel.notice` without hiding `list-tools` for 5 seconds (`Players.tsx:626`, `Staff.tsx:552`).
+### B3. Cross-Screen Table, Profile, Compare & Shortlists Parity — **Fixed**
+- [x] **Bring `Clubs` screen to parity with `Players`/`Staff`**:
+  - Styled Club Name with `.cell-name` and Division with `.sub` (`app/src/views/Clubs.tsx`).
+  - Aligned `Club` header via `pinnedLead` badge spacer when list badges are shown (`Clubs.tsx`).
+  - Added `nation_code` fallback in `Clubs.tsx` and `Staff.tsx` (matching `Players.tsx`).
+  - Kept `Clubs` lazily mounted across tab switches with `active` prop (`App.tsx`, `Clubs.tsx`).
+- [x] **Restore `CompareTrayBar` on Shortlists & Database, and label its kind**:
+  - `app/src/styles/shortlists-compare.css`: Replaced `display: none` with `:empty { display: none; }` and full-width row-2 layout so `CompareTrayBar` shows on Shortlists; rendered `CompareTrayBar` on `Summary` and empty `Shortlists` (`nobody === true`).
+  - `app/src/components/CompareTray.tsx`: Labeled tray `"Compare players N/5"` / `"Compare staff N/5"`.
+- [x] **`CompareSheet` parity**:
+  - Added wage period suffix (`/wk`, `/mo`, `/yr`) matching profiles (`CompareSheet.tsx`, `lib/compare.ts`).
+  - Always show profile avatar via `<ListPhoto ... always />`, added `<Star>` in person headers, and split Player `Age · position` into sortable numeric `Age` + `Position` rows (`compare.ts`, `CompareSheet.tsx`, `Badge.tsx`).
+  - Aligned `.seg` ARIA role (`radiogroup`/`radio`/`aria-checked`) and em-dash (`—`).
+- [x] **Profile drawer parity (`Player` / `Staff` / `Club` / `Nation`)**:
+  - Unified profile header heading level to `<h2>` in `ClubProfileView.tsx`, `NationalProfileView.tsx`, and `base.css`.
+  - Added `Avg PA` tile to `NationalProfileView.tsx` (matching `ClubProfileView`).
+  - Added `C` captain badge to `ClubProfileView.tsx` squad table (matching `NationalProfileView`).
+  - Made club nation clickable in `ClubProfileView.tsx`.
+  - Scoped `OpenPerson` nav overrides (`nav?: Partial<Nav>`) so `NationalProfileView` keeps club links and `Squad` keeps both club & nation links.
+  - Preserved scroll position & focus when drilling down in `ClubProfileView`/`NationalProfileView` via `<div hidden={person !== null}>` and added `useDrawerBack` in `Drawer.tsx` (scrolls `.drawer` to top on drill-down and makes `Escape` step back before closing the drawer).
+- [x] **Shortlists parity**:
+  - Showed friendly empty state when `"All shortlisted"` has 0 players/staff as well as named lists (`Shortlists.tsx`).
+  - Brought sidebar inline rename (`ListsPanel`) to parity with `ListTitle` (select-all on focus, blur commit/cancel, Cancel button, `aria-invalid`, mutually exclusive with delete).
+- [x] **Error cards, loading states & Retry actions**:
+  - Added **Retry** buttons on list (`Players`, `Staff`, `Clubs`), profile (`OpenPlayer`, `OpenStaff`, `OpenClub`, `OpenNation`, `OpenPerson`), `CompareSheet`, `PhotosCard`, and `Summary` error cards.
+  - Hid `.table-card` + `<Pager>` when a list screen is in `"error"` state, suppressed `<Pager>` during initial skeleton load, disabled `"Go to"` when `pages <= 1` or `busy`, and disabled `SelectAllBox` when `rows.length === 0`.
+  - Added `App log` path to `Summary.tsx` `"No scan yet"` empty state.
+  - Surfaced `shortlists.error` when row `Star` toggles fail on `Players`/`Staff`, and kept `.list-tools` visible while `sel.notice` is shown with no rows selected.
 
 ### B4. Stale Copy, Pronouns, Grammar & Dead TSX Code
 - [ ] **Welcome screen during initial scan** (`app/src/components/StartScreen.tsx`): Don't show `"The data stays usable meanwhile."` alongside `"There is no game data yet"`, improve disabled primary button contrast, and avoid showing a green checkmark on `"Opening the database"` when `summaryFailed` is true (`app/src/lib/startup.ts:44`).

@@ -60,15 +60,15 @@ function builtInCell(key: string, money: MoneySetting): (r: ClubRow) => ReactNod
       return (r) => (
         <>
           <ListBadge kind="club" uid={r.uid} name={r.name} />
-          {r.name}
+          <span className="cell-name">{r.name}</span>
         </>
       );
     case "division":
       return (r) => (
-        <>
+        <span className="sub">
           <ListBadge kind="competition" uid={r.division ? r.competition_uid : null} name={r.division} />
           {r.division ?? ""}
-        </>
+        </span>
       );
     case "reputation":
       return (r) => (r.reputation == null ? "" : <ReputationBar n={r.reputation} />);
@@ -88,7 +88,7 @@ function builtInCell(key: string, money: MoneySetting): (r: ClubRow) => ReactNod
       return (r) => (
         <>
           <ListBadge kind="nation" uid={r.nation_uid} name={r.nation} />
-          {r.nation ?? ""}
+          {r.nation ?? r.nation_code ?? ""}
         </>
       );
     case "reputation_level":
@@ -124,8 +124,8 @@ type Load = { state: "loading" } | { state: "error"; message: string } | { state
  * menu, a heading's right-click menu, the + on a filter chip), columns move and resize, rows can be compact, and
  * filters, sort and columns can be saved as a view.
  */
-export function Clubs({ open, onOpened }: { open?: OpenRequest | null; onOpened?: () => void } = {}) {
-  const { gender, setGender, dataVersion, money } = useApp();
+export function Clubs({ open, onOpened, active = true }: { open?: OpenRequest | null; onOpened?: () => void; active?: boolean } = {}) {
+  const { gender, setGender, dataVersion, money, listBadges } = useApp();
   const [defs, setDefs] = useState<FieldDef[] | null>(null);
   const [filters, setFiltersState] = useState<Filter[]>(() => loadJson(`${STORE}.filters`, [], isFilterList));
   const [sorts, setSortsState] = useState<Sort[]>(
@@ -140,6 +140,16 @@ export function Clubs({ open, onOpened }: { open?: OpenRequest | null; onOpened?
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [fetching, setFetching] = useState(false);
   const [openUid, setOpenUid] = useState<number | null>(null);
+  // the menu a right-click on a column heading opens
+  const [headerMenu, setHeaderMenu] = useState<HeaderMenuAt | null>(null);
+  const closeHeaderMenu = useCallback(() => setHeaderMenu(null), []);
+  // the screen stays mounted behind the others: close any drawer or menu left open when switching tabs
+  useEffect(() => {
+    if (!active) {
+      setOpenUid(null);
+      setHeaderMenu(null);
+    }
+  }, [active]);
   // after the profile arrow crosses to another page: which row of that page to open once it has loaded
   const [pendingOpen, setPendingOpen] = useState<"first" | "last" | null>(null);
   // columns a search-box request asked to show, waiting for the field list
@@ -191,9 +201,10 @@ export function Clubs({ open, onOpened }: { open?: OpenRequest | null; onOpened?
     setPendingOpen(null);
   };
 
+  const [retrySeq, setRetrySeq] = useState(0);
   useEffect(() => {
     api.fieldCatalogue("club").then(setDefs).catch((e) => setLoad({ state: "error", message: message(e) }));
-  }, [dataVersion]);
+  }, [dataVersion, retrySeq]);
 
   // the columns: the standard ones, then every other field made from its definition (its value in the row's `extra`)
   const allKeys = useMemo(() => [...ALL_KEYS, ...extraKeys(shown, BUILT_IN)], [shown]);
@@ -271,7 +282,7 @@ export function Clubs({ open, onOpened }: { open?: OpenRequest | null; onOpened?
     return () => {
       cancelled = true;
     };
-  }, [defs, usable, gender, sorts, pageNo, dataVersion, wantedKey]);
+  }, [defs, usable, gender, sorts, pageNo, dataVersion, wantedKey, retrySeq]);
 
   const page = load.state === "ready" ? load.page : null;
   const rows = page?.rows ?? [];
@@ -285,8 +296,9 @@ export function Clubs({ open, onOpened }: { open?: OpenRequest | null; onOpened?
     if (settled && pageNo > pages - 1) setPageNo(clampPage(pageNo, pages));
   }, [settled, pageNo, pages]);
 
-  // [ and ] turn the page, Ctrl+Home / Ctrl+End go to the first / last (not while typing, not behind a drawer/modal)
+  // [ and ] turn the page, Ctrl+Home / Ctrl+End go to the first / last (not while hidden, typing, or behind a drawer/modal)
   useEffect(() => {
+    if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
@@ -298,7 +310,7 @@ export function Clubs({ open, onOpened }: { open?: OpenRequest | null; onOpened?
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pageNo, pages, openUid]);
+  }, [active, pageNo, pages, openUid]);
 
   /** A click on a heading; with Shift, as another level of the sort (up to three). */
   const sortBy = (key: string, additive: boolean) =>
@@ -333,9 +345,6 @@ export function Clubs({ open, onOpened }: { open?: OpenRequest | null; onOpened?
   };
   const labelOf = useCallback((k: string) => byKey.get(k), [byKey]);
 
-  // the menu a right-click on a column heading opens
-  const [headerMenu, setHeaderMenu] = useState<HeaderMenuAt | null>(null);
-  const closeHeaderMenu = useCallback(() => setHeaderMenu(null), []);
   const notShown = useMemo(() => menu.fields.filter((f) => !shown.includes(f.key)), [menu, shown]);
   const addAfterHeader = (key: string, afterKey: string) => {
     if (!shown.includes(key)) setShown([...shown, key]);
@@ -427,6 +436,9 @@ export function Clubs({ open, onOpened }: { open?: OpenRequest | null; onOpened?
             <section className="card problem" role="alert">
               <h2>The list could not be read</h2>
               <p>{load.message}</p>
+              <button type="button" className="btn" onClick={() => setRetrySeq((n) => n + 1)}>
+                Retry
+              </button>
             </section>
           )}
 
@@ -468,6 +480,7 @@ export function Clubs({ open, onOpened }: { open?: OpenRequest | null; onOpened?
             </div>
           </div>
 
+          {load.state !== "error" && (
           <div className={drag.resizing ? "table-card resizing" : drag.dragKey ? "table-card moving" : "table-card"}>
             <div className={fetching && page ? "table-scroll stale" : "table-scroll"} aria-busy={fetching}>
               <table ref={tableRef} className={density === "compact" ? "list fixed dense" : "list fixed"} style={{ minWidth: tableMin }}>
@@ -480,6 +493,7 @@ export function Clubs({ open, onOpened }: { open?: OpenRequest | null; onOpened?
                   onSort={sortBy}
                   onSetWidth={layout.setWidth}
                   onMenu={setHeaderMenu}
+                  pinnedLead={listBadges ? <span className="badge-slot" aria-hidden="true" /> : undefined}
                   nameLead={false}
                 />
                 <tbody>
@@ -532,6 +546,7 @@ export function Clubs({ open, onOpened }: { open?: OpenRequest | null; onOpened?
             </div>
             <Pager page={pageNo} pages={pages} total={total} size={PAGE_SIZE} busy={fetching} onPage={goToPage} />
           </div>
+          )}
         </div>
       </div>
 

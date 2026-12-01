@@ -1636,8 +1636,9 @@ fn fill_extras<T: Extras>(conn: &Connection, sp: &Spec, today: &str, wanted: Vec
 }
 
 impl Store {
-    /// The date ages are computed at: the latest scan's in-game date, else the real date of the
-    /// latest scan (then `approximate` is true), else today's.
+    /// The date ages are computed at: the latest scan's valid in-game date (`>= 1990-01-01`,
+    /// ignoring FM's uninitialized `1900-01-01` sentinel), else the real date of the latest scan
+    /// (then `approximate` is true), else today's.
     pub fn reference_date(&self) -> Result<(String, bool)> {
         let row: Option<(Option<String>, Option<String>)> = self
             .conn
@@ -1645,10 +1646,11 @@ impl Store {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .ok();
-        let valid = |s: &Option<String>| s.as_deref().filter(|d| is_iso_date(d)).map(String::from);
+        let valid_iso = |s: &Option<String>| s.as_deref().filter(|d| is_iso_date(d)).map(String::from);
+        let valid_game = |s: &Option<String>| s.as_deref().filter(|d| is_iso_date(d) && *d >= "1990-01-01").map(String::from);
         match row {
-            Some((game, _)) if valid(&game).is_some() => Ok((valid(&game).unwrap(), false)),
-            Some((_, real)) if valid(&real).is_some() => Ok((valid(&real).unwrap(), true)),
+            Some((game, _)) if valid_game(&game).is_some() => Ok((valid_game(&game).unwrap(), false)),
+            Some((_, real)) if valid_iso(&real).is_some() => Ok((valid_iso(&real).unwrap(), true)),
             _ => Ok((self.conn.query_row("SELECT date('now')", [], |r| r.get(0))?, true)),
         }
     }

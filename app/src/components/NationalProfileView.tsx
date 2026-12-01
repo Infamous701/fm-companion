@@ -9,6 +9,7 @@ import { positionRank, sortSquad, type SquadSort } from "../lib/squadSort";
 import { tabForKey } from "../lib/tabs";
 import { Badge, ListBadge, ListPhoto } from "./Badge";
 import { CompareButton } from "./CompareButton";
+import { useDrawerBack } from "./Drawer";
 import { BackIcon } from "./Icons";
 import { OpenPerson, SortTh, type Person } from "./ClubProfileView";
 import { Rating, ReputationBar } from "./Rating";
@@ -47,6 +48,7 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
   const teams = visibleTeams(np.teams, gender);
   const [teamId, setTeamId] = useState<number | null>(() => initialNationalTeam(teams)?.national_team_id ?? null);
   const [person, setPerson] = useState<Person | null>(null);
+  useDrawerBack(person !== null, () => setPerson(null));
   const [sort, setSort] = useState<SquadSort>(GAME_ORDER);
   const [staffSort, setStaffSort] = useState<SquadSort>(JOB_ORDER);
   const [tab, setTab] = useState<Tab>("players");
@@ -58,17 +60,6 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
   useEffect(() => {
     if (team && team.national_team_id !== teamId) setTeamId(team.national_team_id);
   }, [team, teamId]);
-
-  if (person) {
-    return (
-      <>
-        <button className="btn quiet back-button" onClick={() => setPerson(null)}>
-          <BackIcon /> {team ? nationalTeamName(np.name, team) : np.name}
-        </button>
-        <OpenPerson person={person} />
-      </>
-    );
-  }
 
   const both = gender === "both";
   const byUid = new Map<number, PlayerRow>(np.players.map((p) => [p.uid, p]));
@@ -94,6 +85,7 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
     return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
   };
   const avgCa = avg((p) => p.ca);
+  const avgPa = avg((p) => p.pa);
   const avgAge = avg((p) => p.age);
 
   // the team's staff: everyone with a job there, a person once with all their jobs
@@ -111,11 +103,20 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
 
   return (
     <>
+      {person && (
+        <>
+          <button type="button" className="btn quiet back-button" onClick={() => setPerson(null)}>
+            <BackIcon /> {team ? nationalTeamName(np.name, team) : np.name}
+          </button>
+          <OpenPerson person={person} nav={{ openNation: undefined }} />
+        </>
+      )}
+      <div hidden={person !== null}>
       <header className="card club-head">
         <div className="club-title">
           <Badge kind="nation" uid={np.nation_uid} name={np.name} className="pic-club-lg" />
           <div>
-            <h1>{name}</h1>
+            <h2>{name}</h2>
             <p className="muted club-sub">
               {np.code && <span>{np.code}</span>}
               {team?.competition && <span>{team.competition}</span>}
@@ -134,6 +135,10 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
           <div title="The squad's average current ability">
             <span className="tile-value">{avgCa == null ? "—" : <Rating n={Math.round(avgCa)} />}</span>
             <small>Avg CA</small>
+          </div>
+          <div title="The squad's average potential ability">
+            <span className="tile-value">{avgPa == null ? "—" : <Rating n={Math.round(avgPa)} />}</span>
+            <small>Avg PA</small>
           </div>
           <div title="The squad's average age, at the in-game date">
             <span className="tile-value">{avgAge == null ? "—" : avgAge.toFixed(1)}</span>
@@ -347,6 +352,7 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
           </table>
         )}
       </section>
+      </div>
     </>
   );
 }
@@ -356,13 +362,14 @@ export function OpenNation({ uid }: { uid: number }) {
   const { dataVersion } = useApp();
   const [profile, setProfile] = useState<NationalProfile | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const [retrySeq, setRetrySeq] = useState(0);
   // a nation loads in a few milliseconds: "Loading…" only if it takes longer than that, so it does not flicker
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     setSlow(false);
     const t = setTimeout(() => setSlow(true), 250);
     return () => clearTimeout(t);
-  }, [uid]);
+  }, [uid, retrySeq]);
   useEffect(() => {
     let cancelled = false;
     setError(null);
@@ -374,12 +381,15 @@ export function OpenNation({ uid }: { uid: number }) {
     return () => {
       cancelled = true;
     };
-  }, [uid, dataVersion]);
+  }, [uid, dataVersion, retrySeq]);
   return (
     <>
       {error && (
         <section className="card problem" role="alert">
           <p>{error}</p>
+          <button type="button" className="btn" onClick={() => setRetrySeq((n) => n + 1)}>
+            Try again
+          </button>
         </section>
       )}
       {(profile === undefined || (profile && profile.nation_uid !== uid)) && !error && slow && <p className="muted">Loading…</p>}

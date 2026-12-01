@@ -34,12 +34,13 @@ export function Badge({ kind, uid, name, className }: { kind: BadgeKind; uid: nu
  * when "Photos in lists" is on in Settings. Their initials hold the place, so every row lines up and nothing moves
  * when the photo arrives (it is drawn over them); with no photo the initials stay.
  */
-export function ListPhoto({ uid, name }: { uid: number; name: string }) {
+export function ListPhoto({ uid, name, always = false }: { uid: number; name: string; always?: boolean }) {
   const { listPhotos } = useApp();
-  const src = listPhotos ? pictureUrl("person", uid) : null;
+  const show = always || listPhotos;
+  const src = show ? pictureUrl("person", uid) : null;
   const [loaded, setLoaded] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  if (!listPhotos) return null;
+  if (!show) return null;
   return (
     <span className="row-photo" aria-hidden="true">
       <span className="row-initials">{initials(name)}</span>

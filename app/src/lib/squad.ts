@@ -2,6 +2,7 @@
 
 import type { Cover, DepthEntry, Filter, OtherPosition, SlotPick } from "../bindings";
 import { parseAmount } from "./filters";
+import { formatScore } from "./roles";
 import { abbreviate, unitsPerPound, type MoneySetting } from "./money";
 import { POSITION_SPOTS } from "./pitch";
 import { addMonths } from "./quick";
@@ -262,16 +263,16 @@ export function targetHint(t: Target, atPa: boolean, mode?: SquadViewChoice): st
     if (t.bar === null) {
       return `Players elsewhere rated 15+ at ${t.position}, best of ${desc}, judged ${when}. Your club has no player to beat here.`;
     }
-    return `Players elsewhere rated 15+ at ${t.position} who score above ${t.who} (${t.bar.toFixed(2)}) in ${desc}, judged ${when}.`;
+    return `Players elsewhere rated 15+ at ${t.position} who score above ${t.who} (${formatScore(t.bar)}) in ${desc}, judged ${when}.`;
   }
   const single = rlist[0] ?? null;
   if (t.bar === null && single !== null) return `Players elsewhere rated 15+ at ${t.position}, scored as ${single}, judged ${when}. Your club has no player rated 15+ at ${t.position} to beat as ${single}.`;
   if (t.bar === null) return `Players elsewhere rated 15+ at ${t.position}, each scored in his best role there, judged ${when}. Your club has no player to beat here.`;
   if (t.picked && single !== null && t.bar !== null) {
-    return `Players elsewhere rated 15+ at ${t.position} who score above ${t.who} (${t.bar.toFixed(2)}), your best here as ${single}, judged ${when}.`;
+    return `Players elsewhere rated 15+ at ${t.position} who score above ${t.who} (${formatScore(t.bar)}), your best here as ${single}, judged ${when}.`;
   }
   if (single !== null) return `Players elsewhere rated 15+ at ${t.position} who score above ${t.who} in his role (${single}), judged ${when}.`;
-  return `Players elsewhere rated 15+ at ${t.position} who score above ${t.who}, your best here (${t.bar.toFixed(2)}), each in his best role there, judged ${when}.`;
+  return `Players elsewhere rated 15+ at ${t.position} who score above ${t.who}, your best here (${formatScore(t.bar)}), each in his best role there, judged ${when}.`;
 }
 
 /** Better options: the best players anywhere, or only those within the user's limits on value and wage. */
@@ -443,7 +444,7 @@ export const filtersActive = (f: TargetFilters): boolean =>
 export function gapLabel(score: number, starter: number | null): string {
   if (starter === null) return "";
   const diff = Math.abs(score - starter) < 0.005 ? 0 : score - starter;
-  return `+${diff.toFixed(2)}`;
+  return `+${formatScore(diff)}`;
 }
 
 /** Compact role code for pitch tokens: multi-word roles become initials ("Ball-Playing Goalkeeper" -> "BPG"),

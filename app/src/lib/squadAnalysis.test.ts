@@ -100,7 +100,7 @@ describe("squadAnalysis helpers", () => {
     expect(formatFormationDelta(mkFormation({ is_current: true, delta_vs_current: 0 }))).toBe("Current");
     expect(formatFormationDelta(mkFormation({ delta_vs_current: 0.42 }))).toBe("+0.42");
     expect(formatFormationDelta(mkFormation({ delta_vs_current: -0.35 }))).toBe("−0.35");
-    expect(formatFormationDelta(mkFormation({ delta_vs_current: 0.001 }))).toBe("0.00");
+    expect(formatFormationDelta(mkFormation({ delta_vs_current: 0.001 }))).toBe("0");
     expect(formatFormationDelta(mkFormation({ delta_vs_current: null }))).toBe("—");
     expect(formatTop11Fit(mkFormation({ top11_fit: 11, dropped_top_players: [] }))).toEqual({
       badge: "11/11",
@@ -112,9 +112,9 @@ describe("squadAnalysis helpers", () => {
       dropped: "Out: Mendes, Neves",
       tooltip: "9 of your 11 highest-rated players start. Left out: Mendes, Neves",
     });
-    expect(formatWeakestDiff(13.8, 15.2)).toBe("−1.40");
-    expect(formatWeakestDiff(15.2, 15.2)).toBe("0.00");
-    expect(formatWeakestDiff(15.5, 15.2)).toBe("+0.30");
+    expect(formatWeakestDiff(13.8, 15.2)).toBe("−1.4");
+    expect(formatWeakestDiff(15.2, 15.2)).toBe("0");
+    expect(formatWeakestDiff(15.5, 15.2)).toBe("+0.3");
   });
 
   it("computes DEF / MID / ATT line averages excluding GK", () => {

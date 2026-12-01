@@ -82,7 +82,7 @@ function builtInCell(key: string, money: Parameters<typeof formatWage>[1]): (r: 
       return (r) => (
         <>
           <ListBadge kind="nation" uid={r.nation_uid} name={r.nation} />
-          {r.nation ?? ""}
+          {r.nation ?? r.nation_code ?? ""}
         </>
       );
     case "club":
@@ -234,9 +234,10 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
 
   // the club the save’s manager works for (the "My team" quick filter), from the latest scan
   const [myClub, setMyClub] = useState<MyClub | null>(null);
+  const [retrySeq, setRetrySeq] = useState(0);
   useEffect(() => {
     api.fieldCatalogue("staff").then(setDefs).catch((e) => setLoad({ state: "error", message: message(e) }));
-  }, [dataVersion, listNames]);
+  }, [dataVersion, listNames, retrySeq]);
   useEffect(() => {
     api
       .summary()
@@ -344,7 +345,7 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
     };
     // (`locked` is told apart by lockedKey)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [defs, usable, lockedKey, gender, sorts, pageNo, dataVersion, wantedKey, shortlistTick]);
+  }, [defs, usable, lockedKey, gender, sorts, pageNo, dataVersion, wantedKey, shortlistTick, retrySeq]);
 
   const page = load.state === "ready" ? load.page : null;
   const rows = page?.rows ?? [];
@@ -513,7 +514,15 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
             <section className="card problem" role="alert">
               <h2>The list could not be read</h2>
               <p>{load.message}</p>
+              <button type="button" className="btn" onClick={() => setRetrySeq((n) => n + 1)}>
+                Retry
+              </button>
             </section>
+          )}
+          {shortlists.error && sel.selected.size === 0 && (
+            <p className="badge warn" role="alert">
+              {shortlists.error}
+            </p>
           )}
 
           <div className={scope?.lead ? "list-meta scoped" : "list-meta"}>
@@ -556,7 +565,7 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
                 onDismiss={sel.dismiss}
               />
             )}
-            <div className={selectable && (sel.selected.size > 0 || sel.notice !== null) ? "list-tools hidden" : "list-tools"}>
+            <div className={selectable && sel.selected.size > 0 ? "list-tools hidden" : "list-tools"}>
               <button
                 className="btn quiet"
                 onClick={() => {
@@ -585,6 +594,7 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
             </div>
           </div>
 
+          {load.state !== "error" && (
           <div className={drag.resizing ? "table-card resizing" : drag.dragKey ? "table-card moving" : "table-card"}>
             <div className={fetching && page ? "table-scroll stale" : "table-scroll"} aria-busy={fetching}>
               <table ref={tableRef} className={density === "compact" ? "list fixed dense" : "list fixed"} style={{ minWidth: tableMin }}>
@@ -601,6 +611,7 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
                     selectable ? (
                       <SelectAllBox
                         state={pageState(sel.selected, rows.map((r) => r.uid))}
+                        disabled={rows.length === 0}
                         onToggle={() => (pageState(sel.selected, rows.map((r) => r.uid)) === "all" ? sel.removeAll(rows.map((r) => r.uid)) : sel.addAll(rows.map((r) => r.uid)))}
                       />
                     ) : undefined
@@ -665,6 +676,7 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
             </div>
             <Pager page={pageNo} pages={pages} total={total} size={PAGE_SIZE} busy={fetching} onPage={goToPage} />
           </div>
+          )}
         </div>
       </div>
 
@@ -715,6 +727,7 @@ function OpenStaff({ uid }: { uid: number }) {
   const { dataVersion } = useApp();
   const [profile, setProfile] = useState<StaffProfile | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const [retrySeq, setRetrySeq] = useState(0);
   useEffect(() => {
     let cancelled = false;
     setError(null);
@@ -726,12 +739,15 @@ function OpenStaff({ uid }: { uid: number }) {
     return () => {
       cancelled = true;
     };
-  }, [uid, dataVersion]);
+  }, [uid, dataVersion, retrySeq]);
   return (
     <>
       {error && (
         <section className="card problem" role="alert">
           <p>{error}</p>
+          <button type="button" className="btn" onClick={() => setRetrySeq((n) => n + 1)}>
+            Retry
+          </button>
         </section>
       )}
       {profile === undefined && !error && <p className="muted">Loading…</p>}

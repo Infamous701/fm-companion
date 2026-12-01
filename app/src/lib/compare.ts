@@ -9,7 +9,7 @@ import { formatDate } from "./format";
 import { attributeLabel, PLAYER_GROUPS, STAFF_GROUPS, type Group } from "./groups";
 import { preferredJobName, staffJobLabel } from "./jobs";
 import { POSITION_ORDER } from "./panel";
-import { rolesFor, topRoles } from "./roles";
+import { formatScore, rolesFor, topRoles } from "./roles";
 import { jobsFor, topJobs } from "./staffJobs";
 
 /** How many of each player's best roles the sheet lists. */
@@ -190,7 +190,8 @@ export function playerSections(profiles: readonly PlayerProfile[], fmt: Formatte
     return m;
   };
   const summary: CompareRow[] = [
-    words("age", "Age · position", per((p) => `${p.person.age ?? "–"} · ${p.best_position ?? "–"}`)),
+    numeric("age", "Age", per((p) => p.person.age ?? null)),
+    words("position", "Position", per((p) => p.best_position ?? null)),
     numeric("ca", "Current ability", per((p) => p.ca), { judge: true, scale: "ability" }),
     ...(profiles.some((p) => p.at_forecast != null)
       ? [numeric("forecast_ca", "3-yr forecast", per((p) => p.at_forecast?.target ?? null), { judge: true, scale: "ability" })]
@@ -220,8 +221,8 @@ export function playerSections(profiles: readonly PlayerProfile[], fmt: Formatte
     for (let i = 0; i < TOP_ROLES_COMPARED; i++) {
       const at = tops.map((t) => t[i] ?? null);
       if (i > 0 && at.every((r) => r === null)) break;
-      const row = numeric(i === 0 ? "best_role" : `role_${i + 1}`, i === 0 ? "Best role" : `Role ${i + 1}`, at.map((r) => r?.score ?? null), { judge: true, show: (n) => n.toFixed(2) });
-      row.text = at.map((r) => (r ? `${r.name} (${r.position}) ${r.score.toFixed(2)}` : null));
+      const row = numeric(i === 0 ? "best_role" : `role_${i + 1}`, i === 0 ? "Best role" : `Role ${i + 1}`, at.map((r) => r?.score ?? null), { judge: true, show: formatScore });
+      row.text = at.map((r) => (r ? `${r.name} (${r.position}) ${formatScore(r.score)}` : null));
       rows.push(row);
     }
     // only the single best score of all the role rows is highlighted (not the best of each row)
@@ -284,8 +285,8 @@ export function staffSections(profiles: readonly StaffProfile[], fmt: Formatters
     for (let i = 0; i < TOP_ROLES_COMPARED; i++) {
       const at = tops.map((t) => t[i] ?? null);
       if (i > 0 && at.every((r) => r === null)) break;
-      const row = numeric(i === 0 ? "best_job" : `job_${i + 1}`, i === 0 ? "Best job" : `Job ${i + 1}`, at.map((r) => r?.score ?? null), { judge: true, show: (n) => n.toFixed(1) });
-      row.text = at.map((r) => (r ? `${r.name} ${r.score.toFixed(1)}` : null));
+      const row = numeric(i === 0 ? "best_job" : `job_${i + 1}`, i === 0 ? "Best job" : `Job ${i + 1}`, at.map((r) => r?.score ?? null), { judge: true, show: formatScore });
+      row.text = at.map((r) => (r ? `${r.name} ${formatScore(r.score)}` : null));
       rows.push(row);
     }
     const all = rows.flatMap((r) => r.values).filter((v): v is number => v !== null);

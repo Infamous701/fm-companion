@@ -10,9 +10,9 @@ import { countByTeam, initialTeam, membersOf, type TeamKey } from "../lib/squads
 import { clickSquadSort, DEFAULT_SORT, positionRank, sortSquad, type SquadSort } from "../lib/squadSort";
 import { tabForKey } from "../lib/tabs";
 import { teamLabels } from "../lib/teamType";
-import { NavProvider } from "../lib/nav";
+import { NavProvider, useNav, type Nav } from "../lib/nav";
 import { OpenNation } from "./NationalProfileView";
-import { DrawerStepLock } from "./Drawer";
+import { DrawerStepLock, useDrawerBack } from "./Drawer";
 import { Badge, ListBadge, ListPhoto } from "./Badge";
 import { Star } from "./Star";
 import { CompareButton } from "./CompareButton";
@@ -43,7 +43,9 @@ const plural = (n: number, one: string, many: string) => `${formatNumber(n)} ${n
  *  players or staff. Clicking a person opens their profile in place, with a back arrow to the club. */
 export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
   const { money } = useApp();
+  const { openNation } = useNav();
   const [person, setPerson] = useState<Person | null>(null);
+  useDrawerBack(person !== null, () => setPerson(null));
   const [team, setTeam] = useState<TeamKey>(() => initialTeam(cp.teams));
   const playerCount = countByTeam(cp.players, cp.squads, cp.teams);
   const staffCount = countByTeam(cp.staff, cp.squads, cp.teams);
@@ -62,17 +64,6 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
   const [staffSort, setStaffSort] = useState<SquadSort>(DEFAULT_SORT);
   const { club } = cp;
 
-  if (person) {
-    return (
-      <>
-        <button className="btn quiet back-button" onClick={() => setPerson(null)}>
-          <BackIcon /> {club.name}
-        </button>
-        <OpenPerson person={person} />
-      </>
-    );
-  }
-
   const labels = teamLabels(cp.teams.map((t) => t.team_type));
   const rows: { key: TeamKey; team?: TeamView; label: string }[] = cp.teams.map((t, i) => ({ key: t.team_id, team: t, label: labels[i] }));
   if (hasNoTeam) rows.push({ key: null, label: "No team" });
@@ -88,16 +79,31 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
 
   return (
     <>
+      {person && (
+        <>
+          <button type="button" className="btn quiet back-button" onClick={() => setPerson(null)}>
+            <BackIcon /> {club.name}
+          </button>
+          <OpenPerson person={person} nav={{ openClub: undefined }} />
+        </>
+      )}
+      <div hidden={person !== null}>
       <header className="card club-head">
         <div className="club-title">
           <Badge kind="club" uid={club.uid} name={club.name} className="pic-club-lg" />
           <div>
-            <h1>{club.name}</h1>
+            <h2>{club.name}</h2>
             <p className="muted club-sub">
               {club.nation && (
                 <span>
                   <Badge kind="nation" uid={club.nation_uid} name={club.nation} className="pic-inline" />
-                  {club.nation}
+                  {openNation && club.nation_uid != null ? (
+                    <button type="button" className="link-button" onClick={() => openNation(club.nation_uid!)}>
+                      {club.nation}
+                    </button>
+                  ) : (
+                    club.nation
+                  )}
                 </span>
               )}
               <span>
@@ -284,6 +290,11 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
                         <ListPhoto uid={p.uid} name={p.name} />
                         <ListBadge kind="nation" uid={p.nation_uid} name={p.nation} />
                         {p.name}
+                        {club.captain_uid === p.uid && (
+                          <span className="badge neutral" title="Captain">
+                            C
+                          </span>
+                        )}
                       </td>
                       <td>{p.best_position ?? ""}</td>
                       <td className="num">{p.age ?? ""}</td>
@@ -349,15 +360,18 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
           )}
         </div>
       </section>
+      </div>
     </>
   );
 }
 
 
-export function OpenPerson({ person }: { person: Person }) {
+export function OpenPerson({ person, nav }: { person: Person; nav?: Partial<Nav> }) {
   const { dataVersion } = useApp();
+  const parentNav = useNav();
   const [profile, setProfile] = useState<PlayerProfile | StaffProfile | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const [retrySeq, setRetrySeq] = useState(0);
   useEffect(() => {
     let cancelled = false;
     setError(null);
@@ -368,18 +382,21 @@ export function OpenPerson({ person }: { person: Person }) {
     return () => {
       cancelled = true;
     };
-  }, [person, dataVersion]);
+  }, [person, dataVersion, retrySeq]);
+  const effectiveNav: Nav = nav ? { ...parentNav, ...nav } : parentNav;
   return (
     <>
       {error && (
         <section className="card problem" role="alert">
           <p>{error}</p>
+          <button type="button" className="btn" onClick={() => setRetrySeq((n) => n + 1)}>
+            Try again
+          </button>
         </section>
       )}
       {profile === undefined && !error && <p className="muted">Loading…</p>}
       {profile === null && <p className="muted">This person is no longer in the database.</p>}
-      {/* inside a club profile the club is already on screen: its name is not a link */}
-      <NavProvider value={{}}>
+      <NavProvider value={effectiveNav}>
         {profile && person.kind === "player" && <PlayerProfileView profile={profile as PlayerProfile} />}
         {profile && person.kind === "staff" && <StaffProfileView profile={profile as StaffProfile} />}
       </NavProvider>
@@ -396,6 +413,7 @@ export function OpenPerson({ person }: { person: Person }) {
 export function WithPlaceProfile({ name, children }: { name: string; children: ReactNode }) {
   const [place, setPlace] = useState<{ kind: "club" | "nation"; uid: number } | null>(null);
   const setStepLock = useContext(DrawerStepLock);
+  useDrawerBack(place !== null, () => setPlace(null));
   // with a club or nation shown, pause the outer drawer's ↑ ↓ person stepping (and hide its hint) without
   // blocking arrow keys inside the club/nation view itself
   useEffect(() => {
@@ -406,7 +424,7 @@ export function WithPlaceProfile({ name, children }: { name: string; children: R
     <NavProvider value={{ openClub: (uid) => setPlace({ kind: "club", uid }), openNation: (uid) => setPlace({ kind: "nation", uid }) }}>
       {place !== null && (
         <>
-          <button className="btn quiet back-button" onClick={() => setPlace(null)}>
+          <button type="button" className="btn quiet back-button" onClick={() => setPlace(null)}>
             <BackIcon /> {name}
           </button>
           {place.kind === "club" ? <OpenClub uid={place.uid} /> : <OpenNation uid={place.uid} />}
@@ -421,6 +439,7 @@ export function OpenClub({ uid }: { uid: number }) {
   const { dataVersion } = useApp();
   const [profile, setProfile] = useState<ClubProfile | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const [retrySeq, setRetrySeq] = useState(0);
   useEffect(() => {
     let cancelled = false;
     setError(null);
@@ -432,12 +451,15 @@ export function OpenClub({ uid }: { uid: number }) {
     return () => {
       cancelled = true;
     };
-  }, [uid, dataVersion]);
+  }, [uid, dataVersion, retrySeq]);
   return (
     <>
       {error && (
         <section className="card problem" role="alert">
           <p>{error}</p>
+          <button type="button" className="btn" onClick={() => setRetrySeq((n) => n + 1)}>
+            Try again
+          </button>
         </section>
       )}
       {profile === undefined && !error && <p className="muted">Loading…</p>}

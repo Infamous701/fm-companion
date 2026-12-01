@@ -90,7 +90,7 @@ export function SettingsDialog({ theme, onTheme, onClose }: { theme: ThemePrefs;
                 ))}
               </span>
             </Row>
-            <Row title="Currency" hint="Values, wages and balances are converted from the game’s pounds.">
+            <Row title="Currency" hint="Values, wages and balances are converted from the game's pounds.">
               <span className="seg set-seg" role="radiogroup" aria-label="Currency">
                 {CURRENCY_CODES.map((c) => (
                   <button
@@ -99,6 +99,7 @@ export function SettingsDialog({ theme, onTheme, onClose }: { theme: ThemePrefs;
                     role="radio"
                     aria-checked={money.currency === c}
                     className={money.currency === c ? "on" : undefined}
+                    title={c === "GBP" ? "Game's native currency" : `Converted at £1 = ${CURRENCIES[c].symbol}${money.rates[c]}`}
                     onClick={() => setMoney({ ...money, currency: c })}
                   >
                     {CURRENCIES[c].symbol} {c}

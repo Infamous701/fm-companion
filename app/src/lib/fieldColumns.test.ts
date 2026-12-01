@@ -39,7 +39,10 @@ describe("cells", () => {
   it("show a rating with its colour", () => {
     expect(showValue(def("attr.pace", "pace"), 19)).toEqual({ text: "19", band: "v5", top: false, flag: null });
     expect(showValue(def("role.Poacher", "Poacher"), 19.24)).toEqual({ text: "19.24", band: "v5", top: false, flag: null });
-    expect(showValue(def("role.Poacher", "Poacher"), 15.6)).toEqual({ text: "15.60", band: "v4", top: false, flag: null });
+    expect(showValue(def("role.Poacher", "Poacher"), 15.6)).toEqual({ text: "15.6", band: "v4", top: false, flag: null });
+    expect(showValue(def("role.Poacher", "Poacher"), 20)).toEqual({ text: "20", band: "v5", top: true, flag: null });
+    expect(showValue(def("job.Scout", "Scout"), 15.6)).toEqual({ text: "15.6", band: "v4", top: false, flag: null });
+    expect(showValue(def("best_job_score", "Best job score"), 16.45)).toEqual({ text: "16.45", band: "v4", top: false, flag: null });
   });
   it("show numbers with separators and no colour", () => {
     expect(showValue(def("world_reputation", "World reputation"), 9277)).toEqual({ text: "9,277", band: null, top: false, flag: null });

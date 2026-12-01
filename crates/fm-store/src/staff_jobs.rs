@@ -248,8 +248,8 @@ const STAFF_JOBS: &[StaffJobDef] = &[
     },
 ];
 
-fn round1(v: f64) -> f64 {
-    (v * 10.0).round() / 10.0
+fn round2(v: f64) -> f64 {
+    (v * 100.0).round() / 100.0
 }
 
 /// Every staff job `(id, name, preferred_job_index)` in definition order.
@@ -324,7 +324,7 @@ pub fn rate(attributes: &HashMap<String, f64>, preferred_job: Option<i64>) -> Ve
             id: job.id.to_string(),
             name: job.name.to_string(),
             department: job.department.to_string(),
-            score: round1(num / den),
+            score: round2(num / den),
             is_preferred: preferred_job == Some(job.preferred_job),
             key: job.key.iter().map(|(n, _)| (*n).to_string()).collect(),
             preferable: job.preferable.iter().map(|(n, _)| (*n).to_string()).collect(),

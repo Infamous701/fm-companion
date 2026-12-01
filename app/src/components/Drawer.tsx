@@ -1,4 +1,4 @@
-import { createContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isTopModalLayer, useFocusTrap } from "../lib/useFocusTrap";
 import { CloseIcon } from "./Icons";
 
@@ -8,9 +8,30 @@ export const DrawerSlot = createContext<HTMLElement | null>(null);
 /** Lets nested drill-down views (e.g. a club or nation opened inside a person drawer) temporarily suppress ↑/↓ person stepping. */
 export const DrawerStepLock = createContext<((locked: boolean) => void) | null>(null);
 
+interface DrawerNavValue {
+  /** Registers an Escape back-step handler for a nested drill-down view; returns its cleanup function. */
+  pushBack: (onBack: () => void) => () => void;
+  /** Scrolls the drawer back to the top (e.g. when drilling into a nested person/club/nation). */
+  scrollTop: () => void;
+}
+
+export const DrawerNav = createContext<DrawerNavValue | null>(null);
+
+/** Registers an in-place drill-down back handler on the enclosing Drawer and scrolls it to top while `active`. */
+export function useDrawerBack(active: boolean, onBack: () => void): void {
+  const nav = useContext(DrawerNav);
+  const backRef = useRef(onBack);
+  backRef.current = onBack;
+  useEffect(() => {
+    if (!active || !nav) return;
+    nav.scrollTop();
+    return nav.pushBack(() => backRef.current());
+  }, [active, nav]);
+}
+
 /**
  * A panel that slides in from the right over the page, so the list behind it keeps its place.
- * Escape or a click on the dimmed area closes it; `onPrev` / `onNext` are bound to the arrow keys.
+ * Escape steps back through nested drill-down views first, then closes it; `onPrev` / `onNext` are bound to the arrow keys.
  * Traps Tab focus while open and restores focus to the triggering element on close.
  */
 export function Drawer({ title, onClose, onPrev, onNext, wide = false, closeLabel = "Close the profile", children }: {
@@ -26,10 +47,23 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, closeLabe
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [stepLocked, setStepLocked] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
+  const backStack = useRef<(() => void)[]>([]);
 
   const layerId = useFocusTrap(panelRef, "drawer");
   const effectivePrev = stepLocked ? undefined : onPrev;
   const effectiveNext = stepLocked ? undefined : onNext;
+
+  const pushBack = useCallback((fn: () => void) => {
+    backStack.current.push(fn);
+    return () => {
+      const i = backStack.current.lastIndexOf(fn);
+      if (i >= 0) backStack.current.splice(i, 1);
+    };
+  }, []);
+  const scrollTop = useCallback(() => {
+    panelRef.current?.scrollTo({ top: 0 });
+  }, []);
+  const navValue = useMemo(() => ({ pushBack, scrollTop }), [pushBack, scrollTop]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -38,7 +72,9 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, closeLabe
       const typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
       if (e.key === "Escape" && !e.defaultPrevented) {
         e.preventDefault();
-        onClose();
+        const back = backStack.current[backStack.current.length - 1];
+        if (back) back();
+        else onClose();
       } else if (!typing && !e.defaultPrevented && e.key === "ArrowUp" && effectivePrev) {
         e.preventDefault();
         effectivePrev();
@@ -74,9 +110,11 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, closeLabe
           <span className="drawer-slot" ref={setSlot} />
           <span className="spacer" />
         </div>
-        <DrawerStepLock.Provider value={setStepLocked}>
-          <DrawerSlot.Provider value={slot}>{children}</DrawerSlot.Provider>
-        </DrawerStepLock.Provider>
+        <DrawerNav.Provider value={navValue}>
+          <DrawerStepLock.Provider value={setStepLocked}>
+            <DrawerSlot.Provider value={slot}>{children}</DrawerSlot.Provider>
+          </DrawerStepLock.Provider>
+        </DrawerNav.Provider>
       </aside>
     </>
   );

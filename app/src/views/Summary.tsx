@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { AppSummary } from "../bindings";
+import { CompareTrayBar } from "../components/CompareTray";
 import { CopyButton } from "../components/CopyButton";
 import { RefreshIcon } from "../components/Icons";
 import { api } from "../lib/api";
@@ -12,10 +13,12 @@ type Load<T> = { state: "loading" } | { state: "error"; message: string } | { st
 
 export function Summary() {
   const [summary, setSummary] = useState<Load<AppSummary>>({ state: "loading" });
+  const [retrySeq, setRetrySeq] = useState(0);
   const { dataVersion } = useApp();
 
   useEffect(() => {
     let cancelled = false;
+    setSummary((s) => (s.state === "ready" ? s : { state: "loading" }));
     api
       .summary()
       .then((value) => !cancelled && setSummary({ state: "ready", value }))
@@ -23,15 +26,19 @@ export function Summary() {
     return () => {
       cancelled = true;
     };
-  }, [dataVersion]);
+  }, [dataVersion, retrySeq]);
 
   return (
     <>
+      <CompareTrayBar />
       {summary.state === "loading" && <p className="muted">Opening the database…</p>}
       {summary.state === "error" && (
         <section className="card problem" role="alert">
           <h2>The database could not be opened</h2>
           <p>{summary.message}</p>
+          <button type="button" className="btn" onClick={() => setRetrySeq((n) => n + 1)}>
+            Retry
+          </button>
         </section>
       )}
       {summary.state === "ready" && <SummaryCards data={summary.value} />}
@@ -63,6 +70,12 @@ function SummaryCards({ data }: { data: AppSummary }) {
             Database: <code>{data.db_path}</code>
           </span>
           <CopyButton text={data.db_path} label="Copy database path" />
+        </p>
+        <p className="muted summary-path">
+          <span>
+            App log: <code>{data.log_path}</code>
+          </span>
+          <CopyButton text={data.log_path} label="Copy app log path" />
         </p>
       </section>
     );

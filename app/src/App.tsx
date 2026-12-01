@@ -32,10 +32,12 @@ export function App() {
 
 function Shell() {
   const [view, setView] = useState<View>("players");
-  // Mount Staff lazily on first visit, then keep it mounted (like Players) so switching back is instant.
+  // Mount Staff and Clubs lazily on first visit, then keep them mounted (like Players) so switching back is instant.
   const [staffMounted, setStaffMounted] = useState(false);
+  const [clubsMounted, setClubsMounted] = useState(false);
   useEffect(() => {
     if (view === "staff") setStaffMounted(true);
+    if (view === "clubs") setClubsMounted(true);
   }, [view]);
   const [theme, setTheme] = useState<ThemePrefs>(loadTheme);
   const [request, setRequest] = useState<PlayersRequest | null>(null);
@@ -127,7 +129,11 @@ function Shell() {
             <Staff open={staffOpen} onOpened={() => setStaffOpen(null)} active={view === "staff"} />
           </div>
         )}
-        {view === "clubs" && <Clubs open={clubOpen} onOpened={() => setClubOpen(null)} />}
+        {clubsMounted && (
+          <div className="players-view" hidden={view !== "clubs"}>
+            <Clubs open={clubOpen} onOpened={() => setClubOpen(null)} active={view === "clubs"} />
+          </div>
+        )}
         {view === "squad" && <Squad />}
         {view === "shortlists" && <Shortlists />}
         {view === "summary" && <Summary />}

@@ -19,14 +19,16 @@ import {
   worstIndexes,
 } from "../lib/compare";
 import { useApp } from "../lib/context";
-import { formatMoney, formatWage } from "../lib/money";
+import { WAGE_PERIODS, formatMoney, formatWage } from "../lib/money";
 import { abilityBand, isTopRating, ratingBand } from "../lib/ratings";
+import { formatScore } from "../lib/roles";
 import { staffJobLabel } from "../lib/jobs";
 import { Badge, ListPhoto } from "./Badge";
 import { DrawerSlot } from "./Drawer";
 import { loadJson, saveJson } from "../lib/persist";
 import { ChevronDownIcon, CloseIcon } from "./Icons";
 import { GenderMark } from "./GenderMark";
+import { Star } from "./Star";
 
 const isOpenMap = (v: unknown): v is Record<string, boolean> => typeof v === "object" && v !== null && !Array.isArray(v) && Object.values(v).every((x) => typeof x === "boolean");
 
@@ -71,6 +73,7 @@ export function CompareSheet({
   };
   const [profiles, setProfiles] = useState<Map<number, Loaded | null>>(new Map());
   const [error, setError] = useState<string | null>(null);
+  const [retrySeq, setRetrySeq] = useState(0);
   // which sections the person opened or folded away, remembered (a section not in it starts as its own default)
   const [open, setOpen] = useState<Record<string, boolean>>(() => loadJson(`compare.${kind}.open`, {}, isOpenMap));
   const toggle = (title: string, isOpen: boolean) => {
@@ -89,12 +92,18 @@ export function CompareSheet({
     return () => {
       cancelled = true;
     };
-  }, [ids, kind, dataVersion]);
+  }, [ids, kind, dataVersion, retrySeq]);
 
   const loaded = ids.map((id) => profiles.get(id));
   const ready = loaded.every((p) => p !== undefined);
   const present = loaded.filter((p): p is Loaded => !!p);
-  const fmt: Formatters = useMemo(() => ({ money: (p) => formatMoney(p, money), wage: (w) => formatWage(w, money) }), [money]);
+  const fmt: Formatters = useMemo(
+    () => ({
+      money: (p) => formatMoney(p, money),
+      wage: (w) => `${formatWage(w, money)}${WAGE_PERIODS[money.period].suffix}`,
+    }),
+    [money],
+  );
   // the sections for people in a given order (the rows' numbers decide how a row's label orders the people)
   const build = (list: Loaded[]) => (kind === "player" ? playerSections(list as PlayerProfile[], fmt, activeView) : staffSections(list as StaffProfile[], fmt, activeView === "pa"));
   const [sort, setSort] = useState<RowSort | null>(null);
@@ -120,6 +129,9 @@ export function CompareSheet({
     return (
       <section className="card problem" role="alert">
         <p>The comparison could not be read: {error}</p>
+        <button type="button" className="btn" onClick={() => setRetrySeq((n) => n + 1)}>
+          Try again
+        </button>
       </section>
     );
   }
@@ -148,10 +160,12 @@ export function CompareSheet({
       <div className="cmp-head">
         {/* the CA | Forecast | PA switch sits in the corner, at the start of the rows it changes */}
         <div className="cmp-corner">
-          <div className="seg" role="group" aria-label="Attributes as of">
+          <div className="seg" role="radiogroup" aria-label="Attributes as of">
             <button
+              type="button"
+              role="radio"
               className={activeView === "now" ? "on" : undefined}
-              aria-pressed={activeView === "now"}
+              aria-checked={activeView === "now"}
               title="Current ability: attributes as they are now"
               onClick={() => pickAttrView("now")}
             >
@@ -159,8 +173,10 @@ export function CompareSheet({
             </button>
             {kind === "player" && (
               <button
+                type="button"
+                role="radio"
                 className={activeView === "forecast" ? "on" : undefined}
-                aria-pressed={activeView === "forecast"}
+                aria-checked={activeView === "forecast"}
                 title="3-year forecast: expected attributes and roles in 3 years (players with no forecast stay as they are now)"
                 onClick={() => pickAttrView("forecast")}
               >
@@ -168,11 +184,13 @@ export function CompareSheet({
               </button>
             )}
             <button
+              type="button"
+              role="radio"
               className={activeView === "pa" ? "on" : undefined}
-              aria-pressed={activeView === "pa"}
+              aria-checked={activeView === "pa"}
               title={
                 kind === "player"
-                  ? "Potential ability: attributes and roles as projected if each player reaches his PA (a ceiling, not a forecast; players with no projection stay as they are now)"
+                  ? "Potential ability: attributes and roles as projected if each player reaches their PA (a ceiling, not a forecast; players with no projection stay as they are now)"
                   : "Potential ability: attributes and jobs as projected if each staff member reaches their PA (those with no projection stay as they are now)"
               }
               onClick={() => pickAttrView("pa")}
@@ -190,8 +208,9 @@ export function CompareSheet({
                 <CloseIcon />
               </button>
               {/* a row each: photo, name, club with its badge, role */}
-              <ListPhoto uid={p.person.uid} name={p.person.name} />
+              <ListPhoto uid={p.person.uid} name={p.person.name} always />
               <span className="cmp-namerow">
+                <Star uid={p.person.uid} name={p.person.name} />
                 <button className="link-button cmp-name" onClick={() => onOpen(p.person.uid)} title={`Open ${p.person.name}'s profile`}>
                   {p.person.name}
                 </button>
@@ -201,7 +220,7 @@ export function CompareSheet({
                 <Badge kind="club" uid={c?.club_uid} name={c?.club} className="pic-inline" />
                 <span className="cmp-club-name">{c?.club ?? "No club"}</span>
               </span>
-              <span className="muted small cmp-role">{role ?? "–"}</span>
+              <span className="muted small cmp-role">{role ?? "—"}</span>
             </div>
           );
         })}
@@ -251,9 +270,7 @@ function Row({ row, dir, onSort }: { row: CompareRow; dir: SortDir | null; onSor
       {row.text.map((t, i) => {
         const v = row.values[i];
         const band = v !== null && row.scale ? (row.scale === "ability" ? abilityBand(v) : ratingBand(v)) : null;
-        const isRoleRow = row.key === "best_role" || row.key.startsWith("role_");
-        const scoreFmt = isRoleRow ? 2 : 1;
-        const scoreSuffix = isRoleOrJob && t !== null && v !== null ? ` ${v.toFixed(scoreFmt)}` : null;
+        const scoreSuffix = isRoleOrJob && t !== null && v !== null ? ` ${formatScore(v)}` : null;
         const roleLabel = scoreSuffix && t && t.endsWith(scoreSuffix) ? t.slice(0, -scoreSuffix.length) : null;
         return (
           <div
@@ -262,11 +279,11 @@ function Row({ row, dir, onSort }: { row: CompareRow; dir: SortDir | null; onSor
             title={worst.has(i) ? "The lowest in this row" : roleLabel && t ? t : undefined}
           >
             {t === null ? (
-              <span className="muted">–</span>
+              <span className="muted">—</span>
             ) : roleLabel && v !== null ? (
               <span className="cmp-role-cell">
                 <span className="cmp-role-name">{roleLabel}</span>
-                <span className={`cmp-role-score rated ${ratingBand(v)}`}>{v.toFixed(scoreFmt)}</span>
+                <span className={`cmp-role-score rated ${ratingBand(v)}`}>{formatScore(v)}</span>
               </span>
             ) : band ? (
               <span className={`rated ${band}${row.scale === "rating" && v !== null && isTopRating(v) ? " top" : ""}`}>{t}</span>

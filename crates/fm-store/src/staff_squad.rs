@@ -550,6 +550,10 @@ fn round1(v: f64) -> f64 {
     (v * 10.0).round() / 10.0
 }
 
+fn round2(v: f64) -> f64 {
+    (v * 100.0).round() / 100.0
+}
+
 fn score_attrs(attrs: &[(&str, f64)], values: &HashMap<String, f64>) -> f64 {
     let mut num = 0.0;
     let mut den = 0.0;
@@ -560,7 +564,7 @@ fn score_attrs(attrs: &[(&str, f64)], values: &HashMap<String, f64>) -> f64 {
         }
     }
     if den > 0.0 {
-        round1(num / den)
+        round2(num / den)
     } else {
         0.0
     }
@@ -685,7 +689,7 @@ fn game_date_expr(conn: &Connection) -> Result<String> {
     let today: String = conn
         .query_row(
             "SELECT COALESCE(
-                (SELECT game_date FROM scan WHERE game_date IS NOT NULL ORDER BY scan_id DESC LIMIT 1),
+                (SELECT game_date FROM scan WHERE game_date IS NOT NULL AND game_date >= '1990-01-01' ORDER BY scan_id DESC LIMIT 1),
                 date('now')
             )",
             [],

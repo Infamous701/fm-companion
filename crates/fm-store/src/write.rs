@@ -428,7 +428,7 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
             data.game_version,
             data.layout_id,
             data.layout_verified,
-            data.game_date,
+            data.game_date.as_deref().filter(|d| is_iso_date(d) && *d >= "1990-01-01"),
             data.duration_ms,
             players as i64,
             staff as i64,
@@ -749,7 +749,7 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
     // role scores of every player, from the attributes and position ratings just written (the age is taken from the
     // database as the profile takes it, so a stored score equals the profile's)
     {
-        let today: String = match data.game_date.as_deref().filter(|d| is_iso_date(d)) {
+        let today: String = match data.game_date.as_deref().filter(|d| is_iso_date(d) && *d >= "1990-01-01") {
             Some(d) => d.to_string(),
             // as the profile does: the day this scan was written
             None => tx.query_row("SELECT date(scanned_at) FROM scan WHERE scan_id = ?1", params![scan_id], |r| r.get(0))?,

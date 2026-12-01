@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { Filter } from "../bindings";
+import { CompareTrayBar } from "../components/CompareTray";
 import { DefaultListIcon, DefaultMarkIcon, NewListIcon, RenameIcon, RowTrashIcon, StarIcon } from "../components/Icons";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
@@ -65,8 +66,11 @@ export function Shortlists() {
     };
   }, [locked, gender, dataVersion, sl.version]);
   const count = (t: Tab) => totals[t];
-  // nobody is on the chosen list at all (not only hidden by the Gender setting): there is no table, only a message
-  const nobody = list !== null && (tab === "players" ? list.players : list.staff) === 0;
+  // nobody is on the chosen list (or any list for "All shortlisted") at all, not only hidden by the Gender setting
+  const nobody =
+    list !== null
+      ? (tab === "players" ? list.players : list.staff) === 0
+      : sl.totalUnique === 0 || sl.lists.every((l) => (tab === "players" ? l.players : l.staff) === 0);
 
   // the tabs (left) and the list's name (centre): they go in the table's count row, so one row sits above the table's
   // headings; with nobody on the list there is no table, and they stand on a row of their own
@@ -123,13 +127,25 @@ export function Shortlists() {
         {nobody ? (
           <>
             <div className="sl-head">{lead}</div>
+            <CompareTrayBar />
             <div className="sl-empty">
-              <p>
-                No {tab === "players" ? "players" : "staff"} on <strong>{list?.name}</strong> yet.
-              </p>
-              <p className="muted">
-                Click the <StarIcon size={14} /> beside a name, or press S in a profile, then choose this list.
-              </p>
+              {list ? (
+                <>
+                  <p>
+                    No {tab === "players" ? "players" : "staff"} on <strong>{list.name}</strong> yet.
+                  </p>
+                  <p className="muted">
+                    Click the <StarIcon size={14} /> beside a name, or press S in a profile, then choose this list.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p>No shortlisted {tab === "players" ? "players" : "staff"} yet.</p>
+                  <p className="muted">
+                    Click the <StarIcon size={14} /> beside a name, or press S in a profile, to add someone to your shortlists.
+                  </p>
+                </>
+              )}
             </div>
           </>
         ) : tab === "players" ? (
@@ -257,14 +273,26 @@ function ListsPanel({ selected, onPick }: { selected: number | null; onPick: (id
       onPick(id);
     }
   };
-  const rename = async () => {
-    if (!renaming) return;
-    const p = listNameProblem(renaming.text, sl.lists, renaming.id);
-    if (p) return setProblem(p);
-    if (await sl.rename(renaming.id, renaming.text.trim())) {
+  const rename = async (value?: string): Promise<boolean> => {
+    if (!renaming) return false;
+    const next = value ?? renaming.text;
+    const current = sl.lists.find((l) => l.id === renaming.id);
+    if (current && next.trim() === current.name) {
       setRenaming(null);
       setProblem(null);
+      return true;
     }
+    const p = listNameProblem(next, sl.lists, renaming.id);
+    if (p) {
+      setProblem(p);
+      return false;
+    }
+    if (await sl.rename(renaming.id, next.trim())) {
+      setRenaming(null);
+      setProblem(null);
+      return true;
+    }
+    return false;
   };
   const enter = (run: () => void, cancel: () => void) => (e: ReactKeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
@@ -286,24 +314,37 @@ function ListsPanel({ selected, onPick }: { selected: number | null; onPick: (id
       {sl.lists.map((l) => {
         const on = l.id === selected;
         if (renaming?.id === l.id) {
+          const cancelRename = () => {
+            setRenaming(null);
+            setProblem(null);
+          };
           return (
-            <div className="sl-edit" key={l.id}>
+            <div
+              className="sl-edit"
+              key={l.id}
+              onBlur={(e) => {
+                if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                void rename().then((ok) => ok || cancelRename());
+              }}
+            >
               <input
                 autoFocus
                 aria-label={`New name for ${l.name}`}
+                aria-invalid={problem !== null}
                 maxLength={MAX_LIST_NAME}
                 value={renaming.text}
+                onFocus={(e) => e.currentTarget.select()}
                 onChange={(e) => {
                   setRenaming({ id: l.id, text: e.target.value });
                   setProblem(null);
                 }}
-                onKeyDown={enter(rename, () => {
-                  setRenaming(null);
-                  setProblem(null);
-                })}
+                onKeyDown={enter(() => void rename(), cancelRename)}
               />
-              <button className="btn" onClick={() => void rename()}>
+              <button type="button" className="btn" onClick={() => void rename()}>
                 Save
+              </button>
+              <button type="button" className="btn quiet" onClick={cancelRename}>
+                Cancel
               </button>
             </div>
           );
@@ -350,6 +391,7 @@ function ListsPanel({ selected, onPick }: { selected: number | null; onPick: (id
                   aria-label={`Rename ${l.name}`}
                   title="Rename"
                   onClick={() => {
+                    setDeleting(null);
                     setRenaming({ id: l.id, text: l.name });
                     setProblem(null);
                   }}
@@ -375,7 +417,16 @@ function ListsPanel({ selected, onPick }: { selected: number | null; onPick: (id
                     >
                       <DefaultListIcon />
                     </button>
-                    <button className="btn quiet icon sl-act" aria-label={`Delete ${l.name}`} title="Delete" onClick={() => setDeleting(l.id)}>
+                    <button
+                      className="btn quiet icon sl-act"
+                      aria-label={`Delete ${l.name}`}
+                      title="Delete"
+                      onClick={() => {
+                        setRenaming(null);
+                        setProblem(null);
+                        setDeleting(l.id);
+                      }}
+                    >
                       <RowTrashIcon />
                     </button>
                   </>
@@ -389,6 +440,7 @@ function ListsPanel({ selected, onPick }: { selected: number | null; onPick: (id
       <div className="sl-edit">
         <input
           aria-label="Name of a new list"
+          aria-invalid={renaming === null && problem !== null}
           placeholder="New list…"
           maxLength={MAX_LIST_NAME}
           value={adding}

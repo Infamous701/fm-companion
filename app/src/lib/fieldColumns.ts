@@ -4,6 +4,7 @@
 import type { FieldDef, Value } from "../bindings";
 import { formatDate, formatNumber } from "./format";
 import { isTopRating, ratingBand, type Band } from "./ratings";
+import { formatScore } from "./roles";
 import { shortHeading } from "./shortNames";
 import { titleCase } from "./titleCase";
 
@@ -68,7 +69,7 @@ export function showValue(def: FieldDef, value: Value | undefined): Shown {
     const decimal = isRole || isJob;
     const bandVal = decimal ? Math.round(value) : value;
     return {
-      ...plain(isRole ? value.toFixed(2) : isJob ? value.toFixed(1) : formatNumber(value)),
+      ...plain(decimal ? formatScore(value) : formatNumber(value)),
       band: rated ? ratingBand(bandVal) : null,
       top: rated && isTopRating(bandVal),
     };

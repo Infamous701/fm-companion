@@ -684,6 +684,14 @@ fn ages_use_the_in_game_date_or_say_they_are_approximate() {
     let real_today: String = s.connection().query_row("SELECT date('now')", [], |r| r.get(0)).unwrap();
     assert_eq!(date, real_today);
     assert!(s.summary().unwrap().age_is_approximate);
+
+    // FM's uninitialized 1900-01-01 sentinel date must be ignored instead of yielding negative ages.
+    let mut sentinel = data();
+    sentinel.game_date = Some("1900-01-01".to_string());
+    s.write_scan(&sentinel).unwrap();
+    let (date, approx) = s.reference_date().unwrap();
+    assert!(approx);
+    assert_eq!(date, real_today);
 }
 
 // ---- profiles and summary

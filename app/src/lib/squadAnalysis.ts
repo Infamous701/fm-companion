@@ -6,6 +6,7 @@ import type {
   PlayerConcerns,
   SquadConcern,
 } from "../bindings";
+import { formatScore } from "./roles";
 
 export type ConcernFilter = "all" | ConcernCategory;
 export type PlayerConcernFilter = "all" | "starters" | "high";
@@ -60,10 +61,10 @@ export function filterPlayerConcerns(
 export function formatFormationDelta(f: FormationFit): string {
   if (f.is_current) return "Current";
   if (f.delta_vs_current === null) return "—";
-  if (Math.abs(f.delta_vs_current) < 0.005) return "0.00";
+  if (Math.abs(f.delta_vs_current) < 0.005) return "0";
   return f.delta_vs_current > 0
-    ? `+${f.delta_vs_current.toFixed(2)}`
-    : `−${Math.abs(f.delta_vs_current).toFixed(2)}`;
+    ? `+${formatScore(f.delta_vs_current)}`
+    : `−${formatScore(Math.abs(f.delta_vs_current))}`;
 }
 
 /** Format how many of the club's 11 highest-rated players fit into the formation. */
@@ -88,8 +89,8 @@ export function formatTop11Fit(f: FormationFit): { badge: string; dropped: strin
 /** Format how far a formation's weakest starter sits below its XI average (e.g. "−1.40" or "0.00"). */
 export function formatWeakestDiff(weakestScore: number, xiAvg: number): string {
   const diff = weakestScore - xiAvg;
-  if (Math.abs(diff) < 0.005) return "0.00";
-  return diff > 0 ? `+${diff.toFixed(2)}` : `−${Math.abs(diff).toFixed(2)}`;
+  if (Math.abs(diff) < 0.005) return "0";
+  return diff > 0 ? `+${formatScore(diff)}` : `−${formatScore(Math.abs(diff))}`;
 }
 
 const DEF_POSITIONS = new Set(["DL", "DC", "DR", "WBL", "WBR", "SW"]);

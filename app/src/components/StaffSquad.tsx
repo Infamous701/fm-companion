@@ -15,6 +15,7 @@ import { CURRENCIES, WAGE_PERIODS, formatWage } from "../lib/money";
 import { useNav } from "../lib/nav";
 import { loadJson, saveJson } from "../lib/persist";
 import { abilityBand, ratingBand } from "../lib/ratings";
+import { formatScore } from "../lib/roles";
 import { limitFromText, limitText } from "../lib/squad";
 import {
   childAreas,
@@ -282,7 +283,7 @@ export function StaffSquad({
                     <span className="staff-role-pill-label">{r.label}</span>
                     <span className="staff-role-pill-cap">{capText}</span>
                     <span className={`staff-role-pill-score staff-score-${status}`}>
-                      {r.best_score !== null ? r.best_score.toFixed(1) : "—"}
+                      {r.best_score !== null ? formatScore(r.best_score) : "—"}
                     </span>
                   </button>
                 );
@@ -300,7 +301,7 @@ export function StaffSquad({
                 >
                   All {selectedRole.label}
                   {selectedRole.best_score !== null && (
-                    <span className="staff-sub-score">{selectedRole.best_score.toFixed(1)}</span>
+                    <span className="staff-sub-score">{formatScore(selectedRole.best_score)}</span>
                   )}
                 </button>
                 {subAreas.map((sa) => {
@@ -315,7 +316,7 @@ export function StaffSquad({
                     >
                       {sa.label}
                       <span className={`staff-sub-score staff-score-${sa.status}`}>
-                        {sa.best_score !== null ? sa.best_score.toFixed(1) : "—"}
+                        {sa.best_score !== null ? formatScore(sa.best_score) : "—"}
                       </span>
                     </button>
                   );
@@ -417,9 +418,9 @@ export function StaffSquad({
                                 )}
                               </td>
                               <td className="num">
-                                <span className={`rated ${ratingBand(m.score)}`}>{m.score.toFixed(1)}</span>
+                                <span className={`rated ${ratingBand(m.score)}`}>{formatScore(m.score)}</span>
                                 {view.at_pa && m.score_at_pa > m.score_now && (
-                                  <span className="muted"> ({m.score_now.toFixed(1)})</span>
+                                  <span className="muted"> ({formatScore(m.score_now)})</span>
                                 )}
                               </td>
                               <td className="num">{m.wage != null ? formatWage(m.wage, money) : "—"}</td>
@@ -443,7 +444,7 @@ export function StaffSquad({
                         Better targets{" "}
                         <span className="muted">
                           {activeArea.best_score !== null
-                            ? `· beating ${activeArea.best_score.toFixed(1)}`
+                            ? `· beating ${formatScore(activeArea.best_score)}`
                             : "· open role"}
                         </span>
                       </h3>
@@ -607,9 +608,9 @@ export function StaffSquad({
                                 )}
                               </td>
                               <td className="num">
-                                <span className={`rated ${ratingBand(r.score)}`}>{r.score.toFixed(1)}</span>
+                                <span className={`rated ${ratingBand(r.score)}`}>{formatScore(r.score)}</span>
                                 {diff !== null && diff > 0 && (
-                                  <span className="staff-gain"> +{diff.toFixed(1)}</span>
+                                  <span className="staff-gain"> +{formatScore(diff)}</span>
                                 )}
                               </td>
                               <td className="num">{r.wage != null ? formatWage(r.wage, money) : "Free"}</td>

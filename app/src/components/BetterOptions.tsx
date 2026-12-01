@@ -8,6 +8,7 @@ import { CURRENCIES, formatMoney, formatWage } from "../lib/money";
 import { useNav } from "../lib/nav";
 import { loadJson, saveJson } from "../lib/persist";
 import { abilityBand, ratingBand } from "../lib/ratings";
+import { formatScore } from "../lib/roles";
 import {
   CONTRACT_WINDOWS,
   gapLabel,
@@ -413,7 +414,7 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
                 <td className="squad-contract">{r.contract_expires ? formatMonthYear(r.contract_expires) : ""}</td>
                 <td className={`num rated ${abilityBand(r.ability)}`}>{r.ability}</td>
                 <td className={`num rated ${ratingBand(r.score)}`}>
-                  {r.score.toFixed(2)} <span className="squad-gap">{gapLabel(r.score, target.bar)}</span>
+                  {formatScore(r.score)} <span className="squad-gap">{gapLabel(r.score, target.bar)}</span>
                 </td>
               </tr>
             ))}

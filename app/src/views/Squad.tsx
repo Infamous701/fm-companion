@@ -17,6 +17,7 @@ import { formatMonthYear } from "../lib/format";
 import { formatMoney, formatWage } from "../lib/money";
 import { loadJson, saveJson } from "../lib/persist";
 import { abilityBand, ratingBand } from "../lib/ratings";
+import { formatScore } from "../lib/roles";
 import {
   CONTRACT_WINDOWS,
   coverLabel,
@@ -773,7 +774,7 @@ function RankPanel({
                 <td className="num squad-age">{e.wage == null ? "" : formatWage(e.wage, money)}</td>
                 <td className="squad-contract">{e.contract_expires ? formatMonthYear(e.contract_expires) : ""}</td>
                 <td className={`num rated ${abilityBand(e.ability)}`}>{e.ability}</td>
-                <td className={`num rated ${ratingBand(e.score)}`}>{e.score.toFixed(2)}</td>
+                <td className={`num rated ${ratingBand(e.score)}`}>{formatScore(e.score)}</td>
               </tr>
             ))}
           </tbody>
@@ -987,7 +988,7 @@ function DepthPanel({
                 <td className="num squad-age">{e.wage == null ? "" : formatWage(e.wage, money)}</td>
                 <td className="squad-contract">{e.contract_expires ? formatMonthYear(e.contract_expires) : ""}</td>
                 <td className={`num rated ${abilityBand(e.ability)}`}>{e.ability}</td>
-                <td className={`num rated ${ratingBand(e.score)}`}>{e.score.toFixed(2)}</td>
+                <td className={`num rated ${ratingBand(e.score)}`}>{formatScore(e.score)}</td>
               </tr>
             ))}
           </tbody>

@@ -13,10 +13,11 @@ export function CompareTrayBar() {
   const tray = useCompareTray();
   const n = tray.items.length;
   if (n === 0) return null;
+  const noun = tray.items[0]?.kind === "staff" ? "staff" : "players";
   return (
     <div className="cmp-tray" role="region" aria-label="Compare tray">
       <strong className="cmp-tray-count">
-        Compare {n}/{MAX_COMPARE}
+        Compare {noun} {n}/{MAX_COMPARE}
       </strong>
       <ul className="cmp-tray-list">
         {tray.items.map((i) => (

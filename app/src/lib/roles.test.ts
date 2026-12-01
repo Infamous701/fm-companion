@@ -97,10 +97,14 @@ describe("scores", () => {
     expect(barPercent(25)).toBe(100);
     expect(barPercent(10.5)).toBeCloseTo(50);
   });
-  it("formats two decimals and shows changes with a real minus sign", () => {
-    expect(formatScore(17.704)).toBe("17.70");
+  it("formats up to two decimals without trailing zeros and shows changes with a real minus sign", () => {
+    expect(formatScore(20)).toBe("20");
+    expect(formatScore(18)).toBe("18");
+    expect(formatScore(18.75)).toBe("18.75");
+    expect(formatScore(17.704)).toBe("17.7");
     expect(scoreChange(15.26, 18.57)).toBe("+3.31");
-    expect(scoreChange(17.0, 16.6)).toBe("−0.40");
+    expect(scoreChange(17.0, 16.6)).toBe("−0.4");
+    expect(scoreChange(16.0, 18.0)).toBe("+2");
     expect(scoreChange(17.0, 17.002)).toBe("");
     expect(scoreChange(undefined, 17)).toBe("");
   });

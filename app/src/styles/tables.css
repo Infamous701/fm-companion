@@ -1219,7 +1219,7 @@ table.list td .sub.clip {
   display: flex;
   flex-direction: column;
   width: min(860px, 94vw);
-  max-height: min(720px, 92vh);
+  max-height: min(860px, 92vh);
   transform: translate(-50%, -50%);
   background: var(--bg);
   border: 1px solid var(--border-strong);
@@ -1359,10 +1359,6 @@ table.list td .sub.clip {
   background: none;
   border: 0;
   animation: none;
-}
-
-.modal .card h2 {
-  display: none;
 }
 
 /* the profile that slides in beside the list */

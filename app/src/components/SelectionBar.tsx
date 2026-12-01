@@ -246,11 +246,20 @@ export function SelectionBar({
  * The tick box in the heading above the names: ticks the whole page, or clears it when it is all ticked; a dash when
  * only some of it is. It stops the heading's own drag and sort from starting.
  */
-export function SelectAllBox({ state, onToggle }: { state: "none" | "some" | "all"; onToggle: () => void }) {
+export function SelectAllBox({
+  state,
+  disabled = false,
+  onToggle,
+}: {
+  state: "none" | "some" | "all";
+  disabled?: boolean;
+  onToggle: () => void;
+}) {
   return (
     <input
       type="checkbox"
       className="row-check head-check"
+      disabled={disabled}
       ref={(el) => {
         if (el) el.indeterminate = state === "some";
       }}

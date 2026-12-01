@@ -52,12 +52,27 @@ export function PhotosCard() {
     }
   }, []);
 
-  if (!status) return error ? <p className="badge warn">{error}</p> : null;
+  if (!status) {
+    return error ? (
+      <section className="card problem" role="alert">
+        <p>{error}</p>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setError(null);
+            setReload((r) => r + 1);
+          }}
+        >
+          Retry
+        </button>
+      </section>
+    ) : null;
+  }
   const v = describePhotos(status);
 
   return (
     <section className="card photos-card">
-      <h2>Photos</h2>
       <p className={`photos-line ${v.tone}`} role={v.tone === "problem" ? "alert" : "status"}>
         <span className="photos-dot" aria-hidden="true" />
         <span>

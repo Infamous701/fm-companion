@@ -8,6 +8,7 @@ import { TokenPhoto } from "./SquadPitch";
 import { useApp } from "../lib/context";
 import { formatMoney, formatWage } from "../lib/money";
 import { abilityBand, ratingBand } from "../lib/ratings";
+import { formatScore } from "../lib/roles";
 import { shortRoleName, slotSpots } from "../lib/squad";
 import {
   CONCERN_CATEGORY_LABELS,
@@ -178,7 +179,7 @@ export function SquadAnalysis({
                     { value: "", label: pinned.length === 0 ? "+ Pin a player…" : "+ Add player…" },
                     ...pinCandidates.map((p) => ({
                       value: String(p.uid),
-                      label: `${p.name} (${p.best_position} · ${p.best_score.toFixed(2)})`,
+                      label: `${p.name} (${p.best_position} · ${formatScore(p.best_score)})`,
                     })),
                   ]}
                   onChange={addPin}
@@ -257,7 +258,7 @@ export function SquadAnalysis({
                             {f.is_current && <span className="sa-current-badge">Current</span>}
                           </div>
                         </td>
-                        <td className={`num rated ${ratingBand(f.xi_avg)}`}>{f.xi_avg.toFixed(2)}</td>
+                        <td className={`num rated ${ratingBand(f.xi_avg)}`}>{formatScore(f.xi_avg)}</td>
                         {view.current_formation && (
                           <td className="num">
                             <span className="sa-delta" data-sign={sign}>
@@ -267,7 +268,7 @@ export function SquadAnalysis({
                         )}
                         <td
                           className="sa-col-lines"
-                          title={`DEF ${lines.def !== null ? lines.def.toFixed(2) : "—"} · MID ${lines.mid !== null ? lines.mid.toFixed(2) : "—"} · ATT ${lines.att !== null ? lines.att.toFixed(2) : "—"} (excludes GK)`}
+                          title={`DEF ${lines.def !== null ? formatScore(lines.def) : "—"} · MID ${lines.mid !== null ? formatScore(lines.mid) : "—"} · ATT ${lines.att !== null ? formatScore(lines.att) : "—"} (excludes GK)`}
                         >
                           <span className="sa-lines">
                             <span className={lines.def !== null ? `rated ${ratingBand(lines.def)}` : "muted"}>
@@ -295,7 +296,7 @@ export function SquadAnalysis({
                           className="num"
                           title={
                             f.weakest_position && f.weakest_score !== null && weakDiff
-                              ? `Weakest starter: ${f.weakest_position} (${f.weakest_score.toFixed(2)}), ${weakDiff} vs XI avg (${f.xi_avg.toFixed(2)})`
+                              ? `Weakest starter: ${f.weakest_position} (${formatScore(f.weakest_score)}), ${weakDiff} vs XI avg (${formatScore(f.xi_avg)})`
                               : undefined
                           }
                         >
@@ -303,7 +304,7 @@ export function SquadAnalysis({
                             <span className="sa-weakest">
                               <span className="muted">{f.weakest_position}</span>{" "}
                               <strong className={`rated ${ratingBand(f.weakest_score)}`}>
-                                {f.weakest_score.toFixed(2)}
+                                {formatScore(f.weakest_score)}
                               </strong>
                               {weakDiff && <span className="sa-weakest-diff">({weakDiff})</span>}
                             </span>
@@ -336,13 +337,13 @@ export function SquadAnalysis({
                             <span className="sa-current-badge">Current</span>
                           </div>
                         </td>
-                        <td className={`num rated ${ratingBand(cur.xi_avg)}`}>{cur.xi_avg.toFixed(2)}</td>
+                        <td className={`num rated ${ratingBand(cur.xi_avg)}`}>{formatScore(cur.xi_avg)}</td>
                         <td className="num">
                           <span className="sa-delta" data-sign="flat">Current</span>
                         </td>
                         <td
                           className="sa-col-lines"
-                          title={`DEF ${curLines.def !== null ? curLines.def.toFixed(2) : "—"} · MID ${curLines.mid !== null ? curLines.mid.toFixed(2) : "—"} · ATT ${curLines.att !== null ? curLines.att.toFixed(2) : "—"} (excludes GK)`}
+                          title={`DEF ${curLines.def !== null ? formatScore(curLines.def) : "—"} · MID ${curLines.mid !== null ? formatScore(curLines.mid) : "—"} · ATT ${curLines.att !== null ? formatScore(curLines.att) : "—"} (excludes GK)`}
                         >
                           <span className="sa-lines">
                             <span className={curLines.def !== null ? `rated ${ratingBand(curLines.def)}` : "muted"}>
@@ -370,7 +371,7 @@ export function SquadAnalysis({
                           className="num"
                           title={
                             cur.weakest_position && cur.weakest_score !== null && curWeakDiff
-                              ? `Weakest starter: ${cur.weakest_position} (${cur.weakest_score.toFixed(2)}), ${curWeakDiff} vs XI avg (${cur.xi_avg.toFixed(2)})`
+                              ? `Weakest starter: ${cur.weakest_position} (${formatScore(cur.weakest_score)}), ${curWeakDiff} vs XI avg (${formatScore(cur.xi_avg)})`
                               : undefined
                           }
                         >
@@ -378,7 +379,7 @@ export function SquadAnalysis({
                             <span className="sa-weakest">
                               <span className="muted">{cur.weakest_position}</span>{" "}
                               <strong className={`rated ${ratingBand(cur.weakest_score)}`}>
-                                {cur.weakest_score.toFixed(2)}
+                                {formatScore(cur.weakest_score)}
                               </strong>
                               {curWeakDiff && <span className="sa-weakest-diff">({curWeakDiff})</span>}
                             </span>
@@ -711,7 +712,7 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
                 <div key={a.label} className="sa-sw-item">
                   <span>{a.label}</span>
                   <span className="sa-sw-val">
-                    {a.avg.toFixed(2)}
+                    {formatScore(a.avg)}
                     {a.league_avg !== null && (
                       <span className="sa-sw-lg"> ({fmtDelta(a.avg - a.league_avg)})</span>
                     )}
@@ -725,7 +726,7 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
                 <div key={a.label} className="sa-sw-item">
                   <span>{a.label}</span>
                   <span className="sa-sw-val">
-                    {a.avg.toFixed(2)}
+                    {formatScore(a.avg)}
                     {a.league_avg !== null && (
                       <span className="sa-sw-lg"> ({fmtDelta(a.avg - a.league_avg)})</span>
                     )}
@@ -792,7 +793,7 @@ function FormationPreviewCard({
       </div>
       <div className="sa-preview-meta">
         <span>
-          XI Avg: <strong className={`rated ${ratingBand(formation.xi_avg)}`}>{formation.xi_avg.toFixed(2)}</strong>
+          XI Avg: <strong className={`rated ${ratingBand(formation.xi_avg)}`}>{formatScore(formation.xi_avg)}</strong>
         </span>
         <span>Best 11 Used: {formation.top11_fit}/11</span>
       </div>
@@ -804,7 +805,7 @@ function FormationPreviewCard({
             const roleShort = slot.role ? shortRoleName(slot.role) : null;
             const label =
               slot.uid !== null && slot.name
-                ? `${slot.position}: ${slot.name}${slot.role ? ` (${slot.role})` : ""}${slot.score !== null ? ` ${slot.score.toFixed(2)}` : ""}`
+                ? `${slot.position}: ${slot.name}${slot.role ? ` (${slot.role})` : ""}${slot.score !== null ? ` ${formatScore(slot.score)}` : ""}`
                 : `${slot.position}: no eligible player`;
             return (
               <button
@@ -823,7 +824,7 @@ function FormationPreviewCard({
                   ) : (
                     <span className="token-photo token-none">{slot.position}</span>
                   )}
-                  {slot.score !== null && <span className="token-score">{slot.score.toFixed(2)}</span>}
+                  {slot.score !== null && <span className="token-score">{formatScore(slot.score)}</span>}
                 </span>
                 <span className="token-name">{slot.short_name ?? slot.position}</span>
                 {roleShort && <span className="token-role">{roleShort}</span>}

@@ -18,6 +18,7 @@ export function Pager({ page, pages, total, size, busy, onPage }: {
   onPage: (page: number) => void;
 }) {
   const [jump, setJump] = useState("");
+  if (total === 0 && busy) return null;
   const first = total === 0 ? 0 : page * size + 1;
   const last = Math.min(total, (page + 1) * size);
 
@@ -72,6 +73,7 @@ export function Pager({ page, pages, total, size, busy, onPage }: {
           inputMode="numeric"
           aria-label="Go to page"
           placeholder={`1–${formatNumber(pages)}`}
+          disabled={busy || pages <= 1}
           value={jump}
           onChange={(e) => setJump(e.target.value.replace(/[^0-9]/g, ""))}
           onKeyDown={(e) => e.key === "Enter" && go()}

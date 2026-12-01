@@ -146,7 +146,7 @@ FROM (
          AVG(CASE WHEN pe.birth_date IS NOT NULL
                   THEN (julianday(ref.today) - julianday(pe.birth_date)) / 365.2425
              END) AS avg_age
-  FROM (SELECT COALESCE((SELECT game_date FROM scan WHERE game_date IS NOT NULL
+  FROM (SELECT COALESCE((SELECT game_date FROM scan WHERE game_date IS NOT NULL AND game_date >= '1990-01-01'
                          ORDER BY scan_id DESC LIMIT 1), date('now')) AS today) ref
   JOIN contract co ON co.club_uid IS NOT NULL
   JOIN player pl ON pl.person_uid = co.person_uid

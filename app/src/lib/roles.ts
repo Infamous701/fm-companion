@@ -50,14 +50,18 @@ export function barPercent(score: number): number {
   return Math.max(0, Math.min(100, ((score - 1) / 19) * 100));
 }
 
-export const formatScore = (score: number): string => score.toFixed(2);
+/** Formats a 1-20 score with up to 2 decimal places, dropping unnecessary trailing zeros (`20`, `18`, `18.75`, `17.4`). */
+export function formatScore(score: number): string {
+  const s = score.toFixed(2).replace(/\.?0+$/, "");
+  return s === "-0" ? "0" : s;
+}
 
-/** "+1.25" or "−0.40" (a real minus sign); "" when the shown scores are equal. */
+/** "+1.25", "+1", or "−0.4" (a real minus sign); "" when the shown scores are equal. */
 export function scoreChange(from: number | undefined, to: number): string {
   if (from === undefined) return "";
   const d = Math.round((to - from) * 100) / 100;
   if (d === 0) return "";
-  return d > 0 ? `+${d.toFixed(2)}` : `−${(-d).toFixed(2)}`;
+  return d > 0 ? `+${formatScore(d)}` : `−${formatScore(-d)}`;
 }
 
 /** Today's score of a role at a position, for the change shown at PA. */
