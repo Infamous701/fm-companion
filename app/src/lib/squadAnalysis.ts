@@ -11,7 +11,7 @@ export type ConcernFilter = "all" | ConcernCategory;
 export type PlayerConcernFilter = "all" | "starters" | "high";
 
 export const CONCERN_CATEGORY_LABELS: Record<ConcernCategory, string> = {
-  tactic_fit: "Tactic Fit",
+  tactic_fit: "Formation",
   depth: "Depth & Roles",
   lifecycle: "Lifecycle",
   profile: "Squad Profile",

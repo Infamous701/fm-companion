@@ -662,7 +662,7 @@ export type OtherPosition = { position: string,
  */
 depth: Array<DepthEntry>, };
 
-export type OptionOrder = "score" | "youngest" | "cheapest" | "wage";
+export type OptionOrder = "score" | "youngest" | "cheapest" | "wage" | "contract" | "ability";
 
 export type OptionFilters = { 
 /**
@@ -738,9 +738,13 @@ max_wage: number | null,
  */
 limit: number, 
 /**
- * Sort order (`score`, `youngest`, `cheapest`, `wage`).
+ * Sort order (`score`, `youngest`, `cheapest`, `wage`, `contract`, `ability`).
  */
-order: OptionOrder, filters: OptionFilters, };
+order: OptionOrder, 
+/**
+ * Sort direction override (`true` = descending, `false` = ascending; `None` uses the column's natural default).
+ */
+order_desc: boolean | null, filters: OptionFilters, };
 
 export type OptionRow = { uid: number, name: string, 
 /**
@@ -782,9 +786,15 @@ export type StaffAreaSummary = { id: string, label: string, group: string, singl
 
 export type StaffSquadView = { club_uid: number, club_name: string, at_pa: boolean, total_staff: number, avg_ca: number | null, avg_pa: number | null, total_wage: number, top_wage: number | null, game_date: string | null, areas: Array<StaffAreaSummary>, all_staff: Array<ClubStaffOverviewRow>, };
 
+export type StaffOptionOrder = "score" | "youngest" | "wage" | "ability";
+
 export type StaffOptionFilters = { free_agents_only: boolean, realistic_rep: boolean, max_wage: number | null, preferred_job_only: boolean, };
 
-export type StaffOptionsQuery = { area_id: string, at_pa: boolean, above: number, limit: number | null, filters: StaffOptionFilters, };
+export type StaffOptionsQuery = { area_id: string, at_pa: boolean, above: number, limit: number | null, order: StaffOptionOrder, 
+/**
+ * Sort direction override (`true` = descending, `false` = ascending; `None` uses the column's natural default).
+ */
+order_desc: boolean | null, filters: StaffOptionFilters, };
 
 export type StaffOptionRow = { uid: number, name: string, age: number | null, nation_uid: number | null, club_uid: number | null, club_name: string | null, job_type: number | null, preferred_job: number | null, ca: number | null, pa: number | null, score: number, score_now: number, score_at_pa: number, wage: number | null, contract_expires: string | null, top_attrs: Array<NamedValue>, };
 

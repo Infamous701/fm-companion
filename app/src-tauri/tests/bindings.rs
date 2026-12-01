@@ -96,6 +96,7 @@ fn generate() -> String {
         ClubStaffOverviewRow::decl(),
         StaffAreaSummary::decl(),
         StaffSquadView::decl(),
+        StaffOptionOrder::decl(),
         StaffOptionFilters::decl(),
         StaffOptionsQuery::decl(),
         StaffOptionRow::decl(),

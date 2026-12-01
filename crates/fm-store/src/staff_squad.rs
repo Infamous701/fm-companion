@@ -9,6 +9,10 @@ use crate::{options::MAX_OPTIONS, staff_potential, NamedValue, Result, Store};
 /// will realistically consider joining (10-season dump, p05 = -1,119 across 15,849 signings).
 pub const REALISTIC_STAFF_REP_BUFFER: i64 = 1100;
 
+/// Free-agent staff get a slightly wider reputation buffer than contracted staff, but still
+/// respect club reputation so world-class unemployed managers do not appear for lower-league clubs.
+pub const REALISTIC_STAFF_FREE_AGENT_REP_BUFFER: i64 = 1500;
+
 /// Minimum score (1-20 scale) for an area's best staff member to be considered well covered.
 const COVERED_SCORE_THRESHOLD: f64 = 12.0;
 
@@ -108,12 +112,32 @@ pub struct StaffOptionFilters {
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StaffOptionOrder {
+    /// Highest area score first (default).
+    #[default]
+    Score,
+    /// Youngest first (unknown age last; ties by score).
+    Youngest,
+    /// Lowest wage first (free agents first, unknown last; ties by score).
+    Wage,
+    /// Highest CA (or PA in PA view) first (ties by score).
+    Ability,
+}
+
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Deserialize)]
 pub struct StaffOptionsQuery {
     pub area_id: String,
     pub at_pa: bool,
     pub above: f64,
     pub limit: Option<usize>,
+    #[serde(default)]
+    pub order: StaffOptionOrder,
+    /// Sort direction override (`true` = descending, `false` = ascending; `None` uses the column's natural default).
+    #[serde(default)]
+    pub order_desc: Option<bool>,
     #[serde(default)]
     pub filters: StaffOptionFilters,
 }
@@ -963,8 +987,25 @@ impl Store {
                 .unwrap_or(false)
         });
 
+        let desc = q.order_desc.unwrap_or(matches!(q.order, StaffOptionOrder::Score | StaffOptionOrder::Ability));
+        let dir = if desc { "DESC" } else { "ASC" };
         let raw_rows: Vec<(RawStaff, f64)> = if let Some(job_id) = precomputed_job_id {
             let run_indexed = |extra_where: &str, order_col: &str| -> Result<Vec<(RawStaff, f64)>> {
+                let order_sql = match q.order {
+                    StaffOptionOrder::Score => format!("{order_col} {dir}, p.display_name ASC"),
+                    StaffOptionOrder::Youngest => format!("age IS NULL, age {dir}, {order_col} DESC, p.display_name ASC"),
+                    StaffOptionOrder::Wage => if desc {
+                        format!("ct.weekly_wage IS NULL, ct.weekly_wage DESC, {order_col} DESC, p.display_name ASC")
+                    } else {
+                        format!(
+                            "CASE WHEN ct.person_uid IS NULL THEN 0 WHEN ct.weekly_wage IS NULL THEN 2 ELSE 1 END, ct.weekly_wage ASC, {order_col} DESC, p.display_name ASC"
+                        )
+                    },
+                    StaffOptionOrder::Ability => {
+                        let ab = if q.at_pa { "s.potential_ability" } else { "s.current_ability" };
+                        format!("{ab} IS NULL, {ab} {dir}, {order_col} DESC, p.display_name ASC")
+                    }
+                };
                 let sql = format!(
                     "SELECT p.person_uid,
                             p.display_name,
@@ -994,12 +1035,13 @@ impl Store {
                        AND COALESCE(ct.club_uid, -1) != ?1
                        AND (?4 = 0 OR ct.person_uid IS NULL)
                        AND (?5 IS NULL OR ct.person_uid IS NULL OR ct.weekly_wage IS NULL OR ct.weekly_wage <= ?5)
-                       AND (?6 IS NULL OR ct.person_uid IS NULL OR COALESCE(s.current_reputation, 0) <= ?6 + {rep_buf})
+                       AND (?6 IS NULL OR COALESCE(s.current_reputation, 0) <= ?6 + CASE WHEN ct.person_uid IS NULL THEN {free_rep_buf} ELSE {rep_buf} END)
                        AND (?7 = 0 OR s.preferred_job IN ({pref_list}))
                        {extra_where}
-                     ORDER BY {order_col} DESC, p.display_name ASC
+                     ORDER BY {order_sql}
                      LIMIT ?8",
                     rep_buf = REALISTIC_STAFF_REP_BUFFER,
+                    free_rep_buf = REALISTIC_STAFF_FREE_AGENT_REP_BUFFER,
                 );
                 let mut stmt = self.conn.prepare(&sql)?;
                 let rows = stmt
@@ -1106,7 +1148,7 @@ impl Store {
                    AND COALESCE(ct.club_uid, -1) != ?1
                    AND (?4 = 0 OR ct.person_uid IS NULL)
                    AND (?5 IS NULL OR ct.person_uid IS NULL OR ct.weekly_wage IS NULL OR ct.weekly_wage <= ?5)
-                   AND (?6 IS NULL OR ct.person_uid IS NULL OR COALESCE(s.current_reputation, 0) <= ?6 + {rep_buf})
+                   AND (?6 IS NULL OR COALESCE(s.current_reputation, 0) <= ?6 + CASE WHEN ct.person_uid IS NULL THEN {free_rep_buf} ELSE {rep_buf} END)
                    AND (?7 = 0 OR s.preferred_job IN ({pref_list}))
                    AND (?8 = 1 OR cs.score_now > ?2)
                  ORDER BY CASE WHEN ?8 = 1
@@ -1116,6 +1158,7 @@ impl Store {
                           p.display_name ASC
                  LIMIT ?9",
                 rep_buf = REALISTIC_STAFF_REP_BUFFER,
+                free_rep_buf = REALISTIC_STAFF_FREE_AGENT_REP_BUFFER,
             );
 
             let mut stmt = self.conn.prepare(&sql)?;
@@ -1204,8 +1247,43 @@ impl Store {
             .collect();
 
         out.sort_by(|a, b| {
-            b.score
-                .total_cmp(&a.score)
+            let primary = match q.order {
+                StaffOptionOrder::Score => {
+                    if desc { b.score.total_cmp(&a.score) } else { a.score.total_cmp(&b.score) }
+                }
+                StaffOptionOrder::Youngest => match (a.age, b.age) {
+                    (Some(x), Some(y)) => if desc { y.cmp(&x) } else { x.cmp(&y) },
+                    (Some(_), None) => std::cmp::Ordering::Less,
+                    (None, Some(_)) => std::cmp::Ordering::Greater,
+                    (None, None) => std::cmp::Ordering::Equal,
+                },
+                StaffOptionOrder::Wage => if desc {
+                    match (a.wage, b.wage) {
+                        (Some(x), Some(y)) => y.cmp(&x),
+                        (Some(_), None) => std::cmp::Ordering::Less,
+                        (None, Some(_)) => std::cmp::Ordering::Greater,
+                        (None, None) => std::cmp::Ordering::Equal,
+                    }
+                } else {
+                    let rank = |r: &StaffOptionRow| match (r.club_uid, r.wage) {
+                        (None, _) => (0u8, 0i64),
+                        (Some(_), Some(w)) => (1u8, w),
+                        (Some(_), None) => (2u8, 0i64),
+                    };
+                    rank(a).cmp(&rank(b))
+                },
+                StaffOptionOrder::Ability => {
+                    let ab = |r: &StaffOptionRow| if q.at_pa { r.pa } else { r.ca };
+                    match (ab(a), ab(b)) {
+                        (Some(x), Some(y)) => if desc { y.cmp(&x) } else { x.cmp(&y) },
+                        (Some(_), None) => std::cmp::Ordering::Less,
+                        (None, Some(_)) => std::cmp::Ordering::Greater,
+                        (None, None) => std::cmp::Ordering::Equal,
+                    }
+                }
+            };
+            primary
+                .then_with(|| b.score.total_cmp(&a.score))
                 .then_with(|| a.name.cmp(&b.name))
         });
         out.truncate(limit);
@@ -1438,7 +1516,7 @@ mod tests {
             Some(8000),
             &[(8, 16), (9, 16), (10, 15), (11, 15)],
         );
-        // Free agent scout (always realistic regardless of rep)
+        // Realistic free agent scout (within +1500 free-agent rep buffer of club rep 7000)
         insert_staff(
             &store,
             203,
@@ -1446,12 +1524,27 @@ mod tests {
             "1986-01-01",
             145,
             145,
-            8800,
+            8200,
             4,
             None,
             None,
             None,
             &[(8, 15), (9, 15), (10, 14), (11, 14)],
+        );
+        // Superstar unemployed scout (rep 9500 exceeds 7000 + 1500, so excluded in Realistic mode)
+        insert_staff(
+            &store,
+            204,
+            "Superstar Free Agent Scout",
+            "1978-01-01",
+            175,
+            175,
+            9500,
+            4,
+            None,
+            None,
+            None,
+            &[(8, 18), (9, 18), (10, 17), (11, 17)],
         );
 
         let all = store
@@ -1460,10 +1553,12 @@ mod tests {
                 at_pa: false,
                 above: 12.0,
                 limit: Some(10),
+                order: StaffOptionOrder::Score,
+                order_desc: None,
                 filters: StaffOptionFilters::default(),
             })
             .unwrap();
-        assert_eq!(all.len(), 3);
+        assert_eq!(all.len(), 4);
         assert_eq!(all[0].uid, 201);
 
         let realistic = store
@@ -1472,6 +1567,8 @@ mod tests {
                 at_pa: false,
                 above: 12.0,
                 limit: Some(10),
+                order: StaffOptionOrder::Score,
+                order_desc: None,
                 filters: StaffOptionFilters {
                     realistic_rep: true,
                     max_wage: Some(6000),
@@ -1488,14 +1585,16 @@ mod tests {
                 at_pa: false,
                 above: 12.0,
                 limit: Some(10),
+                order: StaffOptionOrder::Score,
+                order_desc: None,
                 filters: StaffOptionFilters {
                     free_agents_only: true,
                     ..Default::default()
                 },
             })
             .unwrap();
-        assert_eq!(free_only.len(), 1);
-        assert_eq!(free_only[0].uid, 203);
+        assert_eq!(free_only.len(), 2);
+        assert_eq!(free_only[0].uid, 204);
     }
 
     #[test]
@@ -1560,6 +1659,8 @@ mod tests {
                 at_pa: false,
                 above: 12.0,
                 limit: Some(10),
+                order: StaffOptionOrder::Score,
+                order_desc: None,
                 filters: StaffOptionFilters::default(),
             })
             .unwrap();
@@ -1573,6 +1674,8 @@ mod tests {
                 at_pa: true,
                 above: 12.0,
                 limit: Some(10),
+                order: StaffOptionOrder::Score,
+                order_desc: None,
                 filters: StaffOptionFilters::default(),
             })
             .unwrap();

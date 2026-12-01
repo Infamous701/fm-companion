@@ -82,28 +82,42 @@
   display: inline-flex;
   overflow: hidden;
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: 6px;
 }
 .squad-switch button {
   padding: 4px 12px;
   border: 0;
-  background: none;
+  background: var(--sunken);
   color: var(--muted);
   font: inherit;
   font-size: 0.8rem;
   cursor: pointer;
 }
-.squad-switch button[aria-pressed="true"] {
-  background: var(--accent-soft);
-  color: var(--accent);
+.squad-switch button + button {
+  border-left: 1px solid var(--border-strong);
+}
+.squad-switch button[aria-pressed="true"],
+.squad-switch button[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
   font-weight: 600;
 }
-.squad-switch button:hover:not([aria-pressed="true"]):not(:disabled) {
+.squad-switch button:hover:not([aria-pressed="true"]):not([aria-selected="true"]):not(:disabled) {
   color: var(--text);
 }
 .squad-switch button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+.squad-depth-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.squad-badge-future {
+  background: color-mix(in srgb, var(--info) 16%, transparent);
+  color: var(--info);
 }
 .squad-shape {
   padding: 4px 12px;

@@ -246,7 +246,9 @@ function Row({ row, dir, onSort }: { row: CompareRow; dir: SortDir | null; onSor
       {row.text.map((t, i) => {
         const v = row.values[i];
         const band = v !== null && row.scale ? (row.scale === "ability" ? abilityBand(v) : ratingBand(v)) : null;
-        const scoreSuffix = isRoleOrJob && t !== null && v !== null ? ` ${v.toFixed(1)}` : null;
+        const isRoleRow = row.key === "best_role" || row.key.startsWith("role_");
+        const scoreFmt = isRoleRow ? 2 : 1;
+        const scoreSuffix = isRoleOrJob && t !== null && v !== null ? ` ${v.toFixed(scoreFmt)}` : null;
         const roleLabel = scoreSuffix && t && t.endsWith(scoreSuffix) ? t.slice(0, -scoreSuffix.length) : null;
         return (
           <div
@@ -259,7 +261,7 @@ function Row({ row, dir, onSort }: { row: CompareRow; dir: SortDir | null; onSor
             ) : roleLabel && v !== null ? (
               <span className="cmp-role-cell">
                 <span className="cmp-role-name">{roleLabel}</span>
-                <span className={`cmp-role-score rated ${ratingBand(v)}`}>{v.toFixed(1)}</span>
+                <span className={`cmp-role-score rated ${ratingBand(v)}`}>{v.toFixed(scoreFmt)}</span>
               </span>
             ) : band ? (
               <span className={`rated ${band}${row.scale === "rating" && v !== null && isTopRating(v) ? " top" : ""}`}>{t}</span>

@@ -24,6 +24,10 @@ pub enum OptionOrder {
     Cheapest,
     /// Lowest weekly wage first (unknown/none last; ties by role rating).
     Wage,
+    /// Earliest contract expiry first (unknown/none last; ties by role rating).
+    Contract,
+    /// Highest CA / 3Y Forecast / PA first (ties by role rating).
+    Ability,
 }
 
 /// What else the targets must be: an age range, a contract that is running out, listed by their club, a wonderkid.
@@ -82,9 +86,12 @@ pub struct OptionsQuery {
     pub max_wage: Option<i64>,
     /// How many rows, 1 to `MAX_OPTIONS`.
     pub limit: u32,
-    /// Sort order (`score`, `youngest`, `cheapest`, `wage`).
+    /// Sort order (`score`, `youngest`, `cheapest`, `wage`, `contract`, `ability`).
     #[serde(default)]
     pub order: OptionOrder,
+    /// Sort direction override (`true` = descending, `false` = ascending; `None` uses the column's natural default).
+    #[serde(default)]
+    pub order_desc: Option<bool>,
     pub filters: OptionFilters,
 }
 
@@ -218,13 +225,28 @@ impl Store {
             }
         };
         let age = crate::query::age_expr(&today);
+        let ability_col = if q.forecast {
+            "COALESCE(pl.forecast_ca, pl.current_ability)"
+        } else if q.at_pa {
+            "pl.potential_ability"
+        } else {
+            "pl.current_ability"
+        };
+        let desc = q.order_desc.unwrap_or(matches!(q.order, OptionOrder::Score | OptionOrder::Ability));
+        let dir = if desc { "DESC" } else { "ASC" };
         let order_sql = match q.order {
-            OptionOrder::Score => format!("{eff} DESC, r.person_uid"),
-            OptionOrder::Youngest => format!("({age}) IS NULL, ({age}) ASC, {eff} DESC, r.person_uid"),
-            OptionOrder::Cheapest => format!(
-                "CASE WHEN c.club_uid IS NULL THEN 0 WHEN pl.value IS NULL THEN 2 ELSE 1 END, pl.value ASC, {eff} DESC, r.person_uid"
-            ),
-            OptionOrder::Wage => format!("c.weekly_wage IS NULL, c.weekly_wage ASC, {eff} DESC, r.person_uid"),
+            OptionOrder::Score => format!("{eff} {dir}, r.person_uid"),
+            OptionOrder::Youngest => format!("({age}) IS NULL, ({age}) {dir}, {eff} DESC, r.person_uid"),
+            OptionOrder::Cheapest => if desc {
+                format!("pl.value IS NULL, pl.value DESC, {eff} DESC, r.person_uid")
+            } else {
+                format!(
+                    "CASE WHEN c.club_uid IS NULL THEN 0 WHEN pl.value IS NULL THEN 2 ELSE 1 END, pl.value ASC, {eff} DESC, r.person_uid"
+                )
+            },
+            OptionOrder::Wage => format!("c.weekly_wage IS NULL, c.weekly_wage {dir}, {eff} DESC, r.person_uid"),
+            OptionOrder::Contract => format!("c.expires_on IS NULL, c.expires_on {dir}, {eff} DESC, r.person_uid"),
+            OptionOrder::Ability => format!("{ability_col} {dir}, {eff} DESC, r.person_uid"),
         };
         let contract_window: Option<String> = q
             .filters

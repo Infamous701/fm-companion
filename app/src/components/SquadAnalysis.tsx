@@ -90,23 +90,14 @@ export function SquadAnalysis({
     onPinned(pinned.filter((p) => p.uid !== uid));
   };
 
-  const hasDecodedTactic = Boolean(
-    view.tactic?.mentality || (view.tactic?.instructions.length ?? 0) > 0,
-  );
-
   return (
     <div className="sa-view">
-      {!hasDecodedTactic && (
-        <p className="muted sa-tactic-notice">
-          Save in FM and press Update to read mentality &amp; team instructions for tactic-fit checks.
-        </p>
-      )}
-
       <div className="sa-top-grid" data-cols={view.current_formation ? "3" : "2"}>
         {view.current_formation && (
           <FormationPreviewCard
             formation={view.current_formation}
             heading="Your Formation"
+            rank={view.current_formation_rank}
             mode={view.mode}
             onOpen={onOpen}
           />
@@ -157,19 +148,17 @@ export function SquadAnalysis({
                 return (
                   <span key={pin.uid} className="sa-pin-chip">
                     <span className="sa-pin-name">{pl.short_name}</span>
-                    <select
-                      className="sa-pin-pos"
-                      aria-label={`Position for ${pl.name}`}
+                    <Dropdown
+                      label={`Position for ${pl.name}`}
                       value={pin.position ?? ""}
-                      onChange={(e) => updatePinPosition(pin.uid, e.target.value)}
-                    >
-                      <option value="">Any ({pl.positions.slice(0, 3).join("/")})</option>
-                      {pl.positions.map((pos) => (
-                        <option key={pos} value={pos}>
-                          {pos}
-                        </option>
-                      ))}
-                    </select>
+                      options={[
+                        { value: "", label: `Any (${pl.positions.slice(0, 3).join("/")})` },
+                        ...pl.positions.map((pos) => ({ value: pos, label: pos })),
+                      ]}
+                      onChange={(pos) => updatePinPosition(pin.uid, pos)}
+                      width="132px"
+                      showLabel={false}
+                    />
                     <button
                       type="button"
                       className="sa-pin-remove"
@@ -338,6 +327,9 @@ export function SquadAnalysis({
                       <tr className="sa-current-row">
                         <td>
                           <div className="sa-form-name">
+                            {view.current_formation_rank !== null && (
+                              <span className="sa-rank">#{view.current_formation_rank}</span>
+                            )}
                             <span>{cur.name}</span>
                             <span className="sa-current-badge">Current</span>
                           </div>
@@ -423,7 +415,7 @@ export function SquadAnalysis({
             {(
               [
                 ["all", "All"],
-                ["tactic_fit", "Tactic Fit"],
+                ["tactic_fit", "Formation"],
                 ["depth", "Depth & Roles"],
                 ["lifecycle", "Lifecycle"],
               ] as [ConcernFilter, string][]
@@ -746,11 +738,13 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
 function FormationPreviewCard({
   formation,
   heading,
+  rank,
   mode,
   onOpen,
 }: {
   formation: FormationFit;
   heading: string;
+  rank?: number | null;
   mode: SquadMode;
   onOpen: (uid: number) => void;
 }) {
@@ -761,6 +755,7 @@ function FormationPreviewCard({
       <div className="sa-card-head">
         <h3>
           {heading} <span className="muted">· {formation.name}</span>
+          {rank != null && <span className="sa-rank"> #{rank}</span>}
         </h3>
         <span className="muted">{modeLabel}</span>
       </div>

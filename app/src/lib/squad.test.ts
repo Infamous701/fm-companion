@@ -204,13 +204,13 @@ describe("every position on the pitch", () => {
   it("scores an unused position's targets in each one's best role against our best there", () => {
     const o = { position: "AMC", depth: [entry(2, "Shadow Striker", 16.2), entry(3, "Advanced Playmaker", 15.1)] } as unknown as OtherPosition;
     expect(otherTarget(o)).toEqual({ position: "AMC", role: null, bar: 16.2, who: "P2" });
-    expect(targetHint(otherTarget(o), true)).toBe("Players elsewhere rated 15+ at AMC who score above P2, your best here (16.2), each in his best role there, judged at PA.");
+    expect(targetHint(otherTarget(o), true)).toBe("Players elsewhere rated 15+ at AMC who score above P2, your best here (16.20), each in his best role there, judged at PA.");
   });
   it("scores a picked role against the club's best in it", () => {
     const rows = [entry(7, "Poacher", 15.9), entry(8, "Poacher", 15.0)] as never[];
     const t = roleTarget("ST", "Poacher", rows);
     expect(t).toEqual({ position: "ST", role: "Poacher", bar: 15.9, who: "P7", picked: true });
-    expect(targetHint(t, false)).toBe("Players elsewhere rated 15+ at ST who score above P7 (15.9), your best here as Poacher, judged today.");
+    expect(targetHint(t, false)).toBe("Players elsewhere rated 15+ at ST who score above P7 (15.90), your best here as Poacher, judged today.");
     const none = roleTarget("ST", "Poacher", []);
     expect(none.bar).toBeNull();
     expect(targetHint(none, true)).toContain("Your club has no player rated 15+ at ST to beat as Poacher.");
@@ -284,7 +284,7 @@ describe("better options", () => {
   });
 
   it("shows how far above the starter a player is", () => {
-    expect(gapLabel(16.5, 15.8)).toBe("+0.7");
+    expect(gapLabel(16.5, 15.8)).toBe("+0.70");
     expect(gapLabel(16, null)).toBe("");
   });
 
@@ -401,13 +401,13 @@ describe("multi-role transfer targets", () => {
   it("describes 2 and 3+ selected roles in targetHint", () => {
     expect(
       targetHint({ position: "ST", role: null, roles: ["Poacher", "Target Forward"], bar: 16.8, who: "Isak" }, false),
-    ).toBe("Players elsewhere rated 15+ at ST who score above Isak (16.8) in Poacher or Target Forward, judged today.");
+    ).toBe("Players elsewhere rated 15+ at ST who score above Isak (16.80) in Poacher or Target Forward, judged today.");
     expect(
       targetHint(
         { position: "ST", role: null, roles: ["Poacher", "Target Forward", "Centre Forward"], bar: 16.8, who: "Isak" },
         true,
       ),
-    ).toBe("Players elsewhere rated 15+ at ST who score above Isak (16.8) in 3 selected roles, judged at PA.");
+    ).toBe("Players elsewhere rated 15+ at ST who score above Isak (16.80) in 3 selected roles, judged at PA.");
     expect(
       targetHint({ position: "ST", role: null, roles: ["Poacher", "Target Forward"], bar: null, who: null }, false),
     ).toBe("Players elsewhere rated 15+ at ST, best of Poacher or Target Forward, judged today. Your club has no player to beat here.");

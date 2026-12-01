@@ -550,7 +550,7 @@ fn tweak(d: &mut ScanData, uid: u32, f: impl FnOnce(&mut fm_store::Person)) {
 fn better_than_the_striker(s: &Store, at_pa: bool) -> OptionsQuery {
     let v = if at_pa { squad_in_pa(s, &SHAPE_442) } else { squad_in(s, &SHAPE_442) };
     let st = v.slots.iter().find(|x| x.position == "ST").unwrap().starter.clone().expect("a striker");
-    OptionsQuery { position: "ST".into(), role: Some(st.role), roles: Vec::new(), above: Some(st.score), at_pa, forecast: false, max_value: None, max_wage: None, limit: 50, order: Default::default(), filters: OptionFilters::default() }
+    OptionsQuery { position: "ST".into(), role: Some(st.role), roles: Vec::new(), above: Some(st.score), at_pa, forecast: false, max_value: None, max_wage: None, limit: 50, order: Default::default(), order_desc: None, filters: OptionFilters::default() }
 }
 
 fn uids(rows: &[fm_store::OptionRow]) -> Vec<u32> {
@@ -711,7 +711,7 @@ fn no_tactic_means_no_other_positions() {
 }
 
 fn amc_query(above: Option<f64>) -> OptionsQuery {
-    OptionsQuery { position: "AMC".into(), role: None, roles: Vec::new(), above, at_pa: false, forecast: false, max_value: None, max_wage: None, limit: 50, order: Default::default(), filters: OptionFilters::default() }
+    OptionsQuery { position: "AMC".into(), role: None, roles: Vec::new(), above, at_pa: false, forecast: false, max_value: None, max_wage: None, limit: 50, order: Default::default(), order_desc: None, filters: OptionFilters::default() }
 }
 
 #[test]
@@ -1126,6 +1126,7 @@ fn multi_role_options_match_best_of_selected_roles() {
         max_wage: None,
         limit: 50,
         order: Default::default(),
+        order_desc: None,
         filters: OptionFilters::default(),
     };
     let rows = s.squad_options(&q_both).unwrap();

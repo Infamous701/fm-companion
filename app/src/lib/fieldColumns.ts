@@ -63,10 +63,12 @@ export function showValue(def: FieldDef, value: Value | undefined): Shown {
   if (typeof value === "boolean") return { ...plain(value ? "Yes" : "No"), flag: value ? "yes" : "no" };
   if (typeof value === "number") {
     const rated = isRated(def.key);
-    const decimal = isRoleField(def.key) || isStaffJobField(def.key);
+    const isRole = isRoleField(def.key);
+    const isJob = isStaffJobField(def.key);
+    const decimal = isRole || isJob;
     const bandVal = decimal ? Math.round(value) : value;
     return {
-      ...plain(decimal ? value.toFixed(1) : formatNumber(value)),
+      ...plain(isRole ? value.toFixed(2) : isJob ? value.toFixed(1) : formatNumber(value)),
       band: rated ? ratingBand(bandVal) : null,
       top: rated && isTopRating(bandVal),
     };

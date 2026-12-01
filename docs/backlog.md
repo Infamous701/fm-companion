@@ -33,8 +33,6 @@ Today `--v1`–`--v5` are defined once in `:root` and shared across all dark and
 
 ### UI polish items from design review (deferred 2026-11-28)
 
-- **Unify segmented controls & tab styles**: Consolidate `.squad-switch` (pill soft-tint switch on Squad toolbar & Transfer Targets) with `.seg` (solid `--accent` fill used in Player Profile, Compare, Filter Panel, and Settings) so mode/scope switches share one visual language across dark and light themes.
-- **Squad Depth panel cover verdict**: Display `coverLabel(slot.cover, slot.needed)` and `Future cover` badges beside the `Squad Depth · <POS>` heading (matching the status pills in `StaffSquad.tsx`) to tie the pitch coverage ring directly to the depth table.
 - **Shortlists double-sidebar on narrower screens**: On viewports under ~1500px, open the Shortlists Filter panel as an overlay drawer instead of stacking the `260px` lists sidebar beside the `360px` filter panel.
 
 ### Out-of-possession roles (parked 2026-11-15: no scoring rule holds on a second club; not shown in the app)

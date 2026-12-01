@@ -79,7 +79,7 @@ describe("comparing players", () => {
 
   it("names the best role and judges it by its score", () => {
     const r = row(s, "best_role");
-    expect(r.text).toEqual(["Advanced Forward (ST) 18.1", "Poacher (ST) 17.6"]);
+    expect(r.text).toEqual(["Advanced Forward (ST) 18.14", "Poacher (ST) 17.60"]);
     expect(r.values).toEqual([18.14, 17.6]);
     expect(playerSections([player({ uid: 3, name: "C", ca: 1, pa: 1 })], fmt).some((x) => x.title === "Roles")).toBe(false);
   });
@@ -101,9 +101,9 @@ describe("comparing players", () => {
     const x = withRoles(1, [["Poacher", 17.0], ["Target Man", 15.0]], [["Free Role", 17.8], ["Enganche", 12.0]]);
     const y = withRoles(2, [["Poacher", 16.0]], []);
     const t = playerSections([x, y], fmt);
-    expect(row(t, "best_role").text).toEqual(["Free Role (AMC) 17.8", "Poacher (ST) 16.0"]);
-    expect(row(t, "role_2").text).toEqual(["Poacher (ST) 17.0", null]);
-    expect(row(t, "role_3").text).toEqual(["Target Man (ST) 15.0", null]);
+    expect(row(t, "best_role").text).toEqual(["Free Role (AMC) 17.80", "Poacher (ST) 16.00"]);
+    expect(row(t, "role_2").text).toEqual(["Poacher (ST) 17.00", null]);
+    expect(row(t, "role_3").text).toEqual(["Target Man (ST) 15.00", null]);
     // only the single best score of all the role rows is highlighted
     expect(row(t, "best_role").bestAt).toEqual([0]);
     expect(row(t, "role_2").bestAt).toEqual([]);

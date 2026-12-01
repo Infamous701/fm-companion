@@ -19,6 +19,7 @@ import { loadJson, saveJson } from "../lib/persist";
 import { abilityBand, ratingBand } from "../lib/ratings";
 import {
   CONTRACT_WINDOWS,
+  coverLabel,
   depthEntryTeamLabel,
   depthTeamGroups,
   filterDepthByStatus,
@@ -56,9 +57,25 @@ const TAB_KEY = "squad.tab";
 const SELECTED_KEY = "squad.selected";
 const PANEL_KEY = "squad.panel";
 const STAFF_CATEGORY_KEY = "squad.staff.category";
+const ANALYSIS_BACKLINE_KEY = "squad.analysis.backLine";
+const ANALYSIS_ASYMMETRIC_KEY = "squad.analysis.asymmetric";
+const DEPTH_STATUS_KEY = "squad.depth.status";
 const isView = (v: unknown): v is SquadViewChoice => v === "now" || v === "forecast" || v === "pa";
 const isTab = (v: unknown): v is SquadTab => v === "players" || v === "analysis" || v === "staff";
 const isPanel = (v: unknown): v is "depth" | "options" => v === "depth" || v === "options";
+const isBackLine = (v: unknown): v is BackLineFilter => v === "all" || v === "back4" || v === "back3_or5";
+const isBool = (v: unknown): v is boolean => typeof v === "boolean";
+const isDepthStatus = (v: unknown): v is DepthStatusFilters => {
+  if (typeof v !== "object" || v === null) return false;
+  const o = v as Record<string, unknown>;
+  return (
+    typeof o.contract_ending === "boolean" &&
+    typeof o.contract_ending_months === "number" &&
+    Number.isFinite(o.contract_ending_months) &&
+    typeof o.transfer_listed === "boolean" &&
+    typeof o.loan_listed === "boolean"
+  );
+};
 const isStaffCategory = (v: unknown): v is StaffCategoryTab =>
   v === "Coaching" || v === "Recruitment" || v === "Medical";
 const isCapsMap = (v: unknown): v is Record<string, number> =>
@@ -89,13 +106,23 @@ export function Squad() {
   const [staffLoad, setStaffLoad] = useState<StaffLoad>({ state: "loading" });
   const [club, setClub] = useState<ClubRow | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [analysisAttempt, setAnalysisAttempt] = useState(0);
+  const [staffAttempt, setStaffAttempt] = useState(0);
   // today's scores or everyone at his potential, remembered between visits
   const [mode, setMode] = useState<SquadViewChoice>(() => loadJson(VIEW_KEY, "now", isView));
   const [tab, setTab] = useState<SquadTab>(() => loadJson(TAB_KEY, "players", isTab));
   const [analysisVisited, setAnalysisVisited] = useState<boolean>(() => tab === "analysis");
-  const [backLine, setBackLine] = useState<BackLineFilter>("all");
-  const [allowAsymmetric, setAllowAsymmetric] = useState<boolean>(false);
+  const [backLine, setBackLine] = useState<BackLineFilter>(() =>
+    loadJson(ANALYSIS_BACKLINE_KEY, "all", isBackLine),
+  );
+  const [allowAsymmetric, setAllowAsymmetric] = useState<boolean>(() =>
+    loadJson(ANALYSIS_ASYMMETRIC_KEY, false, isBool),
+  );
+  const [depthStatus, setDepthStatus] = useState<DepthStatusFilters>(() =>
+    loadJson(DEPTH_STATUS_KEY, NO_DEPTH_STATUS, isDepthStatus),
+  );
   const [pinned, setPinned] = useState<PinnedPlayer[]>([]);
+  const [pinnedClubUid, setPinnedClubUid] = useState<number | null>(null);
   const [staffVisited, setStaffVisited] = useState<boolean>(() => tab === "staff");
   // what is picked on the pitch: a slot (and its position, so a new scan or tab switch keeps the same position on show)
   const [selected, setSelected] = useState<Picked>(() =>
@@ -121,6 +148,18 @@ export function Squad() {
     saveJson(STAFF_CATEGORY_KEY, next);
     setStaffCategory(next);
   };
+  const chooseBackLine = (next: BackLineFilter) => {
+    saveJson(ANALYSIS_BACKLINE_KEY, next);
+    setBackLine(next);
+  };
+  const chooseAllowAsymmetric = (next: boolean) => {
+    saveJson(ANALYSIS_ASYMMETRIC_KEY, next);
+    setAllowAsymmetric(next);
+  };
+  const chooseDepthStatus = (next: DepthStatusFilters) => {
+    saveJson(DEPTH_STATUS_KEY, next);
+    setDepthStatus(next);
+  };
 
   useEffect(() => {
     setClub(null); // never show the last club's facts under a new scan's club
@@ -130,15 +169,24 @@ export function Squad() {
     let cancelled = false;
     api
       .squad(mode)
-      .then((value) => {
+      .then(async (value) => {
         if (cancelled) return;
-        setLoad({ state: "ready", value });
+        let nextClub: ClubRow | null | undefined = undefined;
         if (value && club?.uid !== value.club_uid) {
-          api
+          // Load club facts before exposing the squad so BetterOptions gets balance on first render
+          // (no double-query or "no limit" flash) and ClubStrip does not shift the layout.
+          nextClub = await api
             .clubProfile(value.club_uid)
-            .then((p) => !cancelled && setClub(p?.club ?? null))
-            .catch(() => !cancelled && setClub(null)); // the card is extra: the squad stands without it
+            .then((p) => p?.club ?? null)
+            .catch(() => null);
         }
+        if (cancelled) return;
+        if (value && pinnedClubUid !== null && pinnedClubUid !== value.club_uid) {
+          setPinned([]);
+        }
+        if (value) setPinnedClubUid(value.club_uid);
+        if (nextClub !== undefined) setClub(nextClub);
+        setLoad({ state: "ready", value });
       })
       .catch((e) => !cancelled && setLoad({ state: "error", message: message(e) }));
     return () => {
@@ -162,7 +210,7 @@ export function Squad() {
     return () => {
       cancelled = true;
     };
-  }, [analysisVisited, dataVersion, attempt, mode, backLine, allowAsymmetric, pinned]);
+  }, [analysisVisited, dataVersion, attempt, analysisAttempt, mode, backLine, allowAsymmetric, pinned]);
 
   useEffect(() => {
     if (!staffVisited) return;
@@ -181,7 +229,7 @@ export function Squad() {
     return () => {
       cancelled = true;
     };
-  }, [staffVisited, dataVersion, attempt, mode]);
+  }, [staffVisited, dataVersion, attempt, staffAttempt, mode]);
 
   const chooseMode = (m: SquadViewChoice) => {
     saveJson(VIEW_KEY, m);
@@ -252,16 +300,29 @@ export function Squad() {
           {analysisLoad.state === "loading" ? (
             <p className="muted">Analyzing your squad…</p>
           ) : analysisLoad.state === "error" ? (
-            <p className="field-error">{analysisLoad.message}</p>
+            <section className="card problem" role="alert">
+              <h2>Squad analysis could not be loaded</h2>
+              <p>{analysisLoad.message}</p>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setAnalysisLoad({ state: "loading" });
+                  setAnalysisAttempt((n) => n + 1);
+                }}
+              >
+                Try again
+              </button>
+            </section>
           ) : analysisLoad.value === null ? (
             <p className="muted">{NO_CLUB_TEXT}.</p>
           ) : (
             <SquadAnalysis
               view={analysisLoad.value}
               backLine={backLine}
-              onBackLine={setBackLine}
+              onBackLine={chooseBackLine}
               allowAsymmetric={allowAsymmetric}
-              onAllowAsymmetric={setAllowAsymmetric}
+              onAllowAsymmetric={chooseAllowAsymmetric}
               pinned={pinned}
               onPinned={setPinned}
               onOpen={(uid) => setOpenPerson({ kind: "player", uid })}
@@ -274,11 +335,25 @@ export function Squad() {
           {staffLoad.state === "loading" ? (
             <p className="muted">Loading backroom staff…</p>
           ) : staffLoad.state === "error" ? (
-            <p className="field-error">{staffLoad.message}</p>
+            <section className="card problem" role="alert">
+              <h2>Backroom staff could not be loaded</h2>
+              <p>{staffLoad.message}</p>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setStaffLoad({ state: "loading" });
+                  setStaffAttempt((n) => n + 1);
+                }}
+              >
+                Try again
+              </button>
+            </section>
           ) : staffLoad.value === null ? (
             <p className="muted">{NO_CLUB_TEXT}.</p>
           ) : (
             <StaffSquad
+              key={staffLoad.value.club_uid}
               view={staffLoad.value}
               club={thisClub}
               category={staffCategory}
@@ -317,6 +392,8 @@ export function Squad() {
             other={other}
             panel={panel}
             onPanel={choosePanel}
+            depthStatus={depthStatus}
+            onDepthStatus={chooseDepthStatus}
             onOpen={(uid) => setOpenPerson({ kind: "player", uid })}
           />
         </div>
@@ -469,14 +546,14 @@ function SquadToolbar({
   return (
     <div className="squad-toolbar">
       <div className="squad-toolbar-left">
-        <div className="squad-switch" role="group" aria-label="Squad view">
-          <button type="button" aria-pressed={tab === "players"} onClick={() => onTab("players")}>
+        <div className="squad-switch" role="tablist" aria-label="Squad view">
+          <button type="button" role="tab" aria-selected={tab === "players"} onClick={() => onTab("players")}>
             Players
           </button>
-          <button type="button" aria-pressed={tab === "analysis"} onClick={() => onTab("analysis")}>
+          <button type="button" role="tab" aria-selected={tab === "analysis"} onClick={() => onTab("analysis")}>
             Analysis
           </button>
-          <button type="button" aria-pressed={tab === "staff"} onClick={() => onTab("staff")}>
+          <button type="button" role="tab" aria-selected={tab === "staff"} onClick={() => onTab("staff")}>
             Staff
           </button>
         </div>
@@ -486,11 +563,11 @@ function SquadToolbar({
         <div
           className="squad-switch"
           role="group"
-          aria-label={tab === "players" ? "Judge the squad" : "Judge staff"}
+          aria-label={tab === "staff" ? "Judge staff" : "Judge the squad"}
           title={
-            tab === "players"
-              ? "CA: current attributes. Forecast: expected attributes in 3 years. PA: projected attributes if they reach their potential (not a forecast; can lower an older player's score)."
-              : "CA: current attributes. PA: projected attributes if they reach their potential."
+            tab === "staff"
+              ? "CA: current attributes. PA: projected attributes if they reach their potential."
+              : "CA: current attributes. Forecast: expected attributes in 3 years. PA: projected attributes if they reach their potential (not a forecast; can lower an older player's score)."
           }
         >
           {SQUAD_VIEWS.filter((o) => tab !== "staff" || o.value !== "forecast").map((o) => {
@@ -616,6 +693,8 @@ function RankPanel({
   atPa,
   mode,
   gameDate,
+  status,
+  onStatus,
   rolePicker,
   onOpen,
 }: {
@@ -626,12 +705,13 @@ function RankPanel({
   atPa: boolean;
   mode: SquadMode;
   gameDate?: string;
+  status: DepthStatusFilters;
+  onStatus: (next: DepthStatusFilters) => void;
   rolePicker?: React.ReactNode;
   onOpen: (uid: number) => void;
 }) {
   const { money } = useApp();
   const [teams, setTeams] = useState<string[]>([]);
-  const [status, setStatus] = useState<DepthStatusFilters>(NO_DEPTH_STATUS);
   const rows = filterDepthByStatus(filterDepthByTeams(depth, teams), status, gameDate);
   const abilityLabel = mode === "forecast" ? "3Y" : atPa ? "PA" : "CA";
   return (
@@ -642,7 +722,7 @@ function RankPanel({
         </h3>
         {rolePicker}
       </div>
-      <DepthFilters depth={depth} selectedTeams={teams} onTeams={setTeams} status={status} onStatus={setStatus} />
+      <DepthFilters depth={depth} selectedTeams={teams} onTeams={setTeams} status={status} onStatus={onStatus} />
       {depth.length === 0 ? (
         <p className="muted">{slotEmptyText()}</p>
       ) : rows.length === 0 ? (
@@ -688,7 +768,7 @@ function RankPanel({
                 <td className="num squad-age">{e.wage == null ? "" : formatWage(e.wage, money)}</td>
                 <td className="squad-contract">{e.contract_expires ? formatMonthYear(e.contract_expires) : ""}</td>
                 <td className={`num rated ${abilityBand(e.ability)}`}>{e.ability}</td>
-                <td className={`num rated ${ratingBand(e.score)}`}>{e.score.toFixed(1)}</td>
+                <td className={`num rated ${ratingBand(e.score)}`}>{e.score.toFixed(2)}</td>
               </tr>
             ))}
           </tbody>
@@ -709,6 +789,8 @@ function SidePanels({
   other,
   panel,
   onPanel,
+  depthStatus,
+  onDepthStatus,
   onOpen,
 }: {
   view: SquadView;
@@ -717,6 +799,8 @@ function SidePanels({
   other: OtherPosition | null;
   panel: "depth" | "options";
   onPanel: (p: "depth" | "options") => void;
+  depthStatus: DepthStatusFilters;
+  onDepthStatus: (next: DepthStatusFilters) => void;
   onOpen: (uid: number) => void;
 }) {
   const { dataVersion } = useApp();
@@ -773,11 +857,11 @@ function SidePanels({
   return (
     <div className="squad-panels-grid" data-active-panel={panel}>
       <div className="squad-panel-bar squad-panel-bar-narrow">
-        <div className="squad-switch squad-panel-tabs" role="group" aria-label="Panel">
-          <button type="button" aria-pressed={panel === "depth"} onClick={() => onPanel("depth")}>
+        <div className="squad-switch squad-panel-tabs" role="tablist" aria-label="Panel">
+          <button type="button" role="tab" aria-selected={panel === "depth"} onClick={() => onPanel("depth")}>
             {other || role !== null ? "Squad" : "Depth"}
           </button>
-          <button type="button" aria-pressed={panel === "options"} onClick={() => onPanel("options")}>
+          <button type="button" role="tab" aria-selected={panel === "options"} onClick={() => onPanel("options")}>
             Transfer targets
           </button>
         </div>
@@ -785,14 +869,14 @@ function SidePanels({
       <div className="squad-col-depth">
         {role !== null ? (
           ready ? (
-            <RankPanel position={position} note={`as ${role}`} depth={ready.rows} slots={view.slots} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} rolePicker={rolePicker} onOpen={onOpen} />
+            <RankPanel position={position} note={`as ${role}`} depth={ready.rows} slots={view.slots} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} status={depthStatus} onStatus={onDepthStatus} rolePicker={rolePicker} onOpen={onOpen} />
           ) : (
             <p className="muted">Looking…</p>
           )
         ) : other ? (
-          <RankPanel position={other.position} note="not in your formation" depth={other.depth} slots={view.slots} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} rolePicker={rolePicker} onOpen={onOpen} />
+          <RankPanel position={other.position} note="not in your formation" depth={other.depth} slots={view.slots} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} status={depthStatus} onStatus={onDepthStatus} rolePicker={rolePicker} onOpen={onOpen} />
         ) : (
-          slot && <DepthPanel key={slot.index} slot={slot} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} rolePicker={rolePicker} onOpen={onOpen} />
+          slot && <DepthPanel key={slot.index} slot={slot} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} status={depthStatus} onStatus={onDepthStatus} rolePicker={rolePicker} onOpen={onOpen} />
         )}
       </div>
       <div className="squad-col-options">
@@ -811,6 +895,8 @@ function DepthPanel({
   atPa,
   mode,
   gameDate,
+  status,
+  onStatus,
   rolePicker,
   onOpen,
 }: {
@@ -818,23 +904,36 @@ function DepthPanel({
   atPa: boolean;
   mode: SquadMode;
   gameDate?: string;
+  status: DepthStatusFilters;
+  onStatus: (next: DepthStatusFilters) => void;
   rolePicker?: React.ReactNode;
   onOpen: (uid: number) => void;
 }) {
   const { money } = useApp();
   const [teams, setTeams] = useState<string[]>([]);
-  const [status, setStatus] = useState<DepthStatusFilters>(NO_DEPTH_STATUS);
   const rows = filterDepthByStatus(filterDepthByTeams(slot.depth, teams), status, gameDate);
   const abilityLabel = mode === "forecast" ? "3Y" : atPa ? "PA" : "CA";
+  const coverTone = slot.cover === "Covered" ? "covered" : slot.cover === "Thin" ? "thin" : "missing";
+  const coverText = slot.cover === "Covered" ? "Covered" : slot.cover === "Thin" ? "Thin" : "No depth";
   return (
     <section className="card squad-depth" aria-label={`Depth at ${slot.position}`}>
       <div className="squad-depth-head">
-        <h3>
-          Squad Depth <span className="muted">· {slot.position}</span>
-        </h3>
+        <div className="squad-depth-title-row">
+          <h3>
+            Squad Depth <span className="muted">· {slot.position}</span>
+          </h3>
+          <span className={`staff-badge staff-badge-${coverTone}`} title={coverLabel(slot.cover, slot.needed)}>
+            {coverText}
+          </span>
+          {slot.future_cover && (
+            <span className="staff-badge squad-badge-future" title="Youth or B-team prospect covers this slot">
+              Future cover
+            </span>
+          )}
+        </div>
         {rolePicker}
       </div>
-      <DepthFilters depth={slot.depth} selectedTeams={teams} onTeams={setTeams} status={status} onStatus={setStatus} />
+      <DepthFilters depth={slot.depth} selectedTeams={teams} onTeams={setTeams} status={status} onStatus={onStatus} />
       {slot.depth.length === 0 ? (
         <p className="muted">{slotEmptyText()}</p>
       ) : rows.length === 0 ? (
@@ -883,7 +982,7 @@ function DepthPanel({
                 <td className="num squad-age">{e.wage == null ? "" : formatWage(e.wage, money)}</td>
                 <td className="squad-contract">{e.contract_expires ? formatMonthYear(e.contract_expires) : ""}</td>
                 <td className={`num rated ${abilityBand(e.ability)}`}>{e.ability}</td>
-                <td className={`num rated ${ratingBand(e.score)}`}>{e.score.toFixed(1)}</td>
+                <td className={`num rated ${ratingBand(e.score)}`}>{e.score.toFixed(2)}</td>
               </tr>
             ))}
           </tbody>

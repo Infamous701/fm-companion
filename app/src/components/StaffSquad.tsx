@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type {
   ClubRow,
   StaffAreaSummary,
+  StaffOptionOrder,
   StaffOptionRow,
   StaffSquadView,
 } from "../bindings";
@@ -11,6 +12,7 @@ import { formatMonthYear } from "../lib/format";
 import { attributeLabel } from "../lib/groups";
 import { preferredJobName, staffJobLabel } from "../lib/jobs";
 import { WAGE_PERIODS, formatWage } from "../lib/money";
+import { useNav } from "../lib/nav";
 import { loadJson, saveJson } from "../lib/persist";
 import { abilityBand, ratingBand } from "../lib/ratings";
 import { limitFromText, limitText } from "../lib/squad";
@@ -22,20 +24,27 @@ import {
   isExpiringSoon,
   roleCapLabel,
   STAFF_CATEGORIES,
+  staffTargetsAsk,
   topLevelRoles,
   type EffectiveRoleStatus,
   type StaffCategoryTab,
 } from "../lib/staffSquad";
 import { ListBadge, ListPhoto } from "./Badge";
 import { CompareButton } from "./CompareButton";
+import { ArrowRightIcon } from "./Icons";
 import { Star } from "./Star";
 
 const TARGET_MODE_KEY = "squad.staff.options.mode";
+const TARGET_ORDER_KEY = "squad.staff.options.order";
+const TARGET_ORDER_DESC_KEY = "squad.staff.options.orderDesc";
 const FREE_ONLY_KEY = "squad.staff.options.free";
 const PREF_ONLY_KEY = "squad.staff.options.pref";
 
 type TargetMode = "anywhere" | "realistic";
 const isTargetMode = (v: unknown): v is TargetMode => v === "anywhere" || v === "realistic";
+const isStaffOrder = (v: unknown): v is StaffOptionOrder =>
+  v === "score" || v === "youngest" || v === "wage" || v === "ability";
+const defaultStaffOrderDesc = (o: StaffOptionOrder): boolean => o === "score" || o === "ability";
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -64,10 +73,17 @@ export function StaffSquad({
   onOpen: (uid: number) => void;
 }) {
   const { dataVersion, money } = useApp();
+  const { openStaff } = useNav();
   const [selectedByCat, setSelectedByCat] = useState<Record<string, string>>({});
   const [subAreaId, setSubAreaId] = useState<string | null>(null);
   const [targetMode, setTargetMode] = useState<TargetMode>(() =>
     loadJson(TARGET_MODE_KEY, "realistic", isTargetMode),
+  );
+  const [targetOrder, setTargetOrder] = useState<StaffOptionOrder>(() =>
+    loadJson(TARGET_ORDER_KEY, "score", isStaffOrder),
+  );
+  const [targetOrderDesc, setTargetOrderDesc] = useState<boolean>(() =>
+    loadJson(TARGET_ORDER_DESC_KEY, defaultStaffOrderDesc(loadJson(TARGET_ORDER_KEY, "score", isStaffOrder)), isBool),
   );
   const [freeOnly, setFreeOnly] = useState<boolean>(() => loadJson(FREE_ONLY_KEY, false, isBool));
   const [prefOnly, setPrefOnly] = useState<boolean>(() => loadJson(PREF_ONLY_KEY, false, isBool));
@@ -143,6 +159,8 @@ export function StaffSquad({
         at_pa: view.at_pa,
         above: aboveScore,
         limit: 12,
+        order: targetOrder,
+        order_desc: targetOrderDesc,
         filters: {
           free_agents_only: freeOnly,
           realistic_rep: realistic,
@@ -155,7 +173,7 @@ export function StaffSquad({
     return () => {
       cancelled = true;
     };
-  }, [activeArea?.id, view.at_pa, aboveScore, freeOnly, realistic, effectiveMaxWage, prefOnly, dataVersion]);
+  }, [activeArea?.id, view.at_pa, aboveScore, targetOrder, targetOrderDesc, freeOnly, realistic, effectiveMaxWage, prefOnly, dataVersion]);
 
   const chooseRole = (roleId: string) => {
     setSelectedByCat((prev) => ({ ...prev, [category]: roleId }));
@@ -178,6 +196,14 @@ export function StaffSquad({
   const chooseTargetMode = (m: TargetMode) => {
     saveJson(TARGET_MODE_KEY, m);
     setTargetMode(m);
+  };
+
+  const chooseTargetOrder = (next: StaffOptionOrder) => {
+    const nextDesc = targetOrder === next ? !targetOrderDesc : defaultStaffOrderDesc(next);
+    saveJson(TARGET_ORDER_KEY, next);
+    saveJson(TARGET_ORDER_DESC_KEY, nextDesc);
+    setTargetOrder(next);
+    setTargetOrderDesc(nextDesc);
   };
 
   const toggleFree = () => {
@@ -434,8 +460,8 @@ export function StaffSquad({
                       onClick={() => chooseTargetMode("realistic")}
                       title={
                         club?.reputation_level
-                          ? "Keeps contracted staff within your club's realistic reputation reach and optional wage cap (free agents always pass)."
-                          : "Keeps contracted staff within realistic club reputation reach and optional wage cap."
+                          ? "Keeps staff (including free agents) within your club's realistic reputation reach and optional wage cap."
+                          : "Keeps staff within realistic club reputation reach and optional wage cap."
                       }
                     >
                       Realistic
@@ -489,10 +515,46 @@ export function StaffSquad({
                           <th>Club</th>
                           <th>Job</th>
                           <th>Key Attrs</th>
-                          <th className="num">Age</th>
-                          <th className="num">CA/PA</th>
-                          <th className="num">{view.at_pa ? "PA score" : "Score"}</th>
-                          <th className="num">Wage</th>
+                          <th className="num" aria-sort={targetOrder === "youngest" ? (targetOrderDesc ? "descending" : "ascending") : "none"}>
+                            <button
+                              type="button"
+                              className={targetOrder === "youngest" ? "squad-sort-btn on" : "squad-sort-btn"}
+                              title="Sort by age (click again to reverse)"
+                              onClick={() => chooseTargetOrder("youngest")}
+                            >
+                              Age{targetOrder === "youngest" ? (targetOrderDesc ? " ↓" : " ↑") : ""}
+                            </button>
+                          </th>
+                          <th className="num" aria-sort={targetOrder === "ability" ? (targetOrderDesc ? "descending" : "ascending") : "none"}>
+                            <button
+                              type="button"
+                              className={targetOrder === "ability" ? "squad-sort-btn on" : "squad-sort-btn"}
+                              title={`Sort by ${view.at_pa ? "PA" : "CA"} (click again to reverse)`}
+                              onClick={() => chooseTargetOrder("ability")}
+                            >
+                              CA/PA{targetOrder === "ability" ? (targetOrderDesc ? " ↓" : " ↑") : ""}
+                            </button>
+                          </th>
+                          <th className="num" aria-sort={targetOrder === "score" ? (targetOrderDesc ? "descending" : "ascending") : "none"}>
+                            <button
+                              type="button"
+                              className={targetOrder === "score" ? "squad-sort-btn on" : "squad-sort-btn"}
+                              title="Sort by score (click again to reverse)"
+                              onClick={() => chooseTargetOrder("score")}
+                            >
+                              {view.at_pa ? "PA score" : "Score"}{targetOrder === "score" ? (targetOrderDesc ? " ↓" : " ↑") : ""}
+                            </button>
+                          </th>
+                          <th className="num" aria-sort={targetOrder === "wage" ? (targetOrderDesc ? "descending" : "ascending") : "none"}>
+                            <button
+                              type="button"
+                              className={targetOrder === "wage" ? "squad-sort-btn on" : "squad-sort-btn"}
+                              title="Sort by wage (click again to reverse)"
+                              onClick={() => chooseTargetOrder("wage")}
+                            >
+                              Wage{targetOrder === "wage" ? (targetOrderDesc ? " ↓" : " ↑") : ""}
+                            </button>
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
@@ -552,6 +614,20 @@ export function StaffSquad({
                       </tbody>
                     </table>
                   </div>
+                )}
+                {targets !== null && targets.length > 0 && openStaff && (
+                  <p className="squad-see-all">
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => {
+                        const ask = staffTargetsAsk(activeArea, view.at_pa, freeOnly, realistic, effectiveMaxWage, view.club_uid);
+                        openStaff(ask.filters, ask.columns);
+                      }}
+                    >
+                      See all in Staff <ArrowRightIcon />
+                    </button>
+                  </p>
                 )}
               </section>
             </div>

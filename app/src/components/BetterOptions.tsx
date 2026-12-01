@@ -37,8 +37,12 @@ import { Star } from "./Star";
 
 const MODE_KEY = "squad.options";
 const ORDER_KEY = "squad.options.order";
+const ORDER_DESC_KEY = "squad.options.orderDesc";
 const isMode = (v: unknown): v is OptionModeChoice => v === "anywhere" || v === "realistic";
-const isOrder = (v: unknown): v is OptionOrder => v === "score" || v === "youngest" || v === "cheapest" || v === "wage";
+const isOrder = (v: unknown): v is OptionOrder =>
+  v === "score" || v === "youngest" || v === "cheapest" || v === "wage" || v === "contract" || v === "ability";
+const isBool = (v: unknown): v is boolean => typeof v === "boolean";
+const defaultOrderDesc = (o: OptionOrder): boolean => o === "score" || o === "ability";
 const isLimits = (v: unknown): v is Limits => {
   const o = v as Limits | null;
   const ok = (x: unknown) => x === null || (typeof x === "number" && Number.isFinite(x));
@@ -58,6 +62,9 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
   const [selectedRoles, setSelectedRoles] = useState<string[]>(() => (target.role ? [target.role] : []));
   const [mode, setMode] = useState<OptionModeChoice>(() => loadJson(MODE_KEY, "anywhere", isMode));
   const [order, setOrder] = useState<OptionOrder>(() => loadJson(ORDER_KEY, "score", isOrder));
+  const [orderDesc, setOrderDesc] = useState<boolean>(() =>
+    loadJson(ORDER_DESC_KEY, defaultOrderDesc(loadJson(ORDER_KEY, "score", isOrder)), isBool),
+  );
   const key = limitsKey(view.club_uid);
   const stored = loadJson<Limits | null>(key, null, (v): v is Limits | null => v === null || isLimits(v));
   const [edited, setEdited] = useState<Limits | null>(null);
@@ -98,6 +105,7 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
         max_wage: maxWage,
         limit: TARGETS_SHOWN,
         order,
+        order_desc: orderDesc,
         filters: {
           min_age: filters.min_age,
           max_age: filters.max_age,
@@ -119,7 +127,7 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
     return () => {
       cancelled = true;
     };
-  }, [target.position, rolesKey, target.bar, view.at_pa, view.mode, realistic, maxValue, maxWage, order, JSON.stringify(filters)]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [target.position, rolesKey, target.bar, view.at_pa, view.mode, realistic, maxValue, maxWage, order, orderDesc, JSON.stringify(filters)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const chooseMode = (m: OptionModeChoice) => {
     saveJson(MODE_KEY, m);
@@ -127,9 +135,11 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
   };
 
   const chooseOrder = (next: OptionOrder) => {
-    const resolved: OptionOrder = order === next && next !== "score" ? "score" : next;
-    saveJson(ORDER_KEY, resolved);
-    setOrder(resolved);
+    const nextDesc = order === next ? !orderDesc : defaultOrderDesc(next);
+    saveJson(ORDER_KEY, next);
+    saveJson(ORDER_DESC_KEY, nextDesc);
+    setOrder(next);
+    setOrderDesc(nextDesc);
   };
 
   const changeFilters = (next: TargetFilters) => {
@@ -309,46 +319,65 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
               <th>Player</th>
               <th>Club</th>
               {showRoleCol && <th>Role</th>}
-              <th className="num" aria-sort={order === "youngest" ? "ascending" : "none"}>
+              <th className="num" aria-sort={order === "youngest" ? (orderDesc ? "descending" : "ascending") : "none"}>
                 <button
                   type="button"
                   className={order === "youngest" ? "squad-sort-btn on" : "squad-sort-btn"}
-                  title="Sort youngest first"
+                  title="Sort by age (click again to reverse)"
                   onClick={() => chooseOrder("youngest")}
                 >
-                  Age{order === "youngest" ? " ↑" : ""}
+                  Age{order === "youngest" ? (orderDesc ? " ↓" : " ↑") : ""}
                 </button>
               </th>
-              <th className="num" aria-sort={order === "cheapest" ? "ascending" : "none"}>
+              <th className="num" aria-sort={order === "cheapest" ? (orderDesc ? "descending" : "ascending") : "none"}>
                 <button
                   type="button"
                   className={order === "cheapest" ? "squad-sort-btn on" : "squad-sort-btn"}
-                  title="Sort cheapest first (free agents first)"
+                  title="Sort by value (click again to reverse)"
                   onClick={() => chooseOrder("cheapest")}
                 >
-                  Value{order === "cheapest" ? " ↑" : ""}
+                  Value{order === "cheapest" ? (orderDesc ? " ↓" : " ↑") : ""}
                 </button>
               </th>
-              <th className="num" aria-sort={order === "wage" ? "ascending" : "none"}>
+              <th className="num" aria-sort={order === "wage" ? (orderDesc ? "descending" : "ascending") : "none"}>
                 <button
                   type="button"
                   className={order === "wage" ? "squad-sort-btn on" : "squad-sort-btn"}
-                  title="Sort lowest wage first"
+                  title="Sort by wage (click again to reverse)"
                   onClick={() => chooseOrder("wage")}
                 >
-                  Wage{order === "wage" ? " ↑" : ""}
+                  Wage{order === "wage" ? (orderDesc ? " ↓" : " ↑") : ""}
                 </button>
               </th>
-              <th className="squad-contract">Contract</th>
-              <th className="num">{view.mode === "forecast" ? "3Y" : view.at_pa ? "PA" : "CA"}</th>
-              <th className="num" aria-sort={order === "score" ? "descending" : "none"}>
+              <th className="squad-contract" aria-sort={order === "contract" ? (orderDesc ? "descending" : "ascending") : "none"}>
+                <button
+                  type="button"
+                  className={order === "contract" ? "squad-sort-btn on" : "squad-sort-btn"}
+                  title="Sort by contract expiry (click again to reverse)"
+                  onClick={() => chooseOrder("contract")}
+                >
+                  Contract{order === "contract" ? (orderDesc ? " ↓" : " ↑") : ""}
+                </button>
+              </th>
+              <th className="num" aria-sort={order === "ability" ? (orderDesc ? "descending" : "ascending") : "none"}>
+                <button
+                  type="button"
+                  className={order === "ability" ? "squad-sort-btn on" : "squad-sort-btn"}
+                  title={`Sort by ${view.mode === "forecast" ? "3Y Forecast" : view.at_pa ? "PA" : "CA"} (click again to reverse)`}
+                  onClick={() => chooseOrder("ability")}
+                >
+                  {view.mode === "forecast" ? "3Y" : view.at_pa ? "PA" : "CA"}
+                  {order === "ability" ? (orderDesc ? " ↓" : " ↑") : ""}
+                </button>
+              </th>
+              <th className="num" aria-sort={order === "score" ? (orderDesc ? "descending" : "ascending") : "none"}>
                 <button
                   type="button"
                   className={order === "score" ? "squad-sort-btn on" : "squad-sort-btn"}
-                  title="Sort highest role rating first"
+                  title="Sort by role rating (click again to reverse)"
                   onClick={() => chooseOrder("score")}
                 >
-                  Role Rating{order === "score" ? " ↓" : ""}
+                  Role Rating{order === "score" ? (orderDesc ? " ↓" : " ↑") : ""}
                 </button>
               </th>
             </tr>
@@ -384,7 +413,7 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
                 <td className="squad-contract">{r.contract_expires ? formatMonthYear(r.contract_expires) : ""}</td>
                 <td className={`num rated ${abilityBand(r.ability)}`}>{r.ability}</td>
                 <td className={`num rated ${ratingBand(r.score)}`}>
-                  {r.score.toFixed(1)} <span className="squad-gap">{gapLabel(r.score, target.bar)}</span>
+                  {r.score.toFixed(2)} <span className="squad-gap">{gapLabel(r.score, target.bar)}</span>
                 </td>
               </tr>
             ))}

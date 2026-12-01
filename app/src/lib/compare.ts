@@ -220,8 +220,8 @@ export function playerSections(profiles: readonly PlayerProfile[], fmt: Formatte
     for (let i = 0; i < TOP_ROLES_COMPARED; i++) {
       const at = tops.map((t) => t[i] ?? null);
       if (i > 0 && at.every((r) => r === null)) break;
-      const row = numeric(i === 0 ? "best_role" : `role_${i + 1}`, i === 0 ? "Best role" : `Role ${i + 1}`, at.map((r) => r?.score ?? null), { judge: true, show: (n) => n.toFixed(1) });
-      row.text = at.map((r) => (r ? `${r.name} (${r.position}) ${r.score.toFixed(1)}` : null));
+      const row = numeric(i === 0 ? "best_role" : `role_${i + 1}`, i === 0 ? "Best role" : `Role ${i + 1}`, at.map((r) => r?.score ?? null), { judge: true, show: (n) => n.toFixed(2) });
+      row.text = at.map((r) => (r ? `${r.name} (${r.position}) ${r.score.toFixed(2)}` : null));
       rows.push(row);
     }
     // only the single best score of all the role rows is highlighted (not the best of each row)

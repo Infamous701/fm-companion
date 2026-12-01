@@ -55,7 +55,7 @@ pub use squad_analysis::{
 pub use staff_jobs::StaffJobRating;
 pub use staff_squad::{
     ClubStaffMember, ClubStaffOverviewRow, StaffAreaStatus, StaffAreaSummary, StaffOptionFilters,
-    StaffOptionRow, StaffOptionsQuery, StaffSquadView,
+    StaffOptionOrder, StaffOptionRow, StaffOptionsQuery, StaffSquadView,
 };
 pub use roles::{BestRole, PlayerRoles, PositionRoles, RoleRating};
 pub use user::{

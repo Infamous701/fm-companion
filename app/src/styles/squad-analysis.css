@@ -132,13 +132,10 @@
   font-weight: 600;
 }
 
-.sa-pin-pos {
-  background: var(--sunken);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 4px;
+.sa-pin-chip .dd-trigger {
+  padding: 1px 6px;
   font-size: 11px;
-  padding: 1px 4px;
+  min-height: 22px;
 }
 
 .sa-pin-remove {

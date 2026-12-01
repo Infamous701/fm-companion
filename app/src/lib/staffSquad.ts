@@ -1,6 +1,6 @@
 // Pure helpers for the Squad -> Staff 3-category minimal view. Unit-tested.
 
-import type { NamedValue, StaffAreaSummary, StaffSquadView } from "../bindings";
+import type { Filter, NamedValue, StaffAreaSummary, StaffSquadView } from "../bindings";
 
 export const STAFF_CATEGORIES = ["Coaching", "Recruitment", "Medical"] as const;
 export type StaffDepartment = (typeof STAFF_CATEGORIES)[number];
@@ -116,4 +116,61 @@ export function roleCoverageCounts(
     }
   }
   return { covered, total: top.length };
+}
+
+const AREA_TO_JOB_ID: Record<string, string> = {
+  head_coach: "head_coach",
+  youth_dev: "youth_dev",
+  coaches: "coach",
+  goalkeeping: "goalkeeping",
+  fitness: "fitness",
+  set_pieces: "set_pieces",
+  head_analysis: "analysis",
+  analysis: "analysis",
+  general_manager: "general_manager",
+  chief_scout: "scouting",
+  scouting: "scouting",
+  technical_director: "technical_director",
+  rec_analysis: "rec_analysis",
+  loan_manager: "loan_manager",
+  physio: "physio",
+  chief_doctor: "physio",
+  doctor: "physio",
+  head_sports_science: "sports_science",
+  sports_science: "sports_science",
+};
+
+/** Builds Staff-list filters and extra columns matching the Squad -> Staff "Better targets" query. */
+export function staffTargetsAsk(
+  area: Pick<StaffAreaSummary, "id" | "best_score" | "key_attributes">,
+  atPa: boolean,
+  freeOnly: boolean,
+  realistic: boolean,
+  maxWage: number | null,
+  clubUid?: number,
+): { filters: Filter[]; columns?: string[] } {
+  const filters: Filter[] = [];
+  if (clubUid != null) {
+    filters.push({ field: "club_uid", op: "ne", value: clubUid });
+  }
+  const jobId = AREA_TO_JOB_ID[area.id];
+  const columns: string[] = [];
+  if (jobId) {
+    const scoreField = `${atPa ? "job_pa" : "job"}.${jobId}`;
+    columns.push(scoreField);
+    if (area.best_score !== null) {
+      filters.push({ field: scoreField, op: "gte", value: Math.floor(area.best_score * 10) / 10 });
+    }
+  } else {
+    for (const k of area.key_attributes.slice(0, 3)) {
+      columns.push(k);
+    }
+  }
+  if (freeOnly) {
+    filters.push({ field: "free_agent", op: "eq", value: true });
+  }
+  if (realistic && maxWage !== null) {
+    filters.push({ field: "wage", op: "lte", value: maxWage });
+  }
+  return { filters, columns: columns.length > 0 ? columns : undefined };
 }
