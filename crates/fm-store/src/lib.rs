@@ -35,7 +35,7 @@ pub use data::{
     StaffPart, Team,
 };
 pub use profile::{
-    AtPa, ClubProfile, ContractView, DbSummary, NamedValue, PersonHit, PersonView, PlaceHit, PlayerProfile,
+    AtPa, ClubProfile, ContractView, DbSummary, HistoryPoint, NamedValue, PersonHit, PersonView, PlaceHit, PlayerProfile,
     ProjectedValue, ScanInfo,
     SquadPlace, StaffJobPreference, StaffProfile, TeamView, MAX_HITS,
 };

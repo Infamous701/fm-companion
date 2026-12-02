@@ -1658,3 +1658,25 @@ fn forecast_growth_and_pa_gap_filter_sort_and_return_columns() {
         assert_eq!(gap, (row.pa as i64 - row.ca as i64).max(0));
     }
 }
+
+#[test]
+fn player_profile_includes_chronological_history_for_current_save() {
+    let mut s = Store::open_in_memory().unwrap();
+    let mut d1 = data();
+    d1.game_date = Some("2026-07-01".into());
+    s.write_scan(&d1).unwrap();
+
+    let mut d2 = data();
+    d2.game_date = Some("2027-01-15".into());
+    let p = d2.people.iter_mut().find(|p| p.uid == 1).unwrap();
+    p.player.as_mut().unwrap().current_ability += 6;
+    p.player.as_mut().unwrap().value = Some(42_000_000);
+    s.write_scan(&d2).unwrap();
+
+    let prof = s.player_profile(1).unwrap().unwrap();
+    assert_eq!(prof.history.len(), 2);
+    assert_eq!(prof.history[0].game_date.as_deref(), Some("2026-07-01"));
+    assert_eq!(prof.history[1].game_date.as_deref(), Some("2027-01-15"));
+    assert_eq!(prof.history[1].ca - prof.history[0].ca, 6);
+    assert_eq!(prof.history[1].value, Some(42_000_000));
+}

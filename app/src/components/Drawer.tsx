@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { loadJson, saveJson, subscribeJson } from "../lib/persist";
 import { isTopModalLayer, useFocusTrap } from "../lib/useFocusTrap";
 import { CloseIcon } from "./Icons";
 
@@ -7,6 +8,11 @@ export const DrawerSlot = createContext<HTMLElement | null>(null);
 
 /** Lets nested drill-down views (e.g. a club or nation opened inside a person drawer) temporarily suppress ↑/↓ person stepping. */
 export const DrawerStepLock = createContext<((locked: boolean) => void) | null>(null);
+
+/** Whether the enclosing Drawer is currently expanded to Full-Page Profile mode. */
+export const DrawerFull = createContext<boolean>(false);
+
+const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 
 interface DrawerNavValue {
   /** Registers an Escape back-step handler for a nested drill-down view; returns its cleanup function. */
@@ -34,18 +40,28 @@ export function useDrawerBack(active: boolean, onBack: () => void): void {
  * Escape steps back through nested drill-down views first, then closes it; `onPrev` / `onNext` are bound to the arrow keys.
  * Traps Tab focus while open and restores focus to the triggering element on close.
  */
-export function Drawer({ title, onClose, onPrev, onNext, wide = false, closeLabel = "Close the profile", children }: {
+export function Drawer({ title, onClose, onPrev, onNext, wide = false, expandable = !wide, closeLabel = "Close the profile", children }: {
   title: string;
   onClose: () => void;
   onPrev?: () => void;
   onNext?: () => void;
   /** A wider panel (a comparison of several people). */
   wide?: boolean;
+  /** Whether the user can expand this drawer into a full-page profile view (remembered). */
+  expandable?: boolean;
   closeLabel?: string;
   children: ReactNode;
 }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [stepLocked, setStepLocked] = useState(false);
+  const [fullPref, setFullPref] = useState<boolean>(() => loadJson("profile.fullView", false, isBool));
+  useEffect(() => subscribeJson("profile.fullView", isBool, setFullPref), []);
+  const isFull = expandable && fullPref;
+  const toggleFull = () => {
+    const next = !fullPref;
+    setFullPref(next);
+    saveJson("profile.fullView", next);
+  };
   const panelRef = useRef<HTMLElement>(null);
   const backStack = useRef<(() => void)[]>([]);
 
@@ -92,29 +108,61 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, closeLabe
       <div className="drawer-backdrop" onClick={onClose} />
       <aside
         ref={panelRef}
-        className={wide ? "drawer wide" : "drawer"}
+        className={isFull ? "drawer full" : wide ? "drawer wide" : "drawer"}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
       >
         <div className="drawer-bar">
-          <button className="btn quiet icon drawer-close" onClick={onClose} aria-label={closeLabel} title="Esc to close">
-            <CloseIcon />
-          </button>
+          {isFull ? (
+            <button className="btn quiet drawer-back-btn" onClick={onClose} aria-label={closeLabel} title="Esc to close">
+              ← Back
+            </button>
+          ) : (
+            <button className="btn quiet icon drawer-close" onClick={onClose} aria-label={closeLabel} title="Esc to close">
+              <CloseIcon />
+            </button>
+          )}
           {(effectivePrev || effectiveNext) && (
-            <span className="muted small">
-              <span className="kbd">↑</span> <span className="kbd">↓</span> previous / next
-            </span>
+            isFull ? (
+              <span className="drawer-step-btns">
+                <button type="button" className="btn quiet" disabled={!effectivePrev} onClick={effectivePrev} title="Previous (↑)">
+                  ‹ Prev
+                </button>
+                <button type="button" className="btn quiet" disabled={!effectiveNext} onClick={effectiveNext} title="Next (↓)">
+                  Next ›
+                </button>
+              </span>
+            ) : (
+              <span className="muted small">
+                <span className="kbd">↑</span> <span className="kbd">↓</span> previous / next
+              </span>
+            )
           )}
           <span className="drawer-slot" ref={setSlot} />
           <span className="spacer" />
+          {expandable && (
+            <button
+              type="button"
+              className="btn quiet drawer-expand-btn"
+              onClick={toggleFull}
+              aria-pressed={isFull}
+              title={isFull ? "Switch to compact side drawer" : "Expand to full-page profile"}
+            >
+              {isFull ? "⤡ Drawer" : "⤢ Full Profile"}
+            </button>
+          )}
         </div>
-        <DrawerNav.Provider value={navValue}>
-          <DrawerStepLock.Provider value={setStepLocked}>
-            <DrawerSlot.Provider value={slot}>{children}</DrawerSlot.Provider>
-          </DrawerStepLock.Provider>
-        </DrawerNav.Provider>
+        <div className={isFull ? "drawer-inner" : undefined}>
+          <DrawerFull.Provider value={isFull}>
+            <DrawerNav.Provider value={navValue}>
+              <DrawerStepLock.Provider value={setStepLocked}>
+                <DrawerSlot.Provider value={slot}>{children}</DrawerSlot.Provider>
+              </DrawerStepLock.Provider>
+            </DrawerNav.Provider>
+          </DrawerFull.Provider>
+        </div>
       </aside>
     </>
   );

@@ -104,6 +104,19 @@ pub struct PersonView {
     pub contract: Option<ContractView>,
 }
 
+/// One historical scan snapshot of a person in the current save (written when CA, PA, value, or club changed).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct HistoryPoint {
+    pub game_date: Option<String>,
+    pub scanned_at: String,
+    pub ca: i64,
+    pub pa: i64,
+    /// Whole pounds.
+    pub value: Option<i64>,
+    pub club: Option<String>,
+}
+
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PlayerProfile {
@@ -140,6 +153,8 @@ pub struct PlayerProfile {
     pub national_teams: Vec<crate::national::NationalPlace>,
     /// The national team jobs he holds as well (a player who coaches; schema version 13).
     pub national_jobs: Vec<crate::national::NationalJob>,
+    /// Chronological scan history in the current save (`person_snapshot`), written whenever CA, PA, value, or club changed.
+    pub history: Vec<HistoryPoint>,
 }
 
 /// A player's attributes projected to his PA: a ceiling, not a forecast (`docs/potential.md`).
@@ -611,6 +626,7 @@ impl Store {
             }
             _ => None,
         };
+        let history = self.person_history(uid)?;
         Ok(Some(PlayerProfile {
             person,
             ca,
@@ -632,7 +648,34 @@ impl Store {
             forecast,
             national_teams: self.national_places(uid)?,
             national_jobs: self.national_jobs(uid)?,
+            history,
         }))
+    }
+
+    fn person_history(&self, uid: u32) -> Result<Vec<HistoryPoint>> {
+        let mut st = self.conn.prepare(
+            "SELECT s.game_date, s.scanned_at, ps.current_ability, ps.potential_ability, ps.value, cl.name
+             FROM person_snapshot ps
+             JOIN scan s ON s.scan_id = ps.scan_id
+             LEFT JOIN club cl ON cl.club_uid = ps.club_uid
+             WHERE ps.person_uid = ?1
+               AND s.status = 'complete'
+               AND s.save_id = (SELECT save_id FROM scan WHERE status = 'complete' ORDER BY scan_id DESC LIMIT 1)
+             ORDER BY s.scan_id ASC",
+        )?;
+        let rows = st
+            .query_map(params![uid], |r| {
+                Ok(HistoryPoint {
+                    game_date: r.get(0)?,
+                    scanned_at: r.get(1)?,
+                    ca: r.get(2)?,
+                    pa: r.get(3)?,
+                    value: r.get(4)?,
+                    club: r.get(5)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
     }
 
     /// Builds the forecast input for any player with a birth date (`age >= 14`).

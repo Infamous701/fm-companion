@@ -1509,6 +1509,358 @@ table.list td .sub.clip {
   padding: 3px;
 }
 
+.drawer.full {
+  left: 0;
+  width: 100vw;
+  border-left: 0;
+  padding: 12px 24px 32px;
+  animation: fade 0.16s ease-out both;
+}
+
+.drawer.full .drawer-bar {
+  margin: -12px -24px 0;
+  padding: 8px 24px;
+  gap: 8px;
+}
+
+.drawer-inner {
+  max-width: 1480px;
+  margin: 0 auto;
+}
+
+.drawer-back-btn,
+.drawer-expand-btn {
+  padding: 4px 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.drawer-step-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.drawer-step-btns .btn {
+  padding: 4px 9px;
+  font-size: 0.82rem;
+}
+
+/* Club & National Team 2D home jerseys in Full-Page Profile header */
+.prof-kits {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+  padding-left: 16px;
+  flex: none;
+}
+
+.prof-kits:empty {
+  display: none;
+}
+
+.prof-kit {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  max-width: 152px;
+}
+
+.prof-kit.loaded {
+  display: flex;
+}
+
+.prof-kit img {
+  width: 136px;
+  height: 136px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--bg) 60%, transparent));
+}
+
+.prof-kit figcaption {
+  font-size: 0.74rem;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 152px;
+}
+
+/* Player profile tabs + Full-View 2-column overview */
+.ability-tiles-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.prof-delta-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--sunken);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.prof-delta-pill.up {
+  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+  background: color-mix(in srgb, var(--ok) 15%, transparent);
+  color: var(--ok);
+}
+
+.prof-delta-pill.down {
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+  color: var(--danger);
+}
+
+.prof-tabs {
+  display: inline-flex;
+  gap: 2px;
+  margin-top: 10px;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+}
+
+.prof-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.prof-tab:hover {
+  color: var(--text);
+}
+
+.prof-tab.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.prof-tab-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.prof-tab-tag.up {
+  background: color-mix(in srgb, var(--ok) 18%, transparent);
+  color: var(--ok);
+}
+
+.prof-tab-tag.down {
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+  color: var(--danger);
+}
+
+.prof-tab.on .prof-tab-tag {
+  background: color-mix(in srgb, var(--accent-ink) 16%, transparent);
+  color: var(--accent-ink);
+}
+
+.prof-overview-full {
+  display: grid;
+  grid-template-columns: minmax(380px, 460px) 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 1080px) {
+  .prof-overview-full {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Progress tab: KPI strip, SVG CA progression chart, and scan milestones */
+.prog-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.prog-view .card {
+  margin-top: 0;
+}
+
+.prog-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.drawer:not(.full) .prog-kpis {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 780px) {
+  .prog-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.prog-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.prog-kpi-label {
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.prog-kpi-val {
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.prog-kpi-sub {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.prog-up {
+  color: var(--ok);
+}
+
+.prog-down {
+  color: var(--danger);
+}
+
+.prog-chart-wrap {
+  position: relative;
+}
+
+.prog-chart-tip {
+  margin-bottom: 6px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+  font-size: 0.78rem;
+  color: var(--text);
+  display: inline-block;
+}
+
+.prog-svg {
+  width: 100%;
+  height: auto;
+  max-height: 230px;
+  display: block;
+}
+
+.prog-grid {
+  stroke: var(--border);
+  stroke-dasharray: 3 3;
+}
+
+.prog-axis {
+  fill: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.prog-pa-line {
+  stroke: var(--ok);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+  opacity: 0.65;
+}
+
+.prog-pa-label {
+  fill: var(--ok);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.prog-area {
+  fill: color-mix(in srgb, var(--ok) 14%, transparent);
+}
+
+.prog-line {
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.prog-pt {
+  fill: var(--bg);
+  stroke: var(--ok);
+  stroke-width: 2.2;
+  cursor: pointer;
+}
+
+.prog-pt.active {
+  fill: var(--ok);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+
+.prog-single-note {
+  margin: 4px 0 0;
+}
+
+.prog-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.prog-trow {
+  display: grid;
+  grid-template-columns: 104px 120px 150px 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: var(--sunken);
+  font-size: 0.82rem;
+}
+
+.drawer:not(.full) .prog-trow {
+  grid-template-columns: 92px 1fr;
+}
+
+.prog-tdate {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.prog-tdelta {
+  font-weight: 700;
+}
+
 .drawer-bar .spacer {
   flex: 1;
 }

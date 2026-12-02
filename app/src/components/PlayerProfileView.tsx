@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { AtPa, NationalJob, NationalPlace, PeakForecast, PersonView, PlayerProfile } from "../bindings";
 import { api } from "../lib/api";
 import { CA_TITLE, atPaState, forecastTitle, loadAttrView, paTitle, projectionMap, saveAttrView, type AttrView } from "../lib/atPa";
@@ -14,31 +14,78 @@ import { abilityBand, isTopRating, ratingBand } from "../lib/ratings";
 import { SHIRT_PATH, SHIRT_VIEWBOX } from "../lib/shirt";
 import { radioGroupKeyDown } from "../lib/tabs";
 import { jobsByTeam, nationalTeamName, placeText } from "../lib/nationalTeams";
+import { pictureUrl } from "../lib/pictures";
+import { summarizeProgress } from "../lib/progress";
 import { Badge } from "./Badge";
+import { DrawerFull } from "./Drawer";
 import { GenderMark } from "./GenderMark";
 import { CopyButton } from "./CopyButton";
 import { NoteBox } from "./NoteBox";
 import { Star } from "./Star";
 import { CompareButton } from "./CompareButton";
 import { PersonPhoto } from "./PersonPhoto";
+import { ProgressView } from "./ProgressView";
 import { ReputationBars } from "./ReputationBars";
 import { PositionsRolesCard } from "./RolesCard";
 import { AttributeGroup, Fact, Money, UnverifiedBadge } from "./parts";
 
 /** Name, id, age, nation, height, club and contract: the top of any profile. */
 /** Current and potential ability as two tiles under the photo (players and staff). */
-export function AbilityTiles({ ca, pa }: { ca: number; pa: number }) {
+export function AbilityTiles({
+  ca,
+  pa,
+  caDelta,
+  onOpenProgress,
+}: {
+  ca: number;
+  pa: number;
+  caDelta?: number;
+  onOpenProgress?: () => void;
+}) {
   return (
-    <div className="ability-tiles" title="Current and potential ability. Not shown in the game (only in the editor).">
-      <div>
-        <span className={`rated ${abilityBand(ca)}`}>{ca}</span>
-        <small>CA</small>
+    <div className="ability-tiles-wrap">
+      <div className="ability-tiles" title="Current and potential ability. Not shown in the game (only in the editor).">
+        <div>
+          <span className={`rated ${abilityBand(ca)}`}>{ca}</span>
+          <small>CA</small>
+        </div>
+        <div>
+          <span className={`rated ${abilityBand(pa)}`}>{pa}</span>
+          <small>PA</small>
+        </div>
       </div>
-      <div>
-        <span className={`rated ${abilityBand(pa)}`}>{pa}</span>
-        <small>PA</small>
-      </div>
+      {caDelta != null && caDelta !== 0 && onOpenProgress && (
+        <button
+          type="button"
+          className={caDelta > 0 ? "prof-delta-pill up" : "prof-delta-pill down"}
+          onClick={onOpenProgress}
+          title="CA change since first scan in this save — click to open Progress"
+        >
+          {caDelta > 0 ? `↗ +${caDelta} CA` : `↘ −${Math.abs(caDelta)} CA`}
+        </button>
+      )}
     </div>
+  );
+}
+
+/** One 2D home jersey loaded from the game's graphics/kits pack; stays hidden until loaded and takes no space if missing. */
+function KitPreview({ uid, label, roleLabel }: { uid: number | null | undefined; label?: string | null; roleLabel: string }) {
+  const src = uid == null ? null : pictureUrl("kit", uid);
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  if (!src || failed === src) return null;
+  const ready = loaded === src;
+  return (
+    <figure className={ready ? "prof-kit loaded" : "prof-kit"} title={label ? `${label} home kit` : `${roleLabel} home kit`}>
+      <img
+        src={src}
+        alt={label ? `${label} home kit` : `${roleLabel} home kit`}
+        decoding="async"
+        onLoad={() => setLoaded(src)}
+        onError={() => setFailed(src)}
+      />
+      {ready && label && <figcaption>{label}</figcaption>}
+    </figure>
   );
 }
 
@@ -50,6 +97,7 @@ export function ProfileHeader({
   value,
   national,
   person,
+  aside,
   compareAs,
   nationalJob = false,
 }: {
@@ -68,6 +116,8 @@ export function ProfileHeader({
   national?: ReactNode;
   /** The person group, last: gender, reputation, preferred job. */
   person?: ReactNode;
+  /** Optional right-hand showcase (e.g. club & national team home jerseys in Full Profile). */
+  aside?: ReactNode;
 }) {
   const c = p.contract;
   const nav = useNav();
@@ -194,6 +244,7 @@ export function ProfileHeader({
       </dl>
       <NoteBox uid={p.uid} name={p.name} />
       </div>
+      {aside}
     </section>
   );
 }
@@ -221,25 +272,40 @@ export function PersonalityGroup({ p }: { p: PersonView }) {
 const alphabetical = (keys: string[]) => [...keys].sort((a, b) => attributeLabel(a).localeCompare(attributeLabel(b)));
 
 /**
- * The attribute columns of a profile. Set pieces get their own column, after Mental. A goalkeeper's Goalkeeping
- * column takes Technical's place, with passing, first touch and technique added; for everyone else it is left out. Personality takes the hidden group's place in the
- * grid, and the hidden group follows it, on the right.
+ * The attribute columns of a profile, matching FM's in-game 3-column layout:
+ * - Outfield: Technical (with Set Pieces merged alphabetically, 14) | Mental (14) | Physical (8)
+ * - Goalkeeper: Goalkeeping (with Passing, First Touch, Technique, 13) | Mental (14) | Physical (8) + Set Piece (4)
+ * Personality and Hidden sit cleanly in a separate row beneath the 3 in-game columns.
  */
-function profileGroups(goalkeeper: boolean): { shown: Group[]; hidden: Group[] } {
-  const all = attributeSections(PLAYER_GROUPS).map((g) => (g.title === "Set Pieces" ? { ...g, title: "Set Piece" } : g));
+function profileGroups(goalkeeper: boolean): { shown: Group[]; gkSetPieces: Group | null; hidden: Group[] } {
+  const all = attributeSections(PLAYER_GROUPS);
+  const setPieces = all.find((g) => g.title === "Set Pieces") ?? null;
   const shown = all
-    .filter((g) => !g.hiddenInGame && g.title !== (goalkeeper ? "Technical" : "Goalkeeping"))
-    .map((g) => (goalkeeper && g.title === "Goalkeeping" ? { ...g, keys: alphabetical([...g.keys, ...GK_TECHNICAL_KEYS]) } : g));
+    .filter((g) => !g.hiddenInGame && g.title !== "Set Pieces" && g.title !== (goalkeeper ? "Technical" : "Goalkeeping"))
+    .map((g) => {
+      if (goalkeeper && g.title === "Goalkeeping") {
+        return { ...g, keys: alphabetical([...g.keys, ...GK_TECHNICAL_KEYS]) };
+      }
+      if (!goalkeeper && g.title === "Technical" && setPieces) {
+        return { ...g, keys: alphabetical([...g.keys, ...setPieces.keys]) };
+      }
+      return g;
+    });
   const gk = shown.findIndex((g) => g.title === "Goalkeeping");
   if (gk > 0) shown.unshift(...shown.splice(gk, 1));
-  const sp = shown.findIndex((g) => g.title === "Set Piece");
-  const mental = shown.findIndex((g) => g.title === "Mental");
-  if (sp >= 0 && mental >= 0) [shown[sp], shown[mental]] = [shown[mental], shown[sp]];
-  return { shown, hidden: all.filter((g) => g.hiddenInGame) };
+  return {
+    shown,
+    gkSetPieces: goalkeeper && setPieces ? { ...setPieces, title: "Set Piece" } : null,
+    hidden: all.filter((g) => g.hiddenInGame),
+  };
 }
 
 export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
   const { unverified, dataVersion } = useApp();
+  const isFull = useContext(DrawerFull);
+  const [tab, setTab] = useState<"overview" | "progress">("overview");
+  const progressSummary = summarizeProgress(pr.history);
+  const caDelta = progressSummary?.caDelta ?? 0;
   const values = new Map(pr.attributes.map((a) => [a.name, a.value]));
   const shownPositions = pr.positions.filter((x) => x.value >= 10);
   const positionRatings = new Map(pr.positions.map((x) => [x.name, x.value]));
@@ -349,7 +415,14 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
         nationalJob={pr.national_jobs.length > 0}
         heightCm={pr.height_cm}
         foot={preferredFoot(pr.left_foot, pr.right_foot)}
-        under={<AbilityTiles ca={pr.ca} pa={pr.pa} />}
+        under={
+          <AbilityTiles
+            ca={pr.ca}
+            pa={pr.pa}
+            caDelta={caDelta}
+            onOpenProgress={() => setTab("progress")}
+          />
+        }
         value={
             <Fact label="Value">
               {pr.person.contract?.not_for_sale ? (
@@ -380,8 +453,59 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
             {pr.forecast && <PeakForecastFact forecast={pr.forecast} pa={pr.pa} />}
           </>
         }
+        aside={
+          isFull && (pr.person.contract?.club_uid != null || pr.national_teams.length > 0) ? (
+            <div className="prof-kits">
+              <KitPreview uid={pr.person.contract?.club_uid} label={pr.person.contract?.club} roleLabel="Club" />
+              {pr.national_teams[0] && (
+                <KitPreview
+                  uid={pr.national_teams[0].nation_uid}
+                  label={pr.national_teams[0].nation}
+                  roleLabel="National team"
+                />
+              )}
+            </div>
+          ) : undefined
+        }
       />
 
+      <div className="prof-tabs" role="tablist" aria-label="Player profile sections" onKeyDown={radioGroupKeyDown}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "overview"}
+          tabIndex={tab === "overview" ? 0 : -1}
+          className={tab === "overview" ? "prof-tab on" : "prof-tab"}
+          onClick={() => setTab("overview")}
+        >
+          Overview
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "progress"}
+          tabIndex={tab === "progress" ? 0 : -1}
+          className={tab === "progress" ? "prof-tab on" : "prof-tab"}
+          onClick={() => setTab("progress")}
+        >
+          Progress
+          {caDelta !== 0 && (
+            <span className={caDelta > 0 ? "prof-tab-tag up" : "prof-tab-tag down"}>
+              {caDelta > 0 ? `+${caDelta}` : `−${Math.abs(caDelta)}`}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {tab === "progress" ? (
+        <ProgressView
+          history={pr.history}
+          currentCa={pr.ca}
+          currentPa={pr.pa}
+          currentClub={pr.person.contract?.club ?? null}
+        />
+      ) : (
+        <div className={isFull ? "prof-overview-full" : undefined}>
       <PositionsRolesCard
         ratings={positionRatings}
         best={pr.best_position}
@@ -468,24 +592,41 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
             {tag}
           </span>
         </div>
-        <div className="attr-groups">
+        <div className="attr-groups attr-groups-fm">
           {groups.shown.map((g) => (
-            <AttributeGroup
-              key={g.title}
-              group={g}
-              values={values}
-              isUnverified={(k) => unverified.playerAttribute(k)}
-              projected={projected}
-              projectedMode={showForecast ? "forecast" : "pa"}
-              marks={marks}
-            />
-          ))}
-          <PersonalityGroup p={pr.person} />
-          {groups.hidden.map((g) => (
-            <AttributeGroup key={g.title} group={g} values={values} isUnverified={(k) => unverified.playerAttribute(k)} marks={marks} />
+            <div key={g.title} className="attr-col-stack">
+              <AttributeGroup
+                group={g}
+                values={values}
+                isUnverified={(k) => unverified.playerAttribute(k)}
+                projected={projected}
+                projectedMode={showForecast ? "forecast" : "pa"}
+                marks={marks}
+              />
+              {g.title === "Physical" && groups.gkSetPieces && (
+                <AttributeGroup
+                  group={groups.gkSetPieces}
+                  values={values}
+                  isUnverified={(k) => unverified.playerAttribute(k)}
+                  projected={projected}
+                  projectedMode={showForecast ? "forecast" : "pa"}
+                  marks={marks}
+                />
+              )}
+            </div>
           ))}
         </div>
+        {(pr.person.personality.length > 0 || groups.hidden.length > 0) && (
+          <div className="attr-groups attr-groups-hidden">
+            <PersonalityGroup p={pr.person} />
+            {groups.hidden.map((g) => (
+              <AttributeGroup key={g.title} group={g} values={values} isUnverified={(k) => unverified.playerAttribute(k)} marks={marks} />
+            ))}
+          </div>
+        )}
       </section>
+        </div>
+      )}
     </>
   );
 }

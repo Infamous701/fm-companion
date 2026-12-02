@@ -7,6 +7,33 @@
   gap: 10px 24px;
 }
 
+/* FM in-game 3-column Attributes layout: Technical (or Goalkeeping) | Mental | Physical */
+.attr-groups-fm {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+}
+
+.attr-col-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.attr-groups-hidden {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+}
+
+@media (max-width: 720px) {
+  .attr-groups-fm,
+  .attr-groups-hidden {
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  }
+}
+
 .attr-group h3 {
   margin: 0 0 6px;
   padding-bottom: 3px;

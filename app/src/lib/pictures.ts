@@ -5,11 +5,11 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 
 export type BadgeKind = "club" | "competition" | "nation";
-/** What a picture is of: a person's photo, or a badge. */
-export type PicKind = BadgeKind | "person";
+/** What a picture is of: a person's photo, a badge, or a 2D home kit. */
+export type PicKind = BadgeKind | "person" | "kit";
 
 /** The group names the packs (and the app's `pic` address) use. */
-const GROUP: Record<PicKind, string> = { person: "person", club: "club", competition: "comp", nation: "nation" };
+const GROUP: Record<PicKind, string> = { person: "person", club: "club", competition: "comp", nation: "nation", kit: "kit" };
 
 /** The path of a picture inside the `pic` address: `person/7458500`, `club/676`, `comp/11`, `nation/765`. */
 export const picturePath = (kind: PicKind, uid: number): string => `${GROUP[kind]}/${uid}`;

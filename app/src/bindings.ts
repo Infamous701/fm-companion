@@ -81,7 +81,7 @@ chosen: string | null,
  */
 mapped: number | null, };
 
-export type PictureKind = "person" | "club" | "competition" | "nation";
+export type PictureKind = "person" | "club" | "competition" | "nation" | "kit";
 
 export type PersonHit = { uid: number, name: string, 
 /**
@@ -297,6 +297,12 @@ wage: number | null, expires: string | null, squad_number: number | null, job_ty
 
 export type NamedValue = { name: string, value: number, };
 
+export type HistoryPoint = { game_date: string | null, scanned_at: string, ca: number, pa: number, 
+/**
+ * Whole pounds.
+ */
+value: number | null, club: string | null, };
+
 export type PlayerProfile = { person: PersonView, ca: number, pa: number, home_reputation: number | null, current_reputation: number | null, world_reputation: number | null, height_cm: number | null, left_foot: number | null, right_foot: number | null, morale: number | null, 
 /**
  * Whole pounds.
@@ -337,7 +343,11 @@ national_teams: Array<NationalPlace>,
 /**
  * The national team jobs he holds as well (a player who coaches; schema version 13).
  */
-national_jobs: Array<NationalJob>, };
+national_jobs: Array<NationalJob>, 
+/**
+ * Chronological scan history in the current save (`person_snapshot`), written whenever CA, PA, value, or club changed.
+ */
+history: Array<HistoryPoint>, };
 
 export type AtPa = { 
 /**
@@ -691,7 +701,7 @@ transfer_listed: boolean,
  */
 loan_listed: boolean, 
 /**
- * Age 21 or under with potential ability 150 or more (the Players list's Wonderkids).
+ * Age 20 or under with potential ability 150 or more (the Players list's Wonderkids).
  */
 wonderkid: boolean, 
 /**

@@ -47,6 +47,8 @@ pub enum PictureKind {
     Competition,
     /// A nation's flag (`pictures/nation/<id>/flag`; packs also map a federation crest as `logo`).
     Nation,
+    /// A team's 2D home kit (`pictures/team/<id>/kits/home`, for clubs and national teams).
+    Kit,
 }
 
 #[derive(Default)]
@@ -268,12 +270,16 @@ fn collect_configs(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
 }
 
 /// What a `to` maps: person portraits (an ID may carry the regen prefix `r-`), club and competition logos,
-/// nation flags. Anything else (kits, a person's small icon, a nation's crest) is not used.
+/// nation flags, and 2D home kits (`team/<id>/kits/home`). Anything else (3D kit textures, a person's small icon,
+/// a nation's crest) is not used.
 fn picture_of(to: &str) -> Option<(PictureKind, u32)> {
     let rest = to.strip_prefix("graphics/pictures/")?;
     let mut parts = rest.split('/');
     let (group, id, name) = (parts.next()?, parts.next()?, parts.next()?);
-    if parts.next().is_some() {
+    if let Some(fourth) = parts.next() {
+        if parts.next().is_none() && group == "team" && name == "kits" && fourth == "home" {
+            return Some((PictureKind::Kit, id.parse().ok()?));
+        }
         return None;
     }
     let kind = match (group, name) {
@@ -326,6 +332,7 @@ pub fn picture_for_path(path: &str) -> Option<(PictureKind, u32)> {
         "club" => PictureKind::Club,
         "comp" => PictureKind::Competition,
         "nation" => PictureKind::Nation,
+        "kit" => PictureKind::Kit,
         _ => return None,
     };
     if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) {
@@ -391,6 +398,10 @@ mod tests {
         assert_eq!(picture_for_path("club%2F676"), Some((PictureKind::Club, 676)), "the slash as the address helper encodes it");
         assert_eq!(picture_for_path("/comp%2f11"), Some((PictureKind::Competition, 11)));
         assert_eq!(picture_for_path("nation/765"), Some((PictureKind::Nation, 765)));
+        assert_eq!(picture_for_path("kit/1708"), Some((PictureKind::Kit, 1708)));
+        assert_eq!(picture_of("graphics/pictures/team/1708/kits/home"), Some((PictureKind::Kit, 1708)));
+        assert_eq!(picture_of("graphics/pictures/team/1708/kits/away"), None);
+        assert_eq!(picture_of("graphics/pictures/team/1708/kit_textures/home"), None);
         assert_eq!(picture_for_path("person%2F2002075319"), Some((PictureKind::Person, 2002075319)), "a regen, by its plain ID");
         for bad in ["person/r-5", "club/", "club/12a", "club/-1", "club/1/2", "kits/1", "", "/", "club/../1"] {
             assert_eq!(picture_for_path(bad), None, "{bad}");

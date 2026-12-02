@@ -45,6 +45,7 @@ fn generate() -> String {
         PersonView::decl(),
         ContractView::decl(),
         NamedValue::decl(),
+        HistoryPoint::decl(),
         PlayerProfile::decl(),
         AtPa::decl(),
         PeakForecast::decl(),
