@@ -53,12 +53,29 @@ export const GROWTH_THRESHOLDS = [
 
 export type GrowthThreshold = (typeof GROWTH_THRESHOLDS)[number]["min"];
 
+/** Minimum PA Gap options for the Rising staff quick filter (paired with PA >= 140). */
+export const RISING_STAFF_GAPS = [
+  { min: 20, label: "+20" },
+  { min: 30, label: "+30" },
+  { min: 40, label: "+40" },
+] as const;
+
+export type RisingStaffGap = (typeof RISING_STAFF_GAPS)[number]["min"];
+
 export function contractEndingFilter(today: string, months: number): Filter | null {
   return today ? { field: "expires", op: "between", value: [today, addMonths(today, months)] } : null;
 }
 
 export function highGrowthFilter(min: number): Filter {
   return { field: "forecast_growth", op: "gte", value: min };
+}
+
+export function risingStaffFilters(gapMin: number): Filter[] {
+  return [
+    { field: "age", op: "lte", value: 44 },
+    { field: "pa", op: "gte", value: 140 },
+    { field: "pa_gap", op: "gte", value: gapMin },
+  ];
 }
 
 export const QUICK_FILTERS: QuickFilter[] = [
@@ -121,7 +138,7 @@ export const QUICK_FILTERS: QuickFilter[] = [
   },
 ];
 
-/** The staff list's quick filters: My team, Exclude my team, Free agents, and Contract ending. */
+/** The staff list's quick filters: My team, Exclude my team, Rising staff, Free agents, Contract ending, Elite coach mentals, Youth specialist, and Top scouts. */
 export const STAFF_QUICK_FILTERS: QuickFilter[] = [
   {
     ...QUICK_FILTERS[0],
@@ -132,6 +149,12 @@ export const STAFF_QUICK_FILTERS: QuickFilter[] = [
     hint: "Staff not employed by your club (including free agents)",
   },
   {
+    id: "rising-staff",
+    label: "Rising staff",
+    hint: "Staff aged 44 or under with PA 140+ and at least the chosen PA Gap (+20 / +30 / +40) left to grow into",
+    filters: () => risingStaffFilters(20),
+  },
+  {
     id: "staff-free",
     label: "Free agents",
     hint: "Staff without a contract",
@@ -140,6 +163,34 @@ export const STAFF_QUICK_FILTERS: QuickFilter[] = [
   {
     ...QUICK_FILTERS.find((q) => q.id === "contract-ending")!,
     hint: "Staff whose contract expires within the chosen window (6m / 1y / 2y) of the game date",
+  },
+  {
+    id: "staff-mentals",
+    label: "Elite coach mentals",
+    hint: "Determination, Motivating, and Authority all 15 or more (key FM coaching star-rating multiplier)",
+    filters: () => [
+      { field: "attr.determination", op: "gte", value: 15 },
+      { field: "attr.motivating", op: "gte", value: 15 },
+      { field: "attr.authority", op: "gte", value: 15 },
+    ],
+  },
+  {
+    id: "staff-youth",
+    label: "Youth specialist",
+    hint: "Working with Youngsters 15+ and hidden Professionalism 15+ (ideal for HOYD and youth coaches)",
+    filters: () => [
+      { field: "attr.working_with_youngsters", op: "gte", value: 15 },
+      { field: "personality.professionalism", op: "gte", value: 15 },
+    ],
+  },
+  {
+    id: "staff-scouts",
+    label: "Top scouts",
+    hint: "Judging Player Ability and Judging Player Potential both 15 or more",
+    filters: () => [
+      { field: "attr.judging_player_ability", op: "gte", value: 15 },
+      { field: "attr.judging_player_potential", op: "gte", value: 15 },
+    ],
   },
 ];
 
@@ -183,6 +234,22 @@ export function setGrowthThreshold(min: GrowthThreshold, current: Filter[]): Fil
   return [...kept, f];
 }
 
+/** Which rising-staff PA Gap threshold (+20, +30, or +40) is active in `current`, if any. */
+export function activeRisingStaffGap(current: Filter[]): RisingStaffGap | null {
+  for (const g of RISING_STAFF_GAPS) {
+    const wanted = risingStaffFilters(g.min);
+    if (wanted.every((f) => current.some((c) => same(c, f)))) return g.min;
+  }
+  return null;
+}
+
+/** Replaces any `pa >=` and `pa_gap >=` filters with the chosen rising-staff threshold. */
+export function setRisingStaffGap(min: RisingStaffGap, current: Filter[]): Filter[] {
+  const wanted = risingStaffFilters(min);
+  const kept = current.filter((c) => !wanted.some((f) => f.field === c.field && f.op === c.op));
+  return [...kept, ...wanted];
+}
+
 const LISTING_QUICK: Record<string, Toggle> = {
   listed: "transfer",
   loan: "loan",
@@ -195,6 +262,7 @@ export const isAvailable = (q: QuickFilter, ctx: QuickContext): boolean => q.fil
 export function isActive(q: QuickFilter, ctx: QuickContext, current: Filter[]): boolean {
   if (q.id === "contract-ending") return activeContractWindow(ctx, current) !== null;
   if (q.id === "high-growth") return activeGrowthThreshold(current) !== null;
+  if (q.id === "rising-staff") return activeRisingStaffGap(current) !== null;
   const listingToggle = LISTING_QUICK[q.id];
   if (listingToggle) {
     return filterToToggles(current.find((c) => c.field === LISTING_FIELD)).has(listingToggle);
@@ -213,6 +281,7 @@ export function toggleQuick(
   current: Filter[],
   contractMonths: ContractEndingMonths = 12,
   growthMin: GrowthThreshold = 20,
+  risingGap: RisingStaffGap = 20,
 ): Filter[] {
   if (q.id === "contract-ending") {
     if (!ctx.today) return current;
@@ -230,6 +299,14 @@ export function toggleQuick(
       return current.filter((c) => !same(c, f));
     }
     return setGrowthThreshold(growthMin, current);
+  }
+  if (q.id === "rising-staff") {
+    const active = activeRisingStaffGap(current);
+    if (active !== null) {
+      const wanted = risingStaffFilters(active);
+      return current.filter((c) => !wanted.some((f) => same(c, f)));
+    }
+    return setRisingStaffGap(risingGap, current);
   }
   const listingToggle = LISTING_QUICK[q.id];
   if (listingToggle) {

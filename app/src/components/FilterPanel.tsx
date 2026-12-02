@@ -11,17 +11,21 @@ import { loadJson, saveJson, subscribeJson } from "../lib/persist";
 import {
   activeContractWindow,
   activeGrowthThreshold,
+  activeRisingStaffGap,
   CONTRACT_ENDING_WINDOWS,
   GROWTH_THRESHOLDS,
   isActive,
   isAvailable,
   QUICK_FILTERS,
+  RISING_STAFF_GAPS,
   setContractEndingWindow,
   setGrowthThreshold,
+  setRisingStaffGap,
   STAFF_QUICK_FILTERS,
   toggleQuick,
   type ContractEndingMonths,
   type GrowthThreshold,
+  type RisingStaffGap,
 } from "../lib/quick";
 import { boundPlaceholder, boundValue, boxText, findFilter, withBound, withOnly, type Bound } from "../lib/sheet";
 import { isJobField, JOB_GROUPS, JOB_OPTIONS, jobOptionGroup, jobOrderIndex, jobsOfFilter, jobsToFilter } from "../lib/jobs";
@@ -80,6 +84,7 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
   const [clearSeq, setClearSeq] = useState(0);
   const [contractMonths, setContractMonths] = useState<ContractEndingMonths>(12);
   const [growthMin, setGrowthMin] = useState<GrowthThreshold>(20);
+  const [risingGap, setRisingGap] = useState<RisingStaffGap>(20);
   const bumpClear = () => setClearSeq((n) => n + 1);
   const root = useRef<HTMLElement>(null);
   const sections = useMemo(() => buildSections(defs, subject), [defs, subject]);
@@ -225,6 +230,46 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
                             onClick={() => {
                               setGrowthMin(g.min);
                               update((cur) => setGrowthThreshold(g.min, cur));
+                            }}
+                          >
+                            {g.label}
+                          </button>
+                        ))}
+                      </span>
+                    )}
+                  </span>
+                );
+              }
+              if (q.id === "rising-staff") {
+                const activeGap = activeRisingStaffGap(filters);
+                return (
+                  <span key={q.id} className="fp-quick-pair">
+                    <button
+                      className="qf"
+                      title={usable || !q.unavailable ? q.hint : q.unavailable}
+                      aria-pressed={on}
+                      disabled={!usable}
+                      onClick={() => update((cur) => toggleQuick(q, quick, cur, contractMonths, growthMin, risingGap))}
+                    >
+                      {titleCase(q.label)}
+                    </button>
+                    {activeGap !== null && (
+                      <span
+                        className="squad-contract-win"
+                        role="radiogroup"
+                        aria-label="Minimum PA gap"
+                        onKeyDown={radioGroupKeyDown}
+                      >
+                        {RISING_STAFF_GAPS.map((g) => (
+                          <button
+                            key={g.min}
+                            type="button"
+                            role="radio"
+                            aria-checked={activeGap === g.min}
+                            tabIndex={activeGap === g.min ? 0 : -1}
+                            onClick={() => {
+                              setRisingGap(g.min);
+                              update((cur) => setRisingStaffGap(g.min, cur));
                             }}
                           >
                             {g.label}

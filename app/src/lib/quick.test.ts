@@ -3,12 +3,15 @@ import type { Filter } from "../bindings";
 import {
   activeContractWindow,
   activeGrowthThreshold,
+  activeRisingStaffGap,
   addMonths,
   isActive,
   isAvailable,
   QUICK_FILTERS,
   setContractEndingWindow,
   setGrowthThreshold,
+  setRisingStaffGap,
+  STAFF_QUICK_FILTERS,
   toggleQuick,
   type QuickContext,
 } from "./quick";
@@ -127,6 +130,46 @@ describe("quick filters", () => {
     expect(isActive(q("loan"), TODAY, loanOnly)).toBe(true);
 
     expect(toggleQuick(q("loan"), TODAY, loanOnly)).toEqual([]);
+  });
+
+  it("offers the eight staff quick filters including rising staff, coach mentals, youth specialist, and top scouts", () => {
+    expect(STAFF_QUICK_FILTERS.map((x) => x.label)).toEqual([
+      "My team",
+      "Exclude my team",
+      "Rising staff",
+      "Free agents",
+      "Contract ending",
+      "Elite coach mentals",
+      "Youth specialist",
+      "Top scouts",
+    ]);
+    const sq = (id: string) => STAFF_QUICK_FILTERS.find((x) => x.id === id)!;
+    const rising20 = toggleQuick(sq("rising-staff"), TODAY, []);
+    expect(rising20).toEqual([
+      { field: "age", op: "lte", value: 44 },
+      { field: "pa", op: "gte", value: 140 },
+      { field: "pa_gap", op: "gte", value: 20 },
+    ]);
+    expect(activeRisingStaffGap(rising20)).toBe(20);
+    expect(isActive(sq("rising-staff"), TODAY, rising20)).toBe(true);
+    const rising40 = setRisingStaffGap(40, rising20);
+    expect(activeRisingStaffGap(rising40)).toBe(40);
+    expect(toggleQuick(sq("rising-staff"), TODAY, rising40)).toEqual([]);
+    const mentals = toggleQuick(sq("staff-mentals"), TODAY, []);
+    expect(mentals).toEqual([
+      { field: "attr.determination", op: "gte", value: 15 },
+      { field: "attr.motivating", op: "gte", value: 15 },
+      { field: "attr.authority", op: "gte", value: 15 },
+    ]);
+    expect(isActive(sq("staff-mentals"), TODAY, mentals)).toBe(true);
+    expect(sq("staff-youth").filters(TODAY)).toEqual([
+      { field: "attr.working_with_youngsters", op: "gte", value: 15 },
+      { field: "personality.professionalism", op: "gte", value: 15 },
+    ]);
+    expect(sq("staff-scouts").filters(TODAY)).toEqual([
+      { field: "attr.judging_player_ability", op: "gte", value: 15 },
+      { field: "attr.judging_player_potential", op: "gte", value: 15 },
+    ]);
   });
 });
 
