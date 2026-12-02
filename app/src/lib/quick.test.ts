@@ -26,7 +26,7 @@ describe("quick filters", () => {
     expect(addMonths("garbage", 1)).toBe("garbage");
   });
 
-  it("are the nine the panel offers, in order", () => {
+  it("are the eight the panel offers, in order", () => {
     expect(QUICK_FILTERS.map((x) => x.label)).toEqual([
       "My team",
       "Exclude my team",
@@ -36,7 +36,6 @@ describe("quick filters", () => {
       "Contract ending",
       "Transfer listed",
       "Listed for loan",
-      "Listed (either)",
     ]);
     expect(q("exclude-my-team").filters(TODAY)).toEqual([{ field: "club_uid", op: "ne", value: 100 }]);
     expect(q("contract-ending").filters(TODAY)).toEqual([
@@ -95,20 +94,39 @@ describe("quick filters", () => {
     expect(activeContractWindow(TODAY, backOn6)).toBe(6);
   });
 
-  it("supports +15, +20, and +30 high-growth thresholds and toggles off cleanly", () => {
+  it("supports +15, +20, +30, and +40 high-growth thresholds and toggles off cleanly", () => {
     const on20 = toggleQuick(q("high-growth"), TODAY, []);
     expect(on20).toEqual([{ field: "forecast_growth", op: "gte", value: 20 }]);
     expect(activeGrowthThreshold(on20)).toBe(20);
     expect(isActive(q("high-growth"), TODAY, on20)).toBe(true);
 
-    const on30 = setGrowthThreshold(30, on20);
-    expect(on30).toEqual([{ field: "forecast_growth", op: "gte", value: 30 }]);
-    expect(activeGrowthThreshold(on30)).toBe(30);
-    expect(isActive(q("high-growth"), TODAY, on30)).toBe(true);
+    const on40 = setGrowthThreshold(40, on20);
+    expect(on40).toEqual([{ field: "forecast_growth", op: "gte", value: 40 }]);
+    expect(activeGrowthThreshold(on40)).toBe(40);
+    expect(isActive(q("high-growth"), TODAY, on40)).toBe(true);
 
-    expect(toggleQuick(q("high-growth"), TODAY, on30)).toEqual([]);
+    expect(toggleQuick(q("high-growth"), TODAY, on40)).toEqual([]);
     const backOn15 = toggleQuick(q("high-growth"), TODAY, [], 12, 15);
     expect(activeGrowthThreshold(backOn15)).toBe(15);
+  });
+
+  it("stacks Transfer listed and Listed for loan together (OR) and unstacks individually", () => {
+    const transfer = toggleQuick(q("listed"), TODAY, []);
+    expect(transfer).toEqual([{ field: "listing", op: "in", value: ["transfer", "both"] }]);
+    expect(isActive(q("listed"), TODAY, transfer)).toBe(true);
+    expect(isActive(q("loan"), TODAY, transfer)).toBe(false);
+
+    const both = toggleQuick(q("loan"), TODAY, transfer);
+    expect(both).toEqual([{ field: "listing", op: "in", value: ["transfer", "loan", "both"] }]);
+    expect(isActive(q("listed"), TODAY, both)).toBe(true);
+    expect(isActive(q("loan"), TODAY, both)).toBe(true);
+
+    const loanOnly = toggleQuick(q("listed"), TODAY, both);
+    expect(loanOnly).toEqual([{ field: "listing", op: "in", value: ["loan", "both"] }]);
+    expect(isActive(q("listed"), TODAY, loanOnly)).toBe(false);
+    expect(isActive(q("loan"), TODAY, loanOnly)).toBe(true);
+
+    expect(toggleQuick(q("loan"), TODAY, loanOnly)).toEqual([]);
   });
 });
 

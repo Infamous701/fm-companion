@@ -2,6 +2,7 @@
 // anything else and show up as chips the user can edit or remove.
 
 import type { Filter } from "../bindings";
+import { filterToToggles, LISTING_FIELD, togglesToFilter, type Toggle } from "./listing";
 
 /** What a quick filter may depend on. */
 export interface QuickContext {
@@ -47,6 +48,7 @@ export const GROWTH_THRESHOLDS = [
   { min: 15, label: "+15" },
   { min: 20, label: "+20" },
   { min: 30, label: "+30" },
+  { min: 40, label: "+40" },
 ] as const;
 
 export type GrowthThreshold = (typeof GROWTH_THRESHOLDS)[number]["min"];
@@ -86,7 +88,7 @@ export const QUICK_FILTERS: QuickFilter[] = [
   {
     id: "high-growth",
     label: "High growth",
-    hint: "Players forecast to gain at least the chosen CA over 3 years (+15 / +20 / +30)",
+    hint: "Players forecast to gain at least the chosen CA over 3 years (+15 / +20 / +30 / +40)",
     filters: () => [highGrowthFilter(20)],
   },
   {
@@ -116,12 +118,6 @@ export const QUICK_FILTERS: QuickFilter[] = [
     label: "Listed for loan",
     hint: "Players listed for loan",
     filters: () => [{ field: "listing", op: "in", value: ["loan", "both"] }],
-  },
-  {
-    id: "either",
-    label: "Listed (either)",
-    hint: "Players listed for transfer or for loan",
-    filters: () => [{ field: "listing", op: "in", value: ["transfer", "loan", "both"] }],
   },
 ];
 
@@ -185,6 +181,11 @@ export function setGrowthThreshold(min: GrowthThreshold, current: Filter[]): Fil
   return [...kept, f];
 }
 
+const LISTING_QUICK: Record<string, Toggle> = {
+  listed: "transfer",
+  loan: "loan",
+};
+
 /** Whether a quick filter can be used now. */
 export const isAvailable = (q: QuickFilter, ctx: QuickContext): boolean => q.filters(ctx) !== null;
 
@@ -192,6 +193,10 @@ export const isAvailable = (q: QuickFilter, ctx: QuickContext): boolean => q.fil
 export function isActive(q: QuickFilter, ctx: QuickContext, current: Filter[]): boolean {
   if (q.id === "contract-ending") return activeContractWindow(ctx, current) !== null;
   if (q.id === "high-growth") return activeGrowthThreshold(current) !== null;
+  const listingToggle = LISTING_QUICK[q.id];
+  if (listingToggle) {
+    return filterToToggles(current.find((c) => c.field === LISTING_FIELD)).has(listingToggle);
+  }
   const wanted = q.filters(ctx);
   return wanted !== null && wanted.every((f) => current.some((c) => same(c, f)));
 }
@@ -223,6 +228,15 @@ export function toggleQuick(
       return current.filter((c) => !same(c, f));
     }
     return setGrowthThreshold(growthMin, current);
+  }
+  const listingToggle = LISTING_QUICK[q.id];
+  if (listingToggle) {
+    const picked = filterToToggles(current.find((c) => c.field === LISTING_FIELD));
+    if (picked.has(listingToggle)) picked.delete(listingToggle);
+    else picked.add(listingToggle);
+    const next = togglesToFilter(picked);
+    const kept = current.filter((c) => c.field !== LISTING_FIELD);
+    return next ? [...kept, next] : kept;
   }
   const wanted = q.filters(ctx);
   if (wanted === null) return current;
