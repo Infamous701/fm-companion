@@ -281,6 +281,10 @@ table.list tbody tr.skeleton-row:hover td.pin {
   background: var(--surface);
 }
 
+.table-scroll-wrap {
+  position: relative;
+}
+
 .table-scroll {
   max-height: calc(100vh - 290px);
   min-height: 320px;
@@ -290,6 +294,64 @@ table.list tbody tr.skeleton-row:hover td.pin {
 
 .table-scroll.stale {
   opacity: 0.45;
+}
+
+/* subtle edge-fade shadows + floating left/right horizontal scroll buttons when columns overflow */
+.table-fade {
+  position: absolute;
+  top: 0;
+  bottom: 12px;
+  width: 28px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.table-fade-left {
+  background: linear-gradient(to right, color-mix(in srgb, var(--surface) 92%, transparent), transparent);
+}
+
+.table-fade-right {
+  right: 10px;
+  background: linear-gradient(to left, color-mix(in srgb, var(--surface) 92%, transparent), transparent);
+}
+
+.table-hscroll {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  width: 30px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--surface-2) 92%, transparent);
+  color: var(--text);
+  font-size: 1.35rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.78;
+  box-shadow: var(--shadow);
+  transition: opacity 0.15s, background 0.15s, border-color 0.15s, transform 0.15s;
+  backdrop-filter: blur(4px);
+}
+
+.table-hscroll-right {
+  right: 16px;
+}
+
+.table-hscroll:hover,
+.table-hscroll:focus-visible {
+  opacity: 1;
+  background: var(--surface-3, var(--surface-2));
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.table-hscroll:active {
+  transform: translateY(-50%) scale(0.95);
 }
 
 table.list {

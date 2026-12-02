@@ -5,6 +5,7 @@ import { ViewsButton } from "../components/ViewsMenu";
 import { ColumnsMenu } from "../components/ColumnsMenu";
 import { HeaderMenu } from "../components/HeaderMenu";
 import { DropLine, TableHead, type HeaderMenuAt } from "../components/TableHead";
+import { TableScroll } from "../components/TableScroll";
 import { Drawer } from "../components/Drawer";
 import { FilterChips } from "../components/FilterChips";
 import { FilterPanel } from "../components/FilterPanel";
@@ -691,7 +692,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
 
       {load.state !== "error" && (
       <div className={drag.resizing ? "table-card resizing" : drag.dragKey ? "table-card moving" : "table-card"}>
-        <div className={fetching && page ? "table-scroll stale" : "table-scroll"} aria-busy={fetching}>
+        <TableScroll stale={fetching && !!page} busy={fetching}>
           <table ref={tableRef} className={density === "compact" ? "list fixed dense" : "list fixed"} style={{ minWidth: tableMin }}>
             <TableHead
               columns={columns}
@@ -770,7 +771,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
                 onShowBoth={() => setGender("both")}
               />
           )}
-        </div>
+        </TableScroll>
         <Pager page={pageNo} pages={pages} total={total} size={PAGE_SIZE} busy={fetching} onPage={goToPage} />
       </div>
       )}

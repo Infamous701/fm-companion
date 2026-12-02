@@ -82,6 +82,7 @@ export const TIPS: Tip[] = [
   { id: "squad-analysis", added: "2026-11-29", text: "On the Squad screen, switch to Analysis to see the best formations for your squad, division benchmarks, and squad or per-player concerns." },
   { id: "search-quick-filters", added: "2026-12-02", text: "Type quick filters like wonderkids, highgrowth, free, expiring, myteam or !myteam directly in the search box, alone or combined with other filters." },
   { id: "high-growth-quick", added: "2026-12-02", text: "Use the High Growth (+15 / +20 / +30 / +40) quick filter or add the 3Y Growth and PA Gap columns to spot players forecast to improve the most." },
+  { id: "table-hscroll", added: "2026-12-02", text: "When a table has extra columns, scroll horizontally by hovering the column headers with your mouse wheel, holding Shift+Wheel anywhere, or clicking/holding the floating ‹ › arrows." },
 ];
 
 /**

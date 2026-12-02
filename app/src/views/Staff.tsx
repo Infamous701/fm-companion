@@ -24,6 +24,7 @@ import { Rating } from "../components/Rating";
 import { WithPlaceProfile } from "../components/ClubProfileView";
 import { StaffProfileView } from "../components/StaffProfileView";
 import { DropLine, TableHead, type HeaderMenuAt } from "../components/TableHead";
+import { TableScroll } from "../components/TableScroll";
 import { ViewsButton } from "../components/ViewsMenu";
 import { api } from "../lib/api";
 import { columnOffer, groupFields, menuFields } from "../lib/columnMenu";
@@ -602,7 +603,7 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
 
           {load.state !== "error" && (
           <div className={drag.resizing ? "table-card resizing" : drag.dragKey ? "table-card moving" : "table-card"}>
-            <div className={fetching && page ? "table-scroll stale" : "table-scroll"} aria-busy={fetching}>
+            <TableScroll stale={fetching && !!page} busy={fetching}>
               <table ref={tableRef} className={density === "compact" ? "list fixed dense" : "list fixed"} style={{ minWidth: tableMin }}>
                 <TableHead
                   columns={columns}
@@ -679,7 +680,7 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
                   onShowBoth={() => setGender("both")}
                 />
               )}
-            </div>
+            </TableScroll>
             <Pager page={pageNo} pages={pages} total={total} size={PAGE_SIZE} busy={fetching} onPage={goToPage} />
           </div>
           )}
