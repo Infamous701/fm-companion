@@ -24,6 +24,8 @@ import { abilityBand, isTopRating, ratingBand } from "../lib/ratings";
 import { formatScore } from "../lib/roles";
 import { radioGroupKeyDown } from "../lib/tabs";
 import { staffJobLabel } from "../lib/jobs";
+import { computeRadar } from "../lib/radar";
+import { AttributeRadar, type RadarSeries, type RadarVariant } from "./AttributeRadar";
 import { Badge, ListPhoto } from "./Badge";
 import { DrawerSlot } from "./Drawer";
 import { loadJson, saveJson } from "../lib/persist";
@@ -77,6 +79,15 @@ export function CompareSheet({
   const [retrySeq, setRetrySeq] = useState(0);
   // which sections the person opened or folded away, remembered (a section not in it starts as its own default)
   const [open, setOpen] = useState<Record<string, boolean>>(() => loadJson(`compare.${kind}.open`, {}, isOpenMap));
+  const [hiddenRadar, setHiddenRadar] = useState<Set<string>>(() => new Set());
+  const toggleRadarSeries = (id: string) => {
+    setHiddenRadar((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
   const toggle = (title: string, isOpen: boolean) => {
     const next = { ...open, [title]: !isOpen };
     setOpen(next);
@@ -229,6 +240,61 @@ export function CompareSheet({
           );
         })}
       </div>
+      {kind === "player" && (() => {
+        const players = people as PlayerProfile[];
+        const isGk = players.every((p) => p.best_position === "GK");
+        const variants: RadarVariant[] = ["cmp-0", "cmp-1", "cmp-2", "cmp-3", "cmp-4"];
+        const computed = players.map((p) => {
+          const map = new Map(p.attributes.map((a) => [a.name, a.value]));
+          const proj = activeView === "forecast" ? p.at_forecast : activeView === "pa" ? p.at_pa : null;
+          if (proj) {
+            for (const a of proj.attributes) map.set(a.name, a.value);
+          }
+          return computeRadar(map, isGk);
+        });
+        const baseAxes = computed[0];
+        if (!baseAxes || baseAxes.length < 3) return null;
+        const radarSeries: RadarSeries[] = players.map((p, idx) => ({
+          id: String(p.person.uid),
+          label: p.person.name,
+          values: computed[idx].map((a) => a.value),
+          variant: variants[idx % variants.length],
+        }));
+        const radarAxes = baseAxes.map((a, i) => ({
+          key: a.key,
+          label: a.label,
+          tip: `${a.label} — ${players.map((p, idx) => `${p.person.name} ${computed[idx][i].value.toFixed(1)}`).join(" · ")}`,
+        }));
+        const chartOpen = open["Attribute shape"] ?? true;
+        return (
+          <section className="cmp-section">
+            <h3 className="cmp-title">
+              <button
+                className="cmp-fold"
+                aria-expanded={chartOpen}
+                onClick={() => toggle("Attribute shape", chartOpen)}
+                title={chartOpen ? "Fold away" : "Show"}
+              >
+                <span className={chartOpen ? "cmp-chevron" : "cmp-chevron folded"}>
+                  <ChevronDownIcon />
+                </span>
+                Attribute shape
+              </button>
+            </h3>
+            {chartOpen && (
+              <div className="cmp-radar-body">
+                <AttributeRadar
+                  axes={radarAxes}
+                  series={radarSeries}
+                  showLegend
+                  hiddenIds={hiddenRadar}
+                  onToggleSeries={toggleRadarSeries}
+                />
+              </div>
+            )}
+          </section>
+        );
+      })()}
       {sections.map((s) => {
         const isOpen = open[s.title] ?? !s.collapsed;
         return (

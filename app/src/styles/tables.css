@@ -1496,7 +1496,8 @@ table.list td .sub.clip {
   z-index: 3;
   display: flex;
   align-items: center;
-  gap: 3px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   margin: -12px -14px 0;
   padding: 6px 14px 6px 4px;
   background: color-mix(in srgb, var(--bg) 90%, transparent);
@@ -1760,6 +1761,57 @@ table.list td .sub.clip {
 .radar-leg-item.league .radar-swatch { background: var(--warn); }
 .radar-leg-item.my-league .radar-swatch { background: var(--info); }
 
+/* Multi-player comparison radar series (up to 5 players) */
+.radar-series.cmp-0 .radar-poly { fill: color-mix(in srgb, var(--accent) 18%, transparent); stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.radar-series.cmp-0 .radar-dot  { fill: var(--accent); stroke: var(--bg); stroke-width: 1.4; }
+.radar-leg-item.cmp-0 .radar-swatch { background: var(--accent); }
+
+.radar-series.cmp-1 .radar-poly { fill: color-mix(in srgb, var(--warn) 16%, transparent); stroke: var(--warn); stroke-width: 2; stroke-linejoin: round; }
+.radar-series.cmp-1 .radar-dot  { fill: var(--warn); stroke: var(--bg); stroke-width: 1.4; }
+.radar-leg-item.cmp-1 .radar-swatch { background: var(--warn); }
+
+.radar-series.cmp-2 .radar-poly { fill: color-mix(in srgb, var(--info) 16%, transparent); stroke: var(--info); stroke-width: 2; stroke-linejoin: round; }
+.radar-series.cmp-2 .radar-dot  { fill: var(--info); stroke: var(--bg); stroke-width: 1.4; }
+.radar-leg-item.cmp-2 .radar-swatch { background: var(--info); }
+
+.radar-series.cmp-3 .radar-poly { fill: color-mix(in srgb, var(--ok) 16%, transparent); stroke: var(--ok); stroke-width: 2; stroke-linejoin: round; }
+.radar-series.cmp-3 .radar-dot  { fill: var(--ok); stroke: var(--bg); stroke-width: 1.4; }
+.radar-leg-item.cmp-3 .radar-swatch { background: var(--ok); }
+
+.radar-series.cmp-4 .radar-poly { fill: color-mix(in srgb, var(--bad) 16%, transparent); stroke: var(--bad); stroke-width: 2; stroke-linejoin: round; }
+.radar-series.cmp-4 .radar-dot  { fill: var(--bad); stroke: var(--bg); stroke-width: 1.4; }
+.radar-leg-item.cmp-4 .radar-swatch { background: var(--bad); }
+
+.radar-leg-btn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: opacity 0.12s, border-color 0.12s;
+}
+
+.radar-leg-btn:hover {
+  border-color: var(--border-strong);
+}
+
+.radar-leg-btn.off {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+
+.cmp-radar-body {
+  padding: 4px 12px;
+  display: flex;
+  justify-content: center;
+}
+
+.cmp-radar-body .radar-svg {
+  max-width: 340px;
+}
+
 @media (max-width: 1080px) {
   .prof-overview-full {
     grid-template-columns: 1fr;
@@ -1957,6 +2009,169 @@ table.list td .sub.clip {
   gap: 10px;
 }
 
+.vsl-controls {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vsl-role-select {
+  height: 28px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--sunken);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.vsl-role-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* Similar Players tab */
+.sim-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.sim-view .card {
+  margin-top: 0;
+}
+
+.sim-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sim-filters {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sim-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.sim-table-wrap {
+  overflow-x: auto;
+}
+
+.sim-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.sim-table th,
+.sim-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.sim-table th {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--raised);
+}
+
+.sim-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.sim-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--accent-soft) 50%, transparent);
+}
+
+.sim-table th.num,
+.sim-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sim-act-col {
+  width: 1%;
+  padding-right: 4px;
+}
+
+.sim-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.sim-name-cell,
+.sim-club-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sim-player-link {
+  font-weight: 600;
+}
+
+.sim-traits {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sim-trait-chip {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.sim-match {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.sim-match.high {
+  background: color-mix(in srgb, var(--ok) 18%, transparent);
+  color: var(--ok);
+}
+
+.sim-match.mid {
+  background: color-mix(in srgb, var(--info) 18%, transparent);
+  color: var(--info);
+}
+
+.sim-match.low {
+  background: var(--sunken);
+  color: var(--muted);
+}
+
+.drawer:not(.full) .sim-wage-col,
+.drawer:not(.full) .sim-traits-col {
+  display: none;
+}
+
 .vsl-standouts {
   display: flex;
   flex-wrap: wrap;
@@ -2042,7 +2257,7 @@ table.list td .sub.clip {
 }
 
 .vsl-attr-grid .vsl-row {
-  grid-template-columns: 152px 44px 1fr 122px;
+  grid-template-columns: 175px 40px 1fr 122px;
   gap: 10px;
   padding: 4px 0;
   font-size: 0.82rem;
@@ -2072,12 +2287,14 @@ table.list td .sub.clip {
 .vsl-tag {
   padding: 0 5px;
   border-radius: 4px;
-  font-size: 0.66rem;
-  font-weight: 700;
+  border: 1px solid var(--border);
+  font-size: 0.62rem;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  background: var(--accent-soft);
-  color: var(--text);
+  background: var(--sunken);
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 .vsl-val {

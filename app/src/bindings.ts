@@ -371,19 +371,41 @@ max_scale: number, };
 
 export type RadarAxis = { key: string, label: string, player: number, league_avg: number, other_league_avg: number | null, };
 
+export type VsLeagueRoleOption = { role: string, position: string, score: number, };
+
 export type PlayerVsLeague = { competition_uid: number, competition_name: string, 
 /**
  * Human description of the peer group, e.g. `"AMR in LaLiga EA Sports"` or `"Wingers in Premier League"`.
  */
 cohort_label: string, sample_size: number, 
 /**
- * Player's best role & position used to pick key/preferable attributes, e.g. `"Inside Forward (AMR)"`.
+ * Active role & position used to pick key/preferable attributes, e.g. `"Inside Forward (AMR)"`.
  */
-role_label: string | null, leagues: Array<LeagueOption>, summary: Array<LeagueMetric>, attributes: Array<LeagueMetric>, 
+role_label: string | null, role_name: string | null, role_position: string | null, 
 /**
- * 8-axis FM octagon averages (player, selected league peers, and optionally manager's league peers).
+ * Playable roles for this player (sorted by score desc) so the user can switch roles in Vs. League.
+ */
+available_roles: Array<VsLeagueRoleOption>, leagues: Array<LeagueOption>, summary: Array<LeagueMetric>, attributes: Array<LeagueMetric>, 
+/**
+ * Personality (8) and Hidden (5, excluding feet) attributes benchmarked against the same peer cohort.
+ */
+personality_hidden: Array<LeagueMetric>, 
+/**
+ * 8-axis FM octagon averages (player, selected league peers, and optionally the other league's peers).
  */
 radar: Array<RadarAxis>, };
+
+export type SimilarPlayersQuery = { younger: boolean, cheaper: boolean, exclude_my_club: boolean, limit: number | null, };
+
+export type SimilarPlayer = { uid: number, name: string, age: number | null, nation: string | null, nation_uid: number | null, club: string | null, club_uid: number | null, position: string | null, ca: number, pa: number, value: number | null, not_for_sale: boolean, weekly_wage: number | null, 
+/**
+ * 0..=99 similarity match percentage combining profile shape and attribute closeness.
+ */
+similarity: number, 
+/**
+ * Up to 3 shared standout attribute keys (e.g. `"dribbling"`, `"vision"`).
+ */
+shared_attrs: Array<string>, };
 
 export type AtPa = { 
 /**

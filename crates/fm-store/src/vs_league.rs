@@ -48,6 +48,15 @@ pub struct RadarAxis {
     pub other_league_avg: Option<f64>,
 }
 
+/// One playable role & position option for switching the Vs. League benchmark role.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct VsLeagueRoleOption {
+    pub role: String,
+    pub position: String,
+    pub score: f64,
+}
+
 /// Full "Vs. League" comparison payload for one player and one selected competition.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -57,12 +66,18 @@ pub struct PlayerVsLeague {
     /// Human description of the peer group, e.g. `"AMR in LaLiga EA Sports"` or `"Wingers in Premier League"`.
     pub cohort_label: String,
     pub sample_size: i64,
-    /// Player's best role & position used to pick key/preferable attributes, e.g. `"Inside Forward (AMR)"`.
+    /// Active role & position used to pick key/preferable attributes, e.g. `"Inside Forward (AMR)"`.
     pub role_label: Option<String>,
+    pub role_name: Option<String>,
+    pub role_position: Option<String>,
+    /// Playable roles for this player (sorted by score desc) so the user can switch roles in Vs. League.
+    pub available_roles: Vec<VsLeagueRoleOption>,
     pub leagues: Vec<LeagueOption>,
     pub summary: Vec<LeagueMetric>,
     pub attributes: Vec<LeagueMetric>,
-    /// 8-axis FM octagon averages (player, selected league peers, and optionally manager's league peers).
+    /// Personality (8) and Hidden (5, excluding feet) attributes benchmarked against the same peer cohort.
+    pub personality_hidden: Vec<LeagueMetric>,
+    /// 8-axis FM octagon averages (player, selected league peers, and optionally the other league's peers).
     pub radar: Vec<RadarAxis>,
 }
 
@@ -105,12 +120,42 @@ fn round1(v: f64) -> f64 {
     (v * 10.0).round() / 10.0
 }
 
+const HIDDEN_ATTRS: &[(&str, bool)] = &[
+    ("consistency", false),
+    ("important_matches", false),
+    ("versatility", false),
+    ("dirtiness", true),
+    ("injury_proneness", true),
+];
+
+const PERSONALITY_ATTRS: &[(&str, bool)] = &[
+    ("adaptability", false),
+    ("ambition", false),
+    ("loyalty", false),
+    ("pressure", false),
+    ("professionalism", false),
+    ("sportsmanship", false),
+    ("temperament", false),
+    ("controversy", true),
+];
+
 /// Computes `top_pct` (`1..=100`): percentage of peers strictly better than `val` plus half of ties, clamped to `1..=100`.
 fn top_percent(val: f64, peers: &[f64]) -> i64 {
     if peers.is_empty() {
         return 50;
     }
     let better = peers.iter().filter(|&&x| x > val + 1e-9).count() as f64;
+    let equal = peers.iter().filter(|&&x| (x - val).abs() <= 1e-9).count() as f64;
+    let rank_frac = (better + 0.5 * equal) / (peers.len() as f64);
+    (rank_frac * 100.0).ceil().clamp(1.0, 100.0) as i64
+}
+
+/// Inverted `top_pct` for lower-is-better attributes (e.g. Injury Proneness, Dirtiness, Controversy).
+fn top_percent_low(val: f64, peers: &[f64]) -> i64 {
+    if peers.is_empty() {
+        return 50;
+    }
+    let better = peers.iter().filter(|&&x| x < val - 1e-9).count() as f64;
     let equal = peers.iter().filter(|&&x| (x - val).abs() <= 1e-9).count() as f64;
     let rank_frac = (better + 0.5 * equal) / (peers.len() as f64);
     (rank_frac * 100.0).ceil().clamp(1.0, 100.0) as i64
@@ -133,6 +178,11 @@ fn make_metric(
     max_scale: f64,
 ) -> LeagueMetric {
     let avg = mean(peers);
+    let top_pct = if kind == "attr_low" {
+        top_percent_low(value, peers)
+    } else {
+        top_percent(value, peers)
+    };
     LeagueMetric {
         key: key.into(),
         label: label.into(),
@@ -141,14 +191,19 @@ fn make_metric(
         value: round1(value),
         league_avg: round1(avg),
         delta: round1(value - avg),
-        top_pct: top_percent(value, peers),
+        top_pct,
         max_scale,
     }
 }
 
 impl Store {
     /// Benchmarks one player against first-team positional peers in his own league or the manager's club's league.
-    pub fn player_vs_league(&self, uid: u32, requested_comp: Option<u32>) -> Result<Option<PlayerVsLeague>> {
+    pub fn player_vs_league(
+        &self,
+        uid: u32,
+        requested_comp: Option<u32>,
+        requested_role: Option<(&str, &str)>,
+    ) -> Result<Option<PlayerVsLeague>> {
         let player_row = self
             .conn
             .query_row(
@@ -257,15 +312,61 @@ impl Store {
             .collect::<rusqlite::Result<_>>()?;
 
         let rated_roles = roles::rate(&player_attrs, &player_positions);
-        let best_role = rated_roles.as_ref().map(|r| r.best.clone());
-        let best_role_rating = rated_roles.as_ref().and_then(|r| {
-            r.positions
-                .iter()
-                .find(|p| p.position == r.best.position)
-                .and_then(|p| p.roles.iter().find(|rr| rr.name == r.best.name))
-                .cloned()
+        let mut available_roles: Vec<VsLeagueRoleOption> = Vec::new();
+        if let Some(ref rr) = rated_roles {
+            for pos in &rr.positions {
+                for r in &pos.roles {
+                    available_roles.push(VsLeagueRoleOption {
+                        role: r.name.clone(),
+                        position: pos.position.clone(),
+                        score: r.score,
+                    });
+                }
+            }
+            available_roles.sort_by(|a, b| {
+                b.score
+                    .partial_cmp(&a.score)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+                    .then_with(|| a.role.cmp(&b.role))
+            });
+            available_roles.truncate(5);
+        }
+
+        // Resolve requested (role, position) if valid for this player, else fall back to best role
+        let active_role_pair = requested_role.and_then(|(req_role, req_pos)| {
+            rated_roles.as_ref().and_then(|rr| {
+                rr.positions.iter().find(|p| p.position == req_pos).and_then(|p| {
+                    p.roles
+                        .iter()
+                        .find(|r| r.name == req_role)
+                        .map(|r| (r.name.clone(), p.position.clone(), r.score, r.clone()))
+                })
+            })
         });
-        let role_label = best_role.as_ref().map(|b| format!("{} ({})", b.name, b.position));
+        let (active_role_name, active_role_pos, active_role_score, active_role_rating) =
+            if let Some((name, pos, score, rating)) = active_role_pair {
+                (Some(name), Some(pos), Some(score), Some(rating))
+            } else if let Some(ref rr) = rated_roles {
+                let rating = rr
+                    .positions
+                    .iter()
+                    .find(|p| p.position == rr.best.position)
+                    .and_then(|p| p.roles.iter().find(|r| r.name == rr.best.name))
+                    .cloned();
+                (
+                    Some(rr.best.name.clone()),
+                    Some(rr.best.position.clone()),
+                    Some(rr.best.score),
+                    rating,
+                )
+            } else {
+                (None, None, None, None)
+            };
+        let role_label = match (&active_role_name, &active_role_pos) {
+            (Some(n), Some(p)) => Some(format!("{n} ({p})")),
+            _ => None,
+        };
+        let target_position = active_role_pos.as_deref().or(best_position.as_deref());
 
         // Fetch all first-team players of the same gender in the selected competition
         let mut peer_st = self.conn.prepare(
@@ -285,9 +386,9 @@ impl Store {
             return Ok(None);
         }
 
-        // Narrow to exact best_position when >= 5 peers, else position group, else all first-team players
-        let (peers, cohort_label) = if let Some(ref pos) = best_position {
-            let exact: Vec<_> = all_peers.iter().filter(|p| p.3.as_deref() == Some(pos.as_str())).cloned().collect();
+        // Narrow to exact target_position when >= 5 peers, else position group, else all first-team players
+        let (peers, cohort_label) = if let Some(pos) = target_position {
+            let exact: Vec<_> = all_peers.iter().filter(|p| p.3.as_deref() == Some(pos)).cloned().collect();
             if exact.len() >= 5 {
                 (exact, format!("{pos} in {}", selected.name))
             } else {
@@ -310,7 +411,7 @@ impl Store {
         let sample_size = peers.len() as i64;
         let peer_uids: HashSet<u32> = peers.iter().map(|p| p.0).collect();
 
-        // Summary metrics: CA, PA, Best Role, Wage
+        // Summary metrics: CA, PA, Active Role, Wage
         let peer_cas: Vec<f64> = peers.iter().map(|p| p.1 as f64).collect();
         let peer_pas: Vec<f64> = peers.iter().map(|p| p.2 as f64).collect();
         let mut summary = vec![
@@ -318,14 +419,14 @@ impl Store {
             make_metric("pa", "Potential Ability (PA)", "ability", "summary", pa as f64, &peer_pas, 200.0),
         ];
 
-        if let Some(ref br) = best_role {
+        if let (Some(r_name), Some(r_pos), Some(r_score)) = (&active_role_name, &active_role_pos, active_role_score) {
             let mut role_st = self.conn.prepare(
                 "SELECT pr.person_uid, pr.score
                  FROM player_role pr
                  WHERE pr.role = ?1 AND pr.position = ?2",
             )?;
             let peer_roles: Vec<f64> = role_st
-                .query_map(params![&br.name, &br.position], |r| Ok((r.get::<_, u32>(0)?, r.get::<_, f64>(1)?)))?
+                .query_map(params![r_name, r_pos], |r| Ok((r.get::<_, u32>(0)?, r.get::<_, f64>(1)?)))?
                 .filter_map(|r| r.ok())
                 .filter(|(puid, _)| peer_uids.contains(puid))
                 .map(|(_, s)| s)
@@ -333,10 +434,10 @@ impl Store {
             if !peer_roles.is_empty() {
                 summary.push(make_metric(
                     "best_role",
-                    format!("{} ({})", br.name, br.position),
+                    format!("{r_name} ({r_pos})"),
                     "role",
                     "summary",
-                    br.score,
+                    r_score,
                     &peer_roles,
                     20.0,
                 ));
@@ -352,11 +453,11 @@ impl Store {
         }
 
         // Key & preferable role attributes + 8-axis radar averages
-        let is_gk = best_position.as_deref() == Some("GK");
+        let is_gk = target_position == Some("GK");
         let radar_spec = if is_gk { GK_RADAR } else { OUTFIELD_RADAR };
 
         let mut wanted_attrs: Vec<(String, &'static str)> = Vec::new();
-        if let Some(ref rr) = best_role_rating {
+        if let Some(ref rr) = active_role_rating {
             for k in &rr.key {
                 wanted_attrs.push((k.clone(), "key"));
             }
@@ -372,6 +473,9 @@ impl Store {
             for k in *keys {
                 wanted_set.insert(*k);
             }
+        }
+        for &(k, _) in HIDDEN_ATTRS {
+            wanted_set.insert(k);
         }
 
         let mut peer_attr_vals: HashMap<String, Vec<f64>> = HashMap::new();
@@ -412,6 +516,95 @@ impl Store {
                 .then_with(|| b.delta.partial_cmp(&a.delta).unwrap_or(std::cmp::Ordering::Equal))
         });
 
+        // Personality (8 columns on person) + Hidden (5 attributes in player_attribute, excluding feet)
+        let mut personality_hidden = Vec::new();
+        {
+            let target_pers: Option<[Option<i64>; 8]> = self
+                .conn
+                .query_row(
+                    "SELECT adaptability, ambition, loyalty, pressure,
+                            professionalism, sportsmanship, temperament, controversy
+                     FROM person WHERE person_uid = ?1",
+                    params![uid],
+                    |r| {
+                        Ok([
+                            r.get(0)?,
+                            r.get(1)?,
+                            r.get(2)?,
+                            r.get(3)?,
+                            r.get(4)?,
+                            r.get(5)?,
+                            r.get(6)?,
+                            r.get(7)?,
+                        ])
+                    },
+                )
+                .optional()?;
+
+            if let Some(tp) = target_pers {
+                let mut peer_pers: [Vec<f64>; 8] = Default::default();
+                let mut st = self.conn.prepare(
+                    "SELECT DISTINCT pe.person_uid, pe.adaptability, pe.ambition, pe.loyalty, pe.pressure,
+                                     pe.professionalism, pe.sportsmanship, pe.temperament, pe.controversy
+                     FROM team t
+                     JOIN contract co ON co.team_id = t.team_id
+                     JOIN person pe ON pe.person_uid = co.person_uid
+                     WHERE t.competition_uid = ?1 AND t.team_type = 0",
+                )?;
+                let rows = st.query_map(params![selected.competition_uid], |r| {
+                    Ok((
+                        r.get::<_, u32>(0)?,
+                        [
+                            r.get::<_, Option<i64>>(1)?,
+                            r.get::<_, Option<i64>>(2)?,
+                            r.get::<_, Option<i64>>(3)?,
+                            r.get::<_, Option<i64>>(4)?,
+                            r.get::<_, Option<i64>>(5)?,
+                            r.get::<_, Option<i64>>(6)?,
+                            r.get::<_, Option<i64>>(7)?,
+                            r.get::<_, Option<i64>>(8)?,
+                        ],
+                    ))
+                })?;
+                for row in rows {
+                    let (puid, vals) = row?;
+                    if peer_uids.contains(&puid) {
+                        for (i, v) in vals.into_iter().enumerate() {
+                            if let Some(n) = v {
+                                peer_pers[i].push(n as f64);
+                            }
+                        }
+                    }
+                }
+                for (i, &(key, lower_better)) in PERSONALITY_ATTRS.iter().enumerate() {
+                    if let Some(val) = tp[i] {
+                        if !peer_pers[i].is_empty() {
+                            let kind = if lower_better { "attr_low" } else { "attr" };
+                            personality_hidden.push(make_metric(
+                                key,
+                                key,
+                                kind,
+                                "personality",
+                                val as f64,
+                                &peer_pers[i],
+                                20.0,
+                            ));
+                        }
+                    }
+                }
+            }
+
+            for &(key, lower_better) in HIDDEN_ATTRS {
+                let Some(&val) = player_attrs.get(key) else { continue };
+                let Some(pvals) = peer_attr_vals.get(key) else { continue };
+                if pvals.is_empty() {
+                    continue;
+                }
+                let kind = if lower_better { "attr_low" } else { "attr" };
+                personality_hidden.push(make_metric(key, key, kind, "hidden", val, pvals, 20.0));
+            }
+        }
+
         // Optional second league (the other league in `leagues`) radar averages for overlay comparison
         let other_comp_uid = leagues
             .iter()
@@ -430,8 +623,8 @@ impl Store {
                 let other_all: Vec<(u32, Option<String>)> = other_peer_st
                     .query_map(params![other_cid, is_female as i64], |r| Ok((r.get(0)?, r.get(1)?)))?
                     .collect::<rusqlite::Result<_>>()?;
-                let other_uids: HashSet<u32> = if let Some(ref pos) = best_position {
-                    let exact: Vec<u32> = other_all.iter().filter(|p| p.1.as_deref() == Some(pos.as_str())).map(|p| p.0).collect();
+                let other_uids: HashSet<u32> = if let Some(pos) = target_position {
+                    let exact: Vec<u32> = other_all.iter().filter(|p| p.1.as_deref() == Some(pos)).map(|p| p.0).collect();
                     if exact.len() >= 5 {
                         exact.into_iter().collect()
                     } else {
@@ -516,9 +709,13 @@ impl Store {
             cohort_label,
             sample_size,
             role_label,
+            role_name: active_role_name,
+            role_position: active_role_pos,
+            available_roles,
             leagues,
             summary,
             attributes,
+            personality_hidden,
             radar,
         }))
     }

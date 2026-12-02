@@ -1684,7 +1684,7 @@ fn player_profile_includes_chronological_history_for_current_save() {
 #[test]
 fn player_vs_league_benchmarks_against_league_peers() {
     let s = store();
-    let vs = s.player_vs_league(1, None).unwrap().expect("player 1 has a club and league");
+    let vs = s.player_vs_league(1, None, None).unwrap().expect("player 1 has a club and league");
     assert!(vs.sample_size >= 1);
     assert!(!vs.leagues.is_empty());
     assert!(vs.summary.iter().any(|m| m.key == "ca"));
@@ -1692,4 +1692,21 @@ fn player_vs_league_benchmarks_against_league_peers() {
     for m in &vs.summary {
         assert!((1..=100).contains(&m.top_pct));
     }
+    if let Some(alt) = vs.available_roles.get(1) {
+        let switched = s
+            .player_vs_league(1, None, Some((&alt.role, &alt.position)))
+            .unwrap()
+            .expect("role switch succeeds");
+        assert_eq!(switched.role_name.as_deref(), Some(alt.role.as_str()));
+        assert_eq!(switched.role_position.as_deref(), Some(alt.position.as_str()));
+    }
+}
+
+#[test]
+fn similar_players_returns_matching_profiles() {
+    let s = store();
+    let matches = s.similar_players(1, &fm_store::SimilarPlayersQuery::default()).unwrap();
+    assert!(!matches.is_empty());
+    assert!(matches.iter().all(|m| m.uid != 1));
+    assert!(matches.iter().all(|m| (1..=99).contains(&m.similarity)));
 }

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { loadJson, saveJson, subscribeJson } from "../lib/persist";
 import { isTopModalLayer, useFocusTrap } from "../lib/useFocusTrap";
 import { CloseIcon } from "./Icons";
+import { CompareTrayBar } from "./CompareTrayBar";
 
 /** The room in the drawer's top bar after the close button: what is inside the drawer can put its own controls there (a portal into it). */
 export const DrawerSlot = createContext<HTMLElement | null>(null);
@@ -141,6 +142,8 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, expandabl
             )
           )}
           <span className="drawer-slot" ref={setSlot} />
+          <span className="spacer" />
+          {!wide && <CompareTrayBar />}
           <span className="spacer" />
           {expandable && (
             <button

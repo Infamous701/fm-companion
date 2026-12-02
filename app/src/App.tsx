@@ -114,6 +114,7 @@ function Shell() {
       )}
 
       <NavProvider value={{
+        openPlayer: (uid) => onSearch({ kind: "open", uid }),
         openClub: (uid) => onSearch({ kind: "club", uid }),
         openNation,
         openPlayers: (filters, columns) => onSearch({ kind: "filters", filters, columns, replace: true }),

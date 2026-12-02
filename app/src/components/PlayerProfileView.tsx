@@ -464,7 +464,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
           className={tab === "league" ? "prof-tab on" : "prof-tab"}
           onClick={() => setTab("league")}
         >
-          Vs. League
+          Versus
         </button>
       </div>
 

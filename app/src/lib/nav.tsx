@@ -6,6 +6,8 @@ import { createContext, useContext } from "react";
 import type { Filter } from "../bindings";
 
 export interface Nav {
+  /** Opens this player's profile. */
+  openPlayer?: (uid: number) => void;
   /** Opens this club's profile on the Clubs screen. */
   openClub?: (uid: number) => void;
   /** Opens this nation's national teams on the Nations screen. */

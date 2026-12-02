@@ -83,7 +83,7 @@ export const TIPS: Tip[] = [
   { id: "search-quick-filters", added: "2026-12-02", text: "Type quick filters like wonderkids, highgrowth, free, expiring, myteam or !myteam directly in the search box, alone or combined with other filters." },
   { id: "high-growth-quick", added: "2026-12-02", text: "Use the High Growth (+15 / +20 / +30 / +40) quick filter or add the 3Y Growth and PA Gap columns to spot players forecast to improve the most." },
   { id: "table-hscroll", added: "2026-12-02", text: "When a table has extra columns, scroll horizontally by hovering the column headers with your mouse wheel, holding Shift+Wheel anywhere, or clicking/holding the floating ‹ › arrows." },
-  { id: "profile-full-progress", added: "2026-12-02", text: "Click Full Profile in any profile drawer for a 2-column layout, and use a player's Progress and Vs. League tabs to track scan history and division benchmarks." },
+  { id: "profile-full-progress", added: "2026-12-02", text: "Click Full Profile in any profile drawer for a 2-column layout, and use a player's Progress and Versus tabs to track scan history and division benchmarks." },
 ];
 
 /**

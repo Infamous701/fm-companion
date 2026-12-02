@@ -28,6 +28,8 @@ import type {
   ScanStatus,
   ShortlistEntry,
   Shortlist,
+  SimilarPlayer,
+  SimilarPlayersQuery,
   SquadAnalysisOptions,
   SquadAnalysisView,
   SquadMode,
@@ -85,8 +87,23 @@ export const api = {
   presetSave: (name: string, subject: Subject, def: PresetDef) => call<number>("preset_save", { name, subject, def }),
   presetDelete: (id: number) => call<boolean>("preset_delete", { id }),
   playerProfile: (uid: number) => call<PlayerProfile | null>("player_profile", { uid }),
-  playerVsLeague: (uid: number, competitionUid?: number) =>
-    call<PlayerVsLeague | null>("player_vs_league", { uid, competitionUid: competitionUid ?? null }),
+  playerVsLeague: (uid: number, competitionUid?: number, role?: string, position?: string) =>
+    call<PlayerVsLeague | null>("player_vs_league", {
+      uid,
+      competitionUid: competitionUid ?? null,
+      role: role ?? null,
+      position: position ?? null,
+    }),
+  similarPlayers: (uid: number, query?: Partial<SimilarPlayersQuery>) =>
+    call<SimilarPlayer[]>("similar_players", {
+      uid,
+      query: {
+        younger: query?.younger ?? false,
+        cheaper: query?.cheaper ?? false,
+        exclude_my_club: query?.exclude_my_club ?? false,
+        limit: query?.limit ?? null,
+      },
+    }),
   /** Role-focused heuristic projection spending remaining CA budget toward a specific role's attributes. */
   playerAtPaForRole: (uid: number, position: string, role: string, targetCa?: number) =>
     call<AtPa | null>("player_at_pa_for_role", { uid, position, role, targetCa: targetCa ?? null }),
