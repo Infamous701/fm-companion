@@ -124,6 +124,8 @@
   left: 0;
   width: 340px;
   max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
   padding: 12px;
   background: var(--raised);
   border: 1px solid var(--border-strong);
@@ -490,10 +492,14 @@ table.list .num {
   cursor: pointer;
 }
 
-.view-name:hover,
+.view-name:hover {
+  background: var(--accent-soft);
+}
+
 .view-name:focus-visible {
   outline: none;
   background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .view-check {
@@ -555,6 +561,8 @@ table.list .num {
   /* as wide as its widest item (the picker, once opened, sets its own width) */
   width: max-content;
   max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
   padding: 6px;
   background: var(--raised);
   border: 1px solid var(--border-strong);
@@ -579,11 +587,15 @@ table.list .num {
 }
 
 .ctx-item:hover,
-.pick-row:hover,
+.pick-row:hover {
+  background: var(--accent-soft);
+}
+
 .ctx-item:focus-visible,
 .pick-row:focus-visible {
   outline: none;
   background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 /* an icon in front of an item, so all the labels line up */
@@ -1623,6 +1635,18 @@ table.list td .sub.clip {
   background: var(--accent);
   color: var(--accent-ink);
   font-weight: 600;
+}
+
+.seg button:focus-visible,
+.fchip button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.dd-option:focus-visible {
+  outline: none;
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .sheet-row:has(.pos-picker) {

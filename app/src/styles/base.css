@@ -258,7 +258,7 @@ textarea {
   width: 100%;
 }
 
-input:focus,
+input:not([type="checkbox"]):focus,
 select:focus,
 textarea:focus {
   outline: none;
@@ -268,6 +268,23 @@ textarea:focus {
 
 input[type="checkbox"] {
   accent-color: var(--accent);
+}
+
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 progress {
@@ -580,6 +597,17 @@ progress::-webkit-progress-value {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
   border-color: var(--bg);
+}
+
+.tp-sw:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.tp-sw.on:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
 .tp-sw-inner {

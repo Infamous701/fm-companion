@@ -41,21 +41,21 @@ export function ViewsMenu({ views, activeId, error, onApply, onSave, onDelete }:
         <p className="col-none">No saved views yet. A view keeps the filters, the sort and the columns together.</p>
       ) : (
         <ul className="view-list">
-          {views.map((v) => (
+          {views.map((v, idx) => (
             <li key={v.id} className={v.id === activeId ? "view-row on" : "view-row"}>
               {confirm === v.id ? (
                 <>
                   <span className="view-ask">Delete “{v.name}”?</span>
-                  <button className="btn quiet view-delete" onClick={() => { onDelete(v.id); setConfirm(null); }}>
+                  <button type="button" className="btn quiet view-delete" onClick={() => { onDelete(v.id); setConfirm(null); }}>
                     Delete
                   </button>
-                  <button className="btn quiet" autoFocus onClick={() => setConfirm(null)}>
+                  <button type="button" className="btn quiet" autoFocus onClick={() => setConfirm(null)}>
                     Keep
                   </button>
                 </>
               ) : (
                 <>
-                  <button className="view-name" title="Apply this view" onClick={() => onApply(v)}>
+                  <button type="button" className="view-name" autoFocus={idx === 0} title="Apply this view" onClick={() => onApply(v)}>
                     <span className="view-check">{v.id === activeId && <CheckIcon />}</span>
                     {v.name}
                     <span className="col-group">
@@ -63,7 +63,7 @@ export function ViewsMenu({ views, activeId, error, onApply, onSave, onDelete }:
                       {(v.def.columns ?? []).length > 0 && `, ${(v.def.columns ?? []).length} columns`}
                     </span>
                   </button>
-                  <button className="view-x" aria-label={`Delete the view ${v.name}`} title="Delete this view" onClick={() => setConfirm(v.id)}>
+                  <button type="button" className="view-x" aria-label={`Delete the view ${v.name}`} title="Delete this view" onClick={() => setConfirm(v.id)}>
                     <TrashIcon />
                   </button>
                 </>
@@ -82,6 +82,7 @@ export function ViewsMenu({ views, activeId, error, onApply, onSave, onDelete }:
       >
         <input
           className="col-search"
+          autoFocus={views.length === 0}
           placeholder="Name this view…"
           aria-label="Name of the view"
           maxLength={60}
@@ -101,7 +102,7 @@ export function ViewsMenu({ views, activeId, error, onApply, onSave, onDelete }:
 export function ViewsButton({ views }: { views: ReturnType<typeof useSavedViews> }) {
   return (
     <span className="anchor">
-      <button className="btn quiet" onClick={() => views.setOpen((o) => !o)} aria-expanded={views.open}>
+      <button type="button" className="btn quiet" onClick={() => views.setOpen((o) => !o)} aria-expanded={views.open}>
         <ViewsIcon /> Views
       </button>
       {views.open && (

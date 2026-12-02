@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { stepIndex } from "../lib/listNav";
 import { CheckIcon, ChevronDownIcon } from "./Icons";
 
@@ -71,6 +71,7 @@ export function Dropdown<T extends string>({ label, value, options, onChange, wi
     }
   };
 
+  const listId = useId();
   return (
     <div className="dd-field">
       {showLabel && <span className="dd-label">{label}</span>}
@@ -80,15 +81,20 @@ export function Dropdown<T extends string>({ label, value, options, onChange, wi
           type="button"
           className="dd-trigger"
           disabled={options.length === 0}
-          aria-label={currentLabel ? `${label}: ${currentLabel}` : label}
+          aria-label={label}
           title={label}
           aria-haspopup="listbox"
           aria-expanded={open}
+          aria-controls={open ? listId : undefined}
           onClick={() => options.length > 0 && setOpen((o) => !o)}
           onKeyDown={(e) => {
-            if (e.key === "ArrowDown" && !open && options.length > 0) {
+            if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !open && options.length > 0) {
               e.preventDefault();
               setOpen(true);
+            } else if (e.key === "Escape" && open) {
+              e.preventDefault();
+              e.stopPropagation();
+              setOpen(false);
             }
           }}
         >
@@ -97,7 +103,7 @@ export function Dropdown<T extends string>({ label, value, options, onChange, wi
         </button>
 
         {open && (
-          <div className="dd-menu" role="listbox" aria-label={label} onKeyDown={onKeyDown}>
+          <div id={listId} className="dd-menu" role="listbox" aria-label={label} onKeyDown={onKeyDown}>
             {options.map((o, i) => {
               const showGroup = o.group && (i === 0 || options[i - 1].group !== o.group);
               return (

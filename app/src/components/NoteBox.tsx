@@ -97,24 +97,30 @@ export function NoteBox({ uid, name }: { uid: number; name: string }) {
     const has = (text ?? "").trim() !== "";
     return (
       <div className="note-box">
-        <button
-          type="button"
-          className={has ? "note-preview" : "note-add"}
-          disabled={text === null}
-          title={loadError ? "Could not load note" : has ? "Edit note" : `Add a note on ${name}, for this save`}
-          onClick={() => setOpen(true)}
-        >
-          {has ? (
-            <>
-              <span className="note-tag">Note</span>
-              <span className="note-text">{text}</span>
-            </>
-          ) : text === null ? null : (
-            <>
-              <PlusIcon /> Add note
-            </>
-          )}
-        </button>
+        {text === null && !loadError ? (
+          <span className="note-add muted" aria-busy="true">
+            Loading note…
+          </span>
+        ) : (
+          <button
+            type="button"
+            className={has ? "note-preview" : "note-add"}
+            disabled={text === null}
+            title={loadError ? "Could not load note" : has ? "Edit note" : `Add a note on ${name}, for this save`}
+            onClick={() => setOpen(true)}
+          >
+            {has ? (
+              <>
+                <span className="note-tag">Note</span>
+                <span className="note-text">{text}</span>
+              </>
+            ) : (
+              <>
+                <PlusIcon /> Add note
+              </>
+            )}
+          </button>
+        )}
         {loadError && (
           <p className="note-problem" role="alert">
             Could not load note: {loadError}

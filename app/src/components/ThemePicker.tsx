@@ -91,7 +91,7 @@ export function ThemePicker({ theme, onChange }: { theme: ThemePrefs; onChange: 
       <div className="set-text">
         <div className="set-title tp-title-row">
           <span>Theme</span>
-          <span className="tp-badge" aria-live="polite">
+          <span className="tp-badge">
             {badgeText}
           </span>
         </div>

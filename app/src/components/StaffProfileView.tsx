@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ProjectedValue, StaffProfile } from "../bindings";
 import { CA_TITLE, MIN_HEADROOM, loadAttrView, saveAttrView, type AttrView } from "../lib/atPa";
 import { STAFF_GROUPS } from "../lib/groups";
+import { radioGroupKeyDown } from "../lib/tabs";
 import { useApp } from "../lib/context";
 import { preferredJobName } from "../lib/jobs";
 import { filterJobsByMode, jobMarksFor, jobsFor, pickedJob, topJobs, willingnessMap, type JobListMode } from "../lib/staffJobs";
@@ -41,11 +42,11 @@ export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
     ? `Potential ability: projected as ${jobLabel}.`
     : "Potential ability.";
   const viewSwitch = hasModel ? (
-    <span className="seg" role="radiogroup" aria-label="Show attributes and jobs at">
-      <button role="radio" aria-checked={!showPa} aria-label={`Current ability ${sp.ca}`} title={CA_TITLE} className={!showPa ? "on" : undefined} onClick={() => pickView("now")}>
+    <span className="seg" role="radiogroup" aria-label="Show attributes and jobs at" onKeyDown={radioGroupKeyDown}>
+      <button type="button" role="radio" aria-checked={!showPa} tabIndex={!showPa ? 0 : -1} aria-label={`Current ability ${sp.ca}`} title={CA_TITLE} className={!showPa ? "on" : undefined} onClick={() => pickView("now")}>
         CA {sp.ca}
       </button>
-      <button role="radio" aria-checked={showPa} aria-label={`Potential ability ${sp.pa}`} title={paTooltip} className={showPa ? "on" : undefined} onClick={() => pickView("pa")}>
+      <button type="button" role="radio" aria-checked={showPa} tabIndex={showPa ? 0 : -1} aria-label={`Potential ability ${sp.pa}`} title={paTooltip} className={showPa ? "on" : undefined} onClick={() => pickView("pa")}>
         PA {sp.pa}
       </button>
     </span>

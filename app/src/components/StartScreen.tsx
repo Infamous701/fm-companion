@@ -7,7 +7,7 @@ import { describeScan } from "../lib/scanBar";
 import { describeStartup, greeting } from "../lib/startup";
 import { loadJson, saveJson } from "../lib/persist";
 import { markSeen, tipOrder, TIPS } from "../lib/tips";
-import { useModalLayer } from "../lib/useFocusTrap";
+import { useFocusTrap } from "../lib/useFocusTrap";
 import { CheckIcon, PageNextIcon, PagePrevIcon } from "./Icons";
 import { PitchArt } from "./PitchArt";
 
@@ -27,7 +27,8 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
   const [failed, setFailed] = useState(false);
   const [skipped, setSkipped] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  useModalLayer("modal", !leaving);
+  const cardRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(cardRef, "modal", !leaving);
   const [stuck, setStuck] = useState(false);
   const [forced, setForced] = useState(false);
   // the tips in the order to show them (unseen first, newest first), worked out once per start; the arrows step
@@ -111,12 +112,13 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
   return (
     <div
       className={leaving ? "start leaving" : "start"}
-      role="status"
-      aria-live="polite"
-      aria-label="FM Companion is starting"
+      role={welcome ? "dialog" : "status"}
+      aria-modal={welcome || undefined}
+      aria-live={welcome ? undefined : "polite"}
+      aria-label={welcome ? "Welcome to FM Companion" : "FM Companion is starting"}
     >
       <PitchArt />
-      <div className="start-card">
+      <div className="start-card" ref={cardRef}>
         <img className="start-mark" src={icon} alt="" width={88} height={88} />
         <div className="start-name">
           FM <span>Companion</span>

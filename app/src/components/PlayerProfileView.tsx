@@ -12,6 +12,7 @@ import { contractJobName, showContractJob, staffJobLabel } from "../lib/jobs";
 import { preferredFoot } from "../lib/foot";
 import { abilityBand, isTopRating, ratingBand } from "../lib/ratings";
 import { SHIRT_PATH, SHIRT_VIEWBOX } from "../lib/shirt";
+import { radioGroupKeyDown } from "../lib/tabs";
 import { jobsByTeam, nationalTeamName, placeText } from "../lib/nationalTeams";
 import { Badge } from "./Badge";
 import { GenderMark } from "./GenderMark";
@@ -387,17 +388,17 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
         positions={shownPositions}
         viewSwitch={
           (hasForecast || paState !== "none") && (
-            <span className="seg" role="radiogroup" aria-label="Show attributes and roles at">
-              <button role="radio" aria-checked={!showProj} aria-label={`Current ability ${pr.ca}`} title={CA_TITLE} className={!showProj ? "on" : undefined} onClick={() => pickView("now")}>
+            <span className="seg" role="radiogroup" aria-label="Show attributes and roles at" onKeyDown={radioGroupKeyDown}>
+              <button type="button" role="radio" aria-checked={!showProj} tabIndex={!showProj ? 0 : -1} aria-label={`Current ability ${pr.ca}`} title={CA_TITLE} className={!showProj ? "on" : undefined} onClick={() => pickView("now")}>
                 CA {pr.ca}
               </button>
               {hasForecast && pr.at_forecast && (
-                <button role="radio" aria-checked={showForecast} aria-label={`3-year forecast ${pr.at_forecast.target}`} title={forecastTitle(pr)} className={showForecast ? "on" : undefined} onClick={() => pickView("forecast")}>
+                <button type="button" role="radio" aria-checked={showForecast} tabIndex={showForecast ? 0 : -1} aria-label={`3-year forecast ${pr.at_forecast.target}`} title={forecastTitle(pr)} className={showForecast ? "on" : undefined} onClick={() => pickView("forecast")}>
                   Forecast {pr.at_forecast.target}
                 </button>
               )}
               {paState !== "none" && (
-                <button role="radio" aria-checked={showPa} aria-label={`Potential ability ${pr.pa}`} title={paTitle(pr)} className={showPa ? "on" : undefined} onClick={() => pickView("pa")}>
+                <button type="button" role="radio" aria-checked={showPa} tabIndex={showPa ? 0 : -1} aria-label={`Potential ability ${pr.pa}`} title={paTitle(pr)} className={showPa ? "on" : undefined} onClick={() => pickView("pa")}>
                   PA {pr.pa}
                 </button>
               )}
@@ -427,10 +428,12 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
               </span>
             )}
             {canFocusRole && focusTarget && (
-              <span className="seg" role="radiogroup" aria-label={showForecast ? "3-year forecast projection style" : "PA projection style"}>
+              <span className="seg" role="radiogroup" aria-label={showForecast ? "3-year forecast projection style" : "PA projection style"} onKeyDown={radioGroupKeyDown}>
                 <button
+                  type="button"
                   role="radio"
                   aria-checked={!roleFocus}
+                  tabIndex={!roleFocus ? 0 : -1}
                   className={!roleFocus ? "on" : undefined}
                   title={`Balanced growth for their position (${baseProj?.position ?? focusTarget.position}).`}
                   onClick={() => setRoleFocus(false)}
@@ -438,8 +441,10 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
                   Typical
                 </button>
                 <button
+                  type="button"
                   role="radio"
                   aria-checked={roleFocus}
+                  tabIndex={roleFocus ? 0 : -1}
                   className={roleFocus ? "on" : undefined}
                   title={
                     focusStatus === "error"

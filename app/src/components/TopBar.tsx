@@ -77,12 +77,12 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
       <SearchBar onRequest={onRequest} view={view} />
       <div className="top-right">
         <ScanPill />
-        <button className="btn icon quiet" onClick={() => setSettingsOpen(true)} aria-label="Settings" title="Settings (Ctrl+,)">
+        <button type="button" className="btn icon quiet" onClick={() => setSettingsOpen(true)} aria-label="Settings" title="Settings (Ctrl+,)">
           <SettingsIcon />
         </button>
       </div>
       {settingsOpen && <SettingsDialog theme={theme} onTheme={onTheme} onClose={() => setSettingsOpen(false)} />}
-      {loading && <div className="topnav-loader" role="progressbar" aria-label="Loading" aria-busy="true" />}
+      {loading && <div className="topnav-loader" role="progressbar" aria-label="Loading" />}
     </header>
   );
 }
@@ -95,12 +95,12 @@ function ScanPill() {
   return (
     <div
       className={`scan-pill ${v.tone}`}
-      role={v.tone === "problem" ? "alert" : "status"}
+      role="status"
       title={[v.text.replace(/\.$/, ""), v.detail].filter(Boolean).join(". ")}
     >
       <span className="scan-dot" aria-hidden="true" />
       <span className="scan-pill-text">{v.short}</span>
-      <button className="btn icon quiet" onClick={rescan} disabled={!v.canUpdate} aria-label="Update from the game" title="Update from the game">
+      <button type="button" className="btn icon quiet" onClick={rescan} disabled={!v.canUpdate} aria-label="Update from the game" title="Update from the game">
         <RefreshIcon />
       </button>
       {v.progress !== undefined && <progress value={v.progress} max={1} aria-label="Scan progress" />}

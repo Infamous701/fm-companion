@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { StaffJobRating } from "../bindings";
 import { barPercent, formatScore, scoreBand, scoreChange } from "../lib/roles";
+import { radioGroupKeyDown } from "../lib/tabs";
 import {
   jobScoreNow,
   jobWillingness,
@@ -100,10 +101,12 @@ export function StaffJobsCard({
           }
         />
         {hasPrefs && (
-          <span className="seg staff-jobs-mode" role="radiogroup" aria-label="Filter jobs by FM willing rating">
+          <span className="seg staff-jobs-mode" role="radiogroup" aria-label="Filter jobs by FM willing rating" onKeyDown={radioGroupKeyDown}>
             <button
+              type="button"
               role="radio"
               aria-checked={activeMode === "all"}
+              tabIndex={activeMode === "all" ? 0 : -1}
               className={activeMode === "all" ? "on" : undefined}
               title="All 15 jobs ranked by attribute fit"
               onClick={() => onModeChange("all")}
@@ -111,8 +114,10 @@ export function StaffJobsCard({
               Best Role
             </button>
             <button
+              type="button"
               role="radio"
               aria-checked={activeMode === "willing"}
+              tabIndex={activeMode === "willing" ? 0 : -1}
               className={activeMode === "willing" ? "on" : undefined}
               disabled={!hasPreferred}
               title={hasPreferred ? `Preferred jobs (FM willing ${WILLING_MIN}+)` : `No jobs with FM willing ${WILLING_MIN}+`}

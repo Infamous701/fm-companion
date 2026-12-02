@@ -1,5 +1,7 @@
 // Keyboard movement in a tab list (WAI-ARIA tabs: arrows wrap, Home and End jump). Pure; unit-tested.
 
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+
 /** The tab a key moves to from `current`, or `null` if the key does not move between tabs. */
 export function tabForKey<T>(tabs: readonly T[], current: T, key: string): T | null {
   const i = tabs.indexOf(current);
@@ -16,4 +18,18 @@ export function tabForKey<T>(tabs: readonly T[], current: T, key: string): T | n
     default:
       return null;
   }
+}
+
+/** WAI-ARIA radiogroup keyboard handler: Arrow keys wrap across enabled radios, Home/End jump, and focus + activate. */
+export function radioGroupKeyDown(e: ReactKeyboardEvent<HTMLElement>): void {
+  const key = e.key === "ArrowDown" ? "ArrowRight" : e.key === "ArrowUp" ? "ArrowLeft" : e.key;
+  if (key !== "ArrowRight" && key !== "ArrowLeft" && key !== "Home" && key !== "End") return;
+  const radios = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)'));
+  if (radios.length <= 1) return;
+  const current = radios.find((el) => el === document.activeElement) ?? radios.find((el) => el.getAttribute("aria-checked") === "true") ?? radios[0];
+  const next = tabForKey(radios, current, key);
+  if (!next || next === current) return;
+  e.preventDefault();
+  next.focus();
+  next.click();
 }

@@ -3,7 +3,8 @@ import { createPortal } from "react-dom";
 import { formatNumber } from "../lib/format";
 import { useShortlists } from "../lib/shortlists";
 import { defaultList, listNameProblem, MAX_LIST_NAME, starAction, starTitle } from "../lib/shortlist";
-import { ContextMenu } from "./ContextMenu";
+import { hasBlockingModal } from "../lib/useFocusTrap";
+import { ContextMenu, hasOpenContextMenu } from "./ContextMenu";
 import { CheckIcon, DefaultMarkIcon, NewListIcon, StarIcon, TrashIcon } from "./Icons";
 
 const typingIn = (t: EventTarget | null) => {
@@ -36,6 +37,7 @@ export function Star({ uid, name, hotkey = false, size }: { uid: number; name: s
     const key = (e: KeyboardEvent) => {
       if (e.key !== "s" && e.key !== "S") return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || typingIn(e.target)) return;
+      if (hasBlockingModal() || hasOpenContextMenu()) return;
       // only the star that is on screen (offsetParent is null for one inside a hidden element)
       if (!ref.current || ref.current.offsetParent === null) return;
       e.preventDefault();
@@ -104,7 +106,21 @@ export function ListMenu({ uid, name, x, y, onClose }: { uid: number; name: stri
   // reaching the row underneath (React passes them up through the portal)
   return createPortal(
     <div onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-      <ContextMenu x={x} y={y} label={`Shortlists for ${name}`} onClose={onClose}>
+      <ContextMenu
+        x={x}
+        y={y}
+        label={`Shortlists for ${name}`}
+        onEscape={
+          naming !== null
+            ? () => {
+                setNaming(null);
+                setProblem(null);
+                return true;
+              }
+            : undefined
+        }
+        onClose={onClose}
+      >
         <div className="ctx-title">Shortlists</div>
         {sl.lists.length === 0 && <p className="ctx-note">No lists yet: make the first below.</p>}
         {sl.lists.map((l, i) => {
@@ -130,11 +146,12 @@ export function ListMenu({ uid, name, x, y, onClose }: { uid: number; name: stri
             </button>
           );
         })}
-        <div className="ctx-sep" />
+        <div className="ctx-sep" role="separator" />
         {naming === null ? (
           <button
             type="button"
             className="ctx-item"
+            role="menuitem"
             ref={sl.lists.length === 0 ? first : undefined}
             onClick={() => {
               setNaming("");
@@ -170,6 +187,7 @@ export function ListMenu({ uid, name, x, y, onClose }: { uid: number; name: stri
           <button
             type="button"
             className="ctx-item"
+            role="menuitem"
             onClick={() => {
               void sl.clear(uid);
               onClose();

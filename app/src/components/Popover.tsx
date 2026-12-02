@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
 // Active popover close callbacks so opening SearchBar (e.g. via Ctrl+K or click) closes any open Columns/Views popover.
 const openPopovers = new Set<() => void>();
@@ -8,9 +8,8 @@ export function closeOpenPopovers(): void {
 }
 
 /**
- * A small panel under its anchor (put it inside an element with class `anchor`). It closes on Escape
- * or a click anywhere outside it; the trigger button must stop being "outside" by being inside the
- * same anchor, which `onClose` is told about through the anchor check.
+ * A small panel under its anchor (put it inside an element with class `anchor`). It stays inside the viewport,
+ * closes on Escape (restoring focus to its trigger) or a click anywhere outside it.
  */
 export function Popover({ onClose, align = "left", label, children }: {
   onClose: () => void;
@@ -19,6 +18,20 @@ export function Popover({ onClose, align = "left", label, children }: {
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.transform = "";
+    const r = el.getBoundingClientRect();
+    let dx = 0;
+    if (r.left < 8) dx = 8 - r.left;
+    else if (r.right > window.innerWidth - 8) dx = window.innerWidth - 8 - r.right;
+    if (dx !== 0) el.style.transform = `translateX(${dx}px)`;
+    const avail = Math.max(180, window.innerHeight - r.top - 12);
+    el.style.maxHeight = `${avail}px`;
+  });
+
   useEffect(() => {
     openPopovers.add(onClose);
     const away = (e: MouseEvent) => {
@@ -27,8 +40,11 @@ export function Popover({ onClose, align = "left", label, children }: {
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.preventDefault();
         e.stopPropagation();
+        const trigger = ref.current?.parentElement?.querySelector<HTMLElement>("button, [tabindex]");
         onClose();
+        trigger?.focus({ preventScroll: true });
       }
     };
     document.addEventListener("mousedown", away, true);

@@ -13,6 +13,7 @@ import { isJobField, JOB_GROUPS, JOB_OPTIONS, jobOptionGroup, jobOrderIndex, job
 import { STAFF_JOB_DEPARTMENTS, staffJobDepartment } from "../lib/staffJobs";
 import { isWordField, pickedWords, WORD_FIELDS, wordsFilter } from "../lib/clubLevels";
 import { rolesForPositions } from "../lib/roleGroups";
+import { radioGroupKeyDown } from "../lib/tabs";
 import { ChevronIcon, CollapseIcon, SlidersIcon } from "./Icons";
 import { PositionPitch } from "./PositionPitch";
 import { titleCase } from "../lib/titleCase";
@@ -115,8 +116,21 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
   const quickList = subject === "staff" ? STAFF_QUICK_FILTERS : QUICK_FILTERS;
   const quickOn = quickList.filter((q) => isAvailable(q, quick) && isActive(q, quick, filters)).length;
 
+  // In overlay mode (<= 1100px), Escape dismisses the filter drawer if nothing else handled it
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (!window.matchMedia("(max-width: 1100px)").matches) return;
+      e.preventDefault();
+      onHide();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onHide]);
+
   return (
     <ClearSeqContext.Provider value={clearSeq}>
+    <div className="fp-scrim" aria-hidden="true" onClick={onHide} />
     <aside className="filter-panel" ref={root} aria-label="Filters">
       <div className="fp-top">
         <h2>
@@ -388,11 +402,14 @@ function BoundBox({ def, bound, filters, update }: { def: FieldDef; bound: Bound
     return true;
   };
 
+  const errId = `err-${def.key}-${bound}`;
   return (
+    <>
     <input
       className={def.kind === "date" ? "sheet-box date" : "sheet-box"}
       aria-label={`${label(def)} ${bound === "min" ? "at least" : "at most"}`}
       aria-invalid={error !== null}
+      aria-describedby={error ? errId : undefined}
       title={error ?? undefined}
       placeholder={boundPlaceholder(def, bound)}
       inputMode={def.kind === "number" && !isMoneyField(def.key) ? "decimal" : undefined}
@@ -420,6 +437,12 @@ function BoundBox({ def, bound, filters, update }: { def: FieldDef; bound: Bound
         if (ok) setDraft(null);
       }}
     />
+    {error && (
+      <span id={errId} className="sr-only" role="alert">
+        {error}
+      </span>
+    )}
+    </>
   );
 }
 
@@ -505,14 +528,19 @@ function TextBox({ subject, def, filters, update }: { subject: Subject; def: Fie
     delay.now(() => apply(text));
   };
 
+  const isCombo = SUGGESTED.has(def.key);
+  const listId = `suggest-${subject}-${def.key}`;
   return (
     <span className="suggest" data-suggest={def.key}>
       <span className="suggest-field">
       <input
         className="sheet-text"
         aria-label={label(def)}
-        role={SUGGESTED.has(def.key) ? "combobox" : undefined}
-        aria-expanded={SUGGESTED.has(def.key) ? listed : undefined}
+        role={isCombo ? "combobox" : undefined}
+        aria-autocomplete={isCombo ? "list" : undefined}
+        aria-expanded={isCombo ? listed : undefined}
+        aria-controls={isCombo && listed ? listId : undefined}
+        aria-activedescendant={isCombo && listed && active >= 0 ? `${listId}-opt-${active}` : undefined}
         autoComplete="off"
         placeholder={textExample(subject, def.key)}
         title="Separate several values with commas to match any of them"
@@ -533,7 +561,10 @@ function TextBox({ subject, def, filters, update }: { subject: Subject; def: Fie
             e.preventDefault();
             setActive((a) => (a <= 0 ? items.length - 1 : a - 1));
           } else if (listed && e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
             setOpen(false);
+            setActive(-1);
           } else if (e.key === "Enter") {
             if (listed && active >= 0 && items[active]) pick(items[active]);
             else {
@@ -552,6 +583,7 @@ function TextBox({ subject, def, filters, update }: { subject: Subject; def: Fie
       {shown !== "" && (
         // a press must not take focus from the box (its blur would apply the half-typed text first)
         <button
+          type="button"
           className="suggest-clear"
           aria-label={`Clear ${label(def)}`}
           title="Clear"
@@ -566,7 +598,7 @@ function TextBox({ subject, def, filters, update }: { subject: Subject; def: Fie
         </button>
       )}
       </span>
-      {listed && <SuggestList items={items} total={total} active={active} onActive={setActive} onPick={pick} />}
+      {listed && <SuggestList id={listId} items={items} total={total} active={active} onActive={setActive} onPick={pick} />}
     </span>
   );
 }
@@ -575,12 +607,14 @@ function YesNo({ def, filters, update }: { def: FieldDef; filters: Filter[]; upd
   const f = findFilter(filters, def.key, ["eq"]);
   const value = f === undefined ? "any" : f.value === true ? "yes" : "no";
   return (
-    <span className="seg" role="radiogroup" aria-label={label(def)}>
+    <span className="seg" role="radiogroup" aria-label={label(def)} onKeyDown={radioGroupKeyDown}>
       {(["any", "yes", "no"] as const).map((v) => (
         <button
           key={v}
+          type="button"
           role="radio"
           aria-checked={value === v}
+          tabIndex={value === v ? 0 : -1}
           className={value === v ? "on" : undefined}
           onClick={() => update((list) => withOnly(list, def.key, v === "any" ? null : { field: def.key, op: "eq", value: v === "yes" }))}
         >
@@ -799,7 +833,7 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
             <>
               <div className="fp-role-head">
                 <span className="muted small fp-role-hint">Role Rating (1–20)</span>
-                <span className="seg fp-role-mode" role="radiogroup" aria-label="Role rating mode">
+                <span className="seg fp-role-mode" role="radiogroup" aria-label="Role rating mode" onKeyDown={radioGroupKeyDown}>
                   {([
                     ["now", "CA"],
                     ["forecast", "Forecast"],
@@ -810,6 +844,7 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
                       type="button"
                       role="radio"
                       aria-checked={roleMode === m}
+                      tabIndex={roleMode === m ? 0 : -1}
                       className={roleMode === m ? "on" : undefined}
                       onClick={() => setRoleMode(m)}
                     >
@@ -842,7 +877,7 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
           {(shownRows.length >= 2 || roleAnyParsed !== null) && (
             <div className="fp-role-head">
               <span className="muted small fp-role-hint">Match roles</span>
-              <span className="seg fp-role-mode" role="radiogroup" aria-label="Match multiple roles">
+              <span className="seg fp-role-mode" role="radiogroup" aria-label="Match multiple roles" onKeyDown={radioGroupKeyDown}>
                 {(
                   [
                     ["all", "All"],
@@ -854,6 +889,7 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
                     type="button"
                     role="radio"
                     aria-checked={isAnyMode ? m === "any" : m === "all"}
+                    tabIndex={(isAnyMode ? m === "any" : m === "all") ? 0 : -1}
                     className={(isAnyMode ? m === "any" : m === "all") ? "on" : undefined}
                     onClick={() => switchMatch(m)}
                   >
@@ -1006,7 +1042,7 @@ function StaffJobSuitability({ defs, filters, update }: { defs: FieldDef[]; filt
           <span className="sheet-label" title={`${ratingDef.label} suitability rating (1–20)`}>
             Rating
           </span>
-          <span className="seg fp-role-mode" role="radiogroup" aria-label="Job rating mode">
+          <span className="seg fp-role-mode" role="radiogroup" aria-label="Job rating mode" onKeyDown={radioGroupKeyDown}>
             {([
               ["now", "CA"],
               ["pa", "PA"],
@@ -1016,6 +1052,7 @@ function StaffJobSuitability({ defs, filters, update }: { defs: FieldDef[]; filt
                 type="button"
                 role="radio"
                 aria-checked={ratingMode === m}
+                tabIndex={ratingMode === m ? 0 : -1}
                 className={ratingMode === m ? "on" : undefined}
                 onClick={() => switchMode(m)}
               >
@@ -1032,7 +1069,7 @@ function StaffJobSuitability({ defs, filters, update }: { defs: FieldDef[]; filt
       )}
       <div className={filters.some((f) => f.field === willKey) ? "sheet-row on" : "sheet-row"} data-field={willKey}>
         <span className="sheet-label" title="FM job willing rating (1–20)">Willing</span>
-        <span className="seg fp-role-mode" role="radiogroup" aria-label="Job willing">
+        <span className="seg fp-role-mode" role="radiogroup" aria-label="Job willing" onKeyDown={radioGroupKeyDown}>
           {([
             ["any", "Any", null],
             ["10", "10+", 10],
@@ -1044,6 +1081,7 @@ function StaffJobSuitability({ defs, filters, update }: { defs: FieldDef[]; filt
               type="button"
               role="radio"
               aria-checked={willPreset === key}
+              tabIndex={willPreset === key ? 0 : -1}
               className={willPreset === key ? "on" : undefined}
               onClick={() => setWill(val)}
             >

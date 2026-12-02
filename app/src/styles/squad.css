@@ -290,6 +290,11 @@
 .squad-tab-hidden {
   display: none !important;
 }
+.squad-switch button:focus-visible,
+.squad-contract-win button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 .squad-body {
   display: grid;
   grid-template-columns: auto minmax(400px, 1fr);

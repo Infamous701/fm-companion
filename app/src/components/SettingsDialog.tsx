@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useApp } from "../lib/context";
 import { GENDERS, GENDER_CODES } from "../lib/gender";
 import { CURRENCIES, CURRENCY_CODES, WAGE_PERIODS, WAGE_PERIOD_CODES } from "../lib/money";
+import { radioGroupKeyDown } from "../lib/tabs";
 import type { ThemePrefs } from "../lib/theme";
 import { isTopModalLayer, useFocusTrap } from "../lib/useFocusTrap";
 import { CloseIcon, FemaleIcon, MaleIcon } from "./Icons";
@@ -67,13 +68,14 @@ export function SettingsDialog({ theme, onTheme, onClose }: { theme: ThemePrefs;
           <section className="set-section" aria-label="Lists and profiles">
             <h3>Lists and profiles</h3>
             <Row title="Gender" hint="Whose records every list and search shows.">
-              <span className="seg set-seg" role="radiogroup" aria-label="Gender">
+              <span className="seg set-seg" role="radiogroup" aria-label="Gender" onKeyDown={radioGroupKeyDown}>
                 {GENDER_CODES.map((g) => (
                   <button
                     key={g}
                     type="button"
                     role="radio"
                     aria-checked={gender === g}
+                    tabIndex={gender === g ? 0 : -1}
                     className={gender === g ? "on" : undefined}
                     onClick={() => setGender(g)}
                   >
@@ -91,13 +93,14 @@ export function SettingsDialog({ theme, onTheme, onClose }: { theme: ThemePrefs;
               </span>
             </Row>
             <Row title="Currency" hint="Values, wages and balances are converted from the game's pounds.">
-              <span className="seg set-seg" role="radiogroup" aria-label="Currency">
+              <span className="seg set-seg" role="radiogroup" aria-label="Currency" onKeyDown={radioGroupKeyDown}>
                 {CURRENCY_CODES.map((c) => (
                   <button
                     key={c}
                     type="button"
                     role="radio"
                     aria-checked={money.currency === c}
+                    tabIndex={money.currency === c ? 0 : -1}
                     className={money.currency === c ? "on" : undefined}
                     title={c === "GBP" ? "Game's native currency" : `Converted at £1 = ${CURRENCIES[c].symbol}${money.rates[c]}`}
                     onClick={() => setMoney({ ...money, currency: c })}
@@ -108,13 +111,14 @@ export function SettingsDialog({ theme, onTheme, onClose }: { theme: ThemePrefs;
               </span>
             </Row>
             <Row title="Wages" hint="Whether wages are shown per week, per month or per year.">
-              <span className="seg set-seg" role="radiogroup" aria-label="Wages">
+              <span className="seg set-seg" role="radiogroup" aria-label="Wages" onKeyDown={radioGroupKeyDown}>
                 {WAGE_PERIOD_CODES.map((p) => (
                   <button
                     key={p}
                     type="button"
                     role="radio"
                     aria-checked={money.period === p}
+                    tabIndex={money.period === p ? 0 : -1}
                     className={money.period === p ? "on" : undefined}
                     onClick={() => setMoney({ ...money, period: p })}
                   >

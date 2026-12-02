@@ -127,11 +127,9 @@ export function SelectionBar({
   return (
     <div className="sel-bar" role="region" aria-label="Selected people">
       {n > 0 && pending ? (
-        <>
+        <div role="alertdialog" aria-label={question} style={{ display: "contents" }}>
           <span
             className="sel-question"
-            role="alertdialog"
-            aria-label={question}
             title={pending.kind === "remove" && current === null ? "They stay in the game: only your shortlists change." : question}
           >
             {question}
@@ -141,13 +139,13 @@ export function SelectionBar({
               {sl.error}
             </span>
           )}
-          <button ref={confirmRef} className="btn primary" disabled={busy} onClick={() => void run()}>
+          <button type="button" ref={confirmRef} className="btn primary" disabled={busy} onClick={() => void run()}>
             {confirmLabel(pending.kind)}
           </button>
-          <button className="btn quiet" disabled={busy} onClick={() => setPending(null)}>
+          <button type="button" className="btn quiet" disabled={busy} onClick={() => setPending(null)}>
             Cancel
           </button>
-        </>
+        </div>
       ) : n > 0 ? (
         <>
           <strong className="sel-count">{formatNumber(n)} selected</strong>
@@ -186,11 +184,11 @@ export function SelectionBar({
               Compare
             </button>
           )}
-          <button className="btn" disabled={busy} aria-haspopup="menu" onClick={(e) => open("add", e.currentTarget)}>
+          <button type="button" className="btn" disabled={busy} aria-haspopup="menu" aria-expanded={menu?.kind === "add"} onClick={(e) => open("add", e.currentTarget)}>
             Add to… <ChevronDownIcon />
           </button>
           {manage && current !== null && (
-            <button className="btn" disabled={busy} aria-haspopup="menu" onClick={(e) => open("move", e.currentTarget)}>
+            <button type="button" className="btn" disabled={busy} aria-haspopup="menu" aria-expanded={menu?.kind === "move"} onClick={(e) => open("move", e.currentTarget)}>
               Move to… <ChevronDownIcon />
             </button>
           )}
@@ -310,11 +308,26 @@ function TargetMenu({
     }
   };
   const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => first.current?.focus(), []);
 
   // in a portal and stopping clicks, as the star's menu does (the bar sits over a table whose rows take clicks)
   return createPortal(
     <div onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.stopPropagation()}>
-      <ContextMenu x={x} y={y} label={label} onClose={onClose}>
+      <ContextMenu
+        x={x}
+        y={y}
+        label={label}
+        onEscape={
+          naming !== null
+            ? () => {
+                setNaming(null);
+                setProblem(null);
+                return true;
+              }
+            : undefined
+        }
+        onClose={onClose}
+      >
         <div className="ctx-title">{label}</div>
         {targets.map((l, i) => (
           <button key={l.id} ref={i === 0 ? first : undefined} type="button" className="ctx-item" role="menuitem" onClick={() => onPick(l.id, l.name)}>
@@ -322,11 +335,13 @@ function TargetMenu({
             <span className="ctx-count">{formatNumber(l.players + l.staff)}</span>
           </button>
         ))}
-        {targets.length > 0 && <div className="ctx-sep" />}
+        {targets.length > 0 && <div className="ctx-sep" role="separator" />}
         {naming === null ? (
           <button
             type="button"
             className="ctx-item"
+            role="menuitem"
+            ref={targets.length === 0 ? first : undefined}
             onClick={() => {
               setNaming("");
               setProblem(null);

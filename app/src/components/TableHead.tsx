@@ -67,7 +67,7 @@ export function TableHead({
               <th
                 key={c.key}
                 className={`${c.numeric ? "num" : ""}${pinned ? " pin" : ""}${drag.dragKey === c.key ? " dragging" : ""}`.trim() || undefined}
-                aria-sort={mine ? (mine.desc ? "descending" : "ascending") : "none"}
+                aria-sort={level === 1 && mine ? (mine.desc ? "descending" : "ascending") : "none"}
                 data-col={c.key}
                 onPointerDown={(e) => drag.startMove(e, c.key)}
                 onContextMenu={(e) => {
@@ -85,7 +85,7 @@ export function TableHead({
                 {pinned && pinnedLead}
                 {pinned && nameLead && <NameLead />}
                 {/* the whole header sorts; the button is there for the keyboard (its click reaches the header) */}
-                <button className="th-button" aria-label={c.short ? c.label : undefined}>
+                <button type="button" className="th-button" aria-label={c.short ? c.label : undefined}>
                   <span className="th-text">{c.short ?? headingOf(c)}</span>
                   <span className="sort-mark" aria-hidden="true">
                     {mine ? mine.desc ? <SortDownIcon /> : <SortUpIcon /> : null}
@@ -96,6 +96,9 @@ export function TableHead({
                   className="col-resize"
                   role="separator"
                   aria-orientation="vertical"
+                  aria-valuemin={50}
+                  aria-valuemax={600}
+                  aria-valuenow={Math.round(widthOf(widths, c.key))}
                   aria-label={`Resize ${headingOf(c)}`}
                   title="Drag to resize, double-click to fit"
                   tabIndex={0}

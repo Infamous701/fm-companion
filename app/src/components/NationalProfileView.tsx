@@ -240,11 +240,13 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
           <p className="muted">
             {np.name} has no {gender === "both" ? "national team" : gender === "female" ? "women's national team" : "men's national team"} in this save.
           </p>
-        ) : tab === "staff" ? (
-          staff.length === 0 ? (
-            <p className="muted">No staff at {name}.</p>
-          ) : (
-            <table className="list nat-squad nat-staff" id="nat-panel" role="tabpanel" aria-labelledby="nat-tab-staff">
+        ) : (
+          <div id="nat-panel" role="tabpanel" aria-labelledby={`nat-tab-${tab}`}>
+            {tab === "staff" ? (
+              staff.length === 0 ? (
+                <p className="muted">No staff at {name}.</p>
+              ) : (
+                <table className="list nat-squad nat-staff">
               <thead>
                 <tr>
                   <SortTh label="Name" k="name" sort={staffSort} onSort={setStaffSort} flag={false} />
@@ -297,7 +299,7 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
         ) : squad.length === 0 ? (
           <p className="muted">The game has not named a squad for {name} yet.</p>
         ) : (
-          <table className="list nat-squad nat-players" id="nat-panel" role="tabpanel" aria-labelledby="nat-tab-players">
+          <table className="list nat-squad nat-players">
             <thead>
               <tr>
                 <SortTh label="#" k="order" sort={sort} onSort={setSort} num />
@@ -350,6 +352,8 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
               ))}
             </tbody>
           </table>
+            )}
+          </div>
         )}
       </section>
       </div>

@@ -22,6 +22,7 @@ import { useApp } from "../lib/context";
 import { WAGE_PERIODS, formatMoney, formatWage } from "../lib/money";
 import { abilityBand, isTopRating, ratingBand } from "../lib/ratings";
 import { formatScore } from "../lib/roles";
+import { radioGroupKeyDown } from "../lib/tabs";
 import { staffJobLabel } from "../lib/jobs";
 import { Badge, ListPhoto } from "./Badge";
 import { DrawerSlot } from "./Drawer";
@@ -160,12 +161,13 @@ export function CompareSheet({
       <div className="cmp-head">
         {/* the CA | Forecast | PA switch sits in the corner, at the start of the rows it changes */}
         <div className="cmp-corner">
-          <div className="seg" role="radiogroup" aria-label="Attributes as of">
+          <div className="seg" role="radiogroup" aria-label="Attributes as of" onKeyDown={radioGroupKeyDown}>
             <button
               type="button"
               role="radio"
               className={activeView === "now" ? "on" : undefined}
               aria-checked={activeView === "now"}
+              tabIndex={activeView === "now" ? 0 : -1}
               title="Current ability: attributes as they are now"
               onClick={() => pickAttrView("now")}
             >
@@ -177,6 +179,7 @@ export function CompareSheet({
                 role="radio"
                 className={activeView === "forecast" ? "on" : undefined}
                 aria-checked={activeView === "forecast"}
+                tabIndex={activeView === "forecast" ? 0 : -1}
                 title="3-year forecast: expected attributes and roles in 3 years (players with no forecast stay as they are now)"
                 onClick={() => pickAttrView("forecast")}
               >
@@ -188,6 +191,7 @@ export function CompareSheet({
               role="radio"
               className={activeView === "pa" ? "on" : undefined}
               aria-checked={activeView === "pa"}
+              tabIndex={activeView === "pa" ? 0 : -1}
               title={
                 kind === "player"
                   ? "Potential ability: attributes and roles as projected if each player reaches their PA (a ceiling, not a forecast; players with no projection stay as they are now)"

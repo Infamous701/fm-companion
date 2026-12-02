@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Subject, Suggested } from "../bindings";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
@@ -42,7 +42,8 @@ export function withPicked(text: string, value: string): string {
 }
 
 /** The suggestions under a text box, drawn in the app's own style (the browser's list cannot be styled). */
-export function SuggestList({ items, total, active, onActive, onPick }: {
+export function SuggestList({ id, items, total, active, onActive, onPick }: {
+  id?: string;
   items: string[];
   /** How many values matched in all; more than `items` when the list was cut short. */
   total: number;
@@ -50,12 +51,20 @@ export function SuggestList({ items, total, active, onActive, onPick }: {
   onActive: (i: number) => void;
   onPick: (value: string) => void;
 }) {
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (active < 0) return;
+    listRef.current?.querySelectorAll<HTMLElement>('[role="option"]')[active]?.scrollIntoView({ block: "nearest" });
+  }, [active]);
+
   return (
     // a press must not take focus from the box, or its blur would apply the half-typed text first
-    <div className="suggest-drop" role="listbox" onMouseDown={(e) => e.preventDefault()}>
+    <div ref={listRef} id={id} className="suggest-drop" role="listbox" onMouseDown={(e) => e.preventDefault()}>
       {items.map((v, i) => (
         <button
           key={v}
+          type="button"
+          id={id ? `${id}-opt-${i}` : undefined}
           role="option"
           aria-selected={i === active}
           title={v}

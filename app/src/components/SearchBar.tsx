@@ -286,6 +286,11 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
   const playersHidden = view ? hiddenByGender - view.total : 0;
   const staffHidden = gender !== "both" ? visibleHits(staffHits, "both", "staff").total - staffView.total : 0;
 
+  useEffect(() => {
+    if (active < 0) return;
+    root.current?.querySelector(`#gsearch-opt-${active}`)?.scrollIntoView({ block: "nearest" });
+  }, [active]);
+
   return (
     <div
       className="gsearch"
@@ -303,9 +308,11 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
           className="gsearch-input"
           type="text"
           role="combobox"
+          aria-autocomplete="list"
           aria-label="Search players, staff and clubs, or type filters"
           aria-expanded={showDropdown || showRecent}
           aria-controls="gsearch-list"
+          aria-activedescendant={active >= 0 ? `gsearch-opt-${active}` : undefined}
           placeholder={
             target === "staff"
               ? "Search players, staff, clubs, or type staff filters…"
@@ -371,7 +378,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
       </div>
 
       {showRecent && (
-        <div className="gsearch-drop" id="gsearch-list" role="listbox" aria-label={recentCount > 0 ? "Recent" : "Search tips"} onMouseDown={(e) => e.preventDefault()}>
+        <div className="gsearch-drop" onMouseDown={(e) => e.preventDefault()}>
           {recentCount > 0 && (
             <>
               <div className="gsearch-head gsearch-head-row">
@@ -380,6 +387,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                   {history.opened.length > 0 ? "Recently opened" : "Recent searches"}
                 </span>
                 <button
+                  type="button"
                   className="gsearch-clear"
                   onClick={() => {
                     remember(() => emptyHistory());
@@ -390,9 +398,12 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                   Clear
                 </button>
               </div>
+              <div id="gsearch-list" role="listbox" aria-label="Recent">
               {history.opened.map((p, i) => (
                 <button
                   key={`${p.kind}:${p.uid}`}
+                  type="button"
+                  id={`gsearch-opt-${i}`}
                   role="option"
                   aria-selected={i === active}
                   className={i === active ? "gsearch-row active" : "gsearch-row"}
@@ -421,6 +432,8 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                 return (
                   <button
                     key={q}
+                    type="button"
+                    id={`gsearch-opt-${i}`}
                     role="option"
                     aria-selected={i === active}
                     className={i === active ? "gsearch-row active" : "gsearch-row"}
@@ -434,6 +447,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                   </button>
                 );
               })}
+              </div>
             </>
           )}
           <div className={recentCount > 0 ? "gsearch-foot muted small" : "gsearch-foot solo muted small"}>
@@ -540,6 +554,8 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
               {rows.map((h, i) => (
                 <button
                   key={h.uid}
+                  type="button"
+                  id={`gsearch-opt-${i}`}
                   role="option"
                   aria-selected={i === active}
                   className={i === active ? "gsearch-row active" : "gsearch-row"}
@@ -575,6 +591,8 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                 return (
                   <button
                     key={`staff:${h.uid}`}
+                    type="button"
+                    id={`gsearch-opt-${i}`}
                     role="option"
                     aria-selected={i === active}
                     className={i === active ? "gsearch-row active" : "gsearch-row"}
@@ -614,7 +632,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                     className={i === active ? "gsearch-row gsearch-split active" : "gsearch-row gsearch-split"}
                     onMouseEnter={() => setActive(i)}
                   >
-                    <button role="option" aria-selected={i === active} className="gsearch-split-main" title={p.name} onClick={() => openClub(p)}>
+                    <button type="button" id={`gsearch-opt-${i}`} role="option" aria-selected={i === active} className="gsearch-split-main" title={p.name} onClick={() => openClub(p)}>
                       <span className="gsearch-name">
                         <ListBadge kind="club" uid={p.uid} name={p.name} />
                         {p.name}
@@ -644,7 +662,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                     className={i === active ? "gsearch-row gsearch-split active" : "gsearch-row gsearch-split"}
                     onMouseEnter={() => setActive(i)}
                   >
-                    <button role="option" aria-selected={i === active} className="gsearch-split-main" title={`Open ${p.name}'s national teams`} onClick={() => openNation(p)}>
+                    <button type="button" id={`gsearch-opt-${i}`} role="option" aria-selected={i === active} className="gsearch-split-main" title={`Open ${p.name}'s national teams`} onClick={() => openNation(p)}>
                       <span className="gsearch-name">
                         <ListBadge kind="nation" uid={p.uid} name={p.name} />
                         {p.name}

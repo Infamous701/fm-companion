@@ -12,7 +12,7 @@ Full-app review of all screens (`Players`, `Staff`, `Clubs`, `Shortlists`, `Data
 |---|---|---|---|
 | **Batch A** | Critical Functional, Layering & State Bugs | A1–A5 | Done (5/5) |
 | **Batch B** | Cross-Screen Consistency, Settings Clipping & Copy Polish | B1–B4 | Done (4/4) |
-| **Batch C** | Popups, Keyboard Navigation & Accessibility | C1–C2 | Open |
+| **Batch C** | Popups, Keyboard Navigation & Accessibility | C1–C2 | Done (2/2) |
 | **Batch D** | CSS Design System, Theme Contrast & Responsive Layout | D1–D4 | Open |
 
 ---
@@ -123,32 +123,26 @@ Full-app review of all screens (`Players`, `Staff`, `Clubs`, `Shortlists`, `Data
 
 ## Batch C — Popups, Keyboard Navigation & Accessibility
 
-### C1. Popups, Context Menus & Overlay Filter Panel
-- [ ] **Add vertical scroll cap to `.ctx-menu`** (`app/src/styles/tables.css:551-564`): Add `max-height` + `overflow-y: auto` so 15+ shortlists in `Star.ListMenu` / `SelectionBar.TargetMenu` don't clip off-screen.
-- [ ] **Improve `Popover` positioning, outside-click & focus return** (`app/src/components/Popover.tsx:26-34`, `tables.css:120-138`): Portal or viewport-clamp `ColumnsMenu` / `ViewsMenu` so they don't clip inside narrow/short containers; use capture-phase `mousedown`; restore focus to trigger on `Escape`; focus first control on open in `ViewsMenu`.
-- [ ] **Fix `ContextMenu` / `HeaderMenu` / `Star` / `SelectionBar` keyboard & ARIA**:
-  - `ContextMenu.tsx:19-52`: Support `ArrowUp`/`ArrowDown`/`Home`/`End` and focus restoration to trigger on close.
-  - `SelectionBar.tsx:128, 172, 176, 286, 294, 299-301`: Focus `first` ref on open; wrap Confirm + Cancel buttons inside `role="alertdialog"`; add `aria-expanded` on `Add to…`/`Move to…`; add `role="menuitem"` / `role="separator"` (also in `Star.tsx:132-134, 169`).
-  - `Star.tsx:95-100`, `SelectionBar.tsx:280-285`: Make `Escape` in inline `"New list…"` input cancel just the input instead of closing the whole menu.
-  - `HeaderMenu.tsx:34, 75-83`: Switch container role when rendering `<ColumnPicker>` (`role="dialog"` instead of `role="menu"`), and have `Escape` in search return to the menu.
-  - `Star.tsx:35-42`: Don't fire `S` shortcut behind open modals (`SettingsDialog` / `ContextMenu`).
-- [ ] **Make overlay `FilterPanel` (`<= 1100px`) dismissible** (`app/src/styles/navigation.css:921-935`): Add backdrop scrim, outside-click dismiss, and `Escape` handler.
+### C1. Popups, Context Menus & Overlay Filter Panel — **Fixed**
+- [x] **Add vertical scroll cap to `.ctx-menu`** (`app/src/styles/tables.css`): Added `max-height: calc(100vh - 16px)` and `overflow-y: auto` so long shortlist menus never clip off-screen.
+- [x] **Improve `Popover` positioning, outside-click & focus return** (`app/src/components/Popover.tsx`, `ViewsMenu.tsx`, `tables.css`): Viewport-clamped `.popover` horizontally and vertically (`max-height` + `translateX`), restored focus to trigger on `Escape`, and auto-focused the first control on open in `ViewsMenu`.
+- [x] **Fix `ContextMenu` / `HeaderMenu` / `Star` / `SelectionBar` keyboard & ARIA**:
+  - `ContextMenu.tsx`: Added `ArrowUp`/`ArrowDown`/`Home`/`End` navigation, `onEscape` hook, `role="menu" | "dialog"`, `hasOpenContextMenu()`, and focus restoration on close.
+  - `SelectionBar.tsx` & `Star.tsx`: Focused `first` ref on open; wrapped Confirm + Cancel inside `role="alertdialog"`; added `aria-expanded` on `Add to…`/`Move to…`; added `role="menuitem"` / `role="separator"`; made `Escape` in inline `"New list…"` cancel just the input; blocked `Star` `S` shortcut behind blocking modals & open context menus.
+  - `HeaderMenu.tsx`: Switched container role to `role="dialog"` when rendering `<ColumnPicker>` and returned to menu on `Escape`.
+- [x] **Make overlay `FilterPanel` (`<= 1100px`) dismissible** (`app/src/components/FilterPanel.tsx`, `app/src/styles/navigation.css`): Added `.fp-scrim` backdrop with click-outside dismiss and `Escape` handler.
 
-### C2. ARIA, Comboboxes, Radiogroups & Focus Rings
-- [ ] **Fix `NationalProfileView` invalid `role="tabpanel"` on `<table>`** (`app/src/components/NationalProfileView.tsx:215, 238-240, 291-293`): Wrap table/empty state in a `<div id="nat-panel" role="tabpanel">` (matching `ClubProfileView.tsx:246`).
-- [ ] **Add Left/Right arrow navigation & roving `tabIndex` to all `role="radiogroup"` controls**: `SettingsDialog.tsx:67-120`, `PlayerProfileView.tsx:379-393, 419-441`, `StaffProfileView.tsx:44-51`, `StaffJobsCard.tsx:101-120`, `FilterPanel.tsx:496-508, 714-775, 921-965`.
-- [ ] **Fix `SearchBar` & `Suggest` combobox A11y & scrolling**:
-  - `SearchBar.tsx:287-290, 341, 409`, `FilterPanel.tsx:435-436`, `Suggest.tsx:53-68`: Add `aria-autocomplete="list"`, `aria-controls`, `aria-activedescendant`, option `id`s, and `scrollIntoView({ block: "nearest" })` on ArrowUp/ArrowDown; stop `Escape` propagation & reset `active` in `Suggest`; keep non-option buttons outside `role="listbox"` in `SearchBar`.
-- [ ] **Fix broken & clipped keyboard focus rings**:
-  - `app/src/styles/base.css:257-263`: Exclude `input[type="checkbox"]` from `input:focus { outline: none }` so checkboxes keep crisp `:focus-visible` outlines.
-  - Avoid clipping `:focus-visible` outlines inside `overflow: hidden` containers (`.seg`, `.squad-switch`, `.squad-contract-win`, `.fchip`).
-  - Strengthen `:focus-visible` on `.dd-option`, `.view-name`, `.ctx-item`, `.pick-row` (currently `outline: none` + faint `var(--accent-soft)` tint) and distinguish `.tp-sw.on` from `:focus-visible` (`base.css:575-579`).
-- [ ] **Minor ARIA hygiene**:
-  - `StartScreen.tsx:100-105`: Use `role="dialog" aria-modal="true"` + focus trap for interactive Welcome screen (not `role="status"`).
-  - `NoteBox.tsx:79-96`: Avoid rendering an unlabelled empty `<button disabled>{null}</button>` while loading.
-  - `TopBar.tsx:83, 94-105`: Fix `progressbar` indeterminate ARIA and avoid duplicating `role="alert"` on scan failure.
-  - `Dropdown.tsx:81, 86-91`: Avoid duplicate screen-reader label, add `aria-controls`, and handle `ArrowUp`/`Escape` from trigger.
-  - `TableHead.tsx:90, 95-111`: Add `aria-valuemin`/`max`/`now` on `.col-resize`, handle multi-sort `aria-sort` cleanly; add `aria-describedby` / inline message for `BoundBox` validation errors (`FilterPanel.tsx:342`); remove `aria-live="polite"` on hover-updated `.tp-badge` (`ThemePicker.tsx:94`); add explicit `type="button"` on non-submit buttons across components.
+### C2. ARIA, Comboboxes, Radiogroups & Focus Rings — **Fixed**
+- [x] **Fix `NationalProfileView` invalid `role="tabpanel"` on `<table>`** (`app/src/components/NationalProfileView.tsx`): Wrapped table/empty state in `<div id="nat-panel" role="tabpanel">`.
+- [x] **Add Left/Right arrow navigation & roving `tabIndex` to all `role="radiogroup"` controls**: Added shared `radioGroupKeyDown()` in `app/src/lib/tabs.ts` and wired it with roving `tabIndex` across `SettingsDialog.tsx`, `PlayerProfileView.tsx`, `StaffProfileView.tsx`, `StaffJobsCard.tsx`, `CompareSheet.tsx`, and `FilterPanel.tsx`.
+- [x] **Fix `SearchBar` & `Suggest` combobox A11y & scrolling** (`SearchBar.tsx`, `FilterPanel.tsx`, `Suggest.tsx`): Added `aria-autocomplete="list"`, `aria-controls`, `aria-activedescendant`, option `id`s, and `scrollIntoView({ block: "nearest" })`; stopped `Escape` propagation & reset `active` in `Suggest`; moved non-option header/footer outside `role="listbox"` in `SearchBar` recent dropdown.
+- [x] **Fix broken & clipped keyboard focus rings** (`base.css`, `tables.css`, `squad.css`): Excluded `input[type="checkbox"]` from `input:focus { outline: none }`, added inset `:focus-visible` outlines inside `overflow: hidden` controls (`.seg`, `.fchip`, `.squad-switch`, `.squad-contract-win`), strengthened `:focus-visible` on `.dd-option`, `.view-name`, `.ctx-item`, `.pick-row`, and distinguished `.tp-sw.on` from `:focus-visible`.
+- [x] **Minor ARIA hygiene**:
+  - `StartScreen.tsx`: Used `role="dialog" aria-modal="true"` + `useFocusTrap` for the interactive Welcome screen.
+  - `NoteBox.tsx`: Replaced unlabelled empty disabled `<button>` while loading with an `aria-busy="true"` loading indicator.
+  - `TopBar.tsx`: Cleaned up indeterminate `progressbar` ARIA and removed duplicate `role="alert"` on `ScanPill`.
+  - `Dropdown.tsx`: Removed duplicate screen-reader label, added `aria-controls`, and handled `ArrowUp`/`Escape` from trigger.
+  - `TableHead.tsx`, `FilterPanel.tsx`, `ThemePicker.tsx`: Added `aria-valuemin`/`max`/`now` on `.col-resize`, limited `aria-sort` to primary sort column, added `aria-describedby` + `.sr-only` `role="alert"` on `BoundBox` validation errors, removed `aria-live="polite"` on `.tp-badge`, and added explicit `type="button"` on non-submit buttons.
 
 ---
 

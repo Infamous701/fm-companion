@@ -31,10 +31,24 @@ export function HeaderMenu({
 }) {
   const [picking, setPicking] = useState(false);
   return (
-    <ContextMenu x={at.x} y={at.y} label="Column" onClose={onClose}>
+    <ContextMenu
+      x={at.x}
+      y={at.y}
+      label={picking ? "Add column" : "Column"}
+      role={picking ? "dialog" : "menu"}
+      onEscape={
+        picking
+          ? () => {
+              setPicking(false);
+              return true;
+            }
+          : undefined
+      }
+      onClose={onClose}
+    >
       {!picking ? (
         <>
-          <button className="ctx-item" role="menuitem" autoFocus onClick={() => setPicking(true)}>
+          <button type="button" className="ctx-item" role="menuitem" autoFocus onClick={() => setPicking(true)}>
             <span className="ctx-lead">
               <AddItemIcon />
             </span>
@@ -42,6 +56,7 @@ export function HeaderMenu({
           </button>
           {at.key !== PINNED && (
             <button
+              type="button"
               className="ctx-item"
               role="menuitem"
               onClick={() => {
@@ -57,6 +72,7 @@ export function HeaderMenu({
           )}
           <div className="ctx-sep" role="separator" />
           <button
+            type="button"
             className="ctx-item"
             role="menuitem"
             title="The default columns, in the default order and widths"

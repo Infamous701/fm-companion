@@ -79,10 +79,11 @@ export function focusTrapTarget<T>(
  * (only when this layer is the topmost open modal/drawer), and restores focus to the previously focused
  * element on unmount. Returns the registered modal layer id.
  */
-export function useFocusTrap(ref: RefObject<HTMLElement | null>, kind: ModalLayerKind = "drawer"): symbol {
-  const layerId = useModalLayer(kind, true);
+export function useFocusTrap(ref: RefObject<HTMLElement | null>, kind: ModalLayerKind = "drawer", active = true): symbol {
+  const layerId = useModalLayer(kind, active);
 
   useEffect(() => {
+    if (!active) return;
     const prev = document.activeElement as HTMLElement | null;
     ref.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
@@ -102,7 +103,7 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, kind: ModalLaye
       document.removeEventListener("keydown", onKeyDown);
       prev?.focus?.();
     };
-  }, [ref, layerId]);
+  }, [ref, layerId, active]);
 
   return layerId;
 }

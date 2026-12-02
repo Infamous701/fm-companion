@@ -918,10 +918,24 @@
   background: var(--accent-soft);
 }
 
+.fp-scrim {
+  display: none;
+}
+
 @media (max-width: 1100px) {
   /* not enough room for both: the panel slides over the results */
   .list-layout {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .fp-scrim {
+    display: block;
+    position: fixed;
+    z-index: 29;
+    top: 56px;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: var(--scrim);
   }
   .filter-panel {
     position: fixed;
