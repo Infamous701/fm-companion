@@ -684,6 +684,13 @@
 .fp-quick {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.fp-quick-pair {
+  display: inline-flex;
+  align-items: center;
   gap: 5px;
 }
 

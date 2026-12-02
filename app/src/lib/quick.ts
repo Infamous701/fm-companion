@@ -33,6 +33,19 @@ export function addMonths(iso: string, n: number): string {
   return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
+/** Contract-ending window options in months (matches Squad Depth and Transfer Targets). */
+export const CONTRACT_ENDING_WINDOWS = [
+  { months: 6, label: "6m" },
+  { months: 12, label: "1y" },
+  { months: 24, label: "2y" },
+] as const;
+
+export type ContractEndingMonths = (typeof CONTRACT_ENDING_WINDOWS)[number]["months"];
+
+export function contractEndingFilter(today: string, months: number): Filter | null {
+  return today ? { field: "expires", op: "between", value: [today, addMonths(today, months)] } : null;
+}
+
 export const QUICK_FILTERS: QuickFilter[] = [
   {
     id: "mine",
@@ -66,10 +79,12 @@ export const QUICK_FILTERS: QuickFilter[] = [
   {
     id: "contract-ending",
     label: "Contract ending",
-    hint: "Players whose contract expires within 12 months of the game date",
+    hint: "Players whose contract expires within the chosen window (6m / 1y / 2y) of the game date",
     unavailable: "Game date is not known: run a scan first",
-    filters: (c) =>
-      c.today ? [{ field: "expires", op: "between", value: [c.today, addMonths(c.today, 12)] }] : null,
+    filters: (c) => {
+      const f = contractEndingFilter(c.today, 12);
+      return f ? [f] : null;
+    },
   },
   {
     id: "listed",
@@ -114,11 +129,34 @@ export const STAFF_QUICK_FILTERS: QuickFilter[] = [
 const same = (a: Filter, b: Filter) =>
   a.field === b.field && a.op === b.op && JSON.stringify(a.value) === JSON.stringify(b.value);
 
+/** Which contract-ending window (6, 12, or 24 months) is active in `current`, if any. */
+export function activeContractWindow(ctx: QuickContext, current: Filter[]): ContractEndingMonths | null {
+  if (!ctx.today) return null;
+  for (const w of CONTRACT_ENDING_WINDOWS) {
+    const f = contractEndingFilter(ctx.today, w.months);
+    if (f && current.some((c) => same(c, f))) return w.months;
+  }
+  return null;
+}
+
+/** Replaces any `expires` range filter with the chosen contract-ending window. */
+export function setContractEndingWindow(
+  ctx: QuickContext,
+  months: ContractEndingMonths,
+  current: Filter[],
+): Filter[] {
+  const f = contractEndingFilter(ctx.today, months);
+  if (!f) return current;
+  const kept = current.filter((c) => !(c.field === f.field && c.op === f.op));
+  return [...kept, f];
+}
+
 /** Whether a quick filter can be used now. */
 export const isAvailable = (q: QuickFilter, ctx: QuickContext): boolean => q.filters(ctx) !== null;
 
 /** Whether every filter of a quick filter is among `current` (never, when it cannot be used). */
 export function isActive(q: QuickFilter, ctx: QuickContext, current: Filter[]): boolean {
+  if (q.id === "contract-ending") return activeContractWindow(ctx, current) !== null;
   const wanted = q.filters(ctx);
   return wanted !== null && wanted.every((f) => current.some((c) => same(c, f)));
 }
@@ -127,7 +165,21 @@ export function isActive(q: QuickFilter, ctx: QuickContext, current: Filter[]): 
  * Turns a quick filter on (replacing any filter on the same field and condition) or, if it is on,
  * off again. Other filters are untouched.
  */
-export function toggleQuick(q: QuickFilter, ctx: QuickContext, current: Filter[]): Filter[] {
+export function toggleQuick(
+  q: QuickFilter,
+  ctx: QuickContext,
+  current: Filter[],
+  contractMonths: ContractEndingMonths = 12,
+): Filter[] {
+  if (q.id === "contract-ending") {
+    if (!ctx.today) return current;
+    const active = activeContractWindow(ctx, current);
+    if (active !== null) {
+      const f = contractEndingFilter(ctx.today, active)!;
+      return current.filter((c) => !same(c, f));
+    }
+    return setContractEndingWindow(ctx, contractMonths, current);
+  }
   const wanted = q.filters(ctx);
   if (wanted === null) return current;
   if (isActive(q, ctx, current)) return current.filter((c) => !wanted.some((f) => same(c, f)));

@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Filter } from "../bindings";
-import { addMonths, isActive, isAvailable, QUICK_FILTERS, toggleQuick, type QuickContext } from "./quick";
+import {
+  activeContractWindow,
+  addMonths,
+  isActive,
+  isAvailable,
+  QUICK_FILTERS,
+  setContractEndingWindow,
+  toggleQuick,
+  type QuickContext,
+} from "./quick";
 
 const q = (id: string) => QUICK_FILTERS.find((x) => x.id === id)!;
 const TODAY: QuickContext = { today: "2030-06-21", myClubUid: 100 };
@@ -59,6 +68,28 @@ describe("quick filters", () => {
   it("are active only when all of their filters are present", () => {
     expect(isActive(q("young"), TODAY, [{ field: "age", op: "lte", value: 20 }])).toBe(false);
     expect(isActive(q("young"), TODAY, q("young").filters(TODAY)!)).toBe(true);
+  });
+
+  it("supports 6m, 1y, and 2y contract-ending windows and toggles them off cleanly", () => {
+    const on12 = toggleQuick(q("contract-ending"), TODAY, []);
+    expect(activeContractWindow(TODAY, on12)).toBe(12);
+    expect(isActive(q("contract-ending"), TODAY, on12)).toBe(true);
+
+    const on6 = setContractEndingWindow(TODAY, 6, on12);
+    expect(on6).toEqual([{ field: "expires", op: "between", value: ["2030-06-21", "2030-12-21"] }]);
+    expect(activeContractWindow(TODAY, on6)).toBe(6);
+    expect(isActive(q("contract-ending"), TODAY, on6)).toBe(true);
+
+    const on24 = setContractEndingWindow(TODAY, 24, on6);
+    expect(on24).toEqual([{ field: "expires", op: "between", value: ["2030-06-21", "2032-06-21"] }]);
+    expect(activeContractWindow(TODAY, on24)).toBe(24);
+    expect(isActive(q("contract-ending"), TODAY, on24)).toBe(true);
+
+    // Clicking Contract ending while 2y is active turns it off
+    expect(toggleQuick(q("contract-ending"), TODAY, on24)).toEqual([]);
+    // Turning it back on with remembered 6m window applies 6m directly
+    const backOn6 = toggleQuick(q("contract-ending"), TODAY, [], 6);
+    expect(activeContractWindow(TODAY, backOn6)).toBe(6);
   });
 });
 

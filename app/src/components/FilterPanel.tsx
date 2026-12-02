@@ -7,7 +7,17 @@ import { filterToToggles, LISTING_FIELD, TOGGLE_LABEL, togglesToFilter, type Tog
 import { attributeLabel } from "../lib/groups";
 import { activeCount, buildSections, clearSection, isOpen, isOpenMap, POSITION_ORDER, QUICK_SECTION, sectionOfField, STAFF_JOB_FIELD } from "../lib/panel";
 import { loadJson, saveJson, subscribeJson } from "../lib/persist";
-import { isActive, isAvailable, QUICK_FILTERS, STAFF_QUICK_FILTERS, toggleQuick } from "../lib/quick";
+import {
+  activeContractWindow,
+  CONTRACT_ENDING_WINDOWS,
+  isActive,
+  isAvailable,
+  QUICK_FILTERS,
+  setContractEndingWindow,
+  STAFF_QUICK_FILTERS,
+  toggleQuick,
+  type ContractEndingMonths,
+} from "../lib/quick";
 import { boundPlaceholder, boundValue, boxText, findFilter, withBound, withOnly, type Bound } from "../lib/sheet";
 import { isJobField, JOB_GROUPS, JOB_OPTIONS, jobOptionGroup, jobOrderIndex, jobsOfFilter, jobsToFilter } from "../lib/jobs";
 import { STAFF_JOB_DEPARTMENTS, staffJobDepartment } from "../lib/staffJobs";
@@ -61,6 +71,7 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
   const { money } = useApp();
   const [find, setFind] = useState("");
   const [clearSeq, setClearSeq] = useState(0);
+  const [contractMonths, setContractMonths] = useState<ContractEndingMonths>(12);
   const bumpClear = () => setClearSeq((n) => n + 1);
   const root = useRef<HTMLElement>(null);
   const sections = useMemo(() => buildSections(defs, subject), [defs, subject]);
@@ -175,12 +186,53 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
           <div className="fp-quick" role="group" aria-label="Quick filters">
             {quickList.map((q) => {
               const usable = isAvailable(q, quick);
+              const on = usable && isActive(q, quick, filters);
+              if (q.id === "contract-ending") {
+                const activeWin = activeContractWindow(quick, filters);
+                return (
+                  <span key={q.id} className="fp-quick-pair">
+                    <button
+                      className="qf"
+                      title={usable || !q.unavailable ? q.hint : q.unavailable}
+                      aria-pressed={on}
+                      disabled={!usable}
+                      onClick={() => update((cur) => toggleQuick(q, quick, cur, contractMonths))}
+                    >
+                      {titleCase(q.label)}
+                    </button>
+                    {activeWin !== null && (
+                      <span
+                        className="squad-contract-win"
+                        role="radiogroup"
+                        aria-label="Contract ending within"
+                        onKeyDown={radioGroupKeyDown}
+                      >
+                        {CONTRACT_ENDING_WINDOWS.map((w) => (
+                          <button
+                            key={w.months}
+                            type="button"
+                            role="radio"
+                            aria-checked={activeWin === w.months}
+                            tabIndex={activeWin === w.months ? 0 : -1}
+                            onClick={() => {
+                              setContractMonths(w.months);
+                              update((cur) => setContractEndingWindow(quick, w.months, cur));
+                            }}
+                          >
+                            {w.label}
+                          </button>
+                        ))}
+                      </span>
+                    )}
+                  </span>
+                );
+              }
               return (
                 <button
                   key={q.id}
                   className="qf"
                   title={usable || !q.unavailable ? q.hint : q.unavailable}
-                  aria-pressed={usable && isActive(q, quick, filters)}
+                  aria-pressed={on}
                   disabled={!usable}
                   onClick={() => update(() => toggleQuick(q, quick, filters))}
                 >
