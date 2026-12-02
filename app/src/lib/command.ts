@@ -17,6 +17,7 @@ import type { FieldDef, Filter, Op } from "../bindings";
 import { parseValue } from "./filters";
 import { isListingWord, LISTING_FIELD, standaloneListing, wordsToValues } from "./listing";
 import type { MoneySetting } from "./money";
+import { QUICK_FILTERS, type QuickContext } from "./quick";
 import { resolveListName, SHORTLISTED } from "./shortlist";
 
 /** Short words for fields; a list is tried in order (the first the field list has wins). */
@@ -147,11 +148,19 @@ export function resolveField(word: string, defs: FieldDef[]): Resolved {
   return { error: `no field is called "${word}"` };
 }
 
-/** Fields whose names start with what is typed, for the suggestions under the bar. */
+const QUICK_SUGGESTIONS: { def: FieldDef; requires: string[] }[] = [
+  { def: { key: "wonderkids", label: "Wonderkids", group: "Quick", kind: "bool" }, requires: ["age", "pa"] },
+  { def: { key: "free", label: "Free agents", group: "Quick", kind: "bool" }, requires: ["has_contract"] },
+  { def: { key: "expiring", label: "Contract ending", group: "Quick", kind: "bool" }, requires: ["expires"] },
+  { def: { key: "myteam", label: "My team", group: "Quick", kind: "bool" }, requires: ["club"] },
+];
+
+/** Fields (and quick-filter shorthands) whose names start with what is typed, for the suggestions under the bar. */
 export function suggestFields(word: string, defs: FieldDef[], limit = 8): FieldDef[] {
   const w = norm(word);
   if (w === "") return [];
-  const baseDefs = defs.filter((d) => !isRoleKey(d.key));
+  const quickDefs = QUICK_SUGGESTIONS.filter((q) => q.requires.every((k) => defs.some((d) => d.key === k))).map((q) => q.def);
+  const baseDefs = [...quickDefs, ...defs.filter((d) => !isRoleKey(d.key) && !/\(internal\)/i.test(d.label))];
   const score = (d: FieldDef) => {
     const n = names(d);
     if (n.full.includes(w) || n.initials.includes(w)) return 0;
@@ -187,8 +196,26 @@ const COLUMN_TERM = /^(?:cols?|columns?)(?:[:=](.*))?$/i;
 /** "role", "rolepa", "role_pa", optionally glued to the role name with ":" or "=" ("role:ap 17"). */
 const ROLE_TERM = /^(role_?pa|role)(?:[:=](.*))?$/i;
 
+const QUICK_ALIASES: Record<string, string> = {
+  wonderkid: "young",
+  wonderkids: "young",
+  free: "free",
+  freeagent: "free",
+  freeagents: "free",
+  expiring: "contract-ending",
+  myteam: "mine",
+};
+
+const QUICK_REQUIRES: Record<string, string[]> = {
+  young: ["age", "pa"],
+  free: ["has_contract"],
+  "contract-ending": ["expires"],
+  mine: ["club"],
+  "exclude-my-team": ["club"],
+};
+
 /** Every term of a line as filters (and columns to show), and what could not be understood. */
-export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting): Parsed {
+export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting, quick?: QuickContext): Parsed {
   const tokens = tokenize(line);
   const filters: Filter[] = [];
   const columns: string[] = [];
@@ -296,6 +323,30 @@ export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting
     if (standalone) {
       filters.push({ field: LISTING_FIELD, op: "in", value: standalone });
       continue;
+    }
+
+    // quick-filter shorthands: "wonderkids", "free", "expiring", "myteam", "!myteam", "!free"
+    const qBase = QUICK_ALIASES[norm(tok)];
+    if (qBase) {
+      const qId = qBase === "mine" && negate ? "exclude-my-team" : qBase;
+      const req = QUICK_REQUIRES[qId] ?? [];
+      if (req.every((k) => defs.some((d) => d.key === k))) {
+        if (negate && qBase === "free") {
+          filters.push({ field: "has_contract", op: "eq", value: true });
+          continue;
+        }
+        if (negate && qBase !== "mine") {
+          errors.push(`"!" and "not" do not work with ${tok}`);
+          continue;
+        }
+        const qf = QUICK_FILTERS.find((q) => q.id === qId);
+        if (qf) {
+          const added = qf.filters(quick ?? { today: "", myClubUid: null });
+          if (added) filters.push(...added);
+          else errors.push(`${qf.label}: ${qf.unavailable ?? "not available"}`);
+          continue;
+        }
+      }
     }
 
     // the operator, if any: "pa>=160", "club:arsenal", "pa >= 160", "pa >=160"

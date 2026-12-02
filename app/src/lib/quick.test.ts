@@ -36,7 +36,7 @@ describe("quick filters", () => {
     expect(isAvailable(q("free"), { today: "", myClubUid: null })).toBe(true);
     expect(isAvailable(q("listed"), { today: "", myClubUid: null })).toBe(true);
     expect(q("young").filters(TODAY)).toEqual([
-      { field: "age", op: "lte", value: 21 },
+      { field: "age", op: "lte", value: 20 },
       { field: "pa", op: "gte", value: 150 },
     ]);
   });
@@ -52,12 +52,12 @@ describe("quick filters", () => {
   it("replace a filter on the same field and condition instead of duplicating it", () => {
     const mine: Filter = { field: "age", op: "lte", value: 19 };
     const on = toggleQuick(q("young"), TODAY, [mine]);
-    expect(on.filter((f) => f.field === "age")).toEqual([{ field: "age", op: "lte", value: 21 }]);
+    expect(on.filter((f) => f.field === "age")).toEqual([{ field: "age", op: "lte", value: 20 }]);
     expect(on).toHaveLength(2);
   });
 
   it("are active only when all of their filters are present", () => {
-    expect(isActive(q("young"), TODAY, [{ field: "age", op: "lte", value: 21 }])).toBe(false);
+    expect(isActive(q("young"), TODAY, [{ field: "age", op: "lte", value: 20 }])).toBe(false);
     expect(isActive(q("young"), TODAY, q("young").filters(TODAY)!)).toBe(true);
   });
 });

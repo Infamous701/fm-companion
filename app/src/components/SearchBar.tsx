@@ -28,14 +28,21 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
   const { money, gender, setGender, dataVersion } = useApp();
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
-  const [defs, setDefs] = useState<FieldDef[]>([]);
+  const [allDefs, setAllDefs] = useState<FieldDef[]>([]);
+  const defs = useMemo(() => selectableFields(allDefs), [allDefs]);
   const [hits, setHits] = useState<PersonHit[] | null>(null);
   const [staffHits, setStaffHits] = useState<PersonHit[]>([]);
   const [places, setPlaces] = useState<PlaceHit[]>([]);
   const [active, setActive] = useState(-1);
+  const [suggestIdx, setSuggestIdx] = useState(-1);
   const [tried, setTried] = useState(false);
   // what was opened and searched here, kept per save on this computer
   const [saveId, setSaveId] = useState<number | null>(null);
+  const [quickCtx, setQuickCtx] = useState<{ today: string; myClubUid: number | null; myClubName: string | null }>({
+    today: "",
+    myClubUid: null,
+    myClubName: null,
+  });
   const [history, setHistory] = useState<History>(emptyHistory);
   const input = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -49,7 +56,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
     let cancelled = false;
     api
       .fieldCatalogue(target)
-      .then((d) => !cancelled && setDefs(selectableFields(d)))
+      .then((d) => !cancelled && setAllDefs(d))
       .catch(() => {});
     return () => {
       cancelled = true;
@@ -67,7 +74,18 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
   const sendFilters = (filters: Filter[], columns: string[]) => sendFiltersFor(target, filters, columns);
 
   useEffect(() => {
-    api.summary().then((s) => setSaveId(s.summary.latest_scan?.save_id ?? null)).catch(() => {});
+    api
+      .summary()
+      .then((s) => {
+        const scan = s.summary.latest_scan;
+        setSaveId(scan?.save_id ?? null);
+        setQuickCtx({
+          today: s.summary.reference_date,
+          myClubUid: scan?.my_club_uid ?? null,
+          myClubName: scan?.my_club ?? null,
+        });
+      })
+      .catch(() => {});
   }, [dataVersion]);
   useEffect(() => {
     setHistory(readHistory(loadJson<unknown>(historyKey(saveId), null, (_v): _v is unknown => true)));
@@ -97,7 +115,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const intent = useMemo(() => classify(text, defs, money), [text, defs, money]);
+  const intent = useMemo(() => classify(text, defs, money, quickCtx), [text, defs, money, quickCtx]);
   const query = useDebounced(intent.mode === "name" ? intent.text : "", 180);
 
   // names: look up when typing pauses; clear prior results while fetching so stale hits cannot be clicked
@@ -141,11 +159,12 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
   const lastWord = /\s$/.test(text) ? "" : words[words.length - 1] ?? "";
   const fieldPart = /^[a-z_]+$/i.test(lastWord) ? lastWord : "";
   const suggestions = fieldPart.length >= 2 ? suggestFields(fieldPart, defs, 6) : [];
-  const byKey = useMemo(() => new Map(defs.map((d) => [d.key, d])), [defs]);
+  const byKey = useMemo(() => new Map(allDefs.map((d) => [d.key, d])), [allDefs]);
 
   const close = () => {
     setOpen(false);
     setActive(-1);
+    setSuggestIdx(-1);
   };
   const clear = () => {
     setText("");
@@ -223,7 +242,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
         forDefs = defs;
       }
     }
-    const i = classify(q, forDefs, money);
+    const i = classify(q, forDefs, money, quickCtx);
     if (i.mode === "filter") sendFiltersFor(savedTarget, i.parsed.filters, i.parsed.columns);
     else if (i.mode === "name") sendFiltersFor(savedTarget, [nameFilter(i.text)], []);
     else return;
@@ -268,6 +287,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
   const complete = (d: FieldDef) => {
     const key = d.key.replace(/^(attr|pos|personality)\./, "");
     setText(text.slice(0, text.length - fieldPart.length) + key.toLowerCase() + " ");
+    setSuggestIdx(-1);
     input.current?.focus();
   };
 
@@ -275,7 +295,8 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
   const showRecent = open && emptyBox;
   // what the filter terms typed so far will become, as before (also while the rest is still a name)
   const parsedFilters = intent.mode === "filter" ? intent.parsed.filters : intent.mode === "name" ? intent.parsed?.filters ?? [] : [];
-  const preview = chipsFor(parsedFilters, byKey, money);
+  const myClub = quickCtx.myClubUid != null ? { uid: quickCtx.myClubUid, name: quickCtx.myClubName } : null;
+  const preview = chipsFor(parsedFilters, byKey, money, myClub);
   // the columns a `col` term will show (only when the whole line reads cleanly: Enter adds them)
   const previewColumns = intent.mode === "filter" ? intent.parsed.columns.map((k) => fieldLabel(byKey.get(k)?.label ?? k)) : [];
   // for an empty result: what is wrong with a filter that was typed, or that the Gender setting hides the matches
@@ -331,14 +352,23 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
             setText(e.target.value);
             setOpen(true);
             setActive(-1);
+            setSuggestIdx(-1);
             setTried(false);
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter") submit(e.shiftKey);
-            else if (e.key === "Escape") {
+            if (e.key === "Enter") {
+              if (suggestIdx >= 0 && suggestions[suggestIdx]) {
+                e.preventDefault();
+                complete(suggestions[suggestIdx]);
+                return;
+              }
+              submit(e.shiftKey);
+            } else if (e.key === "Escape") {
               e.preventDefault();
               e.stopPropagation();
-              if (text === "") {
+              if (suggestIdx >= 0) {
+                setSuggestIdx(-1);
+              } else if (text === "") {
                 setOpen(false);
                 input.current?.blur();
               } else {
@@ -346,13 +376,21 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
               }
             } else if (e.key === "ArrowDown" && itemCount > 0) {
               e.preventDefault();
+              setSuggestIdx(-1);
               setActive((a) => (a + 1) % itemCount);
             } else if (e.key === "ArrowUp" && itemCount > 0) {
               e.preventDefault();
+              setSuggestIdx(-1);
               setActive((a) => (a <= 0 ? itemCount - 1 : a - 1));
-            } else if (e.key === "Tab" && suggestions.length > 0 && !e.shiftKey) {
+            } else if (e.key === "Tab" && suggestions.length > 0) {
               e.preventDefault();
-              complete(suggestions[0]);
+              if (suggestions.length === 1) {
+                complete(suggestions[0]);
+              } else if (e.shiftKey) {
+                setSuggestIdx((idx) => (idx <= 0 ? suggestions.length - 1 : idx - 1));
+              } else {
+                setSuggestIdx((idx) => (idx < 0 ? 0 : (idx + 1) % suggestions.length));
+              }
             }
           }}
         />
@@ -461,7 +499,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
               </>
             ) : (
               <>
-                Try filters like <code>pa 150- age -21 pos st</code>, a <code>#ID</code>, or <code>col fin,pac</code> · <kbd>Tab</kbd> completes fields
+                Try filters like <code>pa 150- age -20 pos st</code>, <code>wonderkids</code>, a <code>#ID</code>, or <code>col fin,pac</code> · <kbd>Tab</kbd> completes fields
               </>
             )}
           </div>
@@ -472,9 +510,15 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
         <div className="gsearch-drop" id="gsearch-list" role="listbox" aria-label="Results" onMouseDown={(e) => e.preventDefault()}>
           {suggestions.length > 0 && (
             <div className="cmd-suggest gsearch-suggest" aria-label="Fields">
-              <span className="muted small">Tab:</span>
-              {suggestions.map((d) => (
-                <button key={d.key} className="cmd-field" onClick={() => complete(d)}>
+              <span className="muted small">{suggestIdx >= 0 ? "Enter inserts:" : "Tab:"}</span>
+              {suggestions.map((d, idx) => (
+                <button
+                  key={d.key}
+                  type="button"
+                  className={idx === suggestIdx || (suggestIdx < 0 && suggestions.length === 1) ? "cmd-field active" : "cmd-field"}
+                  onMouseEnter={() => setSuggestIdx(idx)}
+                  onClick={() => complete(d)}
+                >
                   {fieldLabel(d.label)}
                   <span className="muted"> · {d.key.replace(/^(attr|pos|personality)\./, "").toLowerCase()}</span>
                 </button>

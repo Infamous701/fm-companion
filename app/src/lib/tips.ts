@@ -80,6 +80,7 @@ export const TIPS: Tip[] = [
   { id: "squad-multi-role", added: "2026-11-28", text: "In Transfer targets on the Squad screen, toggle multiple role chips (or Any) to find players who fit any of those roles at the position." },
   { id: "theme-swatches", added: "2026-11-29", text: "In Settings (Ctrl+,) under Appearance, pick any theme swatch or turn on System (Auto) to pair your favourite Dark and Light themes." },
   { id: "squad-analysis", added: "2026-11-29", text: "On the Squad screen, switch to Analysis to see the best formations for your squad, division benchmarks, and squad or per-player concerns." },
+  { id: "search-quick-filters", added: "2026-12-02", text: "Type quick filters like wonderkids, free, expiring, myteam or !myteam directly in the search box, alone or combined with other filters." },
 ];
 
 /**

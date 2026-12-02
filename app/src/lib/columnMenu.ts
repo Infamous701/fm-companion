@@ -2,6 +2,7 @@
 // search over them. Pure; unit-tested.
 
 import type { FieldDef } from "../bindings";
+import { parseRoleAnyField } from "./filters";
 
 /** A field that can be a column. `label` is the heading it would have; `short` its short heading, if it has one. */
 export interface MenuField {
@@ -85,13 +86,28 @@ export function menuFields(
     });
 }
 
+/** Column key(s) corresponding to a filter field (expanding combined `role_any.*` filters into individual role columns). */
+export function columnKeysForField(field: string, available: readonly MenuField[]): string[] {
+  const parsed = parseRoleAnyField(field);
+  if (parsed && parsed.roles.length > 0) {
+    const prefix = parsed.mode === "forecast" ? "role_forecast." : parsed.mode === "pa" ? "role_pa." : "role.";
+    return parsed.roles
+      .map((r) => `${prefix}${r}`)
+      .filter((k, idx, arr) => arr.indexOf(k) === idx && available.some((a) => a.key === k));
+  }
+  return available.some((a) => a.key === field) ? [field] : [];
+}
+
 /**
- * The heading to offer when a filter chip on `field` could add it as a column: the field can be a column
- * (it is in the menu) and is not one yet. Null when there is nothing to offer.
+ * The heading to offer when a filter chip on `field` could add it as a column: the field (or any of a
+ * combined `role_any.*` chip's roles) can be a column and is not shown yet. Null when there is nothing to offer.
  */
 export function columnOffer(field: string, shown: readonly string[], available: readonly MenuField[]): string | null {
-  if (shown.includes(field)) return null;
-  return available.find((f) => f.key === field)?.label ?? null;
+  const missing = columnKeysForField(field, available).filter((k) => !shown.includes(k));
+  if (missing.length === 0) return null;
+  const labels = missing.map((k) => available.find((f) => f.key === k)?.label).filter((x): x is string => !!x);
+  if (labels.length <= 3) return labels.join(", ");
+  return `${labels.length} role columns`;
 }
 
 /** The distinct fields among a row of chips that could be added as columns, in chip order. */

@@ -53,7 +53,7 @@ pub struct OptionFilters {
     /// Listed for loan.
     #[serde(default)]
     pub loan_listed: bool,
-    /// Age 21 or under with potential ability 150 or more (the Players list's Wonderkids).
+    /// Age 20 or under with potential ability 150 or more (the Players list's Wonderkids).
     pub wonderkid: bool,
     /// Filter out players whose reputation is above what the user's club can realistically sign
     /// (based on 10-season FM27 transfer willingness floors by contract status and age).
@@ -280,7 +280,7 @@ impl Store {
                AND (?11 IS NULL OR {age} IS NULL OR {age} <= ?11)
                AND (?12 IS NULL OR (c.expires_on IS NOT NULL AND c.expires_on >= ?15 AND c.expires_on <= date(?15, ?12)))
                AND (?13 = 0 OR (?13 IN (1, 3) AND IFNULL(c.transfer_listed, 0) = 1) OR (?13 IN (2, 3) AND IFNULL(c.listed_for_loan, 0) = 1))
-               AND (?14 = 0 OR (({age}) <= 21 AND pl.potential_ability >= 150))
+               AND (?14 = 0 OR (({age}) <= 20 AND pl.potential_ability >= 150))
                AND (?16 IS NULL OR pl.current_reputation IS NULL OR pl.current_reputation <= ?16 + CASE
                     WHEN c.club_uid IS NULL THEN 1200
                     WHEN IFNULL(c.transfer_listed, 0) = 1 OR IFNULL(c.listed_for_loan, 0) = 1 THEN 750

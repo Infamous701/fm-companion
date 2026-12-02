@@ -890,9 +890,12 @@ fn listed_means_for_transfer_or_for_loan() {
 }
 
 #[test]
-fn a_wonderkid_is_21_or_under_with_150_potential() {
-    let s = open(&filter_scan());
-    assert_eq!(with(&s, OptionFilters { wonderkid: true, ..Default::default() }), vec![21], "22 is young but has 100 potential");
+fn a_wonderkid_is_20_or_under_with_150_potential() {
+    let mut d = filter_scan();
+    // 900 born 2005-01-01 -> age 21 on 2026-07-14 with high PA: excluded by <= 20 cut-off.
+    tweak(&mut d, 900, |p| p.birth_date = Some("2005-01-01".into()));
+    let s = open(&d);
+    assert_eq!(with(&s, OptionFilters { wonderkid: true, ..Default::default() }), vec![21], "22 has 100 PA and 900 is 21");
 }
 
 #[test]
@@ -1197,6 +1200,7 @@ fn multi_role_options_match_best_of_selected_roles() {
 #[test]
 fn options_sort_orders_and_split_listing_and_contract_windows() {
     let mut d = candidate_scan();
+    d.game_date = Some("2026-07-01".into());
     // 20: age ~20, value 50M, wage 100k, transfer listed, expires in 5 months (2026-12-01)
     tweak(&mut d, 20, |p| {
         p.birth_date = Some("2006-01-01".into());

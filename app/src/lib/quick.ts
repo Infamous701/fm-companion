@@ -51,9 +51,9 @@ export const QUICK_FILTERS: QuickFilter[] = [
   {
     id: "young",
     label: "Wonderkids",
-    hint: "Age 21 or under with potential ability 150 or more",
+    hint: "Age 20 or under with potential ability 150 or more",
     filters: () => [
-      { field: "age", op: "lte", value: 21 },
+      { field: "age", op: "lte", value: 20 },
       { field: "pa", op: "gte", value: 150 },
     ],
   },

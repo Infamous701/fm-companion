@@ -1530,8 +1530,9 @@ table.list td .sub.clip {
 }
 
 .cmd-field:hover,
-.cmd-field:first-of-type {
+.cmd-field.active {
   border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .cmd-chip {
@@ -1651,6 +1652,15 @@ table.list td .sub.clip {
   background: var(--accent);
   color: var(--accent-ink);
   font-weight: 600;
+}
+
+.seg.seg-pending {
+  opacity: 0.6;
+}
+
+.seg.seg-pending button.on {
+  background: var(--accent-soft);
+  color: var(--text);
 }
 
 .seg button:focus-visible,

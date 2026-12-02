@@ -357,7 +357,7 @@ export function targetPlayersAsk(
   }
   const minAge = extra.wonderkid ? extra.min_age : extra.min_age;
   if (minAge !== null) filters.push({ field: "age", op: "gte", value: minAge });
-  const maxAge = extra.wonderkid ? (extra.max_age !== null ? Math.min(extra.max_age, 21) : 21) : extra.max_age;
+  const maxAge = extra.wonderkid ? (extra.max_age !== null ? Math.min(extra.max_age, 20) : 20) : extra.max_age;
   if (maxAge !== null) filters.push({ field: "age", op: "lte", value: maxAge });
   if (extra.wonderkid) filters.push({ field: "pa", op: "gte", value: 150 });
   if (extra.contract_ending && club?.game_date) {
@@ -408,7 +408,7 @@ export const FILTERS_KEY = "squad.targetFilters";
 
 /** The on/off filters, in the order they are shown. */
 export const FILTER_TOGGLES = [
-  { key: "wonderkid", label: "Wonderkids", hint: "Age 21 or under with potential ability 150 or more" },
+  { key: "wonderkid", label: "Wonderkids", hint: "Age 20 or under with potential ability 150 or more" },
   { key: "contract_ending", label: "Contract ending", hint: "The contract ends within the chosen window (a free agent has none)" },
   { key: "transfer_listed", label: "Transfer listed", hint: "Listed for transfer by their club" },
   { key: "loan_listed", label: "Loan listed", hint: "Listed for loan by their club" },

@@ -677,19 +677,27 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
   const picked = new Set(f ? (Array.isArray(f.value) ? f.value.map(String) : [String(f.value)]) : []);
   const [pinned, setPinned] = useState<string[]>([]);
   const [roleMode, setRoleMode] = useState<"now" | "forecast" | "pa">("now");
-  const [roleMatch, setRoleMatch] = useState<"all" | "any">("all");
+  const [roleMatch, setRoleMatch] = useState<"all" | "any">("any");
   const rolesRef = useRef<HTMLDivElement>(null);
   const prevClearSeq = useRef(clearSeq);
   const prevActiveRoles = useRef<Set<string>>(new Set());
 
-  // Reset local pinned role rows / "any" mode when Clear all, section clear, chip removal, or Saved Views remove role filters.
+  const preferredRoleMode = (list: Filter[]): "now" | "forecast" | "pa" => {
+    if (list.some((x) => x.field === "ca")) return "now";
+    if (list.some((x) => x.field === "forecast_ca")) return "forecast";
+    if (list.some((x) => x.field === "pa")) return "pa";
+    return "now";
+  };
+  const prefixForMode = (m: "now" | "forecast" | "pa") => (m === "forecast" ? "role_forecast." : m === "pa" ? "role_pa." : "role.");
+  const stripRolePrefix = (k: string) => k.replace(/^role(?:_forecast|_pa)?\./, "");
+
+  // Reset local pinned role rows when Clear all, section clear, chip removal, or Saved Views remove role filters.
   useEffect(() => {
     const activeRoles = new Set(
       filters
         .map((x) => x.field)
         .filter((k) => k.startsWith("role.") || k.startsWith("role_pa.") || k.startsWith("role_forecast.")),
     );
-    const hasAnyRole = filters.some((x) => parseRoleAnyField(x.field) !== null);
     const cleared = clearSeq !== prevClearSeq.current;
     prevClearSeq.current = clearSeq;
     const removed = [...prevActiveRoles.current].filter((k) => !activeRoles.has(k));
@@ -697,12 +705,11 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
 
     if (cleared || filters.length === 0) {
       setPinned([]);
-      setRoleMatch("all");
+      setRoleMatch("any");
       return;
     }
     if (removed.length > 0) {
       setPinned((cur) => cur.filter((k) => !removed.includes(k)));
-      if (!hasAnyRole && activeRoles.size < 2) setRoleMatch("all");
     }
   }, [filters, clearSeq]);
 
@@ -727,12 +734,31 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
 
   const roleAnyFilter = useMemo(() => filters.find((x) => parseRoleAnyField(x.field) !== null) ?? null, [filters]);
   const roleAnyParsed = useMemo(() => (roleAnyFilter ? parseRoleAnyField(roleAnyFilter.field) : null), [roleAnyFilter]);
+  const hasRoleSelection = shownRows.length > 0 || roleAnyParsed !== null;
+  const hasRoleRating = roleAnyFilter !== null || shownRows.some((d) => active(d.key));
   const isAnyMode = roleAnyParsed !== null || (roleMatch === "any" && shownRows.length >= 2);
   const roleNameOf = (d: FieldDef) => d.label.replace(/ \((PA|3Y)\)$/, "");
   const activeAnyRoles = roleAnyParsed ? roleAnyParsed.roles : shownRows.map(roleNameOf);
   const activeAnyMode = roleAnyParsed ? roleAnyParsed.mode : roleMode;
   const activeAnyPos = roleAnyParsed ? roleAnyParsed.position : picked.size === 1 ? [...picked][0] : null;
   const activeAnyKey = roleAnyFilter ? roleAnyFilter.field : buildRoleAnyField(activeAnyMode, activeAnyPos, activeAnyRoles);
+
+  const switchRoleMode = (next: "now" | "forecast" | "pa") => {
+    setRoleMode(next);
+    const nextPrefix = prefixForMode(next);
+    setPinned((cur) => cur.map((k) => `${nextPrefix}${stripRolePrefix(k)}`).filter((k) => byKey.has(k)));
+    update((all) =>
+      all.map((x) => {
+        const parsedAny = parseRoleAnyField(x.field);
+        if (parsedAny) return { ...x, field: buildRoleAnyField(next, parsedAny.position, parsedAny.roles) };
+        if (x.field.startsWith("role.") || x.field.startsWith("role_pa.") || x.field.startsWith("role_forecast.")) {
+          const moved = `${nextPrefix}${stripRolePrefix(x.field)}`;
+          return byKey.has(moved) ? { ...x, field: moved } : x;
+        }
+        return x;
+      }),
+    );
+  };
 
   const switchMatch = (next: "all" | "any") => {
     if (next === "any") {
@@ -776,13 +802,20 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
   };
 
   const toggleRole = (key: string) => {
-    const d = byKey.get(key);
+    let targetKey = key;
+    let effectiveMode = roleMode;
+    if (!hasRoleSelection) {
+      effectiveMode = preferredRoleMode(filters);
+      const moved = `${prefixForMode(effectiveMode)}${stripRolePrefix(key)}`;
+      if (byKey.has(moved)) targetKey = moved;
+      setRoleMode(effectiveMode);
+    }
+    const d = byKey.get(targetKey);
     if (isAnyMode && d) {
       const name = roleNameOf(d);
       const nextRoles = activeAnyRoles.includes(name) ? activeAnyRoles.filter((r) => r !== name) : [...activeAnyRoles, name];
       if (roleAnyFilter && roleAnyParsed) {
         if (nextRoles.length === 0) {
-          setRoleMatch("all");
           setPinned([]);
           update((all) => all.filter((x) => x.field !== roleAnyFilter.field));
         } else {
@@ -791,21 +824,40 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
         }
         return;
       }
-      if (nextRoles.length < 2) setRoleMatch("all");
     }
-    if (active(key) || pinned.includes(key)) {
-      setPinned((p) => p.filter((k) => k !== key));
-      if (active(key)) update((all) => all.filter((x) => x.field !== key));
+    if (active(targetKey) || pinned.includes(targetKey)) {
+      setPinned((p) => p.filter((k) => k !== targetKey));
+      if (active(targetKey)) update((all) => all.filter((x) => x.field !== targetKey));
     } else {
-      setPinned((p) => [...p, key]);
+      // Adding a 2nd role while Match roles is "Any": migrate any existing 1st-role min/max onto the combined role_any field
+      if (roleMatch === "any" && shownRows.length === 1 && !roleAnyFilter && d) {
+        const first = shownRows[0];
+        const names = [...new Set([roleNameOf(first), roleNameOf(d)])];
+        const anyKey = buildRoleAnyField(effectiveMode, picked.size === 1 ? [...picked][0] : null, names);
+        const existingGte = filters.find((x) => x.field === first.key && x.op === "gte");
+        const existingLte = filters.find((x) => x.field === first.key && x.op === "lte");
+        setPinned((p) => [...p, targetKey]);
+        if (existingGte || existingLte) {
+          update((all) => {
+            const rest = all.filter((x) => x.field !== first.key);
+            if (existingGte) rest.push({ field: anyKey, op: "gte", value: existingGte.value });
+            if (existingLte) rest.push({ field: anyKey, op: "lte", value: existingLte.value });
+            return rest;
+          });
+        }
+        requestAnimationFrame(() => {
+          rolesRef.current?.querySelector<HTMLInputElement>(`[data-field="${CSS.escape(anyKey)}"] input`)?.focus();
+        });
+        return;
+      }
+      setPinned((p) => [...p, targetKey]);
       requestAnimationFrame(() => {
-        rolesRef.current?.querySelector<HTMLInputElement>(`[data-field="${CSS.escape(key)}"] input`)?.focus();
+        rolesRef.current?.querySelector<HTMLInputElement>(`[data-field="${CSS.escape(targetKey)}"] input`)?.focus();
       });
     }
   };
 
   const clearAny = () => {
-    setRoleMatch("all");
     setPinned([]);
     if (roleAnyFilter) update((all) => all.filter((x) => x.field !== roleAnyFilter.field));
   };
@@ -833,25 +885,33 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
             <>
               <div className="fp-role-head">
                 <span className="muted small fp-role-hint">Role Rating (1–20)</span>
-                <span className="seg fp-role-mode" role="radiogroup" aria-label="Role rating mode" onKeyDown={radioGroupKeyDown}>
-                  {([
-                    ["now", "CA"],
-                    ["forecast", "Forecast"],
-                    ["pa", "PA"],
-                  ] as const).map(([m, lbl]) => (
-                    <button
-                      key={m}
-                      type="button"
-                      role="radio"
-                      aria-checked={roleMode === m}
-                      tabIndex={roleMode === m ? 0 : -1}
-                      className={roleMode === m ? "on" : undefined}
-                      onClick={() => setRoleMode(m)}
-                    >
-                      {lbl}
-                    </button>
-                  ))}
-                </span>
+                {hasRoleSelection && (
+                  <span
+                    className={hasRoleRating ? "seg fp-role-mode" : "seg fp-role-mode seg-pending"}
+                    role="radiogroup"
+                    aria-label="Role rating mode"
+                    title={hasRoleRating ? "Switch role rating between CA, 3-year Forecast, and PA" : "Enter a rating (1–20) below to apply the role filter"}
+                    onKeyDown={radioGroupKeyDown}
+                  >
+                    {([
+                      ["now", "CA"],
+                      ["forecast", "Forecast"],
+                      ["pa", "PA"],
+                    ] as const).map(([m, lbl]) => (
+                      <button
+                        key={m}
+                        type="button"
+                        role="radio"
+                        aria-checked={roleMode === m}
+                        tabIndex={roleMode === m ? 0 : -1}
+                        className={roleMode === m ? "on" : undefined}
+                        onClick={() => switchRoleMode(m)}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </span>
+                )}
               </div>
               <div className="toggles wrap fp-role-chips" role="group" aria-label="Roles for selected positions">
                 {posRoles.map((d) => {
@@ -877,7 +937,13 @@ function PositionPicker({ def, roleDefs, filters, update }: { def: FieldDef; rol
           {(shownRows.length >= 2 || roleAnyParsed !== null) && (
             <div className="fp-role-head">
               <span className="muted small fp-role-hint">Match roles</span>
-              <span className="seg fp-role-mode" role="radiogroup" aria-label="Match multiple roles" onKeyDown={radioGroupKeyDown}>
+              <span
+                className={hasRoleRating ? "seg fp-role-mode" : "seg fp-role-mode seg-pending"}
+                role="radiogroup"
+                aria-label="Match multiple roles"
+                title={hasRoleRating ? "Match all selected roles or any selected role" : "Enter a rating (1–20) below to apply the role filter"}
+                onKeyDown={radioGroupKeyDown}
+              >
                 {(
                   [
                     ["all", "All"],

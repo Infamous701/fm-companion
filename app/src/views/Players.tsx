@@ -35,7 +35,7 @@ import { shortHeading } from "../lib/shortNames";
 import { SKELETON_ROWS, skeletonWidth } from "../lib/skeleton";
 import { clickSort, parseSavedSorts, querySorts, sortsOf } from "../lib/sorting";
 import { applyColumns, DEFAULT_SORT, viewDef } from "../lib/views";
-import { columnOffer, groupFields, menuFields } from "../lib/columnMenu";
+import { columnKeysForField, columnOffer, groupFields, menuFields } from "../lib/columnMenu";
 import { useColumnDrag } from "../lib/useColumnDrag";
 import { useSavedViews } from "../lib/useSavedViews";
 import { playerSets, toggleSet, type ColumnSet } from "../lib/columnSets";
@@ -570,12 +570,26 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
                 onChange={setFilters}
                 offerColumn={(field) => columnOffer(field, shown, menu.fields)}
                 myClub={myClub}
-                onAddColumn={toggleColumn}
+                onAddColumn={(field) => {
+                  const keys = columnKeysForField(field, menu.fields);
+                  if (keys.length <= 1) toggleColumn(keys[0] ?? field);
+                  else {
+                    const add = keys.filter((k) => !shown.includes(k));
+                    if (add.length === 0) return;
+                    const next = [...shown, ...add];
+                    setShown(next);
+                    saveJson(`${store}.columns`, next);
+                    add.forEach((k) => layout.add(k));
+                  }
+                }}
                 onAddColumns={(fields) => {
-                  const next = [...shown, ...fields.filter((k) => !shown.includes(k))];
+                  const expanded = [...new Set(fields.flatMap((f) => columnKeysForField(f, menu.fields)))];
+                  const add = expanded.filter((k) => !shown.includes(k));
+                  if (add.length === 0) return;
+                  const next = [...shown, ...add];
                   setShown(next);
                   saveJson(`${store}.columns`, next);
-                  fields.forEach((k) => layout.add(k));
+                  add.forEach((k) => layout.add(k));
                 }}
                 onEdit={(field) => {
                   showPanel(true);

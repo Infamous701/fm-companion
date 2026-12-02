@@ -1070,7 +1070,10 @@
   font-size: 0.92rem;
 }
 
-.gsearch-input:focus {
+.gsearch-input:focus,
+.gsearch-input:focus-visible {
+  outline: none;
+  border-color: transparent;
   box-shadow: none;
 }
 

@@ -86,6 +86,15 @@ describe("the fields a row of chips offers", () => {
   it("are none when every chip's field is a column or cannot be", () => {
     expect(offeredFields(["age", "name"], offer)).toEqual([]);
   });
+  it("expands role_any.* chips into their individual unshown role columns", () => {
+    const roleMenu = [
+      f("role_pa.Full-Back", "Full-Back (PA)", "Roles (PA)"),
+      f("role_pa.Wing-Back", "Wing-Back (PA)", "Roles (PA)"),
+    ];
+    expect(columnOffer("role_any_pa.DL.Full-Back|Wing-Back", [], roleMenu)).toBe("Full-Back (PA), Wing-Back (PA)");
+    expect(columnOffer("role_any_pa.DL.Full-Back|Wing-Back", ["role_pa.Full-Back"], roleMenu)).toBe("Wing-Back (PA)");
+    expect(columnOffer("role_any_pa.DL.Full-Back|Wing-Back", ["role_pa.Full-Back", "role_pa.Wing-Back"], roleMenu)).toBeNull();
+  });
 });
 
 describe("acronyms in the menu", () => {

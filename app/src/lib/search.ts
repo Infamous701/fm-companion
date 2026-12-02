@@ -5,6 +5,7 @@ import type { FieldDef, Filter, PersonHit, PlaceHit } from "../bindings";
 import { parseCommand, resolveField, tokenize, type Parsed } from "./command";
 import type { Gender } from "./gender";
 import type { MoneySetting } from "./money";
+import type { QuickContext } from "./quick";
 
 /** What the search box asks the Players screen to do. `nonce` makes the same request twice still count. */
 export type PlayersAsk =
@@ -54,10 +55,10 @@ export const SEARCH_CAP = 50;
  * otherwise a name. So "pa 150- age -21" filters, while "pace smith" or just "fin" (a name that starts like a
  * field) is looked up as a name.
  */
-export function classify(line: string, defs: FieldDef[], money: MoneySetting): Intent {
+export function classify(line: string, defs: FieldDef[], money: MoneySetting, quick?: QuickContext): Intent {
   const text = line.trim();
   if (text === "") return { mode: "empty" };
-  const parsed = parseCommand(text, defs, money);
+  const parsed = parseCommand(text, defs, money, quick);
   if (parsed.errors.length === 0 && (parsed.filters.length > 0 || parsed.columns.length > 0)) return { mode: "filter", parsed };
   return { mode: "name", text: text.replace(/^(p:|#)\s*/i, ""), parsed };
 }

@@ -324,7 +324,7 @@ describe("better options", () => {
         { field: "wage_max_or_null", op: "lte", value: 345_000 },
         { field: "role.ST.Poacher", op: "gte", value: 17.44 },
         { field: "age", op: "gte", value: 18 },
-        { field: "age", op: "lte", value: 21 },
+        { field: "age", op: "lte", value: 20 },
         { field: "pa", op: "gte", value: 150 },
         { field: "listing", op: "in", value: ["transfer", "loan", "both"] },
       ],

@@ -340,4 +340,27 @@ describe("shortlists (short ...)", () => {
   it("reads a note as text", () => {
     expect(parse("note loan").filters).toEqual([{ field: "note", op: "contains", value: "loan" }]);
   });
+
+  it("supports quick-filter shorthands (wonderkids, free, expiring, myteam, !myteam)", () => {
+    const ctx = { today: "2030-06-21", myClubUid: 100 };
+    expect(parseCommand("wonderkids pos st", DEFS, DEFAULT_MONEY, ctx).filters).toEqual([
+      { field: "age", op: "lte", value: 20 },
+      { field: "pa", op: "gte", value: 150 },
+      { field: "best_position", op: "eq", value: "ST" },
+    ]);
+    expect(parseCommand("free", DEFS, DEFAULT_MONEY, ctx).filters).toEqual([{ field: "has_contract", op: "eq", value: false }]);
+    expect(parseCommand("!free", DEFS, DEFAULT_MONEY, ctx).filters).toEqual([{ field: "has_contract", op: "eq", value: true }]);
+    expect(parseCommand("expiring", DEFS, DEFAULT_MONEY, ctx).filters).toEqual([
+      { field: "expires", op: "between", value: ["2030-06-21", "2031-06-21"] },
+    ]);
+    expect(parseCommand("myteam", DEFS, DEFAULT_MONEY, ctx).filters).toEqual([{ field: "club_uid", op: "eq", value: 100 }]);
+    expect(parseCommand("!myteam", DEFS, DEFAULT_MONEY, ctx).filters).toEqual([{ field: "club_uid", op: "ne", value: 100 }]);
+    expect(parseCommand("myteam", DEFS, DEFAULT_MONEY, { today: "", myClubUid: null }).errors).toHaveLength(1);
+    expect(parseCommand("expiring", DEFS, DEFAULT_MONEY, { today: "", myClubUid: null }).errors).toHaveLength(1);
+    expect(suggestFields("wonder", DEFS).map((d) => d.key)).toContain("wonderkids");
+    expect(suggestFields("expir", DEFS).map((d) => d.key)).toContain("expiring");
+    expect(suggestFields("myt", DEFS).map((d) => d.key)).toContain("myteam");
+    const withInternal = [...DEFS, { key: "intl_nation_uid", label: "National team nation id (internal)", group: "Intl", kind: "number" as const }];
+    expect(suggestFields("team", withInternal).map((d) => d.key)).not.toContain("intl_nation_uid");
+  });
 });
