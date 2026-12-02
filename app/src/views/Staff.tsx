@@ -31,7 +31,7 @@ import { PINNED, totalWidth } from "../lib/columns";
 import { staffSets, toggleSet, type ColumnSet } from "../lib/columnSets";
 import { mergeFilters } from "../lib/command";
 import { useApp } from "../lib/context";
-import { defaultWidthOf, extraKeys, headingOf as fieldHeading, showValue } from "../lib/fieldColumns";
+import { defaultWidthOf, extraKeys, FIELD_HINTS, headingOf as fieldHeading, showValue } from "../lib/fieldColumns";
 import { isFilterList, type MyClub } from "../lib/filters";
 import { formatDate, formatNumber } from "../lib/format";
 import { withGender } from "../lib/gender";
@@ -59,6 +59,8 @@ interface Column {
   label: string;
   /** A shorter heading for the table (the full `label` is the tooltip). */
   short?: string;
+  /** Optional description prepended to the column header tooltip. */
+  hint?: string;
   numeric?: boolean;
   cell: (r: StaffRow) => ReactNode;
 }
@@ -232,8 +234,9 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
     setPendingOpen(null);
   };
 
-  // the club the save’s manager works for (the "My team" quick filter), from the latest scan
+  // the club the save’s manager works for and the in-game date (for quick filters), from the latest scan
   const [myClub, setMyClub] = useState<MyClub | null>(null);
+  const [today, setToday] = useState("");
   const [retrySeq, setRetrySeq] = useState(0);
   useEffect(() => {
     api.fieldCatalogue("staff").then(setDefs).catch((e) => setLoad({ state: "error", message: message(e) }));
@@ -244,6 +247,7 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
       .then((s) => {
         const scan = s.summary.latest_scan;
         setMyClub(scan?.my_club_uid != null ? { uid: scan.my_club_uid, name: scan.my_club } : null);
+        setToday(s.summary.reference_date);
       })
       .catch(() => {});
   }, [dataVersion]);
@@ -262,6 +266,7 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
         key: d.key,
         label: fieldHeading(d),
         short: shortHeading(d.key) ?? undefined,
+        hint: FIELD_HINTS[d.key],
         numeric: d.kind === "number",
         cell: (r) => {
           const v = showValue(d, r.extra[d.key]);
@@ -475,7 +480,7 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
           </button>
         )}
         {defs && panelShown && (
-          <FilterPanel subject="staff" defs={defs} filters={usable} update={updateFilters} today="" myClubUid={myClub?.uid ?? null} focus={focus} onHide={() => showPanel(false)} />
+          <FilterPanel subject="staff" defs={defs} filters={usable} update={updateFilters} today={today} myClubUid={myClub?.uid ?? null} focus={focus} onHide={() => showPanel(false)} />
         )}
         {defs && panelShown && sideBySide && (
           <PanelResizer

@@ -152,7 +152,7 @@ export function resolveField(word: string, defs: FieldDef[]): Resolved {
 }
 
 const QUICK_SUGGESTIONS: { def: FieldDef; requires: string[] }[] = [
-  { def: { key: "wonderkids", label: "Wonderkids", group: "Quick", kind: "bool" }, requires: ["age", "pa"] },
+  { def: { key: "wonderkids", label: "Wonderkids", group: "Quick", kind: "bool" }, requires: ["age", "pa", "best_position"] },
   { def: { key: "highgrowth", label: "High growth", group: "Quick", kind: "bool" }, requires: ["forecast_growth"] },
   { def: { key: "free", label: "Free agents", group: "Quick", kind: "bool" }, requires: ["has_contract"] },
   { def: { key: "expiring", label: "Contract ending", group: "Quick", kind: "bool" }, requires: ["expires"] },
@@ -212,7 +212,7 @@ const QUICK_ALIASES: Record<string, string> = {
 };
 
 const QUICK_REQUIRES: Record<string, string[]> = {
-  young: ["age", "pa"],
+  young: ["age", "pa", "best_position"],
   "high-growth": ["forecast_growth"],
   free: ["has_contract"],
   "contract-ending": ["expires"],

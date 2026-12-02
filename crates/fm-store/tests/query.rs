@@ -1640,4 +1640,21 @@ fn forecast_growth_and_pa_gap_filter_sort_and_return_columns() {
         .unwrap();
     assert!(!high_gap.rows.is_empty());
     assert!(high_gap.rows.iter().all(|r| r.pa as i64 - r.ca as i64 >= 20));
+
+    // Staff also exposes pa_gap = max(0, pa - ca)
+    let staff_page = s
+        .list_staff(&Query {
+            columns: vec!["pa_gap".into()],
+            sort: Some(Sort { field: "pa_gap".into(), desc: true }),
+            ..Query::default()
+        })
+        .unwrap();
+    assert!(!staff_page.rows.is_empty());
+    for row in &staff_page.rows {
+        let gap = match row.extra.get("pa_gap") {
+            Some(Value::Num(n)) => *n as i64,
+            other => panic!("expected numeric staff pa_gap, got {other:?}"),
+        };
+        assert_eq!(gap, (row.pa as i64 - row.ca as i64).max(0));
+    }
 }

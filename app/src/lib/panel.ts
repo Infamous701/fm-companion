@@ -31,7 +31,7 @@ export const STAFF_JOB_FIELD = "staff_job";
 /** The same for staff: no positions or listing, a Job section (added when job ratings exist), and Contract with Current job. */
 const STAFF_LAYOUT: { title: string; keys: string[] }[] = [
   { title: "Person", keys: ["name", "age", "nation"] },
-  { title: "Ability", keys: ["ca", "pa"] },
+  { title: "Ability", keys: ["ca", "pa", "pa_gap"] },
   { title: "Reputation", keys: ["current_reputation", "world_reputation", "home_reputation"] },
   { title: "Contract", keys: ["job_type", "club", "division", "has_contract", "wage", "expires"] },
 ];

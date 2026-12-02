@@ -402,6 +402,7 @@ const STAFF_COLS: &[Col] = &[
     col("nation_code", "Nation code", "Identity", Text, "n.short_name"),
     coln("ca", "Current ability", "Ability", Number, "st.current_ability"),
     coln("pa", "Potential ability", "Ability", Number, "st.potential_ability"),
+    coln("pa_gap", "PA Gap", "Ability", Number, "MAX(0, st.potential_ability - st.current_ability)"),
     col("home_reputation", "Home reputation", "Ability", Number, "st.home_reputation"),
     col("current_reputation", "Current reputation", "Ability", Number, "st.current_reputation"),
     col("world_reputation", "World reputation", "Ability", Number, "st.world_reputation"),

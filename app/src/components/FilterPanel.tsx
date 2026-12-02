@@ -1204,36 +1204,45 @@ function StaffJobSuitability({ defs, filters, update }: { defs: FieldDef[]; filt
           showLabel={false}
         />
       </div>
-      {ratingDef && (
-        <div className={filters.some((f) => f.field === ratingKey) ? "sheet-row on" : "sheet-row"} data-field={ratingKey}>
-          <span className="sheet-label" title={`${ratingDef.label} suitability rating (1–20)`}>
-            Rating
-          </span>
-          <span className="seg fp-role-mode" role="radiogroup" aria-label="Job rating mode" onKeyDown={radioGroupKeyDown}>
-            {([
-              ["now", "CA"],
-              ["pa", "PA"],
-            ] as const).map(([m, lbl]) => (
-              <button
-                key={m}
-                type="button"
-                role="radio"
-                aria-checked={ratingMode === m}
-                tabIndex={ratingMode === m ? 0 : -1}
-                className={ratingMode === m ? "on" : undefined}
-                onClick={() => switchMode(m)}
-              >
-                {lbl}
-              </button>
-            ))}
-          </span>
-          <span className="sheet-boxes">
-            <BoundBox def={ratingDef} bound="min" filters={filters} update={update} />
-            <span className="muted">–</span>
-            <BoundBox def={ratingDef} bound="max" filters={filters} update={update} />
-          </span>
-        </div>
-      )}
+      {ratingDef && (() => {
+        const hasJobRating = filters.some((f) => f.field === ratingKey);
+        return (
+          <div className={hasJobRating ? "sheet-row on" : "sheet-row"} data-field={ratingKey}>
+            <span className="sheet-label" title={`${ratingDef.label} suitability rating (1–20)`}>
+              Rating
+            </span>
+            <span
+              className={hasJobRating ? "seg fp-role-mode" : "seg fp-role-mode seg-pending"}
+              role="radiogroup"
+              aria-label="Job rating mode"
+              title={hasJobRating ? "Switch job rating between CA and PA" : "Enter a rating (1–20) to apply the job rating filter"}
+              onKeyDown={radioGroupKeyDown}
+            >
+              {([
+                ["now", "CA"],
+                ["pa", "PA"],
+              ] as const).map(([m, lbl]) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={ratingMode === m}
+                  tabIndex={ratingMode === m ? 0 : -1}
+                  className={ratingMode === m ? "on" : undefined}
+                  onClick={() => switchMode(m)}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </span>
+            <span className="sheet-boxes">
+              <BoundBox def={ratingDef} bound="min" filters={filters} update={update} />
+              <span className="muted">–</span>
+              <BoundBox def={ratingDef} bound="max" filters={filters} update={update} />
+            </span>
+          </div>
+        );
+      })()}
       <div className={filters.some((f) => f.field === willKey) ? "sheet-row on" : "sheet-row"} data-field={willKey}>
         <span className="sheet-label" title="FM job willing rating (1–20)">Willing</span>
         <span className="seg fp-role-mode" role="radiogroup" aria-label="Job willing" onKeyDown={radioGroupKeyDown}>

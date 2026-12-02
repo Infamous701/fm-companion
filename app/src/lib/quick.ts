@@ -121,11 +121,15 @@ export const QUICK_FILTERS: QuickFilter[] = [
   },
 ];
 
-/** The staff list's quick filters: My team, Free agents, and Has a contract. */
+/** The staff list's quick filters: My team, Exclude my team, Free agents, and Contract ending. */
 export const STAFF_QUICK_FILTERS: QuickFilter[] = [
   {
     ...QUICK_FILTERS[0],
     hint: "Staff employed by your club, in all its teams",
+  },
+  {
+    ...QUICK_FILTERS[1],
+    hint: "Staff not employed by your club (including free agents)",
   },
   {
     id: "staff-free",
@@ -134,10 +138,8 @@ export const STAFF_QUICK_FILTERS: QuickFilter[] = [
     filters: () => [{ field: "has_contract", op: "eq", value: false }],
   },
   {
-    id: "staff-contract",
-    label: "Has a contract",
-    hint: "Staff currently employed by a club",
-    filters: () => [{ field: "has_contract", op: "eq", value: true }],
+    ...QUICK_FILTERS.find((q) => q.id === "contract-ending")!,
+    hint: "Staff whose contract expires within the chosen window (6m / 1y / 2y) of the game date",
   },
 ];
 
