@@ -369,6 +369,8 @@ top_pct: number,
  */
 max_scale: number, };
 
+export type RadarAxis = { key: string, label: string, player: number, league_avg: number, other_league_avg: number | null, };
+
 export type PlayerVsLeague = { competition_uid: number, competition_name: string, 
 /**
  * Human description of the peer group, e.g. `"AMR in LaLiga EA Sports"` or `"Wingers in Premier League"`.
@@ -377,7 +379,11 @@ cohort_label: string, sample_size: number,
 /**
  * Player's best role & position used to pick key/preferable attributes, e.g. `"Inside Forward (AMR)"`.
  */
-role_label: string | null, leagues: Array<LeagueOption>, summary: Array<LeagueMetric>, attributes: Array<LeagueMetric>, };
+role_label: string | null, leagues: Array<LeagueOption>, summary: Array<LeagueMetric>, attributes: Array<LeagueMetric>, 
+/**
+ * 8-axis FM octagon averages (player, selected league peers, and optionally manager's league peers).
+ */
+radar: Array<RadarAxis>, };
 
 export type AtPa = { 
 /**

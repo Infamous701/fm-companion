@@ -14,8 +14,9 @@ import { abilityBand, isTopRating, ratingBand } from "../lib/ratings";
 import { SHIRT_PATH, SHIRT_VIEWBOX } from "../lib/shirt";
 import { radioGroupKeyDown } from "../lib/tabs";
 import { jobsByTeam, nationalTeamName, placeText } from "../lib/nationalTeams";
-import { pictureUrl } from "../lib/pictures";
 import { summarizeProgress } from "../lib/progress";
+import { computeRadar } from "../lib/radar";
+import { AttributeRadar, type RadarSeries } from "./AttributeRadar";
 import { Badge } from "./Badge";
 import { DrawerFull } from "./Drawer";
 import { GenderMark } from "./GenderMark";
@@ -69,27 +70,6 @@ export function AbilityTiles({
   );
 }
 
-/** One 2D home jersey loaded from the game's graphics/kits pack; stays hidden until loaded and takes no space if missing. */
-function KitPreview({ uid, label, roleLabel }: { uid: number | null | undefined; label?: string | null; roleLabel: string }) {
-  const src = uid == null ? null : pictureUrl("kit", uid);
-  const [loaded, setLoaded] = useState<string | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  if (!src || failed === src) return null;
-  const ready = loaded === src;
-  return (
-    <figure className={ready ? "prof-kit loaded" : "prof-kit"} title={label ? `${label} home kit` : `${roleLabel} home kit`}>
-      <img
-        src={src}
-        alt={label ? `${label} home kit` : `${roleLabel} home kit`}
-        decoding="async"
-        onLoad={() => setLoaded(src)}
-        onError={() => setFailed(src)}
-      />
-      {ready && label && <figcaption>{label}</figcaption>}
-    </figure>
-  );
-}
-
 export function ProfileHeader({
   p,
   heightCm,
@@ -98,7 +78,6 @@ export function ProfileHeader({
   value,
   national,
   person,
-  aside,
   compareAs,
   nationalJob = false,
 }: {
@@ -117,8 +96,6 @@ export function ProfileHeader({
   national?: ReactNode;
   /** The person group, last: gender, reputation, preferred job. */
   person?: ReactNode;
-  /** Optional right-hand showcase (e.g. club & national team home jerseys in Full Profile). */
-  aside?: ReactNode;
 }) {
   const c = p.contract;
   const nav = useNav();
@@ -245,7 +222,6 @@ export function ProfileHeader({
       </dl>
       <NoteBox uid={p.uid} name={p.name} />
       </div>
-      {aside}
     </section>
   );
 }
@@ -454,20 +430,6 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
             {pr.forecast && <PeakForecastFact forecast={pr.forecast} pa={pr.pa} />}
           </>
         }
-        aside={
-          isFull && (pr.person.contract?.club_uid != null || pr.national_teams.length > 0) ? (
-            <div className="prof-kits">
-              <KitPreview uid={pr.person.contract?.club_uid} label={pr.person.contract?.club} roleLabel="Club" />
-              {pr.national_teams[0] && (
-                <KitPreview
-                  uid={pr.national_teams[0].nation_uid}
-                  label={pr.national_teams[0].nation}
-                  roleLabel="National team"
-                />
-              )}
-            </div>
-          ) : undefined
-        }
       />
 
       <div className="prof-tabs" role="tablist" aria-label="Player profile sections" onKeyDown={radioGroupKeyDown}>
@@ -516,37 +478,72 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
           currentClub={pr.person.contract?.club ?? null}
         />
       ) : tab === "league" ? (
-        <VsLeagueView uid={pr.person.uid} />
+        <VsLeagueView uid={pr.person.uid} playerName={pr.person.name} />
       ) : (
         <div className={isFull ? "prof-overview-full" : undefined}>
-      <PositionsRolesCard
-        ratings={positionRatings}
-        best={pr.best_position}
-        positions={shownPositions}
-        viewSwitch={
-          (hasForecast || paState !== "none") && (
-            <span className="seg" role="radiogroup" aria-label="Show attributes and roles at" onKeyDown={radioGroupKeyDown}>
-              <button type="button" role="radio" aria-checked={!showProj} tabIndex={!showProj ? 0 : -1} aria-label={`Current ability ${pr.ca}`} title={CA_TITLE} className={!showProj ? "on" : undefined} onClick={() => pickView("now")}>
-                CA {pr.ca}
-              </button>
-              {hasForecast && pr.at_forecast && (
-                <button type="button" role="radio" aria-checked={showForecast} tabIndex={showForecast ? 0 : -1} aria-label={`3-year forecast ${pr.at_forecast.target}`} title={forecastTitle(pr)} className={showForecast ? "on" : undefined} onClick={() => pickView("forecast")}>
-                  Forecast {pr.at_forecast.target}
-                </button>
-              )}
-              {paState !== "none" && (
-                <button type="button" role="radio" aria-checked={showPa} tabIndex={showPa ? 0 : -1} aria-label={`Potential ability ${pr.pa}`} title={paTitle(pr)} className={showPa ? "on" : undefined} onClick={() => pickView("pa")}>
-                  PA {pr.pa}
-                </button>
-              )}
-            </span>
-          )
-        }
-        top={shownRoles ? top : []}
-        now={showProj ? pr.roles : null}
-        selected={selected?.id}
-        onSelect={setPicked}
-      />
+          <div className={isFull ? "prof-overview-left" : undefined}>
+            <PositionsRolesCard
+              ratings={positionRatings}
+              best={pr.best_position}
+              positions={shownPositions}
+              viewSwitch={
+                (hasForecast || paState !== "none") && (
+                  <span className="seg" role="radiogroup" aria-label="Show attributes and roles at" onKeyDown={radioGroupKeyDown}>
+                    <button type="button" role="radio" aria-checked={!showProj} tabIndex={!showProj ? 0 : -1} aria-label={`Current ability ${pr.ca}`} title={CA_TITLE} className={!showProj ? "on" : undefined} onClick={() => pickView("now")}>
+                      CA {pr.ca}
+                    </button>
+                    {hasForecast && pr.at_forecast && (
+                      <button type="button" role="radio" aria-checked={showForecast} tabIndex={showForecast ? 0 : -1} aria-label={`3-year forecast ${pr.at_forecast.target}`} title={forecastTitle(pr)} className={showForecast ? "on" : undefined} onClick={() => pickView("forecast")}>
+                        Forecast {pr.at_forecast.target}
+                      </button>
+                    )}
+                    {paState !== "none" && (
+                      <button type="button" role="radio" aria-checked={showPa} tabIndex={showPa ? 0 : -1} aria-label={`Potential ability ${pr.pa}`} title={paTitle(pr)} className={showPa ? "on" : undefined} onClick={() => pickView("pa")}>
+                        PA {pr.pa}
+                      </button>
+                    )}
+                  </span>
+                )
+              }
+              top={shownRoles ? top : []}
+              now={showProj ? pr.roles : null}
+              selected={selected?.id}
+              onSelect={setPicked}
+            />
+            {isFull && (() => {
+              const isGk = pr.best_position === "GK";
+              const nowAxes = computeRadar(values, isGk);
+              let activeAxes = nowAxes;
+              const series: RadarSeries[] = [];
+              if (showProj && projected) {
+                const projMap = new Map(values);
+                for (const [k, pv] of projected) projMap.set(k, pv.value);
+                activeAxes = computeRadar(projMap, isGk);
+                series.push({ id: "now", label: `CA ${pr.ca}`, values: nowAxes.map((a) => a.value), variant: "ghost" });
+              }
+              series.push({
+                id: "player",
+                label: showForecast && pr.at_forecast ? `Forecast ${pr.at_forecast.target}` : showPa ? `PA ${pr.pa}` : `CA ${pr.ca}`,
+                values: activeAxes.map((a) => a.value),
+                variant: "player",
+              });
+              const axisLabels = activeAxes.map((a) => ({
+                key: a.key,
+                label: a.label,
+                value: a.value,
+                tip: `${a.label}: ${a.value.toFixed(1)} (${a.attrs.map((k) => `${attributeLabel(k)} ${(showProj && projected?.get(k)?.value) ?? values.get(k) ?? "—"}`).join(", ")})`,
+              }));
+              return (
+                <section className="card radar-card">
+                  <div className="card-title">
+                    <h2>Attribute Profile</h2>
+                    {tag}
+                  </div>
+                  <AttributeRadar axes={axisLabels} series={series} showLegend={series.length > 1} />
+                </section>
+              );
+            })()}
+          </div>
 
       <section className="card">
         <div className="card-title">

@@ -97,6 +97,7 @@
 /* the CA / PA switch, at the right of the Positions and roles heading (it drives that card and Attributes) */
 .roles-switch {
   margin-left: auto;
+  flex: none;
 }
 
 /* in the combined card the role list takes the room beside the pitch, and goes under it when the panel is narrow */
@@ -269,6 +270,12 @@
 
 .card-title.roles-title {
   justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.card-title.roles-title h2 {
+  white-space: nowrap;
 }
 
 .role-phase,
@@ -276,6 +283,7 @@
   background: var(--sunken);
   border: 1px solid var(--border);
   color: var(--muted);
+  white-space: nowrap;
 }
 
 /* the CA / PA pill is a little larger than the other tags: it is the one to read at a glance */

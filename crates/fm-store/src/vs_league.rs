@@ -37,6 +37,17 @@ pub struct LeagueMetric {
     pub max_scale: f64,
 }
 
+/// One axis of the 8-axis FM attribute octagon, comparing the player against league positional averages.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RadarAxis {
+    pub key: String,
+    pub label: String,
+    pub player: f64,
+    pub league_avg: f64,
+    pub other_league_avg: Option<f64>,
+}
+
 /// Full "Vs. League" comparison payload for one player and one selected competition.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -51,7 +62,31 @@ pub struct PlayerVsLeague {
     pub leagues: Vec<LeagueOption>,
     pub summary: Vec<LeagueMetric>,
     pub attributes: Vec<LeagueMetric>,
+    /// 8-axis FM octagon averages (player, selected league peers, and optionally manager's league peers).
+    pub radar: Vec<RadarAxis>,
 }
+
+const OUTFIELD_RADAR: &[(&str, &str, &[&str])] = &[
+    ("defending", "Defending", &["marking", "tackling", "positioning"]),
+    ("physical", "Physical", &["agility", "balance", "stamina", "strength"]),
+    ("speed", "Speed", &["acceleration", "pace"]),
+    ("vision", "Vision", &["flair", "passing", "vision"]),
+    ("attacking", "Attacking", &["crossing", "finishing", "long_shots", "off_the_ball"]),
+    ("technical", "Technical", &["dribbling", "first_touch", "technique"]),
+    ("aerial", "Aerial", &["heading", "jumping_reach"]),
+    ("mental", "Mental", &["anticipation", "bravery", "composure", "concentration", "decisions", "determination", "teamwork", "work_rate"]),
+];
+
+const GK_RADAR: &[(&str, &str, &[&str])] = &[
+    ("shot_stopping", "Shot Stopping", &["reflexes", "one_on_ones", "handling"]),
+    ("physical", "Physical", &["agility", "balance", "strength"]),
+    ("speed", "Speed", &["acceleration", "pace"]),
+    ("distribution", "Distribution", &["kicking", "throwing", "passing", "first_touch"]),
+    ("communication", "Communication", &["communication", "leadership"]),
+    ("sweeping", "Sweeping", &["rushing_out", "punching"]),
+    ("aerial", "Aerial", &["aerial_reach", "command_of_area", "jumping_reach"]),
+    ("mental", "Mental", &["anticipation", "composure", "concentration", "decisions", "positioning"]),
+];
 
 /// Broader position group fallback when a league has fewer than 5 first-team players at the exact `best_position`.
 fn position_group(pos: &str) -> (&'static str, &'static [&'static str]) {
@@ -316,7 +351,10 @@ impl Store {
             }
         }
 
-        // Key & preferable role attributes
+        // Key & preferable role attributes + 8-axis radar averages
+        let is_gk = best_position.as_deref() == Some("GK");
+        let radar_spec = if is_gk { GK_RADAR } else { OUTFIELD_RADAR };
+
         let mut wanted_attrs: Vec<(String, &'static str)> = Vec::new();
         if let Some(ref rr) = best_role_rating {
             for k in &rr.key {
@@ -329,9 +367,15 @@ impl Store {
             }
         }
 
-        let mut attributes = Vec::new();
-        if !wanted_attrs.is_empty() {
-            let mut peer_attr_vals: HashMap<String, Vec<f64>> = HashMap::new();
+        let mut wanted_set: HashSet<&str> = wanted_attrs.iter().map(|(k, _)| k.as_str()).collect();
+        for (_, _, keys) in radar_spec {
+            for k in *keys {
+                wanted_set.insert(*k);
+            }
+        }
+
+        let mut peer_attr_vals: HashMap<String, Vec<f64>> = HashMap::new();
+        {
             let mut st = self.conn.prepare(
                 "SELECT pa.person_uid, a.name, pa.value
                  FROM team t
@@ -343,30 +387,128 @@ impl Store {
             let rows = st.query_map(params![selected.competition_uid], |r| {
                 Ok((r.get::<_, u32>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)? as f64))
             })?;
-            let wanted_set: HashSet<&str> = wanted_attrs.iter().map(|(k, _)| k.as_str()).collect();
             for row in rows {
                 let (puid, name, val) = row?;
                 if peer_uids.contains(&puid) && wanted_set.contains(name.as_str()) {
                     peer_attr_vals.entry(name).or_default().push(val);
                 }
             }
-
-            for (attr_key, emphasis) in wanted_attrs {
-                let Some(&val) = player_attrs.get(&attr_key) else { continue };
-                let Some(pvals) = peer_attr_vals.get(&attr_key) else { continue };
-                if pvals.is_empty() {
-                    continue;
-                }
-                attributes.push(make_metric(&attr_key, &attr_key, "attr", emphasis, val, pvals, 20.0));
-            }
-            // Key attributes first (by highest delta), then preferable attributes (by highest delta)
-            attributes.sort_by(|a, b| {
-                let rank = |e: &str| if e == "key" { 0 } else { 1 };
-                rank(&a.emphasis)
-                    .cmp(&rank(&b.emphasis))
-                    .then_with(|| b.delta.partial_cmp(&a.delta).unwrap_or(std::cmp::Ordering::Equal))
-            });
         }
+
+        let mut attributes = Vec::new();
+        for (attr_key, emphasis) in &wanted_attrs {
+            let Some(&val) = player_attrs.get(attr_key) else { continue };
+            let Some(pvals) = peer_attr_vals.get(attr_key) else { continue };
+            if pvals.is_empty() {
+                continue;
+            }
+            attributes.push(make_metric(attr_key, attr_key, "attr", emphasis, val, pvals, 20.0));
+        }
+        // Key attributes first (by highest delta), then preferable attributes (by highest delta)
+        attributes.sort_by(|a, b| {
+            let rank = |e: &str| if e == "key" { 0 } else { 1 };
+            rank(&a.emphasis)
+                .cmp(&rank(&b.emphasis))
+                .then_with(|| b.delta.partial_cmp(&a.delta).unwrap_or(std::cmp::Ordering::Equal))
+        });
+
+        // Optional second league (the other league in `leagues`) radar averages for overlay comparison
+        let other_comp_uid = leagues
+            .iter()
+            .find(|l| l.competition_uid != selected.competition_uid)
+            .map(|l| l.competition_uid);
+        let other_league_attr_vals: Option<HashMap<String, Vec<f64>>> = match other_comp_uid {
+            Some(other_cid) => {
+                let mut other_peer_st = self.conn.prepare(
+                    "SELECT DISTINCT pl.person_uid, pl.best_position
+                     FROM team t
+                     JOIN contract co ON co.team_id = t.team_id
+                     JOIN person pe ON pe.person_uid = co.person_uid
+                     JOIN player pl ON pl.person_uid = pe.person_uid
+                     WHERE t.competition_uid = ?1 AND t.team_type = 0 AND pe.is_female = ?2",
+                )?;
+                let other_all: Vec<(u32, Option<String>)> = other_peer_st
+                    .query_map(params![other_cid, is_female as i64], |r| Ok((r.get(0)?, r.get(1)?)))?
+                    .collect::<rusqlite::Result<_>>()?;
+                let other_uids: HashSet<u32> = if let Some(ref pos) = best_position {
+                    let exact: Vec<u32> = other_all.iter().filter(|p| p.1.as_deref() == Some(pos.as_str())).map(|p| p.0).collect();
+                    if exact.len() >= 5 {
+                        exact.into_iter().collect()
+                    } else {
+                        let (_, grp_positions) = position_group(pos);
+                        let grouped: Vec<u32> = other_all
+                            .iter()
+                            .filter(|p| p.1.as_deref().is_some_and(|bp| grp_positions.contains(&bp)))
+                            .map(|p| p.0)
+                            .collect();
+                        if grouped.len() >= 5 {
+                            grouped.into_iter().collect()
+                        } else {
+                            other_all.into_iter().map(|p| p.0).collect()
+                        }
+                    }
+                } else {
+                    other_all.into_iter().map(|p| p.0).collect()
+                };
+                if other_uids.is_empty() {
+                    None
+                } else {
+                    let mut map: HashMap<String, Vec<f64>> = HashMap::new();
+                    let mut st = self.conn.prepare(
+                        "SELECT pa.person_uid, a.name, pa.value
+                         FROM team t
+                         JOIN contract co ON co.team_id = t.team_id
+                         JOIN player_attribute pa ON pa.person_uid = co.person_uid
+                         JOIN attribute a ON a.attribute_id = pa.attribute_id
+                         WHERE t.competition_uid = ?1 AND t.team_type = 0",
+                    )?;
+                    let rows = st.query_map(params![other_cid], |r| {
+                        Ok((r.get::<_, u32>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)? as f64))
+                    })?;
+                    for row in rows {
+                        let (puid, name, val) = row?;
+                        if other_uids.contains(&puid) && wanted_set.contains(name.as_str()) {
+                            map.entry(name).or_default().push(val);
+                        }
+                    }
+                    Some(map)
+                }
+            }
+            None => None,
+        };
+
+        let axis_avg = |keys: &[&str], map: &HashMap<String, Vec<f64>>| -> Option<f64> {
+            let mut sum = 0.0;
+            let mut n = 0usize;
+            for k in keys {
+                if let Some(vals) = map.get(*k) {
+                    if !vals.is_empty() {
+                        sum += mean(vals);
+                        n += 1;
+                    }
+                }
+            }
+            if n == 0 { None } else { Some(round1(sum / n as f64)) }
+        };
+
+        let radar: Vec<RadarAxis> = radar_spec
+            .iter()
+            .filter_map(|(key, label, keys)| {
+                let p_vals: Vec<f64> = keys.iter().filter_map(|k| player_attrs.get(*k).copied()).collect();
+                if p_vals.is_empty() {
+                    return None;
+                }
+                let league_avg = axis_avg(keys, &peer_attr_vals)?;
+                let other_league_avg = other_league_attr_vals.as_ref().and_then(|m| axis_avg(keys, m));
+                Some(RadarAxis {
+                    key: (*key).into(),
+                    label: (*label).into(),
+                    player: round1(mean(&p_vals)),
+                    league_avg,
+                    other_league_avg,
+                })
+            })
+            .collect();
 
         Ok(Some(PlayerVsLeague {
             competition_uid: selected.competition_uid,
@@ -377,6 +519,7 @@ impl Store {
             leagues,
             summary,
             attributes,
+            radar,
         }))
     }
 }

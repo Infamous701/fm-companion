@@ -62,7 +62,7 @@ pub use roles::{BestRole, PlayerRoles, PositionRoles, RoleRating};
 pub use user::{
     PersonLists, Preset, PresetDef, Shortlist, ShortlistEntry, MAX_BULK, MAX_LIST_NAME, MAX_NOTE,
 };
-pub use vs_league::{LeagueMetric, LeagueOption, PlayerVsLeague};
+pub use vs_league::{LeagueMetric, LeagueOption, PlayerVsLeague, RadarAxis};
 
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");

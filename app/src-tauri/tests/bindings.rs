@@ -49,6 +49,7 @@ fn generate() -> String {
         PlayerProfile::decl(),
         LeagueOption::decl(),
         LeagueMetric::decl(),
+        RadarAxis::decl(),
         PlayerVsLeague::decl(),
         AtPa::decl(),
         PeakForecast::decl(),
