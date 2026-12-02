@@ -1640,16 +1640,6 @@ table.list td .sub.clip {
   align-items: start;
 }
 
-.prof-overview-left {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.prof-overview-left > .card {
-  margin-top: 0;
-}
-
 .prof-overview-full > .card {
   margin-top: 0;
 }
