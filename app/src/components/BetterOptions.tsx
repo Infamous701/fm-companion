@@ -294,12 +294,12 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
         )}
       </div>
       {problem && (
-        <p className="squad-note" role="alert">
+        <p className="field-error" role="alert">
           {problem}
         </p>
       )}
       {error && (
-        <p className="squad-note" role="alert">
+        <p className="field-error" role="alert">
           {error}
         </p>
       )}

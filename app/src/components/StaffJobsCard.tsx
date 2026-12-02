@@ -145,7 +145,7 @@ export function StaffJobsCard({
                 <span className="role-name staff-job-name">
                   <span className="staff-job-title">{j.name}</span>
                   {j.is_preferred && (
-                    <span className="badge staff-job-pref" title="Their preferred job in FM">
+                    <span className="badge info staff-job-pref" title="Their preferred job in FM">
                       Preferred
                     </span>
                   )}

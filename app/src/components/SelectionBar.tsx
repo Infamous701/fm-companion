@@ -139,7 +139,13 @@ export function SelectionBar({
               {sl.error}
             </span>
           )}
-          <button type="button" ref={confirmRef} className="btn primary" disabled={busy} onClick={() => void run()}>
+          <button
+            type="button"
+            ref={confirmRef}
+            className={pending.kind === "remove" ? "btn bad" : "btn primary"}
+            disabled={busy}
+            onClick={() => void run()}
+          >
             {confirmLabel(pending.kind)}
           </button>
           <button type="button" className="btn quiet" disabled={busy} onClick={() => setPending(null)}>

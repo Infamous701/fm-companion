@@ -146,7 +146,7 @@ function SummaryCards({ data }: { data: AppSummary }) {
           <CopyButton text={data.log_path} label="Copy app log path" />
         </p>
         {s.age_is_approximate && (
-          <p className="badge warn">
+          <p className="notice-warn">
             The in-game date was not read, so ages are approximate (counted from {formatDate(s.reference_date)}).
           </p>
         )}

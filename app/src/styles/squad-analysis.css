@@ -9,7 +9,7 @@
 
 .sa-tactic-notice {
   margin: 0;
-  font-size: 12px;
+  font-size: 0.8rem;
   text-align: center;
 }
 
@@ -39,6 +39,7 @@
 .sa-formations-scroll {
   flex: 1;
   min-height: 0;
+  overflow-x: auto;
   overflow-y: auto;
   scrollbar-gutter: stable;
 }
@@ -48,7 +49,8 @@
 }
 
 @media (max-width: 1360px) {
-  .sa-top-grid {
+  .sa-top-grid,
+  .sa-top-grid[data-cols="2"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .sa-top-grid .sa-formations-card {
@@ -87,7 +89,7 @@
 
 .sa-card-head h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: 1rem;
   font-weight: 600;
 }
 
@@ -111,7 +113,7 @@
 }
 
 .sa-pin-label {
-  font-size: 12px;
+  font-size: 0.8rem;
   font-weight: 600;
   color: var(--muted);
 }
@@ -124,7 +126,7 @@
   border-radius: 6px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  font-size: 12px;
+  font-size: 0.8rem;
   color: var(--text);
 }
 
@@ -134,7 +136,7 @@
 
 .sa-pin-chip .dd-trigger {
   padding: 1px 6px;
-  font-size: 11px;
+  font-size: 0.73rem;
   min-height: 22px;
 }
 
@@ -143,7 +145,7 @@
   border: none;
   color: var(--muted);
   cursor: pointer;
-  font-size: 14px;
+  font-size: 0.93rem;
   line-height: 1;
   padding: 0 3px;
 }
@@ -153,7 +155,7 @@
 }
 
 .sa-pin-clear {
-  font-size: 12px;
+  font-size: 0.8rem;
   color: var(--muted);
 }
 
@@ -168,7 +170,7 @@
 }
 
 .sa-dropped-note {
-  font-size: 12px;
+  font-size: 0.8rem;
   color: var(--muted);
 }
 
@@ -178,14 +180,14 @@
 
 .sa-weakest-diff {
   margin-left: 4px;
-  font-size: 11px;
+  font-size: 0.73rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
 .sa-lines {
   white-space: nowrap;
-  font-size: 12px;
+  font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -198,7 +200,7 @@
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 13px;
+  font-size: 0.87rem;
 }
 
 .sa-formations-table th {
@@ -209,7 +211,7 @@
   text-align: left;
   font-weight: 600;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 0.73rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   padding: 6px 14px;
@@ -251,7 +253,7 @@
 }
 
 .sa-formations-table tbody tr:hover td {
-  background: var(--raised);
+  background: var(--sunken);
 }
 
 .sa-formations-table tbody tr[data-selected="true"] td {
@@ -277,7 +279,7 @@
   background: var(--surface);
   border-top: 1px solid var(--border-strong);
   padding: 8px 8px 4px;
-  font-size: 11px;
+  font-size: 0.73rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -312,7 +314,7 @@
   min-width: 20px;
   color: var(--faint);
   font-variant-numeric: tabular-nums;
-  font-size: 12px;
+  font-size: 0.8rem;
 }
 
 .sa-current-badge {
@@ -320,7 +322,7 @@
   align-items: center;
   padding: 1px 7px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 0.73rem;
   font-weight: 600;
   background: var(--ok-bg);
   color: var(--ok);
@@ -368,7 +370,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px 14px;
-  font-size: 12px;
+  font-size: 0.8rem;
   color: var(--muted);
 }
 
@@ -397,12 +399,12 @@
 }
 
 .sa-pillar-label {
-  font-size: 12px;
+  font-size: 0.8rem;
   color: var(--muted);
 }
 
 .sa-pillar-val {
-  font-size: 15px;
+  font-size: 1rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -518,7 +520,7 @@
 .sa-prof-pair .sa-bar-row {
   grid-template-columns: 48px 1fr 20px;
   gap: 6px;
-  font-size: 11px;
+  font-size: 0.73rem;
 }
 
 .sa-prof-block {
@@ -532,7 +534,7 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  font-size: 11px;
+  font-size: 0.73rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -545,7 +547,7 @@
   grid-template-columns: 56px 1fr 24px;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: 0.8rem;
   margin-bottom: 5px;
 }
 
@@ -592,7 +594,7 @@
 
 .sa-sw-col h4 {
   margin: 0 0 5px;
-  font-size: 10px;
+  font-size: 0.67rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -612,7 +614,7 @@
   display: flex;
   justify-content: space-between;
   gap: 6px;
-  font-size: 12px;
+  font-size: 0.8rem;
   padding: 2px 0;
   border-bottom: 1px solid var(--border);
 }
@@ -636,7 +638,7 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  font-size: 12px;
+  font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -655,12 +657,12 @@
 .sa-league-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 0.8rem;
 }
 
 .sa-league-table th {
   text-align: left;
-  font-size: 10px;
+  font-size: 0.67rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -688,7 +690,7 @@
   display: inline-block;
   padding: 1px 6px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 0.73rem;
   font-weight: 600;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -697,7 +699,7 @@
 
 .sa-sw-lg {
   font-weight: 400;
-  font-size: 11px;
+  font-size: 0.73rem;
   color: var(--muted);
 }
 
@@ -709,7 +711,7 @@
 }
 
 .sa-prof-pill {
-  font-size: 11px;
+  font-size: 0.73rem;
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 999px;
@@ -780,7 +782,7 @@
   align-items: center;
   padding: 1px 7px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 0.73rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -797,12 +799,12 @@
 }
 
 .sa-sev-pill[data-severity="low"] {
-  background: var(--accent-soft);
+  background: var(--info-bg);
   color: var(--info);
 }
 
 .sa-cat-pill {
-  font-size: 11px;
+  font-size: 0.73rem;
   color: var(--muted);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -812,13 +814,13 @@
 
 .sa-concern-title {
   font-weight: 600;
-  font-size: 13px;
+  font-size: 0.87rem;
   color: var(--text);
 }
 
 .sa-concern-detail {
   margin: 0;
-  font-size: 12px;
+  font-size: 0.8rem;
   color: var(--muted);
 }
 
@@ -835,7 +837,7 @@
   gap: 5px;
   padding: 2px 8px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 0.8rem;
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text);
@@ -844,12 +846,12 @@
 
 .sa-player-chip:hover {
   border-color: var(--border-strong);
-  background: var(--raised);
+  background: var(--accent-soft);
 }
 
 .sa-player-chip-note {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 0.73rem;
 }
 
 .sa-chip-more {
@@ -871,7 +873,7 @@
   align-items: center;
   padding: 2px 7px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 0.73rem;
   font-weight: 500;
   border: 1px solid var(--border);
 }

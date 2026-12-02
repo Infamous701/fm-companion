@@ -520,7 +520,7 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
             </section>
           )}
           {shortlists.error && sel.selected.size === 0 && (
-            <p className="badge warn" role="alert">
+            <p className="notice-warn" role="alert">
               {shortlists.error}
             </p>
           )}

@@ -357,7 +357,8 @@ function ListsPanel({ selected, onPick }: { selected: number | null; onPick: (id
               </p>
               <div className="sl-confirm-buttons">
                 <button
-                  className="btn"
+                  type="button"
+                  className="btn bad"
                   onClick={async () => {
                     setDeleting(null);
                     await sl.remove(l.id);

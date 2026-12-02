@@ -211,6 +211,46 @@ table.list td .star:focus-visible {
   min-height: 0;
 }
 
+@media (max-width: 1440px) {
+  .sl-layout {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+  .sl-layout .list-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sl-layout .fp-scrim {
+    display: block;
+    position: fixed;
+    z-index: 29;
+    top: 56px;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: var(--scrim);
+  }
+  .sl-layout .filter-panel {
+    position: fixed;
+    z-index: 30;
+    top: 56px;
+    bottom: 0;
+    left: 0;
+    width: min(var(--panel-w), 92vw);
+    box-shadow: var(--shadow);
+  }
+}
+
+@media (max-width: 1000px) {
+  .sl-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .sl-lists {
+    max-height: 200px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
 .sl-lists {
   display: flex;
   flex-direction: column;
@@ -785,7 +825,15 @@ table.list td .row-check:focus-visible,
 }
 
 .cmp-role {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.cmp[data-cols="4"] .cmp-person,
+.cmp[data-cols="5"] .cmp-person {
+  padding: 0 12px;
 }
 
 .cmp-remove {

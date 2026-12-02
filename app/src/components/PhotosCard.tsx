@@ -97,7 +97,7 @@ export function PhotosCard() {
         )}
       </div>
       {error && (
-        <p className="badge warn" role="alert">
+        <p className="notice-warn" role="alert">
           {error}
         </p>
       )}

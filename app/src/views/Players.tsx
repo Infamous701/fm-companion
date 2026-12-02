@@ -595,7 +595,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
             </section>
           )}
           {shortlists.error && sel.selected.size === 0 && (
-            <p className="badge warn" role="alert">
+            <p className="notice-warn" role="alert">
               {shortlists.error}
             </p>
           )}

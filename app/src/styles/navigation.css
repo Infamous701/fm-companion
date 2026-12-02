@@ -1186,7 +1186,7 @@
 }
 
 .gsearch-query {
-  font-family: "Cascadia Mono", Consolas, monospace;
+  font-family: var(--mono);
   font-weight: 500;
   font-size: 0.88rem;
   white-space: normal;

@@ -179,7 +179,6 @@
 }
 
 input,
-select,
 textarea {
   font: inherit;
   color: var(--text);
@@ -226,12 +225,11 @@ input::placeholder {
  * on dark themes) yet stay softer than a typed value.
  */
 .filter-panel input::placeholder {
-  color: color-mix(in srgb, var(--text) 45%, transparent);
+  color: color-mix(in srgb, var(--text) 56%, transparent);
 }
 
 /* boxes in the filter panel sit a step darker than the panel, like wells cut into it */
-.filter-panel input:not([type="checkbox"]),
-.filter-panel select {
+.filter-panel input:not([type="checkbox"]) {
   background: var(--bg);
 }
 
@@ -240,14 +238,12 @@ input::placeholder {
  * The search box in the top bar wraps its own input, so the glow goes on the wrapper instead.
  */
 input:not([type="checkbox"]):not(.gsearch-input),
-select,
 textarea,
 .gsearch-box {
   transition: box-shadow 0.15s, border-color 0.15s;
 }
 
 input:not([type="checkbox"]):not(.gsearch-input):hover:not(:focus):not(:disabled),
-select:hover:not(:focus):not(:disabled),
 textarea:hover:not(:focus):not(:disabled),
 .gsearch-box:hover:not(:focus-within) {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent);
@@ -259,7 +255,6 @@ textarea {
 }
 
 input:not([type="checkbox"]):focus,
-select:focus,
 textarea:focus {
   outline: none;
   border-color: var(--accent);
@@ -275,7 +270,8 @@ input[type="checkbox"]:focus-visible {
   outline-offset: 2px;
 }
 
-.sr-only {
+.sr-only,
+.visually-hidden {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -638,15 +634,6 @@ progress::-webkit-progress-value {
   background: var(--accent);
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
 .small {
   font-size: 0.82rem;
 }
@@ -656,7 +643,7 @@ progress::-webkit-progress-value {
 }
 
 code {
-  font-family: "Cascadia Mono", Consolas, monospace;
+  font-family: var(--mono);
   font-size: 0.88em;
   word-break: break-all;
   color: var(--accent);
@@ -772,6 +759,38 @@ h2 {
   border-radius: 999px;
   font-size: 0.76rem;
   font-weight: 500;
+}
+
+.badge.neutral {
+  background: var(--sunken);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  margin-left: 6px;
+}
+
+.badge.info {
+  background: var(--info-bg);
+  color: var(--info);
+}
+
+/* shared inline error & full-sentence warning callouts */
+.field-error,
+.sel-problem,
+.note-problem,
+.sl-problem,
+.sl-title-problem {
+  color: var(--bad);
+  font-size: 0.84rem;
+}
+
+.notice-warn {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 0.85rem;
 }
 
 /* The Photos card in the Database view: a light and a line of words, then the buttons. */

@@ -29,6 +29,7 @@
   --bad: #f26b61;
   --bad-bg: rgba(242, 107, 97, 0.13);
   --info: #6cb4f2;
+  --info-bg: rgba(108, 180, 242, 0.13);
   --shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
 }
 
@@ -54,6 +55,7 @@
   --bad: #f47066;
   --bad-bg: rgba(244, 112, 102, 0.13);
   --info: #72b8f5;
+  --info-bg: rgba(114, 184, 245, 0.13);
   --shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
 }
 
@@ -79,6 +81,7 @@
   --bad: #f26b61;
   --bad-bg: rgba(242, 107, 97, 0.13);
   --info: #72b8f5;
+  --info-bg: rgba(114, 184, 245, 0.13);
   --shadow: 0 24px 60px rgba(0, 0, 0, 0.62);
 }
 
@@ -104,6 +107,7 @@
   --bad: #f26b61;
   --bad-bg: rgba(242, 107, 97, 0.13);
   --info: #6cb4f2;
+  --info-bg: rgba(108, 180, 242, 0.13);
   --shadow: 0 24px 60px rgba(0, 0, 0, 0.62);
 }
 
@@ -129,6 +133,7 @@
   --bad: #ff7a70;
   --bad-bg: rgba(255, 122, 112, 0.16);
   --info: #7fcaff;
+  --info-bg: rgba(127, 202, 255, 0.16);
   --shadow: 0 24px 60px rgba(0, 0, 0, 0.9);
 }
 
@@ -154,6 +159,7 @@
   --bad: #b3372d;
   --bad-bg: rgba(179, 55, 45, 0.1);
   --info: #1961a3;
+  --info-bg: rgba(25, 97, 163, 0.1);
   --shadow: 0 24px 60px rgba(15, 23, 42, 0.16);
 }
 
@@ -179,6 +185,7 @@
   --bad: #b3372d;
   --bad-bg: rgba(179, 55, 45, 0.1);
   --info: #0e6b8a;
+  --info-bg: rgba(14, 107, 138, 0.11);
   --shadow: 0 24px 60px rgba(20, 40, 70, 0.18);
 }
 
@@ -204,6 +211,7 @@
   --bad: #b3202e;
   --bad-bg: rgba(179, 32, 46, 0.1);
   --info: #1961a3;
+  --info-bg: rgba(25, 97, 163, 0.1);
   --shadow: 0 24px 60px rgba(60, 40, 15, 0.16);
 }
 
@@ -229,6 +237,7 @@
   --bad: #b3372d;
   --bad-bg: rgba(179, 55, 45, 0.1);
   --info: #1961a3;
+  --info-bg: rgba(25, 97, 163, 0.1);
   --shadow: 0 24px 60px rgba(25, 35, 25, 0.16);
 }
 
@@ -254,12 +263,14 @@
   --bad: #b00020;
   --bad-bg: rgba(176, 0, 32, 0.1);
   --info: #0044aa;
+  --info-bg: rgba(0, 68, 170, 0.1);
   --shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
 }
 
 :root {
   --font-body: "Hanken Grotesk Variable", "Segoe UI", system-ui, sans-serif;
   --font-display: "Sofia Sans Condensed Variable", "Arial Narrow", "Segoe UI", sans-serif;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
   --radius: 8px;
   /* The 1-20 rating scale (and CA/PA bands), the same in every theme: mid-tones that read on both the near-black
      and the white backgrounds. 1-5, 6-10, 11-14, 15-17, 18-20; a 20 also gets a tinted pill (.rated.top, .attr-val.top). */
@@ -277,7 +288,6 @@
   --shirt-stroke: #7fc48f;
   --shirt-ink: #d8f0dc;
   --shirt-ink-hover: #ffffff;
-  --sidebar: 236px;
   font-family: var(--font-body);
   font-size: 15px;
   line-height: 1.5;

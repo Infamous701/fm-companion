@@ -46,7 +46,7 @@ export function ViewsMenu({ views, activeId, error, onApply, onSave, onDelete }:
               {confirm === v.id ? (
                 <>
                   <span className="view-ask">Delete “{v.name}”?</span>
-                  <button type="button" className="btn quiet view-delete" onClick={() => { onDelete(v.id); setConfirm(null); }}>
+                  <button type="button" className="btn bad" onClick={() => { onDelete(v.id); setConfirm(null); }}>
                     Delete
                   </button>
                   <button type="button" className="btn quiet" autoFocus onClick={() => setConfirm(null)}>

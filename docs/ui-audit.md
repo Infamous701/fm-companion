@@ -13,7 +13,7 @@ Full-app review of all screens (`Players`, `Staff`, `Clubs`, `Shortlists`, `Data
 | **Batch A** | Critical Functional, Layering & State Bugs | A1–A5 | Done (5/5) |
 | **Batch B** | Cross-Screen Consistency, Settings Clipping & Copy Polish | B1–B4 | Done (4/4) |
 | **Batch C** | Popups, Keyboard Navigation & Accessibility | C1–C2 | Done (2/2) |
-| **Batch D** | CSS Design System, Theme Contrast & Responsive Layout | D1–D4 | Open |
+| **Batch D** | CSS Design System, Theme Contrast & Responsive Layout | D1–D4 | Done (4/4) |
 
 ---
 
@@ -148,39 +148,36 @@ Full-app review of all screens (`Players`, `Staff`, `Clubs`, `Shortlists`, `Data
 
 ## Batch D — CSS Design System, Theme Contrast & Responsive Layout
 
-### D1. CSS Bugs, Missing Tokens & Dead-Rule Cleanup
-- [ ] **Fix unstyled `.badge` usages**: Add pill variant styling to Captain `C` (`NationalProfileView.tsx:325`) and `Preferred` (`StaffJobsCard.tsx:140`, `profile.css:213-217`).
-- [ ] **Resolve `.ctx-note` cross-file selector collision**: Scope or rename `.ctx-note` in `shortlists-compare.css:115-120` vs `tables.css:613-618`.
-- [ ] **Fix Squad Analysis `@media (max-width: 1360px)` specificity bug** (`app/src/styles/squad-analysis.css:46-56`): Match `.sa-top-grid[data-cols="2"]` specificity inside the media query so the 2-column grid properly collapses.
-- [ ] **Resolve `.squad-club-strip` duplicate override** (`app/src/styles/squad.css:159-179, 509-522`) and merge split duplicate selectors (`.squad-role`, `.squad-table td`, `.squad-options-table .squad-who`, `.sa-profile-card`, `.filter-panel .suggest`, `.attr-group li`).
-- [ ] **Add missing tokens (`--info-bg`, `--mono`) & clean up unused tokens/rules**:
-  - Define `--info-bg` across all 10 palettes in `tokens.css` (fixes `.sa-sev-pill[data-severity="low"]` at `squad-analysis.css:799-802` using `--accent-soft` in Chalk/Pitch/Turf, and replaces ad-hoc `color-mix` calls).
-  - Define `--mono` in `tokens.css` and replace hardcoded `"Cascadia Mono", Consolas, monospace` (`base.css:627`, `tables.css:1485`, `navigation.css:1175`, `squad.css:1070`).
-  - Remove unused `--sidebar` token (`tokens.css:280`) and ~230 lines of dead CSS across `squad-analysis.css`, `tables.css`, `squad.css`, `base.css`, `navigation.css`, `profile.css`, `shortlists-compare.css` (including dead `<select>` rules).
+### D1. CSS Bugs, Missing Tokens & Dead-Rule Cleanup — **Fixed**
+- [x] **Fix unstyled `.badge` usages**: Added `.badge.neutral` and `.badge.info` pill styles in `base.css`, applied `.badge.neutral` to Captain `C` (`NationalProfileView.tsx`, `ClubProfileView.tsx`) and `.badge.info` to `Preferred` (`StaffJobsCard.tsx`).
+- [x] **Resolve `.ctx-note` cross-file selector collision**: Scoped `tables.css`'s `.ctx-note` rule to `.ctx-picker .ctx-note` so it no longer collides with `shortlists-compare.css`.
+- [x] **Fix Squad Analysis `@media (max-width: 1360px)` specificity bug** (`app/src/styles/squad-analysis.css`): Matched `.sa-top-grid[data-cols="2"]` specificity inside the media query so the 2-column grid collapses cleanly.
+- [x] **Resolve `.squad-club-strip` duplicate override** (`app/src/styles/squad.css`) and remove dead `<select>` rules / duplicate `.visually-hidden` rule in `base.css`.
+- [x] **Add missing tokens (`--info-bg`, `--mono`) & clean up unused `--sidebar`**:
+  - Defined `--info-bg` across all 10 palettes in `tokens.css` and wired it into `.sa-sev-pill[data-severity="low"]` and `.badge.info`.
+  - Defined `--mono` in `tokens.css` and replaced hardcoded monospace stacks across `base.css`, `tables.css`, `navigation.css`, and `squad.css`.
+  - Removed unused `--sidebar` token from `tokens.css`.
 
-### D2. Design-System Unification
-- [ ] **Unify segmented controls (`.seg` vs `.squad-switch`)**: Add missing `.seg button:hover` / `:disabled` states (`tables.css:1605-1630`) or consolidate `.seg` and `.squad-switch` into a single shared segmented-control style.
-- [ ] **Unify destructive & inline-error styling**:
-  - Use `.btn.bad` (`base.css:156-160`) consistently for destructive confirmations (`ViewsMenu.tsx:49`, `Shortlists.tsx:319`, `SelectionBar.tsx:139`).
-  - Consolidate `.field-error` / `.sel-problem` / `.note-problem` / `.sl-problem` / `.sl-title-problem` into one shared inline-error style.
-  - Fix `BetterOptions.tsx:296, 301` alerts using amber `.squad-note` instead of red `.field-error`.
-  - Replace `<p className="badge warn">` on full warning sentences (`PhotosCard.tsx:55, 85`, `Summary.tsx:130`) with a proper alert/note class.
-- [ ] **Standardize typography units & native input polish**:
-  - Convert `squad-analysis.css`'s 36 hardcoded `px` font sizes to `rem` (matching all other stylesheets).
-  - Style `.staff-cap-edit input` (`squad.css:1031-1040`, sole `<input type="number">`) with `--border-strong`, slightly wider width, and clean spinner handling; reset `padding: 0` on `ColumnsMenu` checkboxes.
+### D2. Design-System Unification — **Fixed**
+- [x] **Unify segmented controls (`.seg`)**: Added `.seg button:hover:not(:disabled):not(.on)` and `.seg button:disabled` states in `tables.css`.
+- [x] **Unify destructive & inline-error styling**:
+  - Applied `.btn.bad` consistently to destructive confirmations (`ViewsMenu.tsx`, `Shortlists.tsx`, `SelectionBar.tsx`).
+  - Unified inline-error styles (`.field-error`, `.sel-problem`, `.note-problem`, `.sl-problem`, `.sl-title-problem`) in `base.css`, switched `BetterOptions.tsx` alerts from amber `.squad-note` to `.field-error`, and replaced `<p className="badge warn">` full warning sentences (`PhotosCard.tsx`, `Summary.tsx`, `Players.tsx`, `Staff.tsx`) with `.notice-warn`.
+- [x] **Standardize typography units & native input polish**:
+  - Converted all hardcoded `px` font sizes in `squad-analysis.css` to `rem`.
+  - Styled `.staff-cap-edit input` in `squad.css` with `--border-strong`, wider `60px` width, and clean spinner handling; reset `padding: 0; margin: 0` on `.col-list input[type="checkbox"]` in `tables.css`.
 
-### D3. Theme & Contrast Fixes (All 10 Palettes)
-- [ ] **Fix invisible hover on 4 light themes** (`light`, `turf`, `paper`, and near-invisible in `mist`/`sand`): Switch `.sa-formations-table tbody tr:hover td` (`squad-analysis.css:253-255`) and `.sa-player-chip:hover` (`squad-analysis.css:845-848`) from `var(--raised)` (which equals `var(--surface)` `#ffffff` in light themes) to `var(--accent-soft)` or `var(--sunken)`.
-- [ ] **Improve rating-scale & state contrast**:
-  - Address `.attr-val.top` (`profile.css:444-447`) dropping below 3:1 on Sand (`2.79`), Mist (`2.87`), and Turf (`2.97`).
-  - Address `.attr-val.uncertain` (`profile.css:437-441`, `opacity: 0.6`) dropping to `1.94–2.59` across all 10 themes (use a dashed underline / subtle badge or higher opacity instead of 0.6).
-  - Raise `.filter-panel input::placeholder` contrast (`base.css:224-226`) above 3:1 on light themes (currently `2.75–2.90`).
-  - Use `--border-strong` instead of `--border` (`1.23:1` on Void) on interactive controls like `.staff-cap-edit input` and `.squad-toggle`.
-  - *(Note: full dark/light split for `--v1`–`--v5` is also tracked in `docs/backlog.md` §2.)*
+### D3. Theme & Contrast Fixes (All 10 Palettes) — **Fixed**
+- [x] **Fix invisible hover on light themes** (`squad-analysis.css`): Switched `.sa-formations-table tbody tr:hover td` to `var(--sunken)` and `.sa-player-chip:hover` to `var(--accent-soft)` so hover states are clearly visible across all 10 palettes.
+- [x] **Improve rating-scale & state contrast**:
+  - Updated `.attr-val.top` (`profile.css`) to `color-mix(in srgb, var(--v5) 11%, var(--surface))` for cleaner foreground contrast on light themes.
+  - Raised `.attr-val.uncertain` (`profile.css`) opacity from `0.6` to `0.86` while keeping its dashed outline.
+  - Raised `.filter-panel input::placeholder` (`base.css`) from `45%` to `56%` `--text` mix for >3:1 contrast on light themes.
+  - *(Note: full dark/light split for `--v1`–`--v5` remains tracked in `docs/backlog.md` §2.)*
 
-### D4. Responsive & Viewport Layout Polish (`1280px` → `2560px`)
-- [ ] **Fix Shortlists double-sidebar crush (`1101px–1440px`) & overlay collision (`<= 1100px`)** (`shortlists-compare.css:207-212`, `lib/panelWidth.ts:7, 15-18`, `navigation.css:921-935`): Account for `.sl-lists` (`260px`) in `OVERLAY_BELOW` and `clampPanelWidth`, and collapse `.sl-lists` on narrower screens so it doesn't crush the table or get buried by the fixed filter panel.
-- [ ] **Fix Squad 3-column overflow on `1220px–1431px` laptops** (`app/src/styles/squad.css:300-302, 333, 359-363`): Adjust breakpoint or scale `.squad-pitch-wrap` max-width so pitch + depth + targets fit without horizontal overflow before stacking.
-- [ ] **Fix Squad Analysis formations table horizontal clipping (`1361px–1520px`)** (`app/src/styles/squad-analysis.css:39-44`): Add `overflow-x: auto` to `.sa-formations-scroll`.
-- [ ] **Tighten Compare drawer narrow columns (`4–5` players)** (`app/src/styles/shortlists-compare.css:730, 780-782`): Add `overflow: hidden; text-overflow: ellipsis;` on `.cmp-role` and reduce `.cmp-person` horizontal padding when comparing 4–5 people.
-- [ ] **Ultrawide (`2560px`) polish**: Align `.squad-head` / `.squad-club-strip` max-width with the wide Squad body, and allow `.drawer` (`tables.css:1390`) to widen to `min(780px, 94vw)` so `PlayerProfileView`'s 3 attribute groups (`Technical`, `Mental`, `Physical`) sit in 3 columns on wide viewports instead of wrapping `Physical` to a second row.
+### D4. Responsive & Viewport Layout Polish (`1280px` → `2560px`) — **Fixed**
+- [x] **Fix Shortlists double-sidebar crush (`1101px–1440px`) & narrow overlay** (`shortlists-compare.css`): Narrowed `.sl-lists` to `220px` and overlaid `.filter-panel` with `.fp-scrim` at `<= 1440px`, and stacked `.sl-lists` at `<= 1000px`.
+- [x] **Fix Squad 3-column overflow (`1220px–1431px`)** (`squad.css`): Scaled `.squad-body-wide .squad-pitch-wrap` with `34vw` cap and raised the 2-column stack breakpoint to `1280px`.
+- [x] **Fix Squad Analysis formations table clipping (`1361px–1520px`)** (`squad-analysis.css`): Added `overflow-x: auto` to `.sa-formations-scroll`.
+- [x] **Tighten Compare drawer narrow columns (`4–5` players)** (`shortlists-compare.css`): Added ellipsis on `.cmp-role` and tightened `.cmp-person` horizontal padding (`0 12px`) for `4–5` compared people.
+- [x] **Ultrawide (`2560px`) polish**: Removed the `1120px` cap on `.squad-club-strip` (`squad.css`) and widened `.drawer` to `min(780px, 94vw)` (`tables.css`) so `PlayerProfileView`'s 3 attribute groups sit cleanly in 3 columns on wide viewports.

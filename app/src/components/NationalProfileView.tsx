@@ -331,7 +331,7 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
                     <ListPhoto uid={p.uid} name={p.name} />
                     {p.name}
                     {p.uid === team?.captain_uid && (
-                      <span className="badge" title="Captain">
+                      <span className="badge neutral" title="Captain">
                         C
                       </span>
                     )}

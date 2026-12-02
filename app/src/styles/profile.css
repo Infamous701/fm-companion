@@ -3,8 +3,8 @@
 .attr-groups,
 .personality {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 10px 32px;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px 24px;
 }
 
 .attr-group h3 {
@@ -433,16 +433,16 @@
   color: var(--bad);
 }
 
-/* a rough guess (determination, leadership, aggression, jumping reach): dashed ring, softer */
+/* a rough guess (determination, leadership, aggression, jumping reach): dashed ring, kept high-contrast */
 .attr-val.uncertain {
-  opacity: 0.6;
+  opacity: 0.86;
   outline: 1px dashed var(--border-strong);
   outline-offset: -1px;
 }
 
 /* 20, the highest, stands out by more than its colour: a tinted pill with a thin ring (for colour-blind eyes, and at a glance) */
 .attr-val.top {
-  background: color-mix(in srgb, var(--v5) 16%, var(--sunken));
+  background: color-mix(in srgb, var(--v5) 11%, var(--surface));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--v5) 45%, transparent);
 }
 
