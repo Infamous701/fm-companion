@@ -4,7 +4,7 @@ Everything we have discussed and not built, set aside, left unchecked or decided
 order itself is in `docs/design.md`; the research behind some items is in `docs/research.md`, which is kept in step
 with this file.
 
-Last updated 2026-12-01: Squad Analysis + tactic mentality/instructions (schema 22), incremental diff writes (schema 23), startup auto-scan skip, Staff performance indexing, global loading bar, and `docs/macos.md` / `docs/release-plan.md` added. Before that 2026-11-28: milestone 4 marked complete (tactic roles, picked XI, 3-way CA | Forecast | PA, Players role filters & See all in Players, Squad Staff tab with job suitability/willingness, 10-position CA & 10-season forecast models, UI polish & modular CSS); milestone 5 ("Open in FM") parked at the user's request. Before that 2026-11-19: milestone 4 started (`docs/tactics.md`). Before that 2026-11-18: PRs #19-#35, CI, shortlists, compare, save identity.
+Last updated 2026-12-02: Added new user-requested backlog items (bug reporting, Ko-fi link, in-app seamless updates, transitions/animations, browse-for-save picker, player growth tracking over time, full player & staff profiles, and Cloud save / memory-only tactic reading investigation). Before that 2026-12-01: Squad Analysis + tactic mentality/instructions (schema 22), incremental diff writes (schema 23), startup auto-scan skip, Staff performance indexing, global loading bar, and `docs/macos.md` / `docs/release-plan.md` added. Before that 2026-11-28: milestone 4 marked complete (tactic roles, picked XI, 3-way CA | Forecast | PA, Players role filters & See all in Players, Squad Staff tab with job suitability/willingness, 10-position CA & 10-season forecast models, UI polish & modular CSS); milestone 5 ("Open in FM") parked at the user's request. Before that 2026-11-19: milestone 4 started (`docs/tactics.md`). Before that 2026-11-18: PRs #19-#35, CI, shortlists, compare, save identity.
 
 **Status words:** **next** (the plan says so), **deferred** (wanted, not now), **parked** (set aside on purpose),
 **open** (a question we have not answered), **unchecked** (built, but not seen or measured), **skipped** (offered or
@@ -22,6 +22,19 @@ discussed, not done), **decided against** (said no, with the reason, so it does 
 | Mac support (milestone 3) | **Parked (2026-11-17)**: the user has no Mac. Notes and plan for supporting macOS without owning one are in `docs/macos.md`. |
 
 ## 2. Features not built
+
+### New user-requested items (added 2026-12-02)
+
+- **Bug reporting from inside the app**: Give users an easy way to report bugs (e.g. a "Report a bug" button in Settings / header opening a pre-filled GitHub issue template or diagnostic bundle with app version, FM version/layout match, and sanitized logs).
+- **Ko-fi support link**: Add a tasteful link to the author's Ko-fi page (e.g. in Settings / About or start screen).
+- **In-app update check & seamless updates**: Check for new releases from inside the app and download/install updates seamlessly (via Tauri updater plugin + GitHub Releases, paired with `docs/release-plan.md`).
+- **Transitions and animations**: Smooth, purposeful UI transitions and micro-animations (drawer slide-ins, tab/mode switches, modal entrances, chip/card transitions, respecting `prefers-reduced-motion`).
+- **Browse to select a save file**: Let users manually browse and pick a `.fm` save file (useful for custom save locations, redirected Documents folders, or inspecting a specific save).
+- **Player growth tracking over time**: Surface historical CA, PA, role ratings, and attribute changes across scans of the same save (charts/deltas/movers list — the database already stores per-scan history).
+- **Full player and staff profiles**: Expand the player and staff profile drawers into richer, full-featured profiles (more career/contract/international/personality/history details and dedicated full-view layout).
+- **Cloud saves vs. reading everything from game memory (open research)**:
+  - Investigate how to read FM27 Cloud saves (Xbox Connected Storage under `SystemAppData\wgs` / Steam Cloud).
+  - Bigger architectural question: **do we really need `.fm` save files at all?** Investigate whether tactic shape, roles, picked XI, mentality, and team instructions can be read directly from live FM27 process memory (`fm-scan`), which would work identically for both Local and Cloud saves with zero file-path or save-freshness issues.
 
 ### Best XI toggle on the Squad screen (deferred 2026-11-24)
 
