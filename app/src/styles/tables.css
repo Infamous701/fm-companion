@@ -1297,8 +1297,8 @@ table.list td .sub.clip {
   left: 50%;
   display: flex;
   flex-direction: column;
-  width: min(860px, 94vw);
-  max-height: min(860px, 92vh);
+  width: min(1040px, 94vw);
+  max-height: min(900px, 92vh);
   transform: translate(-50%, -50%);
   background: var(--bg);
   border: 1px solid var(--border-strong);
