@@ -413,6 +413,8 @@ struct Teams {
     squad: Option<(u64, u64)>,
     /// Person object (its start, class part 0) -> the teams whose squad lists it.
     member_of: HashMap<u64, Vec<u64>>,
+    /// Teams for which `read_squad` read at least one squad member.
+    has_squad: HashSet<u64>,
     /// `team.captain` and `team.vice_captain`, if the layout has them.
     captain_offsets: (Option<u64>, Option<u64>),
     /// The captain and vice captain pointers of each team in `list` (person slots), resolved to people later.
@@ -432,23 +434,39 @@ impl Teams {
             return;
         }
         let Ok(bytes) = mem.read_vec(begin, (end - begin) as usize) else { return };
+        let mut any = false;
         for slot in bytes.as_chunks::<8>().0 {
             let person = u64::from_le_bytes(*slot);
             if person != 0 {
                 self.member_of.entry(person).or_default().push(team);
+                any = true;
             }
+        }
+        if any {
+            self.has_squad.insert(team);
         }
     }
 
-    /// The team a person belongs to: the contract's team, unless that team's squad does not list
-    /// them and another collected team of the same club does.
-    fn placed(&self, person: u64, contract_team: u64) -> Option<u64> {
+    /// The team (and club) a person belongs to: the contract's team, unless that team's squad
+    /// does not list them and another collected team does. Prefers another team of the same club
+    /// (e.g. U19/reserve), and falls back to another club's team (e.g. Spanish B-clubs like
+    /// Barça Atlètic / Real Madrid Castilla that have their own club UID, or loan destinations)
+    /// only when the contract's team has a readable squad list that excludes this person.
+    fn placed(&self, person: u64, contract_team: u64) -> Option<(u64, u32)> {
         let lists = self.member_of.get(&person)?;
         if lists.contains(&contract_team) {
             return None;
         }
         let club = self.club_of.get(&contract_team)?;
-        lists.iter().copied().find(|t| self.club_of.get(t) == Some(club))
+        if let Some(same_club_team) = lists.iter().copied().find(|t| self.club_of.get(t) == Some(club)) {
+            return Some((same_club_team, *club));
+        }
+        if self.has_squad.contains(&contract_team) {
+            if let Some(other_team) = lists.iter().copied().find(|t| self.club_of.contains_key(t)) {
+                return Some((other_team, self.club_of[&other_team]));
+            }
+        }
+        None
     }
 
     /// Adds the team at `address` as a team of `club_uid`. `false` if it cannot be read.
@@ -611,14 +629,14 @@ pub fn collect(
                 }
             }
         };
-        // The contract names the club's first team for youth players too; the squad lists say
-        // which team they are in.
-        let team = match team.and_then(|t| teams.placed(start, t)) {
-            Some(squad_team) => {
+        // The contract names the club's first team for youth and affiliated B-club players too;
+        // the squad lists say which team (and club) they actually play in.
+        let (team, club_uid) = match team.and_then(|t| teams.placed(start, t)) {
+            Some((squad_team, squad_club)) => {
                 report.placed_by_squad += 1;
-                Some(squad_team)
+                (Some(squad_team), Some(squad_club))
             }
-            None => team,
+            None => (team, club_uid),
         };
         Some(ContractInfo {
             team,
@@ -1029,17 +1047,39 @@ mod tests {
     }
 
     #[test]
-    fn a_squad_list_of_another_club_does_not_move_a_player() {
+    fn a_squad_list_of_another_club_does_not_move_a_player_when_contract_team_has_no_squad_list() {
         let mut w = world();
         let player = w.player;
         let p = w.f.add_person("player", player, 30, 100, 120, "Ajax", "Man");
         contract(&mut w.f, p, w.team_a1, (2030 << 16) | 181, 7);
-        squad(&mut w.f, w.team_p1, &[p]); // PSV lists him; his contract is Ajax's
+        squad(&mut w.f, w.team_p1, &[p]); // PSV lists him; Ajax's squad list was not read
 
         let c = run(&w);
         let got = c.players.iter().find(|(r, _)| r.uid == 30).unwrap().1.as_ref().unwrap();
         assert_eq!((got.team, got.club_uid), (Some(w.team_a1), Some(100)));
         assert_eq!(c.report.placed_by_squad, 0);
+    }
+
+    #[test]
+    fn an_affiliated_b_club_player_is_placed_in_the_b_club_when_first_team_squad_excludes_him() {
+        // Spanish B-teams (Barça Atlètic, Real Madrid Castilla) have their own club UID while
+        // their players' contracts still point at the parent club's first team.
+        let mut w = world();
+        let player = w.player;
+        let senior = w.f.add_person("player", player, 31, 160, 175, "Senior", "Star");
+        let b_player = w.f.add_person("player", player, 32, 95, 130, "Atletic", "Kid");
+        let expires = (2030 << 16) | 181;
+        contract(&mut w.f, senior, w.team_a1, expires, 10);
+        contract(&mut w.f, b_player, w.team_a1, expires, 34);
+        squad(&mut w.f, w.team_a1, &[senior]);
+        squad(&mut w.f, w.team_p1, &[b_player]);
+
+        let c = run(&w);
+        let got_senior = c.players.iter().find(|(r, _)| r.uid == 31).unwrap().1.as_ref().unwrap();
+        let got_b = c.players.iter().find(|(r, _)| r.uid == 32).unwrap().1.as_ref().unwrap();
+        assert_eq!((got_senior.team, got_senior.club_uid), (Some(w.team_a1), Some(100)));
+        assert_eq!((got_b.team, got_b.club_uid), (Some(w.team_p1), Some(101)));
+        assert_eq!(c.report.placed_by_squad, 1);
     }
 
     #[test]
