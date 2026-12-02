@@ -22,6 +22,7 @@ pub mod staff_squad;
 mod profile;
 mod query;
 mod user;
+mod vs_league;
 mod write;
 
 use std::path::Path;
@@ -61,6 +62,7 @@ pub use roles::{BestRole, PlayerRoles, PositionRoles, RoleRating};
 pub use user::{
     PersonLists, Preset, PresetDef, Shortlist, ShortlistEntry, MAX_BULK, MAX_LIST_NAME, MAX_NOTE,
 };
+pub use vs_league::{LeagueMetric, LeagueOption, PlayerVsLeague};
 
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");

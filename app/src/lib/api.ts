@@ -21,6 +21,7 @@ import type {
   PlaceHit,
   PlayerProfile,
   PlayerRow,
+  PlayerVsLeague,
   Preset,
   PresetDef,
   Query,
@@ -84,6 +85,8 @@ export const api = {
   presetSave: (name: string, subject: Subject, def: PresetDef) => call<number>("preset_save", { name, subject, def }),
   presetDelete: (id: number) => call<boolean>("preset_delete", { id }),
   playerProfile: (uid: number) => call<PlayerProfile | null>("player_profile", { uid }),
+  playerVsLeague: (uid: number, competitionUid?: number) =>
+    call<PlayerVsLeague | null>("player_vs_league", { uid, competitionUid: competitionUid ?? null }),
   /** Role-focused heuristic projection spending remaining CA budget toward a specific role's attributes. */
   playerAtPaForRole: (uid: number, position: string, role: string, targetCa?: number) =>
     call<AtPa | null>("player_at_pa_for_role", { uid, position, role, targetCa: targetCa ?? null }),

@@ -27,6 +27,7 @@ import { PersonPhoto } from "./PersonPhoto";
 import { ProgressView } from "./ProgressView";
 import { ReputationBars } from "./ReputationBars";
 import { PositionsRolesCard } from "./RolesCard";
+import { VsLeagueView } from "./VsLeagueView";
 import { AttributeGroup, Fact, Money, UnverifiedBadge } from "./parts";
 
 /** Name, id, age, nation, height, club and contract: the top of any profile. */
@@ -303,7 +304,7 @@ function profileGroups(goalkeeper: boolean): { shown: Group[]; gkSetPieces: Grou
 export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
   const { unverified, dataVersion } = useApp();
   const isFull = useContext(DrawerFull);
-  const [tab, setTab] = useState<"overview" | "progress">("overview");
+  const [tab, setTab] = useState<"overview" | "progress" | "league">("overview");
   const progressSummary = summarizeProgress(pr.history);
   const caDelta = progressSummary?.caDelta ?? 0;
   const values = new Map(pr.attributes.map((a) => [a.name, a.value]));
@@ -495,6 +496,16 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
             </span>
           )}
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "league"}
+          tabIndex={tab === "league" ? 0 : -1}
+          className={tab === "league" ? "prof-tab on" : "prof-tab"}
+          onClick={() => setTab("league")}
+        >
+          Vs. League
+        </button>
       </div>
 
       {tab === "progress" ? (
@@ -504,6 +515,8 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
           currentPa={pr.pa}
           currentClub={pr.person.contract?.club ?? null}
         />
+      ) : tab === "league" ? (
+        <VsLeagueView uid={pr.person.uid} />
       ) : (
         <div className={isFull ? "prof-overview-full" : undefined}>
       <PositionsRolesCard

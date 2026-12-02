@@ -349,6 +349,36 @@ national_jobs: Array<NationalJob>,
  */
 history: Array<HistoryPoint>, };
 
+export type LeagueOption = { competition_uid: number, name: string, is_player_league: boolean, is_my_club_league: boolean, };
+
+export type LeagueMetric = { key: string, label: string, 
+/**
+ * `"ability"`, `"role"`, `"attr"`, or `"wage"`.
+ */
+kind: string, 
+/**
+ * `"summary"`, `"key"`, or `"preferable"`.
+ */
+emphasis: string, value: number, league_avg: number, delta: number, 
+/**
+ * Percentile rank where `1` means Top 1% and `100` means bottom of the cohort.
+ */
+top_pct: number, 
+/**
+ * Upper bound of the bar chart (200 for CA/PA, 20 for role/attributes, peer max for wage).
+ */
+max_scale: number, };
+
+export type PlayerVsLeague = { competition_uid: number, competition_name: string, 
+/**
+ * Human description of the peer group, e.g. `"AMR in LaLiga EA Sports"` or `"Wingers in Premier League"`.
+ */
+cohort_label: string, sample_size: number, 
+/**
+ * Player's best role & position used to pick key/preferable attributes, e.g. `"Inside Forward (AMR)"`.
+ */
+role_label: string | null, leagues: Array<LeagueOption>, summary: Array<LeagueMetric>, attributes: Array<LeagueMetric>, };
+
 export type AtPa = { 
 /**
  * The CA the attributes are projected to (his PA).

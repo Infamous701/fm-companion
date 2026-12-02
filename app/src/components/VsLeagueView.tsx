@@ -1,0 +1,212 @@
+import { useEffect, useState } from "react";
+import type { LeagueMetric, PlayerVsLeague } from "../bindings";
+import { api } from "../lib/api";
+import { useApp } from "../lib/context";
+import { attributeLabel } from "../lib/groups";
+import { formatWage } from "../lib/money";
+import { radioGroupKeyDown } from "../lib/tabs";
+import { titleCase } from "../lib/titleCase";
+
+function fmtMetricVal(m: LeagueMetric, wageFmt: (p: number) => string): string {
+  if (m.kind === "wage") return wageFmt(m.value);
+  if (m.kind === "role") return m.value.toFixed(1);
+  return String(Math.round(m.value));
+}
+
+function fmtMetricAvg(m: LeagueMetric, wageFmt: (p: number) => string): string {
+  if (m.kind === "wage") return wageFmt(m.league_avg);
+  return m.league_avg.toFixed(1);
+}
+
+function fmtDelta(m: LeagueMetric, wageFmt: (p: number) => string): string {
+  if (m.kind === "wage") {
+    if (Math.abs(m.delta) < 1) return "avg";
+    const sign = m.delta > 0 ? "+" : "−";
+    return `${sign}${wageFmt(Math.abs(m.delta))}`;
+  }
+  if (Math.abs(m.delta) < 0.05) return "0.0";
+  const sign = m.delta > 0 ? "+" : "−";
+  return `${sign}${Math.abs(m.delta).toFixed(1)}`;
+}
+
+function deltaClass(m: LeagueMetric): string {
+  if (m.kind === "wage") return "muted"; // higher wage isn't inherently good or bad
+  if (m.delta >= 0.5) return "prog-up";
+  if (m.delta <= -0.5) return "prog-down";
+  return "muted";
+}
+
+function MetricRow({ m, wageFmt }: { m: LeagueMetric; wageFmt: (p: number) => string }) {
+  const label = m.kind === "attr" ? titleCase(attributeLabel(m.label)) : m.label;
+  const valPct = Math.max(0, Math.min(100, (m.value / m.max_scale) * 100));
+  const avgPct = Math.max(0, Math.min(100, (m.league_avg / m.max_scale) * 100));
+  const fillClass =
+    m.kind === "wage"
+      ? "vsl-fill neutral"
+      : m.delta >= 0.5
+        ? "vsl-fill good"
+        : m.delta <= -0.5
+          ? "vsl-fill low"
+          : "vsl-fill neutral";
+
+  return (
+    <div className="vsl-row">
+      <span className="vsl-label">
+        {label}
+        {m.emphasis === "key" && <span className="vsl-tag">key</span>}
+      </span>
+      <strong className="vsl-val">{fmtMetricVal(m, wageFmt)}</strong>
+      <div
+        className="vsl-track"
+        title={`${label}: ${fmtMetricVal(m, wageFmt)} vs league avg ${fmtMetricAvg(m, wageFmt)} (Top ${m.top_pct}%)`}
+      >
+        <div className={fillClass} style={{ width: `${valPct}%` }} />
+        <span className="vsl-avg-tick" style={{ left: `${avgPct}%` }} />
+      </div>
+      <span className={`vsl-delta ${deltaClass(m)}`}>
+        {fmtDelta(m, wageFmt)}
+        <span className="vsl-pct"> · Top {m.top_pct}%</span>
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Player "Vs. League" tab: benchmarks CA, PA, Best Role, Wage, and key/preferable role attributes
+ * against first-team positional peers in the player's division or the manager's club's division.
+ */
+export function VsLeagueView({ uid }: { uid: number }) {
+  const { money, dataVersion } = useApp();
+  const [compUid, setCompUid] = useState<number | undefined>(undefined);
+  const [data, setData] = useState<PlayerVsLeague | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
+
+  // Reset selected league when stepping to another player
+  useEffect(() => {
+    setCompUid(undefined);
+  }, [uid]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setErr(null);
+    api
+      .playerVsLeague(uid, compUid)
+      .then((res) => {
+        if (!cancelled) {
+          setData(res);
+          setLoading(false);
+        }
+      })
+      .catch((e) => {
+        if (!cancelled) {
+          setErr(e instanceof Error ? e.message : String(e));
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [uid, compUid, dataVersion]);
+
+  if (loading && !data) {
+    return (
+      <section className="card vsl-empty">
+        <p className="muted">Computing division benchmarks…</p>
+      </section>
+    );
+  }
+  if (err) {
+    return (
+      <section className="card vsl-empty">
+        <p className="muted">Could not load league comparison: {err}</p>
+      </section>
+    );
+  }
+  if (!data) {
+    return (
+      <section className="card vsl-empty">
+        <h2>Vs. League</h2>
+        <p className="muted">No division peer data available for this player (free agent with no manager club league).</p>
+      </section>
+    );
+  }
+
+  const wageFmt = (p: number) => formatWage(p, money);
+  const strengths = data.attributes.filter((a) => a.top_pct <= 15 && a.delta > 0).slice(0, 5);
+  const watchouts = data.attributes
+    .filter((a) => a.emphasis === "key" && a.top_pct >= 65 && a.delta < 0)
+    .slice(0, 4);
+
+  return (
+    <div className="vsl-view">
+      <div className="vsl-bar">
+        <div className="vsl-cohort">
+          <strong>{data.cohort_label}</strong>
+          <span className="muted small"> · {data.sample_size} first-team peers · amber tick = league avg</span>
+        </div>
+        {data.leagues.length >= 2 && (
+          <span className="seg" role="radiogroup" aria-label="Benchmark league" onKeyDown={radioGroupKeyDown}>
+            {data.leagues.map((l) => {
+              const on = l.competition_uid === data.competition_uid;
+              const prefix = l.is_my_club_league && !l.is_player_league ? "My league: " : "";
+              return (
+                <button
+                  key={l.competition_uid}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  tabIndex={on ? 0 : -1}
+                  className={on ? "on" : undefined}
+                  onClick={() => setCompUid(l.competition_uid)}
+                >
+                  {prefix}
+                  {l.name}
+                </button>
+              );
+            })}
+          </span>
+        )}
+      </div>
+
+      {(strengths.length > 0 || watchouts.length > 0) && (
+        <div className="vsl-standouts">
+          {strengths.map((s) => (
+            <span key={s.key} className="vsl-pill good">
+              {titleCase(attributeLabel(s.label))} · Top {s.top_pct}%
+            </span>
+          ))}
+          {watchouts.map((w) => (
+            <span key={w.key} className="vsl-pill warn">
+              {titleCase(attributeLabel(w.label))} · {fmtDelta(w, wageFmt)} vs avg
+            </span>
+          ))}
+        </div>
+      )}
+
+      <section className="card">
+        <h2>Overall vs. {data.competition_name}</h2>
+        <div className="vsl-list">
+          {data.summary.map((m) => (
+            <MetricRow key={m.key} m={m} wageFmt={wageFmt} />
+          ))}
+        </div>
+      </section>
+
+      {data.attributes.length > 0 && (
+        <section className="card">
+          <div className="card-title">
+            <h2>{data.role_label ? `${data.role_label} Attributes` : "Key Attributes"}</h2>
+            <span className="muted small">Sorted by key role attributes first, highest delta</span>
+          </div>
+          <div className="vsl-list">
+            {data.attributes.map((m) => (
+              <MetricRow key={m.key} m={m} wageFmt={wageFmt} />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

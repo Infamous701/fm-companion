@@ -1680,3 +1680,16 @@ fn player_profile_includes_chronological_history_for_current_save() {
     assert_eq!(prof.history[1].ca - prof.history[0].ca, 6);
     assert_eq!(prof.history[1].value, Some(42_000_000));
 }
+
+#[test]
+fn player_vs_league_benchmarks_against_league_peers() {
+    let s = store();
+    let vs = s.player_vs_league(1, None).unwrap().expect("player 1 has a club and league");
+    assert!(vs.sample_size >= 1);
+    assert!(!vs.leagues.is_empty());
+    assert!(vs.summary.iter().any(|m| m.key == "ca"));
+    assert!(vs.summary.iter().any(|m| m.key == "pa"));
+    for m in &vs.summary {
+        assert!((1..=100).contains(&m.top_pct));
+    }
+}

@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 
 use fm_layout::LayoutSet;
 use fm_store::{
-    AtPa, ClubProfile, ClubRow, DbSummary, DepthEntry, FieldDef, Page, PersonHit, PersonLists, PlaceHit, PlayerProfile, PlayerRow, Preset, PresetDef, Query,
+    AtPa, ClubProfile, ClubRow, DbSummary, DepthEntry, FieldDef, Page, PersonHit, PersonLists, PlaceHit, PlayerProfile, PlayerRow, PlayerVsLeague, Preset, PresetDef, Query,
     Shortlist, ShortlistEntry, SquadAnalysisOptions, SquadAnalysisView, SquadMode, SquadSelection, SquadView, StaffOptionRow, StaffOptionsQuery, StaffProfile, StaffRow, StaffSquadView,
     OptionsPage, OptionsQuery, Store, Subject, Suggested,
 };
@@ -230,6 +230,11 @@ fn preset_delete(state: tauri::State<AppState>, id: i64) -> Result<bool, String>
 #[tauri::command]
 fn player_profile(state: tauri::State<AppState>, uid: u32) -> Result<Option<PlayerProfile>, String> {
     with_store(&state, |s| db(s.player_profile(uid)))
+}
+
+#[tauri::command]
+fn player_vs_league(state: tauri::State<AppState>, uid: u32, competition_uid: Option<u32>) -> Result<Option<PlayerVsLeague>, String> {
+    with_store(&state, |s| db(s.player_vs_league(uid, competition_uid)))
 }
 
 #[tauri::command]
@@ -630,6 +635,7 @@ pub fn run() {
             preset_save,
             preset_delete,
             player_profile,
+            player_vs_league,
             player_at_pa_for_role,
             staff_profile,
             club_profile,
