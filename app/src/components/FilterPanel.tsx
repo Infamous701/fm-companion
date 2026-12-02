@@ -5,18 +5,23 @@ import { CURRENCIES, WAGE_PERIODS, type MoneySetting } from "../lib/money";
 import { buildRoleAnyField, fieldLabel, isMoneyField, parseRoleAnyField, parseValue } from "../lib/filters";
 import { filterToToggles, LISTING_FIELD, TOGGLE_LABEL, togglesToFilter, type Toggle } from "../lib/listing";
 import { attributeLabel } from "../lib/groups";
+import { FIELD_HINTS } from "../lib/fieldColumns";
 import { activeCount, buildSections, clearSection, isOpen, isOpenMap, POSITION_ORDER, QUICK_SECTION, sectionOfField, STAFF_JOB_FIELD } from "../lib/panel";
 import { loadJson, saveJson, subscribeJson } from "../lib/persist";
 import {
   activeContractWindow,
+  activeGrowthThreshold,
   CONTRACT_ENDING_WINDOWS,
+  GROWTH_THRESHOLDS,
   isActive,
   isAvailable,
   QUICK_FILTERS,
   setContractEndingWindow,
+  setGrowthThreshold,
   STAFF_QUICK_FILTERS,
   toggleQuick,
   type ContractEndingMonths,
+  type GrowthThreshold,
 } from "../lib/quick";
 import { boundPlaceholder, boundValue, boxText, findFilter, withBound, withOnly, type Bound } from "../lib/sheet";
 import { isJobField, JOB_GROUPS, JOB_OPTIONS, jobOptionGroup, jobOrderIndex, jobsOfFilter, jobsToFilter } from "../lib/jobs";
@@ -43,7 +48,9 @@ const APPLY_AFTER_MS = 350;
 const SHEET_NAMES: Record<string, string> = {
   ca: "Current ability (CA)",
   forecast_ca: "Forecast ability (3Y)",
+  forecast_growth: "3Y growth (↗CA)",
   pa: "Potential ability (PA)",
+  pa_gap: "PA gap (PA − CA)",
   wage: "Wage",
   preferred_job: "Preferred job",
   job_type: "Current job",
@@ -72,6 +79,7 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
   const [find, setFind] = useState("");
   const [clearSeq, setClearSeq] = useState(0);
   const [contractMonths, setContractMonths] = useState<ContractEndingMonths>(12);
+  const [growthMin, setGrowthMin] = useState<GrowthThreshold>(20);
   const bumpClear = () => setClearSeq((n) => n + 1);
   const root = useRef<HTMLElement>(null);
   const sections = useMemo(() => buildSections(defs, subject), [defs, subject]);
@@ -187,6 +195,46 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
             {quickList.map((q) => {
               const usable = isAvailable(q, quick);
               const on = usable && isActive(q, quick, filters);
+              if (q.id === "high-growth") {
+                const activeMin = activeGrowthThreshold(filters);
+                return (
+                  <span key={q.id} className="fp-quick-pair">
+                    <button
+                      className="qf"
+                      title={usable || !q.unavailable ? q.hint : q.unavailable}
+                      aria-pressed={on}
+                      disabled={!usable}
+                      onClick={() => update((cur) => toggleQuick(q, quick, cur, contractMonths, growthMin))}
+                    >
+                      {titleCase(q.label)}
+                    </button>
+                    {activeMin !== null && (
+                      <span
+                        className="squad-contract-win"
+                        role="radiogroup"
+                        aria-label="Minimum 3-year growth"
+                        onKeyDown={radioGroupKeyDown}
+                      >
+                        {GROWTH_THRESHOLDS.map((g) => (
+                          <button
+                            key={g.min}
+                            type="button"
+                            role="radio"
+                            aria-checked={activeMin === g.min}
+                            tabIndex={activeMin === g.min ? 0 : -1}
+                            onClick={() => {
+                              setGrowthMin(g.min);
+                              update((cur) => setGrowthThreshold(g.min, cur));
+                            }}
+                          >
+                            {g.label}
+                          </button>
+                        ))}
+                      </span>
+                    )}
+                  </span>
+                );
+              }
               if (q.id === "contract-ending") {
                 const activeWin = activeContractWindow(quick, filters);
                 return (
@@ -320,6 +368,7 @@ function Section({ title, open, count, onToggle, onClear, children }: {
  * period), so the catalogue's "pounds" / "weekly" wording would be wrong; other fields keep their label.
  */
 function tip(d: FieldDef, money: MoneySetting): string {
+  if (FIELD_HINTS[d.key]) return FIELD_HINTS[d.key];
   if (!isMoneyField(d.key)) return d.label;
   const unverified = /\(unverified\)/.test(d.label) ? " (unverified)" : "";
   const period = d.key === "wage" ? ` ${WAGE_PERIODS[money.period].name.toLowerCase()}` : "";

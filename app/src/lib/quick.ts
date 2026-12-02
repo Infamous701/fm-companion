@@ -42,8 +42,21 @@ export const CONTRACT_ENDING_WINDOWS = [
 
 export type ContractEndingMonths = (typeof CONTRACT_ENDING_WINDOWS)[number]["months"];
 
+/** Minimum 3-year forecast CA gain options for the High growth quick filter. */
+export const GROWTH_THRESHOLDS = [
+  { min: 15, label: "+15" },
+  { min: 20, label: "+20" },
+  { min: 30, label: "+30" },
+] as const;
+
+export type GrowthThreshold = (typeof GROWTH_THRESHOLDS)[number]["min"];
+
 export function contractEndingFilter(today: string, months: number): Filter | null {
   return today ? { field: "expires", op: "between", value: [today, addMonths(today, months)] } : null;
+}
+
+export function highGrowthFilter(min: number): Filter {
+  return { field: "forecast_growth", op: "gte", value: min };
 }
 
 export const QUICK_FILTERS: QuickFilter[] = [
@@ -69,6 +82,12 @@ export const QUICK_FILTERS: QuickFilter[] = [
       { field: "age", op: "lte", value: 20 },
       { field: "pa", op: "gte", value: 150 },
     ],
+  },
+  {
+    id: "high-growth",
+    label: "High growth",
+    hint: "Players forecast to gain at least the chosen CA over 3 years (+15 / +20 / +30)",
+    filters: () => [highGrowthFilter(20)],
   },
   {
     id: "free",
@@ -151,12 +170,28 @@ export function setContractEndingWindow(
   return [...kept, f];
 }
 
+/** Which high-growth threshold (+15, +20, or +30) is active in `current`, if any. */
+export function activeGrowthThreshold(current: Filter[]): GrowthThreshold | null {
+  for (const g of GROWTH_THRESHOLDS) {
+    if (current.some((c) => same(c, highGrowthFilter(g.min)))) return g.min;
+  }
+  return null;
+}
+
+/** Replaces any `forecast_growth >=` filter with the chosen threshold. */
+export function setGrowthThreshold(min: GrowthThreshold, current: Filter[]): Filter[] {
+  const f = highGrowthFilter(min);
+  const kept = current.filter((c) => !(c.field === f.field && c.op === f.op));
+  return [...kept, f];
+}
+
 /** Whether a quick filter can be used now. */
 export const isAvailable = (q: QuickFilter, ctx: QuickContext): boolean => q.filters(ctx) !== null;
 
 /** Whether every filter of a quick filter is among `current` (never, when it cannot be used). */
 export function isActive(q: QuickFilter, ctx: QuickContext, current: Filter[]): boolean {
   if (q.id === "contract-ending") return activeContractWindow(ctx, current) !== null;
+  if (q.id === "high-growth") return activeGrowthThreshold(current) !== null;
   const wanted = q.filters(ctx);
   return wanted !== null && wanted.every((f) => current.some((c) => same(c, f)));
 }
@@ -170,6 +205,7 @@ export function toggleQuick(
   ctx: QuickContext,
   current: Filter[],
   contractMonths: ContractEndingMonths = 12,
+  growthMin: GrowthThreshold = 20,
 ): Filter[] {
   if (q.id === "contract-ending") {
     if (!ctx.today) return current;
@@ -179,6 +215,14 @@ export function toggleQuick(
       return current.filter((c) => !same(c, f));
     }
     return setContractEndingWindow(ctx, contractMonths, current);
+  }
+  if (q.id === "high-growth") {
+    const active = activeGrowthThreshold(current);
+    if (active !== null) {
+      const f = highGrowthFilter(active);
+      return current.filter((c) => !same(c, f));
+    }
+    return setGrowthThreshold(growthMin, current);
   }
   const wanted = q.filters(ctx);
   if (wanted === null) return current;

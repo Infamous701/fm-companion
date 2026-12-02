@@ -1609,3 +1609,35 @@ fn target_limit_and_realistic_filters_keep_nulls_and_cap_reputation() {
     assert!(rows.iter().any(|r| r.uid == 3), "unknown value is kept");
     assert!(rows.iter().any(|r| r.wage.is_none()), "unknown/free-agent wage is kept");
 }
+
+#[test]
+fn forecast_growth_and_pa_gap_filter_sort_and_return_columns() {
+    let s = store();
+    let page = s
+        .list_players(&Query {
+            columns: vec!["forecast_growth".into(), "pa_gap".into()],
+            sort: Some(Sort { field: "pa_gap".into(), desc: true }),
+            ..Query::default()
+        })
+        .unwrap();
+    assert!(!page.rows.is_empty());
+    // Every row has non-negative forecast_growth and pa_gap = max(0, pa - ca)
+    for row in &page.rows {
+        let gap = match row.extra.get("pa_gap") {
+            Some(Value::Num(n)) => *n as i64,
+            other => panic!("expected numeric pa_gap, got {other:?}"),
+        };
+        assert_eq!(gap, (row.pa as i64 - row.ca as i64).max(0));
+        let growth = match row.extra.get("forecast_growth") {
+            Some(Value::Num(n)) => *n as i64,
+            other => panic!("expected numeric forecast_growth, got {other:?}"),
+        };
+        assert!(growth >= 0);
+    }
+    // Filtering by pa_gap >= 20 keeps only players with at least 20 PA headroom
+    let high_gap = s
+        .list_players(&q(vec![f("pa_gap", Op::Gte, num(20))]))
+        .unwrap();
+    assert!(!high_gap.rows.is_empty());
+    assert!(high_gap.rows.iter().all(|r| r.pa as i64 - r.ca as i64 >= 20));
+}

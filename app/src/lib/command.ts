@@ -34,6 +34,9 @@ const ALIASES: Record<string, string | string[]> = {
   short: SHORTLISTED,
   shortlist: SHORTLISTED,
   shortlists: SHORTLISTED,
+  growth: "forecast_growth",
+  pagap: "pa_gap",
+  headroom: "pa_gap",
 };
 
 /** Lower case, letters and digits only. */
@@ -150,6 +153,7 @@ export function resolveField(word: string, defs: FieldDef[]): Resolved {
 
 const QUICK_SUGGESTIONS: { def: FieldDef; requires: string[] }[] = [
   { def: { key: "wonderkids", label: "Wonderkids", group: "Quick", kind: "bool" }, requires: ["age", "pa"] },
+  { def: { key: "highgrowth", label: "High growth", group: "Quick", kind: "bool" }, requires: ["forecast_growth"] },
   { def: { key: "free", label: "Free agents", group: "Quick", kind: "bool" }, requires: ["has_contract"] },
   { def: { key: "expiring", label: "Contract ending", group: "Quick", kind: "bool" }, requires: ["expires"] },
   { def: { key: "myteam", label: "My team", group: "Quick", kind: "bool" }, requires: ["club"] },
@@ -199,6 +203,7 @@ const ROLE_TERM = /^(role_?pa|role)(?:[:=](.*))?$/i;
 const QUICK_ALIASES: Record<string, string> = {
   wonderkid: "young",
   wonderkids: "young",
+  highgrowth: "high-growth",
   free: "free",
   freeagent: "free",
   freeagents: "free",
@@ -208,6 +213,7 @@ const QUICK_ALIASES: Record<string, string> = {
 
 const QUICK_REQUIRES: Record<string, string[]> = {
   young: ["age", "pa"],
+  "high-growth": ["forecast_growth"],
   free: ["has_contract"],
   "contract-ending": ["expires"],
   mine: ["club"],

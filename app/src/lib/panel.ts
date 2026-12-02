@@ -19,7 +19,7 @@ export const DEFAULT_OPEN = [QUICK_SECTION, "Player", "Person", "Ability", "Club
 /** Fields placed by hand, by section; everything else in the catalogue goes under "More". */
 const LAYOUT: { title: string; keys: string[] }[] = [
   { title: "Player", keys: ["name", "age", "nation", "height"] },
-  { title: "Ability", keys: ["ca", "forecast_ca", "pa", "best_position"] },
+  { title: "Ability", keys: ["ca", "forecast_ca", "forecast_growth", "pa", "pa_gap", "best_position"] },
   { title: "Reputation", keys: ["current_reputation", "world_reputation", "home_reputation"] },
   { title: "Contract", keys: ["club", "division", "has_contract", "value", "wage", "expires", "release_clause"] },
   { title: "Availability", keys: ["listing", "listed_by_request", "not_for_sale"] },

@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { Filter } from "../bindings";
 import {
   activeContractWindow,
+  activeGrowthThreshold,
   addMonths,
   isActive,
   isAvailable,
   QUICK_FILTERS,
   setContractEndingWindow,
+  setGrowthThreshold,
   toggleQuick,
   type QuickContext,
 } from "./quick";
@@ -24,11 +26,12 @@ describe("quick filters", () => {
     expect(addMonths("garbage", 1)).toBe("garbage");
   });
 
-  it("are the eight the panel offers, in order", () => {
+  it("are the nine the panel offers, in order", () => {
     expect(QUICK_FILTERS.map((x) => x.label)).toEqual([
       "My team",
       "Exclude my team",
       "Wonderkids",
+      "High growth",
       "Free agents",
       "Contract ending",
       "Transfer listed",
@@ -90,6 +93,22 @@ describe("quick filters", () => {
     // Turning it back on with remembered 6m window applies 6m directly
     const backOn6 = toggleQuick(q("contract-ending"), TODAY, [], 6);
     expect(activeContractWindow(TODAY, backOn6)).toBe(6);
+  });
+
+  it("supports +15, +20, and +30 high-growth thresholds and toggles off cleanly", () => {
+    const on20 = toggleQuick(q("high-growth"), TODAY, []);
+    expect(on20).toEqual([{ field: "forecast_growth", op: "gte", value: 20 }]);
+    expect(activeGrowthThreshold(on20)).toBe(20);
+    expect(isActive(q("high-growth"), TODAY, on20)).toBe(true);
+
+    const on30 = setGrowthThreshold(30, on20);
+    expect(on30).toEqual([{ field: "forecast_growth", op: "gte", value: 30 }]);
+    expect(activeGrowthThreshold(on30)).toBe(30);
+    expect(isActive(q("high-growth"), TODAY, on30)).toBe(true);
+
+    expect(toggleQuick(q("high-growth"), TODAY, on30)).toEqual([]);
+    const backOn15 = toggleQuick(q("high-growth"), TODAY, [], 12, 15);
+    expect(activeGrowthThreshold(backOn15)).toBe(15);
   });
 });
 

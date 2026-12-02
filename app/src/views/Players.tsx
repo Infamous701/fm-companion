@@ -29,7 +29,7 @@ import { loadJson, saveJson, subscribeJson } from "../lib/persist";
 import { positionGroup } from "../lib/ratings";
 import { highPositions, POSITION_KEYS, positionsTitle } from "../lib/positions";
 import { useColumnLayout } from "../lib/useColumnLayout";
-import { defaultWidthOf, extraKeys, headingOf as fieldHeading, showValue } from "../lib/fieldColumns";
+import { defaultWidthOf, extraKeys, FIELD_HINTS, headingOf as fieldHeading, showValue } from "../lib/fieldColumns";
 import { columnFields, selectableFields } from "../lib/sheet";
 import { shortHeading } from "../lib/shortNames";
 import { SKELETON_ROWS, skeletonWidth } from "../lib/skeleton";
@@ -59,6 +59,8 @@ interface Column {
   label: string;
   /** A shorter heading for the table (the full `label` is the tooltip and is used everywhere else). */
   short?: string;
+  /** Optional description prepended to the column header tooltip. */
+  hint?: string;
   numeric?: boolean;
   cell: (p: PlayerRow, fmt: (pounds: number) => string, fmtWage: (weeklyPounds: number) => string) => React.ReactNode;
 }
@@ -239,6 +241,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
         key: d.key,
         label: fieldHeading(d),
         short: shortHeading(d.key) ?? undefined,
+        hint: FIELD_HINTS[d.key],
         numeric: d.kind === "number",
         cell: (p) => {
           const v = showValue(d, p.extra[d.key]);

@@ -8,6 +8,13 @@ import { formatScore } from "./roles";
 import { shortHeading } from "./shortNames";
 import { titleCase } from "./titleCase";
 
+/** Extra context shown in tooltips on filter labels and column headers. */
+export const FIELD_HINTS: Record<string, string> = {
+  forecast_growth:
+    "Predicted CA gain over the next 3 seasons (Forecast 3Y − CA), accounting for age, headroom, hidden mentals, and facilities",
+  pa_gap: "Raw remaining potential headroom (PA − CA), ignoring age, personality, and club facilities",
+};
+
 /** Whether a field key is a role score (`role.*`, `role_pa.*`, or `role_forecast.*`). */
 export const isRoleField = (key: string): boolean => /^(role|role_pa|role_forecast)\./.test(key);
 
@@ -31,6 +38,8 @@ export function defaultWidthOf(def: FieldDef): number {
   if (/^(job|job_pa)\./.test(def.key)) return 136;
   if (def.key.startsWith("will.")) return 140;
   if (def.key === "best_job_score") return 110;
+  if (def.key === "forecast_growth") return 116;
+  if (def.key === "pa_gap") return 96;
   if (def.key.startsWith("personality.")) return 150;
   switch (def.kind) {
     case "number":
@@ -68,8 +77,10 @@ export function showValue(def: FieldDef, value: Value | undefined): Shown {
     const isJob = isStaffJobField(def.key);
     const decimal = isRole || isJob;
     const bandVal = decimal ? Math.round(value) : value;
+    const isDelta = def.key === "forecast_growth" || def.key === "pa_gap";
+    const text = decimal ? formatScore(value) : isDelta && value > 0 ? `+${formatNumber(value)}` : formatNumber(value);
     return {
-      ...plain(decimal ? formatScore(value) : formatNumber(value)),
+      ...plain(text),
       band: rated ? ratingBand(bandVal) : null,
       top: rated && isTopRating(bandVal),
     };

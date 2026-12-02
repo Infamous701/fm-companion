@@ -12,6 +12,8 @@ export interface HeadColumn {
   label: string;
   /** A shorter heading for the table (the full label is the tooltip). */
   short?: string;
+  /** Optional description prepended to the column header tooltip. */
+  hint?: string;
   numeric?: boolean;
 }
 
@@ -80,7 +82,7 @@ export function TableHead({
                 onClick={(e) => {
                   if (!drag.justMoved.current) onSort(c.key, e.shiftKey);
                 }}
-                title={`${c.short ? `${c.label}: click` : "Click"} to sort, Shift+click to add as another sort${pinned ? "" : ", drag to move"}, right-click for column options`}
+                title={`${c.hint ? `${c.hint} — ` : ""}${c.short ? `${c.label}: click` : "Click"} to sort, Shift+click to add as another sort${pinned ? "" : ", drag to move"}, right-click for column options`}
               >
                 {pinned && pinnedLead}
                 {pinned && nameLead && <NameLead />}
