@@ -498,8 +498,8 @@ progress::-webkit-progress-value {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 8px;
-  max-width: 440px;
+  gap: 10px;
+  max-width: 480px;
 }
 
 .tp-auto-row {
@@ -545,9 +545,9 @@ progress::-webkit-progress-value {
 .tp-shelf {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 7px 10px;
+  gap: 11px 14px;
   align-items: center;
-  padding: 8px 10px;
+  padding: 10px 14px;
   border-radius: 8px;
   background: var(--sunken);
   border: 1px solid var(--border);
@@ -569,7 +569,7 @@ progress::-webkit-progress-value {
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
-  gap: 6px;
+  gap: 11px;
 }
 
 .tp-sw {
