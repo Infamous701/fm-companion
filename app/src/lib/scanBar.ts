@@ -19,6 +19,8 @@ export interface ScanBarView {
   canUpdate: boolean;
   /** A sentence for a warning banner: the game was read with a layout made for another version. */
   warning?: string;
+  /** The technical reason behind a plain message, behind Details and for Copy (the app cannot read this game version). */
+  technical?: string;
 }
 
 /** "27.1.0.0" -> "27.1": trailing zero parts dropped, at least two parts kept. */
@@ -87,6 +89,8 @@ export function describeScan(s: ScanStatus | null, opts?: { hasData?: boolean })
       return { tone: "info", short: "FM is not running", text: last.message, detail: "Showing the last scan.", canUpdate: true };
     case "no_save_loaded":
       return { tone: "info", short: "No save loaded", text: last.message, detail: "Showing the last scan.", canUpdate: true };
+    case "unreadable_version":
+      return { tone: "warn", short: "New game version", text: last.message, detail: "Nothing was changed.", canUpdate: true, technical: last.detail ?? "" };
     case "failed":
       return { tone: "problem", short: "Scan failed", text: last.message, detail: "Nothing was changed.", canUpdate: true };
   }

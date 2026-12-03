@@ -7,6 +7,7 @@ import { ShortlistsProvider } from "./lib/shortlists";
 import { CompareTrayProvider } from "./lib/compareTray";
 import { CompareTraySheet } from "./components/CompareTray";
 import { describeScan } from "./lib/scanBar";
+import { VersionBanner } from "./components/VersionBanner";
 import type { OpenRequest, PlayersRequest, SearchAsk } from "./lib/search";
 import { applyTheme, loadTheme, saveTheme, watchSystemTheme, type ThemePrefs } from "./lib/theme";
 import { Players } from "./views/Players";
@@ -101,6 +102,8 @@ function Shell() {
           </button>
         </div>
       )}
+
+      {problem?.technical !== undefined && <VersionBanner text={problem.text} technical={problem.technical} onRetry={rescan} />}
 
       {problem?.warning && dismissedWarning !== problem.warning && (
         <div className="banner warn" role="alert">

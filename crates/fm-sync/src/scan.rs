@@ -139,6 +139,41 @@ fn save_file_signature(layout: &fm_layout::Layout, save_name: Option<&str>, clou
     Some(format!("{}|{}|{}", name.to_lowercase(), mtime, meta.len()))
 }
 
+/// The scan's error when the game is running but its save is not in memory (start menu, or still loading).
+/// [`crate::unavailable`] reads it as "no save loaded", which the app shows as information, not a failure.
+#[derive(Debug)]
+pub struct SaveNotInMemory;
+
+impl std::fmt::Display for SaveNotInMemory {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the game has no clubs in memory: is a save loaded, or still loading?")
+    }
+}
+
+impl std::error::Error for SaveNotInMemory {}
+
+/// The scan's error when the layout cannot read this game version (usually a game update the app has not
+/// caught up with). `detail` is the technical reason, for a bug report.
+#[derive(Debug)]
+pub struct UnreadableVersion {
+    /// The game's version, e.g. "27.2.0.0".
+    pub game_version: String,
+    pub detail: String,
+}
+
+impl std::fmt::Display for UnreadableVersion {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "this app cannot read game version {}: {}", self.game_version, self.detail)
+    }
+}
+
+impl std::error::Error for UnreadableVersion {}
+
+/// True when the layout names a class and no object of that class is in memory.
+fn class_missing(name: Option<&str>, classes: &[fm_scan::ClassCount]) -> bool {
+    name.is_some_and(|name| !classes.iter().any(|c| c.info.type_name == name))
+}
+
 fn secs(t: Instant) -> String {
     format!("{:.1}s", t.elapsed().as_secs_f64())
 }
@@ -241,9 +276,28 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
         }
     }
 
+    // What memory says, whatever the version: no clubs and no players = the save is not in memory yet (start
+    // menu, or still loading); players but no clubs = the layout does not fit this game version.
+    let class = |kind: &str| layout.class_names.get(kind).map(String::as_str);
+    let clubs_missing = class_missing(class("club"), &classes);
+    if clubs_missing && class_missing(class("player"), &classes) {
+        return Err(SaveNotInMemory.into());
+    }
+
     progress(Progress::Stage(Stage::Reading));
     let t = Instant::now();
-    let c = collect(s.mem.as_ref(), layout, range, &cands, &classes)?;
+    let c = match collect(s.mem.as_ref(), layout, range, &cands, &classes) {
+        Ok(c) => c,
+        // a layout made for another version, or one whose clubs are gone while the players are there: the app
+        // cannot read this game version, which the window says in plain words
+        Err(e) if clubs_missing || !selection.is_exact() => {
+            let e = e.to_string();
+            // layout errors name the layout already; others get it, so a bug report says which one was used
+            let detail = if e.contains(&layout.id) { e } else { format!("layout {}: {e}", layout.id) };
+            return Err(UnreadableVersion { game_version: s.version.to_string(), detail }.into());
+        }
+        Err(e) => return Err(e.into()),
+    };
     let r = &c.report;
     progress(Progress::Line(format!(
         "read         {} players, {} staff, {} clubs, {} teams, {} competitions, {} nations  [{}]",
@@ -678,6 +732,27 @@ mod tests {
 
     fn list(pairs: &[(&str, u8)]) -> Vec<(String, u8)> {
         pairs.iter().map(|(k, v)| (k.to_string(), *v)).collect()
+    }
+
+    #[test]
+    fn a_class_is_missing_only_when_named_and_absent() {
+        let class = |name: &str| fm_scan::ClassCount {
+            info: fm_scan::ClassInfo { vtable: 0x1000, class_offset: 0, type_name: name.into() },
+            slots: 1,
+        };
+        let club = ".?AVCLUB@db@@";
+        assert!(class_missing(Some(club), &[]));
+        assert!(class_missing(Some(club), &[class(".?AVCITY@db@@")]));
+        assert!(!class_missing(Some(club), &[class(".?AVCITY@db@@"), class(club)]));
+        // a layout that finds a kind by offset only cannot tell
+        assert!(!class_missing(None, &[]));
+    }
+
+    #[test]
+    fn an_unreadable_version_names_the_version_and_the_reason() {
+        let e = UnreadableVersion { game_version: "27.2.0.0".into(), detail: "layout fm27-27.1: class .?AVCLUB@db@@ not found".into() };
+        let s = e.to_string();
+        assert!(s.contains("27.2.0.0") && s.contains("CLUB"), "{s}");
     }
 
     #[test]

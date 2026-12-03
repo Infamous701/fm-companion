@@ -82,6 +82,33 @@
   flex: none;
 }
 
+/* a banner with a sentence, a technical line under it, and several buttons (VersionBanner) */
+.banner-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.banner-detail {
+  font-size: 0.8rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.banner-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.banner-actions .btn {
+  margin-left: 0;
+}
+
 @media (max-width: 880px) {
   .page {
     padding-left: 14px;

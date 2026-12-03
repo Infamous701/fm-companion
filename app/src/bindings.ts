@@ -60,9 +60,13 @@ layout_id: string | null,
  * `Some(false)`: no layout matched the game version exactly, so the nearest one was used and the
  * data may be wrong. `None` unless the scan was done.
  */
-layout_exact: boolean | null, };
+layout_exact: boolean | null, 
+/**
+ * The technical reason behind a plain message, for a bug report (an unreadable game version).
+ */
+detail: string | null, };
 
-export type FinishKind = "done" | "game_not_running" | "no_save_loaded" | "failed";
+export type FinishKind = "done" | "game_not_running" | "no_save_loaded" | "unreadable_version" | "failed";
 
 export type PhotosSource = "chosen" | "environment" | "automatic" | "none";
 

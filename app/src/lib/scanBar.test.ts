@@ -14,6 +14,7 @@ const finished = (over: Partial<ScanFinished>): ScanFinished => ({
   game_version: "27.1.0.0",
   layout_id: "fm27-27.1",
   layout_exact: true,
+  detail: null,
   ...over,
 });
 
@@ -68,6 +69,19 @@ describe("scan bar", () => {
     expect(v.text).toBe(v.warning);
     expect(v.detail).toBe("In-game 21 Jun 2030 · 339,335 people · read with the layout for 27.1");
     expect(v.canUpdate).toBe(true);
+  });
+
+  it("says in plain words when the app cannot read the game's version, with the reason kept for Details", () => {
+    const v = describeScan({
+      ...idle,
+      last: finished({ kind: "unreadable_version", message: "This version of the app can't read Football Manager 27.2 yet.", game_version: "27.2.0.0", detail: "class_names.club: not found" }),
+    })!;
+    expect(v).toMatchObject({ tone: "warn", short: "New game version", text: "This version of the app can't read Football Manager 27.2 yet.", canUpdate: true });
+    expect(v.technical).toBe("class_names.club: not found");
+    expect(v.detail).toBe("Nothing was changed.");
+    // not the dismissable "checked with" banner: this one says the scan did not happen
+    expect(v.warning).toBeUndefined();
+    expect(describeScan({ ...idle, last: finished({ kind: "failed", message: "boom" }) })!.technical).toBeUndefined();
   });
 
   it("has no warning for an exact layout, or for a scan that did not finish", () => {

@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use fm_sync::{run_scan, unavailable, Progress, ScanOptions, ScanOutcome, Stage, Unavailable};
+use fm_sync::{run_scan, unavailable, unreadable_version, Progress, ScanOptions, ScanOutcome, Stage, Unavailable};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -25,6 +25,8 @@ pub enum FinishKind {
     GameNotRunning,
     /// FM is running but no save is loaded.
     NoSaveLoaded,
+    /// This app cannot read the running game's version (usually a game update); nothing was written.
+    UnreadableVersion,
     /// The scan failed half way; nothing was written.
     Failed,
 }
@@ -48,6 +50,8 @@ pub struct ScanFinished {
     /// `Some(false)`: no layout matched the game version exactly, so the nearest one was used and the
     /// data may be wrong. `None` unless the scan was done.
     pub layout_exact: Option<bool>,
+    /// The technical reason behind a plain message, for a bug report (an unreadable game version).
+    pub detail: Option<String>,
 }
 
 /// What the window shows about scanning.
@@ -128,8 +132,27 @@ pub fn finished(result: Result<ScanOutcome, anyhow::Error>, warnings: Vec<String
             game_version: Some(o.game_version),
             layout_id: Some(o.layout_id),
             layout_exact: Some(o.layout_exact),
+            detail: None,
         },
         Err(e) => {
+            if let Some(u) = unreadable_version(&e) {
+                return ScanFinished {
+                    kind: FinishKind::UnreadableVersion,
+                    message: format!(
+                        "This version of the app can't read Football Manager {} yet. Your data from the last scan is kept; an app update will fix this.",
+                        short_version(&u.game_version)
+                    ),
+                    game_date: None,
+                    people: None,
+                    seconds: None,
+                    save: None,
+                    warnings,
+                    game_version: Some(u.game_version.clone()),
+                    layout_id: None,
+                    layout_exact: None,
+                    detail: Some(format!("{e:#}")),
+                };
+            }
             let (kind, message) = match unavailable(&e) {
                 Some(Unavailable::GameNotRunning) => (
                     FinishKind::GameNotRunning,
@@ -137,7 +160,7 @@ pub fn finished(result: Result<ScanOutcome, anyhow::Error>, warnings: Vec<String
                 ),
                 Some(Unavailable::NoSaveLoaded) => (
                     FinishKind::NoSaveLoaded,
-                    "Football Manager is running but no save is loaded. Showing the data from the last scan.".to_string(),
+                    "Football Manager is running but no save is loaded yet. Once your save is open, press Update. Showing the data from the last scan.".to_string(),
                 ),
                 None => (FinishKind::Failed, format!("The scan failed and nothing was changed: {e:#}")),
             };
@@ -152,9 +175,19 @@ pub fn finished(result: Result<ScanOutcome, anyhow::Error>, warnings: Vec<String
                 game_version: None,
                 layout_id: None,
                 layout_exact: None,
+                detail: None,
             }
         }
     }
+}
+
+/// "27.2.0.0" -> "27.2": trailing zero parts dropped, at least two parts kept (as the window's `shortVersion`).
+fn short_version(v: &str) -> String {
+    let mut parts: Vec<&str> = v.split('.').collect();
+    while parts.len() > 2 && parts.last() == Some(&"0") {
+        parts.pop();
+    }
+    parts.join(".")
 }
 
 /// The options for a scan from the app.
@@ -227,6 +260,22 @@ mod tests {
         assert_eq!(f.kind, FinishKind::Failed);
         assert!(f.message.contains("nothing was changed") && f.message.contains("3.20%"));
         assert_eq!(f.warnings, vec!["w".to_string()]);
+    }
+
+    #[test]
+    fn an_unreadable_version_is_plain_words_with_the_reason_kept_apart() {
+        let e = anyhow::Error::new(fm_sync::scan::UnreadableVersion {
+            game_version: "27.2.0.0".into(),
+            detail: "layout fm27-27.1: class_names.club: class .?AVCLUB@db@@ not found in memory".into(),
+        });
+        let f = finished(Err(e), vec![]);
+        assert_eq!(f.kind, FinishKind::UnreadableVersion);
+        assert!(f.message.contains("Football Manager 27.2 ") && f.message.contains("kept"), "{}", f.message);
+        assert!(!f.message.contains("AVCLUB"), "no jargon in the message: {}", f.message);
+        assert!(f.detail.as_deref().unwrap().contains("AVCLUB"));
+        assert_eq!(f.game_version.as_deref(), Some("27.2.0.0"));
+        assert_eq!(short_version("27.1.1.0"), "27.1.1");
+        assert_eq!(short_version("27.0.0.0"), "27.0");
     }
 
     fn outcome(exact: bool) -> ScanOutcome {

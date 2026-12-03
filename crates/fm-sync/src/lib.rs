@@ -24,12 +24,17 @@ pub fn unavailable(err: &anyhow::Error) -> Option<Unavailable> {
     err.chain().find_map(|cause| {
         if matches!(cause.downcast_ref::<MemError>(), Some(MemError::ProcessNotFound(_))) {
             Some(Unavailable::GameNotRunning)
-        } else if cause.downcast_ref::<session::ModuleNotLoaded>().is_some() {
+        } else if cause.downcast_ref::<session::ModuleNotLoaded>().is_some() || cause.downcast_ref::<scan::SaveNotInMemory>().is_some() {
             Some(Unavailable::NoSaveLoaded)
         } else {
             None
         }
     })
+}
+
+/// `Some` if `err` (from [`run_scan`]) means this app cannot read the running game's version.
+pub fn unreadable_version(err: &anyhow::Error) -> Option<&scan::UnreadableVersion> {
+    err.chain().find_map(|cause| cause.downcast_ref::<scan::UnreadableVersion>())
 }
 
 #[cfg(test)]
@@ -50,6 +55,15 @@ mod tests {
         });
         assert_eq!(unavailable(&no_save), Some(Unavailable::NoSaveLoaded));
         assert!(no_save.to_string().contains("is a save loaded?"));
+        // the game is running with its module loaded, but the save is not in memory yet (still loading)
+        let loading = anyhow::Error::new(scan::SaveNotInMemory).context("reading");
+        assert_eq!(unavailable(&loading), Some(Unavailable::NoSaveLoaded));
+        assert!(unreadable_version(&loading).is_none());
+
+        // a game version the layout cannot read is neither, and is found through any context
+        let version = anyhow::Error::new(scan::UnreadableVersion { game_version: "27.2.0.0".into(), detail: "x".into() }).context("scan");
+        assert_eq!(unavailable(&version), None);
+        assert_eq!(unreadable_version(&version).map(|u| u.game_version.as_str()), Some("27.2.0.0"));
 
         // anything else is a real failure, including a denied access
         assert_eq!(unavailable(&anyhow::Error::new(MemError::AccessDenied)), None);

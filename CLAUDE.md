@@ -26,6 +26,10 @@ staff and clubs. Windows first, Mac later.
   (`ScanOutcome.layout_exact`, passed to the window in `ScanFinished`), the scan pill turns amber ("New game version")
   and an amber banner says the app has not been checked with that version (the pill's tooltip names the layout) (`layoutWarning` in `lib/scanBar.ts`; Dismiss hides it until
   the app restarts); the scan is still written, and the Database screen keeps its "no exact match" badge.
+  A scan that finds neither clubs nor players in memory is "No save loaded" (`SaveNotInMemory`: start menu or still
+  loading), whatever the version; one that cannot read the game (players but no clubs, or any read failure with a
+  nearest-match layout) is `UnreadableVersion`: an amber "New game version" banner in plain words, with Details and Copy
+  for the technical reason (`components/VersionBanner.tsx`, `ScanFinished.detail`); nothing is written.
 - Verification status is in `docs/verification.md` and in the layout files (`verified`,
   `unverified_keys`, `_note`). Only the FM27 layout has been checked; FM26 has not.
 - Milestone 1 is closed: the user ended the spot-check at 5 people on 2026-11-10 (1 match, 4 explained
