@@ -42,7 +42,7 @@ export const TRAIT_GROUPS: { title: string; keys: string[] }[] = [
     title: "Movement",
     keys: [
       "gets_forward_whenever_possible", "gets_into_opposition_area", "arrives_late_in_opponents_area", "moves_into_channels",
-      "likes_to_try_to_beat_offside_trap", "plays_with_back_to_goal", "comes_deep_to_get_ball", "likes_ball_played_into_feet",
+      "likes_to_try_to_beat_offside_trap", "does_not_move_into_channels", "plays_with_back_to_goal", "comes_deep_to_get_ball", "likes_ball_played_into_feet",
       "hugs_line", "stays_back_at_all_times",
     ],
   },
@@ -64,7 +64,10 @@ export const TRAIT_GROUPS: { title: string; keys: string[] }[] = [
   { title: "Defending", keys: ["marks_opponent_tightly", "dives_into_tackles", "does_not_dive_into_tackles"] },
   {
     title: "Set pieces and throws",
-    keys: ["tries_long_range_free_kicks", "hits_free_kick_with_power", "possesses_long_flat_throw", "uses_long_throw_to_start_counter_attacks"],
+    keys: [
+      "demands_to_take_free_kicks", "demands_to_take_penalties", "tries_long_range_free_kicks", "hits_free_kick_with_power",
+      "possesses_long_flat_throw", "uses_long_throw_to_start_counter_attacks",
+    ],
   },
   { title: "Character", keys: ["argues_with_officials", "winds_up_opponents", "gets_crowd_going", "will_play_football_as_long_as_possible"] },
 ];

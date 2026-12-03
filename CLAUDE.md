@@ -130,7 +130,7 @@ staff and clubs. Windows first, Mac later.
   below two it closes; the drawer's width follows the number of people, 620 / 830 / 1010 / 1180 px for two to five, by `:has(.cmp[data-cols])` in `styles.css`) with a compact summary (age and position, height and foot merged; shorter reputation labels), roles
   (each one's top three role-and-position pairs; only the single best score of all the role rows is tinted), attributes by
   group (goalkeeping only with a goalkeeper), Personality and Hidden (players; Personality for staff too; folded by default,
-  never judged or coloured) and positions rated 12+ for players, or the summary, attribute groups and Personality for
+  never judged or coloured), Traits (players: a check per trait anyone has, traits everyone shares first and tinted; `traitsSection`) and positions rated 12+ for players, or the summary, attribute groups and Personality for
   staff; the best in each judged row is tinted. Section headings fold away (kept in local storage per kind). A row's label
   orders the people by it: highest first, lowest first, then the original order (`orderBy`, `nextSort`; "Reset order" link;
   not remembered; Value and Wage sort by their numbers, `withText`). In a judged row with three or more numbers the lowest is

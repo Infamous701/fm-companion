@@ -11,6 +11,7 @@ import { preferredJobName, staffJobLabel } from "./jobs";
 import { POSITION_ORDER } from "./panel";
 import { formatScore, rolesFor, topRoles } from "./roles";
 import { jobsFor, topJobs } from "./staffJobs";
+import { TRAIT_KEYS, traitLabel } from "./traits";
 
 /** How many of each player's best roles the sheet lists. */
 const TOP_ROLES_COMPARED = 3;
@@ -39,6 +40,10 @@ export interface CompareRow {
   bestAt?: number[];
   /** The number the gaps are measured to, when it is decided across rows (the best role score of all). */
   top?: number | null;
+  /** A yes/no row (a trait): a check where `text` is not null, nothing where it is. */
+  check?: boolean;
+  /** Everyone compared has it (a trait they share): the row is picked out. */
+  shared?: boolean;
 }
 
 /** The indexes of the people who are worst in a row. Only with three or more numbers: with two, the worst is just "not the best". */
@@ -244,6 +249,8 @@ export function playerSections(profiles: readonly PlayerProfile[], fmt: Formatte
   const hidden = PLAYER_GROUPS.find((g) => g.hiddenInGame)?.keys.filter((k) => k !== "left_foot" && k !== "right_foot") ?? [];
   sections.push(...plainSection("Hidden", hidden, attrs));
 
+  sections.push(...traitsSection(profiles));
+
   const ratings = per((p) => named(p.positions));
   const positions = POSITION_ORDER.filter((pos) => ratings.some((m) => (m.get(pos) ?? 0) >= MIN_POSITION_RATING));
   if (positions.length > 0) {
@@ -253,6 +260,29 @@ export function playerSections(profiles: readonly PlayerProfile[], fmt: Formatte
     });
   }
   return sections;
+}
+
+/**
+ * Traits: a row for every trait anyone compared has, with a check under those who have it. Traits everyone shares
+ * come first and are picked out, then those most of them have, each in the picker's order. Not judged or sortable.
+ */
+export function traitsSection(profiles: readonly { traits?: readonly string[] }[]): CompareSection[] {
+  const held = profiles.map((p) => new Set(p.traits ?? []));
+  const order = (k: string) => (TRAIT_KEYS.includes(k) ? TRAIT_KEYS.indexOf(k) : TRAIT_KEYS.length);
+  const count = (k: string) => held.filter((h) => h.has(k)).length;
+  const keys = [...new Set(profiles.flatMap((p) => p.traits ?? []))].sort((a, b) => count(b) - count(a) || order(a) - order(b));
+  if (keys.length === 0) return [];
+  const rows: CompareRow[] = keys.map((k) => ({
+    key: `trait.${k}`,
+    label: traitLabel(k),
+    values: held.map(() => null),
+    text: held.map((h) => (h.has(k) ? "✓" : null)),
+    judge: false,
+    scale: null,
+    check: true,
+    shared: profiles.length > 1 && count(k) === profiles.length,
+  }));
+  return [{ title: "Traits", rows }];
 }
 
 /** The sections to compare staff: summary, top jobs, and the staff attribute groups. */

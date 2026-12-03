@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlayerProfile, StaffProfile } from "../bindings";
-import { bestIndexes, gapText, isEqualRow, isSortable, MAX_COMPARE, MIN_COMPARE, nextSort, orderBy, playerSections, staffSections, withoutEqualRows, worstIndexes, type Formatters } from "./compare";
+import { bestIndexes, gapText, isEqualRow, isSortable, MAX_COMPARE, MIN_COMPARE, nextSort, orderBy, playerSections, staffSections, traitsSection, withoutEqualRows, worstIndexes, type Formatters } from "./compare";
 
 const fmt: Formatters = { money: (p) => `£${p}`, wage: (w) => `£${w}/wk` };
 
@@ -322,5 +322,26 @@ describe("comparing staff", () => {
     expect(row(s, "age").values).toEqual([null]);
     expect(row(s, "age").text).toEqual([null]);
     expect(row(s, "position").text).toEqual(["ST"]);
+  });
+});
+
+describe("traits in a comparison", () => {
+  it("has a row per trait anyone has, shared ones first and picked out, the rest by how many have them", () => {
+    const [s] = traitsSection([
+      { traits: ["curls_ball", "shoots_with_power", "tries_tricks"] },
+      { traits: ["shoots_with_power", "tries_tricks"] },
+      { traits: ["tries_tricks", "dives_into_tackles", "shoots_with_power"] },
+    ]);
+    expect(s.title).toBe("Traits");
+    expect(s.rows.map((r) => r.label)).toEqual(["Tries Tricks", "Shoots With Power", "Curls Ball", "Dives Into Tackles"]);
+    expect(s.rows.map((r) => r.shared)).toEqual([true, true, false, false]);
+    expect(s.rows[2].text).toEqual(["✓", null, null]);
+    // a check row: never judged, never sortable
+    expect(s.rows.every((r) => r.check && !r.judge && !isSortable(r))).toBe(true);
+  });
+
+  it("is left out when nobody has a trait, and shares nothing with one person", () => {
+    expect(traitsSection([{ traits: [] }, { traits: [] }])).toEqual([]);
+    expect(traitsSection([{ traits: ["curls_ball"] }])[0].rows[0].shared).toBe(false);
   });
 });

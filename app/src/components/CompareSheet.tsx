@@ -29,7 +29,7 @@ import { AttributeRadar, type RadarSeries, type RadarVariant } from "./Attribute
 import { Badge, ListPhoto } from "./Badge";
 import { DrawerSlot } from "./Drawer";
 import { loadJson, saveJson } from "../lib/persist";
-import { ChevronDownIcon, CloseIcon } from "./Icons";
+import { CheckIcon, ChevronDownIcon, CloseIcon } from "./Icons";
 import { GenderMark } from "./GenderMark";
 import { Star } from "./Star";
 
@@ -323,7 +323,7 @@ function Row({ row, dir, onSort }: { row: CompareRow; dir: SortDir | null; onSor
   const isRoleOrJob =
     row.key === "best_role" || row.key.startsWith("role_") || row.key === "best_job" || row.key.startsWith("job_");
   return (
-    <div className="cmp-row">
+    <div className={row.shared ? "cmp-row shared" : "cmp-row"} title={row.shared ? "Everyone compared has this trait" : undefined}>
       {isSortable(row) ? (
         <button
           className={dir ? "cmp-label sortable on" : "cmp-label sortable"}
@@ -348,7 +348,13 @@ function Row({ row, dir, onSort }: { row: CompareRow; dir: SortDir | null; onSor
             className={`${best.has(i) ? "cmp-cell best" : worst.has(i) ? "cmp-cell worst" : "cmp-cell"}${roleLabel ? " cmp-cell-role" : ""}`}
             title={worst.has(i) ? "The lowest in this row" : roleLabel && t ? t : undefined}
           >
-            {t === null ? (
+            {row.check ? (
+              t !== null && (
+                <span className="cmp-check" role="img" aria-label="Has this trait">
+                  <CheckIcon />
+                </span>
+              )
+            ) : t === null ? (
               <span className="muted">—</span>
             ) : roleLabel && v !== null ? (
               <span className="cmp-role-cell">

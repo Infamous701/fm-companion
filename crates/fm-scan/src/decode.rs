@@ -604,9 +604,9 @@ mod tests {
         let at = p + o(&f, "person", "youth_goals");
         f.w8(at, 8);
         // traits: comes deep (bit 19), tries long range passes (43), cuts inside from right wing (58),
-        // and bit 50, which the layout does not name
+        // and bit 48, which the layout does not name
         let at = p + o(&f, "person", "traits");
-        f.w64(at, 1 << 19 | 1 << 43 | 1 << 50 | 1 << 58);
+        f.w64(at, 1 << 19 | 1 << 43 | 1 << 48 | 1 << 58);
 
         let r = PlayerRef { kind: "player", p, class_offset: off, uid: 4242, ca: 128, pa: 130 };
         (f, r)
@@ -633,7 +633,7 @@ mod tests {
         assert!(!rec.not_for_sale);
         assert_eq!((rec.intl_caps, rec.intl_goals), (Some(121), Some(85)));
         assert_eq!((rec.youth_caps, rec.youth_goals), (Some(14), Some(8)));
-        // Named bits only, in bit order; bit 50 has no name in the layout and is skipped.
+        // Named bits only, in bit order; bit 48 has no name in the layout and is skipped.
         assert_eq!(
             rec.traits,
             vec![

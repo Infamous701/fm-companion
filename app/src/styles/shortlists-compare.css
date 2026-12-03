@@ -1045,6 +1045,25 @@ button.cmp-label.on {
 }
 
 /* the best in the row: a soft tint and a bolder number */
+/* a trait row: the check in the accent colour; a trait everyone compared has is picked out */
+.cmp-check {
+  display: inline-flex;
+  color: var(--accent);
+}
+
+.cmp-check svg {
+  display: block;
+}
+
+.cmp-row.shared {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.cmp-row.shared .cmp-label {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .cmp-cell.best {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   font-weight: 700;
