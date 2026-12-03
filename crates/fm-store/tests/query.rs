@@ -1684,7 +1684,7 @@ fn player_profile_includes_chronological_history_for_current_save() {
 #[test]
 fn player_vs_league_benchmarks_against_league_peers() {
     let s = store();
-    let vs = s.player_vs_league(1, None, None).unwrap().expect("player 1 has a club and league");
+    let vs = s.player_vs_league(1, None, false, None, None).unwrap().expect("player 1 has a club and league");
     assert!(vs.sample_size >= 1);
     assert!(!vs.leagues.is_empty());
     assert!(vs.summary.iter().any(|m| m.key == "ca"));
@@ -1694,11 +1694,16 @@ fn player_vs_league_benchmarks_against_league_peers() {
     }
     if let Some(alt) = vs.available_roles.get(1) {
         let switched = s
-            .player_vs_league(1, None, Some((&alt.role, &alt.position)))
+            .player_vs_league(1, None, false, Some((&alt.role, &alt.position)), Some("pa"))
             .unwrap()
             .expect("role switch succeeds");
         assert_eq!(switched.role_name.as_deref(), Some(alt.role.as_str()));
         assert_eq!(switched.role_position.as_deref(), Some(alt.position.as_str()));
+    }
+    // My Squad mode (if a manager club exists in test data)
+    if vs.leagues.iter().any(|l| l.is_my_squad) {
+        let sq = s.player_vs_league(1, None, true, None, None).unwrap().expect("my squad succeeds");
+        assert!(sq.is_my_squad);
     }
 }
 

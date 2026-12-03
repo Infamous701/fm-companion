@@ -8,14 +8,16 @@ use serde::Serialize;
 
 use crate::{Result, Store, roles};
 
-/// One league the user can benchmark this player against (his current division and/or the manager's division).
+/// One benchmark target: the player's division, the manager's division, or the manager's own first-team squad.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct LeagueOption {
     pub competition_uid: u32,
+    pub club_uid: Option<u32>,
     pub name: String,
     pub is_player_league: bool,
     pub is_my_club_league: bool,
+    pub is_my_squad: bool,
 }
 
 /// One metric compared against the positional peer cohort in the selected league.
@@ -33,6 +35,10 @@ pub struct LeagueMetric {
     pub delta: f64,
     /// Percentile rank where `1` means Top 1% and `100` means bottom of the cohort.
     pub top_pct: i64,
+    /// Exact 1-based rank among peers (`1` = best in cohort, ties share the higher rank).
+    pub rank: i64,
+    /// Number of peers ranked against (at least `rank`).
+    pub total: i64,
     /// Upper bound of the bar chart (200 for CA/PA, 20 for role/attributes, peer max for wage).
     pub max_scale: f64,
 }
@@ -62,10 +68,18 @@ pub struct VsLeagueRoleOption {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PlayerVsLeague {
     pub competition_uid: u32,
+    pub is_my_squad: bool,
     pub competition_name: String,
-    /// Human description of the peer group, e.g. `"AMR in LaLiga EA Sports"` or `"Wingers in Premier League"`.
+    /// Human description of the peer group, e.g. `"AMR in LaLiga EA Sports"` or `"Wingers in Paris Saint-Germain"`.
     pub cohort_label: String,
     pub sample_size: i64,
+    /// Active projection mode: `"now"`, `"forecast"`, or `"pa"`.
+    pub mode: String,
+    pub has_forecast: bool,
+    pub has_pa: bool,
+    pub current_ca: i64,
+    pub forecast_ca: Option<i64>,
+    pub potential_pa: i64,
     /// Active role & position used to pick key/preferable attributes, e.g. `"Inside Forward (AMR)"`.
     pub role_label: Option<String>,
     pub role_name: Option<String>,
@@ -178,11 +192,13 @@ fn make_metric(
     max_scale: f64,
 ) -> LeagueMetric {
     let avg = mean(peers);
-    let top_pct = if kind == "attr_low" {
-        top_percent_low(value, peers)
+    let (top_pct, better) = if kind == "attr_low" {
+        (top_percent_low(value, peers), peers.iter().filter(|&&x| x < value - 1e-9).count() as i64)
     } else {
-        top_percent(value, peers)
+        (top_percent(value, peers), peers.iter().filter(|&&x| x > value + 1e-9).count() as i64)
     };
+    let rank = better + 1;
+    let total = (peers.len() as i64).max(rank);
     LeagueMetric {
         key: key.into(),
         label: label.into(),
@@ -192,17 +208,21 @@ fn make_metric(
         league_avg: round1(avg),
         delta: round1(value - avg),
         top_pct,
+        rank,
+        total,
         max_scale,
     }
 }
 
 impl Store {
-    /// Benchmarks one player against first-team positional peers in his own league or the manager's club's league.
+    /// Benchmarks one player against first-team positional peers in his own league, the manager's league, or the manager's squad.
     pub fn player_vs_league(
         &self,
         uid: u32,
         requested_comp: Option<u32>,
+        my_squad: bool,
         requested_role: Option<(&str, &str)>,
+        mode: Option<&str>,
     ) -> Result<Option<PlayerVsLeague>> {
         let player_row = self
             .conn
@@ -264,45 +284,100 @@ impl Store {
             None => None,
         };
 
-        // Build available league choices (deduplicated when player is already in my club's league)
+        let my_club_name: Option<String> = match my_club_uid {
+            Some(cid) => self
+                .conn
+                .query_row("SELECT name FROM club WHERE club_uid = ?1", params![cid], |r| r.get(0))
+                .optional()?,
+            None => None,
+        };
+
+        // Build available benchmark choices (Player's League, My League, My Squad)
         let mut leagues: Vec<LeagueOption> = Vec::new();
         if let Some((cid, name)) = &player_comp {
             let same = my_comp.as_ref().is_some_and(|(mc, _)| mc == cid);
             leagues.push(LeagueOption {
                 competition_uid: *cid,
+                club_uid: None,
                 name: name.clone(),
                 is_player_league: true,
                 is_my_club_league: same,
+                is_my_squad: false,
             });
         }
         if let Some((cid, name)) = &my_comp {
-            if !leagues.iter().any(|l| l.competition_uid == *cid) {
+            if !leagues.iter().any(|l| !l.is_my_squad && l.competition_uid == *cid) {
                 leagues.push(LeagueOption {
                     competition_uid: *cid,
+                    club_uid: None,
                     name: name.clone(),
                     is_player_league: false,
                     is_my_club_league: true,
+                    is_my_squad: false,
                 });
             }
+        }
+        if let (Some(mc), Some(mc_name)) = (my_club_uid, my_club_name) {
+            leagues.push(LeagueOption {
+                competition_uid: 0,
+                club_uid: Some(mc),
+                name: mc_name,
+                is_player_league: false,
+                is_my_club_league: false,
+                is_my_squad: true,
+            });
         }
         if leagues.is_empty() {
             return Ok(None);
         }
 
-        let selected = requested_comp
-            .and_then(|req| leagues.iter().find(|l| l.competition_uid == req))
-            .unwrap_or(&leagues[0])
-            .clone();
+        let selected = if my_squad {
+            leagues.iter().find(|l| l.is_my_squad).unwrap_or(&leagues[0]).clone()
+        } else {
+            requested_comp
+                .and_then(|req| leagues.iter().find(|l| !l.is_my_squad && l.competition_uid == req))
+                .unwrap_or(&leagues[0])
+                .clone()
+        };
 
-        // Player's attributes & positions -> best role and its key/preferable attributes
+        // Player's attributes & positions (with optional Forecast / PA projection from player_profile)
+        let prof = self.player_profile(uid)?;
+        let has_forecast = prof.as_ref().and_then(|p| p.at_forecast.as_ref()).is_some();
+        let has_pa = prof.as_ref().and_then(|p| p.at_pa.as_ref()).is_some();
+        let forecast_ca = prof.as_ref().and_then(|p| p.at_forecast.as_ref()).map(|f| f.target);
+
         let mut attr_st = self.conn.prepare(
             "SELECT a.name, pa.value FROM player_attribute pa
              JOIN attribute a ON a.attribute_id = pa.attribute_id
              WHERE pa.person_uid = ?1",
         )?;
-        let player_attrs: HashMap<String, f64> = attr_st
+        let mut player_attrs: HashMap<String, f64> = attr_st
             .query_map(params![uid], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)? as f64)))?
             .collect::<rusqlite::Result<_>>()?;
+
+        let (active_mode, active_ca) = match mode {
+            Some("forecast") => {
+                if let Some(proj) = prof.as_ref().and_then(|p| p.at_forecast.as_ref()) {
+                    for pv in &proj.attributes {
+                        player_attrs.insert(pv.name.clone(), pv.value as f64);
+                    }
+                    ("forecast".to_string(), proj.target)
+                } else {
+                    ("now".to_string(), ca)
+                }
+            }
+            Some("pa") => {
+                if let Some(proj) = prof.as_ref().and_then(|p| p.at_pa.as_ref()) {
+                    for pv in &proj.attributes {
+                        player_attrs.insert(pv.name.clone(), pv.value as f64);
+                    }
+                    ("pa".to_string(), proj.target)
+                } else {
+                    ("now".to_string(), ca)
+                }
+            }
+            _ => ("now".to_string(), ca),
+        };
 
         let mut pos_st = self
             .conn
@@ -368,17 +443,31 @@ impl Store {
         };
         let target_position = active_role_pos.as_deref().or(best_position.as_deref());
 
-        // Fetch all first-team players of the same gender in the selected competition
-        let mut peer_st = self.conn.prepare(
-            "SELECT DISTINCT pl.person_uid, pl.current_ability, pl.potential_ability, pl.best_position, co.weekly_wage
-             FROM team t
-             JOIN contract co ON co.team_id = t.team_id
-             JOIN person pe ON pe.person_uid = co.person_uid
-             JOIN player pl ON pl.person_uid = pe.person_uid
-             WHERE t.competition_uid = ?1 AND t.team_type = 0 AND pe.is_female = ?2",
-        )?;
+        // Fetch all first-team players of the same gender in the selected league or manager's squad
+        let (peer_sql, peer_filter_id) = if selected.is_my_squad {
+            (
+                "SELECT DISTINCT pl.person_uid, pl.current_ability, pl.potential_ability, pl.best_position, co.weekly_wage
+                 FROM team t
+                 JOIN contract co ON co.team_id = t.team_id
+                 JOIN person pe ON pe.person_uid = co.person_uid
+                 JOIN player pl ON pl.person_uid = pe.person_uid
+                 WHERE t.club_uid = ?1 AND t.team_type = 0 AND pe.is_female = ?2",
+                selected.club_uid.unwrap_or(0),
+            )
+        } else {
+            (
+                "SELECT DISTINCT pl.person_uid, pl.current_ability, pl.potential_ability, pl.best_position, co.weekly_wage
+                 FROM team t
+                 JOIN contract co ON co.team_id = t.team_id
+                 JOIN person pe ON pe.person_uid = co.person_uid
+                 JOIN player pl ON pl.person_uid = pe.person_uid
+                 WHERE t.competition_uid = ?1 AND t.team_type = 0 AND pe.is_female = ?2",
+                selected.competition_uid,
+            )
+        };
+        let mut peer_st = self.conn.prepare(peer_sql)?;
         let all_peers: Vec<(u32, i64, i64, Option<String>, Option<i64>)> = peer_st
-            .query_map(params![selected.competition_uid, is_female as i64], |r| {
+            .query_map(params![peer_filter_id, is_female as i64], |r| {
                 Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
             })?
             .collect::<rusqlite::Result<_>>()?;
@@ -386,10 +475,11 @@ impl Store {
             return Ok(None);
         }
 
-        // Narrow to exact target_position when >= 5 peers, else position group, else all first-team players
+        // Narrow to exact target_position when >= min_peers, else position group, else all first-team players
+        let min_peers = if selected.is_my_squad { 2 } else { 5 };
         let (peers, cohort_label) = if let Some(pos) = target_position {
             let exact: Vec<_> = all_peers.iter().filter(|p| p.3.as_deref() == Some(pos)).cloned().collect();
-            if exact.len() >= 5 {
+            if exact.len() >= min_peers {
                 (exact, format!("{pos} in {}", selected.name))
             } else {
                 let (grp_name, grp_positions) = position_group(pos);
@@ -398,7 +488,7 @@ impl Store {
                     .filter(|p| p.3.as_deref().is_some_and(|bp| grp_positions.contains(&bp)))
                     .cloned()
                     .collect();
-                if grouped.len() >= 5 {
+                if grouped.len() >= min_peers {
                     (grouped, format!("{grp_name} in {}", selected.name))
                 } else {
                     (all_peers, format!("Players in {}", selected.name))
@@ -411,11 +501,16 @@ impl Store {
         let sample_size = peers.len() as i64;
         let peer_uids: HashSet<u32> = peers.iter().map(|p| p.0).collect();
 
-        // Summary metrics: CA, PA, Active Role, Wage
+        // Summary metrics: CA (or Forecast/PA projected CA), PA, Active Role, Wage
         let peer_cas: Vec<f64> = peers.iter().map(|p| p.1 as f64).collect();
         let peer_pas: Vec<f64> = peers.iter().map(|p| p.2 as f64).collect();
+        let ca_label = match active_mode.as_str() {
+            "forecast" => "3Y Forecast CA",
+            "pa" => "Projected Ability (PA)",
+            _ => "Current Ability (CA)",
+        };
         let mut summary = vec![
-            make_metric("ca", "Current Ability (CA)", "ability", "summary", ca as f64, &peer_cas, 200.0),
+            make_metric("ca", ca_label, "ability", "summary", active_ca as f64, &peer_cas, 200.0),
             make_metric("pa", "Potential Ability (PA)", "ability", "summary", pa as f64, &peer_pas, 200.0),
         ];
 
@@ -480,15 +575,29 @@ impl Store {
 
         let mut peer_attr_vals: HashMap<String, Vec<f64>> = HashMap::new();
         {
-            let mut st = self.conn.prepare(
-                "SELECT pa.person_uid, a.name, pa.value
-                 FROM team t
-                 JOIN contract co ON co.team_id = t.team_id
-                 JOIN player_attribute pa ON pa.person_uid = co.person_uid
-                 JOIN attribute a ON a.attribute_id = pa.attribute_id
-                 WHERE t.competition_uid = ?1 AND t.team_type = 0",
-            )?;
-            let rows = st.query_map(params![selected.competition_uid], |r| {
+            let (attr_sql, filter_id) = if selected.is_my_squad {
+                (
+                    "SELECT pa.person_uid, a.name, pa.value
+                     FROM team t
+                     JOIN contract co ON co.team_id = t.team_id
+                     JOIN player_attribute pa ON pa.person_uid = co.person_uid
+                     JOIN attribute a ON a.attribute_id = pa.attribute_id
+                     WHERE t.club_uid = ?1 AND t.team_type = 0",
+                    selected.club_uid.unwrap_or(0),
+                )
+            } else {
+                (
+                    "SELECT pa.person_uid, a.name, pa.value
+                     FROM team t
+                     JOIN contract co ON co.team_id = t.team_id
+                     JOIN player_attribute pa ON pa.person_uid = co.person_uid
+                     JOIN attribute a ON a.attribute_id = pa.attribute_id
+                     WHERE t.competition_uid = ?1 AND t.team_type = 0",
+                    selected.competition_uid,
+                )
+            };
+            let mut st = self.conn.prepare(attr_sql)?;
+            let rows = st.query_map(params![filter_id], |r| {
                 Ok((r.get::<_, u32>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)? as f64))
             })?;
             for row in rows {
@@ -543,15 +652,29 @@ impl Store {
 
             if let Some(tp) = target_pers {
                 let mut peer_pers: [Vec<f64>; 8] = Default::default();
-                let mut st = self.conn.prepare(
-                    "SELECT DISTINCT pe.person_uid, pe.adaptability, pe.ambition, pe.loyalty, pe.pressure,
-                                     pe.professionalism, pe.sportsmanship, pe.temperament, pe.controversy
-                     FROM team t
-                     JOIN contract co ON co.team_id = t.team_id
-                     JOIN person pe ON pe.person_uid = co.person_uid
-                     WHERE t.competition_uid = ?1 AND t.team_type = 0",
-                )?;
-                let rows = st.query_map(params![selected.competition_uid], |r| {
+                let (pers_sql, pers_filter) = if selected.is_my_squad {
+                    (
+                        "SELECT DISTINCT pe.person_uid, pe.adaptability, pe.ambition, pe.loyalty, pe.pressure,
+                                         pe.professionalism, pe.sportsmanship, pe.temperament, pe.controversy
+                         FROM team t
+                         JOIN contract co ON co.team_id = t.team_id
+                         JOIN person pe ON pe.person_uid = co.person_uid
+                         WHERE t.club_uid = ?1 AND t.team_type = 0",
+                        selected.club_uid.unwrap_or(0),
+                    )
+                } else {
+                    (
+                        "SELECT DISTINCT pe.person_uid, pe.adaptability, pe.ambition, pe.loyalty, pe.pressure,
+                                         pe.professionalism, pe.sportsmanship, pe.temperament, pe.controversy
+                         FROM team t
+                         JOIN contract co ON co.team_id = t.team_id
+                         JOIN person pe ON pe.person_uid = co.person_uid
+                         WHERE t.competition_uid = ?1 AND t.team_type = 0",
+                        selected.competition_uid,
+                    )
+                };
+                let mut st = self.conn.prepare(pers_sql)?;
+                let rows = st.query_map(params![pers_filter], |r| {
                     Ok((
                         r.get::<_, u32>(0)?,
                         [
@@ -605,11 +728,19 @@ impl Store {
             }
         }
 
-        // Optional second league (the other league in `leagues`) radar averages for overlay comparison
-        let other_comp_uid = leagues
-            .iter()
-            .find(|l| l.competition_uid != selected.competition_uid)
-            .map(|l| l.competition_uid);
+        // Optional second league radar averages for overlay comparison (when viewing My Squad, overlay My League)
+        let other_comp_uid = if selected.is_my_squad {
+            leagues
+                .iter()
+                .find(|l| !l.is_my_squad && l.is_my_club_league)
+                .or_else(|| leagues.iter().find(|l| !l.is_my_squad))
+                .map(|l| l.competition_uid)
+        } else {
+            leagues
+                .iter()
+                .find(|l| !l.is_my_squad && l.competition_uid != selected.competition_uid)
+                .map(|l| l.competition_uid)
+        };
         let other_league_attr_vals: Option<HashMap<String, Vec<f64>>> = match other_comp_uid {
             Some(other_cid) => {
                 let mut other_peer_st = self.conn.prepare(
@@ -705,9 +836,16 @@ impl Store {
 
         Ok(Some(PlayerVsLeague {
             competition_uid: selected.competition_uid,
+            is_my_squad: selected.is_my_squad,
             competition_name: selected.name,
             cohort_label,
             sample_size,
+            mode: active_mode,
+            has_forecast,
+            has_pa,
+            current_ca: ca,
+            forecast_ca,
+            potential_pa: pa,
             role_label,
             role_name: active_role_name,
             role_position: active_role_pos,

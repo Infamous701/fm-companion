@@ -349,7 +349,7 @@ national_jobs: Array<NationalJob>,
  */
 history: Array<HistoryPoint>, };
 
-export type LeagueOption = { competition_uid: number, name: string, is_player_league: boolean, is_my_club_league: boolean, };
+export type LeagueOption = { competition_uid: number, club_uid: number | null, name: string, is_player_league: boolean, is_my_club_league: boolean, is_my_squad: boolean, };
 
 export type LeagueMetric = { key: string, label: string, 
 /**
@@ -365,6 +365,14 @@ emphasis: string, value: number, league_avg: number, delta: number,
  */
 top_pct: number, 
 /**
+ * Exact 1-based rank among peers (`1` = best in cohort, ties share the higher rank).
+ */
+rank: number, 
+/**
+ * Number of peers ranked against (at least `rank`).
+ */
+total: number, 
+/**
  * Upper bound of the bar chart (200 for CA/PA, 20 for role/attributes, peer max for wage).
  */
 max_scale: number, };
@@ -373,11 +381,15 @@ export type RadarAxis = { key: string, label: string, player: number, league_avg
 
 export type VsLeagueRoleOption = { role: string, position: string, score: number, };
 
-export type PlayerVsLeague = { competition_uid: number, competition_name: string, 
+export type PlayerVsLeague = { competition_uid: number, is_my_squad: boolean, competition_name: string, 
 /**
- * Human description of the peer group, e.g. `"AMR in LaLiga EA Sports"` or `"Wingers in Premier League"`.
+ * Human description of the peer group, e.g. `"AMR in LaLiga EA Sports"` or `"Wingers in Paris Saint-Germain"`.
  */
 cohort_label: string, sample_size: number, 
+/**
+ * Active projection mode: `"now"`, `"forecast"`, or `"pa"`.
+ */
+mode: string, has_forecast: boolean, has_pa: boolean, current_ca: number, forecast_ca: number | null, potential_pa: number, 
 /**
  * Active role & position used to pick key/preferable attributes, e.g. `"Inside Forward (AMR)"`.
  */

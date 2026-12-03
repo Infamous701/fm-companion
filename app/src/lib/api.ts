@@ -87,12 +87,21 @@ export const api = {
   presetSave: (name: string, subject: Subject, def: PresetDef) => call<number>("preset_save", { name, subject, def }),
   presetDelete: (id: number) => call<boolean>("preset_delete", { id }),
   playerProfile: (uid: number) => call<PlayerProfile | null>("player_profile", { uid }),
-  playerVsLeague: (uid: number, competitionUid?: number, role?: string, position?: string) =>
+  playerVsLeague: (
+    uid: number,
+    competitionUid?: number,
+    mySquad?: boolean,
+    role?: string,
+    position?: string,
+    mode?: "now" | "forecast" | "pa",
+  ) =>
     call<PlayerVsLeague | null>("player_vs_league", {
       uid,
       competitionUid: competitionUid ?? null,
+      mySquad: mySquad ?? false,
       role: role ?? null,
       position: position ?? null,
+      mode: mode ?? null,
     }),
   similarPlayers: (uid: number, query?: Partial<SimilarPlayersQuery>) =>
     call<SimilarPlayer[]>("similar_players", {

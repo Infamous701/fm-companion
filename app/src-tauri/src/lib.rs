@@ -237,11 +237,21 @@ fn player_vs_league(
     state: tauri::State<AppState>,
     uid: u32,
     competition_uid: Option<u32>,
+    my_squad: Option<bool>,
     role: Option<String>,
     position: Option<String>,
+    mode: Option<String>,
 ) -> Result<Option<PlayerVsLeague>, String> {
     let req_role = role.as_deref().zip(position.as_deref());
-    with_store(&state, |s| db(s.player_vs_league(uid, competition_uid, req_role)))
+    with_store(&state, |s| {
+        db(s.player_vs_league(
+            uid,
+            competition_uid,
+            my_squad.unwrap_or(false),
+            req_role,
+            mode.as_deref(),
+        ))
+    })
 }
 
 #[tauri::command]

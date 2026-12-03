@@ -39,7 +39,7 @@ function deltaClass(m: LeagueMetric): string {
   return "muted";
 }
 
-function MetricRow({ m, wageFmt }: { m: LeagueMetric; wageFmt: (p: number) => string }) {
+function MetricRow({ m, wageFmt, isSquad = false }: { m: LeagueMetric; wageFmt: (p: number) => string; isSquad?: boolean }) {
   const isAttr = m.kind === "attr" || m.kind === "attr_low";
   const label = isAttr ? titleCase(attributeLabel(m.label)) : m.label;
   const valPct = Math.max(0, Math.min(100, (m.value / m.max_scale) * 100));
@@ -53,6 +53,8 @@ function MetricRow({ m, wageFmt }: { m: LeagueMetric; wageFmt: (p: number) => st
         : effective <= -0.5
           ? "vsl-fill low"
           : "vsl-fill neutral";
+  const rankText = `#${m.rank} of ${m.total}`;
+  const inlineRank = isSquad || m.total <= 10 ? `#${m.rank}/${m.total}` : `Top ${m.top_pct}%`;
 
   return (
     <div className="vsl-row">
@@ -65,14 +67,17 @@ function MetricRow({ m, wageFmt }: { m: LeagueMetric; wageFmt: (p: number) => st
       <strong className="vsl-val">{fmtMetricVal(m, wageFmt)}</strong>
       <div
         className="vsl-track"
-        title={`${label}: ${fmtMetricVal(m, wageFmt)} vs league avg ${fmtMetricAvg(m, wageFmt)} (Top ${m.top_pct}%)`}
+        title={`${label}: ${fmtMetricVal(m, wageFmt)} vs ${isSquad ? "squad" : "league"} avg ${fmtMetricAvg(m, wageFmt)} (${rankText} · Top ${m.top_pct}%)`}
       >
         <div className={fillClass} style={{ width: `${valPct}%` }} />
         <span className="vsl-avg-tick" style={{ left: `${avgPct}%` }} />
       </div>
-      <span className={`vsl-delta ${deltaClass(m)}`}>
+      <span
+        className={`vsl-delta ${deltaClass(m)}`}
+        title={`${rankText} · Top ${m.top_pct}%`}
+      >
         {fmtDelta(m, wageFmt)}
-        <span className="vsl-pct"> · Top {m.top_pct}%</span>
+        <span className="vsl-pct"> · {inlineRank}</span>
       </span>
     </div>
   );
@@ -84,16 +89,18 @@ function MetricRow({ m, wageFmt }: { m: LeagueMetric; wageFmt: (p: number) => st
  */
 export function VsLeagueView({ uid, playerName }: { uid: number; playerName: string }) {
   const { money, dataVersion } = useApp();
-  const [compUid, setCompUid] = useState<number | undefined>(undefined);
+  const [target, setTarget] = useState<{ compUid?: number; mySquad: boolean }>({ mySquad: false });
+  const [mode, setMode] = useState<"now" | "forecast" | "pa">("now");
   const [pickedRole, setPickedRole] = useState<{ role: string; position: string } | null>(null);
   const [showMyLeague, setShowMyLeague] = useState(true);
   const [data, setData] = useState<PlayerVsLeague | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
-  // Reset selected league and role when stepping to another player
+  // Reset selected target, mode, and role when stepping to another player
   useEffect(() => {
-    setCompUid(undefined);
+    setTarget({ mySquad: false });
+    setMode("now");
     setPickedRole(null);
   }, [uid]);
 
@@ -102,7 +109,7 @@ export function VsLeagueView({ uid, playerName }: { uid: number; playerName: str
     setLoading(true);
     setErr(null);
     api
-      .playerVsLeague(uid, compUid, pickedRole?.role, pickedRole?.position)
+      .playerVsLeague(uid, target.compUid, target.mySquad, pickedRole?.role, pickedRole?.position, mode)
       .then((res) => {
         if (!cancelled) {
           setData(res);
@@ -118,7 +125,7 @@ export function VsLeagueView({ uid, playerName }: { uid: number; playerName: str
     return () => {
       cancelled = true;
     };
-  }, [uid, compUid, pickedRole, dataVersion]);
+  }, [uid, target, mode, pickedRole, dataVersion]);
 
   if (loading && !data) {
     return (
@@ -149,9 +156,18 @@ export function VsLeagueView({ uid, playerName }: { uid: number; playerName: str
     .filter((a) => a.emphasis === "key" && a.top_pct >= 65 && a.delta < 0)
     .slice(0, 4);
 
-  const otherLeagueOpt = data.leagues.find((l) => l.competition_uid !== data.competition_uid);
+  const otherLeagueOpt = data.is_my_squad
+    ? data.leagues.find((l) => !l.is_my_squad && l.is_my_club_league) ?? data.leagues.find((l) => !l.is_my_squad)
+    : data.leagues.find((l) => !l.is_my_squad && l.competition_uid !== data.competition_uid);
   const hasOtherLeagueOverlay = otherLeagueOpt != null && data.radar.some((r) => r.other_league_avg != null);
   const otherLeagueShort = otherLeagueOpt?.is_player_league ? "Player's League" : "My League";
+  const activeMode = data.mode as "now" | "forecast" | "pa";
+  const playerLegend =
+    activeMode === "forecast" && data.forecast_ca != null
+      ? `${playerName} (3Y ${data.forecast_ca})`
+      : activeMode === "pa"
+        ? `${playerName} (PA ${data.potential_pa})`
+        : playerName;
 
   const radarSeries: RadarSeries[] = [];
   if (hasOtherLeagueOverlay && showMyLeague) {
@@ -170,7 +186,7 @@ export function VsLeagueView({ uid, playerName }: { uid: number; playerName: str
   });
   radarSeries.push({
     id: "player",
-    label: playerName,
+    label: playerLegend,
     values: data.radar.map((r) => r.player),
     variant: "player",
   });
@@ -189,9 +205,51 @@ export function VsLeagueView({ uid, playerName }: { uid: number; playerName: str
       <div className="vsl-bar">
         <div className="vsl-cohort">
           <strong>{data.cohort_label}</strong>
-          <span className="muted small"> · {data.sample_size} first-team peers · amber tick = league avg</span>
+          <span className="muted small">
+            {" "}
+            · {data.sample_size} {data.is_my_squad ? "squad" : "first-team"} peers · amber tick ={" "}
+            {data.is_my_squad ? "squad" : "league"} avg
+          </span>
         </div>
         <div className="vsl-controls">
+          {(data.has_forecast || data.has_pa) && (
+            <span className="seg" role="radiogroup" aria-label="Player ability mode" onKeyDown={radioGroupKeyDown}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={activeMode === "now"}
+                tabIndex={activeMode === "now" ? 0 : -1}
+                className={activeMode === "now" ? "on" : undefined}
+                onClick={() => setMode("now")}
+              >
+                CA {data.current_ca}
+              </button>
+              {data.has_forecast && data.forecast_ca != null && (
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={activeMode === "forecast"}
+                  tabIndex={activeMode === "forecast" ? 0 : -1}
+                  className={activeMode === "forecast" ? "on" : undefined}
+                  onClick={() => setMode("forecast")}
+                >
+                  Forecast {data.forecast_ca}
+                </button>
+              )}
+              {data.has_pa && (
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={activeMode === "pa"}
+                  tabIndex={activeMode === "pa" ? 0 : -1}
+                  className={activeMode === "pa" ? "on" : undefined}
+                  onClick={() => setMode("pa")}
+                >
+                  PA {data.potential_pa}
+                </button>
+              )}
+            </span>
+          )}
           {data.available_roles.length >= 2 && (
             <select
               className="vsl-role-select"
@@ -210,22 +268,31 @@ export function VsLeagueView({ uid, playerName }: { uid: number; playerName: str
             </select>
           )}
           {data.leagues.length >= 2 && (
-            <span className="seg" role="radiogroup" aria-label="Benchmark league" onKeyDown={radioGroupKeyDown}>
+            <span className="seg" role="radiogroup" aria-label="Benchmark target" onKeyDown={radioGroupKeyDown}>
               {data.leagues.map((l) => {
-                const on = l.competition_uid === data.competition_uid;
-                const label = l.is_player_league ? "Player's League" : "My League";
+                const on = l.is_my_squad
+                  ? data.is_my_squad
+                  : !data.is_my_squad && l.competition_uid === data.competition_uid;
+                const label = l.is_my_squad ? "My Squad" : l.is_player_league ? "Player's League" : "My League";
+                const key = l.is_my_squad ? `squad-${l.club_uid}` : `comp-${l.competition_uid}`;
                 return (
                   <button
-                    key={l.competition_uid}
+                    key={key}
                     type="button"
                     role="radio"
                     aria-checked={on}
                     tabIndex={on ? 0 : -1}
                     className={on ? "on" : undefined}
                     title={l.name}
-                    onClick={() => setCompUid(l.competition_uid)}
+                    onClick={() =>
+                      setTarget(l.is_my_squad ? { mySquad: true } : { compUid: l.competition_uid, mySquad: false })
+                    }
                   >
-                    <Badge kind="competition" uid={l.competition_uid} name={l.name} className="pic-inline" />
+                    {l.is_my_squad ? (
+                      <Badge kind="club" uid={l.club_uid} name={l.name} className="pic-inline" />
+                    ) : (
+                      <Badge kind="competition" uid={l.competition_uid} name={l.name} className="pic-inline" />
+                    )}
                     {label}
                   </button>
                 );
@@ -239,7 +306,7 @@ export function VsLeagueView({ uid, playerName }: { uid: number; playerName: str
         {data.radar.length >= 3 && (
           <section className="card radar-card">
             <div className="card-title">
-              <h2>Shape vs. League</h2>
+              <h2>{data.is_my_squad ? "Shape vs. Squad" : "Shape vs. League"}</h2>
               {hasOtherLeagueOverlay && (
                 <button
                   type="button"
@@ -274,7 +341,7 @@ export function VsLeagueView({ uid, playerName }: { uid: number; playerName: str
           )}
           <div className="vsl-list">
             {data.summary.map((m) => (
-              <MetricRow key={m.key} m={m} wageFmt={wageFmt} />
+              <MetricRow key={m.key} m={m} wageFmt={wageFmt} isSquad={data.is_my_squad} />
             ))}
           </div>
         </section>
@@ -288,7 +355,7 @@ export function VsLeagueView({ uid, playerName }: { uid: number; playerName: str
           </div>
           <div className="vsl-list vsl-attr-grid">
             {data.attributes.map((m) => (
-              <MetricRow key={m.key} m={m} wageFmt={wageFmt} />
+              <MetricRow key={m.key} m={m} wageFmt={wageFmt} isSquad={data.is_my_squad} />
             ))}
           </div>
         </section>
@@ -302,7 +369,7 @@ export function VsLeagueView({ uid, playerName }: { uid: number; playerName: str
           </div>
           <div className="vsl-list vsl-attr-grid">
             {data.personality_hidden.map((m) => (
-              <MetricRow key={m.key} m={m} wageFmt={wageFmt} />
+              <MetricRow key={m.key} m={m} wageFmt={wageFmt} isSquad={data.is_my_squad} />
             ))}
           </div>
         </section>
