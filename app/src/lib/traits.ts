@@ -1,6 +1,8 @@
 // Player traits (the game's preferred moves) and the international record, as the profile shows them.
 // Trait keys come from the layout (`person.traits` bits); the names here are the game's wording.
 
+import type { Filter } from "../bindings";
+
 const TRAIT_LABELS: Record<string, string> = {
   runs_with_ball_through_centre: "Runs With Ball Through Centre",
   likes_to_try_to_beat_offside_trap: "Tries To Beat Offside Trap",
@@ -23,6 +25,141 @@ export function traitLabel(key: string): string {
     .filter((w) => w.length > 0)
     .map((w) => w[0].toUpperCase() + w.slice(1))
     .join(" ");
+}
+
+/** The game's traits by what they are about, every layout key once (`traits.test.ts` checks them against the layout). */
+export const TRAIT_GROUPS: { title: string; keys: string[] }[] = [
+  {
+    title: "Dribbling",
+    keys: [
+      "runs_with_ball_often", "runs_with_ball_rarely", "runs_with_ball_down_left", "runs_with_ball_down_right",
+      "runs_with_ball_through_centre", "cuts_inside_from_left_wing", "cuts_inside_from_right_wing", "cuts_inside_from_both_wings",
+      "knocks_ball_past_opponent", "likes_to_beat_opponent_repeatedly", "tries_tricks", "moves_ball_to_left_foot_before_dribble_attempt",
+      "moves_ball_to_right_foot_before_dribble_attempt", "dwells_on_ball", "brings_ball_out_of_defence", "avoids_using_weaker_foot",
+    ],
+  },
+  {
+    title: "Movement",
+    keys: [
+      "gets_forward_whenever_possible", "gets_into_opposition_area", "arrives_late_in_opponents_area", "moves_into_channels",
+      "likes_to_try_to_beat_offside_trap", "plays_with_back_to_goal", "comes_deep_to_get_ball", "likes_ball_played_into_feet",
+      "hugs_line", "stays_back_at_all_times",
+    ],
+  },
+  {
+    title: "Passing",
+    keys: [
+      "plays_short_simple_passes", "plays_one_twos", "tries_killer_balls_often", "plays_no_through_balls", "tries_long_range_passes",
+      "likes_to_switch_ball_to_other_flank", "crosses_early", "dictates_tempo", "stops_play", "looks_for_pass_rather_than_attempting_to_score",
+      "tries_to_play_way_out_of_trouble", "uses_outside_of_foot",
+    ],
+  },
+  {
+    title: "Shooting",
+    keys: [
+      "shoots_from_distance", "refrains_from_taking_long_shots", "shoots_with_power", "places_shots", "curls_ball",
+      "tries_first_time_shots", "likes_to_round_keeper", "likes_to_lob_keeper", "attempts_overhead_kicks",
+    ],
+  },
+  { title: "Defending", keys: ["marks_opponent_tightly", "dives_into_tackles", "does_not_dive_into_tackles"] },
+  {
+    title: "Set pieces and throws",
+    keys: ["tries_long_range_free_kicks", "hits_free_kick_with_power", "possesses_long_flat_throw", "uses_long_throw_to_start_counter_attacks"],
+  },
+  { title: "Character", keys: ["argues_with_officials", "winds_up_opponents", "gets_crowd_going", "will_play_football_as_long_as_possible"] },
+];
+
+/** The one filter field for traits: a list of keys, each wanted or (with a leading `!`) ruled out. */
+export const TRAITS_FIELD = "traits";
+
+/** A traits filter taken apart: the traits wanted, those ruled out, and whether a player needs all wanted ones. */
+export interface TraitPick {
+  want: string[];
+  not: string[];
+  /** Every wanted trait (`contains`) or at least one (`in`). */
+  all: boolean;
+}
+
+export const NO_TRAITS: TraitPick = { want: [], not: [], all: true };
+
+/** The picks in a traits filter (none when there is no filter, or it is not one). */
+export function traitPick(f: Filter | undefined): TraitPick {
+  if (!f || f.field !== TRAITS_FIELD) return NO_TRAITS;
+  const words = (Array.isArray(f.value) ? f.value : [f.value]).filter((v): v is string => typeof v === "string");
+  const want: string[] = [];
+  const not: string[] = [];
+  for (const w of words) {
+    const [list, key] = w.startsWith("!") ? [not, w.slice(1)] : [want, w];
+    if (key !== "" && !list.includes(key)) list.push(key);
+  }
+  return { want, not, all: f.op !== "in" };
+}
+
+/** The filter for some picks; `null` when nothing is picked. */
+export function traitsFilter(p: TraitPick): Filter | null {
+  if (p.want.length === 0 && p.not.length === 0) return null;
+  return { field: TRAITS_FIELD, op: p.all ? "contains" : "in", value: [...p.want, ...p.not.map((k) => `!${k}`)] };
+}
+
+/** The picks with `key` wanted (`out` false) or ruled out (`out` true); it leaves the other side if it was there. */
+export function withTrait(p: TraitPick, key: string, out: boolean): TraitPick {
+  const want = p.want.filter((k) => k !== key);
+  const not = p.not.filter((k) => k !== key);
+  return out ? { ...p, want, not: [...not, key] } : { ...p, want: [...want, key], not };
+}
+
+/** The picks without `key`. */
+export function withoutTrait(p: TraitPick, key: string): TraitPick {
+  return { ...p, want: p.want.filter((k) => k !== key), not: p.not.filter((k) => k !== key) };
+}
+
+/** Two traits filters as one: the added picks on top of the current ones (its any/all choice wins when it has two or more wanted). */
+export function mergeTraits(current: Filter | undefined, added: Filter): Filter | null {
+  const a = traitPick(added);
+  let p = traitPick(current);
+  for (const k of a.want) p = withTrait(p, k, false);
+  for (const k of a.not) p = withTrait(p, k, true);
+  if (current === undefined || a.want.length > 1) p = { ...p, all: a.all };
+  return traitsFilter(p);
+}
+
+/** The chip: "Traits: Curls Ball", "Traits: Curls Ball, Shoots With Power (all) · not Dives Into Tackles". */
+export function describeTraits(f: Filter): string {
+  const p = traitPick(f);
+  const names = (keys: string[]) => keys.map(traitLabel).join(", ");
+  const not = p.not.length > 0 ? `not ${names(p.not)}` : "";
+  if (p.want.length === 0) return `Traits: ${not}`;
+  const want = p.want.length === 1 ? names(p.want) : `${names(p.want)} (${p.all ? "all" : "any"})`;
+  return `Traits: ${want}${not ? ` · ${not}` : ""}`;
+}
+
+/** Every trait key, in group order. */
+export const TRAIT_KEYS: string[] = TRAIT_GROUPS.flatMap((g) => g.keys);
+
+/**
+ * The traits a word names ("curls", "cuts inside", "dives_into_tackles"): an exact name, else those whose name starts
+ * with it, else those that contain it (by the game's name or the key).
+ */
+export function findTraits(word: string): string[] {
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const w = norm(word);
+  if (w === "") return [];
+  const names = (k: string) => [norm(traitLabel(k)), norm(k)];
+  for (const test of [(n: string) => n === w, (n: string) => n.startsWith(w), (n: string) => n.includes(w)]) {
+    const hits = TRAIT_KEYS.filter((k) => names(k).some(test));
+    if (hits.length > 0) return hits;
+  }
+  return [];
+}
+
+/** The traits whose names contain every typed word, for the picker ("cut left" finds Cuts Inside From Left Wing). */
+export function searchTraits(text: string): string[] {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return TRAIT_KEYS;
+  return TRAIT_KEYS.filter((k) => {
+    const name = traitLabel(k).toLowerCase();
+    return words.every((w) => name.includes(w));
+  });
 }
 
 type IntlRecord = {

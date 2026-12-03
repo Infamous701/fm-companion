@@ -11,10 +11,14 @@
 // it is the global setting in the top bar. Listing: "listed" (for transfer or loan), "listed none",
 // "listed transfer,loan", or just "loan" / "transfer" / "!loan". Columns: "col fin,dri,pac" shows those fields as
 // columns (alone, or among filters: "pa 150- col fin,dri"). Shortlists: "short" (on any list), "!short", or
-// "short:january" (on the list called that; a unique start of the name will do). Pure; unit-tested.
+// "short:january" (on the list called that; a unique start of the name will do). International: "caps 50-",
+// "goals 10-", "ycaps 10-", "uncapped" (no senior caps; "!uncapped" has some). Traits: "trait curls" (has the one trait
+// whose name starts with or contains that; quotes for several words: trait "cuts inside from left"), "!trait dives" (has
+// not); several go into the one traits filter, all of them wanted. Pure; unit-tested.
 
 import type { FieldDef, Filter, Op } from "../bindings";
 import { parseValue } from "./filters";
+import { findTraits, mergeTraits, NO_TRAITS, traitLabel, TRAITS_FIELD, traitsFilter, withTrait } from "./traits";
 import { isListingWord, LISTING_FIELD, standaloneListing, wordsToValues } from "./listing";
 import type { MoneySetting } from "./money";
 import { QUICK_FILTERS, type QuickContext } from "./quick";
@@ -37,6 +41,10 @@ const ALIASES: Record<string, string | string[]> = {
   growth: "forecast_growth",
   pagap: "pa_gap",
   headroom: "pa_gap",
+  intl: "intl_nation",
+  goals: "intl_goals",
+  ycaps: "youth_caps",
+  ygoals: "youth_goals",
 };
 
 /** Lower case, letters and digits only. */
@@ -57,6 +65,16 @@ function names(def: FieldDef): { full: string[]; initials: string[] } {
 }
 
 export type Resolved = { def: FieldDef } | { error: string };
+
+/** A trait word against the game's traits: the one key it names, or an error that names a few when it is not one. */
+export function resolveTrait(word: string): { key: string } | { error: string } {
+  if (norm(word) === "") return { error: "Trait: name a trait, for example trait curls" };
+  const hits = findTraits(word);
+  if (hits.length === 1) return { key: hits[0] };
+  if (hits.length === 0) return { error: `Trait: no trait called "${word}"` };
+  const some = hits.slice(0, 3).map(traitLabel).join(", ");
+  return { error: `Trait: "${word}" matches ${hits.length} traits (${some}${hits.length > 3 ? ", …" : ""}); say more` };
+}
 
 /** Common FM role acronyms for `role <name> <score>` and `col role:<name>`. */
 const ROLE_ALIASES: Record<string, string> = {
@@ -197,6 +215,8 @@ export interface Parsed {
 
 /** "col", "cols", "column", "columns", optionally glued to its list with ":" or "=" ("col:fin,dri"). */
 const COLUMN_TERM = /^(?:cols?|columns?)(?:[:=](.*))?$/i;
+/** "trait" or "traits", optionally glued to the trait's words with ":" or "=" ("trait:cuts"). */
+const TRAIT_TERM = /^traits?(?:[:=](.*))?$/i;
 /** "role", "rolepa", "role_pa", optionally glued to the role name with ":" or "=" ("role:ap 17"). */
 const ROLE_TERM = /^(role_?pa|role)(?:[:=](.*))?$/i;
 
@@ -321,6 +341,29 @@ export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting
           if (hi !== "") push(def, "lte", hi);
         }
       }
+      continue;
+    }
+
+    // "trait cuts", "!trait dives": has (or has not) that trait
+    const traitTerm = TRAIT_TERM.exec(tok);
+    if (traitTerm) {
+      let word = traitTerm[1] ?? "";
+      if (word === "" && i < tokens.length) word = tokens[i++];
+      const r = resolveTrait(word);
+      if ("error" in r) errors.push(r.error);
+      else if (defs.some((d) => d.key === TRAITS_FIELD)) {
+        // several trait words make one filter
+        const at = filters.findIndex((f) => f.field === TRAITS_FIELD);
+        const merged = mergeTraits(at >= 0 ? filters[at] : undefined, traitsFilter(withTrait(NO_TRAITS, r.key, negate))!);
+        if (at >= 0) filters.splice(at, 1);
+        if (merged) filters.push(merged);
+      } else errors.push("Trait: only players have traits");
+      continue;
+    }
+
+    // "uncapped": no senior caps ("!uncapped": at least one)
+    if (norm(tok) === "uncapped" && defs.some((d) => d.key === "caps")) {
+      filters.push(negate ? { field: "caps", op: "gte", value: 1 } : { field: "caps", op: "lte", value: 0 });
       continue;
     }
 
@@ -469,6 +512,14 @@ export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting
 export function mergeFilters(current: Filter[], added: Filter[]): Filter[] {
   let out = [...current];
   for (const a of added) {
+    // a traits filter adds its picks to the one there is
+    if (a.field === TRAITS_FIELD) {
+      const at = out.findIndex((f) => f.field === TRAITS_FIELD);
+      const merged = mergeTraits(at >= 0 ? out[at] : undefined, a);
+      if (at >= 0) out.splice(at, 1, ...(merged ? [merged] : []));
+      else if (merged) out.push(merged);
+      continue;
+    }
     const exclusive = (f: Filter) =>
       f.field === a.field &&
       (f.op === a.op ||

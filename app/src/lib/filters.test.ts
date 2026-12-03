@@ -282,3 +282,12 @@ describe("the my team chip", () => {
     ]);
   });
 });
+
+describe("caps chips", () => {
+  const caps: FieldDef = { key: "caps", label: "Caps", kind: "number", group: "International" };
+  it("read uncapped and capped in words, other limits as numbers", () => {
+    expect(describeFilter({ field: "caps", op: "lte", value: 0 }, caps, DEFAULT_MONEY)).toBe("Uncapped");
+    expect(describeFilter({ field: "caps", op: "gte", value: 1 }, caps, DEFAULT_MONEY)).toBe("Capped");
+    expect(describeFilter({ field: "caps", op: "gte", value: 50 }, caps, DEFAULT_MONEY)).toMatch(/50/);
+  });
+});

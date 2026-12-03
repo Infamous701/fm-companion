@@ -208,3 +208,34 @@ describe("the Shortlists section", () => {
     expect(buildSections([f("name", "Name", "text")]).some((s) => s.title === SHORTLIST_SECTION)).toBe(false);
   });
 });
+
+describe("International and Traits sections", () => {
+  const withIntl = [
+    ...CATALOGUE,
+    d("intl_nation", "text", "International"), d("caps", "number", "International"), d("intl_goals", "number", "International"),
+    d("youth_caps", "number", "International"), d("youth_goals", "number", "International"),
+    { key: "traits", label: "Traits", kind: "text" as const, group: "Traits" },
+  ];
+  const sections = buildSections(withIntl);
+  const keysOf = (t: string) => sections.find((s) => s.title === t)?.defs.map((x) => x.key) ?? [];
+
+  it("puts the international record together after Availability", () => {
+    expect(keysOf("International")).toEqual(["intl_nation", "caps", "intl_goals", "youth_caps", "youth_goals"]);
+    const titles = sections.map((s) => s.title);
+    expect(titles.indexOf("International")).toBe(titles.indexOf("Availability") + 1);
+  });
+
+  it("gives the one traits field its own section, after Personality and out of More", () => {
+    expect(keysOf("Traits")).toEqual(["traits"]);
+    const titles = sections.map((s) => s.title);
+    expect(titles.indexOf("Traits")).toBe(titles.indexOf("Personality") + 1);
+    expect(keysOf("More")).not.toContain("traits");
+    expect(sectionOfField(sections, "traits")).toBe("Traits");
+    expect(activeCount(sections.find((s) => s.title === "Traits")!, [f("traits", "contains", ["curls_ball", "!stops_play"])])).toBe(1);
+  });
+
+  it("has no traits section for staff", () => {
+    const staff = buildSections(withIntl, "staff").map((s) => s.title);
+    expect(staff).not.toContain("Traits");
+  });
+});

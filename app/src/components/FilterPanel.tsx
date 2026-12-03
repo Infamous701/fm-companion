@@ -39,6 +39,8 @@ import { titleCase } from "../lib/titleCase";
 import { ClearIcon } from "./Icons";
 import { Dropdown, type DropdownOption } from "./Dropdown";
 import { SUGGESTED, SuggestList, useSuggestions, withPicked } from "./Suggest";
+import { TraitPicker } from "./TraitPicker";
+import { searchTraits, TRAITS_FIELD } from "../lib/traits";
 
 type Update = (fn: (filters: Filter[]) => Filter[]) => void;
 
@@ -103,6 +105,8 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
     const t = find.trim().toLowerCase();
     if (t === "") return true;
     if (label(d).toLowerCase().includes(t) || d.key.toLowerCase().includes(t)) return true;
+    // the panel's find box reaches a trait by its name
+    if (d.key === TRAITS_FIELD) return searchTraits(t).length > 0;
     if (d.key === STAFF_JOB_FIELD) {
       return staffJobDefs.some((sd) => sd.label.toLowerCase().includes(t) || sd.key.toLowerCase().includes(t));
     }
@@ -360,6 +364,8 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
             {shown.map((d) =>
               d.key === STAFF_JOB_FIELD ? (
                 <StaffJobSuitability key={d.key} defs={staffJobDefs} filters={filters} update={update} />
+              ) : d.key === TRAITS_FIELD ? (
+                <TraitPicker key={d.key} filters={filters} update={update} />
               ) : (
                 <div className={active(d.key) || (d.key === LISTING_FIELD && (active("transfer_listed") || active("listed_for_loan"))) ? "sheet-row on" : "sheet-row"} key={d.key} data-field={d.key}>
                   <span className="sheet-label" title={tip(d, money)}>

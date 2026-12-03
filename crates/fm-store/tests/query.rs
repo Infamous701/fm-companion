@@ -1733,3 +1733,101 @@ fn similar_players_returns_matching_profiles() {
     assert!(matches.iter().all(|m| m.uid != 1));
     assert!(matches.iter().all(|m| (1..=99).contains(&m.similarity)));
 }
+
+// ---- the international record and traits
+
+/// Haaland with 55 caps and two traits, Mbappé with 106 caps and one, John Smith uncapped with a youth record.
+fn store_with_caps_and_traits() -> Store {
+    let mut d = data();
+    for p in d.people.iter_mut() {
+        // the sample gives everyone a youth record and a trait; start from none
+        (p.intl_caps, p.intl_goals, p.youth_caps, p.youth_goals) = (None, None, None, None);
+        if let Some(pl) = p.player.as_mut() {
+            pl.traits.clear();
+        }
+        match p.uid {
+            1 => {
+                (p.intl_caps, p.intl_goals, p.youth_caps, p.youth_goals) = (Some(55), Some(62), Some(3), Some(0));
+                p.player.as_mut().unwrap().traits =
+                    vec![(3, "shoots_with_power".into()), (9, "gets_into_opposition_area".into())];
+            }
+            2 => {
+                (p.intl_caps, p.intl_goals) = (Some(106), Some(66));
+                p.player.as_mut().unwrap().traits = vec![(3, "shoots_with_power".into())];
+            }
+            3 => (p.intl_caps, p.intl_goals, p.youth_caps, p.youth_goals) = (Some(0), Some(0), Some(18), Some(14)),
+            _ => {}
+        }
+    }
+    let mut s = Store::open_in_memory().unwrap();
+    s.write_scan(&d).unwrap();
+    s
+}
+
+fn player_uids(s: &Store, filters: Vec<Filter>) -> Vec<u32> {
+    let mut v: Vec<u32> = s.list_players(&q(filters)).unwrap().rows.iter().map(|r| r.uid).collect();
+    v.sort();
+    v
+}
+
+#[test]
+fn players_filter_and_sort_by_caps_and_goals() {
+    let s = store_with_caps_and_traits();
+    assert_eq!(player_uids(&s, vec![f("caps", Op::Gte, num(50))]), vec![1, 2]);
+    assert_eq!(player_uids(&s, vec![f("caps", Op::Gte, num(100))]), vec![2]);
+    assert_eq!(player_uids(&s, vec![f("intl_goals", Op::Between, list(vec![num(60), num(65)]))]), vec![1]);
+    assert_eq!(player_uids(&s, vec![f("youth_caps", Op::Gte, num(10)), f("caps", Op::Lte, num(0))]), vec![3]);
+    assert_eq!(player_uids(&s, vec![f("youth_goals", Op::Gte, num(1))]), vec![3]);
+    let by_caps = s.list_players(&sorted(vec![f("caps", Op::Gte, num(1))], "caps", true)).unwrap();
+    assert_eq!(by_caps.rows.iter().map(|r| r.uid).collect::<Vec<_>>(), vec![2, 1]);
+}
+
+#[test]
+fn players_filter_by_trait() {
+    let s = store_with_caps_and_traits();
+    let keys = |ks: &[&str]| Value::List(ks.iter().map(|k| Value::Text((*k).into())).collect());
+    let any = |ks: &[&str]| f("traits", Op::In, keys(ks));
+    let all = |ks: &[&str]| f("traits", Op::Contains, keys(ks));
+    assert_eq!(player_uids(&s, vec![any(&["shoots_with_power"])]), vec![1, 2]);
+    assert_eq!(player_uids(&s, vec![f("traits", Op::In, Value::Text("shoots_with_power".into()))]), vec![1, 2]);
+    // all: players with every one; any: with at least one
+    assert_eq!(player_uids(&s, vec![all(&["shoots_with_power", "gets_into_opposition_area"])]), vec![1]);
+    assert_eq!(player_uids(&s, vec![any(&["shoots_with_power", "gets_into_opposition_area"])]), vec![1, 2]);
+    // "!key" rules a trait out, with or without wanted ones
+    assert_eq!(player_uids(&s, vec![all(&["shoots_with_power", "!gets_into_opposition_area"])]), vec![2]);
+    let without = player_uids(&s, vec![any(&["!shoots_with_power"])]);
+    assert!(!without.contains(&1) && !without.contains(&2) && without.contains(&3));
+    // the same key twice counts once for "all"
+    assert_eq!(player_uids(&s, vec![all(&["shoots_with_power", "shoots_with_power"])]), vec![1, 2]);
+    // a well-formed key nobody has matches nobody
+    assert!(player_uids(&s, vec![any(&["tries_tricks"])]).is_empty());
+    // only snake_case keys reach the SQL (and as parameters), only players have traits, and only any/all
+    for bad in ["", "!", "Shoots", "x' OR 1=1 --", "a b"] {
+        assert!(invalid(s.list_players(&q(vec![any(&[bad])]))).contains("trait"), "{bad}");
+    }
+    assert!(invalid(s.list_players(&q(vec![any(&[])]))).contains("at least one"));
+    assert!(invalid(s.list_players(&q(vec![f("traits", Op::Eq, keys(&["shoots_with_power"]))]))).contains("traits"));
+    assert!(invalid(s.list_staff(&q(vec![any(&["shoots_with_power"])]))).contains("only players"));
+    // a column of the keys he has; sorted by how many
+    let page = s.list_players(&Query { columns: vec!["traits".into()], ..sorted(vec![], "traits", true) }).unwrap();
+    assert_eq!(page.rows[0].uid, 1);
+    let mut haaland: Vec<String> = match page.rows[0].extra.get("traits") {
+        Some(Value::Text(t)) => t.split(',').map(String::from).collect(),
+        other => panic!("{other:?}"),
+    };
+    haaland.sort();
+    assert_eq!(haaland, ["gets_into_opposition_area", "shoots_with_power"]);
+}
+
+#[test]
+fn the_field_catalogue_has_one_traits_field() {
+    let s = store_with_caps_and_traits();
+    let defs = s.field_catalogue(Subject::Player).unwrap();
+    let traits: Vec<(&str, &str)> =
+        defs.iter().filter(|d| d.group == "Traits").map(|d| (d.key.as_str(), d.label.as_str())).collect();
+    assert_eq!(traits, vec![("traits", "Traits")]);
+    for key in ["caps", "intl_goals", "youth_caps", "youth_goals"] {
+        assert!(defs.iter().any(|d| d.key == key && d.group == "International"), "{key}");
+    }
+    assert!(s.field_catalogue(Subject::Staff).unwrap().iter().all(|d| d.group != "Traits"));
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { capsText, hasYouthCaps, intlText, traitLabel } from "./traits";
+import { capsText, describeTraits, findTraits, hasYouthCaps, intlText, NO_TRAITS, searchTraits, TRAIT_KEYS, traitLabel, traitPick, traitsFilter, withoutTrait, withTrait } from "./traits";
 
 describe("intlText", () => {
   const r = (intl_caps: number | null, intl_goals: number | null, youth_caps: number | null, youth_goals: number | null) => ({
@@ -55,5 +55,50 @@ describe("capsText", () => {
 
   it("leaves goals out when they were not read", () => {
     expect(capsText(5, null)).toBe("5 caps");
+  });
+});
+
+describe("the traits filter", () => {
+  it("groups every trait the layout names, each once", async () => {
+    const { readFileSync } = await import("node:fs");
+    const layout = JSON.parse(readFileSync(new URL("../../../layouts/fm27-27.0.json", import.meta.url), "utf8"));
+    const named = Object.keys(layout.person.traits.bits).filter((k) => !k.startsWith("_"));
+    expect([...TRAIT_KEYS].sort()).toEqual([...named].sort());
+    expect(new Set(TRAIT_KEYS).size).toBe(TRAIT_KEYS.length);
+  });
+
+  it("takes a filter apart and puts it back", () => {
+    const f = { field: "traits", op: "in" as const, value: ["curls_ball", "!stops_play", "curls_ball"] };
+    expect(traitPick(f)).toEqual({ want: ["curls_ball"], not: ["stops_play"], all: false });
+    expect(traitsFilter(traitPick(f))).toEqual({ field: "traits", op: "in", value: ["curls_ball", "!stops_play"] });
+    expect(traitPick(undefined)).toEqual(NO_TRAITS);
+    expect(traitsFilter(NO_TRAITS)).toBeNull();
+  });
+
+  it("moves a trait between wanted and ruled out, and drops it", () => {
+    let p = withTrait(NO_TRAITS, "curls_ball", false);
+    p = withTrait(p, "stops_play", true);
+    expect(p).toEqual({ want: ["curls_ball"], not: ["stops_play"], all: true });
+    expect(withTrait(p, "curls_ball", true)).toEqual({ want: [], not: ["stops_play", "curls_ball"], all: true });
+    expect(withoutTrait(p, "stops_play")).toEqual({ want: ["curls_ball"], not: [], all: true });
+  });
+
+  it("names a filter on its chip", () => {
+    const chip = (op: "in" | "contains", ...value: string[]) => describeTraits({ field: "traits", op, value });
+    expect(chip("contains", "curls_ball")).toBe("Traits: Curls Ball");
+    expect(chip("contains", "curls_ball", "shoots_with_power", "!dives_into_tackles")).toBe(
+      "Traits: Curls Ball, Shoots With Power (all) · not Dives Into Tackles",
+    );
+    expect(chip("in", "curls_ball", "places_shots")).toBe("Traits: Curls Ball, Places Shots (any)");
+    expect(chip("in", "!stops_play")).toBe("Traits: not Stops Play");
+  });
+
+  it("finds traits by name for the search box and the picker", () => {
+    expect(findTraits("curls")).toEqual(["curls_ball"]);
+    expect(findTraits("dives_into_tackles")).toEqual(["dives_into_tackles"]);
+    expect(findTraits("cuts")).toHaveLength(3);
+    expect(findTraits("")).toEqual([]);
+    expect(searchTraits("cut left")).toEqual(["cuts_inside_from_left_wing"]);
+    expect(searchTraits("  ")).toEqual(TRAIT_KEYS);
   });
 });

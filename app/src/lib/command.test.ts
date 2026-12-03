@@ -364,3 +364,73 @@ describe("shortlists (short ...)", () => {
     expect(suggestFields("team", withInternal).map((d) => d.key)).not.toContain("intl_nation_uid");
   });
 });
+
+describe("international and trait words", () => {
+  const defs: FieldDef[] = [
+    ...DEFS,
+    d("intl_nation", "National team", "text", "International"),
+    d("intl_nation_uid", "National team nation id (internal)", "number", "International"),
+    d("intl_team_type", "National team type (0 senior)", "number", "International"),
+    d("caps", "Caps", "number", "International"),
+    d("intl_goals", "International goals", "number", "International"),
+    d("youth_caps", "Youth caps", "number", "International"),
+    d("youth_goals", "Youth goals", "number", "International"),
+    d("traits", "Traits", "text", "Traits"),
+  ];
+  const parse = (line: string) => parseCommand(line, defs, gbp);
+  const traits = (op: "in" | "contains", ...value: string[]) => ({ field: "traits", op, value });
+
+  it("reads caps, goals and youth caps as numbers", () => {
+    expect(parse("caps 50- goals 10 ycaps -5 ygoals 1").filters).toEqual([
+      { field: "caps", op: "gte", value: 50 },
+      { field: "intl_goals", op: "gte", value: 10 },
+      { field: "youth_caps", op: "lte", value: 5 },
+      { field: "youth_goals", op: "gte", value: 1 },
+    ]);
+    expect(parse("intl brazil").filters).toEqual([{ field: "intl_nation", op: "contains", value: "brazil" }]);
+  });
+
+  it("reads uncapped as no senior caps, and !uncapped as some", () => {
+    expect(parse("uncapped ca 140").filters).toEqual([
+      { field: "caps", op: "lte", value: 0 },
+      { field: "ca", op: "gte", value: 140 },
+    ]);
+    expect(parse("!uncapped").filters).toEqual([{ field: "caps", op: "gte", value: 1 }]);
+  });
+
+  it("finds a trait by its whole name, its start, or a part only it has", () => {
+    expect(parse("trait \"dives into tackles\"").filters).toEqual([traits("contains", "dives_into_tackles")]);
+    expect(parse("trait:curls").filters).toEqual([traits("contains", "curls_ball")]);
+    expect(parse("!trait \"does not dive\"").filters).toEqual([traits("contains", "!does_not_dive_into_tackles")]);
+    expect(parse("trait \"cuts inside from right\" age -23").filters).toEqual([
+      traits("contains", "cuts_inside_from_right_wing"),
+      { field: "age", op: "lte", value: 23 },
+    ]);
+  });
+
+  it("puts several trait words in one filter, all wanted", () => {
+    expect(parse("trait curls trait \"shoots with\" !trait \"dives into\"").filters).toEqual([
+      traits("contains", "curls_ball", "shoots_with_power", "!dives_into_tackles"),
+    ]);
+  });
+
+  it("says which traits a vague word matches, or that none does", () => {
+    const vague = parse("trait cuts");
+    expect(vague.filters).toEqual([]);
+    expect(vague.errors[0]).toMatch(/matches 3 traits \(Cuts Inside From Left Wing, Cuts Inside From Right Wing, Cuts Inside From Both Wings\)/);
+    expect(parse("trait flair").errors[0]).toMatch(/no trait called "flair"/);
+    expect(parseCommand("trait curls", DEFS, gbp).errors[0]).toMatch(/only players have traits/);
+  });
+
+  it("adds typed traits to the traits filter there is", () => {
+    const current = [traits("in", "curls_ball", "places_shots"), { field: "ca", op: "gte" as const, value: 140 }];
+    expect(mergeFilters(current, [traits("contains", "!places_shots", "tries_tricks")])).toEqual([
+      traits("in", "curls_ball", "tries_tricks", "!places_shots"),
+      { field: "ca", op: "gte", value: 140 },
+    ]);
+    expect(mergeFilters([{ field: "ca", op: "gte", value: 140 }], [traits("contains", "curls_ball")])).toEqual([
+      { field: "ca", op: "gte", value: 140 },
+      traits("contains", "curls_ball"),
+    ]);
+  });
+});

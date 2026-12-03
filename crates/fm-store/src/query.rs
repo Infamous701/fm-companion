@@ -371,6 +371,11 @@ const PLAYER_COLS: &[Col] = &[
     col("intl_team_type", "National team type (0 senior)", "International", Number, "(SELECT nt.team_type FROM national_squad ns JOIN national_team nt USING (national_team_id) WHERE ns.person_uid = pe.person_uid ORDER BY nt.team_type LIMIT 1)"),
     // A job at a national team of this nation (schema version 13): how a nation's staff are listed, players who coach too.
     col("intl_job_nation_uid", "National team job, nation id (internal)", "International", Number, "(SELECT nt.nation_uid FROM national_staff nst JOIN national_team nt USING (national_team_id) WHERE nst.person_uid = pe.person_uid ORDER BY nt.team_type LIMIT 1)"),
+    // The international record (schema versions 24 and 25): senior and youth caps and goals.
+    col("caps", "Caps", "International", Number, "pe.intl_caps"),
+    col("intl_goals", "International goals", "International", Number, "pe.intl_goals"),
+    col("youth_caps", "Youth caps", "International", Number, "pe.youth_caps"),
+    col("youth_goals", "Youth goals", "International", Number, "pe.youth_goals"),
     col("value", "Value, pounds (unverified)", "Contract", Number, "pl.value"),
     col("not_for_sale", "Not for sale", "Contract", Bool, "IFNULL(co.not_for_sale, 0)"),
     colc("wage", "Weekly wage, pounds", "Contract", Number, "co.weekly_wage"),
@@ -805,6 +810,10 @@ enum Target {
     StaffJob { job_id: String, at_pa: bool },
     /// A staff member's FM willingness rating in a job (`will.<job_id>`).
     StaffWill { job_index: i64 },
+    /// A player's traits (`traits`, schema version 24): filtered by a list of layout keys, each one either wanted or,
+    /// with a leading `!`, ruled out (`In`: has any wanted one; `Contains`: has every one); as a column, the keys
+    /// the player has, comma-separated; sorted by how many he has.
+    Traits,
     /// Internal Transfer Targets limit (`value_max_or_null` / `wage_max_or_null`): keeps NULLs alongside `<=`.
     MaxOrNull(&'static str),
     /// Internal Transfer Targets realistic reputation ceiling (`realistic_for = <club_uid>`).
@@ -1036,6 +1045,9 @@ fn lookup(conn: &Connection, sp: &Spec, field: &str, list: Option<i64>) -> Resul
             };
         }
     }
+    if field == "traits" {
+        return if sp.subject == Subject::Player { Ok(Target::Traits) } else { invalid(format!("'{field}': only players have traits")) };
+    }
     if field == "shortlisted" || field.starts_with("list.") {
         if sp.subject == Subject::Club {
             return invalid(format!("'{field}': clubs are not on shortlists"));
@@ -1140,6 +1152,56 @@ fn apply_filters(conn: &Connection, sp: &Spec, today: &str, q: &Query, b: &mut B
                     (op, _) => return invalid(format!("filter on '{}': {op:?} is not supported for Bool fields", f.field)),
                 };
                 b.wheres.push(format!("{} {}IN ({})", sp.uid, if on { "" } else { "NOT " }, list_members(list)));
+            }
+            Target::Traits => {
+                // wanted keys (any or all of them) and ruled-out ones ("!key": none of them); bound as parameters
+                let all = match f.op {
+                    Op::In => false,
+                    Op::Contains => true,
+                    op => return invalid(format!("filter on 'traits': {op:?} is not supported (in: any, contains: all)")),
+                };
+                let words: Vec<&str> = match &f.value {
+                    Value::Text(t) => vec![t.as_str()],
+                    Value::List(l) => l
+                        .iter()
+                        .map(|v| match v {
+                            Value::Text(t) => Ok(t.as_str()),
+                            _ => invalid("filter on 'traits': needs trait keys".to_string()),
+                        })
+                        .collect::<Result<_>>()?,
+                    _ => return invalid("filter on 'traits': needs trait keys".to_string()),
+                };
+                let (mut wanted, mut ruled_out) = (Vec::new(), Vec::new());
+                for w in words {
+                    let (key, out) = match w.strip_prefix('!') {
+                        Some(k) => (k, true),
+                        None => (w, false),
+                    };
+                    if key.is_empty() || !key.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_') {
+                        return invalid(format!("filter on 'traits': '{w}' is not a trait key, e.g. cuts_inside_from_left_wing"));
+                    }
+                    let list = if out { &mut ruled_out } else { &mut wanted };
+                    if !list.contains(&key) {
+                        list.push(key);
+                    }
+                }
+                if wanted.is_empty() && ruled_out.is_empty() {
+                    return invalid("filter on 'traits': name at least one trait".to_string());
+                }
+                let marks = |n: usize| vec!["?"; n].join(", ");
+                if !wanted.is_empty() {
+                    let having = if all && wanted.len() > 1 { format!(" GROUP BY person_uid HAVING COUNT(*) = {}", wanted.len()) } else { String::new() };
+                    b.wheres.push(format!(
+                        "{} IN (SELECT person_uid FROM player_trait WHERE trait IN ({}){having})",
+                        sp.uid,
+                        marks(wanted.len())
+                    ));
+                    b.where_params.extend(wanted.iter().map(|k| Sql::Text((*k).to_string())));
+                }
+                if !ruled_out.is_empty() {
+                    b.wheres.push(format!("{} NOT IN (SELECT person_uid FROM player_trait WHERE trait IN ({}))", sp.uid, marks(ruled_out.len())));
+                    b.where_params.extend(ruled_out.iter().map(|k| Sql::Text((*k).to_string())));
+                }
             }
             Target::Members(sql) => {
                 let on = match (f.op, &f.value) {
@@ -1344,6 +1406,7 @@ fn order_by(
             Target::Personality(p) => (format!("pe.{p}"), true, false),
             Target::List(list) => (Target::list_expr(sp, list), false, false),
             Target::Members(sql) => (format!("({} IN ({sql}))", sp.uid), false, false),
+            Target::Traits => (format!("(SELECT COUNT(*) FROM player_trait WHERE person_uid = {})", sp.uid), false, false),
             Target::Added(l) => (added_expr(sp, l), true, false),
             Target::Joined { table, key_column, key, value_column } => {
                 let alias = format!("jsort{i}");
@@ -1498,6 +1561,7 @@ fn fill_extras<T: Extras>(conn: &Connection, sp: &Spec, today: &str, wanted: Vec
             Target::Personality(p) => plain.push((field, format!("pe.{p}"), Number)),
             Target::List(list) => plain.push((field, Target::list_expr(sp, list), Bool)),
             Target::Members(sql) => plain.push((field, format!("({} IN ({sql}))", sp.uid), Bool)),
+            Target::Traits => plain.push((field, format!("(SELECT group_concat(trait, ',') FROM player_trait WHERE person_uid = {})", sp.uid), Text)),
             Target::Added(l) => plain.push((field, added_expr(sp, l), Date)),
             Target::Joined { table, key_column, key, value_column } => match tall.iter_mut().find(|t| t.table == table) {
                 Some(t) => t.keys.push((key, field)),
@@ -1958,6 +2022,10 @@ impl Store {
                     kind: Number,
                 });
             }
+        }
+        // one field for the traits (the window offers the game's traits by name and combines them)
+        if subject == Subject::Player {
+            out.push(FieldDef { key: "traits".into(), label: "Traits".into(), group: "Traits".into(), kind: Text });
         }
         if subject != Subject::Club {
             out.push(FieldDef { key: "shortlisted".into(), label: "On a shortlist".into(), group: "Shortlist".into(), kind: Bool });

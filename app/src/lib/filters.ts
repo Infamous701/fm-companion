@@ -7,6 +7,7 @@ import { wordsCover } from "./clubLevels";
 import { isJobField, jobOfFilter } from "./jobs";
 import { formatDate } from "./format";
 import { describeListing, listingValues } from "./listing";
+import { describeTraits, TRAITS_FIELD } from "./traits";
 import { WAGE_PERIODS, formatMoney, formatWage, unitsPerPound, type MoneySetting } from "./money";
 
 export interface FilterRow {
@@ -219,6 +220,10 @@ export function describeFilter(f: Filter, def: FieldDef, money: MoneySetting, my
   }
   // team type 0 is the first team (the Versus tab's "Show all" asks for it)
   if (f.field === "team_type" && f.op === "eq" && f.value === 0) return "First team only";
+  // the search box's "uncapped" and "!uncapped"
+  if (f.field === "caps" && f.op === "lte" && f.value === 0) return "Uncapped";
+  if (f.field === "caps" && f.op === "gte" && f.value === 1) return "Capped";
+  if (f.field === TRAITS_FIELD) return describeTraits(f);
   if (f.field === "realistic_for") {
     return myClub?.name && f.value === myClub.uid ? `Realistic for ${myClub.name}` : "Realistic";
   }

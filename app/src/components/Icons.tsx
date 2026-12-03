@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import {
   Check,
+  Minus,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -74,6 +75,7 @@ export const HideItemIcon = icon(EyeOff, 14);
 export const ResetItemIcon = icon(RotateCcw, 14);
 /** The small plus on a filter chip that offers the field as a column. */
 export const PlusIcon = icon(Plus, 12);
+export const MinusIcon = icon(Minus, 12);
 /** The small cross at the end of a box that empties it. */
 export const ClearIcon = icon(X, 12);
 export const SlidersIcon = icon(SlidersHorizontal, 16);

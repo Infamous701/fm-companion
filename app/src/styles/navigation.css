@@ -933,6 +933,130 @@
   background: var(--accent-soft);
 }
 
+/* the Traits section: one box over the whole width, the picked traits as chips under it */
+.trait-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.filter-panel .trait-picker .suggest {
+  max-width: none;
+}
+
+.trait-drop {
+  max-height: 20em;
+}
+
+/* a group's name in the list: not a choice */
+.trait-group {
+  padding: 8px 8px 2px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.trait-option {
+  display: flex;
+  align-items: center;
+  border-radius: 5px;
+}
+
+.trait-option.active,
+.trait-option:hover {
+  background: var(--accent-soft);
+}
+
+.trait-option .suggest-item {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+}
+
+/* "rule out": shown on the row under the cursor */
+.trait-out {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  visibility: hidden;
+}
+
+.trait-option.active .trait-out,
+.trait-option:hover .trait-out {
+  visibility: visible;
+}
+
+.trait-out:hover {
+  color: var(--bad);
+  background: var(--bad-bg);
+}
+
+.trait-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.trait-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 2px 4px 2px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
+.trait-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ruled out: red, like the other "not" marks */
+.trait-chip.out {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+.trait-chip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+}
+
+.trait-chip button:hover,
+.trait-chip button:focus-visible {
+  opacity: 1;
+  background: var(--sunken);
+}
+
 .fp-scrim {
   display: none;
 }

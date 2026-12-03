@@ -23,6 +23,7 @@ const LAYOUT: { title: string; keys: string[] }[] = [
   { title: "Reputation", keys: ["current_reputation", "world_reputation", "home_reputation"] },
   { title: "Contract", keys: ["club", "division", "has_contract", "value", "wage", "expires", "release_clause"] },
   { title: "Availability", keys: ["listing", "listed_by_request", "not_for_sale"] },
+  { title: "International", keys: ["intl_nation", "caps", "intl_goals", "youth_caps", "youth_goals"] },
 ];
 
 /** The virtual field representing the staff job suitability & willingness picker in the Job section. */
@@ -87,6 +88,10 @@ export function buildSections(all: FieldDef[], subject: Subject = "player"): Sec
   }
   if (!staff && !club) out.push({ title: "Position ratings", defs: pick(POSITION_ORDER.map((p) => `pos.${p}`)) });
   if (!staff && !club) out.push(personality());
+  // the player's traits (preferred moves), A to Z; a player's own thing, not part of the International section
+  if (!staff && !club) {
+    out.push({ title: "Traits", defs: pick(["traits"]) });
+  }
   // Roles are clubbed under Best position in Ability, and staff job ratings/willingness under Job, so keep them out of "More".
   // Preferred job, best job, and best job score remain as table columns, but are omitted from staff filters.
   const staffHidden = new Set(["preferred_job", "best_job", "best_job_score"]);

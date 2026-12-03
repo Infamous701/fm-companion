@@ -7,6 +7,10 @@ import { isTopRating, ratingBand, type Band } from "./ratings";
 import { formatScore } from "./roles";
 import { shortHeading } from "./shortNames";
 import { titleCase } from "./titleCase";
+import { traitLabel, TRAIT_KEYS, TRAITS_FIELD } from "./traits";
+
+/** Where a trait sits in the picker (unknown keys last). */
+const traitOrder = (k: string) => (TRAIT_KEYS.includes(k) ? TRAIT_KEYS.indexOf(k) : TRAIT_KEYS.length);
 
 /** Extra context shown in tooltips on filter labels and column headers. */
 export const FIELD_HINTS: Record<string, string> = {
@@ -84,6 +88,10 @@ export function showValue(def: FieldDef, value: Value | undefined): Shown {
       band: rated ? ratingBand(bandVal) : null,
       top: rated && isTopRating(bandVal),
     };
+  }
+  // the traits column: the keys he has, named, in the picker's order
+  if (typeof value === "string" && def.key === TRAITS_FIELD) {
+    return plain(value.split(",").filter(Boolean).sort((x, y) => traitOrder(x) - traitOrder(y)).map(traitLabel).join(", "));
   }
   if (typeof value === "string") return plain(def.kind === "date" ? formatDate(value) : value);
   return plain(value.map((v) => (typeof v === "object" ? "" : String(v))).join(", "));
