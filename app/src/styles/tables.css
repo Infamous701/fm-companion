@@ -1991,6 +1991,9 @@ table.list td .sub.clip {
 
 /* Vs. League tab: division positional benchmark bars */
 .vsl-view {
+  /* below the peer average: an orange amber, mostly --bad with some --warn, so it stays apart from the yellow
+     (--warn) of about-average bars */
+  --vsl-low: color-mix(in srgb, var(--warn) 30%, var(--bad));
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -2016,21 +2019,237 @@ table.list td .sub.clip {
   gap: 8px;
 }
 
-.vsl-role-select {
-  height: 28px;
-  padding: 2px 8px;
-  border-radius: 6px;
+/* the profile's tabs, with the Versus tab's switches on the right of the same row */
+.prof-tabs-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.prof-tabs-tools:empty {
+  display: none;
+}
+
+.vsl-pickers {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* on the Versus tab the row takes the cards' columns: the role picker starts at the Overall card's left edge,
+   the league picker sits at the right */
+.prof-tabs-row:has(.prof-tabs-tools:not(:empty)) {
+  display: grid;
+  grid-template-columns: minmax(340px, 430px) 1fr;
+  column-gap: 12px;
+  align-items: end;
+}
+
+.prof-tabs-row > .prof-tabs {
+  justify-self: start;
+}
+
+.prof-tabs-tools .vsl-controls,
+.prof-tabs-tools .vsl-pickers {
+  display: flex;
+  width: 100%;
+}
+
+.prof-tabs-tools .vsl-pickers > .seg {
+  margin-left: auto;
+}
+
+.drawer:not(.full) .prof-tabs-row:has(.prof-tabs-tools:not(:empty)) {
+  display: flex;
+}
+
+@media (max-width: 960px) {
+  .prof-tabs-row:has(.prof-tabs-tools:not(:empty)) {
+    display: flex;
+  }
+}
+
+/* beside the Shape card's title while the Overall card shows the 3-year forecast or PA */
+.vsl-mode-tag {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
   border: 1px solid var(--border-strong);
-  background: var(--sunken);
-  color: var(--text);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+  cursor: help;
+}
+
+/* who the player is measured against, under a card's title */
+.vsl-cohort {
+  margin: -4px 0 8px;
+  font-size: 0.8rem;
+}
+
+/* the Overall card's rows in two columns: ability on the left; role, age and wage on the right */
+.vsl-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 24px;
+}
+
+.vsl-summary-card .vsl-summary-grid .vsl-row {
+  grid-template-columns: minmax(0, 118px) 46px minmax(40px, 1fr) max-content;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+
+/* CA, 3Y Forecast CA and PA are also the switch for the whole tab: the picked one is outlined like a selected chip */
+.vsl-summary-card .vsl-row.vsl-pick {
+  width: 100%;
+  margin: 0 -6px;
+  padding-left: 6px;
+  padding-right: 6px;
+  box-sizing: content-box;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
+  text-align: left;
   cursor: pointer;
 }
 
-.vsl-role-select:focus-visible {
+.vsl-summary-card .vsl-row.vsl-pick:hover {
+  background: var(--raised);
+}
+
+.vsl-summary-card .vsl-row.vsl-pick.on {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent);
+  font-weight: 600;
+}
+
+.vsl-summary-card .vsl-row.vsl-pick:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: -1px;
+  outline-offset: -2px;
+}
+
+.drawer:not(.full) .vsl-summary-grid {
+  grid-template-columns: 1fr;
+}
+
+@media (max-width: 960px) {
+  .vsl-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* the role ranking among the peers, under the summary rows */
+.vsl-ladder {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.vsl-ladder h3 {
+  margin: 0 0 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+/* one grid for the whole list, each row a subgrid of it: a column is as wide as its widest entry, so every gap
+   between columns is the same (rank, star and compare, name, club, CA, 3Y CA, PA, age, value, contract, score) */
+.vsl-ladder ol {
+  display: grid;
+  grid-template-columns: auto auto fit-content(16rem) minmax(0, 1fr) auto auto auto auto auto auto auto;
+  column-gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vsl-ladder li {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: 4px 14px 4px 8px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+}
+
+.vsl-ladder li.on {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+/* the star and the compare button side by side */
+.vsl-ladder-cmp {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* the column names over the rows (age, value, score) */
+.vsl-ladder li.vsl-ladder-head {
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 0.7rem;
+  color: var(--faint);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.vsl-ladder-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the heading of the ability the tab is showing (CA, 3Y CA or PA) */
+.vsl-ladder li.vsl-ladder-head .vsl-ladder-num.on {
+  color: var(--text);
+}
+
+.vsl-ladder-rank,
+.vsl-ladder-score {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.vsl-ladder-rank {
+  color: var(--muted);
+}
+
+.vsl-ladder-name,
+.vsl-ladder-club {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the link to the whole ranking in Players, under the rows */
+.vsl-ladder-all {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+}
+
+.vsl-ladder-all .link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.vsl-ladder li.vsl-ladder-gap {
+  padding-top: 0;
+  padding-bottom: 0;
+  color: var(--faint);
+  line-height: 1;
 }
 
 /* Similar Players tab */
@@ -2211,10 +2430,11 @@ table.list td .sub.clip {
   color: var(--ok);
 }
 
+/* a key attribute well below the average: the same amber as a below-average bar */
 .vsl-pill.warn {
-  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
-  background: color-mix(in srgb, var(--warn) 14%, transparent);
-  color: var(--warn);
+  border-color: color-mix(in srgb, var(--vsl-low) 45%, transparent);
+  background: color-mix(in srgb, var(--vsl-low) 14%, transparent);
+  color: var(--vsl-low);
 }
 
 .vsl-list {
@@ -2297,6 +2517,19 @@ table.list td .sub.clip {
   white-space: nowrap;
 }
 
+/* the same colours as a picked role's key and preferable attributes in the profile's Attributes card */
+.vsl-tag.key {
+  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+}
+
+.vsl-tag.pref {
+  border-color: color-mix(in srgb, var(--info) 45%, transparent);
+  background: color-mix(in srgb, var(--info) 14%, transparent);
+  color: var(--info);
+}
+
 .vsl-val {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -2315,16 +2548,18 @@ table.list td .sub.clip {
   border-radius: 999px;
 }
 
+/* against the peer average: green above it, yellow about level (or where neither way is better: age, wage),
+   amber below it */
 .vsl-fill.good {
   background: var(--ok);
 }
 
-.vsl-fill.low {
+.vsl-fill.neutral {
   background: var(--warn);
 }
 
-.vsl-fill.neutral {
-  background: var(--info);
+.vsl-fill.low {
+  background: var(--vsl-low);
 }
 
 .vsl-avg-tick {
@@ -2333,7 +2568,8 @@ table.list td .sub.clip {
   bottom: -3px;
   width: 2.5px;
   border-radius: 2px;
-  background: var(--warn);
+  /* the text colour, so it shows on every bar colour */
+  background: var(--text);
   transform: translateX(-50%);
 }
 

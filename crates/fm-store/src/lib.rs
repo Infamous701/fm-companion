@@ -64,7 +64,7 @@ pub use user::{
     PersonLists, Preset, PresetDef, Shortlist, ShortlistEntry, MAX_BULK, MAX_LIST_NAME, MAX_NOTE,
 };
 pub use similar::{SimilarPlayer, SimilarPlayersQuery};
-pub use vs_league::{LeagueMetric, LeagueOption, PlayerVsLeague, RadarAxis, VsLeagueRoleOption};
+pub use vs_league::{LadderEntry, LeagueMetric, LeagueOption, PlayerVsLeague, RadarAxis, VsLeagueRoleOption};
 
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");

@@ -101,7 +101,8 @@ pub fn role_scores_with_forecast(
         _ => None,
     };
     let at_forecast = match (age_years, forecast_ca) {
-        (Some(age), Some(f_ca)) if f_ca > ca => basis
+        // a decline is projected too (an older player's forecast is often below his CA), like the profile's
+        (Some(age), Some(f_ca)) if f_ca != ca => basis
             .and_then(|pos| projected_attributes(pos, age, ca, f_ca, attributes))
             .and_then(|(_, projected)| roles::rate(&projected, ratings)),
         _ => None,
@@ -125,4 +126,33 @@ pub fn role_scores_with_forecast(
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const OUTFIELD: &[&str] = &[
+        "crossing", "dribbling", "finishing", "first_touch", "heading", "long_shots", "marking", "passing", "tackling",
+        "technique", "corners", "free_kicks", "long_throws", "penalty_taking", "aggression", "anticipation", "bravery",
+        "composure", "concentration", "decisions", "determination", "flair", "leadership", "off_the_ball", "positioning",
+        "teamwork", "vision", "work_rate", "acceleration", "agility", "balance", "jumping_reach", "natural_fitness",
+        "pace", "stamina", "strength", "left_foot", "right_foot",
+    ];
+
+    #[test]
+    fn a_forecast_below_ca_scores_lower_not_nothing() {
+        let attributes: HashMap<String, f64> = OUTFIELD.iter().map(|k| (k.to_string(), 14.0)).collect();
+        let ratings: HashMap<String, i64> = [("ST".to_string(), 20)].into_iter().collect();
+        let declining = role_scores_with_forecast(&attributes, &ratings, Some("ST"), 150, 155, Some(32.0), Some(130));
+        let st = declining.iter().filter(|r| r.position == "ST").collect::<Vec<_>>();
+        assert!(!st.is_empty());
+        for r in &st {
+            let f = r.score_forecast.unwrap_or_else(|| panic!("{} has no forecast score", r.role));
+            assert!(f < r.score, "{}: forecast {f} not below today's {}", r.role, r.score);
+        }
+        // no change forecast: nothing stored (the list falls back to today's score)
+        let level = role_scores_with_forecast(&attributes, &ratings, Some("ST"), 150, 155, Some(32.0), Some(150));
+        assert!(level.iter().all(|r| r.score_forecast.is_none()));
+    }
 }

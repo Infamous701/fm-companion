@@ -303,11 +303,19 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
       setOpenUid(request.uid);
       return;
     }
+    // a new list from elsewhere (a profile's "Show all", the Squad screen) is what the user wants to see: close the
+    // profile drawer in front of it
+    if (request.replace) setOpenUid(null);
     // (a line of only `col ...` has no filters: leave the filters, and the page, alone)
     if (request.filters.length > 0) updateFilters((list) => (request.replace ? request.filters : mergeFilters(list, request.filters)));
     // columns to show: queued until the field list is here (the table may have just opened, with nothing loaded)
     if (request.columns && request.columns.length > 0) setPendingColumns((p) => [...p, ...(request.columns ?? [])]);
-  }, [request, updateFilters]);
+    // a sort the request asked for (a full ranking: best first by its score)
+    if (request.sort) {
+      setSortsState([request.sort]);
+      saveJson(`${store}.sort`, [request.sort]);
+    }
+  }, [request, updateFilters, store]);
   useEffect(() => {
     if (!defs || pendingColumns.length === 0) return;
     const wanted = pendingColumns.filter((k) => byKey.has(k));

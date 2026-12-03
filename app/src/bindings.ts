@@ -363,7 +363,7 @@ export type LeagueOption = { competition_uid: number, club_uid: number | null, n
 
 export type LeagueMetric = { key: string, label: string, 
 /**
- * `"ability"`, `"role"`, `"attr"`, or `"wage"`.
+ * `"ability"`, `"role"`, `"attr"`, `"attr_low"`, `"age"` (ranked youngest first), `"rep"` (reputation) or `"wage"`.
  */
 kind: string, 
 /**
@@ -391,11 +391,45 @@ export type RadarAxis = { key: string, label: string, player: number, league_avg
 
 export type VsLeagueRoleOption = { role: string, position: string, score: number, };
 
+export type LadderEntry = { person_uid: number, name: string, club_uid: number | null, club_name: string | null, score: number, 
+/**
+ * Whole years on the game date; None without a birth date.
+ */
+age: number | null, 
+/**
+ * The game's value in pounds (as the profile, unverified); None where the game stores none.
+ */
+value: number | null, ca: number | null, 
+/**
+ * The 3-year forecast CA, CA where there is none (as the Players list).
+ */
+forecast_ca: number | null, pa: number | null, 
+/**
+ * The contract's last day (YYYY-MM-DD); None without a contract.
+ */
+contract_end: string | null, 
+/**
+ * 1-based; ties share the higher rank.
+ */
+rank: number, 
+/**
+ * 1-based row in the whole ranking (unlike `rank`, never shared), so a jump means rows were left out.
+ */
+place: number, is_player: boolean, };
+
 export type PlayerVsLeague = { competition_uid: number, is_my_squad: boolean, competition_name: string, 
 /**
  * Human description of the peer group, e.g. `"AMR in LaLiga EA Sports"` or `"Wingers in Paris Saint-Germain"`.
  */
-cohort_label: string, sample_size: number, 
+cohort_label: string, 
+/**
+ * The best positions the peers were picked by (one, or a group); empty when every player counts.
+ */
+cohort_positions: Array<string>, 
+/**
+ * Peers are the player's own gender.
+ */
+is_female: boolean, sample_size: number, 
 /**
  * Active projection mode: `"now"`, `"forecast"`, or `"pa"`.
  */
@@ -415,7 +449,12 @@ personality_hidden: Array<LeagueMetric>,
 /**
  * 8-axis FM octagon averages (player, selected league peers, and optionally the other league's peers).
  */
-radar: Array<RadarAxis>, };
+radar: Array<RadarAxis>, 
+/**
+ * The peer ranking for the active role: the leader, then the player with one either side (the top four when
+ * he is in the top three; ranks jump where rows are left out). Empty when there is no role to rank by.
+ */
+ladder: Array<LadderEntry>, };
 
 export type SimilarPlayersQuery = { younger: boolean, cheaper: boolean, exclude_my_club: boolean, limit: number | null, };
 

@@ -1,7 +1,7 @@
 // The search box in the top bar. What is typed is either filters ("pa 150- age -21") or a name to look
 // up ("odegaard", "#85139014", "p:smith"). Pure; unit-tested.
 
-import type { FieldDef, Filter, PersonHit, PlaceHit } from "../bindings";
+import type { FieldDef, Filter, PersonHit, PlaceHit, Sort } from "../bindings";
 import { parseCommand, resolveField, tokenize, type Parsed } from "./command";
 import type { Gender } from "./gender";
 import type { MoneySetting } from "./money";
@@ -11,7 +11,7 @@ import type { QuickContext } from "./quick";
 export type PlayersAsk =
   | { kind: "open"; uid: number }
   /** Add (or replace, when `replace` is true) these filters, and show these fields as columns (keys; none when the line had no `col` term). */
-  | { kind: "filters"; filters: Filter[]; columns?: string[]; replace?: boolean };
+  | { kind: "filters"; filters: Filter[]; columns?: string[]; replace?: boolean; sort?: Sort };
 export type PlayersRequest = PlayersAsk & { nonce: number };
 
 /** What the search box can ask for: something on the Players screen, or a profile on the Staff or Clubs screen. */

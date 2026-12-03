@@ -60,6 +60,9 @@ fn hash_player_attrs(attr_ids: &[i64], attrs: &[u8], pos_keys: &[String], positi
 }
 
 #[allow(clippy::too_many_arguments)]
+/// The version of the role scoring that `hash_player_roles` mixes in.
+const ROLE_SCORES_VERSION: u8 = 2;
+
 fn hash_player_roles(
     attrs_hash: i64,
     ca: u16,
@@ -75,6 +78,9 @@ fn hash_player_roles(
     club_avg_ca: Option<f64>,
 ) -> i64 {
     let mut h = fnv1a_init();
+    // bumped when the scoring itself changes, so the next scan rescores every player once
+    // (2: forecasts below CA are scored, not skipped)
+    h = fnv1a_bytes(h, &[ROLE_SCORES_VERSION]);
     h = fnv1a_bytes(h, &attrs_hash.to_le_bytes());
     h = fnv1a_bytes(h, &ca.to_le_bytes());
     h = fnv1a_bytes(h, &pa.to_le_bytes());

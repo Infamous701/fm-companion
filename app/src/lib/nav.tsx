@@ -3,7 +3,7 @@
 // name is plain text and not a link.
 
 import { createContext, useContext } from "react";
-import type { Filter } from "../bindings";
+import type { Filter, Sort } from "../bindings";
 
 export interface Nav {
   /** Opens this player's profile. */
@@ -12,8 +12,8 @@ export interface Nav {
   openClub?: (uid: number) => void;
   /** Opens this nation's national teams on the Nations screen. */
   openNation?: (uid: number) => void;
-  /** Opens the Players screen with these filters and optional extra columns. */
-  openPlayers?: (filters: Filter[], columns?: string[]) => void;
+  /** Opens the Players screen with these filters, optional extra columns and an optional sort. */
+  openPlayers?: (filters: Filter[], columns?: string[], sort?: Sort) => void;
   /** Opens the Staff screen with these filters and optional extra columns. */
   openStaff?: (filters: Filter[], columns?: string[]) => void;
 }

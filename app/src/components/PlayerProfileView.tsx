@@ -341,6 +341,8 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
   const { unverified, dataVersion } = useApp();
   const isFull = useContext(DrawerFull);
   const [tab, setTab] = useState<"overview" | "progress" | "league">("overview");
+  // the element beside the tabs where the Versus tab puts its switches (state, so the tab re-renders once it exists)
+  const [tabTools, setTabTools] = useState<HTMLDivElement | null>(null);
   const progressSummary = summarizeProgress(pr.history);
   const caDelta = progressSummary?.caDelta ?? 0;
   const values = new Map(pr.attributes.map((a) => [a.name, a.value]));
@@ -493,6 +495,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
         }
       />
 
+      <div className="prof-tabs-row">
       <div className="prof-tabs" role="tablist" aria-label="Player profile sections" onKeyDown={radioGroupKeyDown}>
         <button
           type="button"
@@ -530,6 +533,9 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
           Versus
         </button>
       </div>
+      {/* the Versus tab puts its switches here, beside the tabs */}
+      <div className="prof-tabs-tools" ref={setTabTools} />
+      </div>
 
       {tab === "progress" ? (
         <ProgressView
@@ -539,7 +545,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
           currentClub={pr.person.contract?.club ?? null}
         />
       ) : tab === "league" ? (
-        <VsLeagueView uid={pr.person.uid} playerName={pr.person.name} />
+        <VsLeagueView uid={pr.person.uid} playerName={pr.person.name} toolsSlot={tabTools} />
       ) : (
         <div className={isFull ? "prof-overview-full" : undefined}>
           <PositionsRolesCard

@@ -1661,6 +1661,7 @@ table.list th.dragging .col-resize {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
+  align-self: stretch;
   text-align: center;
 }
 
@@ -1668,7 +1669,7 @@ table.list th.dragging .col-resize {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 6px 0 4px;
+  padding: 9px 6px 7px;
   border: 1px solid var(--border);
   border-radius: 10px;
 }

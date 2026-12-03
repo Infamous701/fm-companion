@@ -115,6 +115,12 @@ describe("chips", () => {
   const eur = DEFAULT_MONEY;
   const f = (field: string, op: FilterRow["op"], value: Filter["value"]): Filter => ({ field, op, value });
 
+  it("says first team only for team type 0", () => {
+    const tt = def("team_type", "number", "Team type (0 first team)");
+    expect(describeFilter(f("team_type", "eq", 0), tt, eur)).toBe("First team only");
+    expect(describeFilter(f("team_type", "eq", 2), tt, eur)).toBe("Team type (0 first team) = 2");
+  });
+
   it("name a job filter's job", () => {
     const job = def("job_type", "number", "Contract job type");
     const pref = def("preferred_job", "number", "Preferred job (index)");

@@ -117,7 +117,7 @@ function Shell() {
         openPlayer: (uid) => onSearch({ kind: "open", uid }),
         openClub: (uid) => onSearch({ kind: "club", uid }),
         openNation,
-        openPlayers: (filters, columns) => onSearch({ kind: "filters", filters, columns, replace: true }),
+        openPlayers: (filters, columns, sort) => onSearch({ kind: "filters", filters, columns, replace: true, sort }),
         openStaff: (filters, columns) => onSearch({ kind: "staffFilters", filters, columns }),
       }}>
       <main className={view === "players" || view === "staff" || view === "clubs" || view === "shortlists" ? "page wide" : "page"}>

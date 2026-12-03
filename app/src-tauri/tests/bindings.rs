@@ -51,6 +51,7 @@ fn generate() -> String {
         LeagueMetric::decl(),
         RadarAxis::decl(),
         VsLeagueRoleOption::decl(),
+        LadderEntry::decl(),
         PlayerVsLeague::decl(),
         SimilarPlayersQuery::decl(),
         SimilarPlayer::decl(),

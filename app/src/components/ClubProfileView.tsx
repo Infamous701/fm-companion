@@ -413,6 +413,8 @@ export function OpenPerson({ person, nav }: { person: Person; nav?: Partial<Nav>
 export function WithPlaceProfile({ name, children }: { name: string; children: ReactNode }) {
   const [place, setPlace] = useState<{ kind: "club" | "nation"; uid: number } | null>(null);
   const setStepLock = useContext(DrawerStepLock);
+  // the app's own ways out (open a player, the Players list) still work from inside; clubs and nations open here
+  const parentNav = useNav();
   useDrawerBack(place !== null, () => setPlace(null));
   // with a club or nation shown, pause the outer drawer's ↑ ↓ person stepping (and hide its hint) without
   // blocking arrow keys inside the club/nation view itself
@@ -421,7 +423,13 @@ export function WithPlaceProfile({ name, children }: { name: string; children: R
     return () => setStepLock?.(false);
   }, [place, setStepLock]);
   return (
-    <NavProvider value={{ openClub: (uid) => setPlace({ kind: "club", uid }), openNation: (uid) => setPlace({ kind: "nation", uid }) }}>
+    <NavProvider
+      value={{
+        ...parentNav,
+        openClub: (uid) => setPlace({ kind: "club", uid }),
+        openNation: (uid) => setPlace({ kind: "nation", uid }),
+      }}
+    >
       {place !== null && (
         <>
           <button type="button" className="btn quiet back-button" onClick={() => setPlace(null)}>

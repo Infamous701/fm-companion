@@ -1696,6 +1696,20 @@ fn player_vs_league_benchmarks_against_league_peers() {
     for m in &vs.summary {
         assert!((1..=100).contains(&m.top_pct));
     }
+    // The ladder ranks the active role: best first, the player in it once, ranks never falling back.
+    if vs.role_name.is_some() && !vs.ladder.is_empty() {
+        assert_eq!(vs.ladder.iter().filter(|e| e.is_player).count(), 1);
+        assert_eq!(vs.ladder[0].rank, 1);
+        assert!(vs.ladder.windows(2).all(|w| w[0].place < w[1].place && w[0].rank <= w[1].rank && w[0].score >= w[1].score));
+        assert!(vs.ladder.iter().all(|e| !e.name.is_empty()));
+        assert!(vs.ladder.iter().all(|e| e.age.map_or(true, |a| (10..50).contains(&a))));
+    }
+    if let Some(wr) = vs.summary.iter().find(|m| m.key == "world_rep") {
+        assert!((0.0..=10000.0).contains(&wr.value), "{}", wr.value);
+    }
+    if let Some(age) = vs.summary.iter().find(|m| m.key == "age") {
+        assert!(age.value > 10.0 && age.value < 50.0, "{}", age.value);
+    }
     if let Some(alt) = vs.available_roles.get(1) {
         let switched = s
             .player_vs_league(1, None, false, Some((&alt.role, &alt.position)), Some("pa"))
