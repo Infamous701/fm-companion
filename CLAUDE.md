@@ -20,7 +20,7 @@ staff and clubs. Windows first, Mac later.
 - Development target: FM27 27.1 (Xbox app, installed at `D:\Games\Football Manager 27`), `game_plugin.dll` file
   version 27.1 (product 27.1.0+2505117), layout `fm27-27.1` (exact match), which is `fm27-27.0` under the new version:
   checked 2026-11-18 by scanning into a copy at the same in-game date as the last 27.0.1.0 scan and comparing every
-  table (identical for every original person; see the layout's `source`). The project was built on 27.0.0.0 and 27.0.1.0.
+  table (identical for every original person; see the layout's `source`). 27.1.1.0 (2026-12-03) reads with `fm27-27.1` unchanged: a scan into a copy at the same in-game date matched the last scan exactly. The project was built on 27.0.0.0 and 27.0.1.0.
   After a game update: run `fm-cli diagnose`, scan into a copy (`fm-cli scan --db <copy>`), compare it with the last
   scan, and only then add a layout and scan the real database. When the layout is only the nearest match
   (`ScanOutcome.layout_exact`, passed to the window in `ScanFinished`), the scan pill turns amber ("New game version")

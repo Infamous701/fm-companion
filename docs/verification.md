@@ -9,6 +9,10 @@ From 2026-11-18 the game is version 27.1 (Xbox app, product 27.1.0+2505117), rea
 (all 6.0 million player attribute values included); what differed was game state only (the evidence is in the
 layout's `source`). So every row below holds for 27.1 as it was checked on 27.0; nothing was re-read off the
 game's screens for 27.1.
+From 2026-12-03 the game is 27.1.1.0 (Xbox package 0.9.2562.0); `fm27-27.1` matches it (layouts match by version prefix).
+A 27.1.1.0 scan of the PSG save into a copy, at the same in-game date as the last 27.1 scan (2026-07-20, scan 107),
+matched it exactly: the same counts and checksums for players (CA, PA, value, forecast CA), all 2.4 million player
+attribute values, contracts and wages, all 624,786 role scores, staff attributes and club balances.
 The layout files carry the same status field by field (`verified`, `unverified_keys`, `_note`); this page is the summary.
 
 **Verified** means a value read by the scanner was compared with what FM shows and matched.

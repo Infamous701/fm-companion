@@ -132,3 +132,50 @@ fn a_version_15_database_gains_the_roles_column_on_open() {
     assert_eq!(count(&s, "SELECT COUNT(*) FROM pragma_table_info('squad_tactic') WHERE name = 'mentality'"), 1);
     assert_eq!(count(&s, "SELECT COUNT(*) FROM pragma_table_info('squad_tactic') WHERE name = 'instructions'"), 1);
 }
+
+/// The Versus tab's role ranking runs on the stored role scores: with full attributes the player has a role, the
+/// ranking lists him once among his league's first-team peers, best first, with every column filled, in every mode.
+#[test]
+fn the_versus_ranking_reads_the_stored_role_scores() {
+    let (mut d, _) = data_with_full_players();
+    let haaland = d.people.iter().find(|p| p.uid == 1).unwrap().clone();
+    // two peers in his first team: one a little weaker, one without a birth date
+    let mut weaker = haaland.clone();
+    weaker.uid = 30;
+    weaker.display_name = "Weaker Striker".into();
+    {
+        let pl = weaker.player.as_mut().unwrap();
+        pl.attributes.iter_mut().for_each(|a| *a = a.saturating_sub(2).max(1));
+        pl.current_ability = 150;
+        pl.potential_ability = 160;
+    }
+    let mut undated = haaland.clone();
+    undated.uid = 31;
+    undated.display_name = "Undated Striker".into();
+    undated.birth_date = None;
+    d.people.push(weaker);
+    d.people.push(undated);
+    let mut s = Store::open_in_memory().unwrap();
+    s.write_scan(&d).unwrap();
+
+    for mode in [None, Some("forecast"), Some("pa")] {
+        let vs = s.player_vs_league(1, None, false, None, mode).unwrap().expect("player 1 has a club and league");
+        assert!(vs.role_name.is_some(), "{mode:?}: a role to rank by");
+        let ladder = &vs.ladder;
+        assert!(ladder.len() >= 3, "{mode:?}: the player and both peers, got {}", ladder.len());
+        assert_eq!(ladder.iter().filter(|e| e.is_player).count(), 1, "{mode:?}");
+        assert_eq!(ladder[0].rank, 1);
+        assert!(ladder.windows(2).all(|w| w[0].place < w[1].place && w[0].rank <= w[1].rank && w[0].score >= w[1].score));
+        let weaker = ladder.iter().find(|e| e.person_uid == 30).expect("the weaker peer is ranked");
+        assert!(weaker.score < ladder.iter().find(|e| e.is_player).unwrap().score, "{mode:?}: weaker attributes score lower");
+        assert_eq!((weaker.ca, weaker.pa), (Some(150), Some(160)));
+        assert!(weaker.forecast_ca.is_some(), "3Y CA falls back to CA");
+        assert!(ladder.iter().all(|e| !e.name.is_empty() && e.ca.is_some() && e.pa.is_some()));
+        assert!(ladder.iter().all(|e| e.age.map_or(true, |a| (10..50).contains(&a))));
+        assert_eq!(ladder.iter().find(|e| e.person_uid == 31).unwrap().age, None, "no birth date, no age");
+        // the picker's scores are the stored ones, so the active role's score is the ranking's
+        let picked = vs.available_roles.iter().find(|r| Some(&r.role) == vs.role_name.as_ref()).unwrap();
+        let me = ladder.iter().find(|e| e.is_player).unwrap();
+        assert!((picked.score - me.score).abs() < 0.051, "{mode:?}: picker {} vs ranking {}", picked.score, me.score);
+    }
+}
