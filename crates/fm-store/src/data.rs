@@ -159,6 +159,11 @@ pub struct Person {
     /// Adaptability, ambition, loyalty, pressure, professionalism, sportsmanship, temperament,
     /// controversy (the schema's column order), 1-20.
     pub personality: Option<[u8; 8]>,
+    /// Full internationals played and goals in them (staff keep their playing record). `None` when unread.
+    pub intl_caps: Option<u16>,
+    pub intl_goals: Option<u16>,
+    pub youth_caps: Option<u8>,
+    pub youth_goals: Option<u8>,
     pub contract: Option<Contract>,
     /// Required for `Player` and `PlayerStaff`.
     pub player: Option<PlayerPart>,
@@ -205,6 +210,8 @@ pub struct PlayerPart {
     pub positions: Vec<u8>,
     /// Values 1-20, in `ScanData::player_attribute_keys` order.
     pub attributes: Vec<u8>,
+    /// Traits (preferred moves) the player has: `(bit, layout key)`, in bit order.
+    pub traits: Vec<(u8, String)>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

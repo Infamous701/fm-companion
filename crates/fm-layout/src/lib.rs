@@ -25,6 +25,8 @@ pub enum FieldType {
     U8,
     U16,
     U32,
+    /// A 64-bit integer, used as a set of named flag bits (`bits`).
+    U64,
     /// A signed 32-bit integer (money, which can be negative).
     I32,
     Pointer,
@@ -45,6 +47,7 @@ impl FieldType {
             "u8" => FieldType::U8,
             "u16" => FieldType::U16,
             "u32" => FieldType::U32,
+            "u64" => FieldType::U64,
             "i32" => FieldType::I32,
             "pointer" => FieldType::Pointer,
             "fm_date" => FieldType::FmDate,
@@ -62,6 +65,7 @@ impl FieldType {
             FieldType::U8 => "u8",
             FieldType::U16 => "u16",
             FieldType::U32 => "u32",
+            FieldType::U64 => "u64",
             FieldType::I32 => "i32",
             FieldType::Pointer => "pointer",
             FieldType::FmDate => "fm_date",
@@ -79,6 +83,7 @@ impl FieldType {
             FieldType::U8 => Some(8),
             FieldType::U16 => Some(16),
             FieldType::U32 | FieldType::I32 => Some(32),
+            FieldType::U64 => Some(64),
             _ => None,
         }
     }
@@ -173,17 +178,15 @@ impl Layout {
     }
 
     /// What is still unverified: `section.field` for every field marked `"verified": false`, and
-    /// `section.field.key` for each listed `unverified_keys` entry of a verified field.
+    /// `section.field.key` for each listed `unverified_keys` entry (of any field: on an unverified field they mark
+    /// the keys that are weaker still, such as a name that is only a guess).
     pub fn unverified_fields(&self) -> Vec<String> {
         self.sections
             .iter()
             .flat_map(|(s, fields)| {
                 fields.iter().flat_map(move |(name, f)| {
-                    if !f.verified {
-                        vec![format!("{s}.{name}")]
-                    } else {
-                        f.unverified_keys.iter().map(|k| format!("{s}.{name}.{k}")).collect()
-                    }
+                    let whole = (!f.verified).then(|| format!("{s}.{name}"));
+                    whole.into_iter().chain(f.unverified_keys.iter().map(move |k| format!("{s}.{name}.{k}")))
                 })
             })
             .collect()

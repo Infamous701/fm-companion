@@ -706,6 +706,10 @@ fn profiles() {
     assert!(p.person.name_is_unique && !p.person.is_female);
     assert_eq!((p.ca, p.pa, p.height_cm, p.best_position.as_deref()), (194, 195, Some(185), Some("ST")));
     assert_eq!(p.value, Some(1_000_000));
+    // international record and traits (schema version 24)
+    assert_eq!((p.person.intl_caps, p.person.intl_goals), (Some(12), Some(4)));
+    assert_eq!((p.person.youth_caps, p.person.youth_goals), (Some(9), Some(2)));
+    assert_eq!(p.traits, vec!["comes_deep_to_get_ball".to_string()]);
     let c = p.person.contract.as_ref().unwrap();
     assert_eq!((c.club.as_deref(), c.division.as_deref(), c.wage, c.transfer_listed), (Some("Manchester City"), Some("Premier League"), Some(5000), true));
     // attributes in the layout's order; positions best first

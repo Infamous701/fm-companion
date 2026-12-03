@@ -40,11 +40,109 @@
     "personality": {
       "verified": true,
       "_note": "Adaptability (the first byte) matches FM27's staff profile for James Sharman (uid 28123158, 16). The other seven are hidden in the game and unchecked.",
-      "unverified_keys": ["ambition", "controversy", "loyalty", "pressure", "professionalism", "sportsmanship", "temperament"]
+      "unverified_keys": [
+        "ambition",
+        "controversy",
+        "loyalty",
+        "pressure",
+        "professionalism",
+        "sportsmanship",
+        "temperament"
+      ]
     },
     "job_preferences": {
       "verified": true,
       "_note": "Pointer and 15-byte table confirmed on 2026-11-10: the highest entry matches the role of every staff member checked (James Sharman, a Scout, peaks at index 4) and matches the contract job type for 100% of physios, fitness, set piece and goalkeeping coaches. What each index means is only partly mapped."
+    },
+    "intl_caps": {
+      "offset": "0x134",
+      "type": "u16",
+      "verified": true,
+      "_note": "Full internationals played. Found 2026-12-03 on 27.1 (game date 2026-07-20) by dumping person+0x130 for all 67,789 people: the largest are Spitse 247, Ronaldo 230, Sophie Schmidt 226, Marta 213, Asllani 209, Messi 207, Modric 202; Kane 121, Mbappe 106, Van Dijk 96, Yamal 33. 9,925 people have caps (2,064 of them staff, from their playing days). Matches public records closely, but not yet compared with the game's own screen. Verified 2026-12-03: the user compared the app's caps and goals with the game's own profiles and they match."
+    },
+    "intl_goals": {
+      "offset": "0x136",
+      "type": "u16",
+      "verified": true,
+      "_note": "Goals in full internationals, next to intl_caps: Ronaldo 146, Messi 125, Marta 122, Kane 85, Mbappe 66, Haaland 62 (in 55 caps). Not yet compared with the game's own screen. Verified with intl_caps on 2026-12-03."
+    },
+    "youth_caps": {
+      "offset": "0x138",
+      "type": "u8",
+      "verified": true,
+      "_note": "Youth internationals played (the game's U21/U20-level record), found 2026-12-03 on 27.1 next to intl_caps. Matches public records: James Milner 46 (England U21), Andrea Pirlo 46 (Italy U21), Harry Kane 14 (England U21), Messi 18 (Argentina U20), Ronaldo 10 (Portugal U21); Lamine Yamal 0. 6,022 people have youth caps (most 62, Pablo Aimar). Verified by the user on 2026-12-03."
+    },
+    "youth_goals": {
+      "offset": "0x139",
+      "type": "u8",
+      "verified": true,
+      "_note": "Goals in youth internationals, the byte after youth_caps (not +2 as the field map's 'Puia+0x2' has it): Milner 9, Pirlo 16, Kane 8, Messi 14, Ronaldo 3. 24 people have more goals than caps, as with intl_goals. Verified with youth_caps by the user on 2026-12-03."
+    },
+    "traits": {
+      "offset": "0xC0",
+      "type": "u64",
+      "verified": true,
+      "_note": "Player traits as one 64-bit flag word at person+0xC0, found 2026-12-03 on 27.1. 10,337 players have at least one; staff none. Bits 0-48 and 56-60 follow the field map's 'Pprm' order (plao.Pprm+0 .. +7), checked by who holds each bit (Plays With Back To Goal 274 of 283 are ST, Cuts Inside From Left Wing on right-footed AMLs, Cuts Inside From Right Wing on left-footed AMRs, Brings Ball Out Of Defence 560 of 712 DC). Byte 6 does not follow the field map. Checked by the user against the game's profiles on 2026-12-03: bit 49 Will Play Football As Long As Possible (Messi, Modric), bit 51 Runs With Ball Often, bit 52 Runs With Ball Rarely (Koke), bit 55 Uses Long Throw To Start Counter Attacks (goalkeepers only), and Messi's, Modric's and Yamal's lists otherwise. dictates_tempo (bit 22) was questioned (another tool showed Koke and Modric without it) and then confirmed by the user on 2026-12-03; 637 players hold it, nearly all deep or central playmakers (Rodri, Vitinha, Modric, Calhanoglu, Keira Walsh). Not named, so not read: bit 50 (147 players, mostly full-backs and DC), bit 54 (34, mostly ST: Chory), bit 61 (49: Ronaldo, Dolberg, Harry Wilson), bit 62 (68, mostly ST: Lewandowski, Ronaldo, Kane). Does Not Move Into Channels and Plays Ball With Feet have no bit yet.",
+      "bits": {
+        "runs_with_ball_down_left": 0,
+        "runs_with_ball_down_right": 1,
+        "runs_with_ball_through_centre": 2,
+        "gets_into_opposition_area": 3,
+        "moves_into_channels": 4,
+        "gets_forward_whenever_possible": 5,
+        "plays_short_simple_passes": 6,
+        "tries_killer_balls_often": 7,
+        "shoots_from_distance": 8,
+        "shoots_with_power": 9,
+        "places_shots": 10,
+        "curls_ball": 11,
+        "likes_to_round_keeper": 12,
+        "likes_to_try_to_beat_offside_trap": 13,
+        "uses_outside_of_foot": 14,
+        "marks_opponent_tightly": 15,
+        "winds_up_opponents": 16,
+        "argues_with_officials": 17,
+        "plays_with_back_to_goal": 18,
+        "comes_deep_to_get_ball": 19,
+        "plays_one_twos": 20,
+        "likes_to_lob_keeper": 21,
+        "dictates_tempo": 22,
+        "attempts_overhead_kicks": 23,
+        "looks_for_pass_rather_than_attempting_to_score": 24,
+        "plays_no_through_balls": 25,
+        "stops_play": 26,
+        "knocks_ball_past_opponent": 27,
+        "moves_ball_to_right_foot_before_dribble_attempt": 28,
+        "moves_ball_to_left_foot_before_dribble_attempt": 29,
+        "dwells_on_ball": 30,
+        "arrives_late_in_opponents_area": 31,
+        "tries_to_play_way_out_of_trouble": 32,
+        "stays_back_at_all_times": 33,
+        "avoids_using_weaker_foot": 34,
+        "tries_tricks": 35,
+        "tries_long_range_free_kicks": 36,
+        "dives_into_tackles": 37,
+        "does_not_dive_into_tackles": 38,
+        "cuts_inside_from_both_wings": 39,
+        "hugs_line": 40,
+        "gets_crowd_going": 41,
+        "tries_first_time_shots": 42,
+        "tries_long_range_passes": 43,
+        "likes_ball_played_into_feet": 44,
+        "hits_free_kick_with_power": 45,
+        "likes_to_beat_opponent_repeatedly": 46,
+        "likes_to_switch_ball_to_other_flank": 47,
+        "possesses_long_flat_throw": 48,
+        "runs_with_ball_often": 51,
+        "uses_long_throw_to_start_counter_attacks": 55,
+        "refrains_from_taking_long_shots": 56,
+        "cuts_inside_from_left_wing": 57,
+        "cuts_inside_from_right_wing": 58,
+        "crosses_early": 59,
+        "brings_ball_out_of_defence": 60,
+        "will_play_football_as_long_as_possible": 49,
+        "runs_with_ball_rarely": 52
+      }
     }
   },
   "player": {

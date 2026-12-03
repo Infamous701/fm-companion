@@ -42,6 +42,10 @@ pub fn player(uid: u32, name: &str, nation: Option<u32>, team: Option<u64>, ca: 
         is_female: false,
         nation_uid: nation,
         personality: Some([16, 11, 10, 12, 12, 11, 18, 6]),
+        intl_caps: Some(12),
+        intl_goals: Some(4),
+        youth_caps: Some(9),
+        youth_goals: Some(2),
         contract: team.map(|t| Contract {
             team_key: Some(t),
             weekly_wage: Some(1500),
@@ -58,6 +62,7 @@ pub fn player(uid: u32, name: &str, nation: Option<u32>, team: Option<u64>, ca: 
             best_position: Some("ST".into()),
             positions: vec![1, 20],
             attributes: vec![19, 18],
+            traits: vec![(19, "comes_deep_to_get_ball".into())],
             ..PlayerPart::default()
         }),
         staff: None,
@@ -77,6 +82,10 @@ pub fn staff(uid: u32, name: &str, team: Option<u64>, ca: u16) -> Person {
         is_female: false,
         nation_uid: None,
         personality: None,
+        intl_caps: None,
+        intl_goals: None,
+        youth_caps: None,
+        youth_goals: None,
         contract: team.map(|t| Contract { team_key: Some(t), job_type: Some(14), ..Contract::default() }),
         player: None,
         staff: Some(StaffPart {

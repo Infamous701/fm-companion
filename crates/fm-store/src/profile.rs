@@ -101,6 +101,12 @@ pub struct PersonView {
     pub name_is_unique: bool,
     /// The eight hidden personality values, in the game's order; empty when not read.
     pub personality: Vec<NamedValue>,
+    /// Full internationals played and goals scored in them (schema version 24); `None` when not scanned. Staff keep
+    /// the record of their playing days.
+    pub intl_caps: Option<i64>,
+    pub intl_goals: Option<i64>,
+    pub youth_caps: Option<i64>,
+    pub youth_goals: Option<i64>,
     pub contract: Option<ContractView>,
 }
 
@@ -153,6 +159,9 @@ pub struct PlayerProfile {
     pub national_teams: Vec<crate::national::NationalPlace>,
     /// The national team jobs he holds as well (a player who coaches; schema version 13).
     pub national_jobs: Vec<crate::national::NationalJob>,
+    /// His traits (preferred moves), as the layout's keys (e.g. `cuts_inside_from_right_wing`), in the game's bit
+    /// order (schema version 24); empty when he has none or they were not scanned.
+    pub traits: Vec<String>,
     /// Chronological scan history in the current save (`person_snapshot`), written whenever CA, PA, value, or club changed.
     pub history: Vec<HistoryPoint>,
 }
@@ -481,7 +490,7 @@ impl Store {
             "SELECT pe.display_name, pe.first_name, pe.last_name, pe.common_name, pe.kind, pe.birth_date,
                     pe.is_female, pe.name_is_unique, {{age}}, n.name, n.short_name,
                     pe.adaptability, pe.ambition, pe.loyalty, pe.pressure, pe.professionalism,
-                    pe.sportsmanship, pe.temperament, pe.controversy, pe.nation_uid
+                    pe.sportsmanship, pe.temperament, pe.controversy, pe.nation_uid, pe.intl_caps, pe.intl_goals, pe.youth_caps, pe.youth_goals
              FROM person pe LEFT JOIN nation n ON n.nation_uid = pe.nation_uid
              WHERE pe.person_uid = ?1"
         );
@@ -513,6 +522,10 @@ impl Store {
                     nation_uid: r.get(19)?,
                     name_is_unique: r.get(7)?,
                     personality: if personality.len() == PERSONALITY.len() { personality } else { Vec::new() },
+                    intl_caps: r.get(20)?,
+                    intl_goals: r.get(21)?,
+                    youth_caps: r.get(22)?,
+                    youth_goals: r.get(23)?,
                     contract: None,
                 })
             })
@@ -648,8 +661,16 @@ impl Store {
             forecast,
             national_teams: self.national_places(uid)?,
             national_jobs: self.national_jobs(uid)?,
+            traits: self.player_traits(uid)?,
             history,
         }))
+    }
+
+    /// A player's trait keys in bit order.
+    fn player_traits(&self, uid: u32) -> Result<Vec<String>> {
+        let mut st = self.conn.prepare_cached("SELECT trait FROM player_trait WHERE person_uid = ?1 ORDER BY bit")?;
+        let rows = st.query_map(params![uid], |r| r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
+        Ok(rows)
     }
 
     fn person_history(&self, uid: u32) -> Result<Vec<HistoryPoint>> {

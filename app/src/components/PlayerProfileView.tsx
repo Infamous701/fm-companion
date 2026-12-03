@@ -15,6 +15,7 @@ import { SHIRT_PATH, SHIRT_VIEWBOX } from "../lib/shirt";
 import { radioGroupKeyDown } from "../lib/tabs";
 import { jobsByTeam, nationalTeamName, placeText } from "../lib/nationalTeams";
 import { summarizeProgress } from "../lib/progress";
+import { hasYouthCaps, intlText, traitLabel } from "../lib/traits";
 import { Badge } from "./Badge";
 import { DrawerFull } from "./Drawer";
 import { GenderMark } from "./GenderMark";
@@ -242,6 +243,67 @@ export function PersonalityGroup({ p }: { p: PersonView }) {
   );
 }
 
+/**
+ * The player's traits (preferred moves) as one more column beside Personality and Hidden. Names that are only a
+ * guess (matched by who holds the trait, not by the game's label) are dashed and say so on hover.
+ */
+export function TraitsGroup({ traits }: { traits: string[] }) {
+  const { unverified } = useApp();
+  return (
+    <div className="attr-group traits-group">
+      <h3>
+        Traits {unverified.traits && traits.length > 0 && <UnverifiedBadge title="Read from the game's memory and matched to names by who holds each trait; not yet compared with the game's own screen" />}
+      </h3>
+      {traits.length === 0 ? (
+        <p className="muted small">None</p>
+      ) : (
+        <ul>
+          {traits.map((t) =>
+            unverified.traitGuessed(t) ? (
+              <li key={t} className="trait-guess" title="Not yet confirmed on the game's own screen for this trait">
+                {traitLabel(t)}?
+              </li>
+            ) : (
+              <li key={t}>{traitLabel(t)}</li>
+            ),
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The international record as text ("207 caps, 125 goals · Yth 18 caps, 14 goals"), with an unverified badge when
+ * a part it shows has not been checked against the game.
+ */
+function IntlRecordText({ p }: { p: PersonView }) {
+  const { unverified } = useApp();
+  const text = intlText(p);
+  if (!text) return null;
+  const unchecked = unverified.intlCaps || (hasYouthCaps(p) && unverified.youthCaps);
+  return (
+    <>
+      {text}
+      {unchecked && (
+        <>
+          {" "}
+          <UnverifiedBadge title="Matches public records, but not yet compared with the game's own screen" />
+        </>
+      )}
+    </>
+  );
+}
+
+/** The international record on its own line, for someone in no national squad (a retired international, staff). */
+export function InternationalsFact({ p }: { p: PersonView }) {
+  if (!intlText(p)) return null;
+  return (
+    <Fact label="Internationals">
+      <IntlRecordText p={p} />
+    </Fact>
+  );
+}
 
 /** Keys in the order of the names FM shows, like the other columns. */
 const alphabetical = (keys: string[]) => [...keys].sort((a, b) => attributeLabel(a).localeCompare(attributeLabel(b)));
@@ -413,9 +475,10 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
             </Fact>
         }
         national={
-          pr.national_teams.length + pr.national_jobs.length > 0 ? (
+          pr.national_teams.length + pr.national_jobs.length > 0 || intlText(pr.person) ? (
             <>
-              <NationalTeamsFact places={pr.national_teams} />
+              <NationalTeamsFact places={pr.national_teams} p={pr.person} />
+              {pr.national_teams.length === 0 && <InternationalsFact p={pr.person} />}
               <NationalJobsFact jobs={pr.national_jobs} />
             </>
           ) : undefined
@@ -589,12 +652,13 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
             </div>
           ))}
         </div>
-        {(pr.person.personality.length > 0 || groups.hidden.length > 0) && (
+        {(pr.person.personality.length > 0 || groups.hidden.length > 0 || pr.traits.length > 0) && (
           <div className="attr-groups attr-groups-hidden">
             <PersonalityGroup p={pr.person} />
             {groups.hidden.map((g) => (
               <AttributeGroup key={g.title} group={g} values={values} isUnverified={(k) => unverified.playerAttribute(k)} marks={marks} />
             ))}
+            <TraitsGroup traits={pr.traits} />
           </div>
         )}
       </section>
@@ -624,8 +688,11 @@ function PeakForecastFact({ forecast: f, pa }: { forecast: PeakForecast; pa: num
   );
 }
 
-/** The national teams whose squads list him; each opens that nation's teams where the app can take the user there. */
-function NationalTeamsFact({ places }: { places: NationalPlace[] }) {
+/**
+ * The national teams whose squads list him; each opens that nation's teams where the app can take the user there.
+ * His caps and goals follow on the same line.
+ */
+function NationalTeamsFact({ places, p: person }: { places: NationalPlace[]; p: PersonView }) {
   const nav = useNav();
   if (places.length === 0) return null;
   return (
@@ -646,6 +713,12 @@ function NationalTeamsFact({ places }: { places: NationalPlace[] }) {
           )}
         </span>
       ))}
+      {intlText(person) && (
+        <span className="muted intl-caps">
+          {" · "}
+          <IntlRecordText p={person} />
+        </span>
+      )}
     </Fact>
   );
 }

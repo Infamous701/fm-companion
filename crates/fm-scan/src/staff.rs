@@ -72,6 +72,11 @@ pub struct StaffRecord {
     pub world_reputation: u16,
     /// Hidden personality as stored (1-20), in the layout's order.
     pub personality: Vec<(String, u8)>,
+    /// Full internationals played and goals in them, from the staff member's playing days.
+    pub intl_caps: Option<u16>,
+    pub intl_goals: Option<u16>,
+    pub youth_caps: Option<u8>,
+    pub youth_goals: Option<u8>,
     /// Index of the highest entry of the job-preference table (the first one on a tie), `None`
     /// when the table is missing or all zero. What each index means is not mapped here.
     pub preferred_job: Option<u8>,
@@ -148,6 +153,10 @@ pub fn decode_staff(
         current_reputation,
         world_reputation,
         personality: person.personality,
+        intl_caps: person.intl_caps,
+        intl_goals: person.intl_goals,
+        youth_caps: person.youth_caps,
+        youth_goals: person.youth_goals,
         preferred_job: preferred_job(&job_preferences),
         job_preferences,
         attributes: attributes.into_iter().map(|(_, a)| a).collect(),

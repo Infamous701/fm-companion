@@ -522,6 +522,10 @@ fn to_scan_data(
             is_female: p.is_female,
             nation_uid: p.nation_uid,
             personality: personality(&p.personality),
+            intl_caps: p.intl_caps,
+            intl_goals: p.intl_goals,
+            youth_caps: p.youth_caps,
+            youth_goals: p.youth_goals,
             contract: con.as_ref().map(|c| {
                 let mut c = contract(c);
                 // FM27 marks "Not For Sale" in the value, not in the contract's flag bit.
@@ -543,6 +547,7 @@ fn to_scan_data(
                 best_position: best_position(&p.positions),
                 positions: p.positions.iter().map(|(_, v)| *v).collect(),
                 attributes: p.attributes.iter().map(|a| a.value).collect(),
+                traits: p.traits.clone(),
             }),
             staff: None,
         });
@@ -560,6 +565,10 @@ fn to_scan_data(
             is_female: s.is_female,
             nation_uid: s.nation_uid,
             personality: personality(&s.personality),
+            intl_caps: s.intl_caps,
+            intl_goals: s.intl_goals,
+            youth_caps: s.youth_caps,
+            youth_goals: s.youth_goals,
             contract: con.as_ref().map(contract),
             player: None,
             staff: Some(StaffPart {

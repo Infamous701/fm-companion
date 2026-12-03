@@ -46,7 +46,8 @@ pub struct Args {
 
     /// Write `kind,uid,bytes` for every player and member of staff: the bytes from this offset (hex) of the person
     /// part (the part names and the gender flags are read from), `--len` of them as hex. Needs `--out`. Used to
-    /// compare a field over everyone.
+    /// compare a field over everyone. A leading `-` reads before the person part (e.g. `--person-bytes=-0x288` is
+    /// the start of a player object).
     #[arg(long, requires = "out")]
     person_bytes: Option<String>,
 
@@ -414,7 +415,10 @@ pub fn run(args: &Args) -> Result<()> {
         return club_byte(&s, layout, &range, off, args.out.as_deref());
     }
     if let (Some(off), Some(out)) = (&args.person_bytes, &args.out) {
-        let off = u64::from_str_radix(off.trim_start_matches("0x").trim_start_matches("0X"), 16).with_context(|| format!("'{off}' is not a hex offset"))?;
+        // A leading '-' reads before the person part (the player part sits just before it).
+        let (neg, hex) = match off.strip_prefix('-') { Some(h) => (true, h), None => (false, off.as_str()) };
+        let mag = u64::from_str_radix(hex.trim_start_matches("0x").trim_start_matches("0X"), 16).with_context(|| format!("'{off}' is not a hex offset"))?;
+        let off = if neg { 0u64.wrapping_sub(mag) } else { mag };
         let regions = s.data_regions()?;
         let cands = collect_candidates(s.mem.as_ref(), &regions, range.clone(), CHUNK_BYTES);
         let classes = classify(s.mem.as_ref(), layout, &range, &cands)?.classes;
@@ -423,7 +427,7 @@ pub fn run(args: &Args) -> Result<()> {
         let mut n = 0;
         for (kind, refs) in [("player", find_players(s.mem.as_ref(), layout, &cands, &classes)?), ("staff", find_staff(s.mem.as_ref(), layout, &cands, &classes)?)] {
             for r in refs {
-                let Ok(b) = s.mem.read_vec(r.p + off, args.len) else { continue };
+                let Ok(b) = s.mem.read_vec(r.p.wrapping_add(off), args.len) else { continue };
                 let hex: Vec<String> = b.iter().map(|x| format!("{x:02x}")).collect();
                 lines.push_str(&format!("{kind},{},{}
 ", r.uid, hex.join(" ")));

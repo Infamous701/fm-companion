@@ -231,6 +231,13 @@ pub struct PlayerRecord {
     pub world_reputation: u16,
     /// Hidden personality as stored (1-20), in the layout's order.
     pub personality: Vec<(String, u8)>,
+    /// Full internationals played and goals scored in them; `None` when the layout has no such field.
+    pub intl_caps: Option<u16>,
+    pub intl_goals: Option<u16>,
+    pub youth_caps: Option<u8>,
+    pub youth_goals: Option<u8>,
+    /// Traits (preferred moves) set in the layout's `person.traits` flag word: `(bit, key)`, in bit order.
+    pub traits: Vec<(u8, String)>,
     /// Unverified (layout says so): the field map's "Guide Value", whole pounds. Looks like the
     /// player's value (Mbappé £161.6M). `None` when the game stores its "not set" marker or the
     /// layout's not-for-sale marker.
@@ -265,6 +272,10 @@ pub(crate) struct PersonCommon {
     pub nation_uid: Option<u32>,
     pub birth: Option<BirthDate>,
     pub personality: Vec<(String, u8)>,
+    pub intl_caps: Option<u16>,
+    pub intl_goals: Option<u16>,
+    pub youth_caps: Option<u8>,
+    pub youth_goals: Option<u8>,
 }
 
 pub(crate) fn read_person(
@@ -313,6 +324,20 @@ pub(crate) fn read_person(
         _ => Vec::new(),
     };
 
+    // International caps and goals: optional (older layouts have no offsets); unreadable is `None`.
+    let u16_opt = |name: &str| -> Option<u16> {
+        let f = layout.field("person", name).ok()?;
+        mem.read_u16(p + f.offset.get()).ok()
+    };
+    let intl_caps = u16_opt("intl_caps");
+    let intl_goals = u16_opt("intl_goals");
+    let u8_opt = |name: &str| -> Option<u8> {
+        let f = layout.field("person", name).ok()?;
+        mem.read_u8(p + f.offset.get()).ok()
+    };
+    let youth_caps = u8_opt("youth_caps");
+    let youth_goals = u8_opt("youth_goals");
+
     Ok(PersonCommon {
         short_id,
         names,
@@ -323,6 +348,10 @@ pub(crate) fn read_person(
         nation_uid,
         birth,
         personality,
+        intl_caps,
+        intl_goals,
+        youth_caps,
+        youth_goals,
     })
 }
 
@@ -361,6 +390,18 @@ pub(crate) fn read_attributes(
             (o, Attribute { name: name.clone(), raw, value })
         })
         .collect())
+}
+
+/// The traits (preferred moves) set in the person's `person.traits` flag word, as `(bit, key)` in bit order.
+/// Only bits the layout names are read. No field in the layout, or an unreadable word, is no traits.
+pub(crate) fn read_traits(mem: &dyn ProcessMemory, layout: &Layout, p: u64) -> Vec<(u8, String)> {
+    let Ok(f) = layout.field("person", "traits") else { return Vec::new() };
+    let Some(bits) = &f.bits else { return Vec::new() };
+    let Ok(word) = mem.read_u64(p + f.offset.get()) else { return Vec::new() };
+    let mut out: Vec<(u8, String)> =
+        bits.iter().filter(|(_, &b)| word >> b & 1 == 1).map(|(name, &b)| (b, name.clone())).collect();
+    out.sort_unstable();
+    out
 }
 
 /// Reads the full record of one player.
@@ -419,6 +460,8 @@ pub fn decode_player(
         .map(|(_, a)| a)
         .collect();
 
+    let traits = read_traits(mem, layout, r.p);
+
     Ok(PlayerRecord {
         uid: r.uid,
         short_id: person.short_id,
@@ -438,6 +481,11 @@ pub fn decode_player(
         current_reputation,
         world_reputation,
         personality: person.personality,
+        intl_caps: person.intl_caps,
+        intl_goals: person.intl_goals,
+        youth_caps: person.youth_caps,
+        youth_goals: person.youth_goals,
+        traits,
         guide_value,
         not_for_sale,
         transfer_value,
@@ -545,6 +593,20 @@ mod tests {
         let attrs = block + o(&f, "player", "attributes");
         f.w8(attrs + 0x26, 90);
         f.w8(attrs + 0x2, 93);
+        // international record: 121 caps, 85 goals
+        let at = p + o(&f, "person", "intl_caps");
+        f.w16(at, 121);
+        let at = p + o(&f, "person", "intl_goals");
+        f.w16(at, 85);
+        // youth record: 14 caps, 8 goals
+        let at = p + o(&f, "person", "youth_caps");
+        f.w8(at, 14);
+        let at = p + o(&f, "person", "youth_goals");
+        f.w8(at, 8);
+        // traits: comes deep (bit 19), tries long range passes (43), cuts inside from right wing (58),
+        // and bit 50, which the layout does not name
+        let at = p + o(&f, "person", "traits");
+        f.w64(at, 1 << 19 | 1 << 43 | 1 << 50 | 1 << 58);
 
         let r = PlayerRef { kind: "player", p, class_offset: off, uid: 4242, ca: 128, pa: 130 };
         (f, r)
@@ -569,6 +631,32 @@ mod tests {
         assert_eq!(rec.height_cm, Some(183));
         assert_eq!((rec.guide_value, rec.transfer_value), (Some(158_952), None), "all ones means not set");
         assert!(!rec.not_for_sale);
+        assert_eq!((rec.intl_caps, rec.intl_goals), (Some(121), Some(85)));
+        assert_eq!((rec.youth_caps, rec.youth_goals), (Some(14), Some(8)));
+        // Named bits only, in bit order; bit 50 has no name in the layout and is skipped.
+        assert_eq!(
+            rec.traits,
+            vec![
+                (19, "comes_deep_to_get_ball".to_string()),
+                (43, "tries_long_range_passes".to_string()),
+                (58, "cuts_inside_from_right_wing".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_layout_without_caps_or_traits_reads_none() {
+        let (f, r) = one_player();
+        let (mem, _) = f.build();
+        let mut layout = f.layout.clone();
+        let person = layout.sections.get_mut("person").unwrap();
+        for k in ["intl_caps", "intl_goals", "youth_caps", "youth_goals", "traits"] {
+            person.remove(k);
+        }
+        let rec = decode_player(&mem, &layout, &r).unwrap();
+        assert_eq!((rec.intl_caps, rec.intl_goals), (None, None));
+        assert_eq!((rec.youth_caps, rec.youth_goals), (None, None));
+        assert!(rec.traits.is_empty());
     }
 
     #[test]

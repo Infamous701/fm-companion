@@ -65,6 +65,24 @@
   flex: 1;
 }
 
+/* Caps and goals after the national team name: kept together on one line. */
+.intl-caps {
+  white-space: nowrap;
+}
+
+/* Traits: plain names, one per line, beside Personality and Hidden. */
+.traits-group li {
+  padding: 3px 0;
+  line-height: 1.25;
+}
+
+.traits-group li.trait-guess {
+  color: var(--muted);
+  text-decoration: underline dashed var(--border);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
 .attr-val {
   min-width: 2.3em;
   padding: 0 5px;

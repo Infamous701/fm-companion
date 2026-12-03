@@ -7,7 +7,8 @@ import { useApp } from "../lib/context";
 import { preferredJobName } from "../lib/jobs";
 import { filterJobsByMode, jobMarksFor, jobsFor, pickedJob, topJobs, willingnessMap, type JobListMode } from "../lib/staffJobs";
 import { AttributeGroup, Fact } from "./parts";
-import { AbilityTiles, NationalJobsFact, PersonalityGroup, ProfileHeader } from "./PlayerProfileView";
+import { AbilityTiles, InternationalsFact, NationalJobsFact, PersonalityGroup, ProfileHeader } from "./PlayerProfileView";
+import { intlText } from "../lib/traits";
 import { ReputationBars } from "./ReputationBars";
 import { StaffJobsCard } from "./StaffJobsCard";
 
@@ -58,7 +59,14 @@ export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
         compareAs="staff"
         nationalJob={sp.national_jobs.length > 0}
         under={<AbilityTiles ca={sp.ca} pa={sp.pa} />}
-        national={sp.national_jobs.length > 0 ? <NationalJobsFact jobs={sp.national_jobs} /> : undefined}
+        national={
+          sp.national_jobs.length > 0 || intlText(sp.person) ? (
+            <>
+              <InternationalsFact p={sp.person} />
+              <NationalJobsFact jobs={sp.national_jobs} />
+            </>
+          ) : undefined
+        }
         person={
           <>
             <Fact label="Reputation">

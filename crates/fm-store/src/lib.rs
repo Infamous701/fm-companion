@@ -69,7 +69,7 @@ pub use vs_league::{LeagueMetric, LeagueOption, PlayerVsLeague, RadarAxis, VsLea
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");
 /// The schema version this build understands.
-pub const SCHEMA_VERSION: i64 = 23;
+pub const SCHEMA_VERSION: i64 = 25;
 
 /// Migrations in order: `(version it upgrades to, SQL)`. Each runs in its own transaction and
 /// sets `schema_version` itself. An existing database is upgraded in place on open.
@@ -96,6 +96,8 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (21, include_str!("../../../db/migrations/021_staff_job_score.sql")),
     (22, include_str!("../../../db/migrations/022_tactic_instructions.sql")),
     (23, include_str!("../../../db/migrations/023_player_diff_hashes.sql")),
+    (24, include_str!("../../../db/migrations/024_intl_caps_traits.sql")),
+    (25, include_str!("../../../db/migrations/025_youth_caps.sql")),
 ];
 
 /// Runs one migration in its own transaction. With `check_foreign_keys`, any row that breaks a foreign key
@@ -350,6 +352,41 @@ impl Store {
                     .is_some()
             {
                 run_migration(&conn, *to, "UPDATE schema_version SET version = 23;", false)
+            } else if *to == 24
+                && conn
+                    .query_row(
+                        "SELECT 1 FROM pragma_table_info('person') WHERE name = 'intl_caps'",
+                        [],
+                        |_| Ok(true),
+                    )
+                    .optional()?
+                    .is_some()
+            {
+                // The columns survive a test's step back to an older version; only the trait table may be missing.
+                run_migration(
+                    &conn,
+                    *to,
+                    "CREATE TABLE IF NOT EXISTS player_trait (
+                         person_uid INTEGER NOT NULL REFERENCES player(person_uid) ON DELETE CASCADE,
+                         bit        INTEGER NOT NULL,
+                         trait      TEXT NOT NULL,
+                         PRIMARY KEY (person_uid, bit)
+                     ) WITHOUT ROWID;
+                     CREATE INDEX IF NOT EXISTS player_trait_lookup ON player_trait(trait);
+                     UPDATE schema_version SET version = 24;",
+                    false,
+                )
+            } else if *to == 25
+                && conn
+                    .query_row(
+                        "SELECT 1 FROM pragma_table_info('person') WHERE name = 'youth_caps'",
+                        [],
+                        |_| Ok(true),
+                    )
+                    .optional()?
+                    .is_some()
+            {
+                run_migration(&conn, *to, "UPDATE schema_version SET version = 25;", false)
             } else {
                 run_migration(&conn, *to, sql, rebuilds_save)
             };

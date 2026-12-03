@@ -8,7 +8,8 @@ use crate::query::is_iso_date;
 use crate::{Result, StoreError};
 
 /// Current-state tables, children before parents (the order rows are deleted in).
-const CURRENT_STATE: [&str; 17] = [
+const CURRENT_STATE: [&str; 18] = [
+    "player_trait",
     "national_staff",
     "national_squad",
     "national_team",
@@ -606,8 +607,9 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         let mut person = tx.prepare(
             "INSERT INTO person (person_uid, short_id, kind, first_name, last_name, common_name, display_name, birth_date,
                                  is_female, nation_uid, adaptability, ambition, loyalty, pressure,
-                                 professionalism, sportsmanship, temperament, controversy)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
+                                 professionalism, sportsmanship, temperament, controversy, intl_caps, intl_goals,
+              youth_caps, youth_goals)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)",
         )?;
         let mut contract = tx.prepare(
             "INSERT INTO contract (person_uid, team_id, club_uid, job_type, weekly_wage, expires_on, squad_number,
@@ -621,6 +623,7 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
                                  value, value_is_estimate, best_position, forecast_ca, attrs_hash, roles_hash)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
         )?;
+        let mut p_trait = tx.prepare("INSERT INTO player_trait (person_uid, bit, trait) VALUES (?1, ?2, ?3)")?;
         let mut position = tx.prepare("INSERT INTO player_position (person_uid, position, rating) VALUES (?1, ?2, ?3)")?;
         let mut p_attr =
             tx.prepare("INSERT INTO player_attribute (person_uid, attribute_id, value) VALUES (?1, ?2, ?3)")?;
@@ -655,6 +658,10 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
                 p.is_female,
                 p.nation_uid,
                 pers[0], pers[1], pers[2], pers[3], pers[4], pers[5], pers[6], pers[7],
+                p.intl_caps,
+                p.intl_goals,
+                p.youth_caps,
+                p.youth_goals,
             ])?;
 
             let mut club_uid = None;
@@ -707,6 +714,9 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
                     ah,
                     prev_rh,
                 ])?;
+                for (bit, name) in &pl.traits {
+                    p_trait.execute(params![p.uid, bit, name])?;
+                }
                 if !use_incremental || attrs_changed_set.contains(&p.uid) {
                     for (key, rating) in data.position_keys.iter().zip(&pl.positions) {
                         position.execute(params![p.uid, key, rating])?;

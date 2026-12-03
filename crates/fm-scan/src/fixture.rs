@@ -169,7 +169,7 @@ impl Fixture {
     /// An object of class `vt` with nothing else in it. Returns its slot.
     pub fn add_object(&mut self, vt: u64) -> u64 {
         let off = self.class_offsets[&vt];
-        let o = self.heap_alloc(off as usize + 0x100);
+        let o = self.heap_alloc(off as usize + 0x200);
         let p = o + off;
         self.w64(p, vt);
         p
@@ -181,7 +181,7 @@ impl Fixture {
         let section = if kind.starts_with("player") { "player" } else { "staff" };
         let off = self.layout.class_offset(kind).unwrap().get();
         assert_eq!(off, self.class_offsets[&vt]);
-        let o = self.heap_alloc(off as usize + 0x100);
+        let o = self.heap_alloc(off as usize + 0x200);
         let p = o + off;
         self.w64(p, vt);
         let f = |l: &Layout, s: &str, n: &str| l.field(s, n).unwrap().offset.get();

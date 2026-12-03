@@ -283,7 +283,12 @@ name_is_unique: boolean,
 /**
  * The eight hidden personality values, in the game's order; empty when not read.
  */
-personality: Array<NamedValue>, contract: ContractView | null, };
+personality: Array<NamedValue>, 
+/**
+ * Full internationals played and goals scored in them (schema version 24); `None` when not scanned. Staff keep
+ * the record of their playing days.
+ */
+intl_caps: number | null, intl_goals: number | null, youth_caps: number | null, youth_goals: number | null, contract: ContractView | null, };
 
 export type ContractView = { club: string | null, club_uid: number | null, 
 /**
@@ -344,6 +349,11 @@ national_teams: Array<NationalPlace>,
  * The national team jobs he holds as well (a player who coaches; schema version 13).
  */
 national_jobs: Array<NationalJob>, 
+/**
+ * His traits (preferred moves), as the layout's keys (e.g. `cuts_inside_from_right_wing`), in the game's bit
+ * order (schema version 24); empty when he has none or they were not scanned.
+ */
+traits: Array<string>, 
 /**
  * Chronological scan history in the current save (`person_snapshot`), written whenever CA, PA, value, or club changed.
  */

@@ -138,7 +138,19 @@ fn fm27_marks_the_checked_staff_attributes_verified() {
     assert!(!u.contains(&"person.job_preferences".to_string()));
     let x5: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes.")).collect();
     let plain: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes_plain.")).collect();
-    assert_eq!((x5.len(), plain.len(), u.len()), (5, 23, 44)); // 44: the four national_team_container fields and contract.person
+    // 44: also the four national_team_container fields and contract.person
+    assert_eq!((x5.len(), plain.len(), u.len()), (5, 23, 44));
+    // caps, goals, youth caps and goals, and every named trait were checked by the user (2026-12-03)
+    for f in [
+        "person.intl_caps",
+        "person.intl_goals",
+        "person.youth_caps",
+        "person.youth_goals",
+        "person.traits",
+        "person.traits.dictates_tempo",
+    ] {
+        assert!(!u.contains(&f.to_string()), "{f}");
+    }
     // personality: adaptability was checked in the game, the other seven were not
     let pers: Vec<&String> = u.iter().filter(|f| f.starts_with("person.personality.")).collect();
     assert_eq!(pers.len(), 7);
@@ -299,7 +311,7 @@ fn bad_hex_offset() {
 #[test]
 fn unknown_type() {
     let src = r#"{"schema":1,"id":"a","game":"G","module":"m","module_version":"1.0",
-        "player":{"x":{"offset":"0x1","type":"u64"}}}"#;
+        "player":{"x":{"offset":"0x1","type":"u128"}}}"#;
     let e = sets(&[("a", src)]).unwrap_err();
     assert!(e.to_string().contains("unknown field type"), "{e}");
 }

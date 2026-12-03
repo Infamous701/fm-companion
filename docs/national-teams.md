@@ -14,7 +14,7 @@ National teams are not `CLUB@db` objects, which is why the Clubs list has no Eng
 - `NATIONAL_TEAM@db` (3,586 objects): one national team, **with the same layout as a club `TEAM`**: type byte +0x28,
   owner +0x30 (the container), squad +0x38/+0x40, competition +0x50, captain +0x88, vice captain +0x90, reputation
   +0xA8. So the scan reads it with the `team` section of the layout.
-- `INTERNATIONAL_PLAYER_DATA@db` (8,710): probably caps and goals. Not looked at.
+- `INTERNATIONAL_PLAYER_DATA@db` (8,710): dates of debut and first goal (Kane: 2015-03-27, his real debut), reached from player + 0x120; not read. Caps and goals themselves are two u16 on the person (person + 0x134, + 0x136), stored since schema 24.
 
 The team has no name of its own; a display name is the nation's ("England", "England Women", "England U21").
 
@@ -96,4 +96,4 @@ and player profiles that opens the nation.
 
 
 1. International filters in the panel and search box (see `docs/backlog.md`).
-2. Players' caps and goals (`INTERNATIONAL_PLAYER_DATA`).
+2. ~~Players' caps and goals~~: built 2026-12-03 (schema 24; `person.intl_caps`, `intl_goals`).

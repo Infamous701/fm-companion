@@ -44,6 +44,26 @@ export class Unverified {
     return this.has("player.morale");
   }
 
+  /** International caps or goals (the two are found and checked together). */
+  get intlCaps(): boolean {
+    return this.has("person.intl_caps") || this.has("person.intl_goals");
+  }
+
+  /** Youth international caps or goals. */
+  get youthCaps(): boolean {
+    return this.has("person.youth_caps") || this.has("person.youth_goals");
+  }
+
+  /** The traits field as a whole has not been checked on the game's screens. */
+  get traits(): boolean {
+    return this.has("person.traits");
+  }
+
+  /** One trait whose name is a guess (its bit was matched by who holds it, not by the game's own label). */
+  traitGuessed(key: string): boolean {
+    return this.has(`person.traits.${key}`);
+  }
+
   get jobPreferences(): boolean {
     return this.has("person.job_preferences");
   }
