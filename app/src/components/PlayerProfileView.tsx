@@ -15,7 +15,7 @@ import { SHIRT_PATH, SHIRT_VIEWBOX } from "../lib/shirt";
 import { radioGroupKeyDown } from "../lib/tabs";
 import { jobsByTeam, nationalTeamName, placeText } from "../lib/nationalTeams";
 import { summarizeProgress } from "../lib/progress";
-import { hasYouthCaps, intlText, traitLabel } from "../lib/traits";
+import { hasYouthCaps, inTraitOrder, intlText, traitGroupOf, traitLabel } from "../lib/traits";
 import { Badge } from "./Badge";
 import { DrawerFull } from "./Drawer";
 import { GenderMark } from "./GenderMark";
@@ -244,8 +244,9 @@ export function PersonalityGroup({ p }: { p: PersonView }) {
 }
 
 /**
- * The player's traits (preferred moves) as one more column beside Personality and Hidden. Names that are only a
- * guess (matched by who holds the trait, not by the game's label) are dashed and say so on hover.
+ * The player's traits (preferred moves) as one more column beside Personality and Hidden: pills (not buttons), in the
+ * picker's order, each naming its group on hover; traits a manager often trains out are in the warning tone. Names that are only a guess (matched by who holds the trait, not by
+ * the game's label) are dashed and say so on hover.
  */
 export function TraitsGroup({ traits }: { traits: string[] }) {
   const { unverified } = useApp();
@@ -257,14 +258,16 @@ export function TraitsGroup({ traits }: { traits: string[] }) {
       {traits.length === 0 ? (
         <p className="muted small">None</p>
       ) : (
-        <ul>
-          {traits.map((t) =>
+        <ul className="trait-pills">
+          {inTraitOrder(traits).map((t) =>
             unverified.traitGuessed(t) ? (
-              <li key={t} className="trait-guess" title="Not yet confirmed on the game's own screen for this trait">
+              <li key={t} className="trait-pill trait-guess" title="Not yet confirmed on the game's own screen for this trait">
                 {traitLabel(t)}?
               </li>
             ) : (
-              <li key={t}>{traitLabel(t)}</li>
+              <li key={t} className="trait-pill" title={traitGroupOf(t) ?? undefined}>
+                {traitLabel(t)}
+              </li>
             ),
           )}
         </ul>

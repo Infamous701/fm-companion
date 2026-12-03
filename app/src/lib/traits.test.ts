@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { capsText, describeTraits, findTraits, hasYouthCaps, intlText, NO_TRAITS, searchTraits, TRAIT_KEYS, traitLabel, traitPick, traitsFilter, withoutTrait, withTrait, withTraitColumns, autoTraitColumns, traitChips, traitOfColumn } from "./traits";
+import { capsText, describeTraits, findTraits, hasYouthCaps, intlText, NO_TRAITS, searchTraits, TRAIT_KEYS, traitLabel, traitPick, traitsFilter, withoutTrait, withTrait, withTraitColumns, autoTraitColumns, traitChips, traitOfColumn, traitGroupOf, inTraitOrder } from "./traits";
 
 describe("intlText", () => {
   const r = (intl_caps: number | null, intl_goals: number | null, youth_caps: number | null, youth_goals: number | null) => ({
@@ -131,5 +131,18 @@ describe("trait columns and chips", () => {
     expect(chips[0].without).toEqual(traits("in", "places_shots", "!stops_play"));
     expect(traitChips(traits("contains", "curls_ball", "places_shots")).map((c) => c.text)).toEqual(["Curls Ball", "Places Shots"]);
     expect(traitChips(traits("contains", "curls_ball"))[0].without).toBeNull();
+  });
+});
+
+describe("traits in a profile", () => {
+  it("names a trait's group and orders traits by the picker", () => {
+    expect(traitGroupOf("curls_ball")).toBe("Shooting");
+    expect(traitGroupOf("nonsense")).toBeNull();
+    expect(inTraitOrder(["will_play_football_as_long_as_possible", "shoots_with_power", "arrives_late_in_opponents_area", "x"])).toEqual([
+      "arrives_late_in_opponents_area",
+      "shoots_with_power",
+      "will_play_football_as_long_as_possible",
+      "x",
+    ]);
   });
 });

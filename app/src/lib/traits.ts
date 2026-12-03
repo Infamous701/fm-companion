@@ -243,3 +243,14 @@ export function traitChips(f: Filter): TraitChip[] {
     ...p.not.map((k) => ({ k, out: true, text: `Not ${traitLabel(k)}` })),
   ].map(({ k, out, text }) => ({ key: `traits-${out ? "!" : ""}${k}`, field: TRAIT_COLUMN_PREFIX + k, text, out, without: traitsFilter(withoutTrait(p, k)) }));
 }
+
+/** The group a trait is listed under in the picker ("Shooting"), or null for a key it does not know. */
+export function traitGroupOf(key: string): string | null {
+  return TRAIT_GROUPS.find((g) => g.keys.includes(key))?.title ?? null;
+}
+
+/** Traits in the picker's order (by group: dribbling, movement, passing, shooting, ...); unknown keys last. */
+export function inTraitOrder(keys: readonly string[]): string[] {
+  const at = (k: string) => (TRAIT_KEYS.includes(k) ? TRAIT_KEYS.indexOf(k) : TRAIT_KEYS.length);
+  return [...keys].sort((a, b) => at(a) - at(b));
+}
