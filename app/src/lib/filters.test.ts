@@ -291,3 +291,20 @@ describe("caps chips", () => {
     expect(describeFilter({ field: "caps", op: "gte", value: 50 }, caps, DEFAULT_MONEY)).toMatch(/50/);
   });
 });
+
+describe("traits chips", () => {
+  it("splits a traits filter into a chip per trait that replaces the filter when removed", () => {
+    const defs = new Map<string, FieldDef>([
+      ["traits", { key: "traits", label: "Traits", kind: "text", group: "Traits" }],
+      ["ca", { key: "ca", label: "CA", kind: "number", group: "Ability" }],
+    ]);
+    const list: Filter[] = [{ field: "ca", op: "gte", value: 150 }, { field: "traits", op: "contains", value: ["curls_ball", "!stops_play"] }];
+    const chips = chipsFor(list, defs, gbp);
+    expect(chips.map((c) => [c.text, c.field, c.indexes, c.out ?? false])).toEqual([
+      ["CA ≥ 150", "ca", [0], false],
+      ["Curls Ball", "trait.curls_ball", [1], false],
+      ["Not Stops Play", "trait.stops_play", [1], true],
+    ]);
+    expect(chips[1].without).toEqual({ field: "traits", op: "contains", value: ["!stops_play"] });
+  });
+});

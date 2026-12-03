@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FieldDef } from "../bindings";
-import { mergeFilters, parseCommand, resolveField, suggestFields, tokenize } from "./command";
+import { mergeFilters, parseCommand, resolveField, suggestFields, tokenize, traitCompletion, withTraitCompleted } from "./command";
 import { DEFAULT_MONEY, type MoneySetting } from "./money";
 
 // Field definitions shaped like the backend's catalogue for players.
@@ -431,6 +431,50 @@ describe("international and trait words", () => {
     expect(mergeFilters([{ field: "ca", op: "gte", value: 140 }], [traits("contains", "curls_ball")])).toEqual([
       { field: "ca", op: "gte", value: 140 },
       traits("contains", "curls_ball"),
+    ]);
+  });
+});
+
+describe("trait columns", () => {
+  const defs: FieldDef[] = [...DEFS, d("traits", "Traits", "text", "Traits"), d("trait.curls_ball", "Curls Ball", "bool", "Traits"), d("trait.places_shots", "Places Shots", "bool", "Traits")];
+
+  it("are named with trait: and never by a bare word", () => {
+    expect(parseCommand("col trait:curls", defs, gbp).columns).toEqual(["trait.curls_ball"]);
+    expect(resolveField("curls", defs)).toEqual({ error: 'no field is called "curls"' });
+    expect(suggestFields("places", defs).map((x) => x.key)).not.toContain("trait.places_shots");
+  });
+});
+
+describe("trait names in the search box", () => {
+  it("offers the traits a word after trait starts, best first, and replaces the word with the quoted name", () => {
+    const c = traitCompletion("ca 150- trait cu")!;
+    expect(c.keys.slice(0, 4)).toEqual(["cuts_inside_from_left_wing", "cuts_inside_from_right_wing", "cuts_inside_from_both_wings", "curls_ball"]);
+    expect(c.from).toBe("ca 150- trait ".length);
+    expect(withTraitCompleted("ca 150- trait cu", c.from, "curls_ball")).toBe('ca 150- trait "Curls Ball" ');
+  });
+
+  it("follows !trait, trait: and an open quote", () => {
+    expect(traitCompletion("!trait dive")?.keys).toEqual(["dives_into_tackles", "does_not_dive_into_tackles"]);
+    expect(traitCompletion("trait:curl")?.keys).toEqual(["curls_ball"]);
+    const q = traitCompletion('trait "cuts inside from l')!;
+    expect(q.keys).toEqual(["cuts_inside_from_left_wing"]);
+    expect(withTraitCompleted('trait "cuts inside from l', q.from, q.keys[0])).toBe('trait "Cuts Inside From Left Wing" ');
+  });
+
+  it("says how many more there are, and stays quiet when no name is being typed", () => {
+    const c = traitCompletion("trait s", 3)!;
+    expect(c.keys).toHaveLength(3);
+    expect(c.total).toBeGreaterThan(3);
+    expect(traitCompletion("trait ")).toBeNull();
+    expect(traitCompletion("trait curls age")).toBeNull();
+    expect(traitCompletion("ca 150-")).toBeNull();
+    expect(traitCompletion("portrait cu")).toBeNull();
+    expect(traitCompletion('trait "Curls Ball')).toBeNull();
+  });
+
+  it("reads a completed name back as the trait", () => {
+    expect(parseCommand('trait "Arrives Late In Opponents\' Area"', [d("traits", "Traits", "text", "Traits")], gbp).filters).toEqual([
+      { field: "traits", op: "contains", value: ["arrives_late_in_opponents_area"] },
     ]);
   });
 });

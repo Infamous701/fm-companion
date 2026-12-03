@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FieldDef, Filter, PersonHit, PlaceHit } from "../bindings";
-import { suggestFields, tokenize } from "../lib/command";
+import { suggestFields, tokenize, traitCompletion, withTraitCompleted } from "../lib/command";
+import { traitLabel } from "../lib/traits";
 import { useApp } from "../lib/context";
 import { api } from "../lib/api";
 import { chipsFor, fieldLabel } from "../lib/filters";
@@ -158,7 +159,12 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
   const words = tokenize(text);
   const lastWord = /\s$/.test(text) ? "" : words[words.length - 1] ?? "";
   const fieldPart = /^[a-z_]+$/i.test(lastWord) ? lastWord : "";
-  const suggestions = fieldPart.length >= 2 ? suggestFields(fieldPart, defs, 6) : [];
+  // after "trait": the traits whose names start like the word being typed (players only); otherwise fields
+  const traitDone = defs.some((d) => d.key === "traits") ? traitCompletion(text) : null;
+  const fieldSuggestions = !traitDone && fieldPart.length >= 2 ? suggestFields(fieldPart, defs, 6) : [];
+  const suggestions: { key: string; label: string; sub: string; pick: () => void }[] = traitDone
+    ? traitDone.keys.map((k) => ({ key: k, label: traitLabel(k), sub: "trait", pick: () => completeText(withTraitCompleted(text, traitDone.from, k)) }))
+    : fieldSuggestions.map((d) => ({ key: d.key, label: fieldLabel(d.label), sub: d.key.replace(/^(attr|pos|personality)\./, "").toLowerCase(), pick: () => complete(d) }));
   const byKey = useMemo(() => new Map(allDefs.map((d) => [d.key, d])), [allDefs]);
 
   const close = () => {
@@ -284,11 +290,14 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
     }
   };
 
-  const complete = (d: FieldDef) => {
-    const key = d.key.replace(/^(attr|pos|personality)\./, "");
-    setText(text.slice(0, text.length - fieldPart.length) + key.toLowerCase() + " ");
+  const completeText = (next: string) => {
+    setText(next);
     setSuggestIdx(-1);
     input.current?.focus();
+  };
+  const complete = (d: FieldDef) => {
+    const key = d.key.replace(/^(attr|pos|personality)\./, "");
+    completeText(text.slice(0, text.length - fieldPart.length) + key.toLowerCase() + " ");
   };
 
   const showDropdown = open && text.trim() !== "";
@@ -300,7 +309,8 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
   // the columns a `col` term will show (only when the whole line reads cleanly: Enter adds them)
   const previewColumns = intent.mode === "filter" ? intent.parsed.columns.map((k) => fieldLabel(byKey.get(k)?.label ?? k)) : [];
   // for an empty result: what is wrong with a filter that was typed, or that the Gender setting hides the matches
-  const trouble = filterTrouble(text, defs, intent.mode === "name" ? intent.parsed : null);
+  // while trait names are offered for the word being typed, "matches N traits; say more" would only repeat them
+  const trouble = filterTrouble(text, defs, intent.mode === "name" ? intent.parsed : null).filter((t) => !(traitDone && t.startsWith("Trait:")));
   // players the search found that only the Gender setting hides
   const hiddenByGender = gender !== "both" && hits ? visibleHits(hits, "both").total : 0;
   // players found that the Gender setting hides, while others are shown
@@ -359,7 +369,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
             if (e.key === "Enter") {
               if (suggestIdx >= 0 && suggestions[suggestIdx]) {
                 e.preventDefault();
-                complete(suggestions[suggestIdx]);
+                suggestions[suggestIdx].pick();
                 return;
               }
               submit(e.shiftKey);
@@ -385,7 +395,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
             } else if (e.key === "Tab" && suggestions.length > 0) {
               e.preventDefault();
               if (suggestions.length === 1) {
-                complete(suggestions[0]);
+                suggestions[0].pick();
               } else if (e.shiftKey) {
                 setSuggestIdx((idx) => (idx <= 0 ? suggestions.length - 1 : idx - 1));
               } else {
@@ -517,12 +527,15 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                   type="button"
                   className={idx === suggestIdx || (suggestIdx < 0 && suggestions.length === 1) ? "cmd-field active" : "cmd-field"}
                   onMouseEnter={() => setSuggestIdx(idx)}
-                  onClick={() => complete(d)}
+                  onClick={d.pick}
                 >
-                  {fieldLabel(d.label)}
-                  <span className="muted"> · {d.key.replace(/^(attr|pos|personality)\./, "").toLowerCase()}</span>
+                  {d.label}
+                  <span className="muted"> · {d.sub}</span>
                 </button>
               ))}
+              {traitDone && traitDone.total > traitDone.keys.length && (
+                <span className="muted small">and {traitDone.total - traitDone.keys.length} more: keep typing</span>
+              )}
             </div>
           )}
 
@@ -722,7 +735,11 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
                   </div>
                 );
               })}
-              {!( !tooShort && view && rows.length === 0 && !hiddenByGender && trouble.length > 0 ) && parsedHint(intent.parsed, tried)}
+              {!( !tooShort && view && rows.length === 0 && !hiddenByGender && trouble.length > 0 ) &&
+                parsedHint(
+                  intent.parsed && traitDone ? { ...intent.parsed, errors: intent.parsed.errors.filter((t) => !t.startsWith("Trait:")) } : intent.parsed,
+                  tried,
+                )}
             </>
           )}
           <div className="gsearch-foot muted small">

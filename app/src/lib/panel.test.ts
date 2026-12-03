@@ -20,7 +20,7 @@ describe("panel sections", () => {
   const keysOf = (t: string) => sections.find((s) => s.title === t)?.defs.map((x) => x.key) ?? [];
 
   it("follow the order of the sheet, leaving out the empty ones", () => {
-    expect(titles).toEqual(["Player", "Ability", "Reputation", "Contract", "Availability", "Technical", "Set Pieces", "Physical", "Position ratings", "Personality", "More"]);
+    expect(titles).toEqual(["Player", "Ability", "Contract", "Availability", "Reputation", "Technical", "Set Pieces", "Physical", "Position ratings", "Personality", "More"]);
   });
 
   it("clubs roles under Ability instead of making a separate section or leaking into More", () => {
@@ -110,9 +110,9 @@ describe("panel sections for staff", () => {
   const sections = buildSections(STAFF, "staff");
   const keysOf = (t: string) => sections.find((s) => s.title === t)?.defs.map((x) => x.key) ?? [];
 
-  it("has a Person, Ability, Reputation, Job and Contract section, then the staff attribute groups, and no player sections", () => {
+  it("has a Person, Ability, Job, Contract and Reputation section, then the staff attribute groups, and no player sections", () => {
     const titles = sections.map((s) => s.title);
-    expect(titles.slice(0, 5)).toEqual(["Person", "Ability", "Reputation", "Job", "Contract"]);
+    expect(titles.slice(0, 5)).toEqual(["Person", "Ability", "Job", "Contract", "Reputation"]);
     expect(titles).toContain("Coaching");
     expect(titles).toContain("Knowledge");
     for (const player of ["Player", "Availability", "Position ratings", "Technical"]) expect(titles).not.toContain(player);
@@ -215,6 +215,8 @@ describe("International and Traits sections", () => {
     d("intl_nation", "text", "International"), d("caps", "number", "International"), d("intl_goals", "number", "International"),
     d("youth_caps", "number", "International"), d("youth_goals", "number", "International"),
     { key: "traits", label: "Traits", kind: "text" as const, group: "Traits" },
+    d("shortlisted", "bool", "Shortlist"),
+    { key: "trait.curls_ball", label: "Curls Ball", kind: "bool" as const, group: "Traits" },
   ];
   const sections = buildSections(withIntl);
   const keysOf = (t: string) => sections.find((s) => s.title === t)?.defs.map((x) => x.key) ?? [];
@@ -225,11 +227,16 @@ describe("International and Traits sections", () => {
     expect(titles.indexOf("International")).toBe(titles.indexOf("Availability") + 1);
   });
 
-  it("gives the one traits field its own section, after Personality and out of More", () => {
+  it("gives the one traits field its own section, above Technical and out of More", () => {
     expect(keysOf("Traits")).toEqual(["traits"]);
     const titles = sections.map((s) => s.title);
-    expect(titles.indexOf("Traits")).toBe(titles.indexOf("Personality") + 1);
+    // Shortlists, then Reputation, then Traits, above the attribute sections
+    expect(titles.indexOf("Reputation")).toBe(titles.indexOf("Shortlists") + 1);
+    expect(titles.indexOf("Traits")).toBe(titles.indexOf("Reputation") + 1);
+    expect(titles.indexOf("Technical")).toBe(titles.indexOf("Traits") + 1);
     expect(keysOf("More")).not.toContain("traits");
+    expect(sections.flatMap((s) => s.defs.map((x) => x.key))).not.toContain("trait.curls_ball");
+    expect(sectionOfField(sections, "trait.curls_ball")).toBe("Traits");
     expect(sectionOfField(sections, "traits")).toBe("Traits");
     expect(activeCount(sections.find((s) => s.title === "Traits")!, [f("traits", "contains", ["curls_ball", "!stops_play"])])).toBe(1);
   });

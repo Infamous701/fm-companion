@@ -1,7 +1,7 @@
 // Player traits (the game's preferred moves) and the international record, as the profile shows them.
 // Trait keys come from the layout (`person.traits` bits); the names here are the game's wording.
 
-import type { Filter } from "../bindings";
+import type { FieldDef, Filter } from "../bindings";
 
 const TRAIT_LABELS: Record<string, string> = {
   runs_with_ball_through_centre: "Runs With Ball Through Centre",
@@ -192,4 +192,51 @@ export function capsText(caps: number | null | undefined, goals: number | null |
   const c = `${caps} ${caps === 1 ? "cap" : "caps"}`;
   if (goals == null) return c;
   return `${c}, ${goals} ${goals === 1 ? "goal" : "goals"}`;
+}
+
+/** A trait's own yes/no column: `trait.<key>`. */
+export const TRAIT_COLUMN_PREFIX = "trait.";
+
+/** The trait a column key is for, or null. */
+export function traitOfColumn(key: string): string | null {
+  return key.startsWith(TRAIT_COLUMN_PREFIX) ? key.slice(TRAIT_COLUMN_PREFIX.length) : null;
+}
+
+/** The catalogue with a yes/no column for every trait (players only: added when it has the traits filter). */
+export function withTraitColumns(defs: FieldDef[]): FieldDef[] {
+  if (!defs.some((d) => d.key === TRAITS_FIELD)) return defs;
+  const known = new Set(defs.map((d) => d.key));
+  const cols = TRAIT_KEYS.map((k) => ({ key: TRAIT_COLUMN_PREFIX + k, label: traitLabel(k), group: "Traits", kind: "bool" as const }));
+  return [...defs, ...cols.filter((c) => !known.has(c.key))];
+}
+
+/**
+ * The trait columns a traits filter shows without being asked: one per wanted trait when any of them will do (two or
+ * more wanted), so each row shows which it has; not those already shown. They are not saved: dropping the trait, or
+ * switching to All, takes them away again.
+ */
+export function autoTraitColumns(filters: Filter[], shown: readonly string[]): string[] {
+  const p = traitPick(filters.find((f) => f.field === TRAITS_FIELD));
+  if (p.all || p.want.length < 2) return [];
+  return p.want.map((k) => TRAIT_COLUMN_PREFIX + k).filter((k) => !shown.includes(k));
+}
+
+/** One chip of a traits filter: a trait, its text, and the filter that is left when its × is pressed. */
+export interface TraitChip {
+  key: string;
+  /** The trait's own column (so the chip can offer it, and a click opens the Traits section). */
+  field: string;
+  text: string;
+  out: boolean;
+  without: Filter | null;
+}
+
+/** A chip per trait: "Curls Ball", "Shoots With Power · any", "Not Dives Into Tackles". */
+export function traitChips(f: Filter): TraitChip[] {
+  const p = traitPick(f);
+  const tag = !p.all && p.want.length > 1 ? " · any" : "";
+  return [
+    ...p.want.map((k) => ({ k, out: false, text: traitLabel(k) + tag })),
+    ...p.not.map((k) => ({ k, out: true, text: `Not ${traitLabel(k)}` })),
+  ].map(({ k, out, text }) => ({ key: `traits-${out ? "!" : ""}${k}`, field: TRAIT_COLUMN_PREFIX + k, text, out, without: traitsFilter(withoutTrait(p, k)) }));
 }

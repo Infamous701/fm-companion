@@ -1817,6 +1817,15 @@ fn players_filter_by_trait() {
     };
     haaland.sort();
     assert_eq!(haaland, ["gets_into_opposition_area", "shoots_with_power"]);
+    // one trait as a yes/no column (the column a picked trait adds), sortable and filterable
+    let page = s.list_players(&Query { columns: vec!["trait.gets_into_opposition_area".into()], ..sorted(vec![], "trait.gets_into_opposition_area", true) }).unwrap();
+    assert_eq!(page.rows[0].uid, 1);
+    assert_eq!(page.rows[0].extra.get("trait.gets_into_opposition_area"), Some(&Value::Bool(true)));
+    assert_eq!(player_uids(&s, vec![f("trait.shoots_with_power", Op::Eq, Value::Bool(true))]), vec![1, 2]);
+    for bad in ["trait.", "trait.Shoots", "trait.x' OR 1=1 --"] {
+        assert!(invalid(s.list_players(&q(vec![f(bad, Op::Eq, Value::Bool(true))]))).contains("trait"), "{bad}");
+    }
+    assert!(invalid(s.list_staff(&q(vec![f("trait.curls_ball", Op::Eq, Value::Bool(true))]))).contains("only players"));
 }
 
 #[test]

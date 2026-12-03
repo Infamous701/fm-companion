@@ -119,7 +119,7 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
     setFind("");
     const title = sectionOfField(sections, focus.field);
     if (title) setOpen(title, true);
-    const sel = `[data-field="${CSS.escape(focus.field === "transfer_listed" || focus.field === "listed_for_loan" ? "listing" : focus.field)}"]`;
+    const sel = `[data-field="${CSS.escape(focus.field === "transfer_listed" || focus.field === "listed_for_loan" ? "listing" : focus.field.startsWith("trait.") ? TRAITS_FIELD : focus.field)}"]`;
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         const el = root.current?.querySelector<HTMLElement>(`${sel} input, ${sel} button`);

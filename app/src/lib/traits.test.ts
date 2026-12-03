@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { capsText, describeTraits, findTraits, hasYouthCaps, intlText, NO_TRAITS, searchTraits, TRAIT_KEYS, traitLabel, traitPick, traitsFilter, withoutTrait, withTrait } from "./traits";
+import { capsText, describeTraits, findTraits, hasYouthCaps, intlText, NO_TRAITS, searchTraits, TRAIT_KEYS, traitLabel, traitPick, traitsFilter, withoutTrait, withTrait, withTraitColumns, autoTraitColumns, traitChips, traitOfColumn } from "./traits";
 
 describe("intlText", () => {
   const r = (intl_caps: number | null, intl_goals: number | null, youth_caps: number | null, youth_goals: number | null) => ({
@@ -100,5 +100,36 @@ describe("the traits filter", () => {
     expect(findTraits("")).toEqual([]);
     expect(searchTraits("cut left")).toEqual(["cuts_inside_from_left_wing"]);
     expect(searchTraits("  ")).toEqual(TRAIT_KEYS);
+  });
+});
+
+describe("trait columns and chips", () => {
+  const traits = (op: "in" | "contains", ...value: string[]) => ({ field: "traits", op, value });
+
+  it("adds a yes/no column per trait to a player catalogue only", () => {
+    const player = withTraitColumns([{ key: "traits", label: "Traits", kind: "text", group: "Traits" }]);
+    expect(player).toHaveLength(1 + TRAIT_KEYS.length);
+    expect(player).toContainEqual({ key: "trait.curls_ball", label: "Curls Ball", kind: "bool", group: "Traits" });
+    expect(withTraitColumns([{ key: "ca", label: "CA", kind: "number", group: "Ability" }])).toHaveLength(1);
+    expect(traitOfColumn("trait.curls_ball")).toBe("curls_ball");
+    expect(traitOfColumn("traits")).toBeNull();
+  });
+
+  it("shows a column per wanted trait only when any of several will do, and not twice", () => {
+    expect(autoTraitColumns([traits("in", "curls_ball", "places_shots", "!stops_play")], [])).toEqual(["trait.curls_ball", "trait.places_shots"]);
+    expect(autoTraitColumns([traits("in", "curls_ball", "places_shots")], ["trait.places_shots"])).toEqual(["trait.curls_ball"]);
+    expect(autoTraitColumns([traits("contains", "curls_ball", "places_shots")], [])).toEqual([]);
+    expect(autoTraitColumns([traits("in", "curls_ball")], [])).toEqual([]);
+    expect(autoTraitColumns([], [])).toEqual([]);
+  });
+
+  it("makes a chip per trait, each removing only its own trait", () => {
+    const chips = traitChips(traits("in", "curls_ball", "places_shots", "!stops_play"));
+    expect(chips.map((c) => c.text)).toEqual(["Curls Ball · any", "Places Shots · any", "Not Stops Play"]);
+    expect(chips.map((c) => c.out)).toEqual([false, false, true]);
+    expect(chips[0].field).toBe("trait.curls_ball");
+    expect(chips[0].without).toEqual(traits("in", "places_shots", "!stops_play"));
+    expect(traitChips(traits("contains", "curls_ball", "places_shots")).map((c) => c.text)).toEqual(["Curls Ball", "Places Shots"]);
+    expect(traitChips(traits("contains", "curls_ball"))[0].without).toBeNull();
   });
 });

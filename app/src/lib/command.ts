@@ -13,12 +13,12 @@
 // columns (alone, or among filters: "pa 150- col fin,dri"). Shortlists: "short" (on any list), "!short", or
 // "short:january" (on the list called that; a unique start of the name will do). International: "caps 50-",
 // "goals 10-", "ycaps 10-", "uncapped" (no senior caps; "!uncapped" has some). Traits: "trait curls" (has the one trait
-// whose name starts with or contains that; quotes for several words: trait "cuts inside from left"), "!trait dives" (has
+// whose name starts with or contains that; "col trait:curls" shows its yes/no column; quotes for several words: trait "cuts inside from left"), "!trait dives" (has
 // not); several go into the one traits filter, all of them wanted. Pure; unit-tested.
 
 import type { FieldDef, Filter, Op } from "../bindings";
 import { parseValue } from "./filters";
-import { findTraits, mergeTraits, NO_TRAITS, traitLabel, TRAITS_FIELD, traitsFilter, withTrait } from "./traits";
+import { findTraits, mergeTraits, NO_TRAITS, searchTraits, TRAIT_COLUMN_PREFIX, traitLabel, TRAITS_FIELD, traitsFilter, withTrait } from "./traits";
 import { isListingWord, LISTING_FIELD, standaloneListing, wordsToValues } from "./listing";
 import type { MoneySetting } from "./money";
 import { QUICK_FILTERS, type QuickContext } from "./quick";
@@ -146,7 +146,14 @@ export function resolveRoleField(word: string, defs: FieldDef[], atPa = false): 
 export function resolveField(word: string, defs: FieldDef[]): Resolved {
   const rolePrefix = /^(role_?pa|role):(.*)$/i.exec(word);
   if (rolePrefix) return resolveRoleField(rolePrefix[2], defs, rolePrefix[1].toLowerCase() !== "role");
-  const baseDefs = defs.filter((d) => !isRoleKey(d.key));
+  const traitPrefix = /^traits?:(.+)$/i.exec(word);
+  if (traitPrefix) {
+    const r = resolveTrait(traitPrefix[1]);
+    if ("error" in r) return r;
+    const d = defs.find((x) => x.key === TRAIT_COLUMN_PREFIX + r.key);
+    return d ? { def: d } : { error: "Trait: only players have traits" };
+  }
+  const baseDefs = defs.filter((d) => !isRoleKey(d.key) && !d.key.startsWith(TRAIT_COLUMN_PREFIX));
   const w = norm(word);
   if (w === "") return { error: "a field name is missing" };
   for (const alias of [ALIASES[w] ?? []].flat()) {
@@ -182,7 +189,7 @@ export function suggestFields(word: string, defs: FieldDef[], limit = 8): FieldD
   const w = norm(word);
   if (w === "") return [];
   const quickDefs = QUICK_SUGGESTIONS.filter((q) => q.requires.every((k) => defs.some((d) => d.key === k))).map((q) => q.def);
-  const baseDefs = [...quickDefs, ...defs.filter((d) => !isRoleKey(d.key) && !/\(internal\)/i.test(d.label))];
+  const baseDefs = [...quickDefs, ...defs.filter((d) => !isRoleKey(d.key) && !d.key.startsWith(TRAIT_COLUMN_PREFIX) && !/\(internal\)/i.test(d.label))];
   const score = (d: FieldDef) => {
     const n = names(d);
     if (n.full.includes(w) || n.initials.includes(w)) return 0;
@@ -211,6 +218,40 @@ export interface Parsed {
   /** Keys of the fields a `col` term asks to show as columns, in the order typed, each once. */
   columns: string[];
   errors: string[];
+}
+
+/** "trait", "!trait" or "traits" and the start of a trait's name, at the end of the line ("trait cu", "trait \"cuts in"). */
+const TRAIT_TYPING = /(^|\s)!?traits?(:|\s+)("?)([^"]*)$/i;
+
+/**
+ * The traits the end of a line may be naming, for the search box to offer: `from` is where the name (with its opening
+ * quote, if any) starts, so a pick replaces it. Names that start with what is typed come first, then those with a word
+ * that does, then those that contain it. Null when the line does not end in a trait name being typed (an unquoted
+ * name ends at a space).
+ */
+export function traitCompletion(text: string, limit = 6): { from: number; keys: string[]; total: number } | null {
+  const m = TRAIT_TYPING.exec(text);
+  if (!m) return null;
+  const [, , , quote, partial] = m;
+  if (quote === "" && /\s/.test(partial)) return null;
+  const w = partial.trim().toLowerCase();
+  if (w === "") return null;
+  const rank = (k: string) => {
+    const name = traitLabel(k).toLowerCase();
+    if (name.startsWith(w)) return 0;
+    return name.split(/\s+/).some((x) => x.startsWith(w)) ? 1 : 2;
+  };
+  const hits = searchTraits(w)
+    .map((k, i) => ({ k, i, r: rank(k) }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map((x) => x.k);
+  if (hits.length === 1 && traitLabel(hits[0]).toLowerCase() === w) return null;
+  return { from: text.length - partial.length - quote.length, keys: hits.slice(0, limit), total: hits.length };
+}
+
+/** The line with the trait name being typed replaced by a trait's whole name, quoted, and a space after it. */
+export function withTraitCompleted(text: string, from: number, key: string): string {
+  return `${text.slice(0, from)}"${traitLabel(key)}" `;
 }
 
 /** "col", "cols", "column", "columns", optionally glued to its list with ":" or "=" ("col:fin,dri"). */

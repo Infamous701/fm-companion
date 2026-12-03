@@ -7,7 +7,7 @@ import { wordsCover } from "./clubLevels";
 import { isJobField, jobOfFilter } from "./jobs";
 import { formatDate } from "./format";
 import { describeListing, listingValues } from "./listing";
-import { describeTraits, TRAITS_FIELD } from "./traits";
+import { describeTraits, traitChips, TRAITS_FIELD } from "./traits";
 import { WAGE_PERIODS, formatMoney, formatWage, unitsPerPound, type MoneySetting } from "./money";
 
 export interface FilterRow {
@@ -313,6 +313,10 @@ export interface Chip {
   text: string;
   /** Positions in the filter list that this chip stands for (removed together). */
   indexes: number[];
+  /** What takes the filter's place when the chip is removed (one trait of a traits filter); absent: it just goes. */
+  without?: Filter | null;
+  /** A "not" chip (a ruled-out trait), drawn in red. */
+  out?: boolean;
 }
 
 const INTERNAL_DEFS: Record<string, FieldDef> = {
@@ -382,6 +386,11 @@ export function chipsFor(filters: Filter[], defs: Map<string, FieldDef>, money: 
     const def = defs.get(f.field) ?? internalDefFor(f.field);
     if (!def) return;
     used.add(i);
+    // a traits filter: a chip per trait
+    if (f.field === TRAITS_FIELD) {
+      for (const c of traitChips(f)) chips.push({ key: c.key, field: c.field, text: c.text, indexes: [i], without: c.without, out: c.out });
+      return;
+    }
     if (f.op === "gte" || f.op === "lte") {
       const other = f.op === "gte" ? "lte" : "gte";
       const j = filters.findIndex((g, k) => k !== i && !used.has(k) && g.field === f.field && g.op === other);

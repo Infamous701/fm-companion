@@ -30,14 +30,15 @@ export function FilterChips({ defs, filters, onChange, onEdit, offerColumn, onAd
   const chips = chipsFor(filters, byKey, money, myClub);
   if (chips.length === 0) return null;
   // with two or more fields to offer, one button adds them all (with one, the chip's own "+" is enough)
-  const offered = offerColumn ? offeredFields(chips.map((c) => c.field), offerColumn) : [];
+  // (a ruled-out trait's column would be empty in every row, so it is not offered)
+  const offered = offerColumn ? offeredFields(chips.filter((c) => !c.out).map((c) => c.field), offerColumn) : [];
   return (
     <div className="fchips" aria-label="Active filters">
       {chips.map((c) => {
-        const offer = onAddColumn ? offerColumn?.(c.field) ?? null : null;
+        const offer = onAddColumn && !c.out ? offerColumn?.(c.field) ?? null : null;
         const editable = !NON_PANEL_FIELDS.has(c.field);
         return (
-        <span className="fchip" key={c.key}>
+        <span className={c.out ? "fchip out" : "fchip"} key={c.key}>
           {editable ? (
             <button className="fchip-label" title="Change this in Filters" onClick={() => onEdit(c.field)}>
               {c.text}
@@ -53,7 +54,13 @@ export function FilterChips({ defs, filters, onChange, onEdit, offerColumn, onAd
           <button
             className="fchip-x"
             aria-label={`Remove: ${c.text}`}
-            onClick={() => onChange(filters.filter((_, i) => !c.indexes.includes(i)))}
+            onClick={() =>
+              onChange(
+                c.without === undefined
+                  ? filters.filter((_, i) => !c.indexes.includes(i))
+                  : filters.flatMap((f, i) => (i === c.indexes[0] ? (c.without ? [c.without] : []) : [f])),
+              )
+            }
           >
             <CloseIcon />
           </button>

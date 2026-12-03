@@ -1045,6 +1045,17 @@ fn lookup(conn: &Connection, sp: &Spec, field: &str, list: Option<i64>) -> Resul
             };
         }
     }
+    // "trait.<key>": has the trait, yes or no (the column a picked trait adds). Keys are the layout's snake_case names,
+    // so only those characters are let into the SQL; a well-formed key that nobody has simply matches nobody.
+    if let Some(key) = field.strip_prefix("trait.") {
+        if sp.subject != Subject::Player {
+            return invalid(format!("'{field}': only players have traits"));
+        }
+        if key.is_empty() || !key.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_') {
+            return invalid(format!("'{field}': a trait is named by its key, e.g. trait.cuts_inside_from_left_wing"));
+        }
+        return Ok(Target::Members(format!("SELECT pt.person_uid FROM player_trait pt WHERE pt.trait = '{key}'")));
+    }
     if field == "traits" {
         return if sp.subject == Subject::Player { Ok(Target::Traits) } else { invalid(format!("'{field}': only players have traits")) };
     }

@@ -78,6 +78,12 @@ export function buildSections(all: FieldDef[], subject: Subject = "player"): Sec
   }
   // the save's shortlists: on any list, on each one, and the note
   if (!club) out.push({ title: SHORTLIST_SECTION, defs: pick([SHORTLISTED, ...defs.filter((d) => listIdOf(d.key) !== null).map((d) => d.key), NOTE]) });
+  // players and staff: Reputation comes after Shortlists (and, for players, Traits after it, above the attributes)
+  if (!club) {
+    const repAt = out.findIndex((s) => s.title === "Reputation");
+    if (repAt >= 0) out.push(...out.splice(repAt, 1));
+  }
+  if (!staff && !club) out.push({ title: "Traits", defs: pick(["traits"]) });
   const personality = (): Section => ({ title: "Personality", defs: defs.filter((d) => d.group === "Personality" && pick([d.key]).length) });
   if (!club) {
     for (const g of attributeSections(staff ? STAFF_GROUPS : PLAYER_GROUPS)) {
@@ -88,10 +94,6 @@ export function buildSections(all: FieldDef[], subject: Subject = "player"): Sec
   }
   if (!staff && !club) out.push({ title: "Position ratings", defs: pick(POSITION_ORDER.map((p) => `pos.${p}`)) });
   if (!staff && !club) out.push(personality());
-  // the player's traits (preferred moves), A to Z; a player's own thing, not part of the International section
-  if (!staff && !club) {
-    out.push({ title: "Traits", defs: pick(["traits"]) });
-  }
   // Roles are clubbed under Best position in Ability, and staff job ratings/willingness under Job, so keep them out of "More".
   // Preferred job, best job, and best job score remain as table columns, but are omitted from staff filters.
   const staffHidden = new Set(["preferred_job", "best_job", "best_job_score"]);
@@ -103,6 +105,7 @@ export function buildSections(all: FieldDef[], subject: Subject = "player"): Sec
         !COVERED.has(d.key) &&
         !isRoleKey(d.key) &&
         !isStaffJobKey(d.key) &&
+        !d.key.startsWith("trait.") &&
         !(staff && staffHidden.has(d.key)) &&
         !(club && d.key === "short_name"),
     ),
@@ -123,7 +126,7 @@ const isStaffJobKey = (field: string) =>
 
 /** The field a filter counts under: the transfer and loan flags count as the "listing" row; roles count under Ability; staff job scores/willingness under Job. */
 const countedField = (f: Filter) =>
-  COVERED.has(f.field) ? "listing" : isRoleKey(f.field) ? "best_position" : isStaffJobKey(f.field) ? STAFF_JOB_FIELD : f.field;
+  COVERED.has(f.field) ? "listing" : isRoleKey(f.field) ? "best_position" : isStaffJobKey(f.field) ? STAFF_JOB_FIELD : f.field.startsWith("trait.") ? "traits" : f.field;
 
 /** How many fields of a section have a filter (a field's min and max count once). */
 export function activeCount(section: Section, filters: Filter[]): number {
@@ -133,7 +136,7 @@ export function activeCount(section: Section, filters: Filter[]): number {
 
 /** The title of the section a field is shown in. */
 export function sectionOfField(sections: Section[], field: string): string | null {
-  const f = COVERED.has(field) ? "listing" : isRoleKey(field) ? "best_position" : isStaffJobKey(field) ? STAFF_JOB_FIELD : field;
+  const f = COVERED.has(field) ? "listing" : isRoleKey(field) ? "best_position" : isStaffJobKey(field) ? STAFF_JOB_FIELD : field.startsWith("trait.") ? "traits" : field;
   return sections.find((s) => s.defs.some((d) => d.key === f))?.title ?? null;
 }
 

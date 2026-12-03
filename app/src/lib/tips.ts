@@ -85,7 +85,7 @@ export const TIPS: Tip[] = [
   { id: "table-hscroll", added: "2026-12-02", text: "When a table has extra columns, scroll horizontally by hovering the column headers with your mouse wheel, holding Shift+Wheel anywhere, or clicking/holding the floating ‹ › arrows." },
   { id: "profile-full-progress", added: "2026-12-02", text: "Click Full Profile in any profile drawer for a 2-column layout, and use a player's Progress and Versus tabs to track scan history and division benchmarks." },
   { id: "versus-ladder", added: "2026-12-03", text: "In a player's Versus tab, the ranking in the Vs. card shows the league's best at the chosen role and where the player stands; click a name to open that player." },
-  { id: "trait-search", added: "2026-12-03", text: "Find players by trait: type trait curls in the search box (!trait leaves it out), or pick several in the filter panel's Traits section and choose All or Any." },
+  { id: "trait-search", added: "2026-12-03", text: "Find players by trait: type trait and the start of its name in the search box and press Tab to pick it (!trait leaves it out), or pick several in the filter panel's Traits section; with Any, a ✓ column shows which each player has." },
   { id: "caps-search", added: "2026-12-03", text: "Type uncapped in the search box for players with no senior caps, or caps 50- for 50 or more; the International section of the filter panel has caps and youth caps too." },
   { id: "versus-ability-rows", added: "2026-12-03", text: "In a player's Versus tab, click Current Ability, 3Y Forecast CA or Potential Ability in the Vs. card to see the whole tab at that level." },
 ];

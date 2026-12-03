@@ -3,6 +3,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { beginLoad, endLoad } from "./loading";
+import { withTraitColumns } from "./traits";
 import type {
   AppSummary,
   AtPa,
@@ -81,7 +82,7 @@ export const api = {
   listPlayers: (query: Query) => call<Page<PlayerRow>>("list_players", { query }),
   listStaff: (query: Query) => call<Page<StaffRow>>("list_staff", { query }),
   listClubs: (query: Query) => call<Page<ClubRow>>("list_clubs", { query }),
-  fieldCatalogue: (subject: Subject) => call<FieldDef[]>("field_catalogue", { subject }),
+  fieldCatalogue: (subject: Subject) => call<FieldDef[]>("field_catalogue", { subject }).then(withTraitColumns),
   suggest: (subject: Subject, field: string, prefix: string) => call<Suggested>("suggest", { subject, field, prefix }),
   presets: (subject: Subject) => call<Preset[]>("presets", { subject }),
   presetSave: (name: string, subject: Subject, def: PresetDef) => call<number>("preset_save", { name, subject, def }),

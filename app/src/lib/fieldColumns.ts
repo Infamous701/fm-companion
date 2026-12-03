@@ -7,7 +7,7 @@ import { isTopRating, ratingBand, type Band } from "./ratings";
 import { formatScore } from "./roles";
 import { shortHeading } from "./shortNames";
 import { titleCase } from "./titleCase";
-import { traitLabel, TRAIT_KEYS, TRAITS_FIELD } from "./traits";
+import { TRAIT_COLUMN_PREFIX, traitLabel, TRAIT_KEYS, TRAITS_FIELD } from "./traits";
 
 /** Where a trait sits in the picker (unknown keys last). */
 const traitOrder = (k: string) => (TRAIT_KEYS.includes(k) ? TRAIT_KEYS.indexOf(k) : TRAIT_KEYS.length);
@@ -42,6 +42,8 @@ export function defaultWidthOf(def: FieldDef): number {
   if (/^(job|job_pa)\./.test(def.key)) return 136;
   if (def.key.startsWith("will.")) return 140;
   if (def.key === "best_job_score") return 110;
+  if (def.key === TRAITS_FIELD) return 320;
+  if (def.key.startsWith(TRAIT_COLUMN_PREFIX)) return 130;
   if (def.key === "forecast_growth") return 116;
   if (def.key === "pa_gap") return 96;
   if (def.key.startsWith("personality.")) return 150;
@@ -74,6 +76,7 @@ const plain = (text: string): Shown => ({ text, band: null, top: false, flag: nu
 
 export function showValue(def: FieldDef, value: Value | undefined): Shown {
   if (value === undefined || value === null) return plain("");
+  if (typeof value === "boolean" && def.key.startsWith(TRAIT_COLUMN_PREFIX)) return value ? { ...plain("✓"), flag: "yes" } : plain("");
   if (typeof value === "boolean") return { ...plain(value ? "Yes" : "No"), flag: value ? "yes" : "no" };
   if (typeof value === "number") {
     const rated = isRated(def.key);

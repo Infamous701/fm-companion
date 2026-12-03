@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { FieldDef, Filter, Page, PlayerProfile, PlayerRow, Sort } from "../bindings";
-import { DensityIcon, SlidersIcon } from "../components/Icons";
+import { CheckIcon, DensityIcon, SlidersIcon } from "../components/Icons";
 import { ViewsButton } from "../components/ViewsMenu";
 import { ColumnsMenu } from "../components/ColumnsMenu";
 import { HeaderMenu } from "../components/HeaderMenu";
@@ -31,6 +31,7 @@ import { positionGroup } from "../lib/ratings";
 import { highPositions, POSITION_KEYS, positionsTitle } from "../lib/positions";
 import { useColumnLayout } from "../lib/useColumnLayout";
 import { defaultWidthOf, extraKeys, FIELD_HINTS, headingOf as fieldHeading, showValue } from "../lib/fieldColumns";
+import { autoTraitColumns } from "../lib/traits";
 import { columnFields, selectableFields } from "../lib/sheet";
 import { shortHeading } from "../lib/shortNames";
 import { SKELETON_ROWS, skeletonWidth } from "../lib/skeleton";
@@ -63,6 +64,8 @@ interface Column {
   /** Optional description prepended to the column header tooltip. */
   hint?: string;
   numeric?: boolean;
+  /** Cells centred (a trait's tick). */
+  center?: boolean;
   cell: (p: PlayerRow, fmt: (pounds: number) => string, fmtWage: (weeklyPounds: number) => string) => React.ReactNode;
 }
 
@@ -221,7 +224,10 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
   /** Column heading: the wage column says which period it shows. */
   const headingOf = (c: Column) => (c.key === "wage" ? `Wage ${WAGE_PERIODS[money.period].suffix}` : c.label);
   // column order and widths (saved), the header being dragged and where it would land, the one being resized
-  const allKeys = useMemo(() => [...ALL_KEYS, ...extraKeys(shown, BUILT_IN)], [shown]);
+  // a traits filter matching any of several traits shows a yes/no column for each (not saved; see autoTraitColumns)
+  const autoCols = useMemo(() => autoTraitColumns(filters, shown), [filters, shown]);
+  const withAuto = useMemo(() => (autoCols.length > 0 ? [...shown, ...autoCols] : shown), [shown, autoCols]);
+  const allKeys = useMemo(() => [...ALL_KEYS, ...extraKeys(withAuto, BUILT_IN)], [withAuto]);
   const layout = useColumnLayout(allKeys, store);
   // the one-time Gender upgrade: place it after Age in a saved order too, and remember it was done
   useEffect(() => {
@@ -244,9 +250,20 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
         short: shortHeading(d.key) ?? undefined,
         hint: FIELD_HINTS[d.key],
         numeric: d.kind === "number",
+        center: d.key.startsWith("trait."),
         cell: (p) => {
           const v = showValue(d, p.extra[d.key]);
+          // a trait column: the app's check icon in the yes pill
+          if (v.flag === "yes" && d.key.startsWith("trait.")) {
+            return (
+              <span className="yn yes yn-icon" role="img" aria-label="Has this trait">
+                <CheckIcon />
+              </span>
+            );
+          }
           if (v.flag) return <span className={`yn ${v.flag}`}>{v.text}</span>;
+          // a long text (a player's traits) can be read whole by pointing at it
+          if (d.kind === "text" && !v.band) return <span title={v.text}>{v.text}</span>;
           return v.band ? <span className={`rated ${v.band}${v.top ? " top" : ""}`}>{v.text}</span> : v.text;
         },
       });
@@ -261,22 +278,26 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
   // the columns to ask the backend for (a saved field that no longer exists would only make the list fail)
   // (the Pos column needs every position rating, to show all those of 18 or more)
   const wantedKey = useMemo(() => {
-    const keys = extraKeys(shown, BUILT_IN);
+    const keys = extraKeys(withAuto, BUILT_IN);
     if (shown.includes("best_position")) for (const k of POSITION_KEYS) if (!keys.includes(k)) keys.push(k);
     return keys.filter((k) => fieldDefs.has(k)).join(",");
-  }, [shown, fieldDefs]);
+  }, [shown, withAuto, fieldDefs]);
   // Auto-hide the Gender column while the global Gender filter is fixed to Male or Female, unless the user explicitly toggles it on
   const [forceGenderCol, setForceGenderCol] = useState(false);
   useEffect(() => {
     if (gender === "both") setForceGenderCol(false);
   }, [gender]);
   const visibleShown = useMemo(
-    () => (gender === "both" || forceGenderCol ? shown : shown.filter((k) => k !== "female")),
-    [shown, gender, forceGenderCol],
+    () => (gender === "both" || forceGenderCol ? withAuto : withAuto.filter((k) => k !== "female")),
+    [withAuto, gender, forceGenderCol],
   );
   const columns = useMemo(
-    () => layout.order.filter((k) => k === PINNED || visibleShown.includes(k)).flatMap((k) => byKey.get(k) ?? []),
-    [layout.order, visibleShown, byKey],
+    () =>
+      // the automatic trait columns are not in the saved order: they go at the end
+      [...layout.order, ...autoCols.filter((k) => !layout.order.includes(k))]
+        .filter((k) => k === PINNED || visibleShown.includes(k))
+        .flatMap((k) => byKey.get(k) ?? []),
+    [layout.order, autoCols, visibleShown, byKey],
   );
   const tableMin = totalWidth(columns.map((c) => c.key), widths);
 
@@ -580,7 +601,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
                 defs={defs}
                 filters={usable}
                 onChange={setFilters}
-                offerColumn={(field) => columnOffer(field, shown, menu.fields)}
+                offerColumn={(field) => columnOffer(field, withAuto, menu.fields)}
                 myClub={myClub}
                 onAddColumn={(field) => {
                   const keys = columnKeysForField(field, menu.fields);
@@ -727,7 +748,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
                 Array.from({ length: SKELETON_ROWS }, (_, r) => (
                   <tr key={`skeleton-${r}`} className="skeleton-row" aria-hidden="true">
                     {columns.map((c, ci) => (
-                      <td key={c.key} className={`${c.numeric ? "num" : ""}${c.key === PINNED ? " pin" : ""}`.trim() || undefined}>
+                      <td key={c.key} className={`${c.numeric ? "num" : ""}${c.center ? " ctr" : ""}${c.key === PINNED ? " pin" : ""}`.trim() || undefined}>
                         <span className="skeleton" style={{ width: `${skeletonWidth(r, ci)}%` }} />
                       </td>
                     ))}
@@ -750,7 +771,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
                   {columns.map((c) => (
                     <td
                       key={c.key}
-                      className={`${c.numeric ? "num" : ""}${c.key === PINNED ? " pin" : ""}${drag.dragKey === c.key ? " dim" : ""}`.trim() || undefined}
+                      className={`${c.numeric ? "num" : ""}${c.center ? " ctr" : ""}${c.key === PINNED ? " pin" : ""}${drag.dragKey === c.key ? " dim" : ""}`.trim() || undefined}
                     >
                       {selectable && c.key === PINNED && (
                         <input
