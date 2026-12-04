@@ -34,6 +34,10 @@ pub struct MemoryTactic {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MemoryTactics {
     pub tactics: Vec<MemoryTactic>,
+    /// The picked short person IDs of each holder that lists no tactic. These follow a team's live selection: the
+    /// user's is empty while no XI is picked and changes as soon as one is, where the holders that list tactics
+    /// include freed snapshots of an older XI (checked 2026-12-04, `docs/tactics.md`).
+    pub selections: Vec<Vec<Option<u32>>>,
     /// Why holders or tactic objects could not be read.
     pub problems: Vec<String>,
 }
@@ -155,8 +159,9 @@ pub fn read_memory_tactics(
                 continue;
             }
         };
-        if begin == 0 && end == 0 {
-            continue; // an empty list
+        if begin == end {
+            out.selections.push(picked); // an empty list: a selection without a tactic
+            continue;
         }
         if end < begin || (end - begin) % 8 != 0 || (end - begin) / 8 > MAX_PER_HOLDER {
             out.problems.push(format!("tactic holder {holder:#x}: implausible tactic list {begin:#x}..{end:#x}"));
@@ -311,11 +316,13 @@ mod tests {
         let a = tactic(&mut f, &[1], &[2], &[], "A");
         let b = tactic(&mut f, &[1], &[4], &[], "B");
         holder(&mut f, vt, &[a, b], &[7]);
-        holder(&mut f, vt, &[], &[8]);
+        holder(&mut f, vt, &[], &[8, u32::MAX]);
         let r = run(&f);
         assert!(r.problems.is_empty(), "{:?}", r.problems);
         let names: Vec<_> = r.tactics.iter().map(|t| t.name.clone().unwrap()).collect();
         assert_eq!(names, ["A", "B"]);
+        assert_eq!(r.selections.len(), 1, "the holder that lists no tactic is a selection");
+        assert_eq!(&r.selections[0][..2], &[Some(8), None]);
     }
 
     #[test]

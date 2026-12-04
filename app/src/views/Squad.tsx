@@ -35,6 +35,8 @@ import {
   NO_CLUB_TEXT,
   NO_DEPTH_STATUS,
   NO_TACTIC_TEXT,
+  NO_XI_TEXT,
+  noXiPicked,
   otherTarget,
   resolvePick,
   roleTarget,
@@ -326,6 +328,7 @@ export function Squad() {
           ) : (
             <SquadAnalysis
               view={analysisLoad.value}
+              noXi={noXiPicked(view)}
               backLine={backLine}
               onBackLine={chooseBackLine}
               allowAsymmetric={allowAsymmetric}
@@ -393,6 +396,8 @@ export function Squad() {
             selectedOther={other?.position ?? null}
             caption={tacticCaption}
             captionTitle={tacticTitle}
+            note={noXiPicked(view) ? NO_XI_TEXT : null}
+            selection={view.selection}
             onSelect={(i) => chooseSelected({ index: i, position: view.slots[i].position, other: false })}
             onSelectOther={(position) => chooseSelected({ index: 0, position, other: true })}
           />

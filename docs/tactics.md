@@ -239,6 +239,29 @@ copy read "Positive 4-3-3 DM Wide - Custom Control Possession" from the game wit
 first: then only the next opponent's XI, Stoke's, was in the holders, and nothing was taken). Shape, roles, XI and
 instructions as the user set them.
 
-**Open:** a firm rule for the live copy (today: the version most of the user's instances agree on; better: leave out
-freed objects); mentality; whether it holds after a match, a new day and a reload; out-of-possession records; a Cloud
-save (the point of it all).
+**A cleared XI (2026-12-04, Liverpool Cloud save, 27.1.1.0):** FM cannot delete the only tactic, so the user unassigned
+every player ("None Selected" in all 11 slots and the subs). The scan still stored the old XI: one holder kept the
+Gegenpress tactic with the old XI (nothing in memory points to it: a freed snapshot), about 11 held the same tactic with
+no XI, and the chooser counted only copies holding the user's players, so the snapshot won unopposed. Holders were read
+in three states (`fm-cli tactic-mem --follow` with `--stride 48 --role-at 40`):
+
+| | XI cleared | XI picked (Quick Pick) | Two days later |
+|---|---|---|---|
+| copies of the tactic with the new XI | 0 | 4 | 5 |
+| copies of the tactic with no XI | 11 | 8 | 2 |
+| the snapshot with the old XI | 1 | 1 | gone |
+| holders listing **no tactic** | 2, both empty | 2 with the new XI, 1 with the opponent's | 1 with the new XI (`0xEC5661B470` throughout), 1 the opponent's (3 players changed), 1 empty |
+
+So copies with no XI cannot be counted as "no XI": with an XI picked they still outnumber the copies holding it. The
+holders that list no tactic (**selections**) followed the live XI in all three states, and none held the snapshot's.
+
+**Rule (built 2026-12-04):** `fm-scan` returns those holders' picked IDs as `MemoryTactics.selections`;
+`choose_memory_tactic` takes the XI from a selection holding mostly the user's players (the one most agree on; an even
+split says nothing) and prefers the copies holding that XI when choosing the version; selections with none of the
+user's players mean no XI is picked (stored as 11 empty entries, so the store knows the XI is empty rather than unknown; the scan line says "no XI picked"; the Squad screen shows the slots empty as FM does, "Not picked" and "No XI picked in FM", and the Analysis tab shows its own
+best XI in the tactic's shape); with no selections at all, the chosen copy's XI is kept. The tactic itself still needs
+at least one copy holding the user's players to be recognised: with a cleared XI and no snapshot left, the save file is
+the fallback (for a Cloud save, a note asking for an XI to be picked). Tests: `the_xi_comes_from_the_live_selection`.
+
+**Open:** mentality; whether the selection rule holds after a match and a reload (checked only across a cleared XI, a
+Quick Pick and two days); recognising the tactic when no copy holds an XI; out-of-possession records.

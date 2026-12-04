@@ -2,7 +2,7 @@ import type { OtherPosition, SlotPick } from "../bindings";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MONEY, type MoneySetting } from "./money";
 import { POSITION_SPOTS } from "./pitch";
-import { awayCount, awayText, awayTitle, bestAtHome, loanedInText, loanedInTitle, filterDepth, coverLabel, DEPTH_SHOWN, depthEntryTeamLabel, depthRows, depthTeamGroups, filterDepthByStatus, filterDepthByTeams, keepSlot, ageFromText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_DEPTH_STATUS, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, targetPlayersAsk, TARGETS_SHOWN, toggleDepthTeam, toggleRole, limitsKey, limitText, OPTION_MODES, savedLabel, scoreHeading, tacticSourceText, shortRoleName, slotEmptyText, slotSpots, SQUAD_VIEWS, suggestedLimits } from "./squad";
+import { awayCount, awayText, awayTitle, bestAtHome, NO_XI_TEXT, noXiPicked, NOT_PICKED_TEXT, notPicked, loanedInText, loanedInTitle, filterDepth, coverLabel, DEPTH_SHOWN, depthEntryTeamLabel, depthRows, depthTeamGroups, filterDepthByStatus, filterDepthByTeams, keepSlot, ageFromText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_DEPTH_STATUS, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, targetPlayersAsk, TARGETS_SHOWN, toggleDepthTeam, toggleRole, limitsKey, limitText, OPTION_MODES, savedLabel, scoreHeading, tacticSourceText, shortRoleName, slotEmptyText, slotSpots, SQUAD_VIEWS, suggestedLimits } from "./squad";
 
 describe("slotSpots", () => {
   it("puts a lone position on its spot", () => {
@@ -56,6 +56,27 @@ describe("labels", () => {
 
   it("says why a slot is empty", () => {
     expect(slotEmptyText()).toBe("Nobody rated 15+ here");
+  });
+
+  it("tells a slot FM leaves empty from one nobody can play", () => {
+    const one = { starter: null, depth: [{ uid: 1 }] } as never;
+    const nobody = { starter: null, depth: [] } as never;
+    const filled = { starter: { uid: 1 }, depth: [{ uid: 1 }] } as never;
+    expect(notPicked(one, "mine")).toBe(true);
+    expect(notPicked(one, "best")).toBe(false);
+    expect(notPicked(nobody, "mine")).toBe(false);
+    expect(notPicked(filled, "mine")).toBe(false);
+    expect(NOT_PICKED_TEXT).toBe("Not picked");
+  });
+
+  it("knows when FM has no XI picked at all", () => {
+    const empty = { selection: "mine" as const, has_picked_xi: false, slots: [{ starter: null }, { starter: null }] };
+    expect(noXiPicked(empty)).toBe(true);
+    expect(noXiPicked({ ...empty, selection: "best" })).toBe(false);
+    expect(noXiPicked({ ...empty, has_picked_xi: true })).toBe(false);
+    expect(noXiPicked({ ...empty, slots: [{ starter: null }, { starter: { uid: 1 } as never }] })).toBe(false);
+    expect(noXiPicked({ ...empty, slots: [] })).toBe(false);
+    expect(NO_XI_TEXT).toBe("No XI picked in FM");
   });
 });
 
@@ -229,6 +250,12 @@ describe("every position on the pitch", () => {
     expect(empty).toEqual({ position: "WBL", role: null, bar: null, who: null });
     expect(targetHint(empty, false)).toContain("Your club has no player to beat here.");
     expect(slotTarget({ index: 0, position: "DC", starter: null } as unknown as SlotPick).bar).toBeNull();
+  });
+  it("scores an empty slot of the user's XI against the club's best there, in the slot's role", () => {
+    const slot = { index: 0, position: "ST", role: "Centre Forward", starter: null, depth: [entry(4, "Centre Forward", 17.3), entry(5, "Centre Forward", 15.8)] } as unknown as SlotPick;
+    const t = slotTarget(slot);
+    expect(t).toEqual({ position: "ST", role: "Centre Forward", bar: 17.3, who: "P4", picked: true });
+    expect(targetHint(t, false)).toBe("Players elsewhere rated 15+ at ST who score above P4 (17.3), your best here as Centre Forward, judged today.");
   });
 });
 

@@ -1064,6 +1064,42 @@ fn picked_xi_uses_in_game_starters_when_mine_is_selected_and_best_xi_when_best()
     assert_eq!(best.slots[10].starter.as_ref().unwrap().uid, 12);
 }
 
+/// FM said nobody is picked (the user cleared the XI): My XI keeps every slot empty, as the game does, and each slot's
+/// cover is judged from the best player who could fill it. An unknown selection still falls back to the Best XI.
+#[test]
+fn a_cleared_xi_stays_empty_and_an_unknown_one_is_the_best_xi() {
+    let d = full_442();
+    let (s, save) = open_with_save(&d);
+    let read = |picked: Vec<Option<u32>>| TacticOutcome::Read {
+        from_game: true,
+        name: "Cleared 4-4-2".into(),
+        positions: positions(&SHAPE_442),
+        roles: vec![None; 11],
+        picked_players: picked,
+        mentality: None,
+        instructions: Vec::new(),
+        saved_at: None,
+    };
+    s.set_squad_tactic(save, &read(vec![None; 11])).unwrap();
+    let mine = s.squad_view(fm_store::SquadMode::Now, fm_store::SquadSelection::Mine).unwrap().unwrap();
+    assert_eq!(mine.selection, fm_store::SquadSelection::Mine);
+    assert!(!mine.has_picked_xi);
+    assert_eq!(mine.slots.len(), 11);
+    assert!(mine.slots.iter().all(|sl| sl.starter.is_none()), "nobody starts");
+    assert!(mine.slots.iter().all(|sl| sl.depth.iter().all(|e| !e.starter)));
+    assert_eq!(mine.total, 0.0);
+    assert!(mine.slots.iter().any(|sl| sl.cover != fm_store::Cover::None), "cover is judged from the best who could play");
+    // asking for the Best XI still builds one
+    let best = s.squad_view(fm_store::SquadMode::Now, fm_store::SquadSelection::Best).unwrap().unwrap();
+    assert!(best.slots.iter().all(|sl| sl.starter.is_some()));
+
+    // no selection known (no entries): the Best XI, as before
+    s.set_squad_tactic(save, &read(Vec::new())).unwrap();
+    let unknown = s.squad_view(fm_store::SquadMode::Now, fm_store::SquadSelection::Mine).unwrap().unwrap();
+    assert_eq!(unknown.selection, fm_store::SquadSelection::Best);
+    assert!(unknown.slots.iter().all(|sl| sl.starter.is_some()));
+}
+
 #[test]
 fn picked_xi_keeps_out_of_position_starters_on_pitch() {
     // Player 10 is a natural DC (20) with DR rating 14 (< 15); player 11 is a natural DR (20) with DC rating 1.

@@ -221,6 +221,25 @@ export function slotEmptyText(): string {
   return "Nobody rated 15+ here";
 }
 
+/** What an empty slot of the user's own XI says when FM leaves it empty (somebody could play there). */
+export const NOT_PICKED_TEXT = "Not picked";
+
+/** The slot is empty because FM has nobody picked there, not because nobody is rated 15+ at it. */
+export function notPicked(slot: Pick<SlotPick, "starter" | "depth">, selection: "mine" | "best"): boolean {
+  return selection === "mine" && slot.starter === null && slot.depth.length > 0;
+}
+
+/** FM has no XI picked at all: the pitch shows the tactic's shape with every slot empty, as the game does. */
+export function noXiPicked(view: { selection: "mine" | "best"; has_picked_xi: boolean; slots: Pick<SlotPick, "starter">[] }): boolean {
+  return view.selection === "mine" && !view.has_picked_xi && view.slots.length > 0 && view.slots.every((s) => s.starter === null);
+}
+
+/** The line under the tactic's name on the pitch when FM has no XI picked. */
+export const NO_XI_TEXT = "No XI picked in FM";
+
+/** Under "Your Formation" on the Analysis tab when FM has no XI picked (the analysis needs an XI to judge). */
+export const NO_XI_ANALYSIS_TEXT = "No XI picked in FM: this is the best XI in your tactic's shape.";
+
 /**
  * The slot to show after the shape changes: the first slot at the position that was on show (the same position
  * in the new shape), else the first slot.
@@ -278,12 +297,13 @@ export function targetRoles(t: Pick<Target, "role" | "roles">): string[] {
   return t.role ? [t.role] : [];
 }
 
-export const slotTarget = (s: SlotPick): Target => ({
-  position: s.position,
-  role: s.role ?? s.starter?.role ?? null,
-  bar: s.starter?.score ?? null,
-  who: s.starter?.short_name ?? null,
-});
+export const slotTarget = (s: SlotPick): Target => {
+  if (s.starter) return { position: s.position, role: s.role ?? s.starter.role, bar: s.starter.score, who: s.starter.short_name };
+  // nobody picked in the slot: the club's best player there is the bar, as for a role the user picks
+  const best = bestAtHome(s.depth ?? []);
+  if (!best) return { position: s.position, role: s.role ?? null, bar: null, who: null };
+  return { position: s.position, role: s.role ?? best.role, bar: best.score, who: best.short_name, picked: true };
+};
 
 export const otherTarget = (o: OtherPosition): Target => {
   const best = bestAtHome(o.depth);

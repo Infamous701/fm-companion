@@ -426,7 +426,7 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
                 progress(Progress::Warning(format!("tactic in memory: {p}")));
             }
             let mine = my_players(&data, my_club);
-            crate::tactic::choose_memory_tactic(layout, &found.tactics, |sid| mine.contains(&sid), &short_ids)
+            crate::tactic::choose_memory_tactic(layout, &found.tactics, &found.selections, |sid| mine.contains(&sid), &short_ids)
         }
         Err(e) => Err(e.to_string()),
     };
@@ -447,11 +447,11 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
         }
     };
     progress(Progress::Line(match &outcome {
-        TacticOutcome::Read { name, positions, saved_at, from_game, .. } => format!(
+        TacticOutcome::Read { name, positions, saved_at, from_game, picked_players, .. } => format!(
             "tactic       {name}: {} ({})  [{}]",
             positions.join(" "),
             if *from_game {
-                "from the game".to_string()
+                if picked_players.iter().any(|p| p.is_some()) { "from the game" } else { "from the game, no XI picked" }.to_string()
             } else {
                 format!("save file, saved {}", saved_at.as_deref().unwrap_or("at an unknown time"))
             },

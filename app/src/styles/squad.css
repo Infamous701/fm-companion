@@ -241,6 +241,11 @@
   border-top: none;
   border-radius: 0 0 12px 12px;
 }
+.squad-pitch-note {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--muted);
+}
 .squad-pitch-legend {
   display: flex;
   flex-wrap: wrap;

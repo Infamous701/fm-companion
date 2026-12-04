@@ -22,6 +22,9 @@ struct Formation {
     positions: Vec<String>,
     roles: Vec<Option<String>>,
     picked_players: Vec<Option<u32>>,
+    /// The game said which players are picked (one entry per slot, perhaps none): an empty slot is one FM leaves
+    /// empty. Without it (an older read, or a save file whose selection was not found) the XI is not known.
+    xi_known: bool,
 }
 
 /// Whether a slot has enough first-team players close behind its starter.
@@ -543,7 +546,9 @@ impl Store {
                 } else {
                     None
                 };
-                let picked_col: Option<String> = if picked_players.iter().any(|p| p.is_some()) {
+                // one entry per slot means the game said who is picked, even nobody (stored as empty entries, so a
+                // cleared XI stays empty); no entries means it is not known (NULL)
+                let picked_col: Option<String> = if picked_players.len() == positions.len() && !picked_players.is_empty() {
                     Some(
                         picked_players
                             .iter()
@@ -783,7 +788,9 @@ impl Store {
         members.sort_unstable();
         let member_index: HashMap<u32, usize> = members.iter().enumerate().map(|(i, &u)| (u, i)).collect();
         let has_picked_xi = shape.picked_players.iter().flatten().any(|uid| member_index.contains_key(uid));
-        let effective_selection = if selection == SquadSelection::Mine && has_picked_xi {
+        // My XI is the game's selection whenever the game said what it is, even when nobody is picked (the slots stay
+        // empty, as in FM); only an unknown selection falls back to the Best XI
+        let effective_selection = if selection == SquadSelection::Mine && (has_picked_xi || shape.xi_known) {
             SquadSelection::Mine
         } else {
             SquadSelection::Best
@@ -895,7 +902,20 @@ impl Store {
             depth.sort_by(|a, b| b.starter.cmp(&a.starter).then(b.score.total_cmp(&a.score)).then(a.uid.cmp(&b.uid)));
             let needed = shape.positions.iter().filter(|p| *p == position).count();
             let starter_score = depth.iter().find(|e| e.starter).map(|e| e.score);
-            if let Some(top) = starter_score.filter(|_| !at_pa) {
+            // only first-team players cover today; judged at PA, everyone outside the XI is a backup like any other
+            let mut backups: Vec<f64> =
+                depth
+                    .iter()
+                    .filter(|e| (e.first_team || at_pa) && e.on_loan_at.is_none() && e.injury.as_deref() != Some("injured") && !in_xi.contains(&e.uid))
+                    .map(|e| e.score)
+                    .collect();
+            // a slot FM leaves empty is judged from the best player who could fill it: the others are his cover
+            let bar = match starter_score {
+                Some(top) => Some(top),
+                None if backups.is_empty() => None,
+                None => Some(backups.remove(0)),
+            };
+            if let Some(top) = bar.filter(|_| !at_pa) {
                 for e in depth.iter_mut() {
                     e.future = !e.first_team
                         && e.on_loan_at.is_none()
@@ -904,14 +924,7 @@ impl Store {
                         && top - e.score_at_pa.unwrap_or(e.score) <= COVER_GAP + 1e-9;
                 }
             }
-            // only first-team players cover today; judged at PA, everyone outside the XI is a backup like any other
-            let backups: Vec<f64> =
-                depth
-                    .iter()
-                    .filter(|e| (e.first_team || at_pa) && e.on_loan_at.is_none() && e.injury.as_deref() != Some("injured") && !in_xi.contains(&e.uid))
-                    .map(|e| e.score)
-                    .collect();
-            let verdict = match starter_score {
+            let verdict = match bar {
                 Some(top) => cover(top, &backups, needed),
                 None => Cover::None,
             };
@@ -1128,16 +1141,16 @@ fn tactic_formation(positions: &str, roles: Option<&str>, picked_players: Option
         }
         None => vec![None; 11],
     };
-    let parsed_picked = match picked_players {
+    let (parsed_picked, xi_known) = match picked_players {
         Some(p) => {
             let parts: Vec<&str> = p.split(',').collect();
             if parts.len() == 11 {
-                parts.into_iter().map(|s| s.parse::<u32>().ok()).collect()
+                (parts.into_iter().map(|s| s.parse::<u32>().ok()).collect(), true)
             } else {
-                vec![None; 11]
+                (vec![None; 11], false)
             }
         }
-        None => vec![None; 11],
+        None => (vec![None; 11], false),
     };
-    Ok(Formation { positions: out, roles: parsed_roles, picked_players: parsed_picked })
+    Ok(Formation { positions: out, roles: parsed_roles, picked_players: parsed_picked, xi_known })
 }

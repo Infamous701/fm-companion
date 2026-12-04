@@ -20,22 +20,52 @@ type Decoded<'a> = (Vec<String>, Vec<Option<String>>, &'a MemoryTactic);
 /// Memory holds every team's tactic, and some copies are freed snapshots of an older version of the user's. So:
 /// only tactics whose picked XI is mostly the user's players count, each must decode (11 known positions, one
 /// goalkeeper), and the version most of them agree on is taken. A tie is no answer, never a guess.
+///
+/// The XI comes from `selections`, the holders that list no tactic, which follow the live selection (a freed
+/// snapshot can still hold an XI the user has since changed or cleared):
+/// - one holding mostly the user's players gives the XI (several that disagree: the one most hold), and copies
+///   holding that XI are preferred when choosing the version;
+/// - when there are selections but none is the user's, the user has picked no XI: none is stored, and the Squad
+///   screen falls back to its own best XI in the tactic's shape;
+/// - with no selections at all, the chosen copy's own XI is taken.
 pub fn choose_memory_tactic(
     layout: &Layout,
     tactics: &[MemoryTactic],
+    selections: &[Vec<Option<u32>>],
     is_mine: impl Fn(u32) -> bool,
     short_ids: &HashMap<u32, u32>,
 ) -> Result<TacticOutcome, String> {
     let Some(format) = TacticFormat::from_layout(layout) else {
         return Err("this game version's tactic format is not known".into());
     };
-    let mine: Vec<&MemoryTactic> = tactics
-        .iter()
-        .filter(|t| {
-            let picked: Vec<u32> = t.picked.iter().flatten().copied().collect();
-            !picked.is_empty() && picked.iter().filter(|&&id| is_mine(id)).count() * 2 > picked.len()
-        })
-        .collect();
+    let is_users = |picked: &[Option<u32>]| {
+        let picked: Vec<u32> = picked.iter().flatten().copied().collect();
+        !picked.is_empty() && picked.iter().filter(|&&id| is_mine(id)).count() * 2 > picked.len()
+    };
+    // the live XI: the selection most of the user's selection holders agree on
+    let live: Option<Option<&Vec<Option<u32>>>> = if selections.is_empty() {
+        None // nothing to go by: the chosen copy's XI
+    } else {
+        let mut counts: Vec<(&Vec<Option<u32>>, usize)> = Vec::new();
+        for s in selections.iter().filter(|s| is_users(s)) {
+            match counts.iter_mut().find(|(k, _)| *k == s) {
+                Some(c) => c.1 += 1,
+                None => counts.push((s, 1)),
+            }
+        }
+        counts.sort_by_key(|c| std::cmp::Reverse(c.1));
+        match counts.as_slice() {
+            [] => Some(None), // selections, none of them the user's: no XI picked
+            [a, b, ..] if a.1 == b.1 => None, // they disagree evenly: no better than the copies
+            [a, ..] => Some(Some(a.0)),
+        }
+    };
+    let mine: Vec<&MemoryTactic> = tactics.iter().filter(|t| is_users(&t.picked)).collect();
+    // copies holding the live XI, when there are any, are the current version
+    let mine: Vec<&MemoryTactic> = match live {
+        Some(Some(xi)) if mine.iter().any(|t| &t.picked == xi) => mine.into_iter().filter(|t| &t.picked == xi).collect(),
+        _ => mine,
+    };
     if mine.is_empty() {
         return Err(if tactics.is_empty() { "no tactic in memory".into() } else { "none of the tactics in memory is your team's".into() });
     }
@@ -71,12 +101,17 @@ pub fn choose_memory_tactic(
         return Err(format!("{} versions of your tactic in memory, {} copies each", votes.len(), votes[0].1));
     }
     let (positions, roles, t) = decoded[votes[0].0].clone();
+    let picked: Vec<Option<u32>> = match live {
+        Some(Some(xi)) => xi.clone(),
+        Some(None) => vec![None; t.picked.len()],
+        None => t.picked.clone(),
+    };
     Ok(TacticOutcome::Read {
         from_game: true,
         name: t.name.clone().unwrap_or_default(),
         positions,
         roles,
-        picked_players: t.picked.iter().map(|sid| sid.and_then(|id| short_ids.get(&id).copied())).collect(),
+        picked_players: picked.iter().map(|sid| sid.and_then(|id| short_ids.get(&id).copied())).collect(),
         mentality: None, // not found in memory yet; the save file has it
         instructions: format.instruction_names(&t.instructions),
         saved_at: None,
@@ -277,7 +312,7 @@ mod tests {
         let stale = in_memory(&fmt, "Centre Forward", false, "Mine");
         let other_team = in_memory(&fmt, "Winger", true, "Theirs");
         let all = [stale.clone(), now.clone(), other_team.clone(), now.clone(), other_team.clone(), other_team];
-        let o = choose_memory_tactic(layout, &all, mine, &ids).unwrap();
+        let o = choose_memory_tactic(layout, &all, &[], mine, &ids).unwrap();
         let TacticOutcome::Read { from_game, name, positions, roles, picked_players, mentality, instructions, saved_at } = o else { panic!() };
         assert!(from_game);
         assert_eq!(name, "Mine");
@@ -290,15 +325,69 @@ mod tests {
 
         // a tie between two versions is no answer
         let tie = [stale, now.clone()];
-        assert!(choose_memory_tactic(layout, &tie, mine, &ids).unwrap_err().contains("versions"));
+        assert!(choose_memory_tactic(layout, &tie, &[], mine, &ids).unwrap_err().contains("versions"));
         // nobody's tactic at the user's club
         let theirs = in_memory(&fmt, "Winger", true, "Theirs");
-        assert!(choose_memory_tactic(layout, &[theirs], mine, &ids).unwrap_err().contains("your team"));
-        assert!(choose_memory_tactic(layout, &[], mine, &ids).unwrap_err().contains("no tactic"));
+        assert!(choose_memory_tactic(layout, &[theirs], &[], mine, &ids).unwrap_err().contains("your team"));
+        assert!(choose_memory_tactic(layout, &[], &[], mine, &ids).unwrap_err().contains("no tactic"));
         // a copy that does not decode (two goalkeepers) is not taken
         let mut broken = now;
         broken.slots[1].0 = broken.slots[0].0;
-        assert!(choose_memory_tactic(layout, &[broken], mine, &ids).unwrap_err().contains("none of them readable"));
+        assert!(choose_memory_tactic(layout, &[broken], &[], mine, &ids).unwrap_err().contains("none of them readable"));
+    }
+
+    /// The XI a tactic copy or a selection holds: short IDs `first..first + 11`, or nobody.
+    fn xi(first: Option<u32>) -> Vec<Option<u32>> {
+        (0..11).map(|i| first.map(|f| f + i)).collect()
+    }
+
+    /// The three states seen in the Liverpool save on 2026-12-04 (`docs/tactics.md`): the selection holders, not
+    /// the tactic copies, say which XI is live; a freed copy keeps the old one.
+    #[test]
+    fn the_xi_comes_from_the_live_selection() {
+        let set = layouts();
+        let layout = set.get("fm27-27.1").unwrap();
+        let fmt = TacticFormat::from_layout(layout).unwrap();
+        let ids: HashMap<u32, u32> = (1..=40).map(|s| (s, 1000 + s)).collect();
+        let mine = |id: u32| id <= 40;
+        let copy = |picked: Vec<Option<u32>>| MemoryTactic { picked, ..in_memory(&fmt, "Poacher", false, "Mine") };
+        let theirs = in_memory(&fmt, "Winger", true, "Theirs");
+        let (old, new, none) = (xi(Some(1)), xi(Some(21)), xi(None));
+        let picked = |o: TacticOutcome| match o {
+            TacticOutcome::Read { picked_players, name, .. } => {
+                assert_eq!(name, "Mine");
+                picked_players
+            }
+            other => panic!("not read: {other:?}"),
+        };
+        let uids = |first: u32| (0..11).map(|i| Some(1000 + first + i)).collect::<Vec<_>>();
+
+        // XI cleared: one freed copy with the old XI, many copies with none, both selections empty
+        let mut copies = vec![copy(old.clone()), theirs.clone()];
+        copies.extend((0..11).map(|_| copy(none.clone())));
+        let o = choose_memory_tactic(layout, &copies, &[none.clone(), none.clone()], mine, &ids).unwrap();
+        assert!(picked(o).iter().all(Option::is_none), "no XI picked");
+
+        // XI picked: 4 copies with it, 8 empty, the freed one; the selections hold it, and the opponent's
+        let mut copies = vec![copy(old.clone()), theirs.clone()];
+        copies.extend((0..4).map(|_| copy(new.clone())));
+        copies.extend((0..8).map(|_| copy(none.clone())));
+        let sel = [xi(Some(101)), new.clone(), new.clone()];
+        assert_eq!(picked(choose_memory_tactic(layout, &copies, &sel, mine, &ids).unwrap()), uids(21));
+
+        // a few days on: the freed copy is gone, one selection empty, one the user's, one the opponent's
+        let copies = vec![copy(new.clone()), copy(new.clone()), copy(none.clone()), theirs];
+        let sel = [xi(Some(101)), new.clone(), none.clone()];
+        assert_eq!(picked(choose_memory_tactic(layout, &copies, &sel, mine, &ids).unwrap()), uids(21));
+
+        // the live XI beats a freed copy even when the copies tie, and wins when no copy holds it yet
+        let tie = [copy(old.clone()), copy(new.clone())];
+        assert_eq!(picked(choose_memory_tactic(layout, &tie, &[new.clone()], mine, &ids).unwrap()), uids(21));
+        assert_eq!(picked(choose_memory_tactic(layout, &[copy(old.clone())], &[new.clone()], mine, &ids).unwrap()), uids(21));
+        // selections that disagree evenly say nothing: the copies decide
+        let even = [old.clone(), new.clone()];
+        let copies = [copy(old.clone()), copy(old), copy(new)];
+        assert_eq!(picked(choose_memory_tactic(layout, &copies, &even, mine, &ids).unwrap()), uids(1));
     }
 
     #[test]

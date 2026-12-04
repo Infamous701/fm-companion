@@ -9,7 +9,7 @@ import { useApp } from "../lib/context";
 import { formatMoney, formatWage } from "../lib/money";
 import { abilityBand, ratingBand } from "../lib/ratings";
 import { formatScore } from "../lib/roles";
-import { shortRoleName, slotSpots } from "../lib/squad";
+import { NO_XI_ANALYSIS_TEXT, shortRoleName, slotSpots } from "../lib/squad";
 import {
   CONCERN_CATEGORY_LABELS,
   concernCounts,
@@ -48,7 +48,10 @@ export function SquadAnalysis({
   pinned,
   onPinned,
   onOpen,
+  noXi = false,
 }: {
+  /** FM has no XI picked: "Your Formation" shows the best XI in the tactic's shape, and says so. */
+  noXi?: boolean;
   view: SquadAnalysisView;
   backLine: BackLineFilter;
   onBackLine: (next: BackLineFilter) => void;
@@ -100,6 +103,7 @@ export function SquadAnalysis({
             heading="Your Formation"
             rank={view.current_formation_rank}
             mode={view.mode}
+            note={noXi ? NO_XI_ANALYSIS_TEXT : null}
             onOpen={onOpen}
           />
         )}
@@ -772,12 +776,15 @@ function FormationPreviewCard({
   heading,
   rank,
   mode,
+  note,
   onOpen,
 }: {
   formation: FormationFit;
   heading: string;
   rank?: number | null;
   mode: SquadMode;
+  /** A line under the heading (why the XI shown is not the user's own). */
+  note?: string | null;
   onOpen: (uid: number) => void;
 }) {
   const spots = slotSpots(formation.positions);
@@ -791,6 +798,7 @@ function FormationPreviewCard({
         </h3>
         <span className="muted">{modeLabel}</span>
       </div>
+      {note && <p className="muted sa-preview-note">{note}</p>}
       <div className="sa-preview-meta">
         <span>
           XI Avg: <strong className={`rated ${ratingBand(formation.xi_avg)}`}>{formatScore(formation.xi_avg)}</strong>
