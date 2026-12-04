@@ -6,6 +6,7 @@ import { AppProvider, useApp } from "./lib/context";
 import { ShortlistsProvider } from "./lib/shortlists";
 import { CompareTrayProvider } from "./lib/compareTray";
 import { CompareTraySheet } from "./components/CompareTray";
+import { CloseConfirm } from "./components/CloseConfirm";
 import { describeScan } from "./lib/scanBar";
 import { VersionBanner } from "./components/VersionBanner";
 import type { OpenRequest, PlayersRequest, SearchAsk } from "./lib/search";
@@ -145,6 +146,7 @@ function Shell() {
 
       {/* rendered after <main> so app-level drawers stack above any open screen drawer at the same z-index */}
       <CompareTraySheet onOpen={(kind, uid) => onSearch(kind === "player" ? { kind: "open", uid } : { kind: "staff", uid })} />
+      <CloseConfirm />
 
       {nationUid !== null && (
         <Drawer title="National teams" onClose={() => setNationUid(null)}>

@@ -25,6 +25,7 @@ export const TIPS: Tip[] = [
   { id: "list-links", added: "2026-12-04", text: "In the Players, Staff and Clubs lists, click a name, club or nation to open its profile; with no profile open, ↑ and ↓ move between names and Enter opens one." },
   { id: "injuries", added: "2026-12-04", text: "A red cross beside a player's name means injured, amber means back in training but not yet fully fit; type injured, returning, !injured or out -3w (back within three weeks) in the search box, or use Out for in the Condition section of the filter panel." },
   { id: "settings-key", added: "2026-11-16", text: "Press Ctrl+, to open the settings: theme, currency, wages, gender and pictures." },
+  { id: "ask-before-closing", added: "2026-12-04", text: "The app asks before it closes, so a stray click on the X does not shut it; tick Don't ask again, or turn off Ask before closing in Settings, to close at once." },
   { id: "move-columns", added: "2026-11-16", text: "Drag a column heading to move it, and its right edge to resize it." },
   {
     id: "staff-typed-filters",

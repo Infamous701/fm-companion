@@ -3,6 +3,7 @@
 //! there; this crate only moves data between it and the UI.
 
 mod applog;
+mod close_guard;
 mod photos;
 mod sync;
 
@@ -40,6 +41,8 @@ pub struct AppState {
     pub scan: ScanState,
     /// Player and staff photos, read from the game's own graphics folder.
     pub photos: Arc<photos::Photos>,
+    /// Asks before the window closes (see `close_guard`).
+    pub close: close_guard::CloseGuard,
 }
 
 /// Where the database is: `FM_DB` if set; else an existing `fm-companion.db` in the working
@@ -561,6 +564,47 @@ fn show_window(app: tauri::AppHandle) {
     }
 }
 
+/// The window asks before closing from now on (`true`: it is listening and the setting is on), or no longer does.
+#[tauri::command]
+fn close_guard_set(state: tauri::State<'_, AppState>, on: bool) {
+    state.close.set_armed(on);
+}
+
+/// The window is showing the "Close FM Companion?" question, so the close waits for the user.
+#[tauri::command]
+fn close_guard_answered(state: tauri::State<'_, AppState>) {
+    state.close.answered();
+}
+
+/// The user said close.
+#[tauri::command]
+fn close_confirmed(app: tauri::AppHandle, state: tauri::State<'_, AppState>) {
+    state.close.confirm();
+    state.log.line("close confirmed by the user");
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.close();
+    }
+}
+
+/// A close request on the main window: held and asked about while the guard is on; one the window does not answer in
+/// time goes ahead.
+fn on_close_requested(window: &tauri::Window, api: &tauri::CloseRequestApi) {
+    let Some(state) = window.try_state::<AppState>() else { return };
+    let close_guard::OnClose::Ask(n) = state.close.on_close_requested() else { return };
+    api.prevent_close();
+    let _ = window.emit(close_guard::CLOSE_EVENT, ());
+    let window = window.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(close_guard::ANSWER_WITHIN);
+        let Some(state) = window.try_state::<AppState>() else { return };
+        if state.close.unanswered(n) {
+            state.log.line("the window did not answer the close request: closing anyway");
+            state.close.confirm();
+            let _ = window.close();
+        }
+    });
+}
+
 /// Starts a scan; `false` if one is already running.
 #[tauri::command]
 fn scan_start(app: tauri::AppHandle) -> bool {
@@ -570,6 +614,11 @@ fn scan_start(app: tauri::AppHandle) -> bool {
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                on_close_requested(window, api);
+            }
+        })
         // Photos, club badges, competition logos and nation flags as plain image addresses (pic://club/676, which the window
         // sees as http://pic.localhost/club%2F676 on Windows): a list page shows dozens, and the window then fetches them
         // side by side and caches them itself, instead of each crossing as a long data: text. Read from the user's
@@ -631,7 +680,7 @@ pub fn run() {
                 let photos = Arc::clone(&photos);
                 std::thread::spawn(move || photos.warm());
             }
-            app.manage(AppState { db_path, log, layouts_dir, store: Mutex::new(store), scan: ScanState::default(), photos });
+            app.manage(AppState { db_path, log, layouts_dir, store: Mutex::new(store), scan: ScanState::default(), photos, close: Default::default() });
             // The data should be the game's current data whenever the app opens: scan now if FM is running.
             start_scan(app.handle(), true);
             #[cfg(windows)]
@@ -696,6 +745,9 @@ pub fn run() {
             setting_set,
             scan_status,
             scan_start,
+            close_guard_set,
+            close_guard_answered,
+            close_confirmed,
             show_window
         ])
         .build(tauri::generate_context!())

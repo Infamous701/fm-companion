@@ -172,6 +172,12 @@ export const api = {
   /** Shows the main window, which starts hidden so no blank window shows while the page loads. */
   showWindow: () => call<void>("show_window"),
   scanStart: () => call<boolean>("scan_start"),
+  /** Ask before the window closes (on), or stop asking. */
+  closeGuardSet: (on: boolean) => call<void>("close_guard_set", { on }),
+  /** The "Close FM Companion?" question is on screen, so the close waits for the user. */
+  closeGuardAnswered: () => call<void>("close_guard_answered"),
+  /** The user said close. */
+  closeConfirmed: () => call<void>("close_confirmed"),
 
   settingSet: (key: string, value: string) => call<void>("setting_set", { key, value }),
 };

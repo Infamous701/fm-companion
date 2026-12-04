@@ -28,7 +28,7 @@ function Row({ title, hint, children }: { title: string; hint: string; children:
  * the pictures come from. Changes apply immediately.
  */
 export function SettingsDialog({ theme, onTheme, onClose }: { theme: ThemePrefs; onTheme: (t: ThemePrefs) => void; onClose: () => void }) {
-  const { money, setMoney, gender, setGender, listBadges, setListBadges, listPhotos, setListPhotos } = useApp();
+  const { money, setMoney, gender, setGender, listBadges, setListBadges, listPhotos, setListPhotos, confirmClose, setConfirmClose } = useApp();
   const root = useRef<HTMLDivElement>(null);
 
   const layerId = useFocusTrap(root, "modal");
@@ -156,6 +156,22 @@ export function SettingsDialog({ theme, onTheme, onClose }: { theme: ThemePrefs;
               </button>
             </Row>
             <PhotosCard />
+          </section>
+
+          <section className="set-section" aria-label="Window">
+            <h3>Window</h3>
+            <Row title="Ask before closing" hint="Ask &quot;Close FM Companion?&quot; when the window's X or Alt+F4 would close the app, so a stray click does not shut it.">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={confirmClose}
+                aria-label="Ask before closing"
+                className="toggle-switch"
+                onClick={() => setConfirmClose(!confirmClose)}
+              >
+                <span className="toggle-thumb" aria-hidden="true" />
+              </button>
+            </Row>
           </section>
         </div>
       </div>

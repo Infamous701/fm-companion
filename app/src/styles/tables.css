@@ -2900,3 +2900,31 @@ table.list td.ctr {
   color: var(--accent-ink);
 }
 
+
+/* "Close FM Companion?": a small box over everything, above the drawers and the settings */
+.close-confirm-backdrop {
+  z-index: 200;
+}
+.modal.close-confirm {
+  z-index: 201;
+  width: min(420px, 92vw);
+  gap: 12px;
+  padding: 20px 22px 18px;
+}
+.close-confirm h2 {
+  margin: 0;
+}
+.close-confirm p {
+  margin: 0;
+}
+.close-confirm-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+.close-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

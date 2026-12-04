@@ -168,6 +168,10 @@ staff and clubs. Windows first, Mac later.
   Configs are searched 8 levels deep (logo packs nest deeper than face packs). Real-folder check:
   `cargo test -p fm-app --release --lib photos::tests::real_graphics -- --ignored --nocapture`.
 - The app writes `app.log` (start, window close, exit, panics) to `%APPDATA%\dev.fmcompanion.app\`.
+  It asks "Close FM Companion?" before the window closes (`components/CloseConfirm.tsx`, `app/src-tauri/src/close_guard.rs`:
+  the window arms the guard once it is listening and the `confirm_close` setting is on; a close it does not answer
+  within 2 s goes ahead, so a hung page cannot hold the app open; "Don't ask again", or Settings > Window > Ask before
+  closing, turns it off).
   Env overrides: `FM_DB`, `FM_LAYOUTS`, `FM_GRAPHICS`. A UI can be driven and screenshotted without touching the mouse
   by launching the built exe with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333` and
   connecting over the DevTools protocol (use a copy of the database, since the shortlist stars and notes write).
