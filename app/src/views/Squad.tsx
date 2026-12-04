@@ -758,6 +758,7 @@ function RankPanel({
       ) : rows.length === 0 ? (
         <p className="muted">No squad players match these filters.</p>
       ) : (
+        <div className="squad-table-scroll">
         <table className="squad-table">
           <thead>
             <tr>
@@ -815,6 +816,7 @@ function RankPanel({
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </section>
   );
@@ -981,6 +983,7 @@ function DepthPanel({
       ) : rows.length === 0 ? (
         <p className="muted">No squad players match these filters.</p>
       ) : (
+        <div className="squad-table-scroll">
         <table className="squad-table">
           <thead>
             <tr>
@@ -1040,6 +1043,7 @@ function DepthPanel({
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </section>
   );

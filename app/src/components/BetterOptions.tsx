@@ -314,6 +314,7 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
         </p>
       )}
       {rows !== null && rows.length > 0 && (
+        <div className="squad-table-scroll">
         <table className="squad-table squad-options-table">
           <thead>
             <tr>
@@ -420,6 +421,7 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
             ))}
           </tbody>
         </table>
+        </div>
       )}
 
       {rows !== null && rows.length > 0 && openPlayers && (

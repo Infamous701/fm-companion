@@ -312,6 +312,40 @@
 .squad-panels-grid {
   display: contents;
 }
+/* three columns: Squad Depth and Transfer Targets take the pitch's height (they add nothing to the row's height, then
+   stretch to it), and a longer table scrolls inside its card under a fixed heading */
+@media (min-width: 1281px) {
+  .squad-body-wide {
+    align-items: stretch;
+  }
+  .squad-body-wide .squad-col-depth,
+  .squad-body-wide .squad-col-options {
+    display: flex;
+    flex-direction: column;
+    height: 0;
+    min-height: 100%;
+    min-width: 0;
+  }
+  .squad-body-wide .squad-col-depth > .card,
+  .squad-body-wide .squad-col-options > .card {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    margin-top: 0;
+  }
+  .squad-body-wide .squad-table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
+  .squad-body-wide .squad-table-scroll .squad-table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface);
+  }
+}
 .squad-panel-bar.squad-panel-bar-narrow {
   display: none;
 }
