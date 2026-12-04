@@ -46,6 +46,7 @@ fn generate() -> String {
         ContractView::decl(),
         NamedValue::decl(),
         HistoryPoint::decl(),
+        InjuryView::decl(),
         PlayerProfile::decl(),
         LeagueOption::decl(),
         LeagueMetric::decl(),
@@ -121,6 +122,7 @@ fn generate() -> String {
         NationalPlace::decl(),
         TeamView::decl(),
         SquadPlace::decl(),
+        LoanPlace::decl(),
         // the user's own data
         Shortlist::decl(),
         PersonLists::decl(),

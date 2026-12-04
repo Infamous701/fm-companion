@@ -362,6 +362,7 @@ fn latest_save(s: &Store) -> i64 {
 
 fn read(name: &str, list: &[&str]) -> TacticOutcome {
     TacticOutcome::Read {
+        from_game: false,
         name: name.into(),
         positions: positions(list),
         roles: Vec::new(),
@@ -396,6 +397,22 @@ fn the_tactics_shape_is_the_squads_shape() {
     assert_eq!((info.name.as_str(), info.saved_at.as_deref()), ("Positive 5-2-3 DM Wide", Some("2026-11-19 14:53")));
     assert_eq!(v.tactic_note, None);
     assert!(!v.needs_rescan);
+}
+
+#[test]
+fn a_tactic_read_from_the_game_says_so_and_has_no_save_time() {
+    let (s, save) = open_with_save(&full_442());
+    let TacticOutcome::Read { name, positions, roles, picked_players, instructions, .. } = read("Live", &SHAPE_523) else { unreachable!() };
+    let live = TacticOutcome::Read { from_game: true, name, positions, roles, picked_players, mentality: None, instructions, saved_at: None };
+    s.set_squad_tactic(save, &live).unwrap();
+    let info = s.squad(false).unwrap().unwrap().tactic.unwrap();
+    assert!(info.from_game);
+    assert_eq!(info.saved_at, None);
+    let source: String = s.connection().query_row("SELECT source FROM squad_tactic WHERE save_id = ?1", [save], |r| r.get(0)).unwrap();
+    assert_eq!(source, "game");
+    // and a later save-file read says the save file again
+    s.set_squad_tactic(save, &read("Saved", &SHAPE_523)).unwrap();
+    assert!(!s.squad(false).unwrap().unwrap().tactic.unwrap().from_game);
 }
 
 #[test]
@@ -967,6 +984,7 @@ fn tactic_roles_score_each_slot_in_its_role() {
     s.set_squad_tactic(
         save,
         &TacticOutcome::Read {
+            from_game: false,
             name: "Two-role 4-4-2".into(),
             positions: positions(&SHAPE_442),
             roles,
@@ -1020,6 +1038,7 @@ fn picked_xi_uses_in_game_starters_when_mine_is_selected_and_best_xi_when_best()
     s.set_squad_tactic(
         save,
         &TacticOutcome::Read {
+            from_game: false,
             name: "Picked 4-4-2".into(),
             positions: positions(&SHAPE_442),
             roles,
@@ -1066,6 +1085,7 @@ fn picked_xi_keeps_out_of_position_starters_on_pitch() {
     s.set_squad_tactic(
         save,
         &TacticOutcome::Read {
+            from_game: false,
             name: "Swapped 4-4-2".into(),
             positions: pos,
             roles,
@@ -1291,4 +1311,149 @@ fn options_sort_orders_and_split_listing_and_contract_windows() {
         })
         .unwrap();
     assert_eq!(uids(&c24), vec![21, 20]);
+}
+
+#[test]
+fn a_picked_starter_whose_contract_is_elsewhere_is_still_on_the_pitch() {
+    // the game's XI holds 900, whose contract the scan stores at another club (a loan the scan does not decode)
+    let d = squad_scan_teams(&[(10, 0x1000, &[("DC", 20)])]);
+    let (s, save) = open_with_save(&d);
+    let pos = positions(&SHAPE_442);
+    let st = pos.iter().position(|p| p == "ST").unwrap();
+    let dc = pos.iter().position(|p| p == "DC").unwrap();
+    let mut picked = vec![None; 11];
+    picked[st] = Some(900);
+    picked[dc] = Some(10);
+    s.set_squad_tactic(
+        save,
+        &TacticOutcome::Read {
+            from_game: true,
+            name: "Loanee".into(),
+            positions: pos,
+            roles: vec![None; 11],
+            picked_players: picked,
+            mentality: None,
+            instructions: Vec::new(),
+            saved_at: None,
+        },
+    )
+    .unwrap();
+    let mine = s.squad_view(fm_store::SquadMode::Now, fm_store::SquadSelection::Mine).unwrap().unwrap();
+    assert_eq!(mine.slots[st].starter.as_ref().map(|e| e.uid), Some(900), "the game's pick is shown");
+    assert_eq!(mine.slots[dc].starter.as_ref().map(|e| e.uid), Some(10));
+    // Best XI is built from the club's own players only
+    let best = s.squad_view(fm_store::SquadMode::Now, fm_store::SquadSelection::Best).unwrap().unwrap();
+    assert!(best.slots.iter().all(|sl| sl.starter.as_ref().is_none_or(|e| e.uid != 900)));
+}
+
+#[test]
+fn a_player_out_on_loan_is_in_the_depth_but_never_starts_covers_or_is_a_target() {
+    // 21 (rated 20 at ST, better than both our strikers) is ours, out on loan at Real Madrid
+    let mut d = candidate_scan();
+    tweak(&mut d, 21, |p| {
+        let c = p.contract.as_mut().unwrap();
+        c.loan_from_club_uid = Some(100);
+        c.loan_until = Some("2027-06-30".into());
+    });
+    let s = open(&d);
+    let v = squad_in(&s, &SHAPE_442);
+    assert!(v.slots.iter().all(|x| x.starter.as_ref().is_none_or(|e| e.uid != 21)), "he is away, so never in the XI");
+    let st = v.slots.iter().find(|x| x.position == "ST").unwrap();
+    let away = st.depth.iter().find(|e| e.uid == 21).expect("listed in the depth");
+    assert_eq!(away.on_loan_at.as_deref(), Some("Real Madrid C.F."));
+    assert_eq!(away.loan_until.as_deref(), Some("2027-06-30"));
+    assert!(!away.starter && !away.future);
+    assert!(st.depth.iter().filter(|e| e.uid != 21).all(|e| e.on_loan_at.is_none()), "the club's own players are at home");
+    assert!(st.depth.iter().all(|e| e.uid != 20 && e.uid != 900), "other clubs' players are not listed");
+    // the club's own loanee is not a transfer target
+    let rows = s.squad_options(&better_than_the_striker(&s, false)).unwrap();
+    assert_eq!(uids(&rows), vec![900, 20, 22]);
+}
+
+#[test]
+fn a_player_loaned_in_is_in_the_depth_with_the_club_he_belongs_to() {
+    // 11 plays for us on loan from Real Madrid
+    let mut d = candidate_scan();
+    tweak(&mut d, 11, |p| {
+        let c = p.contract.as_mut().unwrap();
+        c.loan_from_club_uid = Some(101);
+        c.loan_until = Some("2027-06-30".into());
+    });
+    let s = open(&d);
+    let v = squad_in(&s, &SHAPE_442);
+    let st = v.slots.iter().find(|x| x.position == "ST").unwrap();
+    let e = st.depth.iter().find(|e| e.uid == 11).expect("he is in the depth");
+    assert_eq!((e.loaned_from.as_deref(), e.on_loan_at.as_deref(), e.loan_until.as_deref()), (Some("Real Madrid C.F."), None, Some("2027-06-30")));
+    let own = st.depth.iter().find(|e| e.uid == 10).unwrap();
+    assert_eq!((own.loaned_from.as_deref(), own.loan_until.as_deref()), (None, None));
+}
+
+/// Gives `uid` one injury from 2026-07-01 that he returns from on `back` and is fully fit from on `fit` (days counted
+/// from the start), and sets the in-game date to 2026-07-18.
+fn injure(d: &mut ScanData, uid: u32, back: u16, fit: u16) {
+    d.game_date = Some("2026-07-18".into());
+    tweak(d, uid, |p| {
+        p.player.as_mut().unwrap().injuries = vec![fm_store::Injury {
+            name: "twisted ankle".into(),
+            start_date: Some("2026-07-01".into()),
+            days_to_return: back,
+            days_out: fit,
+            treatment: 1,
+        }];
+    });
+}
+
+#[test]
+fn an_injured_player_is_in_the_depth_but_never_in_the_best_xi_or_the_cover() {
+    // 12 (rated 16 at ST, the best striker) returns from injury on 2026-08-10, fit on 2026-08-30
+    let mut d = full_442();
+    injure(&mut d, 12, 40, 60);
+    let s = open(&d);
+    let v = squad_in(&s, &SHAPE_442);
+    assert!(v.slots.iter().all(|x| x.starter.as_ref().is_none_or(|e| e.uid != 12)), "he is injured, so not in the Best XI");
+    let st = v.slots.iter().find(|x| x.position == "ST" && x.starter.as_ref().is_some_and(|e| e.uid == 13)).expect("13 starts");
+    let hurt = st.depth.iter().find(|e| e.uid == 12).expect("listed in the depth");
+    assert_eq!(hurt.injury.as_deref(), Some("injured"));
+    assert_eq!(hurt.injury_name.as_deref(), Some("twisted ankle"));
+    assert_eq!((hurt.injury_return.as_deref(), hurt.injury_fit.as_deref()), (Some("2026-08-10"), Some("2026-08-30")));
+    assert!(!hurt.future);
+    assert_ne!(st.cover, Cover::Covered, "an injured backup is not cover");
+    assert!(st.depth.iter().filter(|e| e.uid != 12).all(|e| e.injury.is_none()), "everyone else is fit");
+}
+
+#[test]
+fn a_returning_player_counts_like_anyone() {
+    // 12 returned from injury on 2026-07-10 and is fully fit on 2026-07-31
+    let mut d = full_442();
+    injure(&mut d, 12, 9, 30);
+    let s = open(&d);
+    let v = squad_in(&s, &SHAPE_442);
+    let st = v.slots.iter().find(|x| x.starter.as_ref().is_some_and(|e| e.uid == 12)).expect("he starts");
+    let e = st.starter.as_ref().unwrap();
+    assert_eq!((e.injury.as_deref(), e.injury_fit.as_deref()), (Some("returning"), Some("2026-07-31")));
+}
+
+#[test]
+fn my_xi_keeps_an_injured_pick() {
+    // the game's XI is the authority: an injured player the user picked stays in it, tagged
+    let mut d = full_442();
+    injure(&mut d, 12, 40, 60);
+    let (s, save) = open_with_save(&d);
+    let st = SHAPE_442.iter().position(|p| *p == "ST").unwrap();
+    let mut picked_players = vec![None; SHAPE_442.len()];
+    picked_players[st] = Some(12);
+    let t = TacticOutcome::Read {
+        from_game: true,
+        name: "Picked".into(),
+        positions: positions(&SHAPE_442),
+        roles: Vec::new(),
+        picked_players,
+        mentality: None,
+        instructions: Vec::new(),
+        saved_at: None,
+    };
+    s.set_squad_tactic(save, &t).unwrap();
+    let mine = s.squad_view(fm_store::SquadMode::Now, fm_store::SquadSelection::Mine).unwrap().unwrap();
+    let e = mine.slots[st].starter.as_ref().expect("his pick is kept");
+    assert_eq!((e.uid, e.injury.as_deref()), (12, Some("injured")));
 }

@@ -8,6 +8,7 @@ use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::{Result, Store};
+use crate::query::{days_until, INJURY_ROW};
 
 /// How far behind the starter a backup may be (on the calibrated 1-20 role score scale, ~18 CA) and still count as cover.
 const COVER_GAP: f64 = 1.8;
@@ -88,6 +89,26 @@ pub struct DepthEntry {
     /// Future cover for this slot: not in the first team or the XI, but within the gap of the starter at PA (or now, for
     /// a player with nothing left to grow).
     pub future: bool,
+    /// Out on loan: the club he is at (he is never in the XI or counted as cover).
+    pub on_loan_at: Option<String>,
+    /// Loaned in from another club: the club he belongs to (he counts like any of the club's players).
+    pub loaned_from: Option<String>,
+    /// The day his loan ends, either way.
+    pub loan_until: Option<String>,
+    /// `injured` (before he returns from injury: never in the Best XI or counted as cover) or `returning` (training again,
+    /// not yet fully fit: counts like anyone) at the in-game date (schema version 28); `None` when fit.
+    pub injury: Option<String>,
+    /// His (first) injury's name, and the days he returns from injury and is fully fit.
+    pub injury_name: Option<String>,
+    pub injury_return: Option<String>,
+    pub injury_fit: Option<String>,
+    /// Days until he returns from injury, at the in-game date; `None` once back in training, and when fit.
+    pub injury_days: Option<i64>,
+}
+
+/// `injured` before the return day, `returning` from it, `None` without an injury.
+fn injury_status(return_day: &Option<String>, today: &str) -> Option<String> {
+    return_day.as_ref().map(|r| if r.as_str() > today { "injured" } else { "returning" }.to_string())
 }
 
 /// One of the eleven slots of the formation.
@@ -128,8 +149,10 @@ pub const SQUAD_POSITIONS: [&str; 14] =
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct TacticInfo {
     pub name: String,
-    /// When the save file was written (ISO 8601, UTC), if known: the tactic is as of then.
+    /// When the save file was written (ISO 8601, UTC), if known: the tactic is as of then. `None` when read from the game.
     pub saved_at: Option<String>,
+    /// Read from the running game's memory (live, as at the scan), not from the save file.
+    pub from_game: bool,
     /// Team mentality decoded from the save file ("Balanced", "Positive", ...), if known.
     pub mentality: Option<String>,
     /// Active team instructions decoded from the save file ("High Press", "Shorter Passing", ...).
@@ -140,8 +163,9 @@ pub struct TacticInfo {
 #[derive(Debug, Clone, PartialEq)]
 pub enum TacticOutcome {
     /// The tactic: its name, its 11 in-possession positions, optional roles, picked starter `person_uid`s,
-    /// mentality, and decoded team instructions.
+    /// mentality, and decoded team instructions. `from_game`: read from the game's memory, not the save file.
     Read {
+        from_game: bool,
         name: String,
         positions: Vec<String>,
         roles: Vec<Option<String>>,
@@ -333,7 +357,23 @@ struct Best {
     team_type: Option<i64>,
     transfer_listed: bool,
     listed_for_loan: bool,
+    on_loan_at: Option<String>,
+    loan_until: Option<String>,
+    loaned_from: Option<String>,
+    injury: Option<String>,
+    injury_name: Option<String>,
+    injury_return: Option<String>,
+    injury_fit: Option<String>,
+    injury_days: Option<i64>,
 }
+
+/// The club's players and its players out on loan (`?1` = the club): the club the player is at when that is not ours,
+/// when the loan ends, and the club a player loaned in belongs to. Needs `contract c`.
+const LOAN_COLUMNS: &str = "CASE WHEN c.club_uid = ?1 THEN NULL ELSE COALESCE(lc.name, '') END,
+                    CASE WHEN c.loan_from_club_uid IS NULL THEN NULL ELSE c.loan_until END,
+                    CASE WHEN c.club_uid = ?1 AND c.loan_from_club_uid IS NOT NULL THEN COALESCE(lf.name, '') END";
+const LOAN_JOIN: &str = "LEFT JOIN club lc ON lc.club_uid = c.club_uid LEFT JOIN club lf ON lf.club_uid = c.loan_from_club_uid";
+const OURS_OR_LENT: &str = "(c.club_uid = ?1 OR c.loan_from_club_uid = ?1)";
 
 impl Store {
     /// The club's players rated 15+ at `position`, each scored in `role` (not his best one), best first (ties by id),
@@ -370,14 +410,15 @@ impl Store {
             "SELECT r.person_uid, pe.display_name, COALESCE(NULLIF(pe.common_name, ''), NULLIF(pe.last_name, ''), pe.display_name),
                     {age}, c.expires_on, r.score, r.score_at_pa, pe.nation_uid, COALESCE(t.team_type, -1),
                     pl.value, c.weekly_wage, COALESCE(pl.current_ability, 0), COALESCE(pl.potential_ability, 0),
-                    IFNULL(c.transfer_listed, 0), IFNULL(c.listed_for_loan, 0)
+                    IFNULL(c.transfer_listed, 0), IFNULL(c.listed_for_loan, 0), {LOAN_COLUMNS}, {INJURY_ROW}
              FROM contract c
              JOIN player_role r ON r.person_uid = c.person_uid AND r.position = ?2 AND r.role = ?3
              JOIN player_position pp ON pp.person_uid = r.person_uid AND pp.position = r.position AND pp.rating >= ?4
              JOIN person pe ON pe.person_uid = c.person_uid
              LEFT JOIN player pl ON pl.person_uid = c.person_uid
              LEFT JOIN team t ON t.team_id = c.team_id
-             WHERE c.club_uid = ?1",
+             {LOAN_JOIN}
+             WHERE {OURS_OR_LENT}",
             age = crate::query::age_expr(&today)
         ))?;
         let at_pa = mode == SquadMode::Pa;
@@ -406,6 +447,14 @@ impl Store {
                 listed_for_loan: r.get::<_, i64>(14)? != 0,
                 score_at_pa: pa,
                 future: false,
+                on_loan_at: r.get(15)?,
+                loan_until: r.get(16)?,
+                loaned_from: r.get(17)?,
+                injury: injury_status(&r.get(19)?, &today),
+                injury_name: r.get(18)?,
+                injury_return: r.get(19)?,
+                injury_fit: r.get(20)?,
+                injury_days: days_until(r.get::<_, Option<String>>(19)?.as_deref(), &today),
             })
         })?;
         let mut out: Vec<DepthEntry> = rows.collect::<rusqlite::Result<_>>()?;
@@ -453,6 +502,7 @@ impl Store {
                 mentality,
                 instructions,
                 saved_at,
+                from_game,
                 ..
             }) => match tactic_formation(list, roles.as_deref(), picked_players.as_deref()) {
                 Ok(f) => Some((
@@ -460,6 +510,7 @@ impl Store {
                     TacticInfo {
                         name: name.clone(),
                         saved_at: saved_at.clone(),
+                        from_game: *from_game,
                         mentality: mentality.clone(),
                         instructions: instructions.clone(),
                     },
@@ -472,7 +523,7 @@ impl Store {
             _ => None,
         };
         if usable.is_none() && note.is_none() {
-            note = Some("Your tactic has not been read yet: save the game in FM, then press Update.".into());
+            note = Some("Your tactic has not been read yet: with your save loaded in FM, press Update.".into());
         }
         self.squad_in(usable, note, mode, selection)
     }
@@ -486,7 +537,7 @@ impl Store {
     /// tactic and only records why.
     pub fn set_squad_tactic(&self, save_id: i64, outcome: &TacticOutcome) -> Result<()> {
         match outcome {
-            TacticOutcome::Read { name, positions, roles, picked_players, mentality, instructions, saved_at } => {
+            TacticOutcome::Read { from_game, name, positions, roles, picked_players, mentality, instructions, saved_at } => {
                 let roles_col: Option<String> = if roles.iter().any(|r| r.is_some()) {
                     Some(roles.iter().map(|r| r.as_deref().unwrap_or("")).collect::<Vec<_>>().join(","))
                 } else {
@@ -506,10 +557,10 @@ impl Store {
                 let instructions_col: Option<String> = (!instructions.is_empty())
                     .then(|| serde_json::to_string(instructions).unwrap_or_default());
                 self.conn.execute(
-                    "INSERT INTO squad_tactic (save_id, name, positions, roles, picked_players, mentality, instructions, saved_at, read_at, note)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, datetime('now'), NULL)
-                     ON CONFLICT(save_id) DO UPDATE SET name = ?2, positions = ?3, roles = ?4, picked_players = ?5, mentality = ?6, instructions = ?7, saved_at = ?8, read_at = datetime('now'), note = NULL",
-                    params![save_id, name, positions.join(","), roles_col, picked_col, mentality, instructions_col, saved_at],
+                    "INSERT INTO squad_tactic (save_id, name, positions, roles, picked_players, mentality, instructions, saved_at, source, read_at, note)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, datetime('now'), NULL)
+                     ON CONFLICT(save_id) DO UPDATE SET name = ?2, positions = ?3, roles = ?4, picked_players = ?5, mentality = ?6, instructions = ?7, saved_at = ?8, source = ?9, read_at = datetime('now'), note = NULL",
+                    params![save_id, name, positions.join(","), roles_col, picked_col, mentality, instructions_col, saved_at, if *from_game { "game" } else { "save" }],
                 )?;
             }
             TacticOutcome::Unavailable { note } => {
@@ -527,7 +578,7 @@ impl Store {
         Ok(self
             .conn
             .query_row(
-                "SELECT name, positions, roles, picked_players, mentality, instructions, saved_at, note FROM squad_tactic WHERE save_id = ?1",
+                "SELECT name, positions, roles, picked_players, mentality, instructions, saved_at, note, source FROM squad_tactic WHERE save_id = ?1",
                 params![save_id],
                 |r| {
                     let raw_instr: Option<String> = r.get(5)?;
@@ -544,6 +595,7 @@ impl Store {
                         instructions,
                         saved_at: r.get(6)?,
                         note: r.get(7)?,
+                        from_game: r.get::<_, Option<String>>(8)?.as_deref() == Some("game"),
                     })
                 },
             )
@@ -613,14 +665,15 @@ impl Store {
                         COALESCE(NULLIF(pe.common_name, ''), NULLIF(pe.last_name, ''), pe.display_name),
                         {age}, c.expires_on, pl.value, c.weekly_wage,
                         COALESCE(pl.current_ability, 0), COALESCE(pl.potential_ability, 0),
-                        IFNULL(c.transfer_listed, 0), IFNULL(c.listed_for_loan, 0)
+                        IFNULL(c.transfer_listed, 0), IFNULL(c.listed_for_loan, 0), {LOAN_COLUMNS}, {INJURY_ROW}
                  FROM contract c
                  JOIN player_role r ON r.person_uid = c.person_uid
                  JOIN player_position pp ON pp.person_uid = r.person_uid AND pp.position = r.position AND pp.rating >= ?2
                  JOIN person pe ON pe.person_uid = c.person_uid
                  LEFT JOIN player pl ON pl.person_uid = c.person_uid
                  LEFT JOIN team t ON t.team_id = c.team_id
-                 WHERE c.club_uid = ?1",
+                 {LOAN_JOIN}
+                 WHERE {OURS_OR_LENT}",
                 age = crate::query::age_expr(&today)
             ))?;
             let rows = st.query_map(params![club_uid, MIN_SQUAD_RATING], |r| {
@@ -645,6 +698,14 @@ impl Store {
                         team_type: (raw_tt >= 0).then_some(raw_tt),
                         transfer_listed: r.get::<_, i64>(15)? != 0,
                         listed_for_loan: r.get::<_, i64>(16)? != 0,
+                        on_loan_at: r.get(17)?,
+                        loan_until: r.get(18)?,
+                        loaned_from: r.get(19)?,
+                        injury: injury_status(&r.get(21)?, &today),
+                        injury_name: r.get(20)?,
+                        injury_return: r.get(21)?,
+                        injury_fit: r.get(22)?,
+                        injury_days: days_until(r.get::<_, Option<String>>(21)?.as_deref(), &today),
                     },
                     r.get::<_, String>(2)?,
                 ))
@@ -688,7 +749,11 @@ impl Store {
                 }
             }
         }
-        let mut member_set: HashSet<u32> = best.keys().map(|(u, _)| *u).collect();
+        // players out on loan: in the depth lists (the screen hides them unless asked), never in the XI or the cover
+        let away: HashSet<u32> = best.iter().filter(|(_, b)| b.on_loan_at.is_some()).map(|((u, _), _)| *u).collect();
+        let mut away_members: Vec<u32> = away.iter().copied().collect();
+        away_members.sort_unstable();
+        let mut member_set: HashSet<u32> = best.keys().map(|(u, _)| *u).filter(|u| !away.contains(u)).collect();
 
         // In My XI mode, keep picked starters even if their familiarity at that slot is < 15
         // (out-of-position picks) so they still appear on the pitch instead of "Nobody rated 15+".
@@ -704,13 +769,16 @@ impl Store {
                 if has_natural {
                     continue;
                 }
-                if let Some(b) = self.load_picked_fallback(club_uid, uid, pos, role, &today, mode)? {
+                if let Some(b) = self.load_picked_fallback(uid, pos, role, &today, mode)? {
                     member_set.insert(uid);
                     out_of_pos_picked.insert((s, uid), b);
                 }
             }
         }
 
+        // injured players (before they return from injury): never in the Best XI, never counted as cover
+        let injured: HashSet<u32> =
+            best.iter().filter(|(_, b)| b.injury.as_deref() == Some("injured")).map(|((u, _), _)| *u).collect();
         let mut members: Vec<u32> = member_set.into_iter().collect();
         members.sort_unstable();
         let member_index: HashMap<u32, usize> = members.iter().enumerate().map(|(i, &u)| (u, i)).collect();
@@ -733,7 +801,11 @@ impl Store {
             .enumerate()
             .map(|(s, pos)| {
                 let role = shape.roles.get(s).and_then(|r| r.as_deref());
-                members.iter().map(|u| score_for(*u, pos, role).map(|b| b.score)).collect()
+                // a player who is injured is not picked for the Best XI (My XI keeps the game's picks)
+                members
+                    .iter()
+                    .map(|u| score_for(*u, pos, role).filter(|_| effective_selection == SquadSelection::Mine || !injured.contains(u)).map(|b| b.score))
+                    .collect()
             })
             .collect();
         let picked = if effective_selection == SquadSelection::Mine {
@@ -783,6 +855,7 @@ impl Store {
             let starter_uid = picked[index].map(|m| members[m]);
             let mut depth: Vec<DepthEntry> = members
                 .iter()
+                .chain(&away_members)
                 .filter_map(|u| {
                     let b = score_for(*u, position, slot_role.as_deref())
                         .or_else(|| (Some(*u) == starter_uid).then(|| out_of_pos_picked.get(&(index, *u))).flatten())?;
@@ -806,6 +879,14 @@ impl Store {
                         listed_for_loan: b.listed_for_loan,
                         score_at_pa: b.score_at_pa,
                         future: false,
+                        on_loan_at: b.on_loan_at.clone(),
+                        loan_until: b.loan_until.clone(),
+                        loaned_from: b.loaned_from.clone(),
+                        injury: b.injury.clone(),
+                        injury_name: b.injury_name.clone(),
+                        injury_return: b.injury_return.clone(),
+                        injury_fit: b.injury_fit.clone(),
+                        injury_days: b.injury_days,
                     })
                 })
                 // a player who starts in another slot is not a backup here
@@ -817,13 +898,19 @@ impl Store {
             if let Some(top) = starter_score.filter(|_| !at_pa) {
                 for e in depth.iter_mut() {
                     e.future = !e.first_team
+                        && e.on_loan_at.is_none()
+                        && e.injury.as_deref() != Some("injured")
                         && !in_xi.contains(&e.uid)
                         && top - e.score_at_pa.unwrap_or(e.score) <= COVER_GAP + 1e-9;
                 }
             }
             // only first-team players cover today; judged at PA, everyone outside the XI is a backup like any other
             let backups: Vec<f64> =
-                depth.iter().filter(|e| (e.first_team || at_pa) && !in_xi.contains(&e.uid)).map(|e| e.score).collect();
+                depth
+                    .iter()
+                    .filter(|e| (e.first_team || at_pa) && e.on_loan_at.is_none() && e.injury.as_deref() != Some("injured") && !in_xi.contains(&e.uid))
+                    .map(|e| e.score)
+                    .collect();
             let verdict = match starter_score {
                 Some(top) => cover(top, &backups, needed),
                 None => Cover::None,
@@ -838,6 +925,7 @@ impl Store {
             .map(|position| {
                 let mut depth: Vec<DepthEntry> = members
                     .iter()
+                    .chain(&away_members)
                     .filter_map(|u| {
                         best.get(&(*u, position.to_string())).map(|b| DepthEntry {
                             uid: *u,
@@ -859,6 +947,14 @@ impl Store {
                             listed_for_loan: b.listed_for_loan,
                             score_at_pa: b.score_at_pa,
                             future: false,
+                            on_loan_at: b.on_loan_at.clone(),
+                            loan_until: b.loan_until.clone(),
+                            loaned_from: b.loaned_from.clone(),
+                            injury: b.injury.clone(),
+                            injury_name: b.injury_name.clone(),
+                            injury_return: b.injury_return.clone(),
+                            injury_fit: b.injury_fit.clone(),
+                            injury_days: b.injury_days,
                         })
                     })
                     .collect();
@@ -887,10 +983,10 @@ impl Store {
 
     /// Loads a picked starter who is playing out of position (`player_position.rating < 15`) so
     /// My XI still renders them on the pitch with their real role score (or `0.0` if no role row
-    /// exists for that position).
+    /// exists for that position). Also a starter whose contract the scan stores at another club: the game's XI is
+    /// the authority, and a loan in is not decoded yet (the parent club holds his contract).
     fn load_picked_fallback(
         &self,
-        club_uid: u32,
         uid: u32,
         position: &str,
         slot_role: Option<&str>,
@@ -905,16 +1001,16 @@ impl Store {
                     {age}, c.expires_on, pl.value, c.weekly_wage,
                     COALESCE(pl.current_ability, 0), COALESCE(pl.potential_ability, 0),
                     pe.nation_uid, COALESCE(t.team_type, -1),
-                    IFNULL(c.transfer_listed, 0), IFNULL(c.listed_for_loan, 0)
+                    IFNULL(c.transfer_listed, 0), IFNULL(c.listed_for_loan, 0), {INJURY_ROW}
              FROM contract c
              JOIN person pe ON pe.person_uid = c.person_uid
              LEFT JOIN player pl ON pl.person_uid = c.person_uid
              LEFT JOIN team t ON t.team_id = c.team_id
-             WHERE c.club_uid = ?1 AND c.person_uid = ?2
+             WHERE c.person_uid = ?1
              LIMIT 1"
         ))?;
         let base = st
-            .query_row(params![club_uid, uid], |r| {
+            .query_row(params![uid], |r| {
                 let ca_val: i64 = r.get(6)?;
                 let pa_val: i64 = r.get(7)?;
                 let raw_tt: i64 = r.get(9)?;
@@ -934,6 +1030,14 @@ impl Store {
                     team_type: (raw_tt >= 0).then_some(raw_tt),
                     transfer_listed: r.get::<_, i64>(10)? != 0,
                     listed_for_loan: r.get::<_, i64>(11)? != 0,
+                    on_loan_at: None,
+                    loan_until: None,
+                    loaned_from: None,
+                    injury: injury_status(&r.get(13)?, today),
+                    injury_name: r.get(12)?,
+                    injury_return: r.get(13)?,
+                    injury_fit: r.get(14)?,
+                    injury_days: days_until(r.get::<_, Option<String>>(13)?.as_deref(), today),
                 })
             })
             .optional()?;
@@ -996,6 +1100,7 @@ pub(crate) struct StoredTactic {
     pub(crate) instructions: Vec<String>,
     pub(crate) saved_at: Option<String>,
     pub(crate) note: Option<String>,
+    pub(crate) from_game: bool,
 }
 
 /// The tactic's shape as a formation the squad can be built in: 11 positions the squad plays (a sweeper as a

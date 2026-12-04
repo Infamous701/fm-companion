@@ -93,6 +93,13 @@ describe("one filter", () => {
     });
     expect(describeFilter({ field: "balance", op: "lte", value: -5_000_000 }, balance, gbp)).toBe("Balance ≤ -£5M");
   });
+
+  it("reads the injury time in days and words it back in its unit", () => {
+    const out = def("injury_out", "number", "Out for");
+    expect(toFilter(row("injury_out", "lte", "2w"), out, gbp)).toEqual({ ok: true, filter: { field: "injury_out", op: "lte", value: 14 } });
+    expect(describeFilter({ field: "injury_out", op: "lte", value: 14 }, out, gbp)).toBe("Out for ≤ 2 weeks");
+    expect(describeFilter({ field: "injury_out", op: "gte", value: 180 }, out, gbp)).toBe("Out for 6 months or more");
+  });
 });
 
 describe("all rows", () => {

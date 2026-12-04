@@ -7,6 +7,7 @@ import { wordsCover } from "./clubLevels";
 import { isJobField, jobOfFilter } from "./jobs";
 import { formatDate } from "./format";
 import { describeListing, listingValues } from "./listing";
+import { describeInjury, durationWords, OUT_FIELD, parseDuration } from "./injury";
 import { describeTraits, traitChips, TRAITS_FIELD } from "./traits";
 import { WAGE_PERIODS, formatMoney, formatWage, unitsPerPound, type MoneySetting } from "./money";
 
@@ -94,6 +95,10 @@ export type Built = { ok: true; filter: Filter } | { ok: false; why: string };
 export function parseValue(def: FieldDef, text: string, money: MoneySetting): { v: Value } | { err: string } {
   switch (def.kind) {
     case "number": {
+      if (def.key === OUT_FIELD) {
+        const days = parseDuration(text);
+        return days === null ? { err: "enter weeks or months, like 3w or 2m" } : { v: days };
+      }
       if (isMoneyField(def.key)) {
         const signed = SIGNED_MONEY_FIELDS.has(def.key);
         const n = parseAmount(text, signed);
@@ -202,6 +207,7 @@ function showValue(v: Value, def: FieldDef, money: MoneySetting): string {
   if (typeof v === "boolean") return v ? "yes" : "no";
   if (typeof v === "number" && def.key === "wage") return formatWage(v, money);
   if (typeof v === "number" && isMoneyField(def.key)) return formatMoney(v, money);
+  if (typeof v === "number" && def.key === OUT_FIELD) return durationWords(v);
   if (typeof v === "string" && def.kind === "date") return formatDate(v);
   return String(v);
 }
@@ -223,6 +229,9 @@ export function describeFilter(f: Filter, def: FieldDef, money: MoneySetting, my
   // the search box's "uncapped" and "!uncapped"
   if (f.field === "caps" && f.op === "lte" && f.value === 0) return "Uncapped";
   if (f.field === "caps" && f.op === "gte" && f.value === 1) return "Capped";
+  const injury = describeInjury(f);
+  if (injury) return injury;
+  if (f.field === OUT_FIELD && f.op === "gte" && typeof f.value === "number") return `Out for ${durationWords(f.value)} or more`;
   if (f.field === TRAITS_FIELD) return describeTraits(f);
   if (f.field === "realistic_for") {
     return myClub?.name && f.value === myClub.uid ? `Realistic for ${myClub.name}` : "Realistic";

@@ -125,17 +125,22 @@ export function boundPlaceholder(def: FieldDef, bound: Bound): string {
  *   values are identical for every player), so only the attribute is offered;
  * - the sweeper rating, which the game stores but is 1 for every player in FM27;
  * - the nation code (FRA, ENG), which repeats the nation filter;
- * - three internal fields: the kind of record (player or player_staff), the club's id number, and the
- *   team type (0 is the first team and 99.5% of players are on one), none of which answers a scouting question.
+ * - internal fields: the kind of record (player or player_staff), the club's id number, the club a loanee is from, and the
+ *   team type (0 is the first team and 99.5% of players are on one), none of which answers a scouting question;
+ * - the injury's name and its return and fully-fit dates: the Injured / Returning / Fit status is the filter (they stay
+ *   as columns).
  * Filters already saved on them still work.
  */
-export const HIDDEN_FIELDS = new Set(["left_foot", "right_foot", "pos.SW", "nation_code", "kind", "club_uid", "team_type", "female"]);
+/** An injury's name and dates: columns only. */
+const INJURY_DETAIL = ["injury_name", "injury_return", "injury_fit"];
+
+export const HIDDEN_FIELDS = new Set(["left_foot", "right_foot", "pos.SW", "nation_code", "kind", "club_uid", "loan_from_club_uid", "team_type", "female", ...INJURY_DETAIL]);
 
 /** The fields to offer in the sheet and the command bar. */
 export const selectableFields = (defs: FieldDef[]): FieldDef[] => defs.filter((d) => !HIDDEN_FIELDS.has(d.key));
 
 /** Hidden from the sheet but fine as a column: gender (the top-bar setting filters by it; a column only shows it). */
-export const COLUMN_ONLY_FIELDS: ReadonlySet<string> = new Set(["female"]);
+export const COLUMN_ONLY_FIELDS: ReadonlySet<string> = new Set(["female", ...INJURY_DETAIL]);
 
 /** The fields the Columns menu offers: the selectable ones, plus those that may be columns only. */
 export const columnFields = (defs: FieldDef[]): FieldDef[] => defs.filter((d) => !HIDDEN_FIELDS.has(d.key) || COLUMN_ONLY_FIELDS.has(d.key));

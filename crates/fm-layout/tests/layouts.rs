@@ -65,7 +65,7 @@ fn fm27_inherits_from_fm26_and_overrides() {
     assert!(matches!(l.abi("nope"), Err(LayoutError::NoAbi { .. })));
     // class names are fm27's own; club/team offsets added by fm27
     assert_eq!(l.class_names["player"], ".?AVACTUAL_PLAYER@db@@");
-    assert_eq!(l.class_names.len(), 10); // with the national team and contract classes
+    assert_eq!(l.class_names.len(), 11); // with the national team, contract and loan contract classes
     assert_eq!(l.class_offset("club").unwrap(), Offset(0));
     assert!(set.get("fm26-26.3").unwrap().class_names.is_empty());
 }
@@ -138,8 +138,9 @@ fn fm27_marks_the_checked_staff_attributes_verified() {
     assert!(!u.contains(&"person.job_preferences".to_string()));
     let x5: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes.")).collect();
     let plain: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes_plain.")).collect();
-    // 44: also the four national_team_container fields and contract.person
-    assert_eq!((x5.len(), plain.len(), u.len()), (5, 23, 44));
+    // 62: also the four national_team_container fields, contract.person, the six tactic_memory fields and the 12 injury
+    // fields (player.injuries, injury_list, injury, injury_type; checked 2026-12-04, still marked unverified)
+    assert_eq!((x5.len(), plain.len(), u.len()), (5, 23, 62));
     // caps, goals, youth caps and goals, and every named trait were checked by the user (2026-12-03)
     for f in [
         "person.intl_caps",

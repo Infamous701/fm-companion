@@ -5,6 +5,7 @@ import type { FieldDef, Value } from "../bindings";
 import { formatDate, formatNumber } from "./format";
 import { isTopRating, ratingBand, type Band } from "./ratings";
 import { formatScore } from "./roles";
+import { OUT_FIELD, outText } from "./injury";
 import { shortHeading } from "./shortNames";
 import { titleCase } from "./titleCase";
 import { TRAIT_COLUMN_PREFIX, traitLabel, TRAIT_KEYS, TRAITS_FIELD } from "./traits";
@@ -78,6 +79,7 @@ export function showValue(def: FieldDef, value: Value | undefined): Shown {
   if (value === undefined || value === null) return plain("");
   if (typeof value === "boolean" && def.key.startsWith(TRAIT_COLUMN_PREFIX)) return value ? { ...plain("✓"), flag: "yes" } : plain("");
   if (typeof value === "boolean") return { ...plain(value ? "Yes" : "No"), flag: value ? "yes" : "no" };
+  if (typeof value === "number" && def.key === OUT_FIELD) return plain(outText(value));
   if (typeof value === "number") {
     const rated = isRated(def.key);
     const isRole = isRoleField(def.key);

@@ -11,6 +11,7 @@ mod session {
 }
 mod show;
 mod staff;
+mod tactic_mem;
 
 use std::process::ExitCode;
 
@@ -57,6 +58,10 @@ enum Command {
     /// for research. Needs FM running with a save loaded. Writes nothing to the game or the
     /// database.
     RawAttributes(raw_attributes::Args),
+
+    /// Research: look for the user's tactic in the game's memory with the save file's decoder, and print every copy
+    /// beside the save file's tactic. Needs FM running with a save loaded. Writes nothing to the game.
+    TacticMem(tactic_mem::Args),
 }
 
 fn main() -> ExitCode {
@@ -70,6 +75,7 @@ fn main() -> ExitCode {
         Command::Probe(args) => probe::run(&args),
         Command::FindValue(args) => find_value::run(&args),
         Command::RawAttributes(args) => raw_attributes::run(&args),
+        Command::TacticMem(args) => tactic_mem::run(&args),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

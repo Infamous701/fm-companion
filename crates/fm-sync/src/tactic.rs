@@ -1,5 +1,6 @@
-//! The scan's last step: look for the user's tactic in the loaded save's file (read-only), so the Squad screen can use
-//! its shape. Nothing here can fail the scan: what could not be read becomes a note.
+//! The scan's last step: find the user's tactic, so the Squad screen can use its shape. First in the game's memory
+//! (live, so a Cloud save and unsaved changes are read), then in the loaded save's file (read-only). Nothing here can
+//! fail the scan: what could not be read becomes a note.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -7,7 +8,80 @@ use std::time::UNIX_EPOCH;
 
 use fm_layout::Layout;
 use fm_save::{games_dirs, read_tactic, save_path, TacticFormat};
+use fm_scan::MemoryTactic;
 use fm_store::TacticOutcome;
+
+/// A copy of a tactic in memory with its positions and roles named.
+type Decoded<'a> = (Vec<String>, Vec<Option<String>>, &'a MemoryTactic);
+
+/// The user's tactic among those memory holds, or why none is taken. `is_mine` says whether a short person ID
+/// (`person + 0x8`) is a player at the user's club; `short_ids` turns short IDs into person UIDs.
+///
+/// Memory holds every team's tactic, and some copies are freed snapshots of an older version of the user's. So:
+/// only tactics whose picked XI is mostly the user's players count, each must decode (11 known positions, one
+/// goalkeeper), and the version most of them agree on is taken. A tie is no answer, never a guess.
+pub fn choose_memory_tactic(
+    layout: &Layout,
+    tactics: &[MemoryTactic],
+    is_mine: impl Fn(u32) -> bool,
+    short_ids: &HashMap<u32, u32>,
+) -> Result<TacticOutcome, String> {
+    let Some(format) = TacticFormat::from_layout(layout) else {
+        return Err("this game version's tactic format is not known".into());
+    };
+    let mine: Vec<&MemoryTactic> = tactics
+        .iter()
+        .filter(|t| {
+            let picked: Vec<u32> = t.picked.iter().flatten().copied().collect();
+            !picked.is_empty() && picked.iter().filter(|&&id| is_mine(id)).count() * 2 > picked.len()
+        })
+        .collect();
+    if mine.is_empty() {
+        return Err(if tactics.is_empty() { "no tactic in memory".into() } else { "none of the tactics in memory is your team's".into() });
+    }
+    // decode each: positions, roles, instructions; a copy that does not decode is not a version
+    let decoded: Vec<Decoded> = mine
+        .iter()
+        .filter_map(|t| {
+            let positions: Vec<String> =
+                t.slots.iter().map(|&(p, _)| format.position_name(p).map(String::from)).collect::<Option<_>>()?;
+            let gk = positions.iter().filter(|p| *p == "GK").count();
+            (positions.len() == format.slots() && gk == 1).then(|| {
+                let roles = t.slots.iter().map(|&(_, r)| format.role_name(r).map(String::from)).collect();
+                (positions, roles, *t)
+            })
+        })
+        .collect();
+    if decoded.is_empty() {
+        return Err(format!("{} copies of your tactic in memory, none of them readable", mine.len()));
+    }
+    // the version most copies agree on
+    let same = |a: &Decoded, b: &Decoded| {
+        a.0 == b.0 && a.1 == b.1 && a.2.picked == b.2.picked && a.2.instructions == b.2.instructions && a.2.name == b.2.name
+    };
+    let mut votes: Vec<(usize, usize)> = Vec::new(); // (index of the first copy, copies)
+    for (i, d) in decoded.iter().enumerate() {
+        match votes.iter_mut().find(|(k, _)| same(&decoded[*k], d)) {
+            Some(v) => v.1 += 1,
+            None => votes.push((i, 1)),
+        }
+    }
+    votes.sort_by_key(|v| std::cmp::Reverse(v.1));
+    if votes.len() > 1 && votes[0].1 == votes[1].1 {
+        return Err(format!("{} versions of your tactic in memory, {} copies each", votes.len(), votes[0].1));
+    }
+    let (positions, roles, t) = decoded[votes[0].0].clone();
+    Ok(TacticOutcome::Read {
+        from_game: true,
+        name: t.name.clone().unwrap_or_default(),
+        positions,
+        roles,
+        picked_players: t.picked.iter().map(|sid| sid.and_then(|id| short_ids.get(&id).copied())).collect(),
+        mentality: None, // not found in memory yet; the save file has it
+        instructions: format.instruction_names(&t.instructions),
+        saved_at: None,
+    })
+}
 
 /// What the save file says about the tactic. `home` is the user's home folder (the saves are under Documents there),
 /// `chosen` a saves folder given by the user (`FM_GAMES`), which is then the only one looked in.
@@ -29,7 +103,7 @@ pub fn find_save_tactic_with_ids(
         return unavailable("Reading the tactic is not supported for this game version yet.".into());
     };
     if cloud == Some(true) {
-        return unavailable("Cloud saves are not read yet.".into());
+        return unavailable("Your tactic was not found in the game, and Cloud save files cannot be read: pick your starting XI in FM's Tactics screen, then press Update.".into());
     }
     let Some(name) = save_name else {
         return unavailable("The game did not say which save is loaded, so its tactic was not read.".into());
@@ -46,6 +120,7 @@ pub fn find_save_tactic_with_ids(
                 .map(|sid| sid.and_then(|id| short_ids.get(&id).copied()))
                 .collect();
             TacticOutcome::Read {
+                from_game: false,
                 name: t.name,
                 positions: t.positions,
                 roles: t.roles,
@@ -89,7 +164,9 @@ mod tests {
     use fm_save::TacticFormat;
     use fm_store::TacticOutcome;
 
-    use super::{find_save_tactic, iso_utc};
+    use super::{choose_memory_tactic, find_save_tactic, iso_utc};
+    use fm_scan::MemoryTactic;
+    use std::collections::HashMap;
 
     fn layouts() -> LayoutSet {
         LayoutSet::load_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../layouts")).unwrap()
@@ -135,7 +212,7 @@ mod tests {
         ];
         let dir = games_with("ok", Some(&save_with_tactic_roles(&fmt, "Positive 5-2-3 DM Wide", &SHAPE, &role_list)));
         let o = find_save_tactic(layout, Some("Test G - PSG"), Some(false), None, dir.to_str());
-        let TacticOutcome::Read { name, positions, roles, picked_players: _, mentality: _, instructions: _, saved_at } = o else { panic!("not read: {o:?}") };
+        let TacticOutcome::Read { from_game: _, name, positions, roles, picked_players: _, mentality: _, instructions: _, saved_at } = o else { panic!("not read: {o:?}") };
         assert_eq!(name, "Positive 5-2-3 DM Wide");
         assert_eq!(positions, SHAPE.map(String::from).to_vec());
         assert_eq!(roles, role_list.map(|r| r.map(String::from)).to_vec());
@@ -172,6 +249,56 @@ mod tests {
         let broken = games_with("broken", Some(b"not a save"));
         assert!(note(&find_save_tactic(layout, Some("Test G - PSG"), Some(false), None, broken.to_str())).contains("could not be read"));
         std::fs::remove_dir_all(broken).ok();
+    }
+
+    /// A tactic in memory of shape SHAPE, every slot playing `role`, picked IDs 1..=11 (`theirs`: 101..=111).
+    fn in_memory(fmt: &TacticFormat, role: &str, theirs: bool, name: &str) -> MemoryTactic {
+        let bit = |p: &str| 1u64 << fmt.position_names().iter().position(|n| n == p).unwrap();
+        let role_word = (1u64 << fmt.role_bit(role).unwrap()) | (1 << 21); // with a duty bit
+        let first = if theirs { 101 } else { 1 };
+        MemoryTactic {
+            holder: 0,
+            object: 0,
+            picked: (first..first + 11).map(Some).collect(),
+            slots: SHAPE.iter().map(|p| (bit(p), role_word)).collect(),
+            instructions: vec![0x88, 0, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            name: Some(name.into()),
+        }
+    }
+
+    #[test]
+    fn takes_the_version_most_copies_of_the_users_tactic_agree_on() {
+        let set = layouts();
+        let layout = set.get("fm27-27.1").unwrap();
+        let fmt = TacticFormat::from_layout(layout).unwrap();
+        let ids: HashMap<u32, u32> = (1..=11).map(|s| (s, 1000 + s)).collect();
+        let mine = |id: u32| id <= 11;
+        let now = in_memory(&fmt, "Poacher", false, "Mine");
+        let stale = in_memory(&fmt, "Centre Forward", false, "Mine");
+        let other_team = in_memory(&fmt, "Winger", true, "Theirs");
+        let all = [stale.clone(), now.clone(), other_team.clone(), now.clone(), other_team.clone(), other_team];
+        let o = choose_memory_tactic(layout, &all, mine, &ids).unwrap();
+        let TacticOutcome::Read { from_game, name, positions, roles, picked_players, mentality, instructions, saved_at } = o else { panic!() };
+        assert!(from_game);
+        assert_eq!(name, "Mine");
+        assert_eq!(positions, SHAPE.map(String::from).to_vec());
+        assert!(roles.iter().all(|r| r.as_deref() == Some("Poacher")), "{roles:?}");
+        assert_eq!(picked_players[0], Some(1001));
+        assert_eq!(picked_players[10], Some(1011));
+        assert_eq!((mentality, saved_at), (None, None));
+        assert!(!instructions.is_empty(), "the instruction bits are named");
+
+        // a tie between two versions is no answer
+        let tie = [stale, now.clone()];
+        assert!(choose_memory_tactic(layout, &tie, mine, &ids).unwrap_err().contains("versions"));
+        // nobody's tactic at the user's club
+        let theirs = in_memory(&fmt, "Winger", true, "Theirs");
+        assert!(choose_memory_tactic(layout, &[theirs], mine, &ids).unwrap_err().contains("your team"));
+        assert!(choose_memory_tactic(layout, &[], mine, &ids).unwrap_err().contains("no tactic"));
+        // a copy that does not decode (two goalkeepers) is not taken
+        let mut broken = now;
+        broken.slots[1].0 = broken.slots[0].0;
+        assert!(choose_memory_tactic(layout, &[broken], mine, &ids).unwrap_err().contains("none of them readable"));
     }
 
     #[test]

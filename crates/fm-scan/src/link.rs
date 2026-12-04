@@ -268,6 +268,11 @@ impl<'a> Linker<'a> {
         if address == 0 {
             return Ok(None);
         }
+        self.contract_at(address).map(Some)
+    }
+
+    /// The fields of the contract object at `address` (any contract class: club, national or loan).
+    pub fn contract_at(&self, address: u64) -> Result<ContractFields, DecodeError> {
         let u32_at = |what, off: u64| self.mem.read_u32(address + off).map_err(mem_err(what, address + off));
         let u8_at = |what, off: u64| self.mem.read_u8(address + off).map_err(mem_err(what, address + off));
 
@@ -285,7 +290,7 @@ impl<'a> Linker<'a> {
             .collect();
         let team = self.ptr(address + self.o.contract_team).filter(|&t| t != 0);
 
-        Ok(Some(ContractFields {
+        Ok(ContractFields {
             address,
             weekly_wage,
             job_type,
@@ -293,7 +298,7 @@ impl<'a> Linker<'a> {
             squad_number,
             flags,
             team,
-        }))
+        })
     }
 
     fn string(&self, obj: u64, off: u64) -> Option<String> {

@@ -273,6 +273,7 @@ impl Store {
              WHERE r.position = ?2 {role_clause}
                AND (?4 IS NULL OR {eff} >= ?4)
                AND (c.club_uid IS NULL OR c.club_uid <> ?5)
+               AND (c.loan_from_club_uid IS NULL OR c.loan_from_club_uid <> ?5)
                AND pe.is_female = ?6
                AND (?7 IS NULL OR pl.value IS NULL OR pl.value <= ?7)
                AND (?8 IS NULL OR c.weekly_wage IS NULL OR c.weekly_wage <= ?8)

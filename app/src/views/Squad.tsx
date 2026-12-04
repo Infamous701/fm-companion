@@ -6,6 +6,7 @@ import { CompareButton } from "../components/CompareButton";
 import { CompareTrayBar } from "../components/CompareTray";
 import { Dropdown } from "../components/Dropdown";
 import { Drawer } from "../components/Drawer";
+import { InjuryTag } from "../components/InjuryTag";
 import { OpenPerson } from "../components/ClubProfileView";
 import { SquadAnalysis } from "../components/SquadAnalysis";
 import { SquadPitch } from "../components/SquadPitch";
@@ -23,8 +24,13 @@ import {
   coverLabel,
   depthEntryTeamLabel,
   depthTeamGroups,
-  filterDepthByStatus,
-  filterDepthByTeams,
+  awayCount,
+  awayText,
+  awayTitle,
+  loanedInText,
+  loanedInTitle,
+  filterDepth,
+  isAway,
   NEEDS_RESCAN_TEXT,
   NO_CLUB_TEXT,
   NO_DEPTH_STATUS,
@@ -32,7 +38,7 @@ import {
   otherTarget,
   resolvePick,
   roleTarget,
-  savedLabel,
+  tacticSourceText,
   slotEmptyText,
   slotTarget,
   SQUAD_VIEWS,
@@ -74,7 +80,8 @@ const isDepthStatus = (v: unknown): v is DepthStatusFilters => {
     typeof o.contract_ending_months === "number" &&
     Number.isFinite(o.contract_ending_months) &&
     typeof o.transfer_listed === "boolean" &&
-    typeof o.loan_listed === "boolean"
+    typeof o.loan_listed === "boolean" &&
+    typeof o.on_loan === "boolean"
   );
 };
 const isStaffCategory = (v: unknown): v is StaffCategoryTab =>
@@ -97,7 +104,7 @@ const isPicked = (v: unknown): v is Picked => {
 
 /**
  * The user's club: a header with its badge, nation and league; the best XI on a pitch in the shape of the user's own
- * tactic (read from the save file); a card of club facts; and the depth of the slot picked, with cover and future
+ * tactic (read from the game's memory, else the save file); a card of club facts; and the depth of the slot picked, with cover and future
  * cover. Without a tactic there is no XI: the card and the reason are shown instead.
  */
 export function Squad() {
@@ -276,13 +283,12 @@ export function Squad() {
     if (staffView) saveJson(`squad.staff.caps.${staffView.club_uid}`, next);
   };
 
-  const saved = savedLabel(view.tactic?.saved_at);
   const tacticCaption = view.tactic ? view.tactic.name || "Your tactic" : null;
   const hasRoles = view.slots.some((s) => s.role != null);
   const tacticTitle = [
-    saved && `${saved} (the tactic is read from the save file when you press Update).`,
+    tacticSourceText(view.tactic),
     hasRoles
-      ? "Using the saved tactic's roles (hover or click a slot to see its role)."
+      ? "Using your tactic's roles (hover or click a slot to see its role)."
       : "Roles are not read yet: each position uses the player's best role there.",
   ]
     .filter(Boolean)
@@ -612,6 +618,8 @@ function DepthFilters({
 }) {
   if (depth.length === 0) return null;
   const groups = depthTeamGroups(depth);
+  const away = awayCount(depth);
+  const atHome = depth.length - away;
   const active = selectedTeams.filter((lbl) => groups.some((g) => g.label === lbl));
   return (
     <>
@@ -624,7 +632,7 @@ function DepthFilters({
               aria-pressed={active.length === 0}
               onClick={() => onTeams([])}
             >
-              All ({depth.length})
+              All ({atHome})
             </button>
             {groups.map((g) => (
               <button
@@ -684,6 +692,17 @@ function DepthFilters({
           >
             Loan listed
           </button>
+          {away > 0 && (
+            <button
+              type="button"
+              className="squad-toggle"
+              aria-pressed={status.on_loan}
+              title="Also list your players who are out on loan at other clubs. They are never counted as cover."
+              onClick={() => onStatus({ ...status, on_loan: !status.on_loan })}
+            >
+              On loan ({away})
+            </button>
+          )}
         </div>
       </div>
     </>
@@ -718,7 +737,7 @@ function RankPanel({
 }) {
   const { money } = useApp();
   const [teams, setTeams] = useState<string[]>([]);
-  const rows = filterDepthByStatus(filterDepthByTeams(depth, teams), status, gameDate);
+  const rows = filterDepth(depth, teams, status, gameDate);
   const abilityLabel = mode === "forecast" ? "3Y" : atPa ? "PA" : "CA";
   return (
     <section className="card squad-depth" aria-label={`Squad at ${position}`}>
@@ -748,7 +767,7 @@ function RankPanel({
           </thead>
           <tbody>
             {rows.map((e) => (
-              <tr key={e.uid} data-dim={!e.first_team}>
+              <tr key={e.uid} data-dim={!e.first_team || isAway(e) || e.injury === "injured"}>
                 <td className="squad-who">
                   <div className="squad-who-in">
                     <CompareButton uid={e.uid} name={e.name} kind="player" />
@@ -762,10 +781,22 @@ function RankPanel({
                         Starts at {slots[e.starts_at].position}
                       </span>
                     )}
-                    {!e.first_team && (
-                      <span className="squad-tag" title={depthEntryTeamLabel(e)}>
-                        {depthEntryTeamLabel(e)}
+                    {loanedInText(e) && (
+                      <span className="squad-tag loan-in" title={loanedInTitle(e)}>
+                        {loanedInText(e)}
                       </span>
+                    )}
+                    <InjuryTag facts={e} />
+                    {isAway(e) ? (
+                      <span className="squad-tag away" title={awayTitle(e)}>
+                        {awayText(e)}
+                      </span>
+                    ) : (
+                      !e.first_team && (
+                        <span className="squad-tag" title={depthEntryTeamLabel(e)}>
+                          {depthEntryTeamLabel(e)}
+                        </span>
+                      )
                     )}
                   </div>
                 </td>
@@ -917,7 +948,7 @@ function DepthPanel({
 }) {
   const { money } = useApp();
   const [teams, setTeams] = useState<string[]>([]);
-  const rows = filterDepthByStatus(filterDepthByTeams(slot.depth, teams), status, gameDate);
+  const rows = filterDepth(slot.depth, teams, status, gameDate);
   const abilityLabel = mode === "forecast" ? "3Y" : atPa ? "PA" : "CA";
   const coverTone = slot.cover === "Covered" ? "covered" : slot.cover === "Thin" ? "thin" : "missing";
   const coverText = slot.cover === "Covered" ? "Covered" : slot.cover === "Thin" ? "Thin" : "No depth";
@@ -959,7 +990,7 @@ function DepthPanel({
           </thead>
           <tbody>
             {rows.map((e) => (
-              <tr key={e.uid} data-starter={e.starter} data-dim={!e.first_team}>
+              <tr key={e.uid} data-starter={e.starter} data-dim={!e.first_team || isAway(e) || e.injury === "injured"}>
                 <td className="squad-who">
                   <div className="squad-who-in">
                     <CompareButton uid={e.uid} name={e.name} kind="player" />
@@ -969,7 +1000,18 @@ function DepthPanel({
                       {e.name}
                     </button>
                     {e.starter && <span className="squad-tag starts">Starts</span>}
-                    {!e.first_team && (
+                    <InjuryTag facts={e} />
+                    {isAway(e) && (
+                      <span className="squad-tag away" title={awayTitle(e)}>
+                        {awayText(e)}
+                      </span>
+                    )}
+                    {loanedInText(e) && (
+                      <span className="squad-tag loan-in" title={loanedInTitle(e)}>
+                        {loanedInText(e)}
+                      </span>
+                    )}
+                    {!e.first_team && !isAway(e) && (
                       <span
                         className="squad-tag"
                         title={

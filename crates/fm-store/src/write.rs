@@ -8,7 +8,8 @@ use crate::query::is_iso_date;
 use crate::{Result, StoreError};
 
 /// Current-state tables, children before parents (the order rows are deleted in).
-const CURRENT_STATE: [&str; 18] = [
+const CURRENT_STATE: [&str; 19] = [
+    "player_injury",
     "player_trait",
     "national_staff",
     "national_squad",
@@ -99,6 +100,15 @@ fn hash_player_roles(
     h as i64
 }
 
+/// The highest attribute value the game shows (attributes run 0-20; 0 is real, e.g. long throws). A higher value means
+/// the scan read them on the wrong scale (the game's raw 0-100), so the scan is refused rather than stored.
+pub const MAX_ATTRIBUTE: u8 = 20;
+
+/// The first attribute above [`MAX_ATTRIBUTE`], as (index, value).
+fn out_of_range(values: &[u8]) -> Option<(usize, u8)> {
+    values.iter().copied().enumerate().find(|&(_, v)| v > MAX_ATTRIBUTE)
+}
+
 /// The values a history row tracks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Tracked {
@@ -138,6 +148,10 @@ fn check(data: &ScanData) -> Result<()> {
                 return bad(format!("player {} has {} attributes, expected {}", p.uid, pl.attributes.len(),
                     data.player_attribute_keys.len()));
             }
+            if let Some((i, v)) = out_of_range(&pl.attributes) {
+                return bad(format!("player {}'s {} is {v}, outside 0-{MAX_ATTRIBUTE}: the attributes were read on the wrong scale",
+                    p.uid, data.player_attribute_keys[i]));
+            }
             if pl.positions.len() != data.position_keys.len() {
                 return bad(format!("player {} has {} positions, expected {}", p.uid, pl.positions.len(),
                     data.position_keys.len()));
@@ -147,6 +161,10 @@ fn check(data: &ScanData) -> Result<()> {
             if st.attributes.len() != data.staff_attribute_keys.len() {
                 return bad(format!("staff {} has {} attributes, expected {}", p.uid, st.attributes.len(),
                     data.staff_attribute_keys.len()));
+            }
+            if let Some((i, v)) = out_of_range(&st.attributes) {
+                return bad(format!("staff {}'s {} is {v}, outside 0-{MAX_ATTRIBUTE}: the attributes were read on the wrong scale",
+                    p.uid, data.staff_attribute_keys[i]));
             }
         }
     }
@@ -620,8 +638,8 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         let mut contract = tx.prepare(
             "INSERT INTO contract (person_uid, team_id, club_uid, job_type, weekly_wage, expires_on, squad_number,
                                    transfer_listed, listed_by_request, not_for_sale, release_clause_set,
-                                   listed_for_loan)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                                   listed_for_loan, loan_from_club_uid, loan_until)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
         )?;
         let mut player = tx.prepare(
             "INSERT INTO player (person_uid, current_ability, potential_ability, home_reputation,
@@ -630,6 +648,10 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
         )?;
         let mut p_trait = tx.prepare("INSERT INTO player_trait (person_uid, bit, trait) VALUES (?1, ?2, ?3)")?;
+        let mut p_injury = tx.prepare(
+            "INSERT INTO player_injury (person_uid, seq, name, start_date, days_to_return, days_out, treatment)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        )?;
         let mut position = tx.prepare("INSERT INTO player_position (person_uid, position, rating) VALUES (?1, ?2, ?3)")?;
         let mut p_attr =
             tx.prepare("INSERT INTO player_attribute (person_uid, attribute_id, value) VALUES (?1, ?2, ?3)")?;
@@ -692,6 +714,8 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
                     c.not_for_sale,
                     c.release_clause_set,
                     c.listed_for_loan,
+                    c.loan_from_club_uid,
+                    c.loan_until,
                 ])?;
             }
 
@@ -722,6 +746,17 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
                 ])?;
                 for (bit, name) in &pl.traits {
                     p_trait.execute(params![p.uid, bit, name])?;
+                }
+                for (seq, inj) in pl.injuries.iter().enumerate() {
+                    p_injury.execute(params![
+                        p.uid,
+                        seq as i64,
+                        inj.name,
+                        inj.start_date,
+                        inj.days_to_return,
+                        inj.days_out,
+                        inj.treatment
+                    ])?;
                 }
                 if !use_incremental || attrs_changed_set.contains(&p.uid) {
                     for (key, rating) in data.position_keys.iter().zip(&pl.positions) {

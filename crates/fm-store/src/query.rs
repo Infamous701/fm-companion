@@ -180,6 +180,15 @@ pub struct PlayerRow {
     /// The game's IDs of the nation and of the team's league (for their pictures).
     pub nation_uid: Option<u32>,
     pub competition_uid: Option<u32>,
+    /// `injured` (before he returns from injury) or `returning` (training again, not yet fully fit) at the latest
+    /// scan's in-game date (schema version 28); `None` when fit.
+    pub injury: Option<String>,
+    /// His (first) injury's name, and the days he returns from injury and is fully fit; `None` when fit.
+    pub injury_name: Option<String>,
+    pub injury_return: Option<String>,
+    pub injury_fit: Option<String>,
+    /// Days until he returns from injury, at the in-game date; `None` once back in training, and when fit.
+    pub injury_days: Option<i64>,
     /// The values of the query's `columns`, by key; a key is missing when the value is NULL.
     pub extra: BTreeMap<String, Value>,
 }
@@ -340,6 +349,76 @@ fn list_members(list: Option<i64>) -> String {
     }
 }
 
+/// One injury's return day, over `pi`; a missing start date counts as far off, so such an injury stays 'injured'.
+macro_rules! injury_return_day {
+    () => {
+        "IFNULL(date(pi.start_date, '+' || pi.days_to_return || ' days'), '9999-12-31')"
+    };
+}
+/// The day a player returns from his injuries (the latest, with two); NULL when fit.
+macro_rules! injury_return {
+    () => {
+        concat!("(SELECT MAX(", injury_return_day!(), ") FROM player_injury pi WHERE pi.person_uid = pe.person_uid)")
+    };
+}
+/// Days from `{today}` until he returns from injury, while he is injured; NULL once back in training, and when fit.
+macro_rules! injury_out {
+    () => {
+        concat!(
+            "(SELECT CASE WHEN MAX(", injury_return_day!(), ") <= '{today}' THEN NULL ELSE CAST(julianday(MAX(",
+            injury_return_day!(),
+            ")) - julianday('{today}') AS INTEGER) END FROM player_injury pi WHERE pi.person_uid = pe.person_uid)"
+        )
+    };
+}
+/// The day a player is fully fit again (the latest, with two); NULL when fit.
+macro_rules! injury_fit {
+    () => {
+        "(SELECT MAX(IFNULL(date(pi.start_date, '+' || pi.days_out || ' days'), '9999-12-31'))
+          FROM player_injury pi WHERE pi.person_uid = pe.person_uid)"
+    };
+}
+/// 'injured', 'returning' or 'fit' at `{today}` (filled in by `expand`).
+macro_rules! injury_status {
+    () => {
+        concat!(
+            "CASE WHEN NOT EXISTS (SELECT 1 FROM player_injury pi WHERE pi.person_uid = pe.person_uid) THEN 'fit' WHEN ",
+            injury_return!(),
+            " > '{today}' THEN 'injured' ELSE 'returning' END"
+        )
+    };
+}
+/// The name of a player's first injury; NULL when fit.
+macro_rules! injury_name {
+    () => {
+        "(SELECT pi.name FROM player_injury pi WHERE pi.person_uid = pe.person_uid ORDER BY pi.seq LIMIT 1)"
+    };
+}
+/// A player's (first) injury name, return day and fully-fit day, for a select over `pe` (NULLs when fit).
+/// Whole days from `today` to `day` (both ISO dates) when `day` is later; `None` otherwise or for a date that does not
+/// parse. A far-off placeholder (an injury with no date) gives a huge number, which the app shows as unknown.
+pub(crate) fn days_until(day: Option<&str>, today: &str) -> Option<i64> {
+    let (d, t) = (day_number(day?)?, day_number(today)?);
+    (d > t).then_some(d - t)
+}
+
+/// Days since 1970-01-01 for an ISO date (the civil-from-days algorithm, proleptic Gregorian).
+fn day_number(iso: &str) -> Option<i64> {
+    let mut it = iso.get(..10)?.split('-');
+    let (y, m, d): (i64, i64, i64) = (it.next()?.parse().ok()?, it.next()?.parse().ok()?, it.next()?.parse().ok()?);
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some(era * 146_097 + doe - 719_468)
+}
+
+pub(crate) const INJURY_ROW: &str = concat!(injury_name!(), ", ", injury_return!(), ", ", injury_fit!());
+const INJURY_RETURN: &str = injury_return!();
+const INJURY_FIT: &str = injury_fit!();
+const INJURY_STATUS: &str = injury_status!();
+
 const PLAYER_COLS: &[Col] = &[
     coln("name", "Name", "Identity", Text, "pe.display_name COLLATE NOCASE"),
     col("age", "Age", "Identity", Number, "{age}"),
@@ -360,9 +439,19 @@ const PLAYER_COLS: &[Col] = &[
     col("left_foot", "Left foot", "Ability", Number, "pl.left_foot"),
     col("right_foot", "Right foot", "Ability", Number, "pl.right_foot"),
     col("morale", "Morale (unverified)", "Condition", Number, "pl.morale"),
+    // Injuries (schema version 28), at the latest scan's in-game date: 'injured' until he returns from injury,
+    // 'returning' while back in training but not yet fully fit, else 'fit'. With two injuries, the later return wins.
+    coln("injury", "Injury", "Condition", Text, INJURY_STATUS),
+    col("injury_name", "Injury name", "Condition", Text, injury_name!()),
+    col("injury_return", "Returns from injury", "Condition", Date, INJURY_RETURN),
+    col("injury_fit", "Fully fit", "Condition", Date, INJURY_FIT),
+    // days until he returns from injury, while injured (typed and shown in weeks or months in the app)
+    col("injury_out", "Out for", "Condition", Number, injury_out!()),
     col("has_contract", "Has a contract", "Contract", Bool, "(co.person_uid IS NOT NULL)"),
     colc("club", "Club", "Contract", Text, "cl.name"),
     colc("club_uid", "Club id (internal)", "Contract", Number, "co.club_uid"),
+    // the club a player on loan belongs to (schema version 27); the club profile lists its players out on loan by it
+    colc("loan_from_club_uid", "Loaned from club id (internal)", "Contract", Number, "co.loan_from_club_uid"),
     colc("division", "Division", "Contract", Text, "comp.name"),
     colc("team_type", "Team type (0 first team)", "Contract", Number, "t.team_type"),
     // The national team that lists the player: the senior one first, then the oldest age level (schema version 12).
@@ -541,10 +630,21 @@ const PLAYER_SPEC: Spec = Spec {
     base: "player pl",
     joins: PERSON_JOINS,
     uid: "pl.person_uid",
-    select: "pe.person_uid, pe.display_name, pe.kind, {age}, pe.is_female, n.name, n.short_name,
-             cl.name, co.club_uid, comp.name, t.team_type, pl.best_position, pl.current_ability,
-             pl.potential_ability, pl.value, IFNULL(co.not_for_sale, 0), co.weekly_wage, co.expires_on,
-             pe.nation_uid, t.competition_uid",
+    select: concat!(
+        "pe.person_uid, pe.display_name, pe.kind, {age}, pe.is_female, n.name, n.short_name,
+         cl.name, co.club_uid, comp.name, t.team_type, pl.best_position, pl.current_ability,
+         pl.potential_ability, pl.value, IFNULL(co.not_for_sale, 0), co.weekly_wage, co.expires_on,
+         pe.nation_uid, t.competition_uid, NULLIF(",
+        injury_status!(),
+        ", 'fit'), ",
+        injury_name!(),
+        ", ",
+        injury_return!(),
+        ", ",
+        injury_fit!(),
+        ", ",
+        injury_out!()
+    ),
     attributes: Some(("player_attribute", "player")),
     positions: true,
     personality: true,
@@ -644,12 +744,16 @@ pub(crate) fn age_expr(today: &str) -> String {
     )
 }
 
+/// A column's SQL with `{age}` (the age expression) and `{today}` (the reference date, a checked ISO date) filled in.
 pub(crate) fn expand(sql: &str, today: &str) -> String {
-    if sql.contains("{age}") {
-        sql.replace("{age}", &age_expr(today))
-    } else {
-        sql.to_string()
+    let mut s = sql.to_string();
+    if s.contains("{age}") {
+        s = s.replace("{age}", &age_expr(today));
     }
+    if s.contains("{today}") {
+        s = s.replace("{today}", today);
+    }
+    s
 }
 
 fn to_sql(v: &Value, what: &str) -> Result<Sql> {
@@ -1863,6 +1967,11 @@ impl Store {
                 expires: r.get(17)?,
                 nation_uid: r.get(18)?,
                 competition_uid: r.get(19)?,
+                injury: r.get(20)?,
+                injury_name: r.get(21)?,
+                injury_return: r.get(22)?,
+                injury_fit: r.get(23)?,
+                injury_days: r.get(24)?,
                 extra: BTreeMap::new(),
             })
         })

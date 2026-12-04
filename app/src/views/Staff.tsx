@@ -21,7 +21,9 @@ import { DensityIcon, SlidersIcon } from "../components/Icons";
 import { Pager } from "../components/Pager";
 import { PanelResizer } from "../components/PanelResizer";
 import { Rating } from "../components/Rating";
-import { WithPlaceProfile } from "../components/ClubProfileView";
+import { OpenPlace, WithPlaceProfile } from "../components/ClubProfileView";
+import { PlaceLink, RowLink, rowArrowKeys } from "../components/RowLink";
+import { RowNavProvider, type Place } from "../lib/rowNav";
 import { StaffProfileView } from "../components/StaffProfileView";
 import { DropLine, TableHead, type HeaderMenuAt } from "../components/TableHead";
 import { TableScroll } from "../components/TableScroll";
@@ -74,7 +76,9 @@ function builtInCell(key: string, money: Parameters<typeof formatWage>[1]): (r: 
         <>
           <Star uid={r.uid} name={r.name} />
           <ListPhoto uid={r.uid} name={r.name} />
-          <span className="cell-name">{r.name}</span>
+          <RowLink uid={r.uid} className="cell-name">
+            {r.name}
+          </RowLink>
         </>
       );
     case "age":
@@ -85,14 +89,18 @@ function builtInCell(key: string, money: Parameters<typeof formatWage>[1]): (r: 
       return (r) => (
         <>
           <ListBadge kind="nation" uid={r.nation_uid} name={r.nation} />
-          {r.nation ?? r.nation_code ?? ""}
+          <PlaceLink kind="nation" uid={r.nation_uid}>
+            {r.nation ?? r.nation_code ?? ""}
+          </PlaceLink>
         </>
       );
     case "club":
       return (r) => (
         <>
           <ListBadge kind="club" uid={r.club_uid} name={r.club} />
-          {r.club ?? ""}
+          <PlaceLink kind="club" uid={r.club_uid}>
+            {r.club ?? ""}
+          </PlaceLink>
         </>
       );
     case "division":
@@ -173,6 +181,9 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [fetching, setFetching] = useState(false);
   const [openUid, setOpenUid] = useState<number | null>(null);
+  // a club or nation opened from a row: over the open profile (with a back arrow to it), or in a drawer of its own
+  const [place, setPlace] = useState<Place | null>(null);
+  useEffect(() => setPlace(null), [openUid]);
   // the menu a right-click on a column heading opens
   const [headerMenu, setHeaderMenu] = useState<HeaderMenuAt | null>(null);
   const closeHeaderMenu = useCallback(() => setHeaderMenu(null), []);
@@ -180,6 +191,7 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
   useEffect(() => {
     if (!active) {
       setOpenUid(null);
+      setPlace(null);
       setCompare(null);
       setHeaderMenu(null);
     }
@@ -449,6 +461,7 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
   const openIndex = rows.findIndex((r) => r.uid === openUid);
   /** The profile arrows: the next row, or the first / last row of the next / previous page. */
   const stepFor = (delta: -1 | 1) => (settled && pendingOpen === null ? stepProfile(delta, openIndex, rows.length, pageNo, pages) : null);
+  const rowNav = useMemo(() => ({ openRow: (uid: number) => { setPlace(null); setOpenUid(uid); }, openPlace: setPlace }), []);
   const flip = (delta: -1 | 1) => {
     const s = stepFor(delta);
     if (!s) return;
@@ -624,7 +637,8 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
                     ) : undefined
                   }
                 />
-                <tbody>
+                <RowNavProvider value={rowNav}>
+                <tbody onKeyDown={openUid === null ? rowArrowKeys : undefined}>
                   {load.state === "loading" &&
                     Array.from({ length: SKELETON_ROWS }, (_, r) => (
                       <tr key={`skeleton-${r}`} className="skeleton-row" aria-hidden="true">
@@ -637,18 +651,7 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
                       </tr>
                     ))}
                   {rows.map((r) => (
-                    <tr
-                      key={r.uid}
-                      tabIndex={0}
-                      className={r.uid === openUid ? "selected" : undefined}
-                      onClick={() => setOpenUid(r.uid)}
-                      onKeyDown={(e) => {
-                        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
-                          e.preventDefault();
-                          setOpenUid(r.uid);
-                        }
-                      }}
-                    >
+                    <tr key={r.uid} className={r.uid === openUid ? "selected" : undefined}>
                       {columns.map((c) => (
                         <td
                           key={c.key}
@@ -670,6 +673,7 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
                     </tr>
                   ))}
                 </tbody>
+                </RowNavProvider>
               </table>
               {page && rows.length === 0 && (
                 <EmptyList
@@ -709,7 +713,12 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
           onPrev={stepFor(-1) ? () => flip(-1) : undefined}
           onNext={stepFor(1) ? () => flip(1) : undefined}
         >
-          <OpenStaff uid={openUid} />
+          <OpenStaff uid={openUid} place={place} onPlace={setPlace} />
+        </Drawer>
+      )}
+      {openUid === null && place && (
+        <Drawer title={place.kind === "club" ? "Club profile" : "National teams"} onClose={() => setPlace(null)}>
+          <OpenPlace place={place} />
         </Drawer>
       )}
 
@@ -730,7 +739,7 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
   );
 }
 
-function OpenStaff({ uid }: { uid: number }) {
+function OpenStaff({ uid, place, onPlace }: { uid: number; place: Place | null; onPlace: (p: Place | null) => void }) {
   const { dataVersion } = useApp();
   const [profile, setProfile] = useState<StaffProfile | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -760,7 +769,7 @@ function OpenStaff({ uid }: { uid: number }) {
       {profile === undefined && !error && <p className="muted">Loading…</p>}
       {profile === null && <p className="muted">This member of staff is no longer in the database.</p>}
       {profile && profile.person.uid === uid && (
-        <WithPlaceProfile key={uid} name={profile.person.name}>
+        <WithPlaceProfile key={uid} name={profile.person.name} place={place} onPlace={onPlace}>
           <StaffProfileView profile={profile} />
         </WithPlaceProfile>
       )}

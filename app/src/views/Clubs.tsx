@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { FieldDef, Filter, Page, Sort, ClubRow } from "../bindings";
-import { OpenClub } from "../components/ClubProfileView";
+import { OpenClub, OpenPlace, WithPlaceProfile } from "../components/ClubProfileView";
+import { PlaceLink, RowLink, rowArrowKeys } from "../components/RowLink";
+import { RowNavProvider, type Place } from "../lib/rowNav";
 import { ListBadge } from "../components/Badge";
 import { ColumnsMenu } from "../components/ColumnsMenu";
 import { CompareTrayBar } from "../components/CompareTray";
@@ -61,7 +63,9 @@ function builtInCell(key: string, money: MoneySetting): (r: ClubRow) => ReactNod
       return (r) => (
         <>
           <ListBadge kind="club" uid={r.uid} name={r.name} />
-          <span className="cell-name">{r.name}</span>
+          <RowLink uid={r.uid} className="cell-name">
+            {r.name}
+          </RowLink>
         </>
       );
     case "division":
@@ -89,7 +93,9 @@ function builtInCell(key: string, money: MoneySetting): (r: ClubRow) => ReactNod
       return (r) => (
         <>
           <ListBadge kind="nation" uid={r.nation_uid} name={r.nation} />
-          {r.nation ?? r.nation_code ?? ""}
+          <PlaceLink kind="nation" uid={r.nation_uid}>
+            {r.nation ?? r.nation_code ?? ""}
+          </PlaceLink>
         </>
       );
     case "reputation_level":
@@ -141,6 +147,9 @@ export function Clubs({ open, onOpened, active = true }: { open?: OpenRequest | 
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [fetching, setFetching] = useState(false);
   const [openUid, setOpenUid] = useState<number | null>(null);
+  // a nation opened from a row: over the open club (with a back arrow to it), or in a drawer of its own
+  const [place, setPlace] = useState<Place | null>(null);
+  useEffect(() => setPlace(null), [openUid]);
   // the menu a right-click on a column heading opens
   const [headerMenu, setHeaderMenu] = useState<HeaderMenuAt | null>(null);
   const closeHeaderMenu = useCallback(() => setHeaderMenu(null), []);
@@ -148,6 +157,7 @@ export function Clubs({ open, onOpened, active = true }: { open?: OpenRequest | 
   useEffect(() => {
     if (!active) {
       setOpenUid(null);
+      setPlace(null);
       setHeaderMenu(null);
     }
   }, [active]);
@@ -367,6 +377,14 @@ export function Clubs({ open, onOpened, active = true }: { open?: OpenRequest | 
   const openIndex = rows.findIndex((r) => r.uid === openUid);
   /** The profile arrows: the next row, or the first / last row of the next / previous page. */
   const stepFor = (delta: -1 | 1) => (settled && pendingOpen === null ? stepProfile(delta, openIndex, rows.length, pageNo, pages) : null);
+  // a club named in a row is a row here: it opens as the list's own profile, with the arrows
+  const rowNav = useMemo(
+    () => ({
+      openRow: (uid: number) => { setPlace(null); setOpenUid(uid); },
+      openPlace: (p: Place) => (p.kind === "club" ? (setPlace(null), setOpenUid(p.uid)) : setPlace(p)),
+    }),
+    [],
+  );
   const flip = (delta: -1 | 1) => {
     const s = stepFor(delta);
     if (!s) return;
@@ -500,7 +518,8 @@ export function Clubs({ open, onOpened, active = true }: { open?: OpenRequest | 
                   pinnedLead={listBadges ? <span className="badge-slot" aria-hidden="true" /> : undefined}
                   nameLead={false}
                 />
-                <tbody>
+                <RowNavProvider value={rowNav}>
+                <tbody onKeyDown={openUid === null ? rowArrowKeys : undefined}>
                   {load.state === "loading" &&
                     Array.from({ length: SKELETON_ROWS }, (_, r) => (
                       <tr key={`skeleton-${r}`} className="skeleton-row" aria-hidden="true">
@@ -513,18 +532,7 @@ export function Clubs({ open, onOpened, active = true }: { open?: OpenRequest | 
                       </tr>
                     ))}
                   {rows.map((r) => (
-                    <tr
-                      key={r.uid}
-                      tabIndex={0}
-                      className={r.uid === openUid ? "selected" : undefined}
-                      onClick={() => setOpenUid(r.uid)}
-                      onKeyDown={(e) => {
-                        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
-                          e.preventDefault();
-                          setOpenUid(r.uid);
-                        }
-                      }}
-                    >
+                    <tr key={r.uid} className={r.uid === openUid ? "selected" : undefined}>
                       {columns.map((c) => (
                         <td
                           key={c.key}
@@ -537,6 +545,7 @@ export function Clubs({ open, onOpened, active = true }: { open?: OpenRequest | 
                     </tr>
                   ))}
                 </tbody>
+                </RowNavProvider>
               </table>
               {page && rows.length === 0 && (
                 <EmptyList
@@ -576,7 +585,14 @@ export function Clubs({ open, onOpened, active = true }: { open?: OpenRequest | 
           onPrev={stepFor(-1) ? () => flip(-1) : undefined}
           onNext={stepFor(1) ? () => flip(1) : undefined}
         >
-          <OpenClub uid={openUid} />
+          <WithPlaceProfile key={openUid} name={rows.find((r) => r.uid === openUid)?.name ?? "Back"} place={place} onPlace={setPlace}>
+            <OpenClub uid={openUid} />
+          </WithPlaceProfile>
+        </Drawer>
+      )}
+      {openUid === null && place && (
+        <Drawer title={place.kind === "club" ? "Club profile" : "National teams"} onClose={() => setPlace(null)}>
+          <OpenPlace place={place} />
         </Drawer>
       )}
     </>

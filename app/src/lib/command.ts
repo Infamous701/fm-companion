@@ -14,12 +14,15 @@
 // "short:january" (on the list called that; a unique start of the name will do). International: "caps 50-",
 // "goals 10-", "ycaps 10-", "uncapped" (no senior caps; "!uncapped" has some). Traits: "trait curls" (has the one trait
 // whose name starts with or contains that; "col trait:curls" shows its yes/no column; quotes for several words: trait "cuts inside from left"), "!trait dives" (has
-// not); several go into the one traits filter, all of them wanted. Pure; unit-tested.
+// not); several go into the one traits filter, all of them wanted. Injuries: "injured" (before he returns from injury),
+// "returning" (training again, not yet fully fit), "!injured" (fit or returning: available); "out -2w", "out 3m-", "out 10d-30d" (time until he returns from injury:
+// d, w, m; a month is 30 days). Pure; unit-tested.
 
 import type { FieldDef, Filter, Op } from "../bindings";
 import { parseValue } from "./filters";
 import { findTraits, mergeTraits, NO_TRAITS, searchTraits, TRAIT_COLUMN_PREFIX, traitLabel, TRAITS_FIELD, traitsFilter, withTrait } from "./traits";
 import { isListingWord, LISTING_FIELD, standaloneListing, wordsToValues } from "./listing";
+import { INJURY_FIELD, injuryWord } from "./injury";
 import type { MoneySetting } from "./money";
 import { QUICK_FILTERS, type QuickContext } from "./quick";
 import { resolveListName, SHORTLISTED } from "./shortlist";
@@ -36,6 +39,7 @@ const ALIASES: Record<string, string | string[]> = {
   height: "height",
   foot: "right_foot",
   short: SHORTLISTED,
+  out: "injury_out",
   shortlist: SHORTLISTED,
   shortlists: SHORTLISTED,
   growth: "forecast_growth",
@@ -399,6 +403,13 @@ export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting
         if (at >= 0) filters.splice(at, 1);
         if (merged) filters.push(merged);
       } else errors.push("Trait: only players have traits");
+      continue;
+    }
+
+    // "injured", "returning", "!injured": the injury stage at the in-game date
+    const stages = injuryWord(norm(tok), negate);
+    if (stages && defs.some((d) => d.key === INJURY_FIELD)) {
+      filters.push({ field: INJURY_FIELD, op: "in", value: stages });
       continue;
     }
 

@@ -588,6 +588,9 @@
   color: var(--muted);
   white-space: nowrap;
 }
+.squad-tag.loan-tag {
+  margin-left: 6px;
+}
 .squad-tag.starts {
   border-color: var(--accent);
   color: var(--accent);
@@ -1101,3 +1104,40 @@
   font-size: 0.78rem;
 }
 
+
+/* Injuries: "Injured" until he returns from injury, "Returning" until he is fully fit */
+.squad-tag.injury-tag {
+  margin-left: 6px;
+}
+.squad-tag.injury-tag[data-stage="injured"],
+.injury-mark[data-stage="injured"] {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+.squad-tag.injury-tag[data-stage="returning"],
+.injury-mark[data-stage="returning"] {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.injury-mark {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  margin-left: 5px;
+  vertical-align: -2px;
+}
+.token-injury {
+  position: absolute;
+  top: -5px;
+  left: -7px;
+  display: inline-flex;
+  padding: 1px;
+  border-radius: 50%;
+  background: var(--raised);
+}
+.token-injury[data-stage="injured"] {
+  color: var(--bad);
+}
+.token-injury[data-stage="returning"] {
+  color: var(--warn);
+}

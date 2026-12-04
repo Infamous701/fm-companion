@@ -11,8 +11,10 @@ import { Badge, ListBadge, ListPhoto } from "./Badge";
 import { CompareButton } from "./CompareButton";
 import { useDrawerBack } from "./Drawer";
 import { BackIcon } from "./Icons";
-import { OpenPerson, SortTh, type Person } from "./ClubProfileView";
+import { OpenClub, OpenPerson, SortTh, type Person } from "./ClubProfileView";
 import { Rating, ReputationBar } from "./Rating";
+import { PlaceLink, RowLink, rowArrowKeys } from "./RowLink";
+import { RowNavProvider, type Place } from "../lib/rowNav";
 import { Star } from "./Star";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -41,14 +43,23 @@ interface StaffMember {
 /**
  * A nation's national teams in one card: buttons pick the team (men's and women's at every age level the Gender
  * setting shows; the senior team at first), and its squad is listed in the game's order. Clicking a player opens
- * their profile in place, with a back arrow to the nation.
+ * their profile in place, with a back arrow to the nation; clicking a club does the same with the club.
  */
 export function NationalProfileView({ profile: np }: { profile: NationalProfile }) {
   const { gender } = useApp();
   const teams = visibleTeams(np.teams, gender);
   const [teamId, setTeamId] = useState<number | null>(() => initialNationalTeam(teams)?.national_team_id ?? null);
   const [person, setPerson] = useState<Person | null>(null);
-  useDrawerBack(person !== null, () => setPerson(null));
+  const [club, setClub] = useState<number | null>(null);
+  const away = person !== null || club !== null;
+  const goBack = () => {
+    setPerson(null);
+    setClub(null);
+  };
+  useDrawerBack(away, goBack);
+  const openPlace = (p: Place) => {
+    if (p.kind === "club") setClub(p.uid);
+  };
   const [sort, setSort] = useState<SquadSort>(GAME_ORDER);
   const [staffSort, setStaffSort] = useState<SquadSort>(JOB_ORDER);
   const [tab, setTab] = useState<Tab>("players");
@@ -103,15 +114,15 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
 
   return (
     <>
-      {person && (
+      {away && (
         <>
-          <button type="button" className="btn quiet back-button" onClick={() => setPerson(null)}>
+          <button type="button" className="btn quiet back-button" onClick={goBack}>
             <BackIcon /> {team ? nationalTeamName(np.name, team) : np.name}
           </button>
-          <OpenPerson person={person} nav={{ openNation: undefined }} />
+          {person ? <OpenPerson person={person} nav={{ openNation: undefined }} /> : club !== null && <OpenClub key={club} uid={club} />}
         </>
       )}
-      <div hidden={person !== null}>
+      <div hidden={away}>
       <header className="card club-head">
         <div className="club-title">
           <Badge kind="nation" uid={np.nation_uid} name={np.name} className="pic-club-lg" />
@@ -257,24 +268,15 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
                   <SortTh label="PA" k="pa" sort={staffSort} onSort={setStaffSort} num />
                 </tr>
               </thead>
-              <tbody>
+              <RowNavProvider value={{ openRow: (uid) => setPerson({ kind: staff.find((x) => x.uid === uid)?.kind ?? "staff", uid }), openPlace }}>
+              <tbody onKeyDown={rowArrowKeys}>
                 {staff.map((s) => (
-                  <tr
-                    key={s.uid}
-                    tabIndex={0}
-                    onClick={() => setPerson({ kind: s.kind, uid: s.uid })}
-                    onKeyDown={(e) => {
-                      if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
-                        e.preventDefault();
-                        setPerson({ kind: s.kind, uid: s.uid });
-                      }
-                    }}
-                  >
+                  <tr key={s.uid}>
                     <td>
                       <Star uid={s.uid} name={s.name} />
                       <CompareButton uid={s.uid} name={s.name} kind={s.kind} />
                       <ListPhoto uid={s.uid} name={s.name} />
-                      {s.name}
+                      <RowLink uid={s.uid}>{s.name}</RowLink>
                     </td>
                     <td title={s.kind === "player" ? "A player who also has this job" : undefined}>
                       {s.jobs.map((j) => staffJobLabel(j)).join(", ")}
@@ -282,7 +284,7 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
                     </td>
                     <td className="nat-club" title={s.club ?? undefined}>
                       <ListBadge kind="club" uid={s.club_uid} name={s.club} />
-                      {s.club ?? ""}
+                      <PlaceLink kind="club" uid={s.club_uid}>{s.club ?? ""}</PlaceLink>
                     </td>
                     <td className="num">{s.age ?? ""}</td>
                     <td className="num">
@@ -294,6 +296,7 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
                   </tr>
                 ))}
               </tbody>
+              </RowNavProvider>
             </table>
           )
         ) : squad.length === 0 ? (
@@ -311,25 +314,16 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
                 <SortTh label="PA" k="pa" sort={sort} onSort={setSort} num />
               </tr>
             </thead>
-            <tbody>
+            <RowNavProvider value={{ openRow: (uid) => setPerson({ kind: "player", uid }), openPlace }}>
+            <tbody onKeyDown={rowArrowKeys}>
               {squad.map((p) => (
-                <tr
-                  key={p.uid}
-                  tabIndex={0}
-                  onClick={() => setPerson({ kind: "player", uid: p.uid })}
-                  onKeyDown={(e) => {
-                    if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
-                      e.preventDefault();
-                      setPerson({ kind: "player", uid: p.uid });
-                    }
-                  }}
-                >
+                <tr key={p.uid}>
                   <td className="num muted">{(order.get(p.uid) ?? 0) + 1}</td>
                   <td>
                     <Star uid={p.uid} name={p.name} />
                     <CompareButton uid={p.uid} name={p.name} kind="player" />
                     <ListPhoto uid={p.uid} name={p.name} />
-                    {p.name}
+                    <RowLink uid={p.uid}>{p.name}</RowLink>
                     {p.uid === team?.captain_uid && (
                       <span className="badge neutral" title="Captain">
                         C
@@ -339,7 +333,7 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
                   <td>{p.best_position ?? ""}</td>
                   <td className="nat-club" title={p.club ?? undefined}>
                     <ListBadge kind="club" uid={p.club_uid} name={p.club} />
-                    {p.club ?? ""}
+                    <PlaceLink kind="club" uid={p.club_uid}>{p.club ?? ""}</PlaceLink>
                   </td>
                   <td className="num">{p.age ?? ""}</td>
                   <td className="num">
@@ -351,6 +345,7 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
                 </tr>
               ))}
             </tbody>
+            </RowNavProvider>
           </table>
             )}
           </div>

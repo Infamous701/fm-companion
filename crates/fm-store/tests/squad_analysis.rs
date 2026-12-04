@@ -80,6 +80,7 @@ fn ranks_formations_and_flags_tactic_instruction_and_player_concerns() {
     let d = build_scan();
     let summary = store.write_scan(&d).unwrap();
     let tactic = TacticOutcome::Read {
+        from_game: false,
         name: "Positive 4-3-3 DM Wide".into(),
         positions: ["GK", "DR", "DC", "DC", "DL", "DM", "MC", "MC", "AMR", "AML", "ST"].map(String::from).to_vec(),
         roles: vec![None; 11],
@@ -190,6 +191,7 @@ fn league_relative_concerns_scale_with_division_and_show_all_low_attrs() {
 
         let summary = store.write_scan(&d).unwrap();
         let tactic = TacticOutcome::Read {
+            from_game: false,
             name: "4-3-3".into(),
             positions: ["GK", "DR", "DC", "DC", "DL", "DM", "MC", "MC", "AMR", "AML", "ST"].map(String::from).to_vec(),
             roles: vec![None; 11],
@@ -237,6 +239,7 @@ fn league_relative_concerns_scale_with_division_and_show_all_low_attrs() {
         }
         let summary = store.write_scan(&d).unwrap();
         let tactic = TacticOutcome::Read {
+            from_game: false,
             name: "Lower League Press".into(),
             positions: ["GK", "DR", "DC", "DC", "DL", "DM", "MC", "MC", "AMR", "AML", "ST"].map(String::from).to_vec(),
             roles: vec![None; 11],

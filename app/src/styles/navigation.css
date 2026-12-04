@@ -275,6 +275,17 @@
   padding-top: 4px;
 }
 
+/* Out for: the boxes, then the Weeks | Months switch */
+.out-for {
+  align-items: center;
+}
+.out-for .toggles {
+  margin-left: 2px;
+}
+.filter-panel .out-for .sheet-box {
+  width: 3.4em;
+}
+
 .toggles .qf {
   padding: 2px 9px;
   font-size: 0.8rem;
@@ -1541,6 +1552,25 @@ table.list.fixed th,
 table.list.fixed td {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* the pinned name cell: star, photo, name and injury cross in a row; only the name shrinks, cut with "…" */
+table.list td .pin-cell {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: middle;
+}
+table.list td .pin-cell > * {
+  flex: none;
+}
+table.list td .pin-cell > .cell-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 table.list.fixed td .sub.clip {

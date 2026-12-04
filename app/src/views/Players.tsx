@@ -10,7 +10,10 @@ import { Drawer } from "../components/Drawer";
 import { FilterChips } from "../components/FilterChips";
 import { FilterPanel } from "../components/FilterPanel";
 import { PanelResizer } from "../components/PanelResizer";
-import { WithPlaceProfile } from "../components/ClubProfileView";
+import { InjuryMark } from "../components/InjuryTag";
+import { OpenPlace, WithPlaceProfile } from "../components/ClubProfileView";
+import { PlaceLink, RowLink, rowArrowKeys } from "../components/RowLink";
+import { RowNavProvider, type Place } from "../lib/rowNav";
 import { PlayerProfileView } from "../components/PlayerProfileView";
 import { Pager } from "../components/Pager";
 import { Rating } from "../components/Rating";
@@ -79,7 +82,10 @@ const COLUMNS: Column[] = [
       <>
         <Star uid={p.uid} name={p.name} />
         <ListPhoto uid={p.uid} name={p.name} />
-        <span className="cell-name">{p.name}</span>
+        <RowLink uid={p.uid} className="cell-name">
+          {p.name}
+        </RowLink>
+        <InjuryMark facts={p} />
       </>
     ),
   },
@@ -92,7 +98,9 @@ const COLUMNS: Column[] = [
     cell: (p) => (
       <>
         <ListBadge kind="nation" uid={p.nation_uid} name={p.nation} />
-        {text(p.nation ?? p.nation_code)}
+        <PlaceLink kind="nation" uid={p.nation_uid}>
+          {text(p.nation ?? p.nation_code)}
+        </PlaceLink>
       </>
     ),
   },
@@ -102,7 +110,9 @@ const COLUMNS: Column[] = [
     cell: (p) => (
       <>
         <ListBadge kind="club" uid={p.club_uid} name={p.club} />
-        {text(p.club)}
+        <PlaceLink kind="club" uid={p.club_uid}>
+          {text(p.club)}
+        </PlaceLink>
       </>
     ),
   },
@@ -204,6 +214,9 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [fetching, setFetching] = useState(false);
   const [openUid, setOpenUid] = useState<number | null>(null);
+  // a club or nation opened from a row: over the open profile (with a back arrow to it), or in a drawer of its own
+  const [place, setPlace] = useState<Place | null>(null);
+  useEffect(() => setPlace(null), [openUid]);
   // the menu a right-click on a column heading opens: for which column, and where
   const [headerMenu, setHeaderMenu] = useState<HeaderMenuAt | null>(null);
   const closeHeaderMenu = useCallback(() => setHeaderMenu(null), []);
@@ -211,6 +224,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
   useEffect(() => {
     if (!active) {
       setOpenUid(null);
+      setPlace(null);
       setCompare(null);
       setHeaderMenu(null);
     }
@@ -518,6 +532,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
   const openIndex = rows.findIndex((r) => r.uid === openUid);
   /** The profile arrows: the next row, or the first / last row of the next / previous page. */
   const stepFor = (delta: -1 | 1) => (settled && pendingOpen === null ? stepProfile(delta, openIndex, rows.length, pageNo, pages) : null);
+  const rowNav = useMemo(() => ({ openRow: (uid: number) => { setPlace(null); setOpenUid(uid); }, openPlace: setPlace }), []);
   const flip = (delta: -1 | 1) => {
     const s = stepFor(delta);
     if (!s) return;
@@ -742,7 +757,8 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
                 ) : undefined
               }
             />
-            <tbody>
+            <RowNavProvider value={rowNav}>
+            <tbody onKeyDown={openUid === null ? rowArrowKeys : undefined}>
               {/* before the first page has arrived: grey rows where the players will be */}
               {load.state === "loading" &&
                 Array.from({ length: SKELETON_ROWS }, (_, r) => (
@@ -756,40 +772,38 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
                   </tr>
                 ))}
               {rows.map((p) => (
-                <tr
-                  key={p.uid}
-                  tabIndex={0}
-                  className={p.uid === openUid ? "selected" : undefined}
-                  onClick={() => setOpenUid(p.uid)}
-                  onKeyDown={(e) => {
-                    if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
-                      e.preventDefault();
-                      setOpenUid(p.uid);
-                    }
-                  }}
-                >
+                <tr key={p.uid} className={p.uid === openUid ? "selected" : undefined}>
                   {columns.map((c) => (
                     <td
                       key={c.key}
                       className={`${c.numeric ? "num" : ""}${c.center ? " ctr" : ""}${c.key === PINNED ? " pin" : ""}${drag.dragKey === c.key ? " dim" : ""}`.trim() || undefined}
                     >
-                      {selectable && c.key === PINNED && (
-                        <input
-                          type="checkbox"
-                          className="row-check"
-                          checked={sel.selected.has(p.uid)}
-                          onChange={() => sel.toggle(p.uid)}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label={`Select ${p.name}`}
-                        />
+                      {c.key === PINNED ? (
+                        // the tick box, star, photo, name and injury cross in one row: only the name shrinks, cut with "…",
+                        // so the cross after it still shows
+                        <span className="pin-cell">
+                          {selectable && (
+                            <input
+                              type="checkbox"
+                              className="row-check"
+                              checked={sel.selected.has(p.uid)}
+                              onChange={() => sel.toggle(p.uid)}
+                              onClick={(e) => e.stopPropagation()}
+                              aria-label={`Select ${p.name}`}
+                            />
+                          )}
+                          {c.cell(p, fmt, fmtWage)}
+                        </span>
+                      ) : (
+                        c.cell(p, fmt, fmtWage)
                       )}
-                      {c.cell(p, fmt, fmtWage)}
                     </td>
                   ))}
                   <td className="filler" aria-hidden="true" />
                 </tr>
               ))}
             </tbody>
+            </RowNavProvider>
           </table>
           {page && rows.length === 0 && (
             <EmptyList
@@ -830,7 +844,12 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
           onPrev={stepFor(-1) ? () => flip(-1) : undefined}
           onNext={stepFor(1) ? () => flip(1) : undefined}
         >
-          <OpenPlayer uid={openUid} />
+          <OpenPlayer uid={openUid} place={place} onPlace={setPlace} />
+        </Drawer>
+      )}
+      {openUid === null && place && (
+        <Drawer title={place.kind === "club" ? "Club profile" : "National teams"} onClose={() => setPlace(null)}>
+          <OpenPlace place={place} />
         </Drawer>
       )}
 
@@ -851,7 +870,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
   );
 }
 
-function OpenPlayer({ uid }: { uid: number }) {
+function OpenPlayer({ uid, place, onPlace }: { uid: number; place: Place | null; onPlace: (p: Place | null) => void }) {
   const { dataVersion } = useApp();
   const [profile, setProfile] = useState<PlayerProfile | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -881,7 +900,7 @@ function OpenPlayer({ uid }: { uid: number }) {
       {profile === undefined && !error && <p className="muted">Loading…</p>}
       {profile === null && <p className="muted">This player is no longer in the database.</p>}
       {profile && profile.person.uid === uid && (
-        <WithPlaceProfile key={uid} name={profile.person.name}>
+        <WithPlaceProfile key={uid} name={profile.person.name} place={place} onPlace={onPlace}>
           <PlayerProfileView profile={profile} />
         </WithPlaceProfile>
       )}

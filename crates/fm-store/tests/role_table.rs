@@ -87,11 +87,11 @@ fn a_version_13_database_gains_an_empty_table_on_open() {
     {
         // what a version 13 database looks like: no player_role, no squad_tactic, schema_version 13
         let c = Connection::open(&t.0).unwrap();
-        c.execute_batch("DROP TABLE player_role; DROP TABLE squad_tactic; ALTER TABLE person DROP COLUMN short_id; UPDATE schema_version SET version = 13;").unwrap();
+        c.execute_batch("DROP TABLE player_role; DROP TABLE squad_tactic; ALTER TABLE person DROP COLUMN short_id; ALTER TABLE contract DROP COLUMN loan_until; UPDATE schema_version SET version = 13;").unwrap();
     }
     let s = Store::open(&t.0).unwrap();
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
-    assert_eq!(fm_store::SCHEMA_VERSION, 25);
+    assert_eq!(fm_store::SCHEMA_VERSION, 28);
     assert_eq!(count(&s, "SELECT COUNT(*) FROM player_role"), 0);
     assert!(count(&s, "SELECT COUNT(*) FROM player") > 0, "the players stay");
 }
@@ -106,7 +106,7 @@ fn a_version_14_database_gains_the_tactic_table_on_open() {
     }
     {
         let c = Connection::open(&t.0).unwrap();
-        c.execute_batch("DROP TABLE squad_tactic; ALTER TABLE person DROP COLUMN short_id; UPDATE schema_version SET version = 14;").unwrap();
+        c.execute_batch("DROP TABLE squad_tactic; ALTER TABLE person DROP COLUMN short_id; ALTER TABLE contract DROP COLUMN loan_until; UPDATE schema_version SET version = 14;").unwrap();
     }
     let s = Store::open(&t.0).unwrap();
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
@@ -124,7 +124,7 @@ fn a_version_15_database_gains_the_roles_column_on_open() {
     }
     {
         let c = Connection::open(&t.0).unwrap();
-        c.execute_batch("ALTER TABLE squad_tactic DROP COLUMN roles; ALTER TABLE squad_tactic DROP COLUMN picked_players; ALTER TABLE squad_tactic DROP COLUMN mentality; ALTER TABLE squad_tactic DROP COLUMN instructions; ALTER TABLE person DROP COLUMN short_id; UPDATE schema_version SET version = 15;").unwrap();
+        c.execute_batch("ALTER TABLE squad_tactic DROP COLUMN roles; ALTER TABLE squad_tactic DROP COLUMN picked_players; ALTER TABLE squad_tactic DROP COLUMN mentality; ALTER TABLE squad_tactic DROP COLUMN instructions; ALTER TABLE squad_tactic DROP COLUMN source; ALTER TABLE person DROP COLUMN short_id; ALTER TABLE contract DROP COLUMN loan_until; UPDATE schema_version SET version = 15;").unwrap();
     }
     let s = Store::open(&t.0).unwrap();
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
@@ -178,4 +178,33 @@ fn the_versus_ranking_reads_the_stored_role_scores() {
         let me = ladder.iter().find(|e| e.is_player).unwrap();
         assert!((picked.score - me.score).abs() < 0.051, "{mode:?}: picker {} vs ranking {}", picked.score, me.score);
     }
+}
+
+#[test]
+fn a_version_25_database_marks_its_stored_tactic_as_read_from_the_save_file() {
+    let t = TempDb::new("tactic-source-25");
+    {
+        let (d, _) = data_with_full_players();
+        let mut s = Store::open(&t.0).unwrap();
+        let sum = s.write_scan(&d).unwrap();
+        let read = fm_store::TacticOutcome::Read {
+            from_game: true,
+            name: "Mine".into(),
+            positions: vec!["GK".into()],
+            roles: Vec::new(),
+            picked_players: Vec::new(),
+            mentality: None,
+            instructions: Vec::new(),
+            saved_at: None,
+        };
+        s.set_squad_tactic(sum.save_id, &read).unwrap();
+    }
+    {
+        let c = Connection::open(&t.0).unwrap();
+        c.execute_batch("ALTER TABLE squad_tactic DROP COLUMN source; ALTER TABLE contract DROP COLUMN loan_until; UPDATE schema_version SET version = 25;").unwrap();
+    }
+    let s = Store::open(&t.0).unwrap();
+    assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
+    // before version 26 every tactic came from the save file
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM squad_tactic WHERE source = 'save'"), 1);
 }

@@ -4,9 +4,10 @@ import { useApp } from "../lib/context";
 import { pictureUrl } from "../lib/pictures";
 import { POSITION_SPOTS } from "../lib/pitch";
 import { formatScore } from "../lib/roles";
-import { coverLabel, shortRoleName, slotEmptyText, slotSpots } from "../lib/squad";
+import { bestAtHome, coverLabel, shortRoleName, slotEmptyText, slotSpots } from "../lib/squad";
 import { Badge } from "./Badge";
-import { TokenSilhouetteIcon } from "./Icons";
+import { InjuryIcon, TokenSilhouetteIcon } from "./Icons";
+import { injuryText, injuryTitle } from "../lib/injury";
 import { PitchLines } from "./PitchLines";
 
 /**
@@ -73,7 +74,7 @@ export function SquadPitch({
       <div className="pitch squad-pitch" role="group" aria-label="Squad XI">
         <PitchLines />
         {others.map((o) => {
-          const best = o.depth[0];
+          const best = bestAtHome(o.depth);
           const home = POSITION_SPOTS[o.position] ?? { x: 50, y: 50 };
           // the full backs sit further out than a used slot would, clear of a back three's spread
           const spot = { ...home, x: OTHER_SPOT_X[o.position] ?? home.x };
@@ -105,7 +106,7 @@ export function SquadPitch({
           const who = slot.starter;
           const roleName = slot.role ?? who?.role ?? null;
           const label = who
-            ? `${slot.position}: ${who.name}, ${roleName ?? who.role} ${formatScore(who.score)}. ${coverLabel(slot.cover, slot.needed)}${slot.future_cover ? ", future cover in the youth or B team" : ""}${who && !who.first_team ? ". He is not in the first team" : ""}`
+            ? `${slot.position}: ${who.name}, ${roleName ?? who.role} ${formatScore(who.score)}. ${coverLabel(slot.cover, slot.needed)}${slot.future_cover ? ", future cover in the youth or B team" : ""}${who && !who.first_team ? ". He is not in the first team" : ""}${who && injuryText(who) ? `. ${injuryTitle(who)}` : ""}`
             : `${slot.position}${slot.role ? ` (${slot.role})` : ""}: ${slotEmptyText()}`;
           return (
             <button
@@ -126,6 +127,11 @@ export function SquadPitch({
                 {who && <span className="token-score">{formatScore(who.score)}</span>}
                 {who && listBadges && <Badge kind="nation" uid={who.nation_uid} className="token-flag" />}
                 {slot.future_cover && <span className="token-future" />}
+                {who && injuryText(who) && (
+                  <span className="token-injury" data-stage={who.injury}>
+                    <InjuryIcon size={11} />
+                  </span>
+                )}
               </span>
               <span className="token-name">{who ? who.short_name : slotEmptyText()}</span>
               {roleName && <span className="token-role">{shortRoleName(roleName)}</span>}

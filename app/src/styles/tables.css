@@ -750,8 +750,31 @@ table.list .num {
 }
 
 table.list tbody tr {
-  cursor: pointer;
   animation: fade 0.08s ease-out both;
+}
+
+/* the name, club and nation in a row open their profiles (a row is not a button itself): quiet until hovered */
+.row-link {
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+}
+
+.row-link:hover {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+
+.row-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* the row whose link has the keyboard's focus is marked like an open one */
+table.list tbody tr:has(.row-link:focus-visible) td {
+  background: var(--accent-soft);
 }
 
 table.list tbody tr:focus-visible {

@@ -478,3 +478,29 @@ describe("trait names in the search box", () => {
     ]);
   });
 });
+
+describe("injury words", () => {
+  const defs: FieldDef[] = [...DEFS, d("injury", "Injury", "text", "Condition"), d("injury_return", "Returns from injury", "date", "Condition")];
+  const parse = (line: string) => parseCommand(line, defs, gbp);
+  const stages = (...value: string[]) => ({ field: "injury", op: "in", value });
+
+  it("reads injured, returning and !injured as the injury stage", () => {
+    expect(parse("injured ca 140").filters).toEqual([stages("injured"), { field: "ca", op: "gte", value: 140 }]);
+    expect(parse("returning").filters).toEqual([stages("returning")]);
+    expect(parse("!injured").filters).toEqual([stages("returning", "fit")]);
+    expect(parse("not injured").filters).toEqual([stages("returning", "fit")]);
+  });
+
+  it("reads how long he is out in weeks or months, a month being 30 days", () => {
+    const withOut = [...defs, d("injury_out", "Out for", "number", "Condition")];
+    const out = (op: string, value: number) => ({ field: "injury_out", op, value });
+    expect(parseCommand("out -3w", withOut, gbp).filters).toEqual([out("lte", 21)]);
+    expect(parseCommand("out 2m-", withOut, gbp).filters).toEqual([out("gte", 60)]);
+    expect(parseCommand("out 1m-3m", withOut, gbp).filters).toEqual([out("gte", 30), out("lte", 90)]);
+    expect(parseCommand("out 10", withOut, gbp).errors).toEqual(["Out for: enter weeks or months, like 3w or 2m"]);
+  });
+
+  it("leaves the words alone where nobody has injuries (staff)", () => {
+    expect(parseCommand("injured", DEFS, gbp).filters).toEqual([]);
+  });
+});

@@ -2,7 +2,7 @@ import type { OtherPosition, SlotPick } from "../bindings";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MONEY, type MoneySetting } from "./money";
 import { POSITION_SPOTS } from "./pitch";
-import { coverLabel, DEPTH_SHOWN, depthEntryTeamLabel, depthRows, depthTeamGroups, filterDepthByStatus, filterDepthByTeams, keepSlot, ageFromText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_DEPTH_STATUS, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, targetPlayersAsk, TARGETS_SHOWN, toggleDepthTeam, toggleRole, limitsKey, limitText, OPTION_MODES, savedLabel, scoreHeading, shortRoleName, slotEmptyText, slotSpots, SQUAD_VIEWS, suggestedLimits } from "./squad";
+import { awayCount, awayText, awayTitle, bestAtHome, loanedInText, loanedInTitle, filterDepth, coverLabel, DEPTH_SHOWN, depthEntryTeamLabel, depthRows, depthTeamGroups, filterDepthByStatus, filterDepthByTeams, keepSlot, ageFromText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_DEPTH_STATUS, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, targetPlayersAsk, TARGETS_SHOWN, toggleDepthTeam, toggleRole, limitsKey, limitText, OPTION_MODES, savedLabel, scoreHeading, tacticSourceText, shortRoleName, slotEmptyText, slotSpots, SQUAD_VIEWS, suggestedLimits } from "./squad";
 
 describe("slotSpots", () => {
   it("puts a lone position on its spot", () => {
@@ -145,6 +145,15 @@ describe("squad depth team pills", () => {
     expect(
       filterDepthByStatus(entries, { ...NO_DEPTH_STATUS, transfer_listed: true, loan_listed: true }, "2026-07-20").map((x) => x.uid),
     ).toEqual([1, 2]);
+  });
+});
+
+describe("tacticSourceText", () => {
+  it("says whether the tactic came from the game or the save file", () => {
+    expect(tacticSourceText({ from_game: true, saved_at: null })).toContain("unsaved changes included");
+    expect(tacticSourceText({ from_game: false, saved_at: "2026-11-19T09:23:44Z" }, "UTC")).toBe("Saved 19 Nov, 09:23 (read from the save file, because the game's memory did not have it).");
+    expect(tacticSourceText({ from_game: false, saved_at: null })).toBe("Read from the save file.");
+    expect(tacticSourceText(null)).toBe("");
   });
 });
 
@@ -441,5 +450,64 @@ describe("multi-role transfer targets", () => {
     );
     expect(anyAsk.filters).toContainEqual({ field: "role_any_pa.ST", op: "gte", value: 16.5 });
     expect(anyAsk.columns).toBeUndefined();
+  });
+});
+
+describe("players out on loan in the depth", () => {
+  const row = (uid: number, extra: Record<string, unknown> = {}) => ({
+    uid,
+    first_team: true,
+    team_type: 0,
+    contract_expires: "2030-06-30",
+    transfer_listed: false,
+    listed_for_loan: false,
+    on_loan_at: null as string | null,
+    loan_until: null as string | null,
+    score: 20 - uid,
+    short_name: "P" + uid,
+    ...extra,
+  });
+  const depth = [
+    row(1),
+    row(2, { on_loan_at: "Luton Town", loan_until: "2027-06-30" }),
+    row(3, { first_team: false, team_type: 10 }),
+    row(4, { on_loan_at: "Genk", loan_until: null, transfer_listed: true }),
+  ];
+
+  it("hides loanees unless asked, keeping the ranked order", () => {
+    expect(filterDepth(depth, [], NO_DEPTH_STATUS).map((e) => e.uid)).toEqual([1, 3]);
+    expect(filterDepth(depth, [], { ...NO_DEPTH_STATUS, on_loan: true }).map((e) => e.uid)).toEqual([1, 2, 3, 4]);
+    expect(filterDepth(depth, ["U21"], { ...NO_DEPTH_STATUS, on_loan: true }).map((e) => e.uid)).toEqual([2, 3, 4]);
+    expect(filterDepth(depth, [], { ...NO_DEPTH_STATUS, on_loan: true, transfer_listed: true }).map((e) => e.uid)).toEqual([4]);
+  });
+
+  it("leaves loanees out of the team pills and the bar to beat", () => {
+    expect(depthTeamGroups(depth)).toEqual([
+      { label: "First team", count: 1 },
+      { label: "U21", count: 1 },
+    ]);
+    expect(awayCount(depth)).toBe(2);
+    expect(bestAtHome([depth[1], depth[0]])?.uid).toBe(1);
+  });
+
+  it("says where a loanee is and when he is back", () => {
+    expect(awayText(depth[1])).toBe("At Luton Town");
+    expect(awayText(depth[3])).toBe("At Genk");
+  });
+});
+
+describe("awayTitle", () => {
+  it("gives the full day a loanee is back", () => {
+    expect(awayTitle({ loan_until: "2027-05-31" })).toBe("Out on loan until 31 May 2027: not counted as cover");
+    expect(awayTitle({ loan_until: null })).toBe("Out on loan: not counted as cover");
+  });
+});
+
+describe("loanedInText", () => {
+  it("names the club a player loaned in belongs to, the date in the tooltip", () => {
+    expect(loanedInText({ loaned_from: "F.C. Barcelona" })).toBe("On loan from F.C. Barcelona");
+    expect(loanedInText({ loaned_from: "" })).toBe("On loan");
+    expect(loanedInText({ loaned_from: null })).toBeNull();
+    expect(loanedInTitle({ loan_until: "2027-06-30" })).toBe("Loan until 30 Jun 2027");
   });
 });

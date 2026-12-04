@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TeamView } from "../bindings";
-import { countByTeam, initialTeam, membersOf } from "./squads";
+import { countByTeam, initialTeam, loanedInTag, loanTag, loanTitle, membersOf, squadLoanTag } from "./squads";
 
 const team = (team_id: number, team_type: number): TeamView => ({ team_id, team_type, reputation: null, division: null, players: 0 });
 const teams = [team(1, 0), team(2, 10), team(3, 12)];
@@ -41,5 +41,44 @@ describe("countByTeam", () => {
       [3, 1],
       [null, 2],
     ]);
+  });
+});
+
+describe("loanTag", () => {
+  const loan = { uid: 7, from_club_uid: 100, from_club: "Liverpool", at_club_uid: 200, at_club: "Luton Town", until: "2027-06-30" };
+  it("says where the club's own player is and when he is back", () => {
+    expect(loanTag(loan)).toBe("At Luton Town · back Jun 2027");
+    expect(loanTag({ ...loan, until: null })).toBe("At Luton Town");
+    expect(loanTag({ ...loan, at_club: null, until: null })).toBe("On loan");
+    expect(loanTag(undefined)).toBeNull();
+  });
+});
+
+describe("loanTitle", () => {
+  it("gives the full day the loan ends", () => {
+    const loan = { uid: 7, from_club_uid: 100, from_club: "Liverpool", at_club_uid: 200, at_club: "Luton Town", until: "2027-06-30" };
+    expect(loanTitle(loan)).toBe("Loan until 30 Jun 2027");
+    expect(loanTitle({ ...loan, until: null })).toBe("Loan end date unknown");
+    expect(loanTitle(undefined)).toBeUndefined();
+  });
+});
+
+describe("loanedInTag", () => {
+  const loan = { uid: 7, from_club_uid: 100, from_club: "F.C. Barcelona", at_club_uid: 200, at_club: "Liverpool", until: "2027-06-30" };
+  it("names the club a player loaned in belongs to, without the date", () => {
+    expect(loanedInTag(loan, 200)).toBe("On loan from F.C. Barcelona");
+    expect(loanedInTag({ ...loan, from_club: null }, 200)).toBe("On loan");
+  });
+  it("is nothing for the lending club or a player with no loan", () => {
+    expect(loanedInTag(loan, 100)).toBeNull();
+    expect(loanedInTag(undefined, 200)).toBeNull();
+  });
+});
+
+describe("squadLoanTag", () => {
+  const loan = { uid: 7, from_club_uid: 100, from_club: "Liverpool", at_club_uid: 200, at_club: "Luton Town", until: "2027-06-30" };
+  it("dates the tag only on the Out on loan list", () => {
+    expect(squadLoanTag(loan, 100, true)).toBe("At Luton Town · back Jun 2027");
+    expect(squadLoanTag(loan, 200, false)).toBe("On loan from Liverpool");
   });
 });

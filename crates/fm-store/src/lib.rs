@@ -33,11 +33,11 @@ use rusqlite::{Connection, OptionalExtension};
 pub use forecast::{ForecastInput, PeakForecast};
 pub use national::{NationRow, NationalJob, NationalJobPlace, NationalPlace, NationalProfile, NationalSquadPlace, NationalTeamView};
 pub use data::{
-    Club, Competition, Contract, Nation, NationalStaff, NationalTeam, Person, PersonKind, PlayerPart, ScanData, ScanSummary,
+    Club, Competition, Contract, Injury, Nation, NationalStaff, NationalTeam, Person, PersonKind, PlayerPart, ScanData, ScanSummary,
     StaffPart, Team,
 };
 pub use profile::{
-    AtPa, ClubProfile, ContractView, DbSummary, HistoryPoint, NamedValue, PersonHit, PersonView, PlaceHit, PlayerProfile,
+    AtPa, ClubProfile, ContractView, DbSummary, HistoryPoint, InjuryView, LoanPlace, NamedValue, PersonHit, PersonView, PlaceHit, PlayerProfile,
     ProjectedValue, ScanInfo,
     SquadPlace, StaffJobPreference, StaffProfile, TeamView, MAX_HITS,
 };
@@ -69,7 +69,7 @@ pub use vs_league::{LadderEntry, LeagueMetric, LeagueOption, PlayerVsLeague, Rad
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");
 /// The schema version this build understands.
-pub const SCHEMA_VERSION: i64 = 25;
+pub const SCHEMA_VERSION: i64 = 28;
 
 /// Migrations in order: `(version it upgrades to, SQL)`. Each runs in its own transaction and
 /// sets `schema_version` itself. An existing database is upgraded in place on open.
@@ -98,6 +98,9 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (23, include_str!("../../../db/migrations/023_player_diff_hashes.sql")),
     (24, include_str!("../../../db/migrations/024_intl_caps_traits.sql")),
     (25, include_str!("../../../db/migrations/025_youth_caps.sql")),
+    (26, include_str!("../../../db/migrations/026_tactic_source.sql")),
+    (27, include_str!("../../../db/migrations/027_loan_until.sql")),
+    (28, include_str!("../../../db/migrations/028_player_injury.sql")),
 ];
 
 /// Runs one migration in its own transaction. With `check_foreign_keys`, any row that breaks a foreign key

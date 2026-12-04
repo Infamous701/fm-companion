@@ -20,6 +20,9 @@ use crate::strings;
 
 const NAME_MAX: usize = 256;
 const NATION_MAX: usize = 128;
+const INJURY_NAME_MAX: usize = 128;
+/// More injury records than any player has at once: a longer list is a misread and is skipped.
+const INJURIES_MAX: u64 = 16;
 /// `fm_date`: year in the upper 16 bits, day of the year (1..=366) in the low 9 bits.
 const DATE_YEAR_SHIFT: u32 = 16;
 const DATE_DAY_MASK: u32 = 0x1FF;
@@ -167,6 +170,21 @@ pub struct FmDate {
     pub day_of_year: u16,
 }
 
+/// One injury a player has now (layout `player.injuries` -> `injury_list` -> `injury`, named by `injury_type`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Injury {
+    /// The game's short name, e.g. "ruptured Achilles tendon".
+    pub name: String,
+    /// The day it happened.
+    pub start: Option<FmDate>,
+    /// Days from `start` until he returns from injury (back in training, not yet fully fit).
+    pub days_to_return: u16,
+    /// Days from `start` until he is fully fit (the game's Returning estimate is around this).
+    pub days_out: u16,
+    /// The game's treatment code: 1 Physio, 2 Specialist; other values are seen and not named.
+    pub treatment: u8,
+}
+
 /// Birth dates are plain game dates.
 pub type BirthDate = FmDate;
 
@@ -238,6 +256,8 @@ pub struct PlayerRecord {
     pub youth_goals: Option<u8>,
     /// Traits (preferred moves) set in the layout's `person.traits` flag word: `(bit, key)`, in bit order.
     pub traits: Vec<(u8, String)>,
+    /// The injuries he has now, in the game's order; empty when he is fit (or the layout has no injury fields).
+    pub injuries: Vec<Injury>,
     /// Unverified (layout says so): the field map's "Guide Value", whole pounds. Looks like the
     /// player's value (Mbappé £161.6M). `None` when the game stores its "not set" marker or the
     /// layout's not-for-sale marker.
@@ -404,6 +424,47 @@ pub(crate) fn read_traits(mem: &dyn ProcessMemory, layout: &Layout, p: u64) -> V
     out
 }
 
+/// The injuries a player has now: the list `player.injuries` points at (block-relative), each record named by its
+/// injury type. No injury fields in the layout, a null or unreadable list, or one longer than any player has, is no
+/// injuries; a record that cannot be read is skipped.
+pub(crate) fn read_injuries(mem: &dyn ProcessMemory, layout: &Layout, block: u64) -> Vec<Injury> {
+    let off = |s: &str, n: &str| layout.field(s, n).ok().map(|f| f.offset.get());
+    let (Some(list_at), Some(begin_at), Some(end_at)) =
+        (off("player", "injuries"), off("injury_list", "begin"), off("injury_list", "end"))
+    else {
+        return Vec::new();
+    };
+    let (Some(kind_at), Some(date_at), Some(return_at), Some(out_at), Some(treatment_at), Some(name_at)) = (
+        off("injury", "kind"),
+        off("injury", "start_date"),
+        off("injury", "days_to_return"),
+        off("injury", "days_out"),
+        off("injury", "treatment"),
+        off("injury_type", "name"),
+    ) else {
+        return Vec::new();
+    };
+    let Ok(text) = layout.abi("string_text").map(|o| o.get()) else { return Vec::new() };
+    let Some(list) = mem.read_u64(block + list_at).ok().filter(|&l| l != 0) else { return Vec::new() };
+    let (Ok(begin), Ok(end)) = (mem.read_u64(list + begin_at), mem.read_u64(list + end_at)) else { return Vec::new() };
+    if begin == 0 || end <= begin || (end - begin) % 8 != 0 || (end - begin) / 8 > INJURIES_MAX {
+        return Vec::new();
+    }
+    (0..(end - begin) / 8)
+        .filter_map(|i| {
+            let rec = mem.read_u64(begin + i * 8).ok().filter(|&r| r != 0)?;
+            let kind = mem.read_u64(rec + kind_at).ok().filter(|&k| k != 0)?;
+            Some(Injury {
+                name: strings::indirect(mem, kind + name_at, text, INJURY_NAME_MAX)?,
+                start: mem.read_u32(rec + date_at).ok().and_then(FmDate::decode),
+                days_to_return: mem.read_u16(rec + return_at).ok()?,
+                days_out: mem.read_u16(rec + out_at).ok()?,
+                treatment: mem.read_u8(rec + treatment_at).ok()?,
+            })
+        })
+        .collect()
+}
+
 /// Reads the full record of one player.
 pub fn decode_player(
     mem: &dyn ProcessMemory,
@@ -461,6 +522,7 @@ pub fn decode_player(
         .collect();
 
     let traits = read_traits(mem, layout, r.p);
+    let injuries = read_injuries(mem, layout, block);
 
     Ok(PlayerRecord {
         uid: r.uid,
@@ -486,6 +548,7 @@ pub fn decode_player(
         youth_caps: person.youth_caps,
         youth_goals: person.youth_goals,
         traits,
+        injuries,
         guide_value,
         not_for_sale,
         transfer_value,
@@ -642,6 +705,88 @@ mod tests {
                 (58, "cuts_inside_from_right_wing".to_string()),
             ]
         );
+    }
+
+    /// Gives the player in `one_player` one injury: a "ruptured Achilles tendon" from 2026 day 104, back in 210 days,
+    /// fully fit in 240, with a specialist. Returns the record's address.
+    fn injure(f: &mut Fixture, r: &PlayerRef) -> u64 {
+        let o = |f: &Fixture, s: &str, n: &str| f.layout.field(s, n).unwrap().offset.get();
+        let kind = f.alloc(0x40);
+        let at = kind + o(f, "injury_type", "name");
+        f.indirect_string(at, "ruptured Achilles tendon");
+        let rec = f.alloc(0x38);
+        let at = rec + o(f, "injury", "kind");
+        f.w64(at, kind);
+        let at = rec + o(f, "injury", "start_date");
+        f.w32(at, date(2026, 104));
+        let at = rec + o(f, "injury", "days_out");
+        f.w16(at, 240);
+        let at = rec + o(f, "injury", "days_to_return");
+        f.w16(at, 210);
+        let at = rec + o(f, "injury", "treatment");
+        f.w8(at, 2);
+        let items = f.alloc(8);
+        f.w64(items, rec);
+        let list = f.alloc(0x68);
+        let at = list + o(f, "injury_list", "begin");
+        f.w64(at, items);
+        let at = list + o(f, "injury_list", "end");
+        f.w64(at, items + 8);
+        let at = r.p - r.class_offset + o(f, "player", "injuries");
+        f.w64(at, list);
+        list
+    }
+
+    #[test]
+    fn reads_an_injured_players_injury() {
+        let (mut f, r) = one_player();
+        injure(&mut f, &r);
+        let (mem, _) = f.build();
+        let rec = decode_player(&mem, &f.layout, &r).unwrap();
+        assert_eq!(
+            rec.injuries,
+            vec![Injury {
+                name: "ruptured Achilles tendon".into(),
+                start: Some(FmDate { year: 2026, day_of_year: 104 }),
+                days_to_return: 210,
+                days_out: 240,
+                treatment: 2,
+            }]
+        );
+    }
+
+    #[test]
+    fn a_fit_player_or_a_bad_injury_list_reads_no_injuries() {
+        // no list at all
+        let (f, r) = one_player();
+        let (mem, _) = f.build();
+        assert!(decode_player(&mem, &f.layout, &r).unwrap().injuries.is_empty());
+
+        // an empty list (begin == end)
+        let (mut f, r) = one_player();
+        let list = injure(&mut f, &r);
+        let begin = f.mem_u64(list);
+        let at = list + f.layout.field("injury_list", "end").unwrap().offset.get();
+        f.w64(at, begin);
+        let (mem, _) = f.build();
+        assert!(decode_player(&mem, &f.layout, &r).unwrap().injuries.is_empty());
+
+        // a list far longer than any player has: a misread, not 1,000 injuries
+        let (mut f, r) = one_player();
+        let list = injure(&mut f, &r);
+        let begin = f.mem_u64(list);
+        let at = list + f.layout.field("injury_list", "end").unwrap().offset.get();
+        f.w64(at, begin + 8 * 1000);
+        let (mem, _) = f.build();
+        assert!(decode_player(&mem, &f.layout, &r).unwrap().injuries.is_empty());
+
+        // a layout without the injury fields
+        let (mut f, r) = one_player();
+        injure(&mut f, &r);
+        let (mem, _) = f.build();
+        let mut layout = f.layout.clone();
+        layout.sections.get_mut("player").unwrap().remove("injuries");
+        assert!(decode_player(&mem, &layout, &r).unwrap().injuries.is_empty());
     }
 
     #[test]

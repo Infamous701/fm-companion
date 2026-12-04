@@ -755,3 +755,85 @@ fn a_national_team_with_an_unknown_person_or_nation_is_refused_and_changes_nothi
     assert!(matches!(s.write_scan(&nowhere), Err(StoreError::Invalid(_))));
     assert_eq!(dump(&s), before);
 }
+
+#[test]
+fn a_player_on_loan_is_stored_at_the_borrowing_club_with_his_own_club_and_the_loan_end() {
+    let mut d = sample();
+    // the first player plays for club 101 on loan from club 100
+    let p = d.people.iter_mut().find(|p| p.player.is_some() && p.contract.is_some()).unwrap();
+    let uid = p.uid;
+    let c = p.contract.as_mut().unwrap();
+    c.team_key = Some(0x2000);
+    c.club_uid = Some(101);
+    c.loan_from_club_uid = Some(100);
+    c.loan_until = Some("2027-06-30".into());
+    let mut s = Store::open_in_memory().unwrap();
+    s.write_scan(&d).unwrap();
+    let row: (u32, Option<u32>, Option<String>) = s
+        .connection()
+        .query_row("SELECT club_uid, loan_from_club_uid, loan_until FROM contract WHERE person_uid = ?1", [uid], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })
+        .unwrap();
+    assert_eq!(row, (101, Some(100), Some("2027-06-30".into())));
+}
+
+#[test]
+fn a_club_profile_lists_its_players_out_on_loan_with_their_loans() {
+    let mut d = sample();
+    // the first player belongs to club 100 and plays for club 101 on loan
+    let p = d.people.iter_mut().find(|p| p.player.is_some() && p.contract.is_some()).unwrap();
+    let uid = p.uid;
+    let c = p.contract.as_mut().unwrap();
+    c.team_key = Some(0x2000);
+    c.club_uid = Some(101);
+    c.loan_from_club_uid = Some(100);
+    c.loan_until = Some("2027-06-30".into());
+    let mut s = Store::open_in_memory().unwrap();
+    s.write_scan(&d).unwrap();
+
+    let home = s.club_profile(100).unwrap().unwrap();
+    assert!(home.players.iter().all(|r| r.uid != uid), "he plays elsewhere");
+    assert_eq!(home.loaned_out.iter().map(|r| r.uid).collect::<Vec<_>>(), vec![uid]);
+    let loan = home.loans.iter().find(|l| l.uid == uid).expect("his loan");
+    assert_eq!(
+        (loan.from_club.as_deref(), loan.at_club_uid, loan.at_club.as_deref(), loan.until.as_deref()),
+        (Some("Manchester City"), Some(101), Some("Real Madrid C.F."), Some("2027-06-30"))
+    );
+
+    let away = s.club_profile(101).unwrap().unwrap();
+    assert!(away.players.iter().any(|r| r.uid == uid), "in the borrowing club's squad");
+    assert!(away.loaned_out.is_empty());
+    assert_eq!(away.loans.iter().map(|l| (l.uid, l.from_club_uid)).collect::<Vec<_>>(), vec![(uid, 100)], "the loan of the player it borrowed");
+}
+
+#[test]
+fn a_scan_with_attributes_on_the_wrong_scale_is_refused_and_changes_nothing() {
+    let db = TempDb::new("attr_scale");
+    let mut s = Store::open(&db.0).unwrap();
+    s.write_scan(&sample()).unwrap();
+    let before = dump(&s);
+
+    // the game's raw 0-100 bytes instead of 0-20 (a player's, then a staff member's)
+    let mut raw_player = sample();
+    let pl = raw_player.people.iter_mut().find_map(|p| p.player.as_mut()).unwrap();
+    pl.attributes[0] = 80;
+    match s.write_scan(&raw_player) {
+        Err(StoreError::Invalid(msg)) => assert!(msg.contains("is 80, outside 0-20"), "{msg}"),
+        other => panic!("expected the scan to be refused, got {other:?}"),
+    }
+    assert_eq!(dump(&s), before);
+
+    let mut raw_staff = sample();
+    let st = raw_staff.people.iter_mut().find_map(|p| p.staff.as_mut()).unwrap();
+    st.attributes[0] = 21;
+    assert!(matches!(s.write_scan(&raw_staff), Err(StoreError::Invalid(_))));
+    assert_eq!(dump(&s), before);
+
+    // 0 and 20 are real values
+    let mut edges = sample();
+    let pl = edges.people.iter_mut().find_map(|p| p.player.as_mut()).unwrap();
+    pl.attributes[0] = 0;
+    pl.attributes[1] = 20;
+    s.write_scan(&edges).unwrap();
+}

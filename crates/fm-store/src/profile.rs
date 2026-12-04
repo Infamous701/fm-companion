@@ -79,6 +79,11 @@ pub struct ContractView {
     pub not_for_sale: bool,
     pub release_clause_set: bool,
     pub listed_for_loan: bool,
+    /// On loan at `club`: the club holding his own contract (`wage` and `expires` are that contract's), and the day
+    /// the loan ends.
+    pub loan_from: Option<String>,
+    pub loan_from_uid: Option<u32>,
+    pub loan_until: Option<String>,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -162,8 +167,30 @@ pub struct PlayerProfile {
     /// His traits (preferred moves), as the layout's keys (e.g. `cuts_inside_from_right_wing`), in the game's bit
     /// order (schema version 24); empty when he has none or they were not scanned.
     pub traits: Vec<String>,
+    /// The injuries he has now (schema version 28), in the game's order; empty when fit or not scanned.
+    pub injuries: Vec<InjuryView>,
     /// Chronological scan history in the current save (`person_snapshot`), written whenever CA, PA, value, or club changed.
     pub history: Vec<HistoryPoint>,
+}
+
+/// One injury a player has now, with the dates worked out from the game's day counts.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct InjuryView {
+    /// The game's short name, e.g. "ruptured Achilles tendon".
+    pub name: String,
+    /// ISO date it happened.
+    pub start_date: Option<String>,
+    /// ISO date he returns from injury (training again, not yet fully fit).
+    pub return_date: Option<String>,
+    /// ISO date he is fully fit; the game's Returning estimate is around it.
+    pub fit_date: Option<String>,
+    /// `injured` before the return date, `returning` from it, at the latest scan's in-game date.
+    pub stage: String,
+    /// Days until he returns from injury, at the in-game date; `None` once back in training, and when fit.
+    pub days_left: Option<i64>,
+    /// The game's treatment code: 1 Physio, 2 Specialist; others are not named.
+    pub treatment: i64,
 }
 
 /// A player's attributes projected to his PA: a ceiling, not a forecast (`docs/potential.md`).
@@ -260,6 +287,22 @@ pub struct ClubProfile {
     pub players_total: i64,
     pub staff: Vec<StaffRow>,
     pub staff_total: i64,
+    /// The club's own players out on loan at other clubs, best first (they are not in `players`).
+    pub loaned_out: Vec<PlayerRow>,
+    /// The loan of every player in `players` (loaned in) and `loaned_out`: the clubs and when it ends.
+    pub loans: Vec<LoanPlace>,
+}
+
+/// A player's loan: the club he belongs to, the club he plays for, and the day it ends.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct LoanPlace {
+    pub uid: u32,
+    pub from_club_uid: u32,
+    pub from_club: Option<String>,
+    pub at_club_uid: Option<u32>,
+    pub at_club: Option<String>,
+    pub until: Option<String>,
 }
 
 /// Everyone: the largest club has about 200 players (Boca Juniors, 207) and 100 staff.
@@ -536,9 +579,11 @@ impl Store {
             .query_row(
                 "SELECT cl.name, co.club_uid, t.team_type, comp.name, co.weekly_wage, co.expires_on,
                         co.squad_number, co.job_type, co.transfer_listed, co.listed_by_request,
-                        co.not_for_sale, co.release_clause_set, co.listed_for_loan, t.competition_uid
+                        co.not_for_sale, co.release_clause_set, co.listed_for_loan, t.competition_uid,
+                        lf.name, co.loan_from_club_uid, co.loan_until
                  FROM contract co
                  LEFT JOIN club cl ON cl.club_uid = co.club_uid
+                 LEFT JOIN club lf ON lf.club_uid = co.loan_from_club_uid
                  LEFT JOIN team t ON t.team_id = co.team_id
                  LEFT JOIN competition comp ON comp.competition_uid = t.competition_uid
                  WHERE co.person_uid = ?1",
@@ -559,6 +604,9 @@ impl Store {
                         not_for_sale: r.get(10)?,
                         release_clause_set: r.get(11)?,
                         listed_for_loan: r.get(12)?,
+                        loan_from: r.get(14)?,
+                        loan_from_uid: r.get(15)?,
+                        loan_until: r.get(16)?,
                     })
                 },
             )
@@ -662,8 +710,37 @@ impl Store {
             national_teams: self.national_places(uid)?,
             national_jobs: self.national_jobs(uid)?,
             traits: self.player_traits(uid)?,
+            injuries: self.player_injuries(uid)?,
             history,
         }))
+    }
+
+    /// A player's current injuries in the game's order.
+    fn player_injuries(&self, uid: u32) -> Result<Vec<InjuryView>> {
+        let mut st = self.conn.prepare_cached(
+            "SELECT name, start_date, date(start_date, '+' || days_to_return || ' days'),
+                    date(start_date, '+' || days_out || ' days'), treatment
+             FROM player_injury WHERE person_uid = ?1 ORDER BY seq",
+        )?;
+        let (today, _) = self.reference_date()?;
+        let rows = st
+            .query_map(params![uid], |r| {
+                let return_date: Option<String> = r.get(2)?;
+                // no date: the return is unknown, so he counts as injured (as in the lists)
+                let stage = if return_date.as_deref().is_none_or(|d| d > today.as_str()) { "injured" } else { "returning" };
+                let days_left = crate::query::days_until(return_date.as_deref(), &today);
+                Ok(InjuryView {
+                    name: r.get(0)?,
+                    start_date: r.get(1)?,
+                    return_date,
+                    fit_date: r.get(3)?,
+                    days_left,
+                    stage: stage.into(),
+                    treatment: r.get(4)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
     }
 
     /// A player's trait keys in bit order.
@@ -1187,6 +1264,20 @@ impl Store {
                 squads.push(SquadPlace { uid, team_id });
             }
         }
+        let loaned_out = self.list_players(&Query {
+            filters: vec![Filter { field: "loan_from_club_uid".into(), op: Op::Eq, value: Value::Num(f64::from(club_uid)) }],
+            ..by_uid.clone()
+        })?;
+        let mut st = self.conn.prepare(
+            "SELECT c.person_uid, c.loan_from_club_uid, lf.name, c.club_uid, at.name, c.loan_until
+             FROM contract c LEFT JOIN club lf ON lf.club_uid = c.loan_from_club_uid LEFT JOIN club at ON at.club_uid = c.club_uid
+             WHERE c.loan_from_club_uid IS NOT NULL AND (c.club_uid = ?1 OR c.loan_from_club_uid = ?1)",
+        )?;
+        let loans = st
+            .query_map(params![club_uid], |r| {
+                Ok(LoanPlace { uid: r.get(0)?, from_club_uid: r.get(1)?, from_club: r.get(2)?, at_club_uid: r.get(3)?, at_club: r.get(4)?, until: r.get(5)? })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(Some(ClubProfile {
             club,
             teams,
@@ -1195,6 +1286,8 @@ impl Store {
             players_total: players.total,
             staff: staff.rows,
             staff_total: staff.total,
+            loaned_out: loaned_out.rows,
+            loans,
         }))
     }
 }

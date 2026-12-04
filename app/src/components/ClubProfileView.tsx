@@ -6,11 +6,14 @@ import { formatNumber } from "../lib/format";
 import { staffJobLabel } from "../lib/jobs";
 import { LEVEL_KIND, levelWord, reputationLevelWord, statusWord } from "../lib/clubLevels";
 import { formatMoney } from "../lib/money";
-import { countByTeam, initialTeam, membersOf, type TeamKey } from "../lib/squads";
+import { countByTeam, initialTeam, loanTitle, membersOf, ON_LOAN, squadLoanTag, type TeamKey } from "../lib/squads";
 import { clickSquadSort, DEFAULT_SORT, positionRank, sortSquad, type SquadSort } from "../lib/squadSort";
 import { tabForKey } from "../lib/tabs";
 import { teamLabels } from "../lib/teamType";
 import { NavProvider, useNav, type Nav } from "../lib/nav";
+import { RowNavProvider, type Place } from "../lib/rowNav";
+import { RowLink, rowArrowKeys } from "./RowLink";
+import { InjuryTag } from "./InjuryTag";
 import { OpenNation } from "./NationalProfileView";
 import { DrawerStepLock, useDrawerBack } from "./Drawer";
 import { Badge, ListBadge, ListPhoto } from "./Badge";
@@ -52,9 +55,9 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
   const hasNoTeam = (playerCount.get(null) ?? 0) + (staffCount.get(null) ?? 0) > 0;
   // reconcile the selected team if a rescan changed the club's teams (e.g. a youth/B team disappeared)
   useEffect(() => {
-    const valid = team === null ? hasNoTeam : cp.teams.some((t) => t.team_id === team);
+    const valid = team === null ? hasNoTeam : team === ON_LOAN ? cp.loaned_out.length > 0 : cp.teams.some((t) => t.team_id === team);
     if (!valid) setTeam(initialTeam(cp.teams));
-  }, [cp.teams, hasNoTeam, team]);
+  }, [cp.teams, cp.loaned_out.length, hasNoTeam, team]);
   // kept while switching teams and while a person is open (this component stays mounted)
   const [tab, setTab] = useState<SquadTab>("players");
   const tabRefs = useRef<Partial<Record<SquadTab, HTMLButtonElement | null>>>({});
@@ -67,15 +70,18 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
   const labels = teamLabels(cp.teams.map((t) => t.team_type));
   const rows: { key: TeamKey; team?: TeamView; label: string }[] = cp.teams.map((t, i) => ({ key: t.team_id, team: t, label: labels[i] }));
   if (hasNoTeam) rows.push({ key: null, label: "No team" });
+  const away = team === ON_LOAN;
+  if (cp.loaned_out.length > 0) rows.push({ key: ON_LOAN, label: `Out on loan (${cp.loaned_out.length})` });
   const selectedRow = rows.find((r) => r.key === team);
+  const loanOf = new Map(cp.loans.map((l) => [l.uid, l]));
 
-  const players = sortSquad(membersOf(cp.players, cp.squads, cp.teams, team), playerSort, (p, k) =>
+  const players = sortSquad(away ? cp.loaned_out : membersOf(cp.players, cp.squads, cp.teams, team), playerSort, (p, k) =>
     k === "name" ? p.name : k === "pos" ? (p.best_position ? positionRank(p.best_position) : null) : k === "age" ? p.age : k === "pa" ? p.pa : p.ca,
   );
-  const staff = sortSquad(membersOf(cp.staff, cp.squads, cp.teams, team), staffSort, (s, k) =>
+  const staff = sortSquad(away ? [] : membersOf(cp.staff, cp.squads, cp.teams, team), staffSort, (s, k) =>
     k === "name" ? s.name : k === "job" ? staffJobLabel(s.job_type) : k === "age" ? s.age : k === "pa" ? s.pa : s.ca,
   );
-  const where = selectedRow?.label ?? "No team";
+  const where = away ? "players out on loan" : (selectedRow?.label ?? "No team");
 
   return (
     <>
@@ -198,7 +204,11 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
                   aria-checked={on}
                   tabIndex={on ? 0 : -1}
                   className={on ? "on" : undefined}
-                  title={`${r.team?.division ?? "No division"}: ${plural(playerCount.get(r.key) ?? 0, "player", "players")}, ${plural(staffCount.get(r.key) ?? 0, "staff", "staff")}`}
+                  title={
+                    r.key === ON_LOAN
+                      ? "The club's players out on loan at other clubs, with where they are and when they are back"
+                      : `${r.team?.division ?? "No division"}: ${plural(playerCount.get(r.key) ?? 0, "player", "players")}, ${plural(staffCount.get(r.key) ?? 0, "staff", "staff")}`
+                  }
                   onClick={() => setTeam(r.key)}
                   onKeyDown={(e) => {
                     // radio-group keys: left/up and right/down move and wrap, Home and End jump
@@ -217,7 +227,8 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
           </div>
         )}
         <p className="team-line">
-          <strong>{selectedRow?.label ?? "No team"}</strong>
+          <strong>{away ? "Out on loan" : (selectedRow?.label ?? "No team")}</strong>
+          {away && <> · at other clubs</>}
           {selectedRow?.team?.division && <> · {selectedRow.team.division}</>}
           {selectedRow?.team?.reputation != null && (
             <>
@@ -271,30 +282,29 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
                     <SortTh label="PA" k="pa" sort={playerSort} onSort={setPlayerSort} num />
                   </tr>
                 </thead>
-                <tbody>
+                <RowNavProvider value={{ openRow: (uid) => setPerson({ kind: "player", uid }) }}>
+                <tbody onKeyDown={rowArrowKeys}>
                   {players.map((p) => (
-                    <tr
-                      key={p.uid}
-                      tabIndex={0}
-                      onClick={() => setPerson({ kind: "player", uid: p.uid })}
-                      onKeyDown={(e) => {
-                        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
-                          e.preventDefault();
-                          setPerson({ kind: "player", uid: p.uid });
-                        }
-                      }}
-                    >
+                    <tr key={p.uid}>
                       <td>
                         <Star uid={p.uid} name={p.name} />
                         <CompareButton uid={p.uid} name={p.name} kind="player" />
                         <ListPhoto uid={p.uid} name={p.name} />
                         <ListBadge kind="nation" uid={p.nation_uid} name={p.nation} />
-                        {p.name}
+                        <RowLink uid={p.uid}>
+                          {p.name}
+                        </RowLink>
                         {club.captain_uid === p.uid && (
                           <span className="badge neutral" title="Captain">
                             C
                           </span>
                         )}
+                        {squadLoanTag(loanOf.get(p.uid), club.uid, away) && (
+                          <span className="squad-tag loan-tag" title={loanTitle(loanOf.get(p.uid))}>
+                            {squadLoanTag(loanOf.get(p.uid), club.uid, away)}
+                          </span>
+                        )}
+                        <InjuryTag facts={p} />
                       </td>
                       <td>{p.best_position ?? ""}</td>
                       <td className="num">{p.age ?? ""}</td>
@@ -307,6 +317,7 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
                     </tr>
                   ))}
                 </tbody>
+                </RowNavProvider>
               </table>
             )
           ) : staff.length === 0 ? (
@@ -322,25 +333,18 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
                   <SortTh label="PA" k="pa" sort={staffSort} onSort={setStaffSort} num />
                 </tr>
               </thead>
-              <tbody>
+              <RowNavProvider value={{ openRow: (uid) => setPerson({ kind: "staff", uid }) }}>
+              <tbody onKeyDown={rowArrowKeys}>
                 {staff.map((s) => (
-                  <tr
-                    key={s.uid}
-                    tabIndex={0}
-                    onClick={() => setPerson({ kind: "staff", uid: s.uid })}
-                    onKeyDown={(e) => {
-                      if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
-                        e.preventDefault();
-                        setPerson({ kind: "staff", uid: s.uid });
-                      }
-                    }}
-                  >
+                  <tr key={s.uid}>
                     <td>
                       <Star uid={s.uid} name={s.name} />
                       <CompareButton uid={s.uid} name={s.name} kind="staff" />
                       <ListPhoto uid={s.uid} name={s.name} />
                       <ListBadge kind="nation" uid={s.nation_uid} name={s.nation} />
-                      {s.name}
+                      <RowLink uid={s.uid}>
+                        {s.name}
+                      </RowLink>
                     </td>
                     <td>{staffJobLabel(s.job_type)}</td>
                     <td className="num">{s.age ?? ""}</td>
@@ -353,6 +357,7 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
                   </tr>
                 ))}
               </tbody>
+              </RowNavProvider>
             </table>
           )}
           {cp.players_total + cp.staff_total > cp.players.length + cp.staff.length && (
@@ -410,8 +415,21 @@ export function OpenPerson({ person, nav }: { person: Person; nav?: Partial<Nav>
  * club's squad). The person's profile stays mounted underneath, so going back finds it as it was. Give it a `key` of
  * the person, so stepping to another person starts again at their profile.
  */
-export function WithPlaceProfile({ name, children }: { name: string; children: ReactNode }) {
-  const [place, setPlace] = useState<{ kind: "club" | "nation"; uid: number } | null>(null);
+export function WithPlaceProfile({
+  name,
+  place: shown,
+  onPlace,
+  children,
+}: {
+  name: string;
+  /** The club or nation shown, when the list around the drawer decides it (a club or nation link in a row). */
+  place?: Place | null;
+  onPlace?: (place: Place | null) => void;
+  children: ReactNode;
+}) {
+  const [own, setOwn] = useState<Place | null>(null);
+  const place = onPlace ? (shown ?? null) : own;
+  const setPlace = onPlace ?? setOwn;
   const setStepLock = useContext(DrawerStepLock);
   // the app's own ways out (open a player, the Players list) still work from inside; clubs and nations open here
   const parentNav = useNav();
@@ -441,6 +459,11 @@ export function WithPlaceProfile({ name, children }: { name: string; children: R
       <div hidden={place !== null}>{children}</div>
     </NavProvider>
   );
+}
+
+/** A club or nation opened from a list with no profile open: its own drawer content. */
+export function OpenPlace({ place }: { place: Place }) {
+  return place.kind === "club" ? <OpenClub uid={place.uid} /> : <OpenNation uid={place.uid} />;
 }
 
 export function OpenClub({ uid }: { uid: number }) {

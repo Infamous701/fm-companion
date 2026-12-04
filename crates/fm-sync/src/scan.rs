@@ -8,9 +8,11 @@ use std::time::Instant;
 
 use anyhow::{bail, Context, Result};
 use fm_layout::Layout;
-use fm_scan::{classify, collect, collect_candidates, read_clock, read_save_name, Collected, ContractInfo, StaffRecord};
+use fm_scan::{
+    classify, collect, collect_candidates, read_clock, read_memory_tactics, read_save_name, Collected, ContractInfo, StaffRecord,
+};
 use fm_store::{
-    Club, Competition, Contract, Nation, NationalStaff, NationalTeam, Person, PersonKind, PlayerPart, ScanData, ScanSummary, StaffPart,
+    Club, Competition, Contract, Injury, Nation, NationalStaff, NationalTeam, Person, PersonKind, PlayerPart, ScanData, ScanSummary, StaffPart,
     Store, TacticOutcome, Team,
 };
 
@@ -169,6 +171,22 @@ impl std::fmt::Display for UnreadableVersion {
 
 impl std::error::Error for UnreadableVersion {}
 
+/// The short IDs (`person + 0x8`) of the players under contract at the user's club.
+fn my_players(data: &fm_store::ScanData, my_club: Option<u32>) -> HashSet<u32> {
+    let Some(club) = my_club else {
+        return HashSet::new();
+    };
+    let team_club: std::collections::HashMap<u64, u32> = data.teams.iter().map(|t| (t.key, t.club_uid)).collect();
+    data.people
+        .iter()
+        .filter(|p| p.player.is_some())
+        .filter(|p| {
+            p.contract.as_ref().is_some_and(|c| c.club_uid.or_else(|| c.team_key.and_then(|k| team_club.get(&k).copied())) == Some(club))
+        })
+        .filter_map(|p| p.short_id)
+        .collect()
+}
+
 /// True when the layout names a class and no object of that class is in memory.
 fn class_missing(name: Option<&str>, classes: &[fm_scan::ClassCount]) -> bool {
     name.is_some_and(|name| !classes.iter().any(|c| c.info.type_name == name))
@@ -298,6 +316,8 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
         }
         Err(e) => return Err(e.into()),
     };
+    // the tactics in memory, read now so they belong to the same moment as the people (decided after the write)
+    let memory_tactics = read_memory_tactics(s.mem.as_ref(), layout, &cands, &classes);
     let r = &c.report;
     progress(Progress::Line(format!(
         "read         {} players, {} staff, {} clubs, {} teams, {} competitions, {} nations  [{}]",
@@ -324,6 +344,10 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
     progress(Progress::Line(format!(
         "             squads: {} people placed in the team whose squad lists them (their contract names another)",
         r.placed_by_squad
+    )));
+    progress(Progress::Line(format!(
+        "             loans: {} loan contracts, {} players placed at the borrowing club, {} not placed",
+        r.loans_read, r.loans_placed, r.loans_unplaced
     )));
     progress(Progress::Line(match &r.national_problem {
         Some(p) => format!("             national teams: not read ({p})"),
@@ -388,28 +412,49 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
         },
         secs(t)
     )));
-    // the user's tactic, from the save file (never fails the scan: what cannot be read is a note on the Squad screen)
+    // the user's tactic: from memory, else from the save file (never fails the scan: what cannot be read is a note
+    // on the Squad screen)
     let t = Instant::now();
-    let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
-    let games = std::env::var("FM_GAMES").ok();
     let short_ids: std::collections::HashMap<u32, u32> = data
         .people
         .iter()
         .filter_map(|p| p.short_id.map(|sid| (sid, p.uid)))
         .collect();
-    let outcome = crate::tactic::find_save_tactic_with_ids(
-        layout,
-        data.save_name.as_deref(),
-        data.save_cloud,
-        home.as_deref(),
-        games.as_deref(),
-        &short_ids,
-    );
+    let from_memory = match &memory_tactics {
+        Ok(found) => {
+            for p in &found.problems {
+                progress(Progress::Warning(format!("tactic in memory: {p}")));
+            }
+            let mine = my_players(&data, my_club);
+            crate::tactic::choose_memory_tactic(layout, &found.tactics, |sid| mine.contains(&sid), &short_ids)
+        }
+        Err(e) => Err(e.to_string()),
+    };
+    let outcome = match from_memory {
+        Ok(o) => o,
+        Err(why) => {
+            progress(Progress::Line(format!("tactic       not in memory ({why}); reading the save file")));
+            let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
+            let games = std::env::var("FM_GAMES").ok();
+            crate::tactic::find_save_tactic_with_ids(
+                layout,
+                data.save_name.as_deref(),
+                data.save_cloud,
+                home.as_deref(),
+                games.as_deref(),
+                &short_ids,
+            )
+        }
+    };
     progress(Progress::Line(match &outcome {
-        TacticOutcome::Read { name, positions, saved_at, .. } => format!(
-            "tactic       {name}: {} (saved {})  [{}]",
+        TacticOutcome::Read { name, positions, saved_at, from_game, .. } => format!(
+            "tactic       {name}: {} ({})  [{}]",
             positions.join(" "),
-            saved_at.as_deref().unwrap_or("at an unknown time"),
+            if *from_game {
+                "from the game".to_string()
+            } else {
+                format!("save file, saved {}", saved_at.as_deref().unwrap_or("at an unknown time"))
+            },
             secs(t)
         ),
         TacticOutcome::Unavailable { note } => format!("tactic       not read: {note}"),
@@ -537,6 +582,8 @@ fn contract(c: &ContractInfo) -> Contract {
         not_for_sale: flag("not_for_sale"),
         release_clause_set: flag("release_clause_set"),
         listed_for_loan: flag("listed_for_loan"),
+        loan_from_club_uid: c.loan_from_club_uid,
+        loan_until: c.loan_until.and_then(|d| d.iso()),
     }
 }
 
@@ -602,6 +649,17 @@ fn to_scan_data(
                 positions: p.positions.iter().map(|(_, v)| *v).collect(),
                 attributes: p.attributes.iter().map(|a| a.value).collect(),
                 traits: p.traits.clone(),
+                injuries: p
+                    .injuries
+                    .iter()
+                    .map(|i| Injury {
+                        name: i.name.clone(),
+                        start_date: i.start.and_then(|d| d.iso()),
+                        days_to_return: i.days_to_return,
+                        days_out: i.days_out,
+                        treatment: i.treatment,
+                    })
+                    .collect(),
             }),
             staff: None,
         });

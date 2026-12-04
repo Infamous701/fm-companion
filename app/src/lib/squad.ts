@@ -6,13 +6,14 @@ import { formatScore } from "./roles";
 import { abbreviate, unitsPerPound, type MoneySetting } from "./money";
 import { POSITION_SPOTS } from "./pitch";
 import { addMonths } from "./quick";
+import { formatDate } from "./format";
 import { teamTypeName } from "./teamType";
 
 /** Where the screen says the club is not known (the same sentence as the My team quick filter). */
 export const NO_CLUB_TEXT = "Your club is not known: the latest scan found no club for your manager";
 
 /** The scan could not tell the tactic and gave no reason (the store always gives one; this is the fallback). */
-export const NO_TACTIC_TEXT = "Your tactic has not been read yet: save the game in FM, then press Update.";
+export const NO_TACTIC_TEXT = "Your tactic has not been read yet: with your save loaded in FM, press Update.";
 
 /** The scan holds no role scores yet (a database upgraded without a new scan). */
 export const NEEDS_RESCAN_TEXT = "Update the scan to see your squad.";
@@ -72,6 +73,15 @@ export function savedLabel(iso: string | null | undefined, timeZone?: string): s
   return `Saved ${text}`;
 }
 
+/** Where the tactic shown came from, for the caption's tooltip: the game's memory at the last Update (unsaved changes
+ *  included), or the save file at the time it was saved. */
+export function tacticSourceText(tactic: { from_game: boolean; saved_at: string | null } | null | undefined, timeZone?: string): string {
+  if (!tactic) return "";
+  if (tactic.from_game) return "Read from the game when you last pressed Update, unsaved changes included.";
+  const saved = savedLabel(tactic.saved_at, timeZone);
+  return saved ? `${saved} (read from the save file, because the game's memory did not have it).` : "Read from the save file.";
+}
+
 /** The two views of the squad, named as the profile's switch is: scores today (CA), or everyone judged at his potential
  *  (PA: the projection, a ceiling). */
 export const SQUAD_VIEWS = [
@@ -102,10 +112,29 @@ export function depthEntryTeamLabel(e: Pick<DepthEntry, "first_team" | "team_typ
   return e.first_team ? "First team" : "Youth / B team";
 }
 
-/** Distinct team buckets present in a depth list, ordered from First team down to youth squads. */
-export function depthTeamGroups(depth: readonly Pick<DepthEntry, "first_team" | "team_type">[]): { label: string; count: number }[] {
+type Away = Partial<Pick<DepthEntry, "on_loan_at">>;
+
+/** Out on loan at another club: listed in the depth only when asked for, never cover. */
+export const isAway = (e: Away): boolean => e.on_loan_at != null;
+
+/** The best player in a ranked depth list who is at the club (not out on loan). */
+export function bestAtHome<T extends Away>(depth: readonly T[]): T | undefined {
+  return depth.find((e) => !isAway(e));
+}
+
+/** How many of a depth list are out on loan. */
+export const awayCount = (depth: readonly Away[]): number => depth.filter(isAway).length;
+
+/** "At Luton Town": where a loanee is (the end date is the tag's tooltip, `awayTitle`). */
+export function awayText(e: Pick<DepthEntry, "on_loan_at">): string {
+  return e.on_loan_at ? `At ${e.on_loan_at}` : "On loan";
+}
+
+/** Distinct team buckets present in a depth list (players at the club only), ordered from First team down to youth squads. */
+export function depthTeamGroups(depth: readonly (Pick<DepthEntry, "first_team" | "team_type"> & Away)[]): { label: string; count: number }[] {
   const counts = new Map<string, number>();
   for (const e of depth) {
+    if (isAway(e)) continue;
     const label = depthEntryTeamLabel(e);
     counts.set(label, (counts.get(label) ?? 0) + 1);
   }
@@ -140,6 +169,8 @@ export interface DepthStatusFilters {
   contract_ending_months: ContractWindowMonths;
   transfer_listed: boolean;
   loan_listed: boolean;
+  /** Also list the club's players who are out on loan (off by default). */
+  on_loan: boolean;
 }
 
 export const NO_DEPTH_STATUS: DepthStatusFilters = {
@@ -147,7 +178,23 @@ export const NO_DEPTH_STATUS: DepthStatusFilters = {
   contract_ending_months: 12,
   transfer_listed: false,
   loan_listed: false,
+  on_loan: false,
 };
+
+/**
+ * The rows the depth table shows, in their ranked order: the club's players in the picked teams, plus its players
+ * out on loan when `on_loan` is set; then the contract and listing filters apply to both.
+ */
+export function filterDepth<T extends Pick<DepthEntry, "first_team" | "team_type" | "contract_expires" | "transfer_listed" | "listed_for_loan"> & Away>(
+  depth: readonly T[],
+  teams: readonly string[],
+  status: DepthStatusFilters,
+  gameDate?: string,
+): T[] {
+  const home = new Set(filterDepthByTeams(depth.filter((e) => !isAway(e)), teams));
+  const shown = depth.filter((e) => (isAway(e) ? status.on_loan : home.has(e)));
+  return filterDepthByStatus(shown, status, gameDate);
+}
 
 /** Filter a depth list by contract expiry window and transfer/loan listing flags. */
 export function filterDepthByStatus<
@@ -238,21 +285,16 @@ export const slotTarget = (s: SlotPick): Target => ({
   who: s.starter?.short_name ?? null,
 });
 
-export const otherTarget = (o: OtherPosition): Target => ({
-  position: o.position,
-  role: null,
-  bar: o.depth[0]?.score ?? null,
-  who: o.depth[0]?.short_name ?? null,
-});
+export const otherTarget = (o: OtherPosition): Target => {
+  const best = bestAtHome(o.depth);
+  return { position: o.position, role: null, bar: best?.score ?? null, who: best?.short_name ?? null };
+};
 
 /** A role the user picked at a position: the club's best player in it is the bar to beat. */
-export const roleTarget = (position: string, role: string, rows: DepthEntry[]): Target => ({
-  position,
-  role,
-  bar: rows[0]?.score ?? null,
-  who: rows[0]?.short_name ?? null,
-  picked: true,
-});
+export const roleTarget = (position: string, role: string, rows: DepthEntry[]): Target => {
+  const best = bestAtHome(rows);
+  return { position, role, bar: best?.score ?? null, who: best?.short_name ?? null, picked: true };
+};
 
 /** The sentence over the transfer targets, saying what they are scored against. */
 export function targetHint(t: Target, atPa: boolean, mode?: SquadViewChoice): string {
@@ -456,4 +498,21 @@ export function shortRoleName(role: string): string {
   if (words.length === 0) return role.slice(0, 3).toUpperCase();
   if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
   return words.map((w) => w[0].toUpperCase()).join("");
+}
+
+/** The tooltip of a loanee's tag in Squad Depth: the full day the loan ends, and that he is not cover. */
+export function awayTitle(e: Pick<DepthEntry, "loan_until">): string {
+  const until = e.loan_until ? ` until ${formatDate(e.loan_until)}` : "";
+  return `Out on loan${until}: not counted as cover`;
+}
+
+/** The tag of a player loaned in, in Squad Depth: the club he belongs to ("On loan from F.C. Barcelona"); null otherwise. */
+export function loanedInText(e: Pick<DepthEntry, "loaned_from">): string | null {
+  if (e.loaned_from == null) return null;
+  return e.loaned_from ? `On loan from ${e.loaned_from}` : "On loan";
+}
+
+/** The tooltip of a loaned-in player's tag: the full day the loan ends. */
+export function loanedInTitle(e: Pick<DepthEntry, "loan_until">): string {
+  return e.loan_until ? `Loan until ${formatDate(e.loan_until)}` : "Loan end date unknown";
 }

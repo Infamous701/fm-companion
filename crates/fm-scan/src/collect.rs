@@ -15,7 +15,7 @@ use fm_memory::ProcessMemory;
 
 use crate::candidates::Candidates;
 use crate::decode::{decode_player, find_players, DecodeError, FmDate, PlayerRecord};
-use crate::link::Linker;
+use crate::link::{ContractFields, Linker};
 use crate::recognise::{select, ClassCount, ClubShape};
 use crate::staff::{decode_staff, find_staff, StaffRecord};
 use crate::strings;
@@ -188,6 +188,10 @@ pub struct ContractInfo {
     pub expires: Option<FmDate>,
     pub squad_number: Option<u8>,
     pub flags: Vec<String>,
+    /// On loan: the club that holds the player's own contract (`team` and `club_uid` are then the borrowing
+    /// club's, the squad number the loan's, the wage and expiry his own contract's), and the day the loan ends.
+    pub loan_from_club_uid: Option<u32>,
+    pub loan_until: Option<FmDate>,
 }
 
 /// What was found, kept and dropped.
@@ -220,6 +224,11 @@ pub struct CollectReport {
     /// squad (an under-21 or under-18 player whose contract points to the first team): placed in
     /// the team that lists them.
     pub placed_by_squad: usize,
+    /// Loan contracts read (class_names `loan_contract`); the people placed at the borrowing club through one; loan
+    /// contracts that could not be read or whose team is no collected club's.
+    pub loans_read: usize,
+    pub loans_placed: usize,
+    pub loans_unplaced: usize,
     pub competitions_without_name: usize,
     pub nations_without_name: usize,
     /// National team containers looked at, and the ones dropped because their nation could not be read.
@@ -509,6 +518,27 @@ impl Teams {
     }
 }
 
+/// The club of a contract's team: a collected team's, or, for a team in no club's vector, its own club's when that
+/// club was collected (the team is then added). `None` when it belongs to no collected club.
+fn team_club(
+    mem: &dyn ProcessMemory,
+    linker: &Linker,
+    club_at: &HashMap<u64, u32>,
+    teams: &mut Teams,
+    t: u64,
+    report: &mut CollectReport,
+) -> Option<u32> {
+    if let Some(&club) = teams.club_of.get(&t) {
+        return Some(club);
+    }
+    let resolved = linker.team(t);
+    let club = resolved.club.filter(|c| c.class_ok != Some(false)).and_then(|c| club_at.get(&c.address).copied())?;
+    (resolved.class_ok != Some(false) && teams.add(mem, linker, t, club, report)).then(|| {
+        report.teams_from_contracts += 1;
+        club
+    })
+}
+
 /// Collects one complete scan. Reads only.
 pub fn collect(
     mem: &dyn ProcessMemory,
@@ -596,6 +626,26 @@ pub fn collect(
     let mut national_nations: BTreeMap<u32, NationInfo> = BTreeMap::new();
     let raw_national = national_teams(mem, layout, &linker, cands, classes, &extras, &mut teams, &mut national_nations, &mut report)?;
 
+    // ---- loans: a player on loan has, besides his own contract, a loan contract (class_names `loan_contract`)
+    // naming the borrowing club's team; keyed by the person slot it names
+    let mut loan_of: HashMap<u64, ContractFields> = HashMap::new();
+    if let (Ok(person_at), Some(sel)) = (layout.field("contract", "person").map(|f| f.offset.get()), select(layout, classes, "loan_contract")) {
+        if sel.problem.is_none() {
+            for class in &sel.classes {
+                for &slot in &cands.by_target[&class.info.vtable] {
+                    let Some(c) = slot.checked_sub(u64::from(class.info.class_offset)) else { continue };
+                    match (mem.read_u64(c + person_at), linker.contract_at(c)) {
+                        (Ok(person), Ok(f)) if person != 0 && f.team.is_some() => {
+                            report.loans_read += 1;
+                            loan_of.insert(person, f);
+                        }
+                        _ => report.loans_unplaced += 1,
+                    }
+                }
+            }
+        }
+    }
+
     // ---- people
     // `p` is the person's slot, `start` the start of its object (what squad lists point to).
     let mut contract_of = |p: u64, start: u64, report: &mut CollectReport| -> Option<ContractInfo> {
@@ -609,25 +659,13 @@ pub fn collect(
         };
         let (team, club_uid) = match f.team {
             None => (None, None),
-            Some(t) if teams.club_of.contains_key(&t) => (Some(t), Some(teams.club_of[&t])),
-            Some(t) => {
-                // Not in any club's vector: keep it only if its own club is one we collected.
-                let resolved = linker.team(t);
-                let club = resolved
-                    .club
-                    .filter(|c| c.class_ok != Some(false))
-                    .and_then(|c| club_at.get(&c.address).copied());
-                match club {
-                    Some(club_uid) if resolved.class_ok != Some(false) && teams.add(mem, &linker, t, club_uid, report) => {
-                        report.teams_from_contracts += 1;
-                        (Some(t), Some(club_uid))
-                    }
-                    _ => {
-                        report.contracts_unlinked += 1;
-                        (None, None)
-                    }
+            Some(t) => match team_club(mem, &linker, &club_at, &mut teams, t, report) {
+                Some(club_uid) => (Some(t), Some(club_uid)),
+                None => {
+                    report.contracts_unlinked += 1;
+                    (None, None)
                 }
-            }
+            },
         };
         // The contract names the club's first team for youth and affiliated B-club players too;
         // the squad lists say which team (and club) they actually play in.
@@ -638,7 +676,7 @@ pub fn collect(
             }
             None => (team, club_uid),
         };
-        Some(ContractInfo {
+        let mut info = ContractInfo {
             team,
             club_uid,
             weekly_wage: f.weekly_wage,
@@ -646,7 +684,29 @@ pub fn collect(
             expires: f.expires.filter(|d| d.year >= FIRST_REAL_EXPIRY_YEAR),
             squad_number: (f.squad_number != NO_SQUAD_NUMBER).then_some(f.squad_number),
             flags: f.flags,
-        })
+            loan_from_club_uid: None,
+            loan_until: None,
+        };
+        // On loan: he plays for the borrowing club, in the team of it whose squad lists him
+        if let Some(loan) = loan_of.get(&p) {
+            let loan_team = loan.team.expect("loans are kept only with a team");
+            match team_club(mem, &linker, &club_at, &mut teams, loan_team, report) {
+                Some(loan_club) if Some(loan_club) != club_uid => {
+                    report.loans_placed += 1;
+                    // a team of the borrowing club whose squad lists him (the lending club's squad keeps listing
+                    // its loaned-out players, so another club's list is no guide here)
+                    let (t, c) = teams.placed(start, loan_team).filter(|&(_, c)| c == loan_club).unwrap_or((loan_team, loan_club));
+                    info.loan_from_club_uid = club_uid;
+                    info.team = Some(t);
+                    info.club_uid = Some(c);
+                    info.squad_number = (loan.squad_number != NO_SQUAD_NUMBER).then_some(loan.squad_number);
+                    info.loan_until = loan.expires.filter(|d| d.year >= FIRST_REAL_EXPIRY_YEAR);
+                }
+                Some(_) => {}
+                None => report.loans_unplaced += 1,
+            }
+        }
+        Some(info)
     };
 
     let mut seen = HashSet::new();
@@ -976,6 +1036,44 @@ mod tests {
         assert_eq!(team(22), Some(w.extra_team), "any collected team of the same club counts");
         assert_eq!(team(1), Some(w.team_a1), "listed nowhere: the contract's team");
         assert_eq!(c.report.placed_by_squad, 2);
+    }
+
+    #[test]
+    fn a_player_on_loan_plays_for_the_borrowing_club() {
+        // Ajax lends player 30 to PSV: his own contract is Ajax's, a loan contract names PSV's team, and Ajax's
+        // squad list still lists him (as the game's does)
+        let mut w = world();
+        let player = w.player;
+        let loan_vt = {
+            let name = w.f.layout.class_names["loan_contract"].clone();
+            w.f.add_class(&name, 0)
+        };
+        let f = &mut w.f;
+        let loanee = f.add_person("player", player, 30, 120, 150, "On", "Loan");
+        contract(f, loanee, w.team_a1, (2031 << 16) | 181, 255);
+        squad(f, w.team_a1, &[loanee]);
+        let loan = f.add_object(loan_vt);
+        f.w64(loan + o(f, "contract", "person"), loanee);
+        f.w64(loan + o(f, "contract", "team"), w.team_p1);
+        f.w32(loan + o(f, "contract", "expires_on"), (2027 << 16) | 181);
+        f.w8(loan + o(f, "contract", "squad_number"), 33);
+        // a loan contract for someone already at the club it names changes nothing
+        let home = f.add_person("player", player, 31, 100, 120, "Stays", "Home");
+        contract(f, home, w.team_p1, (2030 << 16) | 181, 7);
+        let same = f.add_object(loan_vt);
+        f.w64(same + o(f, "contract", "person"), home);
+        f.w64(same + o(f, "contract", "team"), w.team_p1);
+
+        let c = run(&w);
+        let of = |uid: u32| c.players.iter().find(|(p, _)| p.uid == uid).unwrap().1.clone().unwrap();
+        let l = of(30);
+        assert_eq!((l.team, l.club_uid, l.loan_from_club_uid), (Some(w.team_p1), Some(101), Some(100)));
+        assert_eq!(l.squad_number, Some(33), "the loan's squad number");
+        assert_eq!(l.expires.unwrap().iso().as_deref(), Some("2031-06-30"), "his own contract's expiry");
+        assert_eq!(l.loan_until.unwrap().iso().as_deref(), Some("2027-06-30"));
+        let h = of(31);
+        assert_eq!((h.club_uid, h.loan_from_club_uid, h.squad_number), (Some(101), None, Some(7)));
+        assert_eq!((c.report.loans_read, c.report.loans_placed), (2, 1));
     }
 
     #[test]

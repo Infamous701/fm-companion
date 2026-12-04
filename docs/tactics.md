@@ -190,3 +190,55 @@ Controlled saves of `Test G - PSG.fm` (comparing Control Possession, Route One, 
   - In Possession: `1` Much More Direct Passing, `3` Shorter Passing, `4` More Direct Passing, `5` Pass Into Space, `6` Pass To Feet, `7` Play Through Press, `9` Hit Early Crosses, `11` Whipped Crosses, `12` Low Crosses, `13` Encourage Dribbling, `14` Discourage Dribbling, `15` Encourage Shots from Distance, `16` Discourage Shots from Distance, `17` Work Ball Into Box, `18` Play for Set Pieces, `19` More Expressive, `20` More Disciplined, `33` (+`35`) Distribute to Center-Backs, `38` Distribute Over Opposition Defense, `42` Distribute Quickly, `43` Slow Pace Down, `44` Short Goal Kicks, `45` Long Goal Kicks, `46` Much Higher Tempo, `47` Higher Tempo, `48` Lower Tempo, `51` Wider, `52` Narrower, `54` Counter, `55` Hold Shape, `78` Time Wasting More Often (`79` is Standard Time Wasting).
   - Out of Possession: `56` Much Higher Defensive Line, `57` Higher Defensive Line, `59` Lower Defensive Line, `61` High Press, `62` Mid Block, `63` Low Block, `65` Trigger Press Much More Often, `66` Trigger Press More Often, `67` Trigger Press Less Often, `68` Trigger Press Much Less Often, `69` Prevent Short GK Distribution, `70` Counter-Press, `71` Regroup, `72` Get Stuck In, `73` Stay On Feet, `77` Drop Off More (`76` is Balanced Defensive Line Behavior), `80` Trap Inside.
 - **Wired end-to-end (schema 22):** `fm-save` decodes `SaveTactic.mentality` and `SaveTactic.instructions`, `fm-sync` stores them in `squad_tactic`, and `Store::squad_analysis` uses them for tactic-fit and per-player concerns on the Squad **Analysis** tab.
+
+## Reading the tactic from memory (research and build, 2026-12-03)
+
+Goal: read the tactic and picked XI from the running game instead of the `.fm` file, so Cloud saves work and edits
+show before the game is saved. Done on FM27 27.1.1.0, save `Test G - PSG` (Local, so the file could be compared).
+Tool: `fm-cli tactic-mem` (read-only; every offset is a command-line argument, not code).
+
+**The live tactic object (no RTTI class):** about 0x7D0 bytes.
+
+| Offset | What | Checked |
+|---|---|---|
+| +0xE0 | team instructions, 12 bytes, the save's bit layout (`88 00 02 00 0A 10 01 22 64 80 00 00` = the save's 11 instructions) | matches the save |
+| +0xF8 | pointer to the style name string ("Custom Control Possession") | |
+| +0x118 | 11 slot records, 0x48 bytes each (in possession) | live, see below |
+| +0x778 | pointer to the tactic name string ("Positive 4-3-3 DM Wide - Control Possession") | |
+
+Each slot record: **+0x00 position word** (low 16 bits: the save's position bit; bits 20-21: side, 1 left, 2 right; the
+GK slot's word is exactly 1), +0x08 a vector (begin, end, capacity; probably the slot's player instructions), +0x20
+the value 1, **+0x40 role word** (the save's 64-bit role value: one role bit and one duty bit 21-23). Mentality was
+not found next to the instructions (the save keeps it 4 bytes before them; memory has zeros there).
+
+**How it is reached:** instances of `.?AVPREPARED_TACTICS_CREATOR_ARRAY@simatch@@` (19 of them): **+0x8** is a pointer
+list (begin, end) whose elements are live tactic objects, and **+0x28** holds the 11 picked short person IDs (u32,
+`person + 0x8`, the save's picked-XI order; `0xFFFFFFFF` when none). The picked IDs say whose team an instance is:
+7 held the user's XI, 2 the next opponent's, the rest none (templates). `TACTICS_MANAGER` +0x50 lists 19 more tactic
+objects: the game's stock formations, not the user's.
+
+**Live check (user edits, no save):**
+1. The save file said DR Wing-Back, ST Centre Forward. Memory held that version and an "Inside Full-Back" one (a preset).
+2. ST -> Poacher: the user's copies followed at once (the file did not).
+3. ST -> False Nine and Doué (30229) -> Godts (29531) in the XI: four instances followed both (`GAME_TACTIC_INFO`-owned
+   and edit-session ones); the picked IDs changed in the same four (and one with no tactic).
+4. Three instances of the user's team kept older states (Centre Forward; Poacher; False Nine with Doué). Their
+   `GAME_TACTIC_INFO` owners are listed in a `.?AVFIXED_BLOCK_MEMORY_BUFFER@sicore@@`: freed objects whose memory still
+   holds old data. A reader must not take those.
+
+**Built (2026-12-03):** the offsets are the layout section `tactic_memory` (in `fm27-27.0`, every field unverified).
+`fm-scan::read_memory_tactics` reads every holder's listed tactic objects as raw words (fake-memory tests);
+`fm-sync::tactic::choose_memory_tactic` keeps the copies whose picked XI is mostly players at the user's club, decodes
+them with the save file's bit maps (`TacticFormat::position_name`, `role_name`, `instruction_names`), and takes the
+version most copies agree on; a tie, no copy, or none readable falls back to the save file. Stored with
+`squad_tactic.source = 'game'` (schema 26), mentality empty, no save time. Checked once on the PSG save: a scan into a
+copy read "Positive 4-3-3 DM Wide - Custom Control Possession" from the game with ST False Nine and Godts in the XI
+(both unsaved edits), the 11 instructions as in the save file.
+
+**Cloud save (2026-12-04):** the Liverpool Cloud save read from memory once the user had picked an XI (it was empty at
+first: then only the next opponent's XI, Stoke's, was in the holders, and nothing was taken). Shape, roles, XI and
+instructions as the user set them.
+
+**Open:** a firm rule for the live copy (today: the version most of the user's instances agree on; better: leave out
+freed objects); mentality; whether it holds after a match, a new day and a reload; out-of-possession records; a Cloud
+save (the point of it all).

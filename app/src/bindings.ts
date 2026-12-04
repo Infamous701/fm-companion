@@ -211,6 +211,19 @@ wage: number | null, expires: string | null,
  */
 nation_uid: number | null, competition_uid: number | null, 
 /**
+ * `injured` (before he returns from injury) or `returning` (training again, not yet fully fit) at the latest
+ * scan's in-game date (schema version 28); `None` when fit.
+ */
+injury: string | null, 
+/**
+ * His (first) injury's name, and the days he returns from injury and is fully fit; `None` when fit.
+ */
+injury_name: string | null, injury_return: string | null, injury_fit: string | null, 
+/**
+ * Days until he returns from injury, at the in-game date; `None` once back in training, and when fit.
+ */
+injury_days: number | null, 
+/**
  * The values of the query's `columns`, by key; a key is missing when the value is NULL.
  */
 extra: { [key in string]?: Value }, };
@@ -302,7 +315,12 @@ competition_uid: number | null, team_type: number | null, division: string | nul
 /**
  * Whole pounds.
  */
-wage: number | null, expires: string | null, squad_number: number | null, job_type: number | null, transfer_listed: boolean, listed_by_request: boolean, not_for_sale: boolean, release_clause_set: boolean, listed_for_loan: boolean, };
+wage: number | null, expires: string | null, squad_number: number | null, job_type: number | null, transfer_listed: boolean, listed_by_request: boolean, not_for_sale: boolean, release_clause_set: boolean, listed_for_loan: boolean, 
+/**
+ * On loan at `club`: the club holding his own contract (`wage` and `expires` are that contract's), and the day
+ * the loan ends.
+ */
+loan_from: string | null, loan_from_uid: number | null, loan_until: string | null, };
 
 export type NamedValue = { name: string, value: number, };
 
@@ -311,6 +329,36 @@ export type HistoryPoint = { game_date: string | null, scanned_at: string, ca: n
  * Whole pounds.
  */
 value: number | null, club: string | null, };
+
+export type InjuryView = { 
+/**
+ * The game's short name, e.g. "ruptured Achilles tendon".
+ */
+name: string, 
+/**
+ * ISO date it happened.
+ */
+start_date: string | null, 
+/**
+ * ISO date he returns from injury (training again, not yet fully fit).
+ */
+return_date: string | null, 
+/**
+ * ISO date he is fully fit; the game's Returning estimate is around it.
+ */
+fit_date: string | null, 
+/**
+ * `injured` before the return date, `returning` from it, at the latest scan's in-game date.
+ */
+stage: string, 
+/**
+ * Days until he returns from injury, at the in-game date; `None` once back in training, and when fit.
+ */
+days_left: number | null, 
+/**
+ * The game's treatment code: 1 Physio, 2 Specialist; others are not named.
+ */
+treatment: number, };
 
 export type PlayerProfile = { person: PersonView, ca: number, pa: number, home_reputation: number | null, current_reputation: number | null, world_reputation: number | null, height_cm: number | null, left_foot: number | null, right_foot: number | null, morale: number | null, 
 /**
@@ -358,6 +406,10 @@ national_jobs: Array<NationalJob>,
  * order (schema version 24); empty when he has none or they were not scanned.
  */
 traits: Array<string>, 
+/**
+ * The injuries he has now (schema version 28), in the game's order; empty when fit or not scanned.
+ */
+injuries: Array<InjuryView>, 
 /**
  * Chronological scan history in the current save (`person_snapshot`), written whenever CA, PA, value, or club changed.
  */
@@ -641,7 +693,32 @@ score_at_pa: number | null,
  * Future cover for this slot: not in the first team or the XI, but within the gap of the starter at PA (or now, for
  * a player with nothing left to grow).
  */
-future: boolean, };
+future: boolean, 
+/**
+ * Out on loan: the club he is at (he is never in the XI or counted as cover).
+ */
+on_loan_at: string | null, 
+/**
+ * Loaned in from another club: the club he belongs to (he counts like any of the club's players).
+ */
+loaned_from: string | null, 
+/**
+ * The day his loan ends, either way.
+ */
+loan_until: string | null, 
+/**
+ * `injured` (before he returns from injury: never in the Best XI or counted as cover) or `returning` (training again,
+ * not yet fully fit: counts like anyone) at the in-game date (schema version 28); `None` when fit.
+ */
+injury: string | null, 
+/**
+ * His (first) injury's name, and the days he returns from injury and is fully fit.
+ */
+injury_name: string | null, injury_return: string | null, injury_fit: string | null, 
+/**
+ * Days until he returns from injury, at the in-game date; `None` once back in training, and when fit.
+ */
+injury_days: number | null, };
 
 export type SlotPick = { index: number, position: string, 
 /**
@@ -777,9 +854,13 @@ export type SquadAnalysisView = { club_uid: number, club_name: string, game_date
 
 export type TacticInfo = { name: string, 
 /**
- * When the save file was written (ISO 8601, UTC), if known: the tactic is as of then.
+ * When the save file was written (ISO 8601, UTC), if known: the tactic is as of then. `None` when read from the game.
  */
 saved_at: string | null, 
+/**
+ * Read from the running game's memory (live, as at the scan), not from the save file.
+ */
+from_game: boolean, 
 /**
  * Team mentality decoded from the save file ("Balanced", "Positive", ...), if known.
  */
@@ -994,7 +1075,15 @@ players: Array<PlayerRow>,
 /**
  * The team of each person in `players` and `staff` who has one (unique ids are shared by players and staff).
  */
-squads: Array<SquadPlace>, players_total: number, staff: Array<StaffRow>, staff_total: number, };
+squads: Array<SquadPlace>, players_total: number, staff: Array<StaffRow>, staff_total: number, 
+/**
+ * The club's own players out on loan at other clubs, best first (they are not in `players`).
+ */
+loaned_out: Array<PlayerRow>, 
+/**
+ * The loan of every player in `players` (loaned in) and `loaned_out`: the clubs and when it ends.
+ */
+loans: Array<LoanPlace>, };
 
 export type NationalTeamView = { national_team_id: number, 
 /**
@@ -1051,6 +1140,8 @@ export type TeamView = { team_id: number, team_type: number, reputation: number 
 players: number, };
 
 export type SquadPlace = { uid: number, team_id: number, };
+
+export type LoanPlace = { uid: number, from_club_uid: number, from_club: string | null, at_club_uid: number | null, at_club: string | null, until: string | null, };
 
 export type Shortlist = { id: number, name: string, 
 /**

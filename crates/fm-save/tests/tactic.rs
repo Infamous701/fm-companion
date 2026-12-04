@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use fm_save::{find_tactic, games_dirs, read_tactic, save_path, SaveError, TacticFormat};
+use fm_save::{find_all_tactics, find_tactic, games_dirs, read_tactic, save_path, SaveError, TacticFormat};
 
 /// The format as the layout file describes it.
 fn format() -> TacticFormat {
@@ -60,6 +60,25 @@ fn finds_the_first_tactic_with_its_name_and_in_possession_shape() {
     let t = find_tactic(&data, &format()).expect("a tactic");
     assert_eq!(t.name, "Positive 5-2-3 DM Wide - Custom Control Possession");
     assert_eq!(t.positions, SHAPE_523.map(String::from).to_vec());
+}
+
+#[test]
+fn finds_every_tactic_and_skips_runs_that_fail() {
+    let mut data = junk(5000);
+    data.extend(tactic("Positive 5-2-3 DM Wide - Custom Control Possession", &SHAPE_523, &SHAPE_433));
+    data.extend(junk(4000));
+    let mut two_gk = SHAPE_433;
+    two_gk[1] = "GK";
+    data.extend(tactic("Broken", &two_gk, &SHAPE_433));
+    data.extend(junk(4000));
+    data.extend(tactic("Control Possession 4-3-3 - 4-3-3", &SHAPE_433, &SHAPE_433));
+    data.extend(junk(3000));
+    let all = find_all_tactics(&data, &format());
+    let names: Vec<&str> = all.iter().map(|(_, t)| t.name.as_str()).collect();
+    assert_eq!(names, ["Positive 5-2-3 DM Wide - Custom Control Possession", "Control Possession 4-3-3 - 4-3-3"]);
+    assert!(all[0].0 > 5000 && all[1].0 > all[0].0);
+    assert_eq!(&data[all[0].0..all[0].0 + 3], &[0x44, 0, 2]);
+    assert!(find_all_tactics(&junk(5000), &format()).is_empty());
 }
 
 #[test]

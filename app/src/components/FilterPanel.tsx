@@ -4,6 +4,7 @@ import { useApp } from "../lib/context";
 import { CURRENCIES, WAGE_PERIODS, type MoneySetting } from "../lib/money";
 import { buildRoleAnyField, fieldLabel, isMoneyField, parseRoleAnyField, parseValue } from "../lib/filters";
 import { filterToToggles, LISTING_FIELD, TOGGLE_LABEL, togglesToFilter, type Toggle } from "../lib/listing";
+import { filterStages, fitsUnit, inUnit, OUT_FIELD, outBounds, UNIT_LABEL, UNIT_TITLE, switchUnit, unitFor, withUnit, type DurationUnit, INJURY_FIELD, STAGE_LABEL, STAGES, stagesFilter, type InjuryStage } from "../lib/injury";
 import { attributeLabel } from "../lib/groups";
 import { FIELD_HINTS } from "../lib/fieldColumns";
 import { activeCount, buildSections, clearSection, isOpen, isOpenMap, POSITION_ORDER, QUICK_SECTION, sectionOfField, STAFF_JOB_FIELD } from "../lib/panel";
@@ -437,6 +438,8 @@ function label(d: FieldDef): string {
 function FieldBoxes({ subject, def, roleDefs, filters, update }: { subject: Subject; def: FieldDef; roleDefs: FieldDef[]; filters: Filter[]; update: Update }): ReactNode {
   if (def.key === "best_position") return <PositionPicker def={def} roleDefs={roleDefs} filters={filters} update={update} />;
   if (def.key === LISTING_FIELD) return <ListingToggles filters={filters} update={update} />;
+  if (def.key === INJURY_FIELD) return <InjuryToggles filters={filters} update={update} />;
+  if (def.key === OUT_FIELD) return <OutFor def={def} filters={filters} update={update} />;
   if (isJobField(def.key)) return <JobSelect field={def.key} filters={filters} update={update} />;
   if (subject === "club" && isWordField(def.key)) return <WordToggles def={def} filters={filters} update={update} />;
   switch (def.kind) {
@@ -507,7 +510,7 @@ function useDelayed() {
   };
 }
 
-function BoundBox({ def, bound, filters, update }: { def: FieldDef; bound: Bound; filters: Filter[]; update: Update }) {
+function BoundBox({ def, bound, filters, update, unit }: { def: FieldDef; bound: Bound; filters: Filter[]; update: Update; unit?: DurationUnit }) {
   const { money } = useApp();
   const clearSeq = useContext(ClearSeqContext);
   // what the user is typing; `null` shows the applied value
@@ -518,7 +521,8 @@ function BoundBox({ def, bound, filters, update }: { def: FieldDef; bound: Bound
   const appliedKey = JSON.stringify(applied);
   const selfApplied = useRef<string | null>(null);
   const prevClearSeq = useRef(clearSeq);
-  const shown = draft ?? boxText(def, applied, money);
+  // a time box (Out for) shows and takes plain numbers in the switch's unit
+  const shown = draft ?? (unit && typeof applied === "number" ? inUnit(applied, unit) : boxText(def, applied, money));
 
   // Cancel pending timers and drop stale drafts/errors whenever cleared or changed externally (chip ×, Saved View, Clear all).
   useEffect(() => {
@@ -543,7 +547,7 @@ function BoundBox({ def, bound, filters, update }: { def: FieldDef; bound: Bound
       update((f) => withBound(f, def.key, bound, null));
       return true;
     }
-    const r = parseValue(def, text, money);
+    const r = parseValue(def, unit ? withUnit(text, unit) : text, money);
     if ("err" in r) {
       setError(r.err);
       return false;
@@ -793,6 +797,61 @@ function ListingToggles({ filters, update }: { filters: Filter[]; update: Update
           {TOGGLE_LABEL[t]}
         </button>
       ))}
+    </span>
+  );
+}
+
+/** Injury: Injured, Returning and Fit as toggles that combine. None picked means any player. */
+function InjuryToggles({ filters, update }: { filters: Filter[]; update: Update }) {
+  const picked = filterStages(findFilter(filters, INJURY_FIELD, ["in", "eq"]));
+  const toggle = (s: InjuryStage) => {
+    const next = new Set(picked);
+    if (next.has(s)) next.delete(s);
+    else next.add(s);
+    update((all) => withOnly(all, INJURY_FIELD, stagesFilter(next)));
+  };
+  return (
+    <span className="toggles" role="group" aria-label="Injury">
+      {STAGES.map((s) => (
+        <button key={s} className="qf" aria-pressed={picked.has(s)} onClick={() => toggle(s)}>
+          {STAGE_LABEL[s]}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Out for: the time until he returns from injury, in weeks or months only (the switch sets the unit, and moving it keeps
+ * the numbers in the boxes: 10 months becomes 10 weeks; "3w" or "2m" typed
+ * in a box works too).
+ */
+function OutFor({ def, filters, update }: { def: FieldDef; filters: Filter[]; update: Update }) {
+  const bounds = outBounds(filters);
+  const set = [bounds.min, bounds.max].filter((d): d is number => d !== null);
+  const [unit, setUnit] = useState<DurationUnit>(() => unitFor(set));
+  // a value typed in the search box (or a saved view) that the switch's unit cannot show exactly moves the switch
+  const setKey = set.join(",");
+  useEffect(() => {
+    if (set.some((d) => !fitsUnit(d, unit))) setUnit(unitFor(set));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setKey]);
+  return (
+    <span className="sheet-boxes out-for">
+      <BoundBox def={def} bound="min" filters={filters} update={update} unit={unit} />
+      <span className="muted">–</span>
+      <BoundBox def={def} bound="max" filters={filters} update={update} unit={unit} />
+      <span className="toggles" role="group" aria-label="Unit">
+        {(["w", "m"] as const).map((u) => (
+          <button key={u} className="qf" title={UNIT_TITLE[u]} aria-label={UNIT_TITLE[u]} aria-pressed={unit === u} onClick={() => {
+                if (u === unit) return;
+                update((all) => switchUnit(all, unit, u));
+                setUnit(u);
+              }}>
+            {UNIT_LABEL[u]}
+          </button>
+        ))}
+      </span>
     </span>
   );
 }

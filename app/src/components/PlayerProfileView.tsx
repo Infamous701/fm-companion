@@ -1,5 +1,5 @@
 import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import type { AtPa, NationalJob, NationalPlace, PeakForecast, PersonView, PlayerProfile } from "../bindings";
+import type { AtPa, InjuryView, NationalJob, NationalPlace, PeakForecast, PersonView, PlayerProfile } from "../bindings";
 import { api } from "../lib/api";
 import { CA_TITLE, atPaState, forecastTitle, loadAttrView, paTitle, projectionMap, saveAttrView, type AttrView } from "../lib/atPa";
 import { marksFor, pickedRole, topRoles } from "../lib/roles";
@@ -16,7 +16,9 @@ import { radioGroupKeyDown } from "../lib/tabs";
 import { jobsByTeam, nationalTeamName, placeText } from "../lib/nationalTeams";
 import { summarizeProgress } from "../lib/progress";
 import { hasYouthCaps, inTraitOrder, intlText, traitGroupOf, traitLabel } from "../lib/traits";
+import { injuryDetail, injuryLine, viewFacts } from "../lib/injury";
 import { Badge } from "./Badge";
+import { InjuryTag } from "./InjuryTag";
 import { DrawerFull } from "./Drawer";
 import { GenderMark } from "./GenderMark";
 import { CopyButton } from "./CopyButton";
@@ -66,6 +68,22 @@ export function AbilityTiles({
         </button>
       )}
     </div>
+  );
+}
+
+/** The injuries a player has now, one line each: what, when, when he is back and fully fit, the treatment, and the
+ *  Injured / Returning tag. Nothing when he is fit. */
+function InjuriesFact({ injuries }: { injuries: InjuryView[] }) {
+  if (injuries.length === 0) return null;
+  return (
+    <Fact label={injuries.length > 1 ? "Injuries" : "Injury"}>
+      {injuries.map((i, k) => (
+        <div key={k} className="injury-line" title={injuryDetail(i)}>
+          {injuryLine(i)}
+          <InjuryTag facts={viewFacts(i)} title={injuryDetail(i)} />
+        </div>
+      ))}
+    </Fact>
   );
 }
 
@@ -173,8 +191,31 @@ export function ProfileHeader({
               </span>
             ) : null}
           </Fact>
+          {c.loan_from && (
+            <Fact label="On loan">
+              <span className="muted">from </span>
+              {nav.openClub && c.loan_from_uid != null ? (
+                <button
+                  className="link-button"
+                  title={`Open ${c.loan_from}'s profile`}
+                  onClick={() => nav.openClub?.(c.loan_from_uid as number)}
+                >
+                  <Badge kind="club" uid={c.loan_from_uid} name={c.loan_from} className="pic-inline" />
+                  {c.loan_from}
+                </button>
+              ) : (
+                c.loan_from
+              )}
+              {c.loan_until && (
+                <>
+                  <span className="muted"> · until </span>
+                  {formatDate(c.loan_until)}
+                </>
+              )}
+            </Fact>
+          )}
           {value}
-          {showContractJob(p.kind, c.job_type) && <Fact label="Job">{contractJobName(c.job_type) ?? `Job type ${c.job_type}`}</Fact>}
+          {showContractJob(p.kind, c.job_type) &&<Fact label="Job">{contractJobName(c.job_type) ?? `Job type ${c.job_type}`}</Fact>}
           <Fact label="Contract">
             {c.wage != null ? <Money pounds={c.wage} wage original={false} /> : "wage unknown"}
             <span className="muted"> · until </span>
@@ -490,6 +531,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
         }
         person={
           <>
+            <InjuriesFact injuries={pr.injuries} />
             <Fact label="Reputation">
               <ReputationBars home={pr.home_reputation} current={pr.current_reputation} world={pr.world_reputation} />
             </Fact>

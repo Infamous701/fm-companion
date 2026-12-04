@@ -913,6 +913,7 @@ dependencies = [
  "clap",
  "fm-layout",
  "fm-memory",
+ "fm-save",
  "fm-scan",
  "fm-store",
  "fm-sync",

@@ -189,6 +189,10 @@ pub struct Contract {
     pub release_clause_set: bool,
     /// Listed for loan (bit 1 of the status flags; checked against the game for several players).
     pub listed_for_loan: bool,
+    /// On loan: the club holding his own contract (`club_uid` is then the borrowing club), and the day the loan
+    /// ends (ISO `yyyy-mm-dd`).
+    pub loan_from_club_uid: Option<u32>,
+    pub loan_until: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -212,6 +216,23 @@ pub struct PlayerPart {
     pub attributes: Vec<u8>,
     /// Traits (preferred moves) the player has: `(bit, layout key)`, in bit order.
     pub traits: Vec<(u8, String)>,
+    /// The injuries he has now, in the game's order (schema version 28); empty when fit.
+    pub injuries: Vec<Injury>,
+}
+
+/// One injury a player has now.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Injury {
+    /// The game's short name, e.g. "ruptured Achilles tendon".
+    pub name: String,
+    /// ISO date it happened.
+    pub start_date: Option<String>,
+    /// Days from `start_date` until he returns from injury (training again, not yet fully fit).
+    pub days_to_return: u16,
+    /// Days from `start_date` until he is fully fit.
+    pub days_out: u16,
+    /// The game's treatment code: 1 Physio, 2 Specialist; others are not named.
+    pub treatment: u8,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

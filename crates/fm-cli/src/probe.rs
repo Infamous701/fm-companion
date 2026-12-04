@@ -101,6 +101,20 @@ pub struct Args {
     #[arg(long)]
     who_points_to: Option<String>,
 
+    /// With `--addr`: follow pointers from that object, up to `--depth` levels and `--len` bytes of each object, and print
+    /// every path that reaches an object holding this address (hex). Used to find how one object leads to another.
+    #[arg(long, requires = "addr")]
+    path_to: Option<String>,
+
+    /// Every injured player: the injuries the layout's `player.injuries` list holds, with the raw record values. Research for
+    /// the injury fields.
+    #[arg(long)]
+    injuries: bool,
+
+    /// Levels of pointers `--path-to` follows.
+    #[arg(long, default_value_t = 3)]
+    depth: usize,
+
     /// National team type word at +0x28 for `--national-squad`.
     #[arg(long, default_value_t = 0)]
     team_type: u32,
@@ -188,6 +202,83 @@ pub fn run(args: &Args) -> Result<()> {
     let layout = selection.layout();
     let range = s.module.base..s.module.base + s.module.size;
     let text = layout.abi("string_text")?.get();
+
+    if args.injuries {
+        let regions = s.data_regions()?;
+        let cands = collect_candidates(s.mem.as_ref(), &regions, range.clone(), CHUNK_BYTES);
+        let classes = classify(s.mem.as_ref(), layout, &range, &cands)?.classes;
+        let off = |sec: &str, f: &str| layout.field(sec, f).map(|x| x.offset.get());
+        let list_at = off("player", "injuries")?;
+        let (begin_at, end_at) = (off("injury_list", "begin")?, off("injury_list", "end")?);
+        let (kind_at, team_at, date_at) = (off("injury", "kind")?, off("injury", "team")?, off("injury", "start_date")?);
+        let (a_at, b_at, flags_at, status_at) = (off("injury", "days_out")?, off("injury", "days_to_return")?, off("injury", "flags")?, off("injury", "treatment")?);
+        let name_at = off("injury_type", "name")?;
+        let mut n = 0;
+        for r in find_players(s.mem.as_ref(), layout, &cands, &classes)? {
+            let block = r.p - r.class_offset;
+            let list = s.mem.read_u64(block + list_at).unwrap_or(0);
+            if list == 0 {
+                continue;
+            }
+            let (b, e) = (s.mem.read_u64(list + begin_at).unwrap_or(0), s.mem.read_u64(list + end_at).unwrap_or(0));
+            if b == 0 || e <= b || e - b > 0x100 {
+                continue;
+            }
+            let name = fm_scan::read_names(s.mem.as_ref(), layout, r.p).ok().and_then(|n| n.display()).unwrap_or_default();
+            for i in 0..(e - b) / 8 {
+                let Ok(rec) = s.mem.read_u64(b + i * 8) else { continue };
+                let kind = s.mem.read_u64(rec + kind_at).unwrap_or(0);
+                let injury = strings::indirect(s.mem.as_ref(), kind + name_at, text, STRING_MAX).unwrap_or_default();
+                let date = s.mem.read_u32(rec + date_at).unwrap_or(0);
+                let team = s.mem.read_u64(rec + team_at).unwrap_or(0);
+                let team_uid = if team == 0 { 0 } else { s.mem.read_u32(team + layout.field("object", "unique_id")?.offset.get()).unwrap_or(0) };
+                let u16_at = |o: u64| s.mem.read_vec(rec + o, 2).map(|v| u16::from_le_bytes([v[0], v[1]])).unwrap_or(0);
+                println!(
+                    "{:>10} {:<28} {:<34} {} day {:>3} (+flags 0x{:X})  out {:>4}  return {:>4}  flags 0x{:08X}  treatment {}  team {}",
+                    r.uid, name, injury, date >> 16, date & 0x1FF, (date & 0xFFFF) >> 9, u16_at(a_at), u16_at(b_at),
+                    s.mem.read_u32(rec + flags_at).unwrap_or(0), s.mem.read_u8(rec + status_at).unwrap_or(0), team_uid
+                );
+                // the whole record and its injury type, as hex, to look for fields the layout does not name yet
+                let hex = |at: u64, len: usize| s.mem.read_vec(at, len).map(|v| v.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(" ")).unwrap_or_default();
+                println!("           record 0x{rec:X}: {}", hex(rec, 0x40));
+                println!("           type   0x{kind:X}: {}", hex(kind, 0x40));
+                n += 1;
+            }
+        }
+        println!("{n} injuries (read-only; nothing was written)");
+        return Ok(());
+    }
+
+    if let (Some(target), Some(start)) = (&args.path_to, &args.addr) {
+        let hex = |v: &str| u64::from_str_radix(v.trim_start_matches("0x"), 16).with_context(|| format!("'{v}' is not a hex address"));
+        let (target, start) = (hex(target)?, hex(start)?);
+        let words = args.len / 8;
+        let mut seen = std::collections::HashSet::from([start]);
+        let mut level = vec![(start, String::new())];
+        let (mut found, mut read) = (0usize, 0usize);
+        for depth in 0..=args.depth {
+            let mut next = Vec::new();
+            for (at, path) in &level {
+                let Ok(buf) = s.mem.read_vec(*at, words * 8) else { continue };
+                read += 1;
+                for i in 0..words {
+                    let w = u64::from_le_bytes(buf[i * 8..i * 8 + 8].try_into().unwrap());
+                    let here = format!("{path}+0x{:X}", i * 8);
+                    if w == target {
+                        found += 1;
+                        println!("found        {here}  (object 0x{at:X})");
+                    }
+                    // follow heap pointers only: not the game module (vtables), not small values
+                    if depth < args.depth && w > 0x10000 && w % 8 == 0 && !range.contains(&w) && seen.insert(w) && s.mem.read_u64(w).is_ok() {
+                        next.push((w, format!("{here} -> ")));
+                    }
+                }
+            }
+            level = next;
+        }
+        println!("{found} paths, {read} objects read (read-only; nothing was written)");
+        return Ok(());
+    }
 
     if let Some(target) = &args.who_points_to {
         // every 8-byte word in the game's data that holds this address, and the person object it lies in (if any),

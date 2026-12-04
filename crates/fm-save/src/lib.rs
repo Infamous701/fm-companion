@@ -144,9 +144,50 @@ impl TacticFormat {
         self.role_bits.iter().find_map(|(&bit, name)| (name == role).then_some(bit))
     }
 
+    /// The position names, by bit of the position word.
+    pub fn position_names(&self) -> &[String] {
+        &self.position_bits
+    }
+
+    /// The bits of a role bitfield that are not the role (the duty or tier bits).
+    pub fn role_ignore_mask(&self) -> u64 {
+        self.role_ignore_mask
+    }
+
     /// All `(bit, role_name)` mappings in this format.
     pub fn role_bits(&self) -> &HashMap<u32, String> {
         &self.role_bits
+    }
+
+    /// Slots in one tactic (11).
+    pub fn slots(&self) -> usize {
+        self.slots
+    }
+
+    /// The position a position word names (one bit set, `GK`..`ST`), or `None`.
+    pub fn position_name(&self, word: u64) -> Option<&str> {
+        (word.count_ones() == 1).then(|| self.position_bits.get(word.trailing_zeros() as usize)).flatten().map(String::as_str)
+    }
+
+    /// The role a 64-bit role word names (one role bit once the duty bits are ignored), or `None`.
+    pub fn role_name(&self, word: u64) -> Option<&str> {
+        let mask = word & !self.role_ignore_mask;
+        (mask.count_ones() == 1).then(|| self.role_bits.get(&mask.trailing_zeros())).flatten().map(String::as_str)
+    }
+
+    /// The team instructions set in an instruction bitfield, in bit order. Bits the layout does not name are skipped.
+    pub fn instruction_names(&self, bits: &[u8]) -> Vec<String> {
+        let mut out = Vec::new();
+        for (byte_i, &b) in bits.iter().enumerate() {
+            for bit_i in 0..8u32 {
+                if b & (1 << bit_i) != 0 {
+                    if let Some(label) = self.instruction_bits.get(&((byte_i as u32) * 8 + bit_i)) {
+                        out.push(label.clone());
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// Records in one tactic.
@@ -159,8 +200,9 @@ impl TacticFormat {
         self.name_search_back.max(self.selection_search_back)
     }
 
-    /// Bytes to carry from one frame to the next: enough for a whole run and the name/selection before it.
-    fn carry(&self) -> usize {
+    /// Bytes to carry from one frame (or memory chunk) to the next: enough for a whole run and the name/selection
+    /// before it.
+    pub fn carry(&self) -> usize {
         self.records() * self.max_record_gap + self.search_back()
     }
 }
@@ -224,12 +266,7 @@ fn tactic_of(data: &[u8], run: &[usize], f: &TacticFormat) -> Option<SaveTactic>
                 return None;
             }
             let raw = u64::from_le_bytes(data[next - role_len..next].try_into().ok()?);
-            let mask = raw & !f.role_ignore_mask;
-            if mask.count_ones() == 1 {
-                f.role_bits.get(&mask.trailing_zeros()).cloned()
-            } else {
-                None
-            }
+            f.role_name(raw).map(String::from)
         })
         .collect();
     // the name: the second-to-last printable run before the first record (the last is the style and its code)
@@ -287,20 +324,7 @@ fn find_header_instructions(data: &[u8], first_record: usize, f: &TacticFormat) 
     let mut instructions = Vec::new();
     if let Some(off) = f.instructions_offset {
         if f.instructions_len > 0 && off + f.instructions_len <= mid.len() {
-            let bits = &mid[off..off + f.instructions_len];
-            let mut matched: Vec<(u32, String)> = Vec::new();
-            for (byte_i, &b) in bits.iter().enumerate() {
-                for bit_i in 0..8u32 {
-                    if (b & (1 << bit_i)) != 0 {
-                        let bit_idx = (byte_i as u32) * 8 + bit_i;
-                        if let Some(label) = f.instruction_bits.get(&bit_idx) {
-                            matched.push((bit_idx, label.clone()));
-                        }
-                    }
-                }
-            }
-            matched.sort_by_key(|(bit, _)| *bit);
-            instructions = matched.into_iter().map(|(_, label)| label).collect();
+            instructions = f.instruction_names(&mid[off..off + f.instructions_len]);
         }
     }
     (mentality, instructions)
@@ -405,6 +429,36 @@ pub fn find_tactic(data: &[u8], f: &TacticFormat) -> Option<SaveTactic> {
         Scan::Found(t) => Some(t),
         _ => None,
     }
+}
+
+/// Every tactic in `data`, with the offset of its first slot record: each run of exactly as many records as a tactic
+/// has that passes its checks. Unlike [`find_tactic`] it does not stop at the first, or at a run that fails. Used on
+/// the game's memory, where the same tactic can sit in several copies.
+pub fn find_all_tactics(data: &[u8], f: &TacticFormat) -> Vec<(usize, SaveTactic)> {
+    let n = f.records();
+    let mut out = Vec::new();
+    let mut run: Vec<usize> = Vec::new();
+    let mut flush = |run: &mut Vec<usize>| {
+        if run.len() == n {
+            if let Some(t) = tactic_of(data, run, f) {
+                out.push((run[0], t));
+            }
+        }
+        run.clear();
+    };
+    let mut i = 0;
+    while let Some(off) = data[i..].iter().position(|b| *b == f.marker[0]) {
+        i += off;
+        if is_record(data, i, f) {
+            if run.last().is_some_and(|last| i - last > f.max_record_gap) {
+                flush(&mut run);
+            }
+            run.push(i);
+        }
+        i += 1;
+    }
+    flush(&mut run);
+    out
 }
 
 const ZSTD_MAGIC: [u8; 4] = [0x28, 0xB5, 0x2F, 0xFD];

@@ -42,10 +42,16 @@ import {
   UserRound,
   Users,
   X,
+  Cross,
   type LucideIcon,
 } from "lucide-react";
 
 const icon = (Glyph: LucideIcon, size: number) => () => <Glyph size={size} strokeWidth={1.8} aria-hidden="true" />;
+
+/** The medical cross beside an injured player's name (filled, in the colour of its stage). */
+export function InjuryIcon({ size = 13 }: { size?: number }) {
+  return <Cross size={size} strokeWidth={1.8} fill="currentColor" aria-hidden="true" />;
+}
 
 export const PlayersIcon = icon(Users, 18);
 export const StaffIcon = icon(Briefcase, 18);
