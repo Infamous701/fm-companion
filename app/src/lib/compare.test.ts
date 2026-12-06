@@ -256,6 +256,26 @@ describe("comparing players", () => {
     expect(row(fc, "finishing").values).toEqual([16, 15]);
     expect(row(fc, "best_role").values).toEqual([15.8, 14.5]);
   });
+
+  it("shows an On loan row only when at least one compared player is on loan", () => {
+    const owned = player({ uid: 1, name: "Owned", ca: 140, pa: 150 });
+    const base = player({ uid: 2, name: "Loaned", ca: 140, pa: 150 });
+    const loaned = {
+      ...base,
+      person: {
+        ...base.person,
+        contract: {
+          ...base.person.contract,
+          loan_from: "Liverpool",
+          loan_until: "2027-06-30",
+        },
+      },
+    } as unknown as PlayerProfile;
+
+    expect(playerSections([owned, owned], fmt)[0].rows.find((r) => r.key === "loan")).toBeUndefined();
+    const withLoan = playerSections([owned, loaned], fmt);
+    expect(row(withLoan, "loan").text).toEqual([null, "From Liverpool · until Jun 2027"]);
+  });
 });
 
 describe("comparing staff", () => {

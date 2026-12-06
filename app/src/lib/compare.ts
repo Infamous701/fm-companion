@@ -208,6 +208,20 @@ export function playerSections(profiles: readonly PlayerProfile[], fmt: Formatte
     ),
     numeric("wage", "Wage", per((p) => (c(p)?.wage ?? null) as number | null), { show: fmt.wage }),
     words("expires", "Contract ends", per((p) => monthYear(c(p)?.expires))),
+    ...(profiles.some((p) => c(p)?.loan_from != null || c(p)?.loan_until != null)
+      ? [
+          words(
+            "loan",
+            "On loan",
+            per((p) => {
+              const from = c(p)?.loan_from;
+              const until = monthYear(c(p)?.loan_until);
+              if (!from && !until) return null;
+              return [from ? `From ${from}` : null, until ? `until ${until}` : null].filter(Boolean).join(" · ");
+            }),
+          ),
+        ]
+      : []),
     rep("world_reputation", "World rep.", per((p) => p.world_reputation)),
     rep("current_reputation", "Current rep.", per((p) => p.current_reputation)),
     rep("home_reputation", "Home rep.", per((p) => p.home_reputation)),

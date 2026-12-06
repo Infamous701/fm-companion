@@ -478,6 +478,9 @@ const PLAYER_COLS: &[Col] = &[
     colc("club", "Club", "Contract", Text, "cl.name"),
     colc("club_uid", "Club id (internal)", "Contract", Number, "co.club_uid"),
     // the club a player on loan belongs to (schema version 27); the club profile lists its players out on loan by it
+    col("on_loan", "On loan", "Contract", Bool, "(co.loan_from_club_uid IS NOT NULL)"),
+    colc("loan_from", "Loaned from", "Contract", Text, "(SELECT lf.name FROM club lf WHERE lf.club_uid = co.loan_from_club_uid)"),
+    colc("loan_until", "Loan ends", "Contract", Date, "co.loan_until"),
     colc("loan_from_club_uid", "Loaned from club id (internal)", "Contract", Number, "co.loan_from_club_uid"),
     colc("division", "Division", "Contract", Text, "comp.name"),
     colc("team_type", "Team type (0 first team)", "Contract", Number, "t.team_type"),
@@ -2217,7 +2220,7 @@ impl Store {
         const PERSON_FAME: &str = "COALESCE((SELECT world_reputation FROM player WHERE player.person_uid = person.person_uid),
                                             (SELECT world_reputation FROM staff WHERE staff.person_uid = person.person_uid), 0)";
         let (table, column, fame) = match (subject, field) {
-            (Subject::Club, "name") | (_, "club") => ("club", "name", CLUB_FAME),
+            (Subject::Club, "name") | (_, "club") | (Subject::Player, "loan_from") => ("club", "name", CLUB_FAME),
             (Subject::Club, "short_name") => ("club", "short_name", CLUB_FAME),
             (_, "nation") => ("nation", "name", "0"),
             (_, "nation_code") => ("nation", "short_name", "0"),

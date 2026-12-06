@@ -7,7 +7,7 @@ import { useDebounced } from "../lib/useDebounced";
 const NONE: Suggested = { values: [], total: 0 };
 
 /** Text fields the backend can suggest values for. */
-export const SUGGESTED = new Set(["club", "nation", "nation_code", "division", "best_position", "name"]);
+export const SUGGESTED = new Set(["club", "loan_from", "nation", "nation_code", "division", "best_position", "name"]);
 
 /**
  * Values from the database that start like the part of `text` being typed (after the last comma, for
