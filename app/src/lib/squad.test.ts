@@ -170,10 +170,9 @@ describe("squad depth team pills", () => {
 });
 
 describe("tacticSourceText", () => {
-  it("says whether the tactic came from the game or the save file", () => {
+  it("explains that the tactic is read live from the game", () => {
     expect(tacticSourceText({ from_game: true, saved_at: null })).toContain("unsaved changes included");
-    expect(tacticSourceText({ from_game: false, saved_at: "2026-11-19T09:23:44Z" }, "UTC")).toBe("Saved 19 Nov, 09:23 (read from the save file, because the game's memory did not have it).");
-    expect(tacticSourceText({ from_game: false, saved_at: null })).toBe("Read from the save file.");
+    expect(tacticSourceText({ from_game: false, saved_at: null })).toContain("unsaved changes included");
     expect(tacticSourceText(null)).toBe("");
   });
 });

@@ -73,13 +73,10 @@ export function savedLabel(iso: string | null | undefined, timeZone?: string): s
   return `Saved ${text}`;
 }
 
-/** Where the tactic shown came from, for the caption's tooltip: the game's memory at the last Update (unsaved changes
- *  included), or the save file at the time it was saved. */
-export function tacticSourceText(tactic: { from_game: boolean; saved_at: string | null } | null | undefined, timeZone?: string): string {
+/** Tooltip for the Squad pitch caption: tactics are read live from the running game's memory. */
+export function tacticSourceText(tactic: { from_game: boolean; saved_at: string | null } | null | undefined): string {
   if (!tactic) return "";
-  if (tactic.from_game) return "Read from the game when you last pressed Update, unsaved changes included.";
-  const saved = savedLabel(tactic.saved_at, timeZone);
-  return saved ? `${saved} (read from the save file, because the game's memory did not have it).` : "Read from the save file.";
+  return "Read from the game when you last pressed Update, unsaved changes included.";
 }
 
 /** The two views of the squad, named as the profile's switch is: scores today (CA), or everyone judged at his potential

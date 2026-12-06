@@ -117,30 +117,27 @@ pub struct ScanOutcome {
     pub layout_id: String,
     /// The layout matched the game version exactly (otherwise it is the nearest, unverified).
     pub layout_exact: bool,
-    /// True when the scan was skipped because the `.fm` save file and in-game date matched the last scan.
+    /// True when the scan was skipped because the save identity and in-game date matched the last scan.
     pub skipped: bool,
     pub duration_ms: i64,
 }
 
-const LAST_SAVE_FILE_SIG_KEY: &str = "last_save_file_sig";
+const LAST_SCAN_SAVE_KEY: &str = "last_scan_save_key";
 
-fn save_file_signature(layout: &fm_layout::Layout, save_name: Option<&str>, cloud: Option<bool>) -> Option<String> {
-    if cloud == Some(true) {
-        return None;
-    }
+/// Memory-only identity key for startup auto-scan skip (Option A): matches when the same save
+/// (name + Cloud/Local flag) is open on the same in-game date.
+fn memory_save_key(save_name: Option<&str>, cloud: Option<bool>, game_date: Option<&str>) -> Option<String> {
     let name = save_name?.trim();
-    if name.is_empty() {
+    let date = game_date?.trim();
+    if name.is_empty() || date.is_empty() {
         return None;
     }
-    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from);
-    let chosen = std::env::var("FM_GAMES").ok();
-    let dirs = fm_save::games_dirs(home.as_deref().unwrap_or(Path::new("")), &layout.game, chosen.as_deref())
-        .into_iter()
-        .filter(|_| home.is_some() || chosen.is_some());
-    let path = dirs.filter_map(|d| fm_save::save_path(&d, name)).find(|p| p.is_file())?;
-    let meta = std::fs::metadata(&path).ok()?;
-    let mtime = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
-    Some(format!("{}|{}|{}", name.to_lowercase(), mtime, meta.len()))
+    let storage = match cloud {
+        Some(true) => "cloud",
+        Some(false) => "local",
+        None => "unknown",
+    };
+    Some(format!("{}|{}|{}", name.to_lowercase(), storage, date))
 }
 
 /// The scan's error when the game is running but its save is not in memory (start menu, or still loading).
@@ -265,20 +262,20 @@ fn scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress), warned: &RefCell
         progress(Progress::Warning(warnings::save_name(&save.problems)));
     }
 
-    let current_sig = save_file_signature(layout, save.name.as_deref(), save.cloud);
+    let current_key = memory_save_key(save.name.as_deref(), save.cloud, clock.current_iso().as_deref());
     if opts.skip_if_save_unchanged && opts.db.is_file() {
-        if let Some(sig) = &current_sig {
+        if let Some(key) = &current_key {
             if let Ok(store) = Store::open(&opts.db) {
-                let saved_sig = store.setting_get(LAST_SAVE_FILE_SIG_KEY).ok().flatten();
+                let saved_key = store.setting_get(LAST_SCAN_SAVE_KEY).ok().flatten();
                 let db_sum = store.summary().ok();
-                if saved_sig.as_deref() == Some(sig.as_str()) {
+                if saved_key.as_deref() == Some(key.as_str()) {
                     if let Some(ds) = db_sum {
                         if let Some(ls) = ds.latest_scan {
-                            let same_date = clock.current_iso().is_none() || ls.game_date == clock.current_iso();
-                            if same_date && ds.players > 0 {
+                            if ds.players > 0 {
                                 progress(Progress::Line(format!(
-                                    "skipped      save file unchanged since last scan ({}); press Update for a live scan  [{}]",
+                                    "skipped      same save and in-game date as last scan ({}, {}); press Update for a live scan  [{}]",
                                     save.name.as_deref().unwrap_or(""),
+                                    clock.current_iso().as_deref().unwrap_or(""),
                                     secs(total)
                                 )));
                                 return Ok(ScanOutcome {
@@ -462,28 +459,17 @@ fn scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress), warned: &RefCell
     let outcome = match from_memory {
         Ok(o) => o,
         Err(why) => {
-            progress(Progress::Line(format!("tactic       not in memory ({why}); reading the save file")));
-            let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
-            let games = std::env::var("FM_GAMES").ok();
-            crate::tactic::find_save_tactic_with_ids(
-                layout,
-                data.save_name.as_deref(),
-                data.save_cloud,
-                home.as_deref(),
-                games.as_deref(),
-                &short_ids,
-            )
+            progress(Progress::Line(format!("tactic       not in memory ({why})")));
+            TacticOutcome::Unavailable {
+                note: crate::tactic::unavailable_note(layout, &why),
+            }
         }
     };
     progress(Progress::Line(match &outcome {
-        TacticOutcome::Read { name, positions, saved_at, from_game, picked_players, .. } => format!(
+        TacticOutcome::Read { name, positions, picked_players, .. } => format!(
             "tactic       {name}: {} ({})  [{}]",
             positions.join(" "),
-            if *from_game {
-                if picked_players.iter().any(|p| p.is_some()) { "from the game" } else { "from the game, no XI picked" }.to_string()
-            } else {
-                format!("save file, saved {}", saved_at.as_deref().unwrap_or("at an unknown time"))
-            },
+            if picked_players.iter().any(|p| p.is_some()) { "from the game" } else { "from the game, no XI picked" },
             secs(t)
         ),
         TacticOutcome::Unavailable { note } => format!("tactic       not read: {note}"),
@@ -491,8 +477,8 @@ fn scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress), warned: &RefCell
     if let Err(e) = store.set_squad_tactic(sum.save_id, &outcome) {
         progress(Progress::Warning(warnings::tactic_not_stored(&e.to_string())));
     }
-    if let Some(sig) = &current_sig {
-        let _ = store.setting_set(LAST_SAVE_FILE_SIG_KEY, sig);
+    if let Some(key) = &current_key {
+        let _ = store.setting_set(LAST_SCAN_SAVE_KEY, key);
     }
     if let Err(e) = store.set_scan_warnings(sum.scan_id, &warned.borrow()) {
         progress(Progress::Line(format!("warnings     not stored with the scan: {e}")));

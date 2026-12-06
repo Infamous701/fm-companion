@@ -123,7 +123,7 @@ const isPicked = (v: unknown): v is Picked => {
 
 /**
  * The user's club: a header with its badge, nation and league; the best XI on a pitch in the shape of the user's own
- * tactic (read from the game's memory, else the save file); a card of club facts; and the depth of the slot picked, with cover and future
+ * tactic (read live from the game's memory); a card of club facts; and the depth of the slot picked, with cover and future
  * cover. Without a tactic there is no XI: the card and the reason are shown instead.
  */
 export function Squad() {

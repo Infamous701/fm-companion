@@ -7,6 +7,7 @@
 mod error;
 mod merge;
 mod offset;
+mod tactic;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -15,6 +16,7 @@ use serde_json::{Map, Value};
 
 pub use error::{LayoutError, Result};
 pub use offset::Offset;
+pub use tactic::TacticFormat;
 
 /// The only layout schema version this build understands.
 pub const SCHEMA_VERSION: u64 = 1;
