@@ -37,7 +37,6 @@ const ALIASES: Record<string, string | string[]> = {
   loaned: "on_loan",
   onloan: "on_loan",
   parent: "loan_from",
-  loanends: "loan_until",
   // a person's current reputation; a club's reputation (else "rep" is reputation or reputation level)
   rep: ["current_reputation", "reputation"],
   height: "height",

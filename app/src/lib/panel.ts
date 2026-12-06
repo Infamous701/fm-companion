@@ -21,7 +21,7 @@ const LAYOUT: { title: string; keys: string[] }[] = [
   { title: "Player", keys: ["name", "age", "nation", "height"] },
   { title: "Ability", keys: ["ca", "forecast_ca", "forecast_growth", "pa", "pa_gap", "best_position"] },
   { title: "Reputation", keys: ["current_reputation", "world_reputation", "home_reputation"] },
-  { title: "Contract", keys: ["club", "division", "has_contract", "on_loan", "loan_from", "loan_until", "value", "wage", "expires", "release_clause"] },
+  { title: "Contract", keys: ["club", "division", "has_contract", "on_loan", "loan_from", "value", "wage", "expires", "release_clause"] },
   { title: "Availability", keys: ["listing", "listed_by_request", "not_for_sale"] },
   { title: "Condition", keys: ["injury", "injury_out"] },
   { title: "International", keys: ["intl_nation", "caps", "intl_goals", "youth_caps", "youth_goals"] },
@@ -112,7 +112,8 @@ export function buildSections(all: FieldDef[], subject: Subject = "player"): Sec
         !isStaffJobKey(d.key) &&
         !d.key.startsWith("trait.") &&
         !(staff && staffHidden.has(d.key)) &&
-        !(club && d.key === "short_name"),
+        !(club && d.key === "short_name") &&
+        d.key !== "loan_until",
     ),
   });
   return out.filter((s) => s.defs.length > 0);
