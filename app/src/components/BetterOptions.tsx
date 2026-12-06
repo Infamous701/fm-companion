@@ -34,6 +34,7 @@ import {
 } from "../lib/squad";
 import { Badge, ListBadge, ListPhoto } from "./Badge";
 import { CompareButton } from "./CompareButton";
+import { InjuryTag } from "./InjuryTag";
 import { Star } from "./Star";
 
 const MODE_KEY = "squad.options";
@@ -57,7 +58,21 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * within the limits on value and wage (kept per club; they start at the club's balance and highest wage). Judged on
  * the screen's CA or PA view, like the rest of the squad.
  */
-export function BetterOptions({ target, roles = [], view, club, onOpen }: { target: Target; roles?: string[]; view: SquadView; club: ClubRow | null; onOpen: (uid: number) => void }) {
+export function BetterOptions({
+  target,
+  roles = [],
+  view,
+  club,
+  onOpen,
+  onOpenClub,
+}: {
+  target: Target;
+  roles?: string[];
+  view: SquadView;
+  club: ClubRow | null;
+  onOpen: (uid: number) => void;
+  onOpenClub?: (uid: number) => void;
+}) {
   const { money } = useApp();
   const { openPlayers } = useNav();
   const [selectedRoles, setSelectedRoles] = useState<string[]>(() => (target.role ? [target.role] : []));
@@ -69,11 +84,15 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
   const key = limitsKey(view.club_uid);
   const stored = loadJson<Limits | null>(key, null, (v): v is Limits | null => v === null || isLimits(v));
   const [edited, setEdited] = useState<Limits | null>(null);
-  const limits = edited ?? stored ?? suggestedLimits(club?.balance, view.club_top_wage);
+  const defaultBudget = club?.transfer_available ?? club?.transfer_budget ?? club?.balance;
+  const limits = edited ?? stored ?? suggestedLimits(defaultBudget, view.club_top_wage);
   // what is typed in a box until it is applied (Enter or leaving the box); null = show the limit as it is
   const [typed, setTyped] = useState<{ value: string | null; wage: string | null }>({ value: null, wage: null });
-  // the age, contract, listing and wonderkid filters, kept for every club
-  const [filters, setFilters] = useState<TargetFilters>(() => loadJson(FILTERS_KEY, NO_FILTERS, isTargetFilters));
+  // the age, contract, listing, wonderkid and injury filters, kept for every club
+  const [filters, setFilters] = useState<TargetFilters>(() => {
+    const loaded = loadJson(FILTERS_KEY, NO_FILTERS, isTargetFilters);
+    return { ...NO_FILTERS, ...loaded, fit_only: Boolean(loaded.fit_only) };
+  });
   const [typedAge, setTypedAge] = useState<{ min_age: string | null; max_age: string | null }>({ min_age: null, max_age: null });
   const [problem, setProblem] = useState<string | null>(null);
   const [rows, setRows] = useState<OptionRow[] | null>(null);
@@ -117,6 +136,7 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
           loan_listed: filters.loan_listed,
           wonderkid: filters.wonderkid,
           realistic_rep: realistic,
+          fit_only: filters.fit_only,
         },
       })
       .then((page) => {
@@ -217,12 +237,26 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
         <h3>
           Transfer Targets <span className="muted">· {target.position}</span>
         </h3>
-        <div className="squad-switch" role="group" aria-label="Which players">
-          {OPTION_MODES.map((o) => (
-            <button key={o.value} type="button" aria-pressed={mode === o.value} onClick={() => chooseMode(o.value)}>
-              {o.label}
+        <div className="squad-options-head-tools">
+          <div className="squad-switch" role="group" aria-label="Which players">
+            {OPTION_MODES.map((o) => (
+              <button key={o.value} type="button" aria-pressed={mode === o.value} onClick={() => chooseMode(o.value)}>
+                {o.label}
+              </button>
+            ))}
+          </div>
+          {rows !== null && rows.length > 0 && openPlayers && (
+            <button
+              type="button"
+              className="link-button squad-see-all-head"
+              onClick={() => {
+                const ask = targetPlayersAsk(effectiveTarget, realistic, limits, filters, view.at_pa, view, view.mode === "forecast");
+                openPlayers(ask.filters, ask.columns);
+              }}
+            >
+              See all{total !== null ? ` (${total > 1000 ? "1,000+" : total})` : ""} <ArrowRightIcon />
             </button>
-          ))}
+          )}
         </div>
       </div>
       <p className="muted squad-options-hint">{targetHint(effectiveTarget, view.at_pa, view.mode)}</p>
@@ -285,6 +319,19 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
               )}
             </Fragment>
           ))}
+          {filtersActive(filters) && (
+            <button
+              type="button"
+              className="link-button squad-filter-reset"
+              onClick={() => {
+                changeFilters(NO_FILTERS);
+                setTypedAge({ min_age: null, max_age: null });
+                setProblem(null);
+              }}
+            >
+              Reset
+            </button>
+          )}
         </div>
         {realistic && (
           <div className="squad-limits">
@@ -386,7 +433,7 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.uid}>
+              <tr key={r.uid} data-dim={r.injury === "injured" || undefined}>
                 <td className="squad-who">
                   <div className="squad-who-in">
                     <Star uid={r.uid} name={r.name} />
@@ -396,6 +443,7 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
                     <button type="button" className="link-button" onClick={() => onOpen(r.uid)}>
                       {r.name}
                     </button>
+                    <InjuryTag facts={r} />
                   </div>
                 </td>
                 <td className="squad-club-cell">
@@ -404,7 +452,17 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
                   ) : (
                     <span className="squad-club-in">
                       <Badge kind="club" uid={r.club_uid} className="squad-club-pic" />
-                      <span className="squad-club-name">{r.club_name}</span>
+                      {onOpenClub ? (
+                        <button
+                          type="button"
+                          className="link-button squad-club-name"
+                          onClick={() => onOpenClub(r.club_uid!)}
+                        >
+                          {r.club_name}
+                        </button>
+                      ) : (
+                        <span className="squad-club-name">{r.club_name}</span>
+                      )}
                     </span>
                   )}
                 </td>
@@ -422,21 +480,6 @@ export function BetterOptions({ target, roles = [], view, club, onOpen }: { targ
           </tbody>
         </table>
         </div>
-      )}
-
-      {rows !== null && rows.length > 0 && openPlayers && (
-        <p className="squad-see-all">
-          <button
-            type="button"
-            className="link-button"
-            onClick={() => {
-              const ask = targetPlayersAsk(effectiveTarget, realistic, limits, filters, view.at_pa, view, view.mode === "forecast");
-              openPlayers(ask.filters, ask.columns);
-            }}
-          >
-            See all in Players{total !== null ? ` (${total > 1000 ? "1,000+" : total})` : ""} <ArrowRightIcon />
-          </button>
-        </p>
       )}
     </section>
   );

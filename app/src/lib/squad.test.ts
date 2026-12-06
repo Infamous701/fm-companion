@@ -1,8 +1,8 @@
-import type { OtherPosition, SlotPick } from "../bindings";
+import type { DepthEntry, OtherPosition, SlotPick } from "../bindings";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MONEY, type MoneySetting } from "./money";
 import { POSITION_SPOTS } from "./pitch";
-import { awayCount, awayText, awayTitle, bestAtHome, NO_XI_TEXT, noXiPicked, NOT_PICKED_TEXT, notPicked, loanedInText, loanedInTitle, filterDepth, coverLabel, DEPTH_SHOWN, depthEntryTeamLabel, depthRows, depthTeamGroups, filterDepthByStatus, filterDepthByTeams, keepSlot, ageFromText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_DEPTH_STATUS, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, targetPlayersAsk, TARGETS_SHOWN, toggleDepthTeam, toggleRole, limitsKey, limitText, OPTION_MODES, savedLabel, scoreHeading, tacticSourceText, shortRoleName, slotEmptyText, slotSpots, SQUAD_VIEWS, suggestedLimits } from "./squad";
+import { awayCount, awayText, awayTitle, bestAtHome, NO_XI_TEXT, noXiPicked, NOT_PICKED_TEXT, notPicked, loanedInText, loanedInTitle, filterDepth, coverLabel, DEPTH_SHOWN, depthEntryTeamLabel, depthRows, depthTeamGroups, filterDepthByStatus, filterDepthByTeams, keepSlot, ageFromText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_DEPTH_STATUS, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, targetPlayersAsk, TARGETS_SHOWN, toggleDepthTeam, toggleRole, limitsKey, limitText, OPTION_MODES, savedLabel, scoreHeading, tacticSourceText, shortRoleName, slotEmptyText, slotSpots, sortDepth, SQUAD_VIEWS, suggestedLimits } from "./squad";
 
 describe("slotSpots", () => {
   it("puts a lone position on its spot", () => {
@@ -279,8 +279,8 @@ describe("filters on the targets", () => {
     expect(isTargetFilters(null)).toBe(false);
     expect(isTargetFilters({ min_age: null })).toBe(false);
   });
-  it("offers wonderkids, contract ending, transfer listed and loan listed", () => {
-    expect(FILTER_TOGGLES.map((t) => t.label)).toEqual(["Wonderkids", "Contract ending", "Transfer listed", "Loan listed"]);
+  it("offers wonderkids, contract ending, transfer listed, loan listed and fit only", () => {
+    expect(FILTER_TOGGLES.map((t) => t.label)).toEqual(["Wonderkids", "Contract ending", "Transfer listed", "Loan listed", "Fit only"]);
   });
 });
 
@@ -350,7 +350,7 @@ describe("better options", () => {
         { position: "ST", role: "Poacher", bar: 17.44 },
         true,
         l,
-        { min_age: 18, max_age: 24, contract_ending: false, contract_ending_months: 12, transfer_listed: true, loan_listed: true, wonderkid: true },
+        { min_age: 18, max_age: 24, contract_ending: false, contract_ending_months: 12, transfer_listed: true, loan_listed: true, wonderkid: true, fit_only: false },
         false,
       ),
     ).toEqual({
@@ -408,6 +408,27 @@ describe("better options", () => {
       ],
       columns: ["role_forecast.ST.Poacher"],
     });
+  });
+
+  it("forwards fit_only as an injury filter", () => {
+    const ask = targetPlayersAsk(
+      { position: "ST", role: "Poacher", bar: 16 },
+      false,
+      { value: null, wage: null },
+      { ...NO_FILTERS, fit_only: true },
+      false,
+    );
+    expect(ask.filters).toContainEqual({ field: "injury", op: "in", value: ["returning", "fit"] });
+  });
+
+  it("sorts Squad Depth rows by each column with nulls last", () => {
+    const row = (uid: number, score: number, age: number | null, ability: number, contract_expires: string | null) =>
+      ({ uid, score, age, ability, value: null, wage: null, contract_expires }) as unknown as DepthEntry;
+    const rows = [row(1, 15.0, 28, 140, "2028-06-30"), row(2, 17.5, 20, 155, null), row(3, 16.0, null, 150, "2027-06-30")];
+    expect(sortDepth(rows, "score", true).map((r) => r.uid)).toEqual([2, 3, 1]);
+    expect(sortDepth(rows, "age", false).map((r) => r.uid)).toEqual([2, 1, 3]);
+    expect(sortDepth(rows, "contract", false).map((r) => r.uid)).toEqual([3, 1, 2]);
+    expect(sortDepth(rows, "ability", true).map((r) => r.uid)).toEqual([2, 3, 1]);
   });
 
   it("keeps the limits per club", () => {

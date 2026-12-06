@@ -874,6 +874,26 @@
 .squad-contract-win button:hover:not([aria-checked="true"]) {
   color: var(--text);
 }
+.squad-options-head-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.squad-see-all-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.squad-filter-reset {
+  padding: 2px 4px;
+  font-size: 0.78rem;
+}
+button.squad-club-name {
+  text-align: left;
+}
 .squad-sort-btn {
   padding: 0;
   border: 0;

@@ -362,9 +362,49 @@ export function limitText(pounds: number | null, key: "value" | "wage", money: M
   return pounds === null ? "" : abbreviate(pounds * unitsPerPound(key, money));
 }
 
-/** Where the limits start for a club with nothing stored: its balance (when there is money) and its highest wage. */
-export function suggestedLimits(balance: number | null | undefined, topWage: number | null | undefined): Limits {
-  return { value: balance != null && balance > 0 ? balance : null, wage: topWage ?? null };
+/** Where the limits start for a club with nothing stored: its available transfer budget (or balance when unread) and its highest wage. */
+export function suggestedLimits(budgetOrBalance: number | null | undefined, topWage: number | null | undefined): Limits {
+  return { value: budgetOrBalance != null && budgetOrBalance > 0 ? budgetOrBalance : null, wage: topWage ?? null };
+}
+
+/** Sortable columns for the Squad Depth table. */
+export type DepthOrder = "score" | "age" | "value" | "wage" | "contract" | "ability";
+export const isDepthOrder = (v: unknown): v is DepthOrder =>
+  v === "score" || v === "age" || v === "value" || v === "wage" || v === "contract" || v === "ability";
+export const defaultDepthDesc = (o: DepthOrder): boolean => o === "score" || o === "ability";
+
+/** Sorts Squad Depth rows by `order` (nulls always last; ties by role score descending, then uid). */
+export function sortDepth(rows: DepthEntry[], order: DepthOrder, desc: boolean): DepthEntry[] {
+  const dir = desc ? -1 : 1;
+  const cmpNum = (a: number | null, b: number | null): number => {
+    if (a == null && b == null) return 0;
+    if (a == null) return 1;
+    if (b == null) return -1;
+    return (a - b) * dir;
+  };
+  const cmpStr = (a: string | null, b: string | null): number => {
+    if (!a && !b) return 0;
+    if (!a) return 1;
+    if (!b) return -1;
+    return a.localeCompare(b) * dir;
+  };
+  return [...rows].sort((a, b) => {
+    const primary =
+      order === "score"
+        ? (a.score - b.score) * dir
+        : order === "ability"
+        ? (a.ability - b.ability) * dir
+        : order === "age"
+        ? cmpNum(a.age, b.age)
+        : order === "value"
+        ? cmpNum(a.value, b.value)
+        : order === "wage"
+        ? cmpNum(a.wage, b.wage)
+        : cmpStr(a.contract_expires, b.contract_expires);
+    if (primary !== 0) return primary;
+    const byScore = b.score - a.score;
+    return byScore !== 0 ? byScore : a.uid - b.uid;
+  });
 }
 
 /** The rating a player needs at a position to count there (the store's `MIN_SQUAD_RATING`: the game's Accomplished). */
@@ -429,6 +469,9 @@ export function targetPlayersAsk(
   } else if (extra.loan_listed) {
     filters.push({ field: "listing", op: "in", value: ["loan", "both"] });
   }
+  if (extra.fit_only) {
+    filters.push({ field: "injury", op: "in", value: ["returning", "fit"] });
+  }
   return {
     filters,
     columns: rlist.length > 0 ? rlist.map((r) => `${rolePrefix}.${target.position}.${r}`) : undefined,
@@ -452,6 +495,7 @@ export interface TargetFilters {
   transfer_listed: boolean;
   loan_listed: boolean;
   wonderkid: boolean;
+  fit_only: boolean;
 }
 
 export const NO_FILTERS: TargetFilters = {
@@ -462,6 +506,7 @@ export const NO_FILTERS: TargetFilters = {
   transfer_listed: false,
   loan_listed: false,
   wonderkid: false,
+  fit_only: false,
 };
 export const FILTERS_KEY = "squad.targetFilters";
 
@@ -471,10 +516,11 @@ export const FILTER_TOGGLES = [
   { key: "contract_ending", label: "Contract ending", hint: "The contract ends within the chosen window (a free agent has none)" },
   { key: "transfer_listed", label: "Transfer listed", hint: "Listed for transfer by their club" },
   { key: "loan_listed", label: "Loan listed", hint: "Listed for loan by their club" },
+  { key: "fit_only", label: "Fit only", hint: "Leave out currently injured players (players back in training still show)" },
 ] as const;
 
 export function isTargetFilters(v: unknown): v is TargetFilters {
-  const o = v as TargetFilters | null;
+  const o = v as Partial<TargetFilters> | null;
   const age = (x: unknown) => x === null || (typeof x === "number" && Number.isInteger(x));
   const win = (x: unknown) => x === 6 || x === 12 || x === 24;
   return (
@@ -483,7 +529,8 @@ export function isTargetFilters(v: unknown): v is TargetFilters {
     age(o.min_age) &&
     age(o.max_age) &&
     win(o.contract_ending_months) &&
-    [o.contract_ending, o.transfer_listed, o.loan_listed, o.wonderkid].every((b) => typeof b === "boolean")
+    [o.contract_ending, o.transfer_listed, o.loan_listed, o.wonderkid].every((b) => typeof b === "boolean") &&
+    (o.fit_only === undefined || typeof o.fit_only === "boolean")
   );
 }
 
@@ -497,7 +544,7 @@ export function ageFromText(text: string): { age: number | null } | { err: strin
 
 /** Whether any of the filters is on. */
 export const filtersActive = (f: TargetFilters): boolean =>
-  f.min_age !== null || f.max_age !== null || f.contract_ending || f.transfer_listed || f.loan_listed || f.wonderkid;
+  f.min_age !== null || f.max_age !== null || f.contract_ending || f.transfer_listed || f.loan_listed || f.wonderkid || f.fit_only;
 
 /** "+0.7": how far above the starter a player scores; nothing when the slot has no starter. */
 export function gapLabel(score: number, starter: number | null): string {

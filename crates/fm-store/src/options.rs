@@ -4,7 +4,8 @@
 use rusqlite::{params, params_from_iter, types::Value as SqlValue, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
-use crate::squad::MIN_SQUAD_RATING;
+use crate::query::{days_until, INJURY_ROW};
+use crate::squad::{injury_status, MIN_SQUAD_RATING};
 use crate::{Result, Store, StoreError};
 
 /// Most rows one query may ask for.
@@ -59,6 +60,9 @@ pub struct OptionFilters {
     /// (based on 10-season FM27 transfer willingness floors by contract status and age).
     #[serde(default)]
     pub realistic_rep: bool,
+    /// Exclude players currently injured (before their return date; players back in training count as fit).
+    #[serde(default)]
+    pub fit_only: bool,
 }
 
 /// What to look for: players rated 15+ at `position` whose score in `role` is above `above`.
@@ -120,6 +124,13 @@ pub struct OptionRow {
     /// Pounds a week.
     pub wage: Option<i64>,
     pub contract_expires: Option<String>,
+    /// `injured` or `returning` at the in-game date (schema version 28); `None` when fit.
+    pub injury: Option<String>,
+    pub injury_name: Option<String>,
+    pub injury_return: Option<String>,
+    pub injury_fit: Option<String>,
+    /// Days until he returns from injury, at the in-game date; `None` once back in training, and when fit.
+    pub injury_days: Option<i64>,
 }
 
 /// One page of better options with the total matching count before `limit`.
@@ -206,7 +217,7 @@ impl Store {
             ),
             many => {
                 let placeholders = (0..many.len())
-                    .map(|i| format!("?{}", 17 + i))
+                    .map(|i| format!("?{}", 18 + i))
                     .collect::<Vec<_>>()
                     .join(", ");
                 (
@@ -288,12 +299,17 @@ impl Store {
                     WHEN c.expires_on IS NOT NULL AND c.expires_on <= date(?15, '+1 year') THEN 650
                     WHEN ({age}) <= 21 THEN 0
                     ELSE 450
-               END)"
+               END)
+               AND (?17 = 0 OR NOT EXISTS (
+                    SELECT 1 FROM player_injury pi
+                    WHERE pi.person_uid = r.person_uid
+                      AND date(pi.start_date, '+' || pi.days_to_return || ' days') > ?15
+               ))"
         );
         let sql = format!(
             "SELECT r.person_uid, pe.display_name, {age}, pe.nation_uid, c.club_uid, cl.name,
                     r.score, r.score_at_pa, {eff}, pl.value, c.weekly_wage, c.expires_on, r.role,
-                    pl.current_ability, pl.potential_ability
+                    pl.current_ability, pl.potential_ability, {INJURY_ROW}
              {from_where}
              ORDER BY {order_sql}
              LIMIT ?9",
@@ -313,8 +329,9 @@ impl Store {
             contract_window.map(SqlValue::Text).unwrap_or(SqlValue::Null),
             SqlValue::Integer(listing_mode),
             SqlValue::Integer(i64::from(q.filters.wonderkid)),
-            SqlValue::Text(today),
+            SqlValue::Text(today.clone()),
             my_rep.map(SqlValue::Integer).unwrap_or(SqlValue::Null),
+            SqlValue::Integer(i64::from(q.filters.fit_only)),
         ];
         for r in extra_roles {
             bind_params.push(SqlValue::Text((*r).to_string()));
@@ -325,6 +342,9 @@ impl Store {
             |r| {
                 let shown: f64 = r.get(8)?;
                 let (ca_val, pa_val): (i64, i64) = (r.get(13)?, r.get(14)?);
+                let inj_name: Option<String> = r.get(15)?;
+                let inj_return: Option<String> = r.get(16)?;
+                let inj_fit: Option<String> = r.get(17)?;
                 Ok(OptionRow {
                     uid: r.get(0)?,
                     name: r.get(1)?,
@@ -340,6 +360,11 @@ impl Store {
                     value: r.get(9)?,
                     wage: r.get(10)?,
                     contract_expires: r.get(11)?,
+                    injury: injury_status(&inj_return, &today),
+                    injury_name: inj_name,
+                    injury_days: days_until(inj_return.as_deref(), &today),
+                    injury_return: inj_return,
+                    injury_fit: inj_fit,
                 })
             },
         )?;

@@ -250,6 +250,7 @@ pub struct ClubRow {
     /// Transfer budget in pounds; wage budget in pounds per week (read from the game, not yet checked against its
     /// Finances screen: layout `club_budget`).
     pub transfer_budget: Option<i64>,
+    pub transfer_available: Option<i64>,
     pub wage_budget: Option<i64>,
     /// The first team's captain and vice captain, if they are people in the database.
     pub captain_uid: Option<u32>,
@@ -715,7 +716,7 @@ const CLUB_SPEC: Spec = Spec {
              cn.name, cn.short_name, c.professional_status, c.training_facilities, c.youth_facilities,
              c.academy_coaching, c.youth_recruitment, c.balance,
              cap.person_uid, cap.display_name, vc.person_uid, vc.display_name, c.reputation_level,
-             c.nation_uid, ft.competition_uid, c.transfer_budget, c.wage_budget",
+             c.nation_uid, ft.competition_uid, c.transfer_budget, c.transfer_available, c.wage_budget",
     attributes: None,
     positions: false,
     personality: false,
@@ -2070,7 +2071,8 @@ impl Store {
                 nation_uid: r.get(24)?,
                 competition_uid: r.get(25)?,
                 transfer_budget: r.get(26)?,
-                wage_budget: r.get(27)?,
+                transfer_available: r.get(27)?,
+                wage_budget: r.get(28)?,
                 extra: BTreeMap::new(),
             })
         })

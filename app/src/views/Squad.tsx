@@ -7,7 +7,8 @@ import { CompareTrayBar } from "../components/CompareTray";
 import { Dropdown } from "../components/Dropdown";
 import { Drawer } from "../components/Drawer";
 import { InjuryTag } from "../components/InjuryTag";
-import { OpenPerson } from "../components/ClubProfileView";
+import { OpenPerson, OpenPlace } from "../components/ClubProfileView";
+import { Star } from "../components/Star";
 import { SquadAnalysis } from "../components/SquadAnalysis";
 import { SquadHeader, type SquadTab } from "../components/SquadHeader";
 import { SquadOverview, type BestXiLoad } from "../components/SquadOverview";
@@ -31,6 +32,7 @@ import { formatScore } from "../lib/roles";
 import {
   CONTRACT_WINDOWS,
   coverLabel,
+  defaultDepthDesc,
   depthEntryTeamLabel,
   depthTeamGroups,
   awayCount,
@@ -40,6 +42,7 @@ import {
   loanedInTitle,
   filterDepth,
   isAway,
+  isDepthOrder,
   NEEDS_RESCAN_TEXT,
   NO_CLUB_TEXT,
   NO_DEPTH_STATUS,
@@ -49,10 +52,12 @@ import {
   otherTarget,
   resolvePick,
   roleTarget,
+  sortDepth,
   tacticSourceText,
   slotEmptyText,
   slotTarget,
   toggleDepthTeam,
+  type DepthOrder,
   type DepthStatusFilters,
   type Picked,
   type SquadViewChoice,
@@ -78,6 +83,8 @@ const STAFF_CATEGORY_KEY = "squad.staff.category";
 const ANALYSIS_BACKLINE_KEY = "squad.analysis.backLine";
 const ANALYSIS_ASYMMETRIC_KEY = "squad.analysis.asymmetric";
 const DEPTH_STATUS_KEY = "squad.depth.status";
+const DEPTH_ORDER_KEY = "squad.depth.order";
+const DEPTH_ORDER_DESC_KEY = "squad.depth.orderDesc";
 const isView = (v: unknown): v is SquadViewChoice => v === "now" || v === "forecast" || v === "pa";
 const isTab = (v: unknown): v is SquadTab => v === "overview" || v === "players" || v === "analysis" || v === "staff";
 const isPanel = (v: unknown): v is "depth" | "options" => v === "depth" || v === "options";
@@ -151,6 +158,7 @@ export function Squad() {
     loadJson(SELECTED_KEY, { index: 0, position: null, other: false }, isPicked),
   );
   const [openPerson, setOpenPerson] = useState<{ kind: "player" | "staff"; uid: number } | null>(null);
+  const [openClub, setOpenClub] = useState<number | null>(null);
   // the panel under the club card: who covers the slot, or who could replace the starter
   const [panel, setPanel] = useState<"depth" | "options">(() => loadJson(PANEL_KEY, "depth", isPanel));
   const [staffCategory, setStaffCategory] = useState<StaffCategoryTab>(() =>
@@ -549,7 +557,14 @@ export function Squad() {
             onPanel={choosePanel}
             depthStatus={depthStatus}
             onDepthStatus={chooseDepthStatus}
-            onOpen={(uid) => setOpenPerson({ kind: "player", uid })}
+            onOpen={(uid) => {
+              setOpenClub(null);
+              setOpenPerson({ kind: "player", uid });
+            }}
+            onOpenClub={(uid) => {
+              setOpenPerson(null);
+              setOpenClub(uid);
+            }}
           />
         </div>
       )}
@@ -559,6 +574,11 @@ export function Squad() {
           onClose={() => setOpenPerson(null)}
         >
           <OpenPerson person={openPerson} />
+        </Drawer>
+      )}
+      {openClub !== null && (
+        <Drawer title="Club profile" onClose={() => setOpenClub(null)}>
+          <OpenPlace place={{ kind: "club", uid: openClub }} />
         </Drawer>
       )}
     </div>
@@ -672,6 +692,45 @@ function DepthFilters({
   );
 }
 
+function DepthTableHead({
+  abilityLabel,
+  order,
+  orderDesc,
+  onOrder,
+}: {
+  abilityLabel: string;
+  order: DepthOrder;
+  orderDesc: boolean;
+  onOrder: (next: DepthOrder) => void;
+}) {
+  const sortTh = (col: DepthOrder, label: string, cls: string) => (
+    <th className={cls} aria-sort={order === col ? (orderDesc ? "descending" : "ascending") : "none"}>
+      <button
+        type="button"
+        className={order === col ? "squad-sort-btn on" : "squad-sort-btn"}
+        title={`Sort by ${label.toLowerCase()} (click again to reverse)`}
+        onClick={() => onOrder(col)}
+      >
+        {label}
+        {order === col ? (orderDesc ? " ↓" : " ↑") : ""}
+      </button>
+    </th>
+  );
+  return (
+    <thead>
+      <tr>
+        <th>Player</th>
+        {sortTh("age", "Age", "num")}
+        {sortTh("value", "Value", "num")}
+        {sortTh("wage", "Wage", "num")}
+        {sortTh("contract", "Contract", "squad-contract")}
+        {sortTh("ability", abilityLabel, "num")}
+        {sortTh("score", "Role Rating", "num")}
+      </tr>
+    </thead>
+  );
+}
+
 /** The club's players at a position, ranked; nobody starts here (a position the tactic does not use, or one role picked). */
 function RankPanel({
   position,
@@ -683,6 +742,9 @@ function RankPanel({
   gameDate,
   status,
   onStatus,
+  order,
+  orderDesc,
+  onOrder,
   rolePicker,
   onOpen,
 }: {
@@ -695,12 +757,15 @@ function RankPanel({
   gameDate?: string;
   status: DepthStatusFilters;
   onStatus: (next: DepthStatusFilters) => void;
+  order: DepthOrder;
+  orderDesc: boolean;
+  onOrder: (next: DepthOrder) => void;
   rolePicker?: React.ReactNode;
   onOpen: (uid: number) => void;
 }) {
   const { money } = useApp();
   const [teams, setTeams] = useState<string[]>([]);
-  const rows = filterDepth(depth, teams, status, gameDate);
+  const rows = sortDepth(filterDepth(depth, teams, status, gameDate), order, orderDesc);
   const abilityLabel = mode === "forecast" ? "3Y" : atPa ? "PA" : "CA";
   return (
     <section className="card squad-depth" aria-label={`Squad at ${position}`}>
@@ -718,22 +783,13 @@ function RankPanel({
       ) : (
         <div className="squad-table-scroll">
         <table className="squad-table">
-          <thead>
-            <tr>
-              <th>Player</th>
-              <th className="num">Age</th>
-              <th className="num">Value</th>
-              <th className="num">Wage</th>
-              <th className="squad-contract">Contract</th>
-              <th className="num">{abilityLabel}</th>
-              <th className="num">Role Rating</th>
-            </tr>
-          </thead>
+          <DepthTableHead abilityLabel={abilityLabel} order={order} orderDesc={orderDesc} onOrder={onOrder} />
           <tbody>
             {rows.map((e) => (
               <tr key={e.uid} data-dim={!e.first_team || isAway(e) || e.injury === "injured"}>
                 <td className="squad-who">
                   <div className="squad-who-in">
+                    <Star uid={e.uid} name={e.name} />
                     <CompareButton uid={e.uid} name={e.name} kind="player" />
                     <ListPhoto uid={e.uid} name={e.name} />
                     <ListBadge kind="nation" uid={e.nation_uid} />
@@ -741,8 +797,8 @@ function RankPanel({
                       {e.name}
                     </button>
                     {e.starts_at !== null && slots[e.starts_at] && (
-                      <span className="squad-tag starts" title="He starts in your XI, at another position">
-                        Starts at {slots[e.starts_at].position}
+                      <span className="squad-tag starts" title="In your XI, at another position">
+                        My XI ({slots[e.starts_at].position})
                       </span>
                     )}
                     {loanedInText(e) && (
@@ -794,6 +850,7 @@ function SidePanels({
   depthStatus,
   onDepthStatus,
   onOpen,
+  onOpenClub,
 }: {
   view: SquadView;
   club: ClubRow | null;
@@ -804,11 +861,23 @@ function SidePanels({
   depthStatus: DepthStatusFilters;
   onDepthStatus: (next: DepthStatusFilters) => void;
   onOpen: (uid: number) => void;
+  onOpenClub: (uid: number) => void;
 }) {
   const { dataVersion } = useApp();
   const position = other ? other.position : (slot?.position ?? "");
   const [role, setRole] = useState<string | null>(null);
   const [roles, setRoles] = useState<string[]>([]);
+  const [depthOrder, setDepthOrder] = useState<DepthOrder>(() => loadJson(DEPTH_ORDER_KEY, "score", isDepthOrder));
+  const [depthOrderDesc, setDepthOrderDesc] = useState<boolean>(() =>
+    loadJson(DEPTH_ORDER_DESC_KEY, defaultDepthDesc(loadJson(DEPTH_ORDER_KEY, "score", isDepthOrder)), isBool),
+  );
+  const chooseDepthOrder = (next: DepthOrder) => {
+    const nextDesc = depthOrder === next ? !depthOrderDesc : defaultDepthDesc(next);
+    saveJson(DEPTH_ORDER_KEY, next);
+    saveJson(DEPTH_ORDER_DESC_KEY, nextDesc);
+    setDepthOrder(next);
+    setDepthOrderDesc(nextDesc);
+  };
   // the rows of the picked role, with what they were read for: a result for another role, view or scan is not shown
   const [chosen, setChosen] = useState<{ role: string; mode: SquadMode; version: number; rows: DepthEntry[] } | null>(null);
 
@@ -871,19 +940,19 @@ function SidePanels({
       <div className="squad-col-depth">
         {role !== null ? (
           ready ? (
-            <RankPanel position={position} note={`as ${role}`} depth={ready.rows} slots={view.slots} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} status={depthStatus} onStatus={onDepthStatus} rolePicker={rolePicker} onOpen={onOpen} />
+            <RankPanel position={position} note={`as ${role}`} depth={ready.rows} slots={view.slots} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} status={depthStatus} onStatus={onDepthStatus} order={depthOrder} orderDesc={depthOrderDesc} onOrder={chooseDepthOrder} rolePicker={rolePicker} onOpen={onOpen} />
           ) : (
             <p className="muted">Looking…</p>
           )
         ) : other ? (
-          <RankPanel position={other.position} note="not in your formation" depth={other.depth} slots={view.slots} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} status={depthStatus} onStatus={onDepthStatus} rolePicker={rolePicker} onOpen={onOpen} />
+          <RankPanel position={other.position} note="not in your formation" depth={other.depth} slots={view.slots} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} status={depthStatus} onStatus={onDepthStatus} order={depthOrder} orderDesc={depthOrderDesc} onOrder={chooseDepthOrder} rolePicker={rolePicker} onOpen={onOpen} />
         ) : (
-          slot && <DepthPanel key={slot.index} slot={slot} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} status={depthStatus} onStatus={onDepthStatus} rolePicker={rolePicker} onOpen={onOpen} />
+          slot && <DepthPanel key={slot.index} slot={slot} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} status={depthStatus} onStatus={onDepthStatus} order={depthOrder} orderDesc={depthOrderDesc} onOrder={chooseDepthOrder} rolePicker={rolePicker} onOpen={onOpen} />
         )}
       </div>
       <div className="squad-col-options">
         {target ? (
-          <BetterOptions key={`${view.club_uid}-${position}-${role ?? "auto"}-${dataVersion}`} target={target} roles={roles} view={view} club={club} onOpen={onOpen} />
+          <BetterOptions key={`${view.club_uid}-${position}-${role ?? "auto"}-${dataVersion}`} target={target} roles={roles} view={view} club={club} onOpen={onOpen} onOpenClub={onOpenClub} />
         ) : (
           <p className="muted">Looking…</p>
         )}
@@ -899,6 +968,9 @@ function DepthPanel({
   gameDate,
   status,
   onStatus,
+  order,
+  orderDesc,
+  onOrder,
   rolePicker,
   onOpen,
 }: {
@@ -908,12 +980,15 @@ function DepthPanel({
   gameDate?: string;
   status: DepthStatusFilters;
   onStatus: (next: DepthStatusFilters) => void;
+  order: DepthOrder;
+  orderDesc: boolean;
+  onOrder: (next: DepthOrder) => void;
   rolePicker?: React.ReactNode;
   onOpen: (uid: number) => void;
 }) {
   const { money } = useApp();
   const [teams, setTeams] = useState<string[]>([]);
-  const rows = filterDepth(slot.depth, teams, status, gameDate);
+  const rows = sortDepth(filterDepth(slot.depth, teams, status, gameDate), order, orderDesc);
   const abilityLabel = mode === "forecast" ? "3Y" : atPa ? "PA" : "CA";
   const coverTone = slot.cover === "Covered" ? "covered" : slot.cover === "Thin" ? "thin" : "missing";
   const coverText = slot.cover === "Covered" ? "Covered" : slot.cover === "Thin" ? "Thin" : "No depth";
@@ -943,22 +1018,13 @@ function DepthPanel({
       ) : (
         <div className="squad-table-scroll">
         <table className="squad-table">
-          <thead>
-            <tr>
-              <th>Player</th>
-              <th className="num">Age</th>
-              <th className="num">Value</th>
-              <th className="num">Wage</th>
-              <th className="squad-contract">Contract</th>
-              <th className="num">{abilityLabel}</th>
-              <th className="num">Role Rating</th>
-            </tr>
-          </thead>
+          <DepthTableHead abilityLabel={abilityLabel} order={order} orderDesc={orderDesc} onOrder={onOrder} />
           <tbody>
             {rows.map((e) => (
               <tr key={e.uid} data-starter={e.starter} data-dim={!e.first_team || isAway(e) || e.injury === "injured"}>
                 <td className="squad-who">
                   <div className="squad-who-in">
+                    <Star uid={e.uid} name={e.name} />
                     <CompareButton uid={e.uid} name={e.name} kind="player" />
                     <ListPhoto uid={e.uid} name={e.name} />
                     <ListBadge kind="nation" uid={e.nation_uid} />
@@ -982,7 +1048,7 @@ function DepthPanel({
                         className="squad-tag"
                         title={
                           e.starter
-                            ? `Starts, but is in ${depthEntryTeamLabel(e)}`
+                            ? `In your XI, but is in ${depthEntryTeamLabel(e)}`
                             : depthEntryTeamLabel(e)
                         }
                       >

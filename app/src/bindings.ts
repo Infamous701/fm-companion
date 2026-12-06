@@ -279,7 +279,7 @@ balance: number | null,
  * Transfer budget in pounds; wage budget in pounds per week (read from the game, not yet checked against its
  * Finances screen: layout `club_budget`).
  */
-transfer_budget: number | null, wage_budget: number | null, 
+transfer_budget: number | null, transfer_available: number | null, wage_budget: number | null, 
 /**
  * The first team's captain and vice captain, if they are people in the database.
  */
@@ -1031,7 +1031,11 @@ wonderkid: boolean,
  * Filter out players whose reputation is above what the user's club can realistically sign
  * (based on 10-season FM27 transfer willingness floors by contract status and age).
  */
-realistic_rep: boolean, };
+realistic_rep: boolean, 
+/**
+ * Exclude players currently injured (before their return date; players back in training count as fit).
+ */
+fit_only: boolean, };
 
 export type OptionsPage = { rows: Array<OptionRow>, total: number, };
 
@@ -1107,7 +1111,15 @@ value: number | null,
 /**
  * Pounds a week.
  */
-wage: number | null, contract_expires: string | null, };
+wage: number | null, contract_expires: string | null, 
+/**
+ * `injured` or `returning` at the in-game date (schema version 28); `None` when fit.
+ */
+injury: string | null, injury_name: string | null, injury_return: string | null, injury_fit: string | null, 
+/**
+ * Days until he returns from injury, at the in-game date; `None` once back in training, and when fit.
+ */
+injury_days: number | null, };
 
 export type StaffAreaStatus = "missing" | "thin" | "covered";
 
