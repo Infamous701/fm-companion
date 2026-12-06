@@ -47,9 +47,11 @@ describe("scan bar", () => {
   });
 
   it("flags warnings without calling it a failure", () => {
-    const v = describeScan({ ...idle, last: finished({ warnings: ["x"] }) })!;
+    const said = "Season statistics could not be read this time, so Top Performers and the season columns are empty until the next scan.";
+    const v = describeScan({ ...idle, last: finished({ warnings: [said] }) })!;
     expect(v.tone).toBe("info");
-    expect(v.detail).toContain("1 warning(s)");
+    expect(v.detail).toContain(said);
+    expect(v.detail).not.toContain("app.log");
   });
 
   it("treats a game that is not running as information, and a failure as a problem", () => {

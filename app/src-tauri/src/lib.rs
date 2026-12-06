@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use fm_layout::LayoutSet;
 use fm_store::{
     AtPa, ClubProfile, ClubRow, DbSummary, DepthEntry, FieldDef, Page, PersonHit, PersonLists, PlaceHit, PlayerProfile, PlayerRow, PlayerVsLeague, Preset, PresetDef, Query,
-    Shortlist, ShortlistEntry, SimilarPlayer, SimilarPlayersQuery, SquadAnalysisOptions, SquadAnalysisView, SquadMode, SquadSelection, SquadView, StaffOptionRow, StaffOptionsQuery, StaffProfile, StaffRow, StaffSquadView,
+    Shortlist, ShortlistEntry, SimilarPlayer, SimilarPlayersQuery, SquadAnalysisOptions, SquadAnalysisView, SquadMode, SquadOverview, SquadSelection, SquadView, StaffOptionRow, StaffOptionsQuery, StaffProfile, StaffRow, StaffSquadView,
     OptionsPage, OptionsQuery, Store, Subject, Suggested,
 };
 use serde::Serialize;
@@ -335,6 +335,12 @@ fn squad_analysis(
         ..Default::default()
     });
     with_store(&state, |s| db(s.squad_analysis_with_options(&opts)))
+}
+
+/// Finances and contracts, injuries and best youth for the user's club (the Squad Overview tab).
+#[tauri::command]
+fn squad_overview(state: tauri::State<AppState>) -> Result<Option<SquadOverview>, String> {
+    with_store(&state, |s| db(s.squad_overview()))
 }
 
 /// Backroom staff coverage overview for the user's club.
@@ -718,6 +724,7 @@ pub fn run() {
             club_profile,
             squad,
             squad_analysis,
+            squad_overview,
             squad_options,
             squad_role,
             staff_squad,

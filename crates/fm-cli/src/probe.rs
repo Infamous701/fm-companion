@@ -75,9 +75,19 @@ pub struct Args {
     #[arg(long, requires = "class")]
     runs_of: Option<usize>,
 
-    /// With `--bytes-out`: dump the object the pointer at this offset (hex) of each instance leads to, instead of the instance.
+    /// With `--bytes-out`: dump the object the pointer at this offset (hex) of each instance leads to, instead of the instance. A path such as `0x18>0x20` follows several pointers.
     #[arg(long, requires = "bytes_out")]
     deref: Option<String>,
+
+    /// With `--bytes-out`: instead of the instance, write one line per element of the vector of pointers (`begin`,
+    /// `end`) at this offset (hex) of the instance (after `--deref`): `--len` bytes of what each element points to.
+    #[arg(long, requires = "bytes_out")]
+    list_at: Option<String>,
+
+    /// With `--list-at`: the key written on each line, a u32 read at this path from the instance (`0x7B8>0xC` follows
+    /// the pointer at +0x7B8 and reads at +0xC). Without it, the instance's unique id.
+    #[arg(long, requires = "list_at")]
+    key: Option<String>,
 
     /// Print the squad (names) of the national team with this ID (the nation's ID) and this team type (`--team-type`, 0 = the first).
     #[arg(long)]
@@ -313,9 +323,9 @@ pub fn run(args: &Args) -> Result<()> {
                         0 => None,
                         k => Some(&people[k - 1]).filter(|p| at - p.0 < 0x800),
                     };
-                    // the nearest object start at or before the hit (up to 0x40 back) that has an RTTI vtable: its class and our offset in it
+                    // the nearest object start at or before the hit (up to 0x200 back) that has an RTTI vtable: its class and our offset in it
                     let abi = RttiAbi::from_layout(layout)?;
-                    let class = (0..=8u64).find_map(|k| {
+                    let class = (0..=64u64).find_map(|k| {
                         let start = at.checked_sub(k * 8)?;
                         let c = class_of(s.mem.as_ref(), &range, &abi, s.mem.read_u64(start).ok()?)?;
                         let job = if c.type_name.contains("CONTRACT") { s.mem.read_u8(start + 0x26).ok().map(|j| format!(" job {j}")).unwrap_or_default() } else { String::new() };
@@ -641,17 +651,68 @@ pub fn run(args: &Args) -> Result<()> {
                 let uid_at = layout.field("object", "unique_id")?.offset.get();
                 let mut lines = String::from("address,uid,bytes\n");
                 let mut n = 0;
-                let deref = match &args.deref {
-                    Some(h) => Some(u64::from_str_radix(h.trim_start_matches("0x"), 16).with_context(|| format!("'{h}' is not a hex offset"))?),
+                // `0x18>0x20` follows the pointer at +0x18, then the one at +0x20 of its target
+                let hops = match &args.deref {
+                    Some(path) => path
+                        .split('>')
+                        .map(|h| u64::from_str_radix(h.trim().trim_start_matches("0x"), 16).with_context(|| format!("'{h}' is not a hex offset")))
+                        .collect::<Result<Vec<u64>>>()?,
+                    None => Vec::new(),
+                };
+                let parse_path = |path: &str| -> Result<Vec<u64>> {
+                    path.split('>')
+                        .map(|h| u64::from_str_radix(h.trim().trim_start_matches("0x"), 16).with_context(|| format!("'{h}' is not a hex offset")))
+                        .collect()
+                };
+                let list_at = match &args.list_at {
+                    Some(o) => Some(*parse_path(o)?.first().context("no offset given")?),
                     None => None,
                 };
+                let key_hops = match &args.key {
+                    Some(k) => {
+                        let v = parse_path(k)?;
+                        let (last, ptrs) = v.split_last().context("no offset given")?;
+                        Some((*last, ptrs.to_vec()))
+                    }
+                    None => None,
+                };
+                if list_at.is_some() {
+                    lines = String::from("address,key,element,bytes\n");
+                }
                 for &p in &slots {
-                    // the instance's own id, and the bytes of the instance or of what its pointer leads to
+                    // the instance's own id, and the bytes of the instance or of what its pointers lead to
                     let Ok(uid) = s.mem.read_u32(p + uid_at) else { continue };
-                    let at = match deref {
-                        Some(o) => match s.mem.read_u64(p + o) { Ok(t) if t != 0 => t, _ => continue },
-                        None => p,
-                    };
+                    let mut at = Some(p);
+                    for &h in &hops {
+                        at = at.and_then(|a| s.mem.read_u64(a + h).ok()).filter(|&v| v != 0);
+                    }
+                    let Some(at) = at else { continue };
+                    if let Some(list_at) = list_at {
+                        // one line per element of the vector of pointers at `--list-at`, keyed by `--key`
+                        let key = match &key_hops {
+                            Some((last, ptrs)) => {
+                                let mut a = Some(p);
+                                for &h in ptrs {
+                                    a = a.and_then(|a| s.mem.read_u64(a + h).ok()).filter(|&v| v != 0);
+                                }
+                                a.and_then(|a| s.mem.read_u32(a + last).ok())
+                            }
+                            None => Some(uid),
+                        };
+                        let Some(key) = key else { continue };
+                        let (Ok(begin), Ok(end)) = (s.mem.read_u64(at + list_at), s.mem.read_u64(at + list_at + 8)) else { continue };
+                        if end < begin || end - begin > 8 << 20 || (end - begin) % 8 != 0 {
+                            continue;
+                        }
+                        let Ok(ptrs) = s.mem.read_vec(begin, (end - begin) as usize) else { continue };
+                        for e in ptrs.chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())) {
+                            let Ok(b) = s.mem.read_vec(e, args.len) else { continue };
+                            let hex: String = b.iter().map(|x| format!("{x:02x}")).collect();
+                            lines.push_str(&format!("{p:#x},{key},{e:#x},{hex}\n"));
+                            n += 1;
+                        }
+                        continue;
+                    }
                     let Ok(b) = s.mem.read_vec(at, args.len) else { continue };
                     let hex: String = b.iter().map(|x| format!("{x:02x}")).collect();
                     lines.push_str(&format!("{p:#x},{uid},{hex}\n"));

@@ -27,6 +27,14 @@ describe("rated fields", () => {
   });
 });
 
+describe("season stats", () => {
+  it("show an average match rating with two decimals, banded as match ratings", () => {
+    expect(showValue(def("last_rating", "Rating last season"), 7.05)).toMatchObject({ text: "7.05", band: "v4" });
+    expect(showValue(def("season_rating", "Rating this season"), 6.5)).toMatchObject({ text: "6.50", band: "v2" });
+    expect(showValue(def("last_goals", "Goals last season"), 25)).toMatchObject({ text: "25", band: null });
+  });
+});
+
 describe("headings", () => {
   it("are Title Case, except for positions", () => {
     expect(headingOf(def("attr.off_the_ball", "off the ball"))).toBe("Off the Ball");

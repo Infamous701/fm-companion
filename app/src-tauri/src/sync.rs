@@ -42,6 +42,7 @@ pub struct ScanFinished {
     pub seconds: Option<f64>,
     /// The save's manager name and club, as read from the game.
     pub save: Option<String>,
+    /// What the scan could not do, as plain sentences for the user (the technical reasons are in app.log).
     pub warnings: Vec<String>,
     /// The game's version (`game_plugin.dll`), e.g. "27.1.0.0". `None` unless the scan was done.
     pub game_version: Option<String>,
@@ -214,8 +215,8 @@ pub fn run(
         }
         Progress::Line(l) => log(&format!("scan: {l}")),
         Progress::Warning(w) => {
-            log(&format!("scan WARNING: {w}"));
-            warnings.push(w);
+            log(&format!("scan WARNING: {}", w.log_line()));
+            warnings.push(w.text);
         }
     });
     let done = finished(result, warnings);

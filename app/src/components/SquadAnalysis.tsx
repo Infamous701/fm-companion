@@ -1,15 +1,16 @@
 import { useState } from "react";
-import type { BackLineFilter, FormationFit, PinnedPlayer, SquadAnalysisView, SquadMode, SquadProfile } from "../bindings";
+import type { BackLineFilter, FormationFit, PinnedPlayer, SquadAnalysisView, SquadProfile } from "../bindings";
 import { ListBadge, ListPhoto } from "./Badge";
 import { CompareButton } from "./CompareButton";
 import { Dropdown } from "./Dropdown";
-import { PitchLines } from "./PitchLines";
-import { TokenPhoto } from "./SquadPitch";
+import { FormationPreviewCard } from "./FormationPreviewCard";
 import { useApp } from "../lib/context";
 import { formatMoney, formatWage } from "../lib/money";
 import { abilityBand, ratingBand } from "../lib/ratings";
 import { formatScore } from "../lib/roles";
-import { NO_XI_ANALYSIS_TEXT, shortRoleName, slotSpots } from "../lib/squad";
+import { PINNED_INJURED_TEXT, pinnedInjuredSlot, type BestXiInjured } from "../lib/overview";
+import { InjurySwitch } from "./InjurySwitch";
+import { InjuryMark } from "./InjuryTag";
 import {
   CONCERN_CATEGORY_LABELS,
   concernCounts,
@@ -48,10 +49,9 @@ export function SquadAnalysis({
   pinned,
   onPinned,
   onOpen,
-  noXi = false,
+  injured,
+  onInjured,
 }: {
-  /** FM has no XI picked: "Your Formation" shows the best XI in the tactic's shape, and says so. */
-  noXi?: boolean;
   view: SquadAnalysisView;
   backLine: BackLineFilter;
   onBackLine: (next: BackLineFilter) => void;
@@ -60,6 +60,8 @@ export function SquadAnalysis({
   pinned: PinnedPlayer[];
   onPinned: (next: PinnedPlayer[]) => void;
   onOpen: (uid: number) => void;
+  injured: BestXiInjured;
+  onInjured: (v: BestXiInjured) => void;
 }) {
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const [concernFilter, setConcernFilter] = useState<ConcernFilter>("all");
@@ -96,18 +98,7 @@ export function SquadAnalysis({
 
   return (
     <div className="sa-view">
-      <div className="sa-top-grid" data-cols={view.current_formation ? "3" : "2"}>
-        {view.current_formation && (
-          <FormationPreviewCard
-            formation={view.current_formation}
-            heading="Your Formation"
-            rank={view.current_formation_rank}
-            mode={view.mode}
-            note={noXi ? NO_XI_ANALYSIS_TEXT : null}
-            onOpen={onOpen}
-          />
-        )}
-
+      <div className="sa-top-grid">
         <section className="card sa-formations-card" aria-label="Best formations for your squad">
           <div className="sa-formations-inner">
           <div className="sa-card-head">
@@ -132,6 +123,7 @@ export function SquadAnalysis({
                   </button>
                 ))}
               </div>
+              <InjurySwitch value={injured} onChange={onInjured} />
               <button
                 type="button"
                 className="squad-toggle"
@@ -150,9 +142,16 @@ export function SquadAnalysis({
               {pinned.map((pin) => {
                 const pl = view.squad_players.find((p) => p.uid === pin.uid);
                 if (!pl) return null;
+                const hurt = injured === "fit" ? pinnedInjuredSlot(selectedFormation, pin.uid) : null;
                 return (
-                  <span key={pin.uid} className="sa-pin-chip">
+                  <span key={pin.uid} className="sa-pin-chip" data-injured={hurt ? "true" : undefined}>
                     <span className="sa-pin-name">{pl.short_name}</span>
+                    {hurt && (
+                      <>
+                        <InjuryMark facts={hurt} />
+                        <span className="sa-pin-note muted">{PINNED_INJURED_TEXT}</span>
+                      </>
+                    )}
                     <Dropdown
                       label={`Position for ${pl.name}`}
                       value={pin.position ?? ""}
@@ -598,7 +597,6 @@ export function SquadAnalysis({
 function SquadProfileCard({ profile }: { profile: SquadProfile }) {
   const { money } = useApp();
   const maxAge = Math.max(1, ...profile.age_buckets.map((b) => b.count));
-  const maxContract = Math.max(1, ...profile.contract_buckets.map((b) => b.count));
   const { league } = profile;
 
   const fmtDelta = (d: number) => `${d > 0 ? "+" : ""}${d.toFixed(1)}`;
@@ -624,26 +622,6 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
                   className="sa-bar-fill"
                   data-tone={b.tone}
                   style={{ width: `${Math.round((b.count / maxAge) * 100)}%` }}
-                />
-              </div>
-              <span className="num">{b.count}</span>
-            </div>
-          ))}
-        </div>
-
-        <div className="sa-prof-block">
-          <div className="sa-prof-title">
-            <span>Contracts</span>
-            <span>Expiring</span>
-          </div>
-          {profile.contract_buckets.map((b) => (
-            <div key={b.label} className="sa-bar-row">
-              <span className="muted">{b.label}</span>
-              <div className="sa-bar-track">
-                <div
-                  className="sa-bar-fill"
-                  data-tone={b.tone}
-                  style={{ width: `${Math.round((b.count / maxContract) * 100)}%` }}
                 />
               </div>
               <span className="num">{b.count}</span>
@@ -765,80 +743,6 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
               {profile.composition.left_footed} / {profile.composition.right_footed} / {profile.composition.either_footed}
             </span>
           </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function FormationPreviewCard({
-  formation,
-  heading,
-  rank,
-  mode,
-  note,
-  onOpen,
-}: {
-  formation: FormationFit;
-  heading: string;
-  rank?: number | null;
-  mode: SquadMode;
-  /** A line under the heading (why the XI shown is not the user's own). */
-  note?: string | null;
-  onOpen: (uid: number) => void;
-}) {
-  const spots = slotSpots(formation.positions);
-  const modeLabel = mode === "forecast" ? "3Y Forecast" : mode === "pa" ? "At PA" : "CA";
-  return (
-    <section className="card sa-preview-card" aria-label={`${heading}: ${formation.name}`}>
-      <div className="sa-card-head">
-        <h3>
-          {heading} <span className="muted">· {formation.name}</span>
-          {rank != null && <span className="sa-rank"> #{rank}</span>}
-        </h3>
-        <span className="muted">{modeLabel}</span>
-      </div>
-      {note && <p className="muted sa-preview-note">{note}</p>}
-      <div className="sa-preview-meta">
-        <span>
-          XI Avg: <strong className={`rated ${ratingBand(formation.xi_avg)}`}>{formatScore(formation.xi_avg)}</strong>
-        </span>
-        <span>Best 11 Used: {formation.top11_fit}/11</span>
-      </div>
-      <div className="squad-pitch-wrap">
-        <div className="pitch squad-pitch" role="group" aria-label={`${formation.name} optimal XI`}>
-          <PitchLines />
-          {formation.slots.map((slot, i) => {
-            const empty = slot.uid === null;
-            const roleShort = slot.role ? shortRoleName(slot.role) : null;
-            const label =
-              slot.uid !== null && slot.name
-                ? `${slot.position}: ${slot.name}${slot.role ? ` (${slot.role})` : ""}${slot.score !== null ? ` ${formatScore(slot.score)}` : ""}`
-                : `${slot.position}: no eligible player`;
-            return (
-              <button
-                key={`${formation.name}-${slot.index}`}
-                type="button"
-                className="squad-token"
-                data-empty={empty}
-                style={{ left: `${spots[i].x}%`, top: `${spots[i].y}%` }}
-                onClick={() => slot.uid !== null && onOpen(slot.uid)}
-                title={label}
-                aria-label={label}
-              >
-                <span className="token-ring">
-                  {slot.uid !== null ? (
-                    <TokenPhoto uid={slot.uid} />
-                  ) : (
-                    <span className="token-photo token-none">{slot.position}</span>
-                  )}
-                  {slot.score !== null && <span className="token-score">{formatScore(slot.score)}</span>}
-                </span>
-                <span className="token-name">{slot.short_name ?? slot.position}</span>
-                {roleShort && <span className="token-role">{roleShort}</span>}
-              </button>
-            );
-          })}
         </div>
       </div>
     </section>

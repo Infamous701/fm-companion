@@ -121,6 +121,16 @@ function SummaryCards({ data }: { data: AppSummary }) {
             )}
           </dd>
         </dl>
+        {scan.warnings.length > 0 && (
+          <div className="notice-warn scan-warnings" role="status">
+            <p>This scan could not read everything:</p>
+            <ul>
+              {scan.warnings.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       <section className="card">

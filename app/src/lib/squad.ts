@@ -237,9 +237,6 @@ export function noXiPicked(view: { selection: "mine" | "best"; has_picked_xi: bo
 /** The line under the tactic's name on the pitch when FM has no XI picked. */
 export const NO_XI_TEXT = "No XI picked in FM";
 
-/** Under "Your Formation" on the Analysis tab when FM has no XI picked (the analysis needs an XI to judge). */
-export const NO_XI_ANALYSIS_TEXT = "No XI picked in FM: this is the best XI in your tactic's shape.";
-
 /**
  * The slot to show after the shape changes: the first slot at the position that was on show (the same position
  * in the new shape), else the first slot.

@@ -307,3 +307,22 @@ fn squad_options_speed() {
         assert!(worst_any < 250.0, "a role-less options query took {worst_any:.1} ms");
     }
 }
+
+#[test]
+#[ignore]
+fn squad_overview_speed() {
+    use fm_store::SquadMode;
+    let store = Store::open(&path()).unwrap();
+    let overview = time("squad_overview", || {
+        let o = store.squad_overview().unwrap();
+        o.map_or("no club".to_string(), |o| {
+            format!("{} expiring, {} injuries, {} youth", o.expiring.len(), o.injuries.len(), o.youth.len())
+        })
+    });
+    let analysis = time("squad_analysis (Now)", || {
+        let v = store.squad_analysis(SquadMode::Now).unwrap();
+        v.map_or("no club".to_string(), |v| format!("{} formations", v.formations.len()))
+    });
+    println!("squad_overview {overview:.1} ms, squad_analysis {analysis:.1} ms");
+    assert!(overview < 100.0, "squad_overview took {overview:.1} ms");
+}

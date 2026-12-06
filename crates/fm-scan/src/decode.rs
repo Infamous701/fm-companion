@@ -258,6 +258,9 @@ pub struct PlayerRecord {
     pub traits: Vec<(u8, String)>,
     /// The injuries he has now, in the game's order; empty when he is fit (or the layout has no injury fields).
     pub injuries: Vec<Injury>,
+    /// His row in the season statistics index (`player.stats_row`); `None` when the layout has no such field or it
+    /// cannot be read.
+    pub stats_row: Option<u32>,
     /// Unverified (layout says so): the field map's "Guide Value", whole pounds. Looks like the
     /// player's value (Mbappé £161.6M). `None` when the game stores its "not set" marker or the
     /// layout's not-for-sale marker.
@@ -523,6 +526,7 @@ pub fn decode_player(
 
     let traits = read_traits(mem, layout, r.p);
     let injuries = read_injuries(mem, layout, block);
+    let stats_row = layout.field("player", "stats_row").ok().and_then(|f| mem.read_u32(block + f.offset.get()).ok());
 
     Ok(PlayerRecord {
         uid: r.uid,
@@ -549,6 +553,7 @@ pub fn decode_player(
         youth_goals: person.youth_goals,
         traits,
         injuries,
+        stats_row,
         guide_value,
         not_for_sale,
         transfer_value,

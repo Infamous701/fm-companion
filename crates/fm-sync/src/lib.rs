@@ -3,11 +3,14 @@
 //! same code. A failed or partial scan leaves the database unchanged.
 
 pub mod scan;
+pub mod season_stats;
 pub mod session;
 pub mod tactic;
+pub mod warnings;
 
 pub use scan::{run_scan, Progress, ScanOptions, ScanOutcome, Stage};
 pub use session::Session;
+pub use warnings::ScanWarning;
 
 /// Why a scan could not even start, as opposed to failing half way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

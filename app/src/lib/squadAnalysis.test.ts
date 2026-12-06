@@ -128,6 +128,11 @@ describe("squadAnalysis helpers", () => {
       score,
       ability: null,
       cover: "Covered",
+      injury: null,
+      injury_name: null,
+      injury_return: null,
+      injury_fit: null,
+      injury_days: null,
     });
     const avg = formationLineAverages([
       mkSlot("GK", 18.0),

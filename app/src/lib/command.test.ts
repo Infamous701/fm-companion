@@ -126,7 +126,7 @@ describe("the command line", () => {
   });
 
   it("reads money in the chosen currency, and dates", () => {
-    expect(parseCommand("value -5m", DEFS, DEFAULT_MONEY).filters).toEqual([{ field: "value", op: "lte", value: 4_347_826 }]);
+    expect(parseCommand("value -5m", DEFS, DEFAULT_MONEY).filters).toEqual([{ field: "value", op: "lte", value: 4_295_164 }]);
     expect(parseCommand("wage 10k-20k", DEFS, gbp).filters).toEqual([
       { field: "wage", op: "gte", value: 10_000 },
       { field: "wage", op: "lte", value: 20_000 },

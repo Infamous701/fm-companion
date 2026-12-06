@@ -31,3 +31,16 @@ export function ratingBand(n: number): Band {
 
 /** 20, the highest a 1-20 rating can be: shown with a tinted pill as well as its colour, so it stands out. */
 export const isTopRating = (n: number): boolean => n >= 20;
+
+/** An average match rating with two decimals ("7.05"), or a dash without a rated appearance. */
+export function matchRating(r: number | null): string {
+  return r == null ? "–" : r.toFixed(2);
+}
+
+/** Bands for an average match rating: 7.50+ best, 7.00-7.49, 6.70-6.99, 6.40-6.69, under 6.40 weakest. */
+export function matchRatingBand(r: number): Band {
+  return r >= 7.5 ? "v5" : r >= 7 ? "v4" : r >= 6.7 ? "v3" : r >= 6.4 ? "v2" : "v1";
+}
+
+/** The Players list's average match rating fields (two decimals, banded by matchRatingBand). */
+export const isMatchRatingField = (key: string): boolean => key === "season_rating" || key === "last_rating";

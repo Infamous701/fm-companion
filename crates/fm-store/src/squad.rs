@@ -110,7 +110,7 @@ pub struct DepthEntry {
 }
 
 /// `injured` before the return day, `returning` from it, `None` without an injury.
-fn injury_status(return_day: &Option<String>, today: &str) -> Option<String> {
+pub(crate) fn injury_status(return_day: &Option<String>, today: &str) -> Option<String> {
     return_day.as_ref().map(|r| if r.as_str() > today { "injured" } else { "returning" }.to_string())
 }
 

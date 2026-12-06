@@ -33,6 +33,7 @@ import type {
   SimilarPlayersQuery,
   SquadAnalysisOptions,
   SquadAnalysisView,
+  SquadOverview,
   SquadMode,
   SquadSelection,
   SquadView,
@@ -124,6 +125,8 @@ export const api = {
   /** Best formations, squad areas of concern, and per-player concerns. */
   squadAnalysis: (options: SquadAnalysisOptions) =>
     call<SquadAnalysisView | null>("squad_analysis", { options }),
+  /** Finances and contracts, injuries and best youth for the Squad Overview tab. */
+  squadOverview: () => call<SquadOverview | null>("squad_overview"),
   /** Players elsewhere who beat the starter of a slot in his role (Best available, or within limits). */
   squadOptions: (query: OptionsQuery) => call<OptionsPage>("squad_options", { query }),
   /** The club's players at a position scored in one chosen role, best first, the XI tagged (the role picker). */

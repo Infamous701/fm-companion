@@ -1,0 +1,270 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Sofia+Sans+Condensed:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;background:var(--background,#0b0d10)}
+  #fit{overflow:hidden}
+  /* fixed app palette, scoped to the mock */
+  .app{--bg:#0d0f12;--card:#14171b;--card2:#191d22;--line:#252a30;--text:#e7e9ec;--mut:#8d959e;--dim:#5f666e;--green:#3fbf6a;--amber:#e3a63a;--red:#ec5a55;--blue:#5b9cf0;--pitch:#2b6e36;--pitch2:#2f773b;
+    width:2048px;height:1114px;background:var(--bg);color:var(--text);font:13px/1.35 "Hanken Grotesk",system-ui,sans-serif;transform-origin:0 0;position:relative;overflow:hidden}
+  .cond{font-family:"Sofia Sans Condensed","Hanken Grotesk",sans-serif}
+  .mut{color:var(--mut)} .dim{color:var(--dim)} .num{font-variant-numeric:tabular-nums}
+  .g{color:var(--green)} .a{color:var(--amber)} .r{color:var(--red)}
+  /* top nav */
+  .nav{height:56px;display:flex;align-items:center;gap:28px;padding:0 20px;border-bottom:1px solid var(--line)}
+  .logo{font:800 18px "Sofia Sans Condensed";letter-spacing:.02em}
+  .logo small{display:block;font-size:8px;letter-spacing:.3em;color:var(--mut)}
+  .links{display:flex;gap:26px;font-weight:500;color:var(--mut)}
+  .links b{color:var(--text);font-weight:600;box-shadow:0 2px 0 var(--green);padding-bottom:16px;margin-bottom:-18px}
+  .search{flex:0 0 560px;margin-left:auto;margin-right:auto;height:32px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--dim);display:flex;align-items:center;padding:0 12px;font-size:12px}
+  .pillst{border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;display:flex;gap:6px;align-items:center}
+  .pillst i{width:7px;height:7px;border-radius:50%;background:var(--amber)}
+  /* page */
+  .page{padding:14px 24px 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px}
+  /* header */
+  .hd{padding:0 18px}
+  .hd-row{display:grid;grid-template-columns:auto 360px 1fr auto;align-items:center;gap:26px;height:78px}
+  .crest{width:46px;height:52px;border-radius:6px;background:linear-gradient(160deg,#c8102e,#8b0b20);display:grid;place-items:center;font:800 12px "Sofia Sans Condensed";color:#fff}
+  .club{font:800 24px "Sofia Sans Condensed";letter-spacing:.04em;line-height:1}
+  .facts{color:var(--mut);font-size:12.5px;margin-top:5px;display:flex;gap:14px}
+  .flag{display:inline-block;width:14px;height:10px;background:linear-gradient(#fff 40%,#c8102e 40% 60%,#fff 60%);border-radius:1px;vertical-align:-1px;margin-right:4px}
+  .people{display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:4px 28px;border-left:1px solid var(--line);padding-left:26px;font-size:12.5px}
+  .people span.k{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.05em;display:block}
+  .people b{font-weight:600}
+  .lnk{text-decoration:underline;text-decoration-color:#3a4048;text-underline-offset:3px}
+  .metrics{display:flex;gap:30px;text-align:right}
+  .metrics .k{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+  .metrics .v{font:700 22px "Sofia Sans Condensed";line-height:1.1}
+  .metrics .v small{font-size:12px;color:var(--mut);font-weight:600}
+  .tabsrow{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);height:42px}
+  .tabs{display:flex;gap:4px;height:100%}
+  .tabs span{display:flex;align-items:center;padding:0 16px;color:var(--mut);font-weight:500;border-bottom:2px solid transparent}
+  .tabs span.on{color:var(--text);font-weight:600;border-bottom-color:var(--green)}
+  .judge{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--mut)}
+  .seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+  .seg span{padding:4px 13px;color:var(--mut);font-size:12px}
+  .seg span.on{background:var(--text);color:var(--bg);font-weight:600}
+  /* overview grid */
+  .ov{display:grid;grid-template-columns:470px 1.25fr 1fr 1fr;grid-template-rows:470px 1fr;gap:12px;margin-top:12px;height:880px}
+  .ov .card{padding:14px 16px;display:flex;flex-direction:column;min-height:0}
+  .ch{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
+  .ch h3{margin:0;font:700 18px "Sofia Sans Condensed";letter-spacing:.01em}
+  .ch .sub{color:var(--mut);font-size:12px}
+  .ch .go{margin-left:auto;color:var(--mut);font-size:12px}
+  .xi{grid-column:1;grid-row:1/3}
+  .fin{grid-column:2/4;grid-row:1}
+  .inj{grid-column:4;grid-row:1/3}
+  .yth{grid-column:2;grid-row:2}
+  .top{grid-column:3;grid-row:2}
+  /* pitch */
+  .pitch{flex:1;border-radius:8px;position:relative;background:repeating-linear-gradient(180deg,var(--pitch) 0 9%,var(--pitch2) 9% 18%);border:2px solid rgba(255,255,255,.18);min-height:0}
+  .pitch .box{position:absolute;left:25%;right:25%;border:2px solid rgba(255,255,255,.16)}
+  .pitch .ctr{position:absolute;left:0;right:0;top:50%;border-top:2px solid rgba(255,255,255,.16)}
+  .pitch .circ{position:absolute;left:50%;top:50%;width:90px;height:90px;border:2px solid rgba(255,255,255,.16);border-radius:50%;transform:translate(-50%,-50%)}
+  .pl{position:absolute;transform:translate(-50%,-50%);text-align:center;width:110px}
+  .pl .dot{width:38px;height:38px;border-radius:50%;margin:0 auto;background:#1d2227;border:2.5px solid var(--green);display:grid;place-items:center;font:700 11px "Sofia Sans Condensed";color:var(--mut);position:relative}
+  .pl .sc{position:absolute;top:-9px;right:-20px;background:#0d0f12;border-radius:6px;padding:0 5px;font:700 11px "Sofia Sans Condensed";color:var(--text)}
+  .pl .nm{font:700 12px "Hanken Grotesk";margin-top:3px;text-shadow:0 1px 2px #000}
+  .pl .ro{display:inline-block;font:600 9.5px "Hanken Grotesk";background:rgba(0,0,0,.35);color:#cfd5db;border-radius:3px;padding:0 4px;margin-top:1px}
+  .pl.new .dot{border-color:var(--blue)}
+  .pl .tag{position:absolute;left:-4px;bottom:-2px;width:11px;height:11px;border-radius:50%;background:var(--amber);border:2px solid #0d0f12}
+  .xifoot{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin-top:12px;font-size:12.5px}
+  .xifoot .k{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+  .big{font:700 24px "Sofia Sans Condensed"}
+  /* tables */
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{color:var(--mut);font-weight:500;font-size:11px;text-align:left;padding:0 6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:6px;border-bottom:1px solid #1e2227;white-space:nowrap}
+  tr:last-child td{border-bottom:0}
+  th.n,td.n{text-align:right}
+  .t{display:inline-block;font-size:10.5px;padding:0 7px;border-radius:999px;border:1px solid var(--line);color:var(--mut);margin-left:6px;line-height:16px}
+  .t.red{border-color:rgba(236,90,85,.5);color:var(--red)} .t.amb{border-color:rgba(227,166,58,.5);color:var(--amber)} .t.st{border-color:var(--text);color:var(--text)}
+  .sect{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin:10px 0 2px}
+  /* finance */
+  .fin-body{display:grid;grid-template-columns:330px 1fr;gap:22px;flex:1;min-height:0}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tile{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+  .tile .k{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+  .tile .v{font:700 24px "Sofia Sans Condensed";line-height:1.15}
+  .tile .v small{font-size:12px;color:var(--mut);font-weight:600}
+  .scan{border-style:dashed;border-color:rgba(227,166,58,.6)}
+  .scan .k::after{content:" · scan";color:var(--amber);text-transform:none;letter-spacing:0}
+  .barl{display:flex;justify-content:space-between;font-size:12px;margin:14px 0 5px}
+  .bar{height:8px;border-radius:4px;background:#22272d;overflow:hidden}
+  .bar b{display:block;height:100%;background:var(--amber)}
+  .buck{display:grid;grid-template-columns:60px 1fr 22px;align-items:center;gap:8px;font-size:12px;margin-top:6px}
+  .buck .bar{height:7px} .buck .bar b{background:var(--green)} .buck .bar b.w{background:var(--amber)}
+  .skel{display:inline-block;height:9px;border-radius:4px;background:#252a30;vertical-align:middle}
+  .dashed{border-style:dashed;border-color:rgba(227,166,58,.55)}
+  .note{font-size:11.5px;color:var(--mut);margin-top:auto;padding-top:8px}
+  /* annotations around the mock */
+  .anno{padding:10px 16px;font:13px/1.4 var(--font-sans,system-ui,sans-serif);color:var(--muted-foreground,#888);background:var(--background,#0b0d10)}
+</style></head><body>
+<div class="anno">Drawn at 2048 × 1114 CSS px: your 2560 × 1392 screen at 125% scaling, the app maximised. Scaled to fit here; open the file in a browser full-screen to see it at size. Real data from your Liverpool scan (20 Jul 2026) except the dashed amber parts, which need new scanning.</div>
+<div id="fit"><div class="app" id="app">
+  <div class="nav">
+    <div class="logo cond">FM<small>COMPANION</small></div>
+    <div class="links"><span>Players</span><span>Staff</span><span>Clubs</span><b>Squad</b><span>Shortlists</span><span>Database</span></div>
+    <div class="search">Search players, staff, clubs, or type filters…</div>
+    <div class="pillst"><i></i>FM is not running</div>
+  </div>
+  <div class="page">
+    <!-- header -->
+    <div class="card hd">
+      <div class="hd-row">
+        <div class="crest">LFC</div>
+        <div>
+          <div class="club">LIVERPOOL</div>
+          <div class="facts"><span><span class="flag"></span>England</span><span>Premier League</span><span>Worldwide reputation</span></div>
+        </div>
+        <div class="people">
+          <div><span class="k">Head coach</span><b class="lnk">Test G</b></div>
+          <div><span class="k">Captain</span><b class="lnk">Virgil van Dijk</b></div>
+          <div><span class="k">Vice captain</span><b class="lnk">Dominik Szoboszlai</b></div>
+          <div><span class="k">Facilities</span><b>Training State of the Art · Youth State of the Art · Academy Excellent · Recruitment Good</b></div>
+        </div>
+        <div class="metrics">
+          <div><div class="k">First team</div><div class="v">28</div></div>
+          <div><div class="k">Avg CA / PA</div><div class="v">145 / 164</div></div>
+          <div><div class="k">Avg age</div><div class="v">25.9</div></div>
+          <div><div class="k">League rank</div><div class="v">#3 <small>of 20 by CA</small></div></div>
+        </div>
+      </div>
+      <div class="tabsrow">
+        <div class="tabs"><span class="on">Overview</span><span>Players</span><span>Analysis</span><span>Staff</span></div>
+        <div class="judge">Judge by <div class="seg"><span class="on">CA</span><span>Forecast</span><span>PA</span></div></div>
+      </div>
+    </div>
+
+    <div class="ov">
+      <!-- best XI -->
+      <div class="card xi">
+        <div class="ch"><h3>Best XI</h3><span class="sub">4-1-2-3 DM WB Wide</span><span class="go">Analysis →</span></div>
+        <div class="pitch">
+          <div class="box" style="top:0;height:15%;border-top:0"></div><div class="box" style="bottom:0;height:15%;border-bottom:0"></div>
+          <div class="ctr"></div><div class="circ"></div>
+          <div class="pl" style="left:50%;top:10%"><div class="dot">AI<span class="sc">18.09</span></div><div class="nm">Isak</div><span class="ro">DLF</span></div>
+          <div class="pl new" style="left:17%;top:23%"><div class="dot">BB<span class="sc">17.5</span></div><div class="nm">Barcola</div><span class="ro">WIN</span></div>
+          <div class="pl" style="left:83%;top:23%"><div class="dot">FW<span class="sc">18.52</span></div><div class="nm">Wirtz</div><span class="ro">PW</span></div>
+          <div class="pl" style="left:31%;top:41%"><div class="dot">DS<span class="sc">16.94</span></div><div class="nm">Szoboszlai</div><span class="ro">CM</span></div>
+          <div class="pl new" style="left:69%;top:41%"><div class="dot">AM<span class="sc">17.26</span></div><div class="nm">Mac Allister</div><span class="ro">AP</span></div>
+          <div class="pl new" style="left:50%;top:56%"><div class="dot">WE<span class="sc">17.12</span><span class="tag" title="Returning from injury"></span></div><div class="nm">Endo</div><span class="ro">DM</span></div>
+          <div class="pl" style="left:13%;top:62%"><div class="dot">MK<span class="sc">16.74</span></div><div class="nm">Kerkez</div><span class="ro">WB</span></div>
+          <div class="pl" style="left:87%;top:62%"><div class="dot">JF<span class="sc">13.05</span></div><div class="nm">Frimpong</div><span class="ro">AWB</span></div>
+          <div class="pl" style="left:33%;top:78%"><div class="dot">RA<span class="sc">15.63</span></div><div class="nm">Araujo</div><span class="ro">CB</span></div>
+          <div class="pl" style="left:67%;top:78%"><div class="dot">VD<span class="sc">18.77</span></div><div class="nm">van Dijk</div><span class="ro">BPCB</span></div>
+          <div class="pl new" style="left:50%;top:92%"><div class="dot">A<span class="sc">16.89</span></div><div class="nm">Alisson</div><span class="ro">BPG</span></div>
+        </div>
+        <div class="xifoot">
+          <div><div class="k">XI average</div><span class="big g">17.0</span> <span class="mut">vs your XI 15.6</span></div>
+          <div><div class="k">Changes from your XI</div><span class="mut">4 in: blue rings</span></div>
+          <div style="grid-column:1/3;font-size:12px"><span class="g">In</span> Alisson, Endo, Mac Allister, Barcola · <span class="r">Out</span> Mamardashvili, Gravenberch, Gakpo, Chiesa</div>
+        </div>
+      </div>
+
+      <!-- finances & contracts -->
+      <div class="card fin">
+        <div class="ch"><h3>Finances &amp; Contracts</h3><span class="sub">first team · wages per week</span><span class="go">See all in Players →</span></div>
+        <div class="fin-body">
+          <div>
+            <div class="tiles">
+              <div class="tile scan"><div class="k">Transfer budget</div><div class="v">€—</div></div>
+              <div class="tile scan"><div class="k">Wage budget</div><div class="v">€— <small>/wk</small></div></div>
+              <div class="tile"><div class="k">Wage bill</div><div class="v">€4.7M <small>/wk · #1</small></div></div>
+              <div class="tile"><div class="k">Balance</div><div class="v">€211M</div></div>
+            </div>
+            <div class="barl"><span>Wage bill against budget</span><span class="a">room left: needs scan</span></div>
+            <div class="bar"><b style="width:94%;opacity:.35"></b></div>
+            <div class="sect" style="margin-top:16px">Contracts by years left</div>
+            <div class="buck"><span class="mut">≤ 6 mo</span><div class="bar"><b style="width:0"></b></div><span class="num">0</span></div>
+            <div class="buck"><span class="mut">6–12 mo</span><div class="bar"><b class="w" style="width:47%"></b></div><span class="num">7</span></div>
+            <div class="buck"><span class="mut">1–2 yr</span><div class="bar"><b class="w" style="width:27%"></b></div><span class="num">4</span></div>
+            <div class="buck"><span class="mut">2–3 yr</span><div class="bar"><b style="width:13%"></b></div><span class="num">2</span></div>
+            <div class="buck"><span class="mut">3+ yr</span><div class="bar"><b style="width:100%"></b></div><span class="num">15</span></div>
+          </div>
+          <div>
+            <div class="sect" style="margin-top:0">Expiring within 12 months (7)</div>
+            <table>
+              <tr><th>Player</th><th>Pos</th><th class="n">Age</th><th class="n">CA</th><th class="n">Wage</th><th class="n">Expires</th></tr>
+              <tr><td>Virgil van Dijk <span class="t st">Starts</span></td><td>DC</td><td class="n">35</td><td class="n g">176</td><td class="n">€403K</td><td class="n">Jun 2027</td></tr>
+              <tr><td>Alisson</td><td>GK</td><td class="n">33</td><td class="n g">172</td><td class="n">€293K</td><td class="n">Jun 2027</td></tr>
+              <tr><td>Joe Gomez <span class="t red">Injured</span></td><td>DC</td><td class="n">29</td><td class="n">149</td><td class="n">€173K</td><td class="n">Jun 2027</td></tr>
+              <tr><td>Kostas Tsimikas</td><td>DL</td><td class="n">30</td><td class="n">143</td><td class="n">€150K</td><td class="n">Jun 2027</td></tr>
+              <tr><td>Wataru Endo <span class="t amb">Returning</span></td><td>DM</td><td class="n">33</td><td class="n">144</td><td class="n">€132K</td><td class="n">Jun 2027</td></tr>
+              <tr><td>Isaac Mabaya <span class="t amb">Returning</span></td><td>WBR</td><td class="n">21</td><td class="n">107</td><td class="n">€4.6K</td><td class="n">Jun 2027</td></tr>
+              <tr><td>Harvey Davies</td><td>GK</td><td class="n">22</td><td class="n">90</td><td class="n">€4.6K</td><td class="n">Jun 2027</td></tr>
+            </table>
+            <div class="sect">Highest wages</div>
+            <div style="font-size:12.5px">van Dijk <span class="mut">€403K</span> · Isak <span class="mut">€345K</span> · Alisson <span class="mut">€293K</span> · Ekitiké <span class="mut">€288K</span> · Szoboszlai <span class="mut">€259K</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- injuries -->
+      <div class="card inj">
+        <div class="ch"><h3>Injuries</h3><span class="sub"><span class="r">9 out</span> · <span class="a">5 returning</span> · 0 in your XI</span></div>
+        <table>
+          <tr><th>Player</th><th>Injury</th><th class="n">Out for</th></tr>
+          <tr><td>Hugo Ekitiké <span class="dim">ST</span></td><td class="mut">Ruptured Achilles tendon</td><td class="n r">4 months</td></tr>
+          <tr><td>Joshua Abe <span class="dim">AMR</span> <span class="t">U21</span></td><td class="mut">Dislocated shoulder</td><td class="n r">3 months</td></tr>
+          <tr><td>Conor Bradley <span class="dim">WBR</span></td><td class="mut">Torn ACL</td><td class="n r">2 months</td></tr>
+          <tr><td>Owen Beck <span class="dim">DL</span></td><td class="mut">Ruptured hamstring</td><td class="n r">2 months</td></tr>
+          <tr><td>Vítězslav Jaroš <span class="dim">GK</span></td><td class="mut">Torn knee ligaments</td><td class="n r">2 months</td></tr>
+          <tr><td>Giovanni Leoni <span class="dim">DC</span> <span class="t">U21</span></td><td class="mut">Torn ACL</td><td class="n r">8 weeks</td></tr>
+          <tr><td>Noah Adekoya <span class="dim">DC</span> <span class="t">U21</span></td><td class="mut">Dislocated shoulder</td><td class="n r">8 weeks</td></tr>
+          <tr><td>Joe Gomez <span class="dim">DC</span></td><td class="mut">Calf muscle strain</td><td class="n r">3 weeks</td></tr>
+          <tr><td>Jayden Danns <span class="dim">ST</span> <span class="t">U21</span></td><td class="mut">Hamstring strain</td><td class="n r">12 days</td></tr>
+        </table>
+        <div class="sect" style="margin-top:14px">Back in training, not fully fit</div>
+        <table>
+          <tr><td>Wataru Endo <span class="dim">DM</span> <span class="t amb">Best XI</span></td><td class="mut">Ankle ligaments</td><td class="n a">fit 1 Aug</td></tr>
+          <tr><td>Wellity Lucky <span class="dim">DC</span> <span class="t">U21</span></td><td class="mut">Ruptured hamstring</td><td class="n a">fit 26 Jul</td></tr>
+          <tr><td>Jérémy Jacquet <span class="dim">DC</span></td><td class="mut">Dislocated shoulder</td><td class="n a">fit 10 Aug</td></tr>
+          <tr><td>Isaac Mabaya <span class="dim">WBR</span></td><td class="mut">Ruptured Achilles</td><td class="n a">fit 18 Aug</td></tr>
+          <tr><td>Ben Trueman <span class="dim">DM</span> <span class="t">U21</span></td><td class="mut">Tight calf</td><td class="n a">fit 22 Jul</td></tr>
+        </table>
+        <div class="note">Whole club, first team first. Click a name for the profile.</div>
+      </div>
+
+      <!-- best youth -->
+      <div class="card yth">
+        <div class="ch"><h3>Best Youth</h3><span class="sub">U21 and U18 by PA</span><span class="go">See all →</span></div>
+        <table>
+          <tr><th>Player</th><th></th><th class="n">Age</th><th>Pos</th><th class="n">CA</th><th class="n">3Y</th><th class="n">PA</th></tr>
+          <tr><td>Giovanni Leoni <span class="t red">Injured</span></td><td class="dim">U21</td><td class="n">19</td><td>DC</td><td class="n">125</td><td class="n">140</td><td class="n g">168</td></tr>
+          <tr><td>Jayden Danns <span class="t red">Injured</span></td><td class="dim">U21</td><td class="n">20</td><td>ST</td><td class="n">123</td><td class="n">133</td><td class="n g">162</td></tr>
+          <tr><td>Mor Talla Ndiaye</td><td class="dim">U21</td><td class="n">18</td><td>DC</td><td class="n">89</td><td class="n">114</td><td class="n g">160</td></tr>
+          <tr><td>Trey Nyoni</td><td class="dim">U21</td><td class="n">19</td><td>DM</td><td class="n">129</td><td class="n">138</td><td class="n">156</td></tr>
+          <tr><td>Joshua Abe <span class="t red">Injured</span></td><td class="dim">U21</td><td class="n">16</td><td>AMR</td><td class="n">80</td><td class="n">125</td><td class="n">154</td></tr>
+          <tr><td>Dara Jikiemi</td><td class="dim">U18</td><td class="n">16</td><td>DC</td><td class="n">69</td><td class="n">114</td><td class="n">154</td></tr>
+          <tr><td>Lewis Koumas</td><td class="dim">U21</td><td class="n">20</td><td>ST</td><td class="n">123</td><td class="n">130</td><td class="n">150</td></tr>
+          <tr><td>Erik Farkas</td><td class="dim">U18</td><td class="n">16</td><td>AMC</td><td class="n">75</td><td class="n">108</td><td class="n">139</td></tr>
+        </table>
+      </div>
+
+      <!-- top performers -->
+      <div class="card top dashed">
+        <div class="ch"><h3>Top Performers</h3><span class="sub a">needs season stats scan</span></div>
+        <table>
+          <tr><th>Player</th><th class="n">Apps</th><th class="n">Gls</th><th class="n">Ast</th><th class="n">Av Rat</th></tr>
+          <tr><td><span class="skel" style="width:130px"></span></td><td class="n"><span class="skel" style="width:18px"></span></td><td class="n"><span class="skel" style="width:14px"></span></td><td class="n"><span class="skel" style="width:14px"></span></td><td class="n"><span class="skel" style="width:28px"></span></td></tr>
+          <tr><td><span class="skel" style="width:110px"></span></td><td class="n"><span class="skel" style="width:18px"></span></td><td class="n"><span class="skel" style="width:14px"></span></td><td class="n"><span class="skel" style="width:14px"></span></td><td class="n"><span class="skel" style="width:28px"></span></td></tr>
+          <tr><td><span class="skel" style="width:140px"></span></td><td class="n"><span class="skel" style="width:18px"></span></td><td class="n"><span class="skel" style="width:14px"></span></td><td class="n"><span class="skel" style="width:14px"></span></td><td class="n"><span class="skel" style="width:28px"></span></td></tr>
+          <tr><td><span class="skel" style="width:100px"></span></td><td class="n"><span class="skel" style="width:18px"></span></td><td class="n"><span class="skel" style="width:14px"></span></td><td class="n"><span class="skel" style="width:14px"></span></td><td class="n"><span class="skel" style="width:28px"></span></td></tr>
+          <tr><td><span class="skel" style="width:120px"></span></td><td class="n"><span class="skel" style="width:18px"></span></td><td class="n"><span class="skel" style="width:14px"></span></td><td class="n"><span class="skel" style="width:14px"></span></td><td class="n"><span class="skel" style="width:28px"></span></td></tr>
+        </table>
+        <div class="note">Your save is in pre-season (20 Jul), so this season has no games yet: the card would fall back to last season until the first match.</div>
+      </div>
+    </div>
+  </div>
+</div></div>
+<script>
+  (function(){
+    var app=document.getElementById('app'),fit=document.getElementById('fit');
+    function size(){var s=Math.min(1,document.documentElement.clientWidth/2048);app.style.transform='scale('+s+')';fit.style.height=Math.ceil(1114*s)+'px';}
+    size();addEventListener('resize',size);
+  })();
+</script>
+</body></html>

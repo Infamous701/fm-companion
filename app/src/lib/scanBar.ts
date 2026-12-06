@@ -81,7 +81,7 @@ export function describeScan(s: ScanStatus | null, opts?: { hasData?: boolean })
         tone: last.warnings.length > 0 ? "info" : "ok",
         short: "Up to date",
         text: `Up to date with the game${last.save ? `: ${last.save}` : ""}`,
-        detail: bits.join(" · ") + (last.warnings.length > 0 ? ` · ${last.warnings.length} warning(s), see app.log` : ""),
+        detail: [bits.join(" · "), ...last.warnings].join(". "),
         canUpdate: true,
       };
     }

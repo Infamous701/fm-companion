@@ -144,7 +144,7 @@ const UNDO_9: &str = "
     CREATE TABLE shortlist (save_id INTEGER NOT NULL REFERENCES save(save_id) ON DELETE CASCADE,
         person_uid INTEGER NOT NULL, note TEXT, added_at TEXT NOT NULL DEFAULT (datetime('now')),
         PRIMARY KEY (save_id, person_uid)) WITHOUT ROWID;
-    ALTER TABLE contract DROP COLUMN loan_until; UPDATE schema_version SET version = 8;";
+    ALTER TABLE contract DROP COLUMN loan_until; ALTER TABLE club DROP COLUMN wage_payroll; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; UPDATE schema_version SET version = 8;";
 
 #[test]
 fn a_version_1_database_is_upgraded_in_place() {
@@ -1466,7 +1466,7 @@ fn a_version_9_database_gets_a_default_list_in_every_save() {
                  INSERT INTO shortlist_list (list_id, save_id, name) VALUES (7, 1, 'Goalkeepers'), (9, 1, 'Wonderkids');
                  INSERT INTO shortlist_entry (list_id, person_uid) VALUES (9, 2);
                  INSERT INTO save (manager_name) VALUES ('A save with no list');
-                 ALTER TABLE contract DROP COLUMN loan_until; UPDATE schema_version SET version = 9;",
+                 ALTER TABLE contract DROP COLUMN loan_until; ALTER TABLE club DROP COLUMN wage_payroll; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; UPDATE schema_version SET version = 9;",
             )
             .unwrap();
         second = count(&s, "SELECT save_id FROM save WHERE manager_name = 'A save with no list'");

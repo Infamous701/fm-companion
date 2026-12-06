@@ -65,6 +65,18 @@ pub struct ClubInfo {
     pub youth_recruitment: Option<u8>,
     /// The bank balance in pounds (`club.finance` -> `club_finance.balance`), negative in debt.
     pub balance: Option<i64>,
+    /// The transfer budget in pounds (`club_finance.budgets` -> `club_budget.transfer_budget`); never negative.
+    pub transfer_budget: Option<i64>,
+    /// The wage budget in pounds per week (`club_finance.wage_budget`); never negative.
+    pub wage_budget: Option<i64>,
+    /// The weekly payroll as the game counts it, bonuses included, in pounds (`club_finance.wage_payroll`; only the
+    /// user's club's is known to be right); never negative.
+    pub wage_payroll: Option<i64>,
+    /// What is left of the transfer budget, in pounds (`club_finance.transfer_available`, the game's Available Budget;
+    /// checked on the user's club only); never negative.
+    pub transfer_available: Option<i64>,
+    /// Transfer money spent this season, in pounds (`club_finance.transfer_spent`); never negative.
+    pub transfer_spent: Option<i64>,
 }
 
 /// The club fields read beyond the name and teams, with the layout's offsets (each optional: FM26 has none).
@@ -79,6 +91,12 @@ struct ClubExtras {
     recruitment: Option<u64>,
     finance: Option<u64>,
     balance: Option<u64>,
+    budgets: Option<u64>,
+    transfer_budget: Option<u64>,
+    wage_budget: Option<u64>,
+    wage_payroll: Option<u64>,
+    transfer_available: Option<u64>,
+    transfer_spent: Option<u64>,
     nation_name: u64,
     nation_code: u64,
     uid: u64,
@@ -99,6 +117,12 @@ impl ClubExtras {
             recruitment: opt("club_info", "youth_recruitment"),
             finance: opt("club", "finance"),
             balance: opt("club_finance", "balance"),
+            budgets: opt("club_finance", "budgets"),
+            transfer_budget: opt("club_budget", "transfer_budget"),
+            wage_budget: opt("club_finance", "wage_budget"),
+            wage_payroll: opt("club_finance", "wage_payroll"),
+            transfer_available: opt("club_finance", "transfer_available"),
+            transfer_spent: opt("club_finance", "transfer_spent"),
             nation_name: layout.field("nation", "name")?.offset.get(),
             nation_code: layout.field("nation", "short_name")?.offset.get(),
             uid: layout.field("object", "unique_id")?.offset.get(),
@@ -135,11 +159,19 @@ impl ClubExtras {
         into.youth_facilities = level(self.sub_u8(mem, club, self.info, self.youth_facilities));
         into.academy_coaching = level(self.sub_u8(mem, club, self.info, self.coaching));
         into.youth_recruitment = level(self.sub_u8(mem, club, self.info, self.recruitment));
-        into.balance = (|| {
-            let fin = mem.read_u64(club + self.finance?).ok().filter(|&o| o != 0)?;
-            let raw = mem.read_u32(fin + self.balance?).ok()?;
+        let fin = self.finance.and_then(|f| mem.read_u64(club + f).ok()).filter(|&o| o != 0);
+        let i32_at = |obj: Option<u64>, off: Option<u64>| -> Option<i64> {
+            let raw = mem.read_u32(obj? + off?).ok()?;
             Some(i64::from(raw as i32))
-        })();
+        };
+        into.balance = i32_at(fin, self.balance);
+        // the budget record the finance object points to (the transfer budget); money budgets are never negative
+        let record = self.budgets.and_then(|b| mem.read_u64(fin? + b).ok()).filter(|&r| r != 0);
+        into.transfer_budget = i32_at(record, self.transfer_budget).filter(|&v| v >= 0);
+        into.wage_budget = i32_at(fin, self.wage_budget).filter(|&v| v >= 0);
+        into.wage_payroll = i32_at(fin, self.wage_payroll).filter(|&v| v >= 0);
+        into.transfer_available = i32_at(fin, self.transfer_available).filter(|&v| v >= 0);
+        into.transfer_spent = i32_at(fin, self.transfer_spent).filter(|&v| v >= 0);
     }
 }
 
@@ -1105,11 +1137,21 @@ mod tests {
             f.w8(info + at, v);
         }
         // the finance object: in debt
-        let fin = f.alloc(0x100);
+        let fin = f.alloc(0x900);
         let fin_at = o(f, "club", "finance");
         f.w64(ajax + fin_at, fin);
         let bal = o(f, "club_finance", "balance");
         f.w32(fin + bal, (-1_250_000i32) as u32);
+        // its budget record (a transfer budget of 43.3M), and in the finance object a wage budget of 5.64M a week and
+        // a payroll of 5.28M
+        let rec = f.alloc(0x30);
+        f.w64(fin + o(f, "club_finance", "budgets"), rec);
+        f.w32(rec + o(f, "club_budget", "transfer_budget"), 43_300_000);
+        f.w32(fin + o(f, "club_finance", "wage_budget"), 5_636_397);
+        f.w32(fin + o(f, "club_finance", "wage_payroll"), 5_278_110);
+        // and what is left of the transfer budget (302K euros) after 91.49K euros spent this season
+        f.w32(fin + o(f, "club_finance", "transfer_available"), 259_841);
+        f.w32(fin + o(f, "club_finance", "transfer_spent"), 78_596);
 
         let c = run(&w);
         let a = c.clubs.iter().find(|k| k.uid == 100).unwrap();
@@ -1118,11 +1160,15 @@ mod tests {
         assert_eq!(a.professional_status, Some(2));
         assert_eq!((a.training_facilities, a.youth_facilities, a.academy_coaching, a.youth_recruitment), (Some(20), Some(12), Some(0), None));
         assert_eq!(a.balance, Some(-1_250_000));
+        assert_eq!((a.transfer_budget, a.wage_budget, a.wage_payroll), (Some(43_300_000), Some(5_636_397), Some(5_278_110)));
+        assert_eq!((a.transfer_available, a.transfer_spent), (Some(259_841), Some(78_596)));
         // both nations are in the nation list, even though no person is from them
         assert!(c.nations.iter().any(|n| n.uid == 801) && c.nations.iter().any(|n| n.uid == 802));
         // PSV has none of these set: no nation, status unknown (0 is not a status), no info or finance object
         let p = c.clubs.iter().find(|k| k.uid == 101).unwrap();
         assert_eq!((p.nation.is_none(), p.professional_status, p.training_facilities, p.balance), (true, None, None, None));
+        assert_eq!((p.transfer_budget, p.wage_budget, p.wage_payroll), (None, None, None));
+        assert_eq!((p.transfer_available, p.transfer_spent), (None, None));
     }
 
     #[test]

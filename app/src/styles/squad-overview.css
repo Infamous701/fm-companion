@@ -1,0 +1,547 @@
+/* Squad Overview tab: five cards that fill a wide screen (Best XI on the left; Finances & Contracts above Injuries in
+   the middle; Best Youth above Top Performers on the right). Below 1500px two columns and the page scrolls; below
+   1000px one column. */
+.ov-grid {
+  display: grid;
+  grid-template-columns: 470px minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1.08fr) minmax(0, 1fr);
+  grid-template-areas:
+    "xi fin fin yth"
+    "xi inj inj top";
+  gap: 12px;
+  height: calc(100vh - 266px);
+  min-height: 700px;
+}
+.ov-xi {
+  grid-area: xi;
+}
+.ov-fin {
+  grid-area: fin;
+}
+.ov-inj {
+  grid-area: inj;
+}
+.ov-yth {
+  grid-area: yth;
+}
+.ov-top {
+  grid-area: top;
+}
+
+.ov-card,
+.ov-xi > .card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 14px 16px;
+  overflow: hidden;
+}
+.ov-xi {
+  display: flex;
+  min-height: 0;
+}
+.ov-xi > .card {
+  flex: 1;
+}
+/* while the XI for a new Judge by or injured setting loads, the one on screen stays, dimmed */
+.ov-xi .squad-pitch,
+.ov-xi .ov-xi-foot {
+  transition: opacity 0.15s;
+}
+.ov-xi[data-updating="true"] .squad-pitch,
+.ov-xi[data-updating="true"] .ov-xi-foot {
+  opacity: 0.55;
+}
+.ov-updating {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+/* card heads: heading, a muted sub line, controls or a link on the right */
+.ov-head,
+.ov-xi .sa-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-bottom: 10px;
+}
+.ov-xi .sa-card-head {
+  align-items: center;
+  margin-bottom: 0;
+}
+.ov-xi .ov-head-right {
+  margin-left: auto;
+}
+.ov-xi .sa-card-head-tools {
+  flex: 1 0 100%;
+  flex-wrap: nowrap;
+  align-items: center;
+  margin-top: 4px;
+}
+.ov-xi .sa-card-head-tools .ov-head-controls {
+  margin-left: auto;
+}
+.ov-head h3,
+.ov-xi .sa-card-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+}
+.ov-sub {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.ov-go {
+  margin-left: auto;
+  font-size: 0.8rem;
+}
+.ov-head-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+.ov-head-controls .ov-go {
+  margin-left: 0;
+}
+.ov-label {
+  color: var(--muted);
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.ov-big {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.ov-big small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+/* a second line under a tile's figure (the transfer money spent this season) */
+.ov-tile-sub {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.ov-sect {
+  margin: 12px 0 4px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ov-sect-first {
+  margin-top: 0;
+}
+.ov-note {
+  margin: auto 0 0;
+  padding-top: 8px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.ov-in,
+.ov-ok {
+  color: var(--ok);
+}
+.ov-out {
+  color: var(--bad);
+}
+.ov-warn {
+  color: var(--warn);
+}
+.ov-problem p {
+  margin: 0 0 8px;
+  color: var(--bad);
+}
+.ov-scroll {
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Best XI: pitch sits cleanly at the top of the card; the In / Out table fills the remaining height below */
+.ov-xi .squad-pitch-wrap {
+  flex: none;
+  width: 100%;
+  min-width: 0;
+  margin: 6px 0 0;
+}
+.ov-xi .squad-pitch {
+  width: 100%;
+  max-width: none;
+  height: auto;
+  aspect-ratio: 100 / 118;
+  margin: 0;
+}
+.ov-xi .token-injury .injury-mark,
+.sa-preview-card .token-injury .injury-mark {
+  margin-left: 0;
+}
+.ov-xi-foot {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+.ov-xi-foot p {
+  margin: 0;
+}
+.ov-xi-diff-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.ov-xi-diff {
+  table-layout: fixed;
+  font-size: 0.78rem;
+}
+.ov-xi-diff th {
+  padding: 2px 6px 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.ov-xi-diff th.ov-in {
+  color: var(--ok);
+}
+.ov-xi-diff th.ov-out {
+  color: var(--bad);
+}
+.ov-xi-diff td {
+  padding: 3px 6px;
+  overflow: hidden;
+}
+.ov-xi-diff-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.ov-xi-diff .list-photo {
+  width: 20px;
+  height: 20px;
+  margin-right: 0;
+  font-size: 0.62rem;
+  flex: none;
+}
+.ov-xi-diff-cell > .link-button {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.ov-xi-diff-cell > .muted {
+  flex: none;
+  font-size: 0.72rem;
+}
+.ov-hurt {
+  color: var(--bad);
+}
+
+/* tables */
+.ov-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+.ov-table th {
+  padding: 0 6px 6px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+.ov-table td {
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.ov-table tr:last-child td {
+  border-bottom: 0;
+}
+.ov-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ov-who {
+  max-width: 1px;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* a long name shortens with "…" itself (a button is one block, so the cell's ellipsis would hide all of it); the star,
+   the compare button (24px each) and the photo (26px and its 8px gap) stay beside it */
+.ov-who > .link-button {
+  max-width: calc(100% - 82px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+/* the star and compare button sit faint before the photo, as in the Players tab; a blocked compare button shows on hover */
+.ov-who > .star {
+  vertical-align: middle;
+}
+.ov-table tbody tr:hover .cmp-add {
+  opacity: 1;
+}
+.ov-who .squad-tag {
+  margin-left: 6px;
+}
+.ov-pos {
+  color: var(--faint);
+  font-size: 0.75rem;
+}
+.ov-injury-name {
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Injuries: the table fills the card, and the room left over is shared out between the columns by their content
+   instead of all going to the name column (a long name still shortens at 420px); at least the Expiring table's 28px
+   between columns */
+.ov-inj-table .ov-who {
+  width: auto;
+  max-width: 420px;
+}
+.ov-inj-table th + th,
+.ov-inj-table td + td {
+  padding-left: 28px;
+}
+.ov-inj-table .ov-sect-row td {
+  padding: 0;
+  border-bottom: 0;
+}
+/* Injuries: the tiles and the first team by area on the left, as Finances has its tiles, the players on the right */
+.ov-inj-body {
+  display: grid;
+  grid-template-columns: minmax(250px, 330px) minmax(0, 1fr);
+  column-gap: 22px;
+  flex: 1;
+  min-height: 0;
+}
+.ov-inj-left {
+  min-width: 0;
+}
+.ov-inj-right {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.ov-inj .ov-area-row {
+  grid-template-columns: 40px 1fr 36px;
+}
+/* a narrower card (a 1920 window): the names shorten with "…" so the table fits beside the tiles, tighter gaps */
+.ov-inj {
+  container-type: inline-size;
+}
+@container (max-width: 1150px) {
+  .ov-inj-table {
+    width: 100%;
+  }
+  .ov-inj-table .ov-who {
+    width: 100%;
+    max-width: 1px;
+  }
+  .ov-inj-table .ov-injury-name {
+    max-width: 150px;
+  }
+  .ov-inj-table th + th,
+  .ov-inj-table td + td {
+    padding-left: 14px;
+  }
+}
+.ov-injury-name::first-letter {
+  text-transform: uppercase;
+}
+.squad-tag.ov-best-tag {
+  border-color: var(--info);
+  color: var(--info);
+}
+
+/* Finances & Contracts */
+/* the headings share the first row (the Expiring one on the title's baseline), the content the second */
+.ov-fin-body {
+  display: grid;
+  grid-template-columns: minmax(250px, 330px) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    "head exp-head"
+    "left right";
+  column-gap: 22px;
+  flex: 1;
+  min-height: 0;
+}
+.ov-fin-head {
+  grid-area: head;
+  align-self: baseline;
+}
+.ov-fin-exp-head {
+  grid-area: exp-head;
+  align-self: baseline;
+}
+.ov-fin-exp-head .ov-sect {
+  margin: 0;
+}
+.ov-fin-left {
+  grid-area: left;
+  min-width: 0;
+}
+.ov-fin-right {
+  grid-area: right;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.ov-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.ov-tile {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--sunken);
+}
+.ov-bar-label {
+  display: flex;
+  justify-content: space-between;
+  margin: 12px 0 5px;
+  font-size: 0.78rem;
+}
+.ov-budget-bar {
+  height: 8px;
+}
+.ov-fin .sa-bar-row {
+  grid-template-columns: 60px 1fr 24px;
+}
+.ov-wages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 4px;
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+.ov-wage-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ov-wages .list-photo {
+  width: 20px;
+  height: 20px;
+  margin-right: 0;
+  font-size: 0.62rem;
+  flex: none;
+}
+/* room either side of the dot between the highest-paid players */
+.ov-dot {
+  margin: 0 10px;
+  color: var(--faint);
+}
+/* the expiring table: room between the figures, which otherwise sit tight against each other */
+.ov-fin .ov-table th + th,
+.ov-fin .ov-table td + td {
+  padding-left: 28px;
+}
+/* Best Youth and Top Performers: room between the figure columns too (their cards are narrower) */
+.ov-yth .ov-table th + th,
+.ov-yth .ov-table td + td,
+.ov-top .ov-table th + th,
+.ov-top .ov-table td + td {
+  padding-left: 16px;
+}
+/* the highest wages on the left, "See all in Players" on the right of the same line */
+.ov-wages-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.ov-wages-row .link-button {
+  margin-left: auto;
+  font-size: 0.8rem;
+}
+
+/* Top Performers: players short of the appearances to be ranked follow the ranked ones, dimmed */
+.ov-top tr[data-dim="true"] td {
+  color: var(--muted);
+}
+
+@media (max-width: 1500px) {
+  .ov-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas:
+      "fin fin"
+      "xi inj"
+      "yth top";
+    height: auto;
+    min-height: 0;
+  }
+  .ov-card {
+    max-height: 560px;
+  }
+  /* the card is as tall as its content here: the pitch takes the width, not the height */
+  .ov-xi .squad-pitch-wrap {
+    flex: none;
+    width: min(100%, 520px);
+    margin: 4px auto 0;
+    container-type: normal;
+  }
+  .ov-xi .squad-pitch {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 100 / 110;
+  }
+}
+@media (max-width: 1000px) {
+  .ov-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "xi" "fin" "inj" "yth" "top";
+  }
+  .ov-fin-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: "head" "left" "exp-head" "right";
+  }
+  .ov-fin-exp-head {
+    margin-top: 14px;
+  }
+  .ov-inj-body {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 14px;
+  }
+}
+
+/* Best Youth: the column the Squad screen's Judge by points at */
+.ov-yth .ov-table [data-judged="true"] {
+  font-weight: 700;
+}
+.ov-yth .ov-table th[data-judged="true"] {
+  color: var(--text);
+}

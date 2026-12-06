@@ -5,7 +5,7 @@ export type Currency = "GBP" | "EUR" | "USD";
 
 export const CURRENCIES: Record<Currency, { symbol: string; name: string; defaultRate: number }> = {
   GBP: { symbol: "£", name: "Pound", defaultRate: 1 },
-  EUR: { symbol: "€", name: "Euro", defaultRate: 1.15 },
+  EUR: { symbol: "€", name: "Euro", defaultRate: 1.1641 }, // FM27's own rate (2026-12-05: £5,636,397 shows as €6,561,336)
   USD: { symbol: "$", name: "US dollar", defaultRate: 1.32 },
 };
 

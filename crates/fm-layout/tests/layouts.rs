@@ -65,7 +65,7 @@ fn fm27_inherits_from_fm26_and_overrides() {
     assert!(matches!(l.abi("nope"), Err(LayoutError::NoAbi { .. })));
     // class names are fm27's own; club/team offsets added by fm27
     assert_eq!(l.class_names["player"], ".?AVACTUAL_PLAYER@db@@");
-    assert_eq!(l.class_names.len(), 11); // with the national team, contract and loan contract classes
+    assert_eq!(l.class_names.len(), 12); // with the national team, contract, loan contract and comp_stats classes
     assert_eq!(l.class_offset("club").unwrap(), Offset(0));
     assert!(set.get("fm26-26.3").unwrap().class_names.is_empty());
 }
@@ -138,9 +138,10 @@ fn fm27_marks_the_checked_staff_attributes_verified() {
     assert!(!u.contains(&"person.job_preferences".to_string()));
     let x5: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes.")).collect();
     let plain: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes_plain.")).collect();
-    // 62: also the four national_team_container fields, contract.person, the six tactic_memory fields and the 12 injury
-    // fields (player.injuries, injury_list, injury, injury_type; checked 2026-12-04, still marked unverified)
-    assert_eq!((x5.len(), plain.len(), u.len()), (5, 23, 62));
+    // 67: also the four national_team_container fields, contract.person, the six tactic_memory fields, the 12 injury
+    // fields (player.injuries, injury_list, injury, injury_type; checked 2026-12-04, still marked unverified), and the
+    // 5 unverified comp_stats_record fields (passes_attempted, passes_completed, fouls, fouls_against, reds).
+    assert_eq!((x5.len(), plain.len(), u.len()), (5, 23, 67));
     // caps, goals, youth caps and goals, and every named trait were checked by the user (2026-12-03)
     for f in [
         "person.intl_caps",
@@ -447,4 +448,37 @@ fn the_real_fm27_layouts_describe_the_tactic_in_a_save() {
         assert_eq!(t["position_bits"][14], "ST");
     }
     assert!(set.get("fm26-26.3").unwrap().save_file().is_none(), "FM26 saves were not checked");
+}
+
+#[test]
+fn fm27_describes_comp_stats_in_memory() {
+    let set = real();
+    for id in ["fm27-27.0", "fm27-27.1"] {
+        let l = set.get(id).unwrap();
+        assert_eq!(l.class_name("comp_stats"), Some(".?AVGAME_COMP_STATS@@"));
+        assert_eq!(l.field("comp_stats", "comp").unwrap().offset, Offset(0x7B8));
+        assert_eq!(l.field("comp_stats", "comp_id").unwrap().offset, Offset(0xC));
+        let archived = l.field("comp_stats", "archived").unwrap();
+        assert_eq!(archived.offset, Offset(0x125C));
+        assert_eq!(archived.extra["archived_value"], u64::from(u32::MAX));
+        let players = l.field("comp_stats", "players").unwrap();
+        assert_eq!(players.offset, Offset(0x1278));
+        assert_eq!(players.extra["record_size"], 172);
+
+        let xg = l.field("comp_stats_record", "xg").unwrap();
+        assert_eq!((xg.offset, xg.ty, xg.verified), (Offset(0x18), FieldType::F32, true));
+        let xa = l.field("comp_stats_record", "xa").unwrap();
+        assert_eq!((xa.offset, xa.ty, xa.verified), (Offset(0x1C), FieldType::F32, true));
+        assert_eq!(l.field("comp_stats_record", "minutes").unwrap().offset, Offset(0x34));
+        assert_eq!(l.field("comp_stats_record", "subs").unwrap().offset, Offset(0x95));
+        assert!(!l.field("comp_stats_record", "passes_attempted").unwrap().verified);
+        assert!(!l.field("comp_stats_record", "passes_completed").unwrap().verified);
+        assert!(!l.field("comp_stats_record", "fouls").unwrap().verified);
+        assert!(!l.field("comp_stats_record", "fouls_against").unwrap().verified);
+        assert!(!l.field("comp_stats_record", "reds").unwrap().verified);
+    }
+    let fm26 = set.get("fm26-26.3").unwrap();
+    assert!(fm26.class_name("comp_stats").is_none());
+    assert!(fm26.section("comp_stats").is_none());
+    assert!(fm26.section("comp_stats_record").is_none());
 }

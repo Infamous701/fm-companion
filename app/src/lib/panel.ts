@@ -25,6 +25,10 @@ const LAYOUT: { title: string; keys: string[] }[] = [
   { title: "Availability", keys: ["listing", "listed_by_request", "not_for_sale"] },
   { title: "Condition", keys: ["injury", "injury_out"] },
   { title: "International", keys: ["intl_nation", "caps", "intl_goals", "youth_caps", "youth_goals"] },
+  {
+    title: "Season stats",
+    keys: ["season_apps", "season_goals", "season_assists", "season_pom", "season_rating", "last_apps", "last_goals", "last_assists", "last_pom", "last_rating"],
+  },
 ];
 
 /** The virtual field representing the staff job suitability & willingness picker in the Job section. */

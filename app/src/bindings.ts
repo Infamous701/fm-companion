@@ -47,7 +47,11 @@ message: string, game_date: string | null, people: number | null, seconds: numbe
 /**
  * The save's manager name and club, as read from the game.
  */
-save: string | null, warnings: Array<string>, 
+save: string | null, 
+/**
+ * What the scan could not do, as plain sentences for the user (the technical reasons are in app.log).
+ */
+warnings: Array<string>, 
 /**
  * The game's version (`game_plugin.dll`), e.g. "27.1.0.0". `None` unless the scan was done.
  */
@@ -149,7 +153,11 @@ game_date: string | null, scanned_at: string, duration_ms: number | null, my_clu
 /**
  * The club the save’s manager works for, as found by the scan (for the "My team" filter).
  */
-my_club_uid: number | null, };
+my_club_uid: number | null, 
+/**
+ * What the scan could not read, as plain sentences for the user; empty when it read everything.
+ */
+warnings: Array<string>, };
 
 export type Subject = "player" | "staff" | "club";
 
@@ -267,6 +275,11 @@ training_facilities: number | null, youth_facilities: number | null, academy_coa
  * Bank balance in pounds.
  */
 balance: number | null, 
+/**
+ * Transfer budget in pounds; wage budget in pounds per week (read from the game, not yet checked against its
+ * Finances screen: layout `club_budget`).
+ */
+transfer_budget: number | null, wage_budget: number | null, 
 /**
  * The first team's captain and vice captain, if they are people in the database.
  */
@@ -810,7 +823,12 @@ export type PinnedPlayer = { uid: number,
  */
 position: string | null, };
 
-export type SquadAnalysisOptions = { mode: SquadMode, back_line: BackLineFilter, allow_asymmetric: boolean, pinned: Array<PinnedPlayer>, };
+export type SquadAnalysisOptions = { mode: SquadMode, back_line: BackLineFilter, allow_asymmetric: boolean, pinned: Array<PinnedPlayer>, 
+/**
+ * "Fit only": leave injured players (stage `injured`) out of the generated formations, the cover and the Out lists.
+ * Pinned players stay. "Your XI", the profile and the concerns never change.
+ */
+exclude_injured: boolean, };
 
 export type SquadPlayerOption = { uid: number, name: string, short_name: string, best_position: string, positions: Array<string>, best_score: number, ability: number, };
 
@@ -820,7 +838,11 @@ export type ConcernCategory = "tactic_fit" | "depth" | "lifecycle" | "profile" |
 
 export type PillarStatus = "strong" | "solid" | "weak";
 
-export type FormationSlot = { index: number, position: string, uid: number | null, name: string | null, short_name: string | null, role: string | null, score: number | null, ability: number | null, cover: Cover, };
+export type FormationSlot = { index: number, position: string, uid: number | null, name: string | null, short_name: string | null, role: string | null, score: number | null, ability: number | null, cover: Cover, 
+/**
+ * Same meaning as on `DepthEntry`: `injured` / `returning`, the injury's name, return and fit days, days until return.
+ */
+injury: string | null, injury_name: string | null, injury_return: string | null, injury_fit: string | null, injury_days: number | null, };
 
 export type FormationFit = { name: string, positions: Array<string>, is_current: boolean, is_asymmetric: boolean, xi_avg: number, xi_total: number, delta_vs_current: number | null, fit_score: number, filled_slots: number, covered_slots: number, thin_slots: number, uncovered_slots: number, top11_fit: number, dropped_top_players: Array<string>, weakest_position: string | null, weakest_score: number | null, slots: Array<FormationSlot>, };
 
@@ -851,6 +873,103 @@ export type LeagueBenchmark = { league_name: string, club_count: number, avg_ca:
 export type SquadProfile = { first_team_count: number, xi_avg_age: number | null, age_buckets: Array<ProfileBucket>, contract_buckets: Array<ProfileBucket>, xi_strengths: Array<AttrAvg>, xi_weaknesses: Array<AttrAvg>, xi_consistency: number | null, xi_important_matches: number | null, xi_professionalism: number | null, xi_injury_proneness: number | null, growth: SquadGrowth, finances: SquadFinances, composition: SquadComposition, league: LeagueBenchmark | null, };
 
 export type SquadAnalysisView = { club_uid: number, club_name: string, game_date: string, mode: SquadMode, needs_rescan: boolean, tactic: TacticInfo | null, current_formation: FormationFit | null, current_formation_rank: number | null, formations: Array<FormationFit>, squad_players: Array<SquadPlayerOption>, pillars: Array<AttributePillar>, profile: SquadProfile | null, concerns: Array<SquadConcern>, player_concerns: Array<PlayerConcerns>, };
+
+export type AreaAvailability = { 
+/**
+ * `GK`, `DEF`, `MID` or `ATT`.
+ */
+area: string, players: number, 
+/**
+ * Injured: not back in training.
+ */
+out: number, 
+/**
+ * Back in training, not fully fit (available, so not in `out`).
+ */
+returning: number, };
+
+export type OverviewPlayer = { uid: number, name: string, short_name: string, 
+/**
+ * His best position.
+ */
+position: string, age: number | null, team_type: number | null, ca: number, pa: number, forecast_ca: number | null, weekly_wage: number | null, expires_on: string | null, 
+/**
+ * Club name when he is out on loan from this club.
+ */
+on_loan_at: string | null, injury: string | null, injury_name: string | null, injury_return: string | null, injury_fit: string | null, injury_days: number | null, };
+
+export type SquadOverview = { club_uid: number, game_date: string, league: LeagueBenchmark | null, 
+/**
+ * The club's transfer budget in pounds and wage budget in pounds per week, as the game's Finances screen shows
+ * them; `None` when not read.
+ */
+transfer_budget: number | null, wage_budget: number | null, 
+/**
+ * The weekly payroll the game counts against the wage budget (bonuses included), pounds; `None` when not read.
+ */
+wage_payroll: number | null, 
+/**
+ * What is left of the transfer budget and what was spent on transfers this season, pounds, as the game's Finances
+ * screen shows them (Available Budget, Spent This Season); `None` when not read.
+ */
+transfer_available: number | null, transfer_spent: number | null, 
+/**
+ * Every contract with the club (players and staff, every team, players on loan here), pounds per week: the
+ * payroll without bonuses, for when the game's is not read.
+ */
+club_wage_bill: number, contract_buckets: Array<ProfileBucket>, 
+/**
+ * First team, contract ends within 12 months: by expiry, then CA (best first).
+ */
+expiring: Array<OverviewPlayer>, 
+/**
+ * First team, top 5 by weekly wage.
+ */
+top_wages: Array<OverviewPlayer>, 
+/**
+ * Everyone under contract with the club: injured (longest out first), then returning (soonest fit first).
+ */
+injuries: Array<OverviewPlayer>, 
+/**
+ * The first team (or everyone, with no first team) by area: GK, DEF, MID, ATT.
+ */
+availability: Array<AreaAvailability>, 
+/**
+ * The club's players aged 21 or under, in any team or out on loan: top 10 by PA, then CA.
+ */
+youth: Array<OverviewPlayer>, 
+/**
+ * `None` when no season statistics were read (an older scan) or none of the club's players played.
+ */
+top_performers: TopPerformers | null, };
+
+export type Performer = { uid: number, name: string, position: string, team_type: number | null, starts: number, subs: number, goals: number, assists: number, player_of_match: number, 
+/**
+ * Average match rating (two decimals, as the game shows it); `None` without a rated appearance.
+ */
+rating: number | null, rated_apps: number, 
+/**
+ * Club name when he is out on loan from this club now.
+ */
+on_loan_at: string | null, };
+
+export type TopPerformers = { 
+/**
+ * The season's start year (2029 is 2029/30).
+ */
+season: number, 
+/**
+ * `true` for the season in progress, `false` for last season (shown until this season's first match).
+ */
+current: boolean, 
+/**
+ * Appearances needed to be ranked by rating.
+ */
+min_apps: number, 
+/**
+ * Ranked by average rating, best first (players short of `min_apps` after them, by appearances).
+ */
+players: Array<Performer>, };
 
 export type TacticInfo = { name: string, 
 /**

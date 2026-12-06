@@ -87,11 +87,11 @@ fn a_version_13_database_gains_an_empty_table_on_open() {
     {
         // what a version 13 database looks like: no player_role, no squad_tactic, schema_version 13
         let c = Connection::open(&t.0).unwrap();
-        c.execute_batch("DROP TABLE player_role; DROP TABLE squad_tactic; ALTER TABLE person DROP COLUMN short_id; ALTER TABLE contract DROP COLUMN loan_until; UPDATE schema_version SET version = 13;").unwrap();
+        c.execute_batch("DROP TABLE player_role; DROP TABLE squad_tactic; ALTER TABLE person DROP COLUMN short_id; ALTER TABLE contract DROP COLUMN loan_until; ALTER TABLE club DROP COLUMN wage_payroll; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; UPDATE schema_version SET version = 13;").unwrap();
     }
     let s = Store::open(&t.0).unwrap();
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
-    assert_eq!(fm_store::SCHEMA_VERSION, 28);
+    assert_eq!(fm_store::SCHEMA_VERSION, 32);
     assert_eq!(count(&s, "SELECT COUNT(*) FROM player_role"), 0);
     assert!(count(&s, "SELECT COUNT(*) FROM player") > 0, "the players stay");
 }
@@ -106,7 +106,7 @@ fn a_version_14_database_gains_the_tactic_table_on_open() {
     }
     {
         let c = Connection::open(&t.0).unwrap();
-        c.execute_batch("DROP TABLE squad_tactic; ALTER TABLE person DROP COLUMN short_id; ALTER TABLE contract DROP COLUMN loan_until; UPDATE schema_version SET version = 14;").unwrap();
+        c.execute_batch("DROP TABLE squad_tactic; ALTER TABLE person DROP COLUMN short_id; ALTER TABLE contract DROP COLUMN loan_until; ALTER TABLE club DROP COLUMN wage_payroll; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; UPDATE schema_version SET version = 14;").unwrap();
     }
     let s = Store::open(&t.0).unwrap();
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
@@ -124,7 +124,7 @@ fn a_version_15_database_gains_the_roles_column_on_open() {
     }
     {
         let c = Connection::open(&t.0).unwrap();
-        c.execute_batch("ALTER TABLE squad_tactic DROP COLUMN roles; ALTER TABLE squad_tactic DROP COLUMN picked_players; ALTER TABLE squad_tactic DROP COLUMN mentality; ALTER TABLE squad_tactic DROP COLUMN instructions; ALTER TABLE squad_tactic DROP COLUMN source; ALTER TABLE person DROP COLUMN short_id; ALTER TABLE contract DROP COLUMN loan_until; UPDATE schema_version SET version = 15;").unwrap();
+        c.execute_batch("ALTER TABLE squad_tactic DROP COLUMN roles; ALTER TABLE squad_tactic DROP COLUMN picked_players; ALTER TABLE squad_tactic DROP COLUMN mentality; ALTER TABLE squad_tactic DROP COLUMN instructions; ALTER TABLE squad_tactic DROP COLUMN source; ALTER TABLE person DROP COLUMN short_id; ALTER TABLE contract DROP COLUMN loan_until; ALTER TABLE club DROP COLUMN wage_payroll; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; UPDATE schema_version SET version = 15;").unwrap();
     }
     let s = Store::open(&t.0).unwrap();
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
@@ -201,10 +201,82 @@ fn a_version_25_database_marks_its_stored_tactic_as_read_from_the_save_file() {
     }
     {
         let c = Connection::open(&t.0).unwrap();
-        c.execute_batch("ALTER TABLE squad_tactic DROP COLUMN source; ALTER TABLE contract DROP COLUMN loan_until; UPDATE schema_version SET version = 25;").unwrap();
+        c.execute_batch("ALTER TABLE squad_tactic DROP COLUMN source; ALTER TABLE contract DROP COLUMN loan_until; ALTER TABLE club DROP COLUMN wage_payroll; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; UPDATE schema_version SET version = 25;").unwrap();
     }
     let s = Store::open(&t.0).unwrap();
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
     // before version 26 every tactic came from the save file
     assert_eq!(count(&s, "SELECT COUNT(*) FROM squad_tactic WHERE source = 'save'"), 1);
+}
+
+#[test]
+fn a_version_28_database_gains_the_payroll_column_on_open() {
+    let t = TempDb::new("wage-payroll-28");
+    {
+        let (d, _) = data_with_full_players();
+        let mut s = Store::open(&t.0).unwrap();
+        s.write_scan(&d).unwrap();
+    }
+    {
+        let c = Connection::open(&t.0).unwrap();
+        c.execute_batch("ALTER TABLE club DROP COLUMN wage_payroll; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; UPDATE schema_version SET version = 28;").unwrap();
+    }
+    let s = Store::open(&t.0).unwrap();
+    assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
+    // the clubs stay, with no payroll until the next scan
+    assert!(count(&s, "SELECT COUNT(*) FROM club") > 0);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM club WHERE wage_payroll IS NOT NULL"), 0);
+}
+
+#[test]
+fn a_version_29_database_gains_the_season_stats_table_on_open() {
+    let t = TempDb::new("season-stats-29");
+    {
+        let (d, _) = data_with_full_players();
+        let mut s = Store::open(&t.0).unwrap();
+        s.write_scan(&d).unwrap();
+    }
+    {
+        let c = Connection::open(&t.0).unwrap();
+        c.execute_batch("DROP TABLE player_season_stats; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; UPDATE schema_version SET version = 29;").unwrap();
+    }
+    let s = Store::open(&t.0).unwrap();
+    assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
+    // the players stay, with no statistics until the next scan
+    assert!(count(&s, "SELECT COUNT(*) FROM player") > 0);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM player_season_stats"), 0);
+}
+
+#[test]
+fn a_version_30_database_gains_scan_warnings_on_open_and_keeps_its_scans() {
+    let t = TempDb::new("scan-warnings-30");
+    {
+        let (d, _) = data_with_full_players();
+        let mut s = Store::open(&t.0).unwrap();
+        s.write_scan(&d).unwrap();
+    }
+    {
+        let c = Connection::open(&t.0).unwrap();
+        c.execute_batch("ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; UPDATE schema_version SET version = 30;").unwrap();
+    }
+    let s = Store::open(&t.0).unwrap();
+    assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
+    let latest = s.summary().unwrap().latest_scan.unwrap();
+    assert!(latest.warnings.is_empty(), "an older scan has none");
+}
+
+#[test]
+fn the_latest_scan_lists_what_it_could_not_read() {
+    let t = TempDb::new("scan-warnings");
+    let (d, _) = data_with_full_players();
+    let mut s = Store::open(&t.0).unwrap();
+    let sum = s.write_scan(&d).unwrap();
+    let said = vec!["Season statistics could not be read this time.".to_string(), "Two\nlines become one.".to_string()];
+    s.set_scan_warnings(sum.scan_id, &said).unwrap();
+    assert_eq!(
+        s.summary().unwrap().latest_scan.unwrap().warnings,
+        vec!["Season statistics could not be read this time.", "Two lines become one."]
+    );
+    s.set_scan_warnings(sum.scan_id, &[]).unwrap();
+    assert!(s.summary().unwrap().latest_scan.unwrap().warnings.is_empty());
 }

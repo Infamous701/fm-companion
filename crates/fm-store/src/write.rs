@@ -8,7 +8,8 @@ use crate::query::is_iso_date;
 use crate::{Result, StoreError};
 
 /// Current-state tables, children before parents (the order rows are deleted in).
-const CURRENT_STATE: [&str; 19] = [
+const CURRENT_STATE: [&str; 20] = [
+    "player_season_stats",
     "player_injury",
     "player_trait",
     "national_staff",
@@ -578,8 +579,9 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         }
         let mut st = tx.prepare(
             "INSERT INTO club (club_uid, name, short_name, nation_uid, is_women, league_nation_uid, professional_status,
-                               training_facilities, youth_facilities, academy_coaching, youth_recruitment, balance)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                               training_facilities, youth_facilities, academy_coaching, youth_recruitment, balance,
+                               transfer_budget, wage_budget, wage_payroll, transfer_available, transfer_spent)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
         )?;
         for c in &data.clubs {
             st.execute(params![
@@ -594,7 +596,12 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
                 c.youth_facilities,
                 c.academy_coaching,
                 c.youth_recruitment,
-                c.balance
+                c.balance,
+                c.transfer_budget,
+                c.wage_budget,
+                c.wage_payroll,
+                c.transfer_available,
+                c.transfer_spent
             ])?;
         }
     }
@@ -651,6 +658,12 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         let mut p_injury = tx.prepare(
             "INSERT INTO player_injury (person_uid, seq, name, start_date, days_to_return, days_out, treatment)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        )?;
+        let mut p_season = tx.prepare(
+            "INSERT INTO player_season_stats (person_uid, season, kind, team_short_id, club_uid, starts, subs, goals,
+                                              assists, player_of_match, yellows, reds, rated_apps, rating_sum, fouls,
+                                              fouls_against)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
         )?;
         let mut position = tx.prepare("INSERT INTO player_position (person_uid, position, rating) VALUES (?1, ?2, ?3)")?;
         let mut p_attr =
@@ -756,6 +769,26 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
                         inj.days_to_return,
                         inj.days_out,
                         inj.treatment
+                    ])?;
+                }
+                for s in &pl.season_stats {
+                    p_season.execute(params![
+                        p.uid,
+                        s.season,
+                        s.kind,
+                        s.team_short_id,
+                        s.club_uid,
+                        s.starts,
+                        s.subs,
+                        s.goals,
+                        s.assists,
+                        s.player_of_match,
+                        s.yellows,
+                        s.reds,
+                        s.rated_apps,
+                        s.rating_sum,
+                        s.fouls,
+                        s.fouls_against
                     ])?;
                 }
                 if !use_incremental || attrs_changed_set.contains(&p.uid) {

@@ -62,7 +62,7 @@ describe("money", () => {
     expect(moneyFromSettings(() => null)).toEqual(DEFAULT_MONEY);
     const s = moneyFromSettings((k) => ({ currency: "USD", "rate.USD": "1.4", "rate.EUR": "nope" })[k]);
     expect(s.currency).toBe("USD");
-    expect(s.rates).toEqual({ GBP: 1, EUR: 1.15, USD: 1.4 });
+    expect(s.rates).toEqual({ GBP: 1, EUR: 1.1641, USD: 1.4 });
     expect(moneyFromSettings((k) => (k === "currency" ? "YEN" : null)).currency).toBe(DEFAULT_MONEY.currency);
   });
 });

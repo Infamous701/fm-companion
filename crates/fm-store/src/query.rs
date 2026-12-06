@@ -247,6 +247,10 @@ pub struct ClubRow {
     pub youth_recruitment: Option<i64>,
     /// Bank balance in pounds.
     pub balance: Option<i64>,
+    /// Transfer budget in pounds; wage budget in pounds per week (read from the game, not yet checked against its
+    /// Finances screen: layout `club_budget`).
+    pub transfer_budget: Option<i64>,
+    pub wage_budget: Option<i64>,
     /// The first team's captain and vice captain, if they are people in the database.
     pub captain_uid: Option<u32>,
     pub captain: Option<String>,
@@ -414,7 +418,29 @@ fn day_number(iso: &str) -> Option<i64> {
     Some(era * 146_097 + doe - 719_468)
 }
 
-pub(crate) const INJURY_ROW: &str = concat!(injury_name!(), ", ", injury_return!(), ", ", injury_fit!());
+/// A sum over a player's competitive club records (schema version 30) in the season `$back` seasons before the one
+/// `{today}` falls in (from July, the season starting that year); NULL when he has none. Records with no club are left
+/// out (a national team's).
+macro_rules! season_stat {
+    ($back:literal, $expr:literal) => {
+        concat!(
+            "(SELECT ",
+            $expr,
+            " FROM player_season_stats ps WHERE ps.person_uid = pe.person_uid AND ps.club_uid IS NOT NULL AND ps.season = \
+             CAST(strftime('%Y', '{today}') AS INTEGER) - (strftime('%m', '{today}') < '07') - ",
+            $back,
+            ")"
+        )
+    };
+}
+/// The average match rating, two decimals, as the game shows it.
+macro_rules! season_rating {
+    ($back:literal) => {
+        season_stat!($back, "ROUND(SUM(ps.rating_sum) * 1.0 / NULLIF(SUM(ps.rated_apps), 0) / 10 + 1e-9, 2)")
+    };
+}
+
+pub(crate) const INJURY_ROW: &str =concat!(injury_name!(), ", ", injury_return!(), ", ", injury_fit!());
 const INJURY_RETURN: &str = injury_return!();
 const INJURY_FIT: &str = injury_fit!();
 const INJURY_STATUS: &str = injury_status!();
@@ -465,6 +491,18 @@ const PLAYER_COLS: &[Col] = &[
     col("intl_goals", "International goals", "International", Number, "pe.intl_goals"),
     col("youth_caps", "Youth caps", "International", Number, "pe.youth_caps"),
     col("youth_goals", "Youth goals", "International", Number, "pe.youth_goals"),
+    // Competitive club statistics (schema version 30): league, cups and the other competitive kinds, every club he
+    // played for, in the season of the latest scan's in-game date and the one before.
+    col("season_apps", "Apps this season", "Season stats", Number, season_stat!("0", "SUM(ps.starts + ps.subs)")),
+    col("season_goals", "Goals this season", "Season stats", Number, season_stat!("0", "SUM(ps.goals)")),
+    col("season_assists", "Assists this season", "Season stats", Number, season_stat!("0", "SUM(ps.assists)")),
+    col("season_pom", "PoM this season", "Season stats", Number, season_stat!("0", "SUM(ps.player_of_match)")),
+    col("season_rating", "Rating this season", "Season stats", Number, season_rating!("0")),
+    col("last_apps", "Apps last season", "Season stats", Number, season_stat!("1", "SUM(ps.starts + ps.subs)")),
+    col("last_goals", "Goals last season", "Season stats", Number, season_stat!("1", "SUM(ps.goals)")),
+    col("last_assists", "Assists last season", "Season stats", Number, season_stat!("1", "SUM(ps.assists)")),
+    col("last_pom", "PoM last season", "Season stats", Number, season_stat!("1", "SUM(ps.player_of_match)")),
+    col("last_rating", "Rating last season", "Season stats", Number, season_rating!("1")),
     col("value", "Value, pounds (unverified)", "Contract", Number, "pl.value"),
     col("not_for_sale", "Not for sale", "Contract", Bool, "IFNULL(co.not_for_sale, 0)"),
     colc("wage", "Weekly wage, pounds", "Contract", Number, "co.weekly_wage"),
@@ -677,7 +715,7 @@ const CLUB_SPEC: Spec = Spec {
              cn.name, cn.short_name, c.professional_status, c.training_facilities, c.youth_facilities,
              c.academy_coaching, c.youth_recruitment, c.balance,
              cap.person_uid, cap.display_name, vc.person_uid, vc.display_name, c.reputation_level,
-             c.nation_uid, ft.competition_uid",
+             c.nation_uid, ft.competition_uid, c.transfer_budget, c.wage_budget",
     attributes: None,
     positions: false,
     personality: false,
@@ -2031,6 +2069,8 @@ impl Store {
                 reputation_level: r.get(23)?,
                 nation_uid: r.get(24)?,
                 competition_uid: r.get(25)?,
+                transfer_budget: r.get(26)?,
+                wage_budget: r.get(27)?,
                 extra: BTreeMap::new(),
             })
         })

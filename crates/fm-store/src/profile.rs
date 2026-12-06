@@ -33,6 +33,8 @@ pub struct ScanInfo {
     pub my_club: Option<String>,
     /// The club the save’s manager works for, as found by the scan (for the "My team" filter).
     pub my_club_uid: Option<u32>,
+    /// What the scan could not read, as plain sentences for the user; empty when it read everything.
+    pub warnings: Vec<String>,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -354,6 +356,13 @@ enum Who {
 pub const MAX_HITS: u32 = 50;
 
 impl Store {
+    /// Stores what a scan could not read (plain sentences, one per line); none clears it.
+    pub fn set_scan_warnings(&self, scan_id: i64, warnings: &[String]) -> Result<()> {
+        let text = (!warnings.is_empty()).then(|| warnings.iter().map(|w| w.replace('\n', " ")).collect::<Vec<_>>().join("\n"));
+        self.conn.execute("UPDATE scan SET warnings = ?1 WHERE scan_id = ?2", rusqlite::params![text, scan_id])?;
+        Ok(())
+    }
+
     pub fn summary(&self) -> Result<DbSummary> {
         let c = &self.conn;
         let count = |sql: &str| -> Result<i64> { Ok(c.query_row(sql, [], |r| r.get(0))?) };
@@ -361,7 +370,7 @@ impl Store {
             .query_row(
                 "SELECT s.scan_id, s.save_id, v.manager_name, s.game, s.game_version, s.layout_id,
                         s.layout_verified, s.game_date, s.scanned_at, s.duration_ms,
-                        (SELECT name FROM club WHERE club_uid = s.my_club_uid), s.my_club_uid, v.save_name, v.cloud
+                        (SELECT name FROM club WHERE club_uid = s.my_club_uid), s.my_club_uid, v.save_name, v.cloud, s.warnings
                  FROM scan s JOIN save v ON v.save_id = s.save_id
                  WHERE s.status = 'complete' ORDER BY s.scan_id DESC LIMIT 1",
                 [],
@@ -381,6 +390,10 @@ impl Store {
                         my_club_uid: r.get(11)?,
                         save_name: r.get(12)?,
                         cloud: r.get::<_, Option<i64>>(13)?.map(|v| v != 0),
+                        warnings: r
+                            .get::<_, Option<String>>(14)?
+                            .map(|w| w.lines().filter(|l| !l.is_empty()).map(String::from).collect())
+                            .unwrap_or_default(),
                     })
                 },
             )

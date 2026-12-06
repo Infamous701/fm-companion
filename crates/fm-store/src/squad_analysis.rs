@@ -40,6 +40,10 @@ pub struct SquadAnalysisOptions {
     pub allow_asymmetric: bool,
     #[serde(default)]
     pub pinned: Vec<PinnedPlayer>,
+    /// "Fit only": leave injured players (stage `injured`) out of the generated formations, the cover and the Out lists.
+    /// Pinned players stay. "Your XI", the profile and the concerns never change.
+    #[serde(default)]
+    pub exclude_injured: bool,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -83,6 +87,12 @@ pub struct FormationSlot {
     pub score: Option<f64>,
     pub ability: Option<i64>,
     pub cover: Cover,
+    /// Same meaning as on `DepthEntry`: `injured` / `returning`, the injury's name, return and fit days, days until return.
+    pub injury: Option<String>,
+    pub injury_name: Option<String>,
+    pub injury_return: Option<String>,
+    pub injury_fit: Option<String>,
+    pub injury_days: Option<i64>,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -315,9 +325,19 @@ struct ClubPlayer {
     pos_ratings: HashMap<String, i64>,
     /// Best `(role, score)` per position rated 15+ in the active `SquadMode`.
     best_at: HashMap<String, (String, f64)>,
+    injury: Option<String>,
+    injury_name: Option<String>,
+    injury_return: Option<String>,
+    injury_fit: Option<String>,
+    injury_days: Option<i64>,
 }
 
 impl ClubPlayer {
+    /// Out injured at the in-game date (not merely back in training).
+    fn is_injured(&self) -> bool {
+        self.injury.as_deref() == Some("injured")
+    }
+
     fn ability(&self, mode: SquadMode) -> i64 {
         match mode {
             SquadMode::Now => self.ca,
@@ -569,7 +589,7 @@ fn round2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
-fn months_until(from_iso: &str, to_iso: &str) -> Option<i64> {
+pub(crate) fn months_until(from_iso: &str, to_iso: &str) -> Option<i64> {
     let parse = |s: &str| -> Option<(i64, i64, i64)> {
         let mut parts = s.split('-');
         let y: i64 = parts.next()?.parse().ok()?;
@@ -582,11 +602,35 @@ fn months_until(from_iso: &str, to_iso: &str) -> Option<i64> {
     Some((y2 - y1) * 12 + (m2 - m1) + if d2 >= d1 { 0 } else { -1 })
 }
 
+/// The five contract-length buckets of Squad Profile and the Overview tab: months left on each expiry at `game_date`.
+pub(crate) fn contract_buckets(expiries: &[Option<&str>], game_date: &str) -> Vec<ProfileBucket> {
+    let (mut c_6m, mut c_6_12m, mut c_1_2y, mut c_2_3y, mut c_3yp) = (0usize, 0usize, 0usize, 0usize, 0usize);
+    for exp in expiries.iter().flatten() {
+        if let Some(m) = months_until(game_date, exp) {
+            match m {
+                ..=6 => c_6m += 1,
+                7..=12 => c_6_12m += 1,
+                13..=24 => c_1_2y += 1,
+                25..=36 => c_2_3y += 1,
+                _ => c_3yp += 1,
+            }
+        }
+    }
+    vec![
+        ProfileBucket { label: "≤ 6m".into(), count: c_6m, tone: "bad".into() },
+        ProfileBucket { label: "6 – 12m".into(), count: c_6_12m, tone: "warn".into() },
+        ProfileBucket { label: "1 – 2 yr".into(), count: c_1_2y, tone: "warn".into() },
+        ProfileBucket { label: "2 – 3 yr".into(), count: c_2_3y, tone: "info".into() },
+        ProfileBucket { label: "3+ yr".into(), count: c_3yp, tone: "ok".into() },
+    ]
+}
+
 /// Identifies the club's top 11 players (1 best GK + top 10 outfielders by best role score).
-fn identify_top11(players: &[ClubPlayer], at_pa: bool) -> Vec<usize> {
+fn identify_top11(players: &[ClubPlayer], at_pa: bool, exclude_injured: bool) -> Vec<usize> {
     let mut gks: Vec<(usize, f64)> = players
         .iter()
         .enumerate()
+        .filter(|(_, p)| !(exclude_injured && p.is_injured()))
         .filter(|(_, p)| at_pa || p.first_team)
         .filter_map(|(i, p)| p.best_at.get("GK").map(|(_, s)| (i, *s)))
         .collect();
@@ -597,7 +641,7 @@ fn identify_top11(players: &[ClubPlayer], at_pa: bool) -> Vec<usize> {
     let mut outfield: Vec<(usize, f64)> = players
         .iter()
         .enumerate()
-        .filter(|(i, p)| Some(*i) != best_gk && (at_pa || p.first_team))
+        .filter(|(i, p)| Some(*i) != best_gk && (at_pa || p.first_team) && !(exclude_injured && p.is_injured()))
         .filter_map(|(i, p)| {
             let best = p
                 .best_at
@@ -664,6 +708,11 @@ fn formation_from_picked_squad(
                 score: Some(round2(st.score)),
                 ability: Some(st.ability),
                 cover: s.cover,
+                injury: st.injury.clone(),
+                injury_name: st.injury_name.clone(),
+                injury_return: st.injury_return.clone(),
+                injury_fit: st.injury_fit.clone(),
+                injury_days: st.injury_days,
             });
         } else {
             slots.push(FormationSlot {
@@ -676,6 +725,11 @@ fn formation_from_picked_squad(
                 score: None,
                 ability: None,
                 cover: s.cover,
+                injury: None,
+                injury_name: None,
+                injury_return: None,
+                injury_fit: None,
+                injury_days: None,
             });
         }
     }
@@ -722,6 +776,7 @@ fn score_formation(
     top11: &[usize],
     pinned: &[PinnedPlayer],
     mode: SquadMode,
+    exclude_injured: bool,
 ) -> Option<FormationFit> {
     let at_pa = mode == SquadMode::Pa;
     let pin_map: HashMap<u32, Option<&str>> = pinned
@@ -763,6 +818,9 @@ fn score_formation(
                 .iter()
                 .map(|pl| {
                     let pin_req = pin_map.get(&pl.uid);
+                    if exclude_injured && pl.is_injured() && pin_req.is_none() {
+                        return None;
+                    }
                     if let Some(Some(req_pos)) = pin_req {
                         if *req_pos != pos.as_str() {
                             return None;
@@ -816,7 +874,7 @@ fn score_formation(
             let backups: Vec<f64> = players
                 .iter()
                 .enumerate()
-                .filter(|(i, b)| !starters.contains(i) && (at_pa || b.first_team))
+                .filter(|(i, b)| !starters.contains(i) && (at_pa || b.first_team) && !(exclude_injured && b.is_injured()))
                 .filter_map(|(_, b)| b.best_at.get(pos).map(|(_, s)| *s))
                 .collect();
             let cov = cover(score, &backups, needed);
@@ -835,6 +893,11 @@ fn score_formation(
                 score: Some(round2(score)),
                 ability: Some(pl.ability(mode)),
                 cover: cov,
+                injury: pl.injury.clone(),
+                injury_name: pl.injury_name.clone(),
+                injury_return: pl.injury_return.clone(),
+                injury_fit: pl.injury_fit.clone(),
+                injury_days: pl.injury_days,
             });
         } else {
             uncovered_slots += 1;
@@ -848,6 +911,11 @@ fn score_formation(
                 score: None,
                 ability: None,
                 cover: Cover::None,
+                injury: None,
+                injury_name: None,
+                injury_return: None,
+                injury_fit: None,
+                injury_days: None,
             });
         }
     }
@@ -927,7 +995,9 @@ impl Store {
         }
 
         let at_pa = mode == SquadMode::Pa;
-        let top11 = identify_top11(&players, at_pa);
+        let top11 = identify_top11(&players, at_pa, opts.exclude_injured);
+        // "Your XI" is FM's picked XI as it stands: it never follows the Fit only switch, so it uses the unfiltered top 11.
+        let top11_current = identify_top11(&players, at_pa, false);
 
         // Build selectable player list for "Build around" pin controls (first team + top prospects).
         let mut squad_players: Vec<SquadPlayerOption> = players
@@ -956,17 +1026,45 @@ impl Store {
         let current_sig = current_positions.as_deref().map(shape_signature);
 
         let generated = generate_formations(opts.back_line, opts.allow_asymmetric);
-        let mut matched_current = false;
-        let mut formations: Vec<FormationFit> = generated
-            .iter()
-            .filter_map(|g| {
-                let is_cur = current_sig.as_ref().is_some_and(|sig| shape_signature(&g.positions) == *sig);
-                if is_cur {
-                    matched_current = true;
+        let matched_current =
+            current_sig.as_ref().is_some_and(|sig| generated.iter().any(|g| shape_signature(&g.positions) == *sig));
+        // Every generated shape (and the user's own when no generated one matches it) scored and ranked by XI Avg
+        // (unrounded fit_score -> xi_total -> top11_fit -> name), with or without injured players.
+        let rank_formations = |exclude_injured: bool, top11: &[usize]| -> Vec<FormationFit> {
+            let mut out: Vec<FormationFit> = generated
+                .iter()
+                .filter_map(|g| {
+                    let is_cur = current_sig.as_ref().is_some_and(|sig| shape_signature(&g.positions) == *sig);
+                    score_formation(&g.name, &g.positions, is_cur, g.is_asymmetric, &players, top11, &opts.pinned, mode, exclude_injured)
+                })
+                .collect();
+            if let Some(cur_pos) = current_positions.as_ref() {
+                if !matched_current && cur_pos.len() == 11 && opts.back_line == BackLineFilter::All {
+                    let label = squad
+                        .tactic
+                        .as_ref()
+                        .map(|t| format!("Current ({})", t.name))
+                        .unwrap_or_else(|| "Current tactic".into());
+                    if let Some(f) = score_formation(&label, cur_pos, true, false, &players, top11, &opts.pinned, mode, exclude_injured) {
+                        out.push(f);
+                    }
                 }
-                score_formation(&g.name, &g.positions, is_cur, g.is_asymmetric, &players, &top11, &opts.pinned, mode)
-            })
-            .collect();
+            }
+            out.sort_by(|a, b| {
+                b.fit_score
+                    .total_cmp(&a.fit_score)
+                    .then(b.xi_total.total_cmp(&a.xi_total))
+                    .then(b.top11_fit.cmp(&a.top11_fit))
+                    .then(a.name.cmp(&b.name))
+            });
+            out
+        };
+        let round_fit = |f: &mut FormationFit| {
+            f.xi_avg = round2(f.xi_avg);
+            f.xi_total = round2(f.xi_total);
+            f.fit_score = round2(f.fit_score);
+        };
+        let mut formations = rank_formations(opts.exclude_injured, &top11);
 
         // Build the user's "Your Formation" baseline: prefer their actual in-game picked XI & roles
         // when available so it matches the Players tab pitch; otherwise fall back to the optimal XI
@@ -982,30 +1080,15 @@ impl Store {
                 .or_else(|| squad.tactic.as_ref().map(|t| t.name.clone()))
                 .unwrap_or_else(|| "Current tactic".into());
             if squad.has_picked_xi && squad.slots.len() == 11 {
-                Some(formation_from_picked_squad(&cur_name, &squad.slots, &players, &top11))
+                Some(formation_from_picked_squad(&cur_name, &squad.slots, &players, &top11_current))
             } else {
-                score_formation(&cur_name, cur_pos, true, false, &players, &top11, &[], mode)
+                score_formation(&cur_name, cur_pos, true, false, &players, &top11_current, &[], mode, false)
             }
         });
         let current_baseline_avg = current_formation.as_ref().map(|f| f.xi_avg);
         if let Some(cf) = current_formation.as_mut() {
             cf.delta_vs_current = Some(0.0);
-            cf.xi_avg = round2(cf.xi_avg);
-            cf.xi_total = round2(cf.xi_total);
-            cf.fit_score = round2(cf.fit_score);
-        }
-
-        if let Some(cur_pos) = current_positions.as_ref() {
-            if !matched_current && cur_pos.len() == 11 && opts.back_line == BackLineFilter::All {
-                let label = squad
-                    .tactic
-                    .as_ref()
-                    .map(|t| format!("Current ({})", t.name))
-                    .unwrap_or_else(|| "Current tactic".into());
-                if let Some(f) = score_formation(&label, cur_pos, true, false, &players, &top11, &opts.pinned, mode) {
-                    formations.push(f);
-                }
-            }
+            round_fit(cf);
         }
 
         if let Some(cur_avg) = current_baseline_avg {
@@ -1014,20 +1097,19 @@ impl Store {
             }
         }
 
-        // Pure XI Avg ranking (unrounded fit_score -> xi_total -> top11_fit -> name).
-        formations.sort_by(|a, b| {
-            b.fit_score
-                .total_cmp(&a.fit_score)
-                .then(b.xi_total.total_cmp(&a.xi_total))
-                .then(b.top11_fit.cmp(&a.top11_fit))
-                .then(a.name.cmp(&b.name))
-        });
-
         for f in &mut formations {
-            f.xi_avg = round2(f.xi_avg);
-            f.xi_total = round2(f.xi_total);
-            f.fit_score = round2(f.fit_score);
+            round_fit(f);
         }
+        // The best formation with every player, injured or not: the concerns and the fallback starters use the full
+        // squad, so they never follow the Fit only switch. In Fit only that costs one more scoring pass.
+        let best_unfiltered: Option<FormationFit> = if opts.exclude_injured {
+            rank_formations(false, &top11_current).into_iter().next().map(|mut f| {
+                round_fit(&mut f);
+                f
+            })
+        } else {
+            formations.first().cloned()
+        };
 
         // Record the current formation's 1-based rank among all evaluated shapes, then keep top 15.
         let current_formation_rank = formations.iter().position(|f| f.is_current).map(|i| i + 1);
@@ -1035,7 +1117,7 @@ impl Store {
 
         let by_uid: HashMap<u32, &ClubPlayer> = players.iter().map(|p| (p.uid, p)).collect();
 
-        // Active XI: prefer the user's current squad slots, else the #1 best formation's XI.
+        // Active XI: prefer the user's current squad slots, else the #1 best formation's XI with every player counted.
         let mut starter_info: HashMap<u32, (usize, String, Option<String>, f64)> = HashMap::new();
         if !squad.slots.is_empty() {
             for s in &squad.slots {
@@ -1046,7 +1128,7 @@ impl Store {
                     );
                 }
             }
-        } else if let Some(top) = formations.first() {
+        } else if let Some(top) = best_unfiltered.as_ref() {
             for s in &top.slots {
                 if let Some(uid) = s.uid {
                     starter_info.insert(uid, (s.index, s.position.clone(), s.role.clone(), s.score.unwrap_or(0.0)));
@@ -1163,7 +1245,7 @@ impl Store {
             }
         }
 
-        if let (Some(best), Some(cur_avg)) = (formations.first(), current_baseline_avg) {
+        if let (Some(best), Some(cur_avg)) = (best_unfiltered.as_ref(), current_baseline_avg) {
             let cur_r = round2(cur_avg);
             if !best.is_current && best.xi_avg - cur_r >= 0.3 {
                 concerns.push(SquadConcern {
@@ -1575,19 +1657,22 @@ impl Store {
                     p.current_ability, p.potential_ability, p.forecast_ca,
                     pe.nation_uid, COALESCE(t.team_type, -1),
                     pe.professionalism, pe.temperament, pe.controversy,
-                    pe.second_nation_uid, c.weekly_wage, p.value, p.left_foot, p.right_foot
+                    pe.second_nation_uid, c.weekly_wage, p.value, p.left_foot, p.right_foot,
+                    {INJURY_ROW}
              FROM contract c
              JOIN player p ON p.person_uid = c.person_uid
              JOIN person pe ON pe.person_uid = c.person_uid
              LEFT JOIN team t ON t.team_id = c.team_id
              WHERE c.club_uid = ?1
              ORDER BY p.current_ability DESC, p.person_uid ASC",
-            age = crate::query::age_expr(today)
+            age = crate::query::age_expr(today),
+            INJURY_ROW = crate::query::INJURY_ROW
         ))?;
 
         let mut players: Vec<ClubPlayer> = st
             .query_map(params![club_uid], |r| {
                 let raw_tt: i64 = r.get(10)?;
+                let injury_return: Option<String> = r.get(20)?;
                 Ok(ClubPlayer {
                     uid: r.get(0)?,
                     name: r.get(1)?,
@@ -1611,6 +1696,11 @@ impl Store {
                     attrs: HashMap::new(),
                     pos_ratings: HashMap::new(),
                     best_at: HashMap::new(),
+                    injury: crate::squad::injury_status(&injury_return, today),
+                    injury_name: r.get(19)?,
+                    injury_days: crate::query::days_until(injury_return.as_deref(), today),
+                    injury_return,
+                    injury_fit: r.get(21)?,
                 })
             })?
             .collect::<rusqlite::Result<_>>()?;
@@ -1738,11 +1828,6 @@ impl Store {
         let mut a22_26 = 0usize;
         let mut a27_29 = 0usize;
         let mut a30p = 0usize;
-        let mut c_6m = 0usize;
-        let mut c_6_12m = 0usize;
-        let mut c_1_2y = 0usize;
-        let mut c_2_3y = 0usize;
-        let mut c_3yp = 0usize;
 
         let mut ca_sum = 0.0_f64;
         let mut pa_sum = 0.0_f64;
@@ -1770,17 +1855,6 @@ impl Store {
                     22..=26 => a22_26 += 1,
                     27..=29 => a27_29 += 1,
                     _ => a30p += 1,
-                }
-            }
-            if let Some(exp) = &p.contract_expires {
-                if let Some(m) = months_until(game_date, exp) {
-                    match m {
-                        ..=6 => c_6m += 1,
-                        7..=12 => c_6_12m += 1,
-                        13..=24 => c_1_2y += 1,
-                        25..=36 => c_2_3y += 1,
-                        _ => c_3yp += 1,
-                    }
                 }
             }
             ca_sum += p.ca as f64;
@@ -1915,13 +1989,7 @@ impl Store {
                 ProfileBucket { label: "27 – 29".into(), count: a27_29, tone: "ok".into() },
                 ProfileBucket { label: "30+".into(), count: a30p, tone: "warn".into() },
             ],
-            contract_buckets: vec![
-                ProfileBucket { label: "≤ 6m".into(), count: c_6m, tone: "bad".into() },
-                ProfileBucket { label: "6 – 12m".into(), count: c_6_12m, tone: "warn".into() },
-                ProfileBucket { label: "1 – 2 yr".into(), count: c_1_2y, tone: "warn".into() },
-                ProfileBucket { label: "2 – 3 yr".into(), count: c_2_3y, tone: "info".into() },
-                ProfileBucket { label: "3+ yr".into(), count: c_3yp, tone: "ok".into() },
-            ],
+            contract_buckets: contract_buckets(&pool.iter().map(|p| p.contract_expires.as_deref()).collect::<Vec<_>>(), game_date),
             xi_strengths,
             xi_weaknesses,
             xi_consistency: avg_attr("consistency"),
@@ -1941,6 +2009,46 @@ impl Store {
         today: &str,
         attr_keys: &[&str],
     ) -> Result<(Option<LeagueBenchmark>, HashMap<String, f64>)> {
+        let Some((bench, comp_uid)) = self.league_benchmark_with_comp(club_uid, today)? else {
+            return Ok((None, HashMap::new()));
+        };
+        let mut league_attrs: HashMap<String, f64> = HashMap::new();
+        if !attr_keys.is_empty() {
+            let placeholders = vec!["?"; attr_keys.len()].join(",");
+            let sql = format!(
+                "SELECT a.name, AVG(pa.value)
+                 FROM team t
+                 CROSS JOIN contract c ON c.team_id = t.team_id
+                 CROSS JOIN player_attribute pa ON pa.person_uid = c.person_uid
+                 CROSS JOIN attribute a ON a.attribute_id = pa.attribute_id
+                 WHERE t.competition_uid = ?1 AND t.team_type = 0 AND a.name IN ({placeholders})
+                 GROUP BY a.name"
+            );
+            let mut ast = self.conn.prepare(&sql)?;
+            let mut dyn_params: Vec<rusqlite::types::Value> = Vec::with_capacity(1 + attr_keys.len());
+            dyn_params.push(rusqlite::types::Value::Integer(comp_uid as i64));
+            for &k in attr_keys {
+                dyn_params.push(rusqlite::types::Value::Text(k.to_string()));
+            }
+            let arows = ast.query_map(rusqlite::params_from_iter(dyn_params), |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?))
+            })?;
+            for row in arows {
+                let (k, avg) = row?;
+                league_attrs.insert(k, round2(avg));
+            }
+        }
+
+        Ok((Some(bench), league_attrs))
+    }
+
+    /// How the club's first team compares with the other first teams of its league (rank and league average for
+    /// CA, PA, age, wages and value); `None` when its first team is in no competition or not among the rows.
+    pub(crate) fn league_benchmark(&self, club_uid: u32, today: &str) -> Result<Option<LeagueBenchmark>> {
+        Ok(self.league_benchmark_with_comp(club_uid, today)?.map(|(b, _)| b))
+    }
+
+    fn league_benchmark_with_comp(&self, club_uid: u32, today: &str) -> Result<Option<(LeagueBenchmark, u32)>> {
         let comp: Option<(u32, String)> = self
             .conn
             .query_row(
@@ -1954,7 +2062,7 @@ impl Store {
             )
             .optional()?;
         let Some((comp_uid, league_name)) = comp else {
-            return Ok((None, HashMap::new()));
+            return Ok(None);
         };
 
         let age = crate::query::age_expr(today);
@@ -1994,7 +2102,7 @@ impl Store {
             .collect::<rusqlite::Result<_>>()?;
 
         let Some(mine) = rows.iter().find(|r| r.club_uid == club_uid) else {
-            return Ok((None, HashMap::new()));
+            return Ok(None);
         };
         let n = rows.len().max(1) as f64;
         let league_avg_ca = round2(rows.iter().map(|r| r.avg_ca).sum::<f64>() / n);
@@ -2009,35 +2117,8 @@ impl Store {
         let wage_rank = rows.iter().filter(|r| r.wage > mine.wage).count() + 1;
         let value_rank = rows.iter().filter(|r| r.value > mine.value).count() + 1;
 
-        let mut league_attrs: HashMap<String, f64> = HashMap::new();
-        if !attr_keys.is_empty() {
-            let placeholders = vec!["?"; attr_keys.len()].join(",");
-            let sql = format!(
-                "SELECT a.name, AVG(pa.value)
-                 FROM team t
-                 CROSS JOIN contract c ON c.team_id = t.team_id
-                 CROSS JOIN player_attribute pa ON pa.person_uid = c.person_uid
-                 CROSS JOIN attribute a ON a.attribute_id = pa.attribute_id
-                 WHERE t.competition_uid = ?1 AND t.team_type = 0 AND a.name IN ({placeholders})
-                 GROUP BY a.name"
-            );
-            let mut ast = self.conn.prepare(&sql)?;
-            let mut dyn_params: Vec<rusqlite::types::Value> = Vec::with_capacity(1 + attr_keys.len());
-            dyn_params.push(rusqlite::types::Value::Integer(comp_uid as i64));
-            for &k in attr_keys {
-                dyn_params.push(rusqlite::types::Value::Text(k.to_string()));
-            }
-            let arows = ast.query_map(rusqlite::params_from_iter(dyn_params), |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?))
-            })?;
-            for row in arows {
-                let (k, avg) = row?;
-                league_attrs.insert(k, round2(avg));
-            }
-        }
-
-        Ok((
-            Some(LeagueBenchmark {
+        Ok(Some((
+            LeagueBenchmark {
                 league_name,
                 club_count: rows.len(),
                 avg_ca: round2(mine.avg_ca),
@@ -2055,9 +2136,9 @@ impl Store {
                 total_value: mine.value,
                 league_avg_value,
                 value_rank,
-            }),
-            league_attrs,
-        ))
+            },
+            comp_uid,
+        )))
     }
 
     fn load_league_position_baselines(

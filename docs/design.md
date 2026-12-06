@@ -234,7 +234,8 @@ The largest risk, object recognition (step 4), is resolved: `game_plugin.dll` sh
 | Game patches | Any patch can move offsets. | Layout files are versioned; a version mismatch is flagged on every scan. Matching by class name survives patches that move class offsets. The scan's counts (unreadable people, unplaced contracts) show breakage at once. |
 | Database size | A full FM27 save is about 21 million attribute and position rows. | Attribute names are stored once as small ids; secondary indexes are dropped and rebuilt around the bulk load. 659 MB, about 40 s to write. |
 | Unverified fields | Some fields cannot be checked on screen (hidden attributes) or only as ranges (player value). | Each is marked in the layout (`verified`, `unverified_keys`) and listed in `docs/verification.md`; the UI is to mark them. |
-| Club finance offsets | Balance and budgets have no known offsets. | Deferred to milestone 6 and found with `fm-cli probe` against your own club's on-screen numbers. |
+| Club finance offsets | Balance, transfer and wage budgets and the payroll verified against the user's Finances screen (2026-12-05). | See `docs/verification.md`. |
+| Season statistics from a file | The game keeps them in its Temporary folder, not in memory; memory holds only the index of file offsets. A stale or foreign file would give wrong numbers. | The file is opened read-only; offsets off a record boundary are counted and over 10% fails the read (a scan warning, the rest of the scan is written). Checked against the Career screen for two players (2026-12-05); see `docs/season-stats.md`. |
 | Mac | Needs a library loaded into the game and a Mac for every build and test. | Deferred to milestone 3; the crate boundary keeps it separate. |
 | Unsigned builds | Windows and macOS warn users about unsigned apps. | Decide on certificates before the first public release. |
 

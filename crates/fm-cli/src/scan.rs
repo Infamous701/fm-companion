@@ -46,7 +46,7 @@ pub fn run(args: &Args) -> Result<()> {
     run_scan(&opts, &mut |p| match p {
         Progress::Stage(_) => {}
         Progress::Line(l) => println!("{l}"),
-        Progress::Warning(w) => println!("WARNING      {w}"),
+        Progress::Warning(w) => println!("WARNING      {}", w.log_line()),
     })?;
     println!("             (the game was only read)");
     Ok(())

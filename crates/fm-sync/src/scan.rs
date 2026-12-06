@@ -2,6 +2,7 @@
 //! step 9, shared with the app in step 7). Reads the game only; writes only the database, in one
 //! transaction.
 
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -17,6 +18,7 @@ use fm_store::{
 };
 
 use crate::session::Session;
+use crate::warnings::{self, ScanWarning};
 
 pub const DEFAULT_PROCESS: &str = "fm.exe";
 pub const DEFAULT_MODULE: &str = "game_plugin.dll";
@@ -97,8 +99,8 @@ pub enum Progress {
     Stage(Stage),
     /// A line of detail (already labelled, for the command line and for logs).
     Line(String),
-    /// Something that did not stop the scan but needs attention.
-    Warning(String),
+    /// Something that did not stop the scan but needs attention: a plain sentence and the technical reason.
+    Warning(ScanWarning),
 }
 
 /// What a completed scan did.
@@ -197,8 +199,19 @@ fn secs(t: Instant) -> String {
 }
 
 /// Scans the running game into the database. `progress` is called as the scan advances. Nothing is
-/// written unless the whole scan succeeds.
+/// written unless the whole scan succeeds. The warnings are stored with the scan (the Database screen lists them).
 pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Result<ScanOutcome> {
+    let warned = RefCell::new(Vec::new());
+    let mut tracked = |p: Progress| {
+        if let Progress::Warning(w) = &p {
+            warned.borrow_mut().push(w.text.clone());
+        }
+        progress(p)
+    };
+    scan(opts, &mut tracked, &warned)
+}
+
+fn scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress), warned: &RefCell<Vec<String>>) -> Result<ScanOutcome> {
     let total = Instant::now();
     progress(Progress::Stage(Stage::Attaching));
     let s = Session::open(&opts.process, &opts.module, &opts.layouts)?;
@@ -230,8 +243,8 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
         ),
         None => "date         unknown (not stored)".to_string(),
     }));
-    for p in &clock.problems {
-        progress(Progress::Warning(p.to_string()));
+    if !clock.problems.is_empty() {
+        progress(Progress::Warning(warnings::game_date(&clock.problems)));
     }
 
     // The save's name identifies the career in the database. Unreadable is not fatal: the scan then finds its
@@ -248,8 +261,8 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
         ),
         None => "save name    unknown (not stored)".to_string(),
     }));
-    for p in &save.problems {
-        progress(Progress::Warning(p.to_string()));
+    if !save.problems.is_empty() {
+        progress(Progress::Warning(warnings::save_name(&save.problems)));
     }
 
     let current_sig = save_file_signature(layout, save.name.as_deref(), save.cloud);
@@ -386,6 +399,21 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
     data.save_name = save.name.clone();
     data.save_cloud = save.cloud;
     data.game_date = clock.current_iso();
+
+    // the players' season statistics (never fail the scan: what cannot be read is a warning)
+    let t = Instant::now();
+    match crate::season_stats::read_season_stats(s.mem.as_ref(), layout, &cands, &classes, &c, data.game_date.as_deref()) {
+        Ok(Some((mut by_uid, line))) => {
+            for p in &mut data.people {
+                if let (Some(pl), Some(stats)) = (p.player.as_mut(), by_uid.remove(&p.uid)) {
+                    pl.season_stats = stats;
+                }
+            }
+            progress(Progress::Line(format!("seasons      {line}  [{}]", secs(t))));
+        }
+        Ok(None) => {}
+        Err(e) => progress(Progress::Warning(warnings::season_stats(&e))),
+    }
     data.duration_ms = Some(total.elapsed().as_millis() as i64);
 
     progress(Progress::Stage(Stage::Writing));
@@ -393,7 +421,7 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
     let mut store = Store::open(&opts.db).with_context(|| format!("opening {}", opts.db.display()))?;
     let sum = store.write_scan(&data).with_context(|| format!("writing to {}", opts.db.display()))?;
     if let (true, Some(name)) = (sum.adopted_save, &data.save_name) {
-        progress(Progress::Warning(adoption_warning(&manager, name)));
+        progress(Progress::Warning(warnings::save_adopted(&manager, name)));
     }
     progress(Progress::Line(format!(
         "write        scan {} of save {}: {} people ({} players, {} staff), {} clubs, {} teams; {} history rows{}  [{}]",
@@ -422,8 +450,9 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
         .collect();
     let from_memory = match &memory_tactics {
         Ok(found) => {
+            // a copy that cannot be read is skipped: the others give the tactic, so it is a log line, not a warning
             for p in &found.problems {
-                progress(Progress::Warning(format!("tactic in memory: {p}")));
+                progress(Progress::Line(format!("tactic       skipped a copy: {p}")));
             }
             let mine = my_players(&data, my_club);
             crate::tactic::choose_memory_tactic(layout, &found.tactics, &found.selections, |sid| mine.contains(&sid), &short_ids)
@@ -460,10 +489,13 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
         TacticOutcome::Unavailable { note } => format!("tactic       not read: {note}"),
     }));
     if let Err(e) = store.set_squad_tactic(sum.save_id, &outcome) {
-        progress(Progress::Warning(format!("the tactic could not be stored: {e}")));
+        progress(Progress::Warning(warnings::tactic_not_stored(&e.to_string())));
     }
     if let Some(sig) = &current_sig {
         let _ = store.setting_set(LAST_SAVE_FILE_SIG_KEY, sig);
+    }
+    if let Err(e) = store.set_scan_warnings(sum.scan_id, &warned.borrow()) {
+        progress(Progress::Line(format!("warnings     not stored with the scan: {e}")));
     }
     drop(store);
     progress(Progress::Line(format!(
@@ -496,20 +528,12 @@ pub fn db_mb(path: &Path) -> f64 {
         .sum()
 }
 
-/// What to tell the user when a scan gave its save name to an existing save: that save's shortlists, notes and
-/// history now belong to this career, which is wrong if it is another career that shares the manager's name.
-fn adoption_warning(manager: &str, save_name: &str) -> String {
-    format!(
-        "the save of manager {manager} that had no save name now has the name \"{save_name}\" (its shortlists, notes and history stay with it). If this is a different career, it took them over: they can be moved back later"
-    )
-}
-
 /// The save's manager name and their club, and a warning if `wanted` is not among the managers.
 /// With `wanted`, that name; otherwise the single human manager who has a job.
 fn choose_save(
     staff: &[(StaffRecord, Option<ContractInfo>)],
     wanted: Option<&str>,
-) -> Result<(String, Option<u32>, Option<String>)> {
+) -> Result<(String, Option<u32>, Option<ScanWarning>)> {
     let managers: Vec<&(StaffRecord, Option<ContractInfo>)> =
         staff.iter().filter(|(s, _)| s.kind == "human_manager").collect();
     let club = |m: &(StaffRecord, Option<ContractInfo>)| m.1.as_ref().and_then(|c| c.club_uid);
@@ -517,12 +541,7 @@ fn choose_save(
 
     if let Some(name) = wanted {
         let found = managers.iter().find(|(s, _)| s.name == name);
-        let warning = found.is_none().then(|| {
-            format!(
-                "no human manager is called \"{name}\" (found {}); the scan is saved under that name without a club",
-                names()
-            )
-        });
+        let warning = found.is_none().then(|| warnings::manager_not_found(name, &names()));
         return Ok((name.to_string(), found.and_then(|m| club(m)), warning));
     }
     let employed: Vec<&&(StaffRecord, Option<ContractInfo>)> =
@@ -660,6 +679,8 @@ fn to_scan_data(
                         treatment: i.treatment,
                     })
                     .collect(),
+                // filled in by the scan from the season statistics file (crate::season_stats)
+                season_stats: Vec::new(),
             }),
             staff: None,
         });
@@ -742,6 +763,11 @@ fn to_scan_data(
                 academy_coaching: k.academy_coaching,
                 youth_recruitment: k.youth_recruitment,
                 balance: k.balance,
+                transfer_budget: k.transfer_budget,
+                wage_budget: k.wage_budget,
+                wage_payroll: k.wage_payroll,
+                transfer_available: k.transfer_available,
+                transfer_spent: k.transfer_spent,
             })
             .collect(),
         teams: c
@@ -782,7 +808,7 @@ mod tests {
 
     #[test]
     fn the_adoption_warning_names_both_careers_and_what_moved() {
-        let w = adoption_warning("Test G", "Test G - Liverpool");
+        let w = warnings::save_adopted("Test G", "Test G - Liverpool").text;
         assert!(w.contains("Test G - Liverpool") && w.contains("Test G"), "{w}");
         assert!(w.contains("shortlists") && w.contains("notes") && w.contains("history"), "{w}");
         assert!(w.contains("different career"), "it must say what to do if this is another career: {w}");

@@ -29,6 +29,8 @@ pub enum FieldType {
     U64,
     /// A signed 32-bit integer (money, which can be negative).
     I32,
+    /// A 32-bit IEEE 754 floating-point number (e.g. xG, xA).
+    F32,
     Pointer,
     FmDate,
     NestedString,
@@ -49,6 +51,7 @@ impl FieldType {
             "u32" => FieldType::U32,
             "u64" => FieldType::U64,
             "i32" => FieldType::I32,
+            "f32" => FieldType::F32,
             "pointer" => FieldType::Pointer,
             "fm_date" => FieldType::FmDate,
             "nested_string" => FieldType::NestedString,
@@ -67,6 +70,7 @@ impl FieldType {
             FieldType::U32 => "u32",
             FieldType::U64 => "u64",
             FieldType::I32 => "i32",
+            FieldType::F32 => "f32",
             FieldType::Pointer => "pointer",
             FieldType::FmDate => "fm_date",
             FieldType::NestedString => "nested_string",
@@ -168,6 +172,10 @@ impl Layout {
                 id: self.id.clone(),
                 name: name.into(),
             })
+    }
+
+    pub fn class_name(&self, name: &str) -> Option<&str> {
+        self.class_names.get(name).map(String::as_str)
     }
 
     pub fn abi(&self, name: &str) -> Result<Offset> {

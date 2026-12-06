@@ -16,6 +16,7 @@ pub mod role_scores;
 pub mod roles;
 pub mod squad;
 pub mod squad_analysis;
+pub mod squad_overview;
 pub mod staff_jobs;
 pub mod staff_potential;
 pub mod staff_squad;
@@ -33,7 +34,7 @@ use rusqlite::{Connection, OptionalExtension};
 pub use forecast::{ForecastInput, PeakForecast};
 pub use national::{NationRow, NationalJob, NationalJobPlace, NationalPlace, NationalProfile, NationalSquadPlace, NationalTeamView};
 pub use data::{
-    Club, Competition, Contract, Injury, Nation, NationalStaff, NationalTeam, Person, PersonKind, PlayerPart, ScanData, ScanSummary,
+    Club, Competition, Contract, Injury, Nation, SeasonStats, NationalStaff, NationalTeam, Person, PersonKind, PlayerPart, ScanData, ScanSummary,
     StaffPart, Team,
 };
 pub use profile::{
@@ -54,6 +55,7 @@ pub use squad_analysis::{
     SquadAnalysisOptions, SquadAnalysisView, SquadComposition, SquadConcern, SquadFinances, SquadGrowth,
     SquadPlayerOption, SquadProfile, ValuedPlayer,
 };
+pub use squad_overview::{AreaAvailability, OverviewPlayer, Performer, SquadOverview, TopPerformers};
 pub use staff_jobs::StaffJobRating;
 pub use staff_squad::{
     ClubStaffMember, ClubStaffOverviewRow, StaffAreaStatus, StaffAreaSummary, StaffOptionFilters,
@@ -69,7 +71,7 @@ pub use vs_league::{LadderEntry, LeagueMetric, LeagueOption, PlayerVsLeague, Rad
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");
 /// The schema version this build understands.
-pub const SCHEMA_VERSION: i64 = 28;
+pub const SCHEMA_VERSION: i64 = 32;
 
 /// Migrations in order: `(version it upgrades to, SQL)`. Each runs in its own transaction and
 /// sets `schema_version` itself. An existing database is upgraded in place on open.
@@ -101,6 +103,10 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (26, include_str!("../../../db/migrations/026_tactic_source.sql")),
     (27, include_str!("../../../db/migrations/027_loan_until.sql")),
     (28, include_str!("../../../db/migrations/028_player_injury.sql")),
+    (29, include_str!("../../../db/migrations/029_wage_payroll.sql")),
+    (30, include_str!("../../../db/migrations/030_season_stats.sql")),
+    (31, include_str!("../../../db/migrations/031_scan_warnings.sql")),
+    (32, include_str!("../../../db/migrations/032_transfer_available.sql")),
 ];
 
 /// Runs one migration in its own transaction. With `check_foreign_keys`, any row that breaks a foreign key

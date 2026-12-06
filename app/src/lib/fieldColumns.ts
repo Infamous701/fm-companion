@@ -3,7 +3,7 @@
 
 import type { FieldDef, Value } from "../bindings";
 import { formatDate, formatNumber } from "./format";
-import { isTopRating, ratingBand, type Band } from "./ratings";
+import { isMatchRatingField, isTopRating, matchRating, matchRatingBand, ratingBand, type Band } from "./ratings";
 import { formatScore } from "./roles";
 import { OUT_FIELD, outText } from "./injury";
 import { shortHeading } from "./shortNames";
@@ -43,6 +43,7 @@ export function defaultWidthOf(def: FieldDef): number {
   if (/^(job|job_pa)\./.test(def.key)) return 136;
   if (def.key.startsWith("will.")) return 140;
   if (def.key === "best_job_score") return 110;
+  if (/^(season|last)_/.test(def.key)) return 180;
   if (def.key === TRAITS_FIELD) return 320;
   if (def.key.startsWith(TRAIT_COLUMN_PREFIX)) return 130;
   if (def.key === "forecast_growth") return 116;
@@ -80,6 +81,7 @@ export function showValue(def: FieldDef, value: Value | undefined): Shown {
   if (typeof value === "boolean" && def.key.startsWith(TRAIT_COLUMN_PREFIX)) return value ? { ...plain("✓"), flag: "yes" } : plain("");
   if (typeof value === "boolean") return { ...plain(value ? "Yes" : "No"), flag: value ? "yes" : "no" };
   if (typeof value === "number" && def.key === OUT_FIELD) return plain(outText(value));
+  if (typeof value === "number" && isMatchRatingField(def.key)) return { ...plain(matchRating(value)), band: matchRatingBand(value) };
   if (typeof value === "number") {
     const rated = isRated(def.key);
     const isRole = isRoleField(def.key);

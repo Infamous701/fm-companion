@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import type { BackLineFilter, ClubRow, DepthEntry, OtherPosition, PinnedPlayer, SlotPick, SquadAnalysisView, SquadMode, SquadView, StaffSquadView } from "../bindings";
-import { Badge, ListBadge, ListPhoto } from "../components/Badge";
+import { useEffect, useRef, useState } from "react";
+import type { BackLineFilter, ClubRow, DepthEntry, FormationFit, OtherPosition, PinnedPlayer, SlotPick, SquadAnalysisView, SquadMode, SquadOverview as SquadOverviewData, SquadView, StaffSquadView } from "../bindings";
+import { ListBadge, ListPhoto } from "../components/Badge";
 import { BetterOptions } from "../components/BetterOptions";
 import { CompareButton } from "../components/CompareButton";
 import { CompareTrayBar } from "../components/CompareTray";
@@ -9,13 +9,22 @@ import { Drawer } from "../components/Drawer";
 import { InjuryTag } from "../components/InjuryTag";
 import { OpenPerson } from "../components/ClubProfileView";
 import { SquadAnalysis } from "../components/SquadAnalysis";
+import { SquadHeader, type SquadTab } from "../components/SquadHeader";
+import { SquadOverview, type BestXiLoad } from "../components/SquadOverview";
 import { SquadPitch } from "../components/SquadPitch";
 import { StaffSquad } from "../components/StaffSquad";
 import { api } from "../lib/api";
-import { LEVEL_KIND, levelWord, reputationLevelWord } from "../lib/clubLevels";
 import { useApp } from "../lib/context";
 import { formatMonthYear } from "../lib/format";
 import { formatMoney, formatWage } from "../lib/money";
+import {
+  bestXiScope,
+  BEST_XI_INJURED_KEY,
+  isBestXiInjured,
+  OVERVIEW_OTHER_CLUB_TEXT,
+  shownBestXi,
+  type BestXiInjured,
+} from "../lib/overview";
 import { loadJson, saveJson } from "../lib/persist";
 import { abilityBand, ratingBand } from "../lib/ratings";
 import { formatScore } from "../lib/roles";
@@ -43,21 +52,21 @@ import {
   tacticSourceText,
   slotEmptyText,
   slotTarget,
-  SQUAD_VIEWS,
   toggleDepthTeam,
   type DepthStatusFilters,
   type Picked,
   type SquadViewChoice,
 } from "../lib/squad";
 import {
-  roleCoverageCounts,
   type StaffCategoryTab,
 } from "../lib/staffSquad";
 
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: SquadView | null };
 type AnalysisLoad = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: SquadAnalysisView | null };
 type StaffLoad = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: StaffSquadView | null };
-type SquadTab = "players" | "analysis" | "staff";
+
+/** One Best XI as cached per Judge by and injured setting. */
+type BestXiEntry = { value: FormationFit | null; other: FormationFit | null };
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -70,7 +79,7 @@ const ANALYSIS_BACKLINE_KEY = "squad.analysis.backLine";
 const ANALYSIS_ASYMMETRIC_KEY = "squad.analysis.asymmetric";
 const DEPTH_STATUS_KEY = "squad.depth.status";
 const isView = (v: unknown): v is SquadViewChoice => v === "now" || v === "forecast" || v === "pa";
-const isTab = (v: unknown): v is SquadTab => v === "players" || v === "analysis" || v === "staff";
+const isTab = (v: unknown): v is SquadTab => v === "overview" || v === "players" || v === "analysis" || v === "staff";
 const isPanel = (v: unknown): v is "depth" | "options" => v === "depth" || v === "options";
 const isBackLine = (v: unknown): v is BackLineFilter => v === "all" || v === "back4" || v === "back3_or5";
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
@@ -115,12 +124,15 @@ export function Squad() {
   const [analysisLoad, setAnalysisLoad] = useState<AnalysisLoad>({ state: "loading" });
   const [staffLoad, setStaffLoad] = useState<StaffLoad>({ state: "loading" });
   const [club, setClub] = useState<ClubRow | null>(null);
+  /** The scan (`dataVersion-attempt`) the club's facts were loaded for. */
+  const clubKeyRef = useRef<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [overview, setOverview] = useState<SquadOverviewData | null>(null);
   const [analysisAttempt, setAnalysisAttempt] = useState(0);
   const [staffAttempt, setStaffAttempt] = useState(0);
   // today's scores or everyone at his potential, remembered between visits
   const [mode, setMode] = useState<SquadViewChoice>(() => loadJson(VIEW_KEY, "now", isView));
-  const [tab, setTab] = useState<SquadTab>(() => loadJson(TAB_KEY, "players", isTab));
+  const [tab, setTab] = useState<SquadTab>(() => loadJson(TAB_KEY, "overview", isTab));
   const [analysisVisited, setAnalysisVisited] = useState<boolean>(() => tab === "analysis");
   const [backLine, setBackLine] = useState<BackLineFilter>(() =>
     loadJson(ANALYSIS_BACKLINE_KEY, "all", isBackLine),
@@ -145,6 +157,22 @@ export function Squad() {
     loadJson(STAFF_CATEGORY_KEY, "Coaching", isStaffCategory),
   );
   const [staffCaps, setStaffCaps] = useState<Record<string, number>>({});
+  const [overviewError, setOverviewError] = useState<string | null>(null);
+  const [overviewAttempt, setOverviewAttempt] = useState(0);
+  const [overviewVisited, setOverviewVisited] = useState<boolean>(() => tab === "overview");
+  // the Best XI counts injured players or leaves them out; shared with the Analysis tab
+  const [injured, setInjured] = useState<BestXiInjured>(() => loadJson(BEST_XI_INJURED_KEY, "all", isBestXiInjured));
+  const [bestXi, setBestXi] = useState<BestXiLoad>({ state: "loading" });
+  const [bestXiAttempt, setBestXiAttempt] = useState(0);
+  // what the Best XI shown was asked for (scan, attempts, Judge by, injured); another key means it is stale. The ref
+  // gates the fetch (a state in the effect's deps would cancel the Fit only XI's second request), the state the render.
+  const [bestXiFor, setBestXiFor] = useState<string | null>(null);
+  const bestXiForRef = useRef<string | null>(null);
+  // each Judge by and injured setting's XI for this scan, so switching back is instant (emptied by a new scan)
+  const bestXiCache = useRef<{ scope: string; entries: Map<string, BestXiEntry> }>({
+    scope: "",
+    entries: new Map(),
+  });
 
   const chooseSelected = (next: Picked) => {
     saveJson(SELECTED_KEY, next);
@@ -171,18 +199,89 @@ export function Squad() {
     setDepthStatus(next);
   };
 
+  const chooseInjured = (next: BestXiInjured) => {
+    saveJson(BEST_XI_INJURED_KEY, next);
+    setInjured(next);
+  };
+
+  // the Overview's cards and the header's league benchmark, loaded whatever the tab
+  useEffect(() => {
+    setOverview(null); // never show the last scan's numbers while this one loads
+    setOverviewError(null);
+    let cancelled = false;
+    api
+      .squadOverview()
+      .then((v) => !cancelled && setOverview(v))
+      .catch((e) => !cancelled && setOverviewError(message(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [dataVersion, attempt, overviewAttempt]);
+
+  // the Overview's Best XI: Squad Analysis's best formation with the default options (never the Analysis tab's
+  // filters or pins); in Fit only also the all-players XI, so the footer can name who replaces whom. Fetched only while
+  // the Overview is shown: a change made on another tab leaves it stale, and it is fetched again when the tab is back.
+  const bestXiKey = `${dataVersion}|${attempt}|${bestXiAttempt}|${mode}|${injured}`;
+  useEffect(() => {
+    if (tab !== "overview" || bestXiForRef.current === bestXiKey) return;
+    const cache = bestXiCache.current;
+    if (cache.scope !== bestXiScope(bestXiKey)) cache.entries = new Map(); // another scan or a Try again
+    cache.scope = bestXiScope(bestXiKey);
+    const hit = cache.entries.get(bestXiKey);
+    if (hit) {
+      setBestXi({ state: "ready", value: hit.value, other: hit.other, mode });
+      bestXiForRef.current = bestXiKey;
+      setBestXiFor(bestXiKey);
+      return;
+    }
+    let cancelled = false;
+    // the XI on screen stays while this one loads (shownBestXi marks it updating; never another scan's)
+    setBestXi((prev) => (prev.state === "ready" ? prev : { state: "loading" }));
+    const ask = (exclude_injured: boolean) =>
+      api.squadAnalysis({ mode, back_line: "all", allow_asymmetric: false, pinned: [], exclude_injured });
+    const entry: BestXiEntry = { value: null, other: null };
+    let done = false;
+    ask(injured === "fit")
+      .then((v) => {
+        if (cancelled) return;
+        done = true;
+        entry.value = v?.formations[0] ?? null;
+        cache.entries.set(bestXiKey, entry);
+        setBestXi({ state: "ready", value: entry.value, other: entry.other, mode });
+        bestXiForRef.current = bestXiKey;
+        setBestXiFor(bestXiKey);
+      })
+      .catch((e) => !cancelled && setBestXi({ state: "error", message: message(e) }));
+    if (injured === "fit") {
+      ask(false)
+        .then((v) => {
+          if (cancelled) return;
+          const other = v?.formations[0] ?? null;
+          entry.other = other;
+          if (done) setBestXi((prev) => (prev.state === "ready" ? { ...prev, other } : prev));
+        })
+        .catch(() => undefined); // without it the footer shows only the injured count
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, bestXiKey]); // bestXiKey stands for dataVersion, attempt, bestXiAttempt, mode and injured
+
   useEffect(() => {
     setClub(null); // never show the last club's facts under a new scan's club
   }, [dataVersion, attempt]);
 
   useEffect(() => {
     let cancelled = false;
+    // A new scan or a retry always reloads the club's facts: the reset above clears them in the same
+    // commit, so the `club` this effect closed over is stale and cannot tell.
+    const clubKey = `${dataVersion}-${attempt}`;
     api
       .squad(mode)
       .then(async (value) => {
         if (cancelled) return;
         let nextClub: ClubRow | null | undefined = undefined;
-        if (value && club?.uid !== value.club_uid) {
+        if (value && (clubKeyRef.current !== clubKey || club?.uid !== value.club_uid)) {
           // Load club facts before exposing the squad so BetterOptions gets balance on first render
           // (no double-query or "no limit" flash) and ClubStrip does not shift the layout.
           nextClub = await api
@@ -195,7 +294,10 @@ export function Squad() {
           setPinned([]);
         }
         if (value) setPinnedClubUid(value.club_uid);
-        if (nextClub !== undefined) setClub(nextClub);
+        if (nextClub !== undefined) {
+          clubKeyRef.current = clubKey;
+          setClub(nextClub);
+        }
         setLoad({ state: "ready", value });
       })
       .catch((e) => !cancelled && setLoad({ state: "error", message: message(e) }));
@@ -214,13 +316,14 @@ export function Squad() {
         back_line: backLine,
         allow_asymmetric: allowAsymmetric,
         pinned,
+        exclude_injured: injured === "fit",
       })
       .then((value) => !cancelled && setAnalysisLoad({ state: "ready", value }))
       .catch((e) => !cancelled && setAnalysisLoad({ state: "error", message: message(e) }));
     return () => {
       cancelled = true;
     };
-  }, [analysisVisited, dataVersion, attempt, analysisAttempt, mode, backLine, allowAsymmetric, pinned]);
+  }, [analysisVisited, dataVersion, attempt, analysisAttempt, mode, backLine, allowAsymmetric, pinned, injured]);
 
   useEffect(() => {
     if (!staffVisited) return;
@@ -247,6 +350,7 @@ export function Squad() {
   };
   const chooseTab = (t: SquadTab) => {
     saveJson(TAB_KEY, t);
+    if (t === "overview") setOverviewVisited(true);
     if (t === "analysis") setAnalysisVisited(true);
     if (t === "staff") setStaffVisited(true);
     setTab(t);
@@ -298,9 +402,42 @@ export function Squad() {
 
   return (
     <div className="squad-screen">
-      <ClubHeader view={view} club={thisClub} tab={tab} staffView={staffView} staffCaps={staffCaps} />
-      {thisClub && <ClubStrip club={thisClub} />}
-      <SquadToolbar tab={tab} onTab={chooseTab} mode={mode} onMode={chooseMode} />
+      <SquadHeader
+        view={view}
+        club={thisClub}
+        tab={tab}
+        onTab={chooseTab}
+        mode={mode}
+        onMode={chooseMode}
+        league={overview?.league ?? null}
+        staffView={staffView}
+        staffCaps={staffCaps}
+        onOpenPerson={(kind, uid) => setOpenPerson({ kind, uid })}
+      />
+      {overviewVisited && (
+        <div className={tab !== "overview" ? "squad-tab-hidden" : undefined}>
+          <SquadOverview
+            view={view}
+            overview={overview?.club_uid === view.club_uid ? overview : null}
+            overviewError={
+              overviewError ??
+              (overview !== null && overview.club_uid !== view.club_uid ? OVERVIEW_OTHER_CLUB_TEXT : null)
+            }
+            onRetryOverview={() => setOverviewAttempt((n) => n + 1)}
+            bestXi={shownBestXi(bestXi, bestXiFor, bestXiKey)}
+            onRetryBestXi={() => {
+              setBestXi({ state: "loading" });
+              setBestXiAttempt((n) => n + 1);
+            }}
+            injured={injured}
+            onInjured={chooseInjured}
+            mode={mode}
+            balance={thisClub?.balance ?? null}
+            onOpen={(uid) => setOpenPerson({ kind: "player", uid })}
+            onAnalysis={() => chooseTab("analysis")}
+          />
+        </div>
+      )}
       <div className="squad-tray-wrap">
         <CompareTrayBar />
       </div>
@@ -328,7 +465,8 @@ export function Squad() {
           ) : (
             <SquadAnalysis
               view={analysisLoad.value}
-              noXi={noXiPicked(view)}
+              injured={injured}
+              onInjured={chooseInjured}
               backLine={backLine}
               onBackLine={chooseBackLine}
               allowAsymmetric={allowAsymmetric}
@@ -423,186 +561,6 @@ export function Squad() {
           <OpenPerson person={openPerson} />
         </Drawer>
       )}
-    </div>
-  );
-}
-
-function ClubHeader({
-  view,
-  club,
-  tab,
-  staffView,
-  staffCaps,
-}: {
-  view: SquadView;
-  club: ClubRow | null;
-  tab: SquadTab;
-  staffView: StaffSquadView | null;
-  staffCaps: Record<string, number>;
-}) {
-  const { money } = useApp();
-  const level = reputationLevelWord(club?.reputation_level);
-  // the tactic shown is an older one: the latest read of the save failed (visible, not only in a tooltip)
-  const stale = view.tactic ? view.tactic_note : null;
-  const avgCa = club?.first_team_avg_ca != null ? Math.round(club.first_team_avg_ca) : null;
-  const avgPa = club?.first_team_avg_pa != null ? Math.round(club.first_team_avg_pa) : null;
-  const staffAvgCa = staffView?.avg_ca != null ? Math.round(staffView.avg_ca) : null;
-  const staffAvgPa = staffView?.avg_pa != null ? Math.round(staffView.avg_pa) : null;
-  const staffCov = staffView ? roleCoverageCounts(staffView, staffCaps) : null;
-  return (
-    <header className="card squad-head">
-      <Badge kind="club" uid={view.club_uid} className="squad-crest" />
-      <div className="squad-head-text">
-        <h2 className="squad-title">{view.club_name}</h2>
-        <div className="squad-head-facts">
-          {club?.nation && (
-            <span>
-              <Badge kind="nation" uid={club.nation_uid} className="squad-head-pic" /> {club.nation}
-            </span>
-          )}
-          {club?.division && (
-            <span>
-              <Badge kind="competition" uid={club.competition_uid} className="squad-head-pic" /> {club.division}
-            </span>
-          )}
-          {level && <span>{level} reputation</span>}
-        </div>
-      </div>
-      {tab === "staff" && staffView ? (
-        <div className="squad-head-metrics">
-          <div>
-            <span className="squad-metric-label">Backroom staff</span>
-            <strong className="squad-metric-value">{staffView.total_staff}</strong>
-          </div>
-          {staffCov && (
-            <div>
-              <span className="squad-metric-label">Role coverage</span>
-              <strong className="squad-metric-value">
-                {staffCov.covered} / {staffCov.total}
-              </strong>
-            </div>
-          )}
-          <div>
-            <span className="squad-metric-label">Avg staff CA / PA</span>
-            <strong className="squad-metric-value">
-              {staffAvgCa ?? "—"} / {staffAvgPa ?? "—"}
-            </strong>
-          </div>
-          <div>
-            <span className="squad-metric-label">Staff wage</span>
-            <strong className="squad-metric-value">{formatWage(staffView.total_wage, money)}</strong>
-          </div>
-        </div>
-      ) : club ? (
-        <div className="squad-head-metrics">
-          <div>
-            <span className="squad-metric-label">First team</span>
-            <strong className="squad-metric-value">{club.first_team_players}</strong>
-          </div>
-          <div>
-            <span className="squad-metric-label">Avg CA / PA</span>
-            <strong className="squad-metric-value">
-              {avgCa ?? "—"} / {avgPa ?? "—"}
-            </strong>
-          </div>
-          <div>
-            <span className="squad-metric-label">Avg age</span>
-            <strong className="squad-metric-value">{club.first_team_avg_age != null ? club.first_team_avg_age.toFixed(1) : "—"}</strong>
-          </div>
-          <div>
-            <span className="squad-metric-label">Balance</span>
-            <strong className="squad-metric-value">{club.balance != null ? formatMoney(club.balance, money) : "—"}</strong>
-          </div>
-        </div>
-      ) : null}
-      {tab === "players" && stale && (
-        <p className="squad-note" role="note">
-          The last read of your save failed, so this is the tactic as of the read before: {stale}
-        </p>
-      )}
-    </header>
-  );
-}
-
-function ClubStrip({ club }: { club: ClubRow }) {
-  const facts: [string, string][] = [
-    ["Head coach", club.head_coach ?? ""],
-    ["Captain", club.captain ?? ""],
-    ["Vice captain", club.vice_captain ?? ""],
-    ["Training", levelWord(LEVEL_KIND.training_facilities, club.training_facilities)],
-    ["Youth facilities", levelWord(LEVEL_KIND.youth_facilities, club.youth_facilities)],
-    ["Academy", levelWord(LEVEL_KIND.academy_coaching, club.academy_coaching)],
-    ["Recruitment", levelWord(LEVEL_KIND.youth_recruitment, club.youth_recruitment)],
-  ].filter(([, v]) => v !== "") as [string, string][];
-  if (facts.length === 0) return null;
-  return (
-    <section className="card squad-club squad-club-strip" aria-label="Club">
-      <dl>
-        {facts.map(([k, v]) => (
-          <div key={k}>
-            <dt>{k}</dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-}
-
-function SquadToolbar({
-  tab,
-  onTab,
-  mode,
-  onMode,
-}: {
-  tab: SquadTab;
-  onTab: (t: SquadTab) => void;
-  mode: SquadViewChoice;
-  onMode: (m: SquadViewChoice) => void;
-}) {
-  return (
-    <div className="squad-toolbar">
-      <div className="squad-toolbar-left">
-        <div className="squad-switch" role="tablist" aria-label="Squad view">
-          <button type="button" role="tab" aria-selected={tab === "players"} onClick={() => onTab("players")}>
-            Players
-          </button>
-          <button type="button" role="tab" aria-selected={tab === "analysis"} onClick={() => onTab("analysis")}>
-            Analysis
-          </button>
-          <button type="button" role="tab" aria-selected={tab === "staff"} onClick={() => onTab("staff")}>
-            Staff
-          </button>
-        </div>
-      </div>
-      <span className="squad-toolbar-sep" aria-hidden="true" />
-      <div className="squad-toolbar-right">
-        <div
-          className="squad-switch"
-          role="group"
-          aria-label={tab === "staff" ? "Judge staff" : "Judge the squad"}
-          title={
-            tab === "staff"
-              ? "CA: current attributes. PA: projected attributes if they reach their potential."
-              : "CA: current attributes. Forecast: expected attributes in 3 years. PA: projected attributes if they reach their potential (not a forecast; can lower an older player's score)."
-          }
-        >
-          {SQUAD_VIEWS.filter((o) => tab !== "staff" || o.value !== "forecast").map((o) => {
-            const pressed =
-              tab === "staff" && mode === "forecast" ? o.value === "now" : mode === o.value;
-            return (
-              <button
-                key={o.value}
-                type="button"
-                aria-pressed={pressed}
-                onClick={() => onMode(o.value)}
-              >
-                {o.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
     </div>
   );
 }
@@ -1007,7 +965,7 @@ function DepthPanel({
                     <button type="button" className="link-button" onClick={() => onOpen(e.uid)}>
                       {e.name}
                     </button>
-                    {e.starter && <span className="squad-tag starts">Starts</span>}
+                    {e.starter && <span className="squad-tag starts">My XI</span>}
                     <InjuryTag facts={e} />
                     {isAway(e) && (
                       <span className="squad-tag away" title={awayTitle(e)}>

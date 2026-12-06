@@ -109,6 +109,15 @@ pub struct Club {
     pub youth_recruitment: Option<u8>,
     /// Bank balance in pounds.
     pub balance: Option<i64>,
+    /// Transfer budget in pounds; wage budget in pounds per week.
+    pub transfer_budget: Option<i64>,
+    pub wage_budget: Option<i64>,
+    /// The weekly payroll as the game counts it (bonuses included), pounds; right for the user's club.
+    pub wage_payroll: Option<i64>,
+    /// What is left of the transfer budget, and what was spent on transfers this season, pounds (the game's Available
+    /// Budget and Spent This Season; right for the user's club).
+    pub transfer_available: Option<i64>,
+    pub transfer_spent: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -218,6 +227,34 @@ pub struct PlayerPart {
     pub traits: Vec<(u8, String)>,
     /// The injuries he has now, in the game's order (schema version 28); empty when fit.
     pub injuries: Vec<Injury>,
+    /// His competitive statistics for the last and the current season (schema version 30), one entry per season, kind
+    /// of competition and team; empty when none were read.
+    pub season_stats: Vec<SeasonStats>,
+}
+
+/// A player's statistics for one season, kind of competition and team.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SeasonStats {
+    /// The year the season starts (2029 is 2029/30).
+    pub season: u16,
+    /// The game's code: 1 league, 2 cup; others as read.
+    pub kind: u8,
+    /// The team's short id in the game.
+    pub team_short_id: u32,
+    /// The team's club, when the scan read it.
+    pub club_uid: Option<u32>,
+    pub starts: u16,
+    pub subs: u16,
+    pub goals: u16,
+    pub assists: u16,
+    pub player_of_match: u16,
+    pub yellows: u16,
+    pub reds: u16,
+    pub rated_apps: u16,
+    /// Sum of the match ratings x 10.
+    pub rating_sum: u32,
+    pub fouls: u32,
+    pub fouls_against: u32,
 }
 
 /// One injury a player has now.

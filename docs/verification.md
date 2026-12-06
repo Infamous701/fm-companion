@@ -30,6 +30,8 @@ The layout files carry the same status field by field (`verified`, `unverified_k
 | Club nation, league nation, professional status (`club.nation`, `league_nation`, `professional_status`) | Verified | 2026-11-15, 27.0.1.0: nations match the game's club header for Swansea (Wales, playing in England), FC Vaduz (Liechtenstein / Switzerland), Toronto FC (Canada / USA), Derry City (Northern Ireland) and Berwick Rangers (England / Scotland); status matches for 3 professional, 3 semi-professional and 3 amateur clubs, and reads 1-3 on all but 12 of 36,813 club objects. |
 | Facilities: training, youth facilities, academy coaching, youth recruitment (`club_info.*`) | Verified | 2026-11-15: the game's words on the Facilities page match the stored level's band for about 30 clubs over every value, and for Arsenal, checked after the bands were fixed (Superb, Excellent, Excellent, Good). Exception: C.D. Eldense's academy coaching (stored 9, shown Good; 9 is Average elsewhere). Academy coaching 20 is Exceptional (F.C. Barcelona, also checked: training 19 Superb, youth facilities and recruitment 20). |
 | Balance (`club_finance.balance`) | Verified | Liverpool's matches the game's Finances screen (EUR 216,032,810 = £185,579,075 at the game's rate 1.164); only the user's own club shows the number, so other clubs are checked for plausibility only (Man City £478M, Hornchurch £0.22M). |
+| Transfer budget, wage budget, payroll (`club_budget.transfer_budget` via `club_finance.budgets`; `club_finance.wage_budget`, `wage_payroll`) | Verified (user's club) | 2026-12-05, 27.1.1.0, Liverpool save, against the game's Finances screen read through Orca's window tool: transfer budget £43,300,000 = EUR 50.4M shown; wage budget £5,636,397 = EUR 6,561,329 against EUR 6,561,336 shown (p/w); payroll £5,278,110 = EUR 6,144,248 against EUR 6,144,254 shown (93.6% of the budget), at the game's rate 1.16410. The budget record's +0xC (£5,759,602) was the first guess for the wage budget: it equals the finance object's figure for AI clubs but kept the board's figure for the user's club, so the finance object's +0x808 is read. Other clubs are plausible only: transfer budgets are round in each club's currency (Arsenal £152.7M, Barnsley 0; £21,475,798 = EUR 25.0M) and wage budgets track each English club's wage bill in every division. The payroll of AI clubs is not their real payroll (Man City's is its budget less £500,000), so the app uses it for the user's club only. Budgets exist for 900 of 36,353 clubs, those in the leagues the save runs. |
+| Season statistics (`player.stats_row` 0x374 -> `PLAYER_STATS_MANAGER` index -> `player_stats_hist_dt.cmt` in the Temporary folder; `season_stats_record` fields) | Verified (two players) | 2026-12-05, 27.1.1.0, Aveley save at 2030-07-03, against the game's Career screen (per-category table) read through Orca: Jonny Stuttle 2027/28 to 2029/30 league, cup and non-competitive lines and Chibby Nwoko 2029/30 and 2026/27 (starts, subs, goals, assists, PoM, yellows, reds, fouls, fouls suffered, average rating) all match; the app's Top Performers shows Stuttle's 2029/30 as 33 (24), 25 goals, 4 assists, 6 PoM, 7.05 (league 6.99 over 38 rated, cup 7.26 over 10). Not checked: records of a season in progress (the save is pre-season), continental and international kinds, minutes (+0x56 not read). A scan reads 184,505 lines in 0.4 s. |
 | Captain, vice captain (`team.captain`, `team.vice_captain`) | Verified | 2026-11-15: the first team's captain and vice captain match the game's club overview for Man City (Rúben Dias, none: "Not Available"), Newcastle (Dan Burn, Joelinton) and Arsenal (Martin Ødegaard, Bukayo Saka). 1,988 of 36,353 first teams have a captain in the game's data. |
 | Reputation level and competition reputation (`club.reputation_level`, `competition.reputation`) | Verified | 2026-11-15: the level computed from the first team's reputation and the best league reputation of the club's league country matches the game's word for all 61 clubs read off the game (16 countries) and Chelsea Women. The competition reputation itself is not shown in the game as a number; it is checked through this. |
 
@@ -146,6 +148,50 @@ a stale scan and a currency rate, not decoding errors. Rescan before comparing v
   date 2026-07-14; the scan dropped nothing. The earlier scans that stored `game_date` a day early (see
   `clock.current_date_copy` above) are gone with the old file.
 - Rescan before comparing values with any other source: the game recalculates value as the save advances.
+
+### Open checks after the Squad Overview stages (noted 2026-12-05)
+
+Needs competitive matches played in the game (the user plays them; Claude only navigates):
+
+1. ~~**This season's statistics during a season.**~~ Verified 2026-12-06 (27.1.1.0, Aveley save at 2030-09-01): the
+   statistics file lags the season in progress, so the scanner now reads active `GAME_COMP_STATS` objects from memory
+   (`fm-scan` `comp_stats.rs`, merged in `fm-sync` `season_stats.rs`; 61,367 lines for 47,988 players from 214 active
+   competitions in 0.4 s total). Checked against the in-game Season stats card for 5 players (Stuttle, Rose, Brown of
+   Aveley; David Kamara of FC Halifax; Sean Smith of Rochdale): every app, start/sub split, goal, assist, yellow, PoM,
+   and rating matches while keeping 2029/30 from the file, and Squad Overview's Top Performers shows "This season,
+   2030/31". Still unchecked in memory: `fouls`, `fouls_against` and `reds` (file-matched only), `passes_attempted` /
+   `passes_completed` (not stored).
+2. **Continental and international competitions.** Their record `kind` is not seen yet (anything not 0 counts as
+   competitive). Check with Liverpool after a Champions League match.
+3. **A save before July.** The scan then keeps the season before last as well, for calendar-year leagues; not checked
+   against such a league.
+
+Can be checked on screen now:
+
+4. **Nwoko's 2029/30 league red card** (Aveley save): the database has 1; his other 2029/30 figures match the Career
+   screen, the red card was not on the screen read.
+5. **Budgets of clubs other than the user's.** Plausible only; the payroll of AI clubs is known to be wrong, so the app
+   uses it for the user's club only.
+6. ~~Balance is the bank balance.~~ Verified 2026-12-05 for Aveley too: the scan's £1,665,286 = EUR 1,938,559 against
+   the Club Overview's EUR 1,938,561.
+7. ~~Wage bill against payroll.~~ Settled 2026-12-05 (Aveley, in-game 2030-09-01, the Payroll Budget screen): the game's
+   "Spending Salary Budget" EUR 27,131 p/w = the scan's payroll £23,306 exactly, and its budget EUR 32,861 = the wage
+   budget £28,229 exactly (82.6% on both). Its "Total Payroll" EUR 33K p/w (incl. youth grant income EUR 466) is about every
+   contract (£29,229 = EUR 34.0K). Every player's wage (all teams) was £22,760 = EUR 26.5K and the staff £6,469 = EUR 7.5K,
+   so the spending salary is the players' wages plus bonuses, without the staff. The Wages tile shows the spending salary, with
+   the first team's share under it, and the bar the share of the budget it uses. The game's Available payroll budget (EUR 5.75K) is EUR 20 more than budget less spending
+   (EUR 5.73K): not explained.
+8. **Transfer budget left and spent.** Found and checked 2026-12-05 on Aveley (in-game 2030-09-01): the finance object's
+   +0x7C4 £259,841 = EUR 302.48K "Available Budget" and +0x4CC £78,596 = EUR 91.494K "Spent This Season", while the budget
+   record's transfer_budget read 0. Still to check: the same offsets on Liverpool (whose budget record matched EUR 50.4M
+   before anything was spent), and how the budget record's figure relates to the available budget.
+
+Checked in the app only with a scratch copy or a forced failure: the plain-sentence scan warnings, the Database
+screen's warning list, and the tactic copy that is now logged instead of warned about. On the next real scan the
+Database screen should show no warning box.
+
+Not read at all (`docs/backlog.md`): minutes and FM's per-90 figures, seasons before the save started, FM's
+"Available budget".
 
 ## After a game patch
 

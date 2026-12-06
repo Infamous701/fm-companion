@@ -1,5 +1,7 @@
 mod db;
 mod diagnose;
+mod find_fields;
+mod find_seq;
 mod find_value;
 mod pick;
 mod players;
@@ -11,6 +13,7 @@ mod session {
 }
 mod show;
 mod staff;
+mod stats_hist;
 mod tactic_mem;
 
 use std::process::ExitCode;
@@ -50,6 +53,18 @@ enum Command {
     /// the in-game date. Needs FM running. Writes nothing to the game.
     FindValue(find_value::Args),
 
+    /// Research: find every place the game stores a run of numbers at one fixed stride (as a screen lists them, in
+    /// order or reversed) and the object each sits in. Needs FM running. Writes nothing to the game.
+    FindSeq(find_seq::Args),
+
+    /// Research: find every place several values sit at fixed distances from one another (a guessed record layout)
+    /// and dump the bytes around each. Needs FM running. Writes nothing to the game.
+    FindFields(find_fields::Args),
+
+    /// Research: dump the in-memory index of the players' season statistics file (row -> record offsets) to a CSV.
+    /// Needs FM running. Writes nothing to the game.
+    StatsHist(stats_hist::Args),
+
     /// Dump the memory of one object, slot by slot, showing which slots hold strings. Used to
     /// find unknown fields. Needs FM running. Writes nothing.
     Probe(probe::Args),
@@ -74,6 +89,9 @@ fn main() -> ExitCode {
         Command::Staff(args) => staff::run(&args),
         Command::Probe(args) => probe::run(&args),
         Command::FindValue(args) => find_value::run(&args),
+        Command::FindSeq(args) => find_seq::run(&args),
+        Command::FindFields(args) => find_fields::run(&args),
+        Command::StatsHist(args) => stats_hist::run(&args),
         Command::RawAttributes(args) => raw_attributes::run(&args),
         Command::TacticMem(args) => tactic_mem::run(&args),
     };

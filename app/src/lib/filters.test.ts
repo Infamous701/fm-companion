@@ -77,9 +77,9 @@ describe("one filter", () => {
   });
 
   it("money is typed in the chosen currency and sent as pounds", () => {
-    // 5M euros at 1.15 euros per pound is about 4.35M pounds
+    // 5M euros at 1.1641 euros per pound is about 4.30M pounds
     const eur = DEFAULT_MONEY;
-    expect(toFilter(row("value", "lte", "5m"), defs.get("value")!, eur)).toEqual({ ok: true, filter: { field: "value", op: "lte", value: 4_347_826 } });
+    expect(toFilter(row("value", "lte", "5m"), defs.get("value")!, eur)).toEqual({ ok: true, filter: { field: "value", op: "lte", value: 4_295_164 } });
     expect(toFilter(row("wage", "between", "10k", "20k"), defs.get("wage")!, gbp)).toEqual({
       ok: true,
       filter: { field: "wage", op: "between", value: [10_000, 20_000] },
@@ -162,13 +162,13 @@ describe("chips", () => {
   });
 
   it("show money in the chosen currency, whatever it was entered in", () => {
-    const stored = f("value", "lte", 4_347_826); // pounds
+    const stored = f("value", "lte", 4_295_164); // pounds
     expect(describeFilter(stored, defs.get("value")!, eur)).toBe("Value ≤ €5M");
     expect(describeFilter(stored, defs.get("value")!, gbp)).toBe("Value ≤ £4.3M");
   });
 
   it("go back into a row for editing, and round-trip", () => {
-    const stored = f("value", "between", [8_695_652, 13_043_478]);
+    const stored = f("value", "between", [8_590_327, 12_885_491]);
     const row = rowFromFilter(3, stored, defs.get("value")!, eur);
     expect(row).toEqual({ id: 3, field: "value", op: "between", a: "10000000", b: "15000000" });
     expect(toFilter(row, defs.get("value")!, eur)).toEqual({ ok: true, filter: stored });
@@ -255,8 +255,8 @@ describe("the my team chip", () => {
   it("renders chips for Transfer Targets internal value, wage, and realistic filters even though they are not in the catalogue", () => {
     const chips = chipsFor(
       [
-        { field: "value_max_or_null", op: "lte", value: 26_000_000 },
-        { field: "wage_max_or_null", op: "lte", value: 345_000 },
+        { field: "value_max_or_null", op: "lte", value: 25_770_982 },
+        { field: "wage_max_or_null", op: "lte", value: 341_036 },
         { field: "realistic_for", op: "eq", value: 868 },
       ],
       new Map(),

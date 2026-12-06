@@ -161,6 +161,27 @@ Role filters, sortable role-score columns (`role.*`, `role_forecast.*`, `role_pa
   staff's hidden group (about 28 tactical-style values, little use); a compare button on the Players and Staff list rows
   (the tick boxes cover it today).
 
+### People who leave the game, retire or change role (looked at 2026-12-04, deferred by the user)
+
+How it works today (from the code; no retirement has been watched between two scans):
+- Each scan replaces the current state, matched by game ID. A player who becomes a member of staff (`ACTUAL_NON_PLAYER`)
+  moves from the Players list to the Staff list at the next scan; his player rows (attributes, positions, roles,
+  injuries) are deleted. Shortlist entries and his note are keyed by game ID, so they follow him.
+- A player who also has a staff job (`player_staff`) is read as a player only: he stays in Players and counts in the
+  Squad Staff tab and a nation's staff, but is not in the Staff list and his staff attributes and job scores are not stored.
+- Someone FM deletes (most retirements without a job) drops out of the database: no profile; shortlists count him as
+  "N left the game" (`views/Shortlists.tsx`), and his note and `person_snapshot` rows stay. Not checked: whether FM27 keeps
+  some retired people as jobless non-players (they would show as staff without a club).
+
+Deferred:
+- **"Left the game" list:** on the Shortlists screen, the people behind "N left the game", by their last-known name,
+  club and date (from `person_snapshot` and older scans; the `person` row is gone, so the name must be kept or found),
+  with a way to clear them from the list.
+- **Player-to-staff break in history:** a `person_snapshot` series jumps from playing CA to staff CA when someone
+  changes role; mark or split it before any CA history view is built.
+- **Player-staff staff part:** store the staff block of `player_staff` people too, so player-coaches appear in the Staff
+  list with their coaching attributes and job scores.
+
 ### Start screen extras (offered 2026-11-16, deferred by the user)
 
 Note: as of `6e58329`, the app enters automatically once the database and settings load, so the start screen is mainly seen on first run / while loading. Three additions were liked earlier and set aside:
@@ -296,6 +317,10 @@ DLL's size or hash as well as its version.
 
 ## 7. Closed recently
 
+- 2026-12-06 (branch `claude/season-stats`):
+  - **Squad Overview polish:** Best Youth and Top Performers in the right column, Injuries under Finances & Contracts; Injuries got summary tiles (Out, Returning, Longest out, Back within 2 weeks) and the first team available by area (`SquadOverview.availability`); the expiring, youth and performers tables match the Players tab (photos, star, compare, sizes) and follow Judge by.
+  - **Overview fixes:** a loan contract naming no club and no team no longer errors the whole overview (`squad_overview.rs` read `club_uid` as `u32`); returning players with no fit date sort last (defensive: the store always gives one today); Longest out skips an injury with no known length.
+  - **Season in progress from memory:** `GAME_COMP_STATS` (`comp_stats` / `comp_stats_record` in `fm27-27.0.json`, `fm-scan` `comp_stats.rs`, merged in `fm-sync` `season_stats.rs`) now supplies every player's live competitive stats for the season in progress while earlier seasons stay from `player_stats_hist_dt.cmt`; verified against the game for five players at 2030-09-01 (Aveley, FC Halifax, Rochdale) and in the live Squad Overview ("This season, 2030/31").
 - 2026-11-29 – 2026-12-01 (main commits through `ca3e8a2` + docs):
   - **Squad Analysis & tactic instructions (schema 22):** decoded team mentality and 48 team instruction bits from Local `.fm` saves (`docs/tactics.md`); added Squad Analysis tab with Best 11 Used breakdown, DEF/MID/ATT unit splits, weakest-slot diff, and capped concern chips (`a7888c5`, `025a3f8`); removed instruction-gated Tactic Fit rules from Areas of Concern, exposed all position key-attribute shortfalls per player, and calibrated scaling hidden attributes (Consistency, Important Matches, Professionalism) against division averages.
   - **Scan & UI performance (schema 23):** incremental diff writes for player attributes, positions, and roles (`9cfaa12`); skip startup auto-scan when Local `.fm` save file and in-game date match last scan (`a17d8f1`, `ca3e8a2`); parallel player role/forecast scoring and single-pass `CLUB_FIRST_TEAM_SQL` (`3afe136`, `f2d85c7`); Staff `staff_options`/job sort index and `COUNT(*)` optimization (`d1e6993`); slim global top loading bar replacing per-table bars (`495c65d`, `937dbde`).
@@ -355,3 +380,26 @@ DLL's size or hash as well as its version.
   - One error message slot is shared by the age and money boxes; empty list says "Nobody matches these filters." whenever a filter is on even if nobody beats the bar without them; failed `squad_role` or `roles_at` shows as empty rather than an error; `isTargetFilters` does not check the 14-60 range.
   - Tab order puts dim spots before the XI on the pitch; at narrowest pitch width a dim spot 14-15% from a used token can be partly covered; the role-less options query joins the 15+ rating twice.
   - Test gaps: women's club with male candidates, PA view with limits, no manager club, limit 0 or over 200, staff on top wage, month/year wage conversion in `limitFromText`, exact age/Wonderkid/contract-expiry boundaries in store tests.
+
+- **Squad Overview, later stages (2026-12-05; design in `docs/superpowers/specs/2026-12-05-squad-overview-design.md`):**
+  - Stage 2, budgets (done 2026-12-05, checked on the game's Finances screen): the budget record's other words are unexplained: +0x0 (near the balance), +0x8 (equal to the transfer budget everywhere read), +0x10, +0x14; and the finance object's +0xD98 holds the game's Available Budget (Liverpool £365,844 = EUR 425K shown), which is not the budget less the payroll (EUR 417K), so it is not read yet.
+  - Transfer budget (2026-12-05): the Overview now shows the game's Available Budget and Spent This Season (`club_finance.transfer_available` +0x7C4, `transfer_spent` +0x4CC, schema 32), checked on Aveley only. The budget record's `transfer_budget` (+0x4) read 0 for Aveley while the game offered EUR 302K, so what it holds is unclear (maybe the board's budget before sales or a request); it is the tile's fallback for older scans.
+  - Budgets on the Clubs screen: `transfer_budget` and `wage_budget` are stored and on `ClubRow` but are not columns or filters; the wage budget needs the wage-period handling that only the `wage` field has today (`lib/filters.ts`, `lib/money.ts`).
+  - Stage 3, season stats (built 2026-12-05; season in progress from memory built and verified 2026-12-06; `docs/season-stats.md`). Open:
+    - ~~The statistics file lags the season in progress~~ — solved 2026-12-06: the season in progress is now read from `GAME_COMP_STATS` in memory (`fm-scan` `comp_stats.rs`, merged into `player_season_stats` in `fm-sync` `season_stats.rs`), while earlier seasons come from `player_stats_hist_dt.cmt`.
+    - **Season stats follow-ups (deferred, 2026-12-06):**
+      - Store `xG`, `xA`, and `minutes` (migration 033; already decoded in `fm-scan` `CompPlayerRecord`) and expose them in Players filters/columns and Top Performers.
+      - Add a **Season stats** card to the **Player Profile** (this season + last season, league vs. cup).
+      - Store all previous seasons from `player_stats_hist_dt.cmt` (relaxing `first_season = current_season - 1`; ~3–4 MB per 61k rows) for multi-season career history in profiles.
+    - Continental and international competitions: their `kind` values are not seen yet; anything not 0 is kept and counted as competitive.
+    - Minutes (+0x56, probably), tackles, passes, shots and the other per-90 figures are not read.
+    - Imported history (seasons before the save started) is a separate 44-byte career table and is not read.
+    - A file that does not belong to the running game is caught only when over 10% of the indexed offsets miss a record boundary; a same-size stale file would read as wrong numbers.
+    - The Players fields count the club's records only when the team maps to a club (`club_uid` not null); a player loaned out last season has his loan club's line under that club.
+    - The spec asked for a top five; the card shows ten (2026-12-05), ranked with at least 30% of the club's most rated appearances.
+  - The Best Youth card lists the club's players aged 21 or under in any team plus those out on loan (2026-12-05); its "See all" (`youthSeeAll`: the club and age 21 or under) cannot show the ones out on loan, so the Players count can be lower than the card's.
+  - `score_formation` in `squad_analysis.rs` takes many positional arguments (clippy `too_many_arguments`); group them in a struct.
+  - The Squad tabs have no Home/End keys and no `aria-controls` / `tabpanel` wiring.
+  - Best XI footer in Fit only: with two or more injured starters, `replacements()` pairs "A (injured) → B" by list order, not by the slot B takes, so a pair can name the wrong replacement; pair by slot or position.
+  - `Squad.tsx`: a Best XI error from an older switch/mode can show for one frame before the refetch clears it.
+  - `.ov-grid` height uses `calc(100vh - 266px)`, coupled to the header's height; derive it from the layout instead.

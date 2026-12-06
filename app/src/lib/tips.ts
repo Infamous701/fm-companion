@@ -93,6 +93,10 @@ export const TIPS: Tip[] = [
   { id: "trait-search", added: "2026-12-03", text: "Find players by trait: type trait and the start of its name in the search box and press Tab to pick it (!trait leaves it out), or pick several in the filter panel's Traits section; with Any, a ✓ column shows which each player has." },
   { id: "caps-search", added: "2026-12-03", text: "Type uncapped in the search box for players with no senior caps, or caps 50- for 50 or more; the International section of the filter panel has caps and youth caps too." },
   { id: "versus-ability-rows", added: "2026-12-03", text: "In a player's Versus tab, click Current Ability, 3Y Forecast CA or Potential Ability in the Vs. card to see the whole tab at that level." },
+  { id: "squad-overview", added: "2026-12-05", text: "Open the Squad screen's Overview tab for your best XI, injuries, contracts, best youngsters and top performers, each with a link to the full list." },
+  { id: "squad-overview-judge", added: "2026-12-05", text: "Switch Judge by to Forecast or PA on the Squad screen to see the Overview's Best XI and its Expiring contracts at that ability." },
+  { id: "season-stats", added: "2026-12-05", text: "Filter players by this or last season's appearances, goals, assists and average rating in the Season stats section of the filter panel, or add them as columns." },
+  { id: "best-xi-fit-only", added: "2026-12-05", text: "On the Squad screen, switch Best XI to Fit only to leave injured players out of the best XI and the Analysis formations." },
 ];
 
 /**

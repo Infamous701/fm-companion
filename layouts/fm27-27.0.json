@@ -18,7 +18,8 @@
     "national_team_container": ".?AVNATIONAL_TEAM_CONTAINER@db@@",
     "full_contract": ".?AVFULL_CONTRACT@db@@",
     "basic_contract": ".?AVBASIC_CONTRACT@db@@",
-    "loan_contract": ".?AVLOAN_CONTRACT@db@@"
+    "loan_contract": ".?AVLOAN_CONTRACT@db@@",
+    "comp_stats": ".?AVGAME_COMP_STATS@@"
   },
   "object": {
     "short_id": {
@@ -151,6 +152,12 @@
     }
   },
   "player": {
+    "stats_row": {
+      "offset": "0x374",
+      "type": "u32",
+      "verified": true,
+      "_note": "The player's row in the season statistics index (season_stats). Found 2026-12-05 (27.1.1.0, Aveley save at 2030-07-03): Jonny Stuttle 109476, Chibby Nwoko 111715, whose rows hold exactly the records their Career screens show. Not the short id (object.short_id). See docs/season-stats.md."
+    },
     "injuries": {
       "offset": "0xF8",
       "type": "pointer",
@@ -170,6 +177,65 @@
       "verified": false,
       "_note": "Field map offset is 'Known', but the value has not been checked against the game."
     }
+  },
+  "season_stats": {
+    "_note": "Players' statistics per season, team and kind of competition. The game keeps them in a file in its Temporary folder (folder, file; 168-byte records at whole multiples of record_size from the start of the file, the first slot holding the file header) and holds in memory only an index: the one PLAYER_STATS_MANAGER + manager -> a block, + table -> the table, whose rows field is a vector (begin, end) of 24-byte lists (begin, end, capacity), one per player row (player.stats_row), each list the u32 file offsets of that row's records. Found 2026-12-05 on 27.1.1.0 (Aveley save); see docs/season-stats.md.",
+    "manager": { "offset": "0x20", "type": "pointer", "class": ".?AVPLAYER_STATS_MANAGER@@", "verified": true },
+    "table": { "offset": "0x0", "type": "pointer", "verified": true },
+    "rows": {
+      "offset": "0x78",
+      "type": "pointer",
+      "verified": true,
+      "folder": "Sports Interactive/Football Manager 27/Temporary",
+      "file": "player_stats_hist_dt.cmt",
+      "header": 0,
+      "record_size": 168
+    }
+  },
+  "season_stats_record": {
+    "_note": "One record of the season statistics file (season_stats). Checked 2026-12-05 against the Career screen's per-competition table for Jonny Stuttle (2027/28 to 2029/30, league, cup, non-competitive) and Chibby Nwoko (2026/27, 2029/30): every value matches. The average rating is rating_sum / (rated_apps x 10), rounded half up. kind: 0 non-competitive, 1 league, 2 cup (continental and international not seen yet).",
+    "team": { "offset": "0x9", "type": "u32", "verified": true, "_note": "The team's short id (object.short_id of a TEAM): Aveley's first team 7842." },
+    "season": { "offset": "0x13", "type": "u16", "verified": true, "_note": "The year the season starts: 2029 is 2029/30." },
+    "rating_sum": { "offset": "0x15", "type": "u16", "verified": true },
+    "reds": { "offset": "0x1C", "type": "u8", "verified": true },
+    "yellows": { "offset": "0x1D", "type": "u8", "verified": true },
+    "starts": { "offset": "0x20", "type": "u8", "verified": true },
+    "subs": { "offset": "0x21", "type": "u8", "verified": true },
+    "rated_apps": { "offset": "0x22", "type": "u8", "verified": true },
+    "goals": { "offset": "0x23", "type": "u8", "verified": true },
+    "assists": { "offset": "0x24", "type": "u8", "verified": true },
+    "player_of_match": { "offset": "0x25", "type": "u8", "verified": true },
+    "kind": { "offset": "0x27", "type": "u8", "verified": true },
+    "fouls": { "offset": "0x3E", "type": "u16", "verified": true },
+    "fouls_against": { "offset": "0x40", "type": "u16", "verified": true }
+  },
+  "comp_stats": {
+    "_note": "Per-competition season statistics in memory (class_names.comp_stats = .?AVGAME_COMP_STATS@@, one object per competition and season), holding the season in progress for every player (competitive matches only). Found 2026-12-06 on 27.1.1.0 (Aveley save at 2030-09-01); see docs/season-stats.md.",
+    "comp": { "offset": "0x7B8", "type": "pointer", "verified": true, "_note": "Pointer to the COMP object." },
+    "comp_id": { "offset": "0xC", "type": "u32", "verified": true, "_note": "Competition unique id on the COMP object (matches competition.competition_uid)." },
+    "archived": { "offset": "0x125C", "type": "u32", "verified": true, "archived_value": 4294967295, "_note": "0xFFFFFFFF on an archived (finished) season; anything else is the season in progress." },
+    "players": { "offset": "0x1278", "type": "pointer", "verified": true, "record_size": 172, "_note": "Vector (begin, end u64) of pointers to 172-byte (0xAC) player records (comp_stats_record)." }
+  },
+  "comp_stats_record": {
+    "_note": "One 172-byte player record in comp_stats.players. Verified fields matched the game's Season stats card on 2026-12-06 for 5 players (Stuttle, Rose, Brown, David Kamara, Sean Smith). fouls, fouls_against and reds were checked against the statistics file (755 League Two 2029/30 pairs: 94% / 94% / 99.9%) but not directly on screen; passes_attempted and passes_completed are unchecked.",
+    "player": { "offset": "0x0", "type": "u32", "verified": true, "_note": "Player short id (object.short_id, person part + 0x8)." },
+    "team": { "offset": "0x4", "type": "u32", "verified": true, "_note": "Team short id (object.short_id of a TEAM; Aveley first team 7842)." },
+    "rating_sum": { "offset": "0x8", "type": "u16", "verified": true, "_note": "Sum of match ratings x 10." },
+    "apps": { "offset": "0xA", "type": "u8", "verified": true, "_note": "Total appearances (starts + subs)." },
+    "rated_apps": { "offset": "0xB", "type": "u8", "verified": true, "_note": "Appearances with a rating (average = rating_sum / (rated_apps x 10))." },
+    "goals": { "offset": "0xC", "type": "u8", "verified": true },
+    "xg": { "offset": "0x18", "type": "f32", "verified": true },
+    "xa": { "offset": "0x1C", "type": "f32", "verified": true },
+    "minutes": { "offset": "0x34", "type": "u32", "verified": true },
+    "passes_attempted": { "offset": "0x38", "type": "u16", "verified": false },
+    "passes_completed": { "offset": "0x3A", "type": "u16", "verified": false },
+    "fouls": { "offset": "0x46", "type": "u16", "verified": false },
+    "fouls_against": { "offset": "0x48", "type": "u16", "verified": false },
+    "subs": { "offset": "0x95", "type": "u8", "verified": true, "_note": "Appearances as a substitute (starts = apps - subs)." },
+    "assists": { "offset": "0x9A", "type": "u8", "verified": true },
+    "yellows": { "offset": "0x9F", "type": "u8", "verified": true },
+    "reds": { "offset": "0xA0", "type": "u8", "verified": false },
+    "player_of_match": { "offset": "0xA1", "type": "u8", "verified": true }
   },
   "injury_list": {
     "_note": "The block player.injuries points at. Found on one player, then read for every player (2026-12-04): matches the game's Medical Centre for all 16 Liverpool injuries.",
@@ -434,6 +500,45 @@
       "type": "i32",
       "verified": true,
       "_note": "The club's bank balance in pounds. Liverpool's read 185,579,075 when the game's Finances screen showed EUR 216,032,810 (2026-11-15; the game's euro rate 1.164). Man City £478M, Barnsley £1.5M, Walsall £0.67M, Hornchurch £0.22M."
+    },
+    "budgets": {
+      "offset": "0x40",
+      "type": "pointer",
+      "verified": true,
+      "_note": "The club's budget record (section club_budget), a 0x30-byte entry in one table of every club's records (Liverpool's and the next club's lie 0x30 apart). Found 2026-12-05 (27.1.1.0, Liverpool save)."
+    },
+    "wage_budget": {
+      "offset": "0x808",
+      "type": "i32",
+      "verified": true,
+      "_note": "The wage budget in pounds per week. Liverpool's read 5,636,397 when the game's Finances screen showed a salary budget of EUR 6,561,336 p/w (2026-12-05, 27.1.1.0; the game's rate 1.16410). For AI clubs it equals club_budget +0xC (Man City 5,906,012); for the user's club that word kept 5,759,602, the board's figure before the budget was changed. +0x834 holds the same figure (the game's Next Season's Budget) and +0xD98 the room the game shows as Available Budget (Liverpool 365,844 = EUR 425,880, shown EUR 425K)."
+    },
+    "wage_payroll": {
+      "offset": "0x814",
+      "type": "i32",
+      "verified": true,
+      "_note": "The weekly payroll as the game counts it, bonuses included, in pounds. Liverpool's read 5,278,110 when the Finances screen showed a current payroll of EUR 6,144,254 p/w (93.6% of the budget). Checked on the user's club only: for AI clubs it is sometimes the budget less a round amount (Man City 5,406,012) and well above their contracts, so it is not their real payroll."
+    },
+    "transfer_available": {
+      "offset": "0x7C4",
+      "type": "i32",
+      "verified": true,
+      "_note": "What is left of the transfer budget, in pounds: the game's 'Available Budget' under Transfer Budget. Aveley read 259,841 (2026-12-05, 27.1.1.0, in-game 2030-09-01) when the Portal and the Finances screen showed EUR 302K (x 1.1641 = EUR 302.48K), while the budget record's transfer_budget read 0. Checked on the user's club only."
+    },
+    "transfer_spent": {
+      "offset": "0x4CC",
+      "type": "i32",
+      "verified": true,
+      "_note": "Transfer money spent this season, in pounds: the game's 'Spent This Season' under Transfer Budget. Aveley read 78,596 (2026-12-05, in-game 2030-09-01) when the game showed EUR 91.49K (x 1.1641 = EUR 91.494K). Checked on the user's club only."
+    }
+  },
+  "club_budget": {
+    "_note": "Fields of the budget record at club_finance.budgets, in pounds. Found 2026-12-05 (27.1.1.0) by reading the records of the 25 clubs with the biggest wage bills, then checked on the game's Finances screen for the user's club (Liverpool). +0x0 is close to the balance (Liverpool 185.8M against a balance of 183.6M); +0x8 repeats the transfer budget in every club read; +0xC is the board's wage budget (equal to club_finance.wage_budget for AI clubs, not for the user's club after a change; read club_finance.wage_budget instead); +0x10 is that less a round amount or equal to it; +0x14 is a large yearly-sized sum (Liverpool 257.9M) equal to +0x20 + +0x24.",
+    "transfer_budget": {
+      "offset": "0x4",
+      "type": "i32",
+      "verified": true,
+      "_note": "The transfer budget in pounds. Liverpool's read 43,300,000 when the game's Finances screen showed EUR 50.4M (2026-12-05; x 1.16410 = EUR 50.40M). Round in the club's own currency, as a board sets it: Liverpool 43,300,000, Man City 48,900,000, Arsenal 152,700,000, Barnsley 0; clubs outside England are round in euros (21,475,798 = EUR 25.0M, 12,885,478 = EUR 15.0M, 17,180,638 = EUR 20.0M at the game's 1.164)."
     }
   },
   "team": {

@@ -41,7 +41,7 @@ describe("filter sheet", () => {
     const value: FieldDef = { key: "value", label: "Value", kind: "number", group: "g" };
     const wage: FieldDef = { key: "wage", label: "Weekly wage, pounds", kind: "number", group: "g" };
     const age: FieldDef = { key: "age", label: "Age", kind: "number", group: "g" };
-    expect(boxText(value, 4_347_826, DEFAULT_MONEY)).toBe("5M");
+    expect(boxText(value, 4_295_164, DEFAULT_MONEY)).toBe("5M");
     expect(boxText(age, 21, DEFAULT_MONEY)).toBe("21");
     expect(boxText(age, undefined, DEFAULT_MONEY)).toBe("");
 
