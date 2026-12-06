@@ -83,7 +83,12 @@ pub fn choose_memory_tactic(
     }
     // the version most copies agree on
     let same = |a: &Decoded, b: &Decoded| {
-        a.0 == b.0 && a.1 == b.1 && a.2.picked == b.2.picked && a.2.instructions == b.2.instructions && a.2.name == b.2.name
+        a.0 == b.0
+            && a.1 == b.1
+            && a.2.picked == b.2.picked
+            && a.2.mentality == b.2.mentality
+            && a.2.instructions == b.2.instructions
+            && a.2.name == b.2.name
     };
     let mut votes: Vec<(usize, usize)> = Vec::new(); // (index of the first copy, copies)
     for (i, d) in decoded.iter().enumerate() {
@@ -108,7 +113,7 @@ pub fn choose_memory_tactic(
         positions,
         roles,
         picked_players: picked.iter().map(|sid| sid.and_then(|id| short_ids.get(&id).copied())).collect(),
-        mentality: None, // not found in memory yet
+        mentality: t.mentality.and_then(|code| format.mentality_name(code).map(String::from)),
         instructions: format.instruction_names(&t.instructions),
         saved_at: None,
     })
@@ -151,6 +156,7 @@ mod tests {
             object: 0,
             picked: (first..first + 11).map(Some).collect(),
             slots: SHAPE.iter().map(|p| (bit(p), role_word)).collect(),
+            mentality: Some(5),
             instructions: vec![0x88, 0, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             name: Some(name.into()),
         }
@@ -175,7 +181,7 @@ mod tests {
         assert!(roles.iter().all(|r| r.as_deref() == Some("Poacher")), "{roles:?}");
         assert_eq!(picked_players[0], Some(1001));
         assert_eq!(picked_players[10], Some(1011));
-        assert_eq!((mentality, saved_at), (None, None));
+        assert_eq!((mentality.as_deref(), saved_at), (Some("Positive"), None));
         assert!(!instructions.is_empty(), "the instruction bits are named");
 
         // a tie between two versions is no answer

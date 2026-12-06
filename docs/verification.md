@@ -103,7 +103,12 @@ The layout files carry the same status field by field (`verified`, `unverified_k
 
 - Loan club, second nation, club and competition nation, nation EU membership.
 - Staff tactical style, preferred formations, coaching qualification.
-- The user's tactic: read from memory first (layout `tactic_memory`, unverified; one live check on 2026-12-03 on 27.1.1.0, the PSG save: unsaved role and XI changes read, roles, positions and instructions as in the save file; see `docs/tactics.md`), mentality not found in memory. A Cloud save was read on 2026-12-04 (the Liverpool save: shape, all 11 roles, the picked XI and 10 instructions), once the user had picked an XI; with no XI picked the tactic cannot be told apart from other teams' and is not taken. Not yet checked: after a match, a new day or a reload. From Local `.fm` saves (`docs/tactics.md`), formation (schema 15), all 40 in-possession roles (schema 16), picked XI (schema 17), and mentality + 48 team instructions (schema 22) are decoded and verified. Still open from the save file: Cloud saves (Xbox Connected Storage; memory covers them if the reader holds), active tactic selection when multiple tactics exist, and out-of-possession shape.
+- **Condition, match sharpness & jadedness (2026-12-06, 27.1.1.0, Liverpool save at 2026-07-20):**
+  - `player + 0x25C` (`u16`, 0–10000) is **Condition** (overrides `fm26-26.3.json`'s unverified `0x258`): Virgil van Dijk `10000` (Peak), Florian Wirtz `10000` (Peak), Harvey Elliott `8720` (Excellent); all 110,484 pure players fall in `1..=10000`.
+  - `player + 0x258` (`u16`, 0–10000) is **Match Sharpness** (unverified against labels): Van Dijk `6394` (63.9%), Wirtz `6242` (62.4%), Elliott `8000` (80.0%); all 110,484 pure players fall in `2900..=10000`.
+  - `player + 0x25A` (`i16`, `-500..186` across 110,484 players; Van Dijk `-206`, Wirtz `-206`, Elliott `-158`) is **Jadedness / Fatigue** (not yet added to layout; needs `i16` field type when wired).
+  - **Suspensions:** deferred until a player in the save is suspended.
+- The user's tactic: read strictly from game memory (layout `tactic_memory`, `crates/fm-save` removed 2026-12-06). Live checks on 27.1.1.0: unsaved role and XI changes (2026-12-03), Cloud save + cleared XI (2026-12-04), and team mentality at `tactic_memory + 0x105` (`u8`, verified live 2026-12-06: Balanced `4` → Positive `5` → Very Attacking `7`, all 4 live copies updated immediately without saving). With no XI picked at all, the tactic cannot yet be told apart from other teams' and is not taken. Not yet checked: after a match or a reload.
 
 ## Known gaps in a full scan
 

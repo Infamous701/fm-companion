@@ -173,6 +173,18 @@
       "verified": false,
       "_note": "Field map: 'Transfer Value', matched by label only ('Likely'). Holds 0xFFFFFFFF (not set) for 217,622 of 217,623 players in FM27 27.0.0.0; not stored."
     },
+    "condition": {
+      "offset": "0x25C",
+      "type": "u16",
+      "verified": true,
+      "_note": "Player match condition on a 0-10000 scale (divide by 100 for %). Verified 2026-12-06 (27.1.1.0, Liverpool save at 2026-07-20): Virgil van Dijk 10000 (Peak), Florian Wirtz 10000 (Peak), Harvey Elliott 8720 (Excellent). All 110,484 pure players fall in 1..=10000. Overrides fm26's unverified 0x258 (which is match_sharpness)."
+    },
+    "match_sharpness": {
+      "offset": "0x258",
+      "type": "u16",
+      "verified": false,
+      "_note": "Player match sharpness / fitness on a 0-10000 scale (all 110,484 pure players fall in 2900..=10000; Van Dijk 6394, Wirtz 6242, Elliott 8000 on 2026-07-20). Stays unverified until checked against FM's sharpness labels."
+    },
     "morale": {
       "verified": false,
       "_note": "Field map offset is 'Known', but the value has not been checked against the game."
@@ -396,6 +408,7 @@
     "slots": { "offset": "0x118", "type": "u64", "count": 11, "stride": "0x48", "side_shift": 20, "verified": false },
     "slot_role": { "offset": "0x40", "type": "u64", "verified": false },
     "instructions": { "offset": "0xE0", "type": "u8", "count": 12, "verified": false },
+    "mentality": { "offset": "0x105", "type": "u8", "verified": true },
     "name": { "offset": "0x778", "type": "indirect_string", "verified": false }
   },
   "save": {

@@ -25,6 +25,8 @@ pub struct MemoryTactic {
     pub picked: Vec<Option<u32>>,
     /// Each in-possession slot's position bits (the side bits removed) and 64-bit role word.
     pub slots: Vec<(u64, u64)>,
+    /// Team mentality code (1 = Very Defensive .. 7 = Very Attacking), when present in the layout.
+    pub mentality: Option<u8>,
     /// The team instruction bitfield.
     pub instructions: Vec<u8>,
     /// The tactic's name, when it can be read.
@@ -55,6 +57,7 @@ struct Fields {
     slot_role: u64,
     instructions: u64,
     instructions_len: usize,
+    mentality: Option<u64>,
     name: Option<u64>,
 }
 
@@ -112,6 +115,7 @@ impl Fields {
             slot_role: get("slot_role")?.offset.get(),
             instructions: instructions.offset.get(),
             instructions_len: count(layout, "instructions", instructions)?,
+            mentality: section.get("mentality").map(|f| f.offset.get()),
             name: section.get("name").map(|f| f.offset.get()),
         }))
     }
@@ -180,11 +184,12 @@ pub fn read_memory_tactics(
                 }
             };
             match read_object(mem, &f, text, object) {
-                Ok((slots, instructions, name)) => out.tactics.push(MemoryTactic {
+                Ok((slots, mentality, instructions, name)) => out.tactics.push(MemoryTactic {
                     holder,
                     object,
                     picked: picked.clone(),
                     slots,
+                    mentality,
                     instructions,
                     name,
                 }),
@@ -195,7 +200,7 @@ pub fn read_memory_tactics(
     Ok(out)
 }
 
-type Read = (Vec<(u64, u64)>, Vec<u8>, Option<String>);
+type Read = (Vec<(u64, u64)>, Option<u8>, Vec<u8>, Option<String>);
 
 fn read_object(mem: &dyn ProcessMemory, f: &Fields, text: u64, object: u64) -> Result<Read, fm_memory::MemError> {
     let block = mem.read_vec(object + f.slots, f.stride as usize * f.slot_count)?;
@@ -209,13 +214,14 @@ fn read_object(mem: &dyn ProcessMemory, f: &Fields, text: u64, object: u64) -> R
             (word(base).unwrap_or(0) & f.position_mask, word(base + f.slot_role).unwrap_or(0))
         })
         .collect();
+    let mentality = f.mentality.and_then(|off| mem.read_u8(object + off).ok());
     let instructions = mem.read_vec(object + f.instructions, f.instructions_len)?;
     let name = f
         .name
         .and_then(|off| indirect(mem, object + off, text, MAX_NAME))
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
-    Ok((slots, instructions, name))
+    Ok((slots, mentality, instructions, name))
 }
 
 #[cfg(test)]
@@ -251,6 +257,7 @@ mod tests {
         for (i, &b) in ins.iter().enumerate() {
             f.w8(o + off(f, "instructions") + i as u64, b);
         }
+        f.w8(o + off(f, "mentality"), 5);
         let name_at = o + off(f, "name");
         f.indirect_string(name_at, name);
         o
@@ -304,6 +311,7 @@ mod tests {
         assert_eq!(m.slots.len(), 11);
         assert_eq!(m.slots.iter().map(|s| s.0).collect::<Vec<_>>(), positions, "the side bits are removed");
         assert_eq!(m.slots.iter().map(|s| s.1).collect::<Vec<_>>(), roles);
+        assert_eq!(m.mentality, Some(5));
         assert_eq!(&m.instructions[..3], &[0x88, 0, 2]);
         assert_eq!(m.instructions.len(), 12);
         assert_eq!(m.name.as_deref(), Some("Gegenpress"));
