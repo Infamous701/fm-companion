@@ -3,7 +3,7 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { THEMES } from "./theme";
+import { DARK_THEMES, LIGHT_THEMES, THEMES } from "./theme";
 
 const entryUrl = new URL("../styles.css", import.meta.url);
 /** Reads styles.css and inlines every local `@import "./..."` module so all stylesheets are checked together. */
@@ -20,10 +20,17 @@ const tokensOf = (block: string): Record<string, string> => {
   return tokens;
 };
 
-/** Token name -> value, for every `[data-theme="x"] { ... }` block, as written in that block only. */
+/** Token name -> value, merged across every rule block targeting `[data-theme="x"]` (including grouped selectors). */
 function themeBlocks(): Record<string, Record<string, string>> {
   const out: Record<string, Record<string, string>> = {};
-  for (const m of css.matchAll(/\[data-theme="(\w+)"\]\s*\{([^}]*)\}/g)) out[m[1]] = tokensOf(m[2]);
+  for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+    const selector = m[1];
+    const tokens = tokensOf(m[2]);
+    for (const dm of selector.matchAll(/\[data-theme="(\w+)"\]/g)) {
+      const name = dm[1];
+      out[name] = { ...(out[name] ?? {}), ...tokens };
+    }
+  }
   return out;
 }
 
@@ -79,21 +86,23 @@ describe("styles.css themes", () => {
     check("accent on bg", "accent", "bg", 4.5);
     check("accent-ink on accent", "accent-ink", "accent", 4.5);
     for (const s of ["ok", "warn", "bad", "info"]) check(`${s} on bg`, s, "bg", 4.5);
+    for (const v of ["v1", "v2", "v3", "v4", "v5"]) {
+      for (const bg of ["surface", "sunken"]) {
+        const r = contrast(t[v], t[bg]);
+        if (r < 4.5) bad.push(`${v} on ${bg} ${r.toFixed(2)} < 4.5`);
+      }
+    }
     expect(bad, n).toEqual([]);
   });
 
-  // Hints and the rating scale are secondary or large, so the lower 3:1 guideline for them.
-  it.each(names)("%s: faint text and rating colours reach 3:1", (n) => {
+  // Faint hints are secondary/placeholder text, so the 3:1 guideline applies.
+  it.each(names)("%s: faint text reaches 3:1", (n) => {
     const t = all[n];
     const bad: string[] = [];
     // Placeholders sit in inputs, which use the sunken background.
     for (const bg of ["bg", "sunken", "surface"]) {
       const r0 = contrast(t.faint, t[bg]);
       if (r0 < 3) bad.push(`faint on ${bg} ${r0.toFixed(2)} < 3`);
-    }
-    for (const v of ["v1", "v2", "v3", "v4", "v5"]) {
-      const r = contrast(t[v], t.surface);
-      if (r < 3) bad.push(`${v} on surface ${r.toFixed(2)} < 3`);
     }
     expect(bad, n).toEqual([]);
   });
@@ -154,11 +163,23 @@ describe("styles.css rating scale", () => {
     expect(difference("#8dcb3f", "#4cd48b")).toBeCloseTo(7.8, 0);
   });
 
-  it("is one scale, the same in every theme: defined once in the shared block, in no theme of its own", () => {
-    const bands = ["v1", "v2", "v3", "v4", "v5"];
-    for (const v of bands) expect(shared[v], `shared ${v}`).toMatch(/^#[0-9a-f]{6}$/i);
-    for (const [name, own] of Object.entries(themeBlocks())) {
-      expect(bands.filter((v) => v in own), name).toEqual([]);
+  it("uses one shared dark scale (monotonic luminance) and one shared light scale", () => {
+    const bands = ["v1", "v2", "v3", "v4", "v5"] as const;
+    const darkIds = DARK_THEMES.map((t) => t.id);
+    const lightIds = LIGHT_THEMES.map((t) => t.id);
+    for (const v of bands) {
+      expect(shared[v], `shared ${v} should not be defined in :root`).toBeUndefined();
+      const darkColor = all[darkIds[0]][v];
+      const lightColor = all[lightIds[0]][v];
+      expect(darkColor).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(lightColor).toMatch(/^#[0-9a-f]{6}$/i);
+      for (const id of darkIds) expect(all[id][v], `${id} ${v}`).toBe(darkColor);
+      for (const id of lightIds) expect(all[id][v], `${id} ${v}`).toBe(lightColor);
+    }
+    // Dark theme rating luminance rises monotonically from v1 (1-5) to v5 (18-20).
+    const darkLums = bands.map((v) => luminance(hex(all[darkIds[0]][v])));
+    for (let i = 0; i < darkLums.length - 1; i++) {
+      expect(darkLums[i + 1], `dark v${i + 2} > v${i + 1}`).toBeGreaterThan(darkLums[i]);
     }
   });
 });

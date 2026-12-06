@@ -131,9 +131,9 @@ To ship smoothly without a risky mega-PR, this work splits cleanly into **3 focu
 2. **Batch 2 — Unified Switches & Tactile Screen Motion** *(done 2026-12-06)*
    - Unify `.squad-switch` with `.seg` (visual + keyboard radiogroup consistency).
    - Add Squad pitch token hover/selection transitions, panel/tab transitions, Profile `CA | Forecast | PA` & bar transitions, `CopyButton` pop, `Star` spring pop, and CSS-grid `FilterPanel` accordions (M5–M7).
-3. **Batch 3 — Craft Polish, Stylesheet Split & Optional Palette Upgrade** *(done 2026-12-06; optional rating palette split still deferred)*
+3. **Batch 3 — Craft Polish, Stylesheet Split & Rating-Scale Palettes** *(done 2026-12-06)*
    - TopNav active indicator, table row/link hover polish, banner slide-down, and `.theme-switching` cross-fade (M8–M10).
    - Split `tables.css` into `overlays.css`, `profile-tabs.css`, and `controls.css`, added `--text-*` scale tokens in `tokens.css`, and swept legacy stylesheets onto `--radius-*` (118 declarations) and `--text-*` (238 declarations).
-   - *(Optional, deferred)* Separate dark/light `--v1`–`--v5` rating-scale palettes.
+   - Split `--v1`–`--v5` into separate shared dark (monotonic luminance) and light (WCAG AA 4.5:1) rating-scale palettes in `tokens.css`, enforced by `themeCss.test.ts`.
 
 Each batch should be verified with `npm test`, `npm run build`, and live Windows UI screenshots via the `windows-ui-check` workflow.

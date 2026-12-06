@@ -39,9 +39,9 @@ discussed, not done), **decided against** (said no, with the reason, so it does 
 
 The Squad screen displays the user's picked XI read from the `.fm` save file (`My XI`), falling back to the computed XI only when no picked starters are stored yet. A UI toggle (`My XI | Best XI`) to switch to the highest-scoring lineup on demand was removed from the toolbar at the user's request (`SquadSelection::Best` remains in `fm-store` and `fm-app` if re-enabled later).
 
-### Separate dark and light rating-scale palettes (deferred 2026-11-28)
+### Separate dark and light rating-scale palettes (done 2026-12-06)
 
-Today `--v1`–`--v5` are defined once in `:root` and shared across all dark and light themes (`app/src/styles.css`, enforced by `app/src/lib/themeCss.test.ts`). Because a single mid-tone set must work on both near-black and paper-white surfaces, `v2`/`v5` sit below 4.5:1 on dark surfaces (`v5` `#129104` also appears slightly dimmer than `v4` `#678c01` on dark green attribute chips), and `v1`/`v3`/`v4`/`v5` sit between 3.1:1 and 3.9:1 on light surfaces. Wanted later: a shared dark-theme rating scale (brightening `v5` toward emerald/mint so luminance rises monotonically from 1 to 20) and a shared light-theme rating scale (deeper tones clearing WCAG AA 4.5:1), updating the shared-scale assertion in `app/src/lib/themeCss.test.ts`.
+Split `--v1`–`--v5` in `app/src/styles/tokens.css` into one shared dark-theme rating scale (brightened so luminance rises monotonically from 1 to 20 and all bands clear 4.5:1 on dark surfaces) and one shared light-theme rating scale (deeper tones clearing WCAG AA 4.5:1 on both `surface` and `sunken`), enforced by `app/src/lib/themeCss.test.ts`.
 
 ### UI polish items from design review (deferred 2026-11-28, expanded 2026-12-01)
 

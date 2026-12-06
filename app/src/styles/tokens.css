@@ -301,13 +301,6 @@
   --z-modal: 70;
   --z-start: 100;
   --z-confirm: 200;
-  /* The 1-20 rating scale (and CA/PA bands), the same in every theme: mid-tones that read on both the near-black
-     and the white backgrounds. 1-5, 6-10, 11-14, 15-17, 18-20; a 20 also gets a tinted pill (.rated.top, .attr-val.top). */
-  --v1: #fc094c;
-  --v2: #b95019;
-  --v3: #a77612;
-  --v4: #678c01;
-  --v5: #129104;
   --scrim: rgba(0, 0, 0, 0.35);
   /* The pitch is the same classic grass in every theme: mowing stripes, chalk lines, dark shirts. */
   --grass-base: #1d5a2e;
@@ -321,6 +314,33 @@
   font-size: 15px;
   line-height: 1.5;
   font-feature-settings: "tnum" 1;
+}
+
+/* Shared 1-20 rating scale for dark themes: monotonic luminance from 1 to 20, all >= 4.5:1 on dark surfaces. */
+:root,
+[data-theme="dark"],
+[data-theme="slate"],
+[data-theme="frost"],
+[data-theme="pitch"],
+[data-theme="chalk"] {
+  --v1: #ff5c7a;
+  --v2: #f08a3e;
+  --v3: #e5b83b;
+  --v4: #96d43a;
+  --v5: #3ee69a;
+}
+
+/* Shared 1-20 rating scale for light themes: deeper tones clearing WCAG AA 4.5:1 on both surface and sunken. */
+[data-theme="light"],
+[data-theme="mist"],
+[data-theme="sand"],
+[data-theme="turf"],
+[data-theme="paper"] {
+  --v1: #c4123b;
+  --v2: #a84408;
+  --v3: #805a00;
+  --v4: #4f6d00;
+  --v5: #006e46;
 }
 
 * {
