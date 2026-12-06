@@ -15,6 +15,7 @@ import { SquadOverview, type BestXiLoad } from "../components/SquadOverview";
 import { SquadPitch } from "../components/SquadPitch";
 import { StaffSquad } from "../components/StaffSquad";
 import { api } from "../lib/api";
+import { segmentKeyDown } from "../lib/tabs";
 import { useApp } from "../lib/context";
 import { formatMonthYear } from "../lib/format";
 import { formatMoney, formatWage } from "../lib/money";
@@ -928,7 +929,7 @@ function SidePanels({
   return (
     <div className="squad-panels-grid" data-active-panel={panel}>
       <div className="squad-panel-bar squad-panel-bar-narrow">
-        <div className="squad-switch squad-panel-tabs" role="tablist" aria-label="Panel">
+        <div className="squad-switch squad-panel-tabs" role="tablist" aria-label="Panel" onKeyDown={segmentKeyDown}>
           <button type="button" role="tab" aria-selected={panel === "depth"} onClick={() => onPanel("depth")}>
             {other || role !== null ? "Squad" : "Depth"}
           </button>

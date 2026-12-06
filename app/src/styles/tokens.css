@@ -271,7 +271,36 @@
   --font-body: "Hanken Grotesk Variable", "Segoe UI", system-ui, sans-serif;
   --font-display: "Sofia Sans Condensed Variable", "Arial Narrow", "Segoe UI", sans-serif;
   --mono: "Cascadia Mono", Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
-  --radius: 8px;
+  /* Radius scale */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+  --radius: var(--radius-md);
+  /* Typography scale */
+  --text-xs: 0.72rem;
+  --text-sm: 0.8rem;
+  --text-md: 0.86rem;
+  --text-base: 0.94rem;
+  --text-lg: 1.05rem;
+  --text-xl: 1.3rem;
+  /* Motion tokens */
+  --dur-fast: 110ms;
+  --dur-med: 180ms;
+  --dur-slow: 240ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* Stacking layers */
+  --z-sticky: 5;
+  --z-topbar: 20;
+  --z-popover: 30;
+  --z-tray: 35;
+  --z-drawer: 40;
+  --z-menu: 60;
+  --z-modal: 70;
+  --z-start: 100;
+  --z-confirm: 200;
   /* The 1-20 rating scale (and CA/PA bands), the same in every theme: mid-tones that read on both the near-black
      and the white backgrounds. 1-5, 6-10, 11-14, 15-17, 18-20; a 20 also gets a tinted pill (.rated.top, .attr-val.top). */
   --v1: #fc094c;

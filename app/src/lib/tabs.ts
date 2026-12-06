@@ -33,3 +33,19 @@ export function radioGroupKeyDown(e: ReactKeyboardEvent<HTMLElement>): void {
   next.focus();
   next.click();
 }
+
+/** Keyboard handler for segmented switches and tablists: Arrow keys wrap across enabled buttons, Home/End jump. */
+export function segmentKeyDown(e: ReactKeyboardEvent<HTMLElement>): void {
+  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft" && e.key !== "Home" && e.key !== "End") return;
+  const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+  if (buttons.length <= 1) return;
+  const current =
+    buttons.find((el) => el === document.activeElement) ??
+    buttons.find((el) => el.getAttribute("aria-selected") === "true" || el.getAttribute("aria-pressed") === "true") ??
+    buttons[0];
+  const next = tabForKey(buttons, current, e.key);
+  if (!next || next === current) return;
+  e.preventDefault();
+  next.focus();
+  next.click();
+}

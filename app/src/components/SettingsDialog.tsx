@@ -1,12 +1,11 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import type { ReactNode } from "react";
 import { useApp } from "../lib/context";
 import { GENDERS, GENDER_CODES } from "../lib/gender";
 import { CURRENCIES, CURRENCY_CODES, WAGE_PERIODS, WAGE_PERIOD_CODES } from "../lib/money";
 import { radioGroupKeyDown } from "../lib/tabs";
 import type { ThemePrefs } from "../lib/theme";
-import { isTopModalLayer, useFocusTrap } from "../lib/useFocusTrap";
 import { CloseIcon, FemaleIcon, MaleIcon } from "./Icons";
+import { Modal } from "./Modal";
 import { PhotosCard } from "./PhotosCard";
 import { ThemePicker } from "./ThemePicker";
 
@@ -29,37 +28,19 @@ function Row({ title, hint, children }: { title: string; hint: string; children:
  */
 export function SettingsDialog({ theme, onTheme, onClose }: { theme: ThemePrefs; onTheme: (t: ThemePrefs) => void; onClose: () => void }) {
   const { money, setMoney, gender, setGender, listBadges, setListBadges, listPhotos, setListPhotos, confirmClose, setConfirmClose } = useApp();
-  const root = useRef<HTMLDivElement>(null);
 
-  const layerId = useFocusTrap(root, "modal");
-
-  // Escape closes (a dropdown that is open closes first: it handles Escape itself and stops it here).
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented && isTopModalLayer(layerId)) {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("keydown", key);
-    };
-  }, [layerId, onClose]);
-
-  // drawn straight into the page body: the top bar it is opened from has its own layer, which would trap a fixed box
-  return createPortal(
-    <>
-      <div className="modal-backdrop" onClick={onClose} />
-      <div className="modal" role="dialog" aria-modal="true" aria-label="Settings" ref={root} tabIndex={-1}>
-        <div className="modal-bar">
-          <h2>Settings</h2>
-          <span className="spacer" />
-          <button className="btn quiet icon" onClick={onClose} aria-label="Close the settings" title="Esc to close">
-            <CloseIcon />
-          </button>
-        </div>
-        <div className="modal-body">
+  return (
+    <Modal onClose={onClose} ariaLabel="Settings">
+      {(close) => (
+        <>
+          <div className="modal-bar">
+            <h2>Settings</h2>
+            <span className="spacer" />
+            <button className="btn quiet icon" onClick={close} aria-label="Close the settings" title="Esc to close">
+              <CloseIcon />
+            </button>
+          </div>
+          <div className="modal-body">
           <section className="set-section" aria-label="Appearance">
             <h3>Appearance</h3>
             <ThemePicker theme={theme} onChange={onTheme} />
@@ -173,9 +154,9 @@ export function SettingsDialog({ theme, onTheme, onClose }: { theme: ThemePrefs;
               </button>
             </Row>
           </section>
-        </div>
-      </div>
-    </>,
-    document.body,
+          </div>
+        </>
+      )}
+    </Modal>
   );
 }

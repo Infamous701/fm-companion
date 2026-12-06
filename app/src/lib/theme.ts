@@ -121,8 +121,24 @@ export function systemPrefersLight(): boolean {
   }
 }
 
+let themeSwitchTimer: number | undefined;
+
 export function applyTheme(prefs: ThemePrefs): void {
-  document.documentElement.dataset.theme = resolveThemePrefs(prefs, systemPrefersLight());
+  const next = resolveThemePrefs(prefs, systemPrefersLight());
+  const root = document.documentElement;
+  const prev = root.dataset.theme;
+  if (prev && prev !== next && typeof window !== "undefined") {
+    const reduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!reduced) {
+      root.classList.add("theme-switching");
+      window.clearTimeout(themeSwitchTimer);
+      themeSwitchTimer = window.setTimeout(() => {
+        root.classList.remove("theme-switching");
+        themeSwitchTimer = undefined;
+      }, 200);
+    }
+  }
+  root.dataset.theme = next;
 }
 
 /** Calls `onChange` when the device switches between dark and light. Returns a function that stops it. */

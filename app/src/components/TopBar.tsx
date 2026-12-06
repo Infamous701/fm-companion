@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ThemePrefs } from "../lib/theme";
 import { useApp } from "../lib/context";
 import { useGlobalLoading } from "../lib/loading";
@@ -31,6 +31,24 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const loading = useGlobalLoading();
+  const navRef = useRef<HTMLElement>(null);
+  const [indicator, setIndicator] = useState<{ left: number; width: number; ready: boolean }>({ left: 0, width: 0, ready: false });
+
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const measure = () => {
+      const active = nav.querySelector<HTMLButtonElement>(".top-link.active");
+      if (!active) return;
+      const left = active.offsetLeft + 10;
+      const width = Math.max(0, active.offsetWidth - 20);
+      setIndicator((prev) => ({ left, width, ready: prev.width > 0 }));
+    };
+    measure();
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+    ro?.observe(nav);
+    return () => ro?.disconnect();
+  }, [view]);
   // Ctrl+, opens the settings; Alt+1..Alt+6 switches top-level screens (not behind Settings or StartScreen)
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -59,7 +77,7 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
             <span>Companion</span>
           </div>
         </div>
-        <nav className="top-links" aria-label="Main">
+        <nav className="top-links" aria-label="Main" ref={navRef}>
           {LINKS.map((l, i) => (
             <button
               key={l.view}
@@ -72,6 +90,13 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
               {l.label}
             </button>
           ))}
+          {indicator.width > 0 && (
+            <span
+              className={indicator.ready ? "top-indicator ready" : "top-indicator"}
+              aria-hidden="true"
+              style={{ transform: `translateX(${indicator.left}px)`, width: `${indicator.width}px` }}
+            />
+          )}
         </nav>
       </div>
       <SearchBar onRequest={onRequest} view={view} />

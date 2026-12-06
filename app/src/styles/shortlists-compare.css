@@ -9,7 +9,7 @@
   padding: 2px;
   margin-right: 4px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--faint);
   vertical-align: -2px;
@@ -28,6 +28,38 @@
 
 .star.on {
   color: var(--accent);
+  animation: star-pop 220ms var(--ease-out);
+}
+
+@keyframes star-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.copy-btn.copied {
+  color: var(--ok);
+}
+
+.copy-btn.copied svg {
+  animation: icon-pop 180ms var(--ease-out) both;
+}
+
+@keyframes icon-pop {
+  from {
+    opacity: 0.4;
+    transform: scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .star:active {
@@ -66,7 +98,7 @@ table.list td .star:focus-visible {
   padding: 4px 10px 6px;
   color: var(--muted);
   font-family: var(--font-display);
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -85,7 +117,7 @@ table.list td .star:focus-visible {
   text-align: right;
   margin-left: 16px;
   color: var(--faint);
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -116,7 +148,7 @@ table.list td .star:focus-visible {
   max-width: 280px;
   margin: 4px 10px;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
 }
 
 .ctx-note.bad {
@@ -139,7 +171,7 @@ table.list td .star:focus-visible {
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: 0.86rem;
+  font-size: var(--text-md);
   text-align: left;
   cursor: pointer;
 }
@@ -155,7 +187,7 @@ table.list td .star:focus-visible {
 
 .note-tag {
   flex: none;
-  font-size: 0.78rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -178,7 +210,7 @@ table.list td .star:focus-visible {
   align-items: baseline;
   margin-bottom: 4px;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -199,7 +231,7 @@ table.list td .star:focus-visible {
 .note-problem {
   margin: 4px 0 0;
   color: var(--bad);
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
 }
 
 /* ---- the Shortlists screen: the lists on the left, the usual Players or Staff table on the right ---- */
@@ -268,7 +300,7 @@ table.list td .star:focus-visible {
   position: relative;
   display: flex;
   align-items: center;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 .sl-row:hover {
@@ -355,7 +387,7 @@ table.list td .star:focus-visible {
   padding-right: 6px;
   text-align: right;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   transition: opacity 0.12s;
 }
@@ -423,13 +455,13 @@ table.list td .star:focus-visible {
 .sl-confirm {
   padding: 8px 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--raised);
 }
 
 .sl-confirm p {
   margin: 0 0 8px;
-  font-size: 0.9rem;
+  font-size: var(--text-base);
 }
 
 .sl-confirm-buttons {
@@ -440,7 +472,7 @@ table.list td .star:focus-visible {
 .sl-problem {
   margin: 6px 10px 0;
   color: var(--bad);
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
 }
 
 .sl-main {
@@ -476,12 +508,12 @@ table.list td .star:focus-visible {
 /* in the table's count row: the heading, the tabs, then the count, all on one baseline */
 .list-meta .sl-title,
 .sl-head .sl-title {
-  font-size: 1.3rem;
+  font-size: var(--text-xl);
 }
 
 .sl-tabs button {
   padding: 0 0 2px;
-  font-size: 1.1rem;
+  font-size: var(--text-lg);
 }
 
 .list-meta .sl-tabs {
@@ -599,6 +631,7 @@ table.list td .row-check:focus-visible,
   justify-content: flex-end;
   gap: 6px 8px;
   min-width: 0;
+  animation: pop-in 140ms var(--ease-out) both;
 }
 
 .list-tools.hidden {
@@ -612,7 +645,7 @@ table.list td .row-check:focus-visible,
 
 .sel-count {
   font-family: var(--font-display);
-  font-size: 1.05rem;
+  font-size: var(--text-lg);
   letter-spacing: 0.04em;
 }
 
@@ -638,7 +671,7 @@ table.list td .row-check:focus-visible,
 
 .sel-problem {
   color: var(--bad);
-  font-size: 0.85rem;
+  font-size: var(--text-md);
 }
 
 /* the list's name above the table: a button that renames it, or the box it turns into */
@@ -687,7 +720,7 @@ table.list td .row-check:focus-visible,
   left: 26px;
   color: var(--bad);
   font-family: var(--font-body, inherit);
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
   font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
@@ -762,7 +795,7 @@ table.list td .row-check:focus-visible,
 
 .cmp-bar-title {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--text-lg);
   white-space: nowrap;
 }
 
@@ -802,7 +835,7 @@ table.list td .row-check:focus-visible,
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-display);
-  font-size: 1.05rem;
+  font-size: var(--text-lg);
   font-weight: 700;
   letter-spacing: 0.02em;
   text-align: center;
@@ -847,7 +880,7 @@ table.list td .row-check:focus-visible,
   margin: 8px 0 2px;
   color: var(--muted);
   font-family: var(--font-display);
-  font-size: 0.95rem;
+  font-size: var(--text-base);
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -897,9 +930,9 @@ table.list td .row-check:focus-visible,
 
 .cmp-count {
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--accent-soft);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   letter-spacing: 0;
 }
 
@@ -914,7 +947,7 @@ table.list td .row-check:focus-visible,
 
 .cmp-label {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-md);
 }
 
 /* the space in a list's count row between the count and the toolbar: where the compare tray sits */
@@ -936,17 +969,18 @@ table.list td .row-check:focus-visible,
   max-width: 100%;
   padding: 3px 5px 3px 14px;
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow);
-  font-size: 0.92rem;
+  font-size: var(--text-base);
   line-height: 1.2;
+  animation: pop-in var(--dur-med) var(--ease-out) both;
 }
 
 /* smallish buttons, so the pill is no taller than the count beside it and does not make the row (and the table) taller */
 .cmp-tray .btn {
   padding: 3px 12px;
-  font-size: 0.92rem;
+  font-size: var(--text-base);
 }
 
 .cmp-tray .btn.icon {
@@ -961,7 +995,7 @@ table.list td .row-check:focus-visible,
 .cmp-tray-count {
   flex: none;
   font-family: var(--font-display);
-  font-size: 1.02rem;
+  font-size: var(--text-lg);
   letter-spacing: 0.04em;
 }
 
@@ -982,9 +1016,10 @@ table.list td .row-check:focus-visible,
   align-items: center;
   gap: 2px;
   padding: 1px 2px 1px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--accent-soft);
-  font-size: 0.92rem;
+  font-size: var(--text-base);
+  animation: chip-in 140ms var(--ease-out) both;
 }
 
 .cmp-tray-name {
@@ -1017,7 +1052,7 @@ button.cmp-label {
   border: 0;
   background: none;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--text-md);
   text-align: left;
   cursor: pointer;
 }
@@ -1038,8 +1073,8 @@ button.cmp-label.on {
   max-width: 100%;
   min-width: 2.4em;
   padding: 1px 8px;
-  border-radius: 6px;
-  font-size: 0.92rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-base);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }

@@ -19,7 +19,13 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
   };
 
   return (
-    <button type="button" className="btn icon quiet copy-btn" onClick={copy} title={copied ? "Copied" : label} aria-label={label}>
+    <button
+      type="button"
+      className={copied ? "btn icon quiet copy-btn copied" : "btn icon quiet copy-btn"}
+      onClick={copy}
+      title={copied ? "Copied" : label}
+      aria-label={label}
+    >
       {copied ? <CopiedIcon /> : <CopyIcon />}
       <span className="visually-hidden" role="status">
         {copied ? "Copied" : ""}

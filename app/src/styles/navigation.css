@@ -16,7 +16,7 @@
   position: relative;
   width: 100%;
   aspect-ratio: 100 / 110;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--grass-stripes), var(--grass-base);
 }
 
@@ -69,7 +69,7 @@
   font-family: var(--font-display);
   font-weight: 700;
   /* the widest codes (AMC, WBR) must stay inside the shirt's body, about 26px wide */
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
   line-height: 1;
   letter-spacing: 0.02em;
 }
@@ -189,7 +189,7 @@
   transform: translateY(-50%);
   text-align: center;
   font-family: var(--font-display);
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.02em;
@@ -240,7 +240,7 @@
 /* Smaller than the quick filters at the top, so the three lines and the clear button share one row. */
 .pitch-lines-bar .qf {
   padding: 2px 10px;
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
   white-space: nowrap;
 }
 
@@ -288,7 +288,7 @@
 
 .toggles .qf {
   padding: 2px 9px;
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
   white-space: nowrap;
 }
 
@@ -354,6 +354,7 @@
 }
 
 .top-links {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -373,13 +374,14 @@
   font: inherit;
   font-weight: 500;
   cursor: pointer;
-  transition: color 0.15s;
+  transition: color var(--dur-fast) var(--ease-out);
 }
 
 .top-link svg {
   width: 17px;
   height: 17px;
   flex: none;
+  transition: color var(--dur-fast) var(--ease-out);
 }
 
 .top-link:hover {
@@ -394,16 +396,19 @@
   color: var(--accent);
 }
 
-.top-link.active::after {
-  content: "";
+.top-indicator {
   position: absolute;
-  left: 10px;
-  right: 10px;
+  left: 0;
   bottom: -1px;
   height: 3px;
   border-radius: 3px 3px 0 0;
   background: var(--accent);
   box-shadow: 0 0 12px var(--accent);
+  pointer-events: none;
+}
+
+.top-indicator.ready {
+  transition: transform 200ms var(--ease-out), width 200ms var(--ease-out);
 }
 
 .top-spacer {
@@ -419,9 +424,9 @@
   gap: 8px;
   padding: 2px 4px 2px 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface);
-  font-size: 0.85rem;
+  font-size: var(--text-md);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -480,6 +485,10 @@
   height: 100%;
 }
 
+.players-view:not([hidden]) {
+  animation: fade 140ms var(--ease-out) both;
+}
+
 .list-layout {
   --panel-w: 360px;
   position: relative;
@@ -523,7 +532,7 @@
   transform: rotate(180deg);
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 1rem;
+  font-size: var(--text-lg);
   letter-spacing: 0.18em;
   text-transform: uppercase;
 }
@@ -600,7 +609,7 @@
 
 .fp-clearall {
   padding: 2px 8px;
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
 }
 
 .fp-find {
@@ -631,7 +640,7 @@
   color: var(--muted);
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 1rem;
+  font-size: var(--text-lg);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   text-align: left;
@@ -657,11 +666,11 @@
 .fp-badge {
   min-width: 1.5em;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--accent);
   color: var(--accent-ink);
   font-family: var(--font-body);
-  font-size: 0.74rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: 0;
   line-height: 1.55;
@@ -674,7 +683,7 @@
   background: transparent;
   color: var(--faint);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 
@@ -696,8 +705,49 @@
   background: var(--bad-bg);
 }
 
+@keyframes fp-open {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+
+@keyframes fp-clip {
+  0%,
+  99% {
+    overflow: hidden;
+  }
+  100% {
+    overflow: visible;
+  }
+}
+
+.fp-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  animation: fp-open var(--dur-med) var(--ease-out) both;
+  transition: grid-template-rows var(--dur-med) var(--ease-out), opacity var(--dur-med) var(--ease-out);
+}
+
+.fp-collapse.closing {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .fp-body {
+  min-height: 0;
   padding: 2px 0 10px 4px;
+  animation: fp-clip var(--dur-med) linear;
+}
+
+.fp-collapse.closing .fp-body {
+  overflow: hidden;
 }
 
 .fp-quick {
@@ -746,11 +796,11 @@
 
 .fp-role-mode button {
   padding: 2px 7px;
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
 }
 
 .fp-role-hint {
-  font-size: 0.78rem;
+  font-size: var(--text-sm);
   padding: 2px 0;
   white-space: nowrap;
 }
@@ -761,7 +811,7 @@
 }
 
 .fp-role-chips .qf {
-  font-size: 0.76rem;
+  font-size: var(--text-sm);
   padding: 2px 8px;
 }
 
@@ -775,7 +825,7 @@
   border: none;
   background: transparent;
   color: var(--muted);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
 }
 
@@ -899,7 +949,7 @@
 
 .suggest-drop {
   position: absolute;
-  z-index: 40;
+  z-index: var(--z-drawer);
   top: calc(100% + 4px);
   left: 0;
   min-width: 100%;
@@ -908,9 +958,11 @@
   overflow: auto;
   padding: 4px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--raised);
   box-shadow: var(--shadow);
+  transform-origin: top center;
+  animation: pop-in var(--dur-fast) var(--ease-out) both;
 }
 
 .suggest-item {
@@ -918,16 +970,17 @@
   width: 100%;
   padding: 5px 8px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--text-base);
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
+  transition: background-color 90ms var(--ease-out), color 90ms var(--ease-out);
 }
 
 /* the line after a cut-short list: it is not a choice */
@@ -936,7 +989,7 @@
   border-top: 1px solid var(--border);
   margin-top: 4px;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
 }
 
 .suggest-item.active,
@@ -964,7 +1017,7 @@
 .trait-group {
   padding: 8px 8px 2px;
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -973,7 +1026,7 @@
 .trait-option {
   display: flex;
   align-items: center;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
 }
 
 .trait-option.active,
@@ -1027,10 +1080,10 @@
   max-width: 100%;
   padding: 2px 4px 2px 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--accent-soft);
   color: var(--text);
-  font-size: 0.85rem;
+  font-size: var(--text-md);
 }
 
 .trait-chip > span {
@@ -1179,7 +1232,7 @@
   gap: 8px;
   padding: 0 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--raised);
   transition: border-color 0.15s, box-shadow 0.15s;
 }
@@ -1217,7 +1270,7 @@
   border: 0;
   background: transparent;
   font: inherit;
-  font-size: 0.92rem;
+  font-size: var(--text-base);
 }
 
 .gsearch-input:focus,
@@ -1230,8 +1283,8 @@
 .gsearch-key {
   padding: 0 6px;
   border: 1px solid var(--border-strong);
-  border-radius: 4px;
-  font-size: 0.75rem;
+  border-radius: var(--radius-xs);
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 
@@ -1241,7 +1294,7 @@
 
 .gsearch-drop {
   position: absolute;
-  z-index: 40;
+  z-index: var(--z-drawer);
   top: calc(100% + 6px);
   left: 0;
   right: 0;
@@ -1250,14 +1303,16 @@
   overflow: auto;
   padding: 6px;
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--raised);
   box-shadow: var(--shadow);
+  transform-origin: top center;
+  animation: pop-in var(--dur-fast) var(--ease-out) both;
 }
 
 .gsearch-head {
   padding: 4px 8px;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
@@ -1283,11 +1338,11 @@
   gap: 6px;
   padding: 1px 6px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--accent);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
   letter-spacing: normal;
   text-transform: none;
   cursor: pointer;
@@ -1309,7 +1364,7 @@
   border-radius: 3px;
   color: var(--muted);
   font: inherit;
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
 }
 
 .gsearch-head-label {
@@ -1327,7 +1382,7 @@
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
   letter-spacing: normal;
   text-transform: none;
   cursor: pointer;
@@ -1341,7 +1396,7 @@
 .gsearch-query {
   font-family: var(--mono);
   font-weight: 500;
-  font-size: 0.88rem;
+  font-size: var(--text-md);
   white-space: normal;
 }
 
@@ -1357,7 +1412,7 @@
   width: 100%;
   padding: 6px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -1381,7 +1436,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.85rem;
+  font-size: var(--text-md);
 }
 
 .gsearch-ca {
@@ -1424,11 +1479,11 @@
   margin-right: 4px;
   padding: 2px 8px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--accent);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 
@@ -1465,9 +1520,9 @@
   margin-left: 6px;
   padding: 0 5px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   font-weight: 500;
   vertical-align: 1px;
 }
@@ -1483,7 +1538,7 @@
   margin-top: 4px;
   padding: 6px 8px 3px;
   border-top: 1px solid var(--border);
-  font-size: 0.78rem;
+  font-size: var(--text-sm);
 }
 
 .gsearch-foot.solo {
@@ -1497,7 +1552,7 @@
   border: 1px solid var(--border-strong);
   border-radius: 3px;
   font: inherit;
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
 }
 
 /* ---- the handle that resizes the filter panel ---- */
@@ -1663,7 +1718,7 @@ table.list th.dragging {
   opacity: 0.5;
   background: var(--raised);
   box-shadow: var(--shadow), inset 0 0 0 1px var(--border-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   will-change: transform;
 }
 
@@ -1692,6 +1747,7 @@ table.list tbody tr td.pin {
   left: 0;
   z-index: 1;
   background: var(--surface);
+  transition: background-color 90ms var(--ease-out);
 }
 
 table.list tbody tr:nth-child(even) td.pin {
@@ -1708,7 +1764,7 @@ table.list tbody tr.selected td.pin {
   display: flex;
   align-items: center;
   gap: 2px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: grab;
   user-select: none;
   touch-action: none;
@@ -1742,7 +1798,7 @@ table.list tbody tr.selected td.pin {
   align-items: center;
   padding: 3px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--faint);
   cursor: grab;
@@ -1825,7 +1881,7 @@ table.list th.dragging .col-resize {
   align-items: center;
   padding: 9px 6px 7px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
 }
 
 .ability-tiles .rated {
@@ -1837,7 +1893,7 @@ table.list th.dragging .col-resize {
 
 .ability-tiles small {
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.06em;
 }
 
@@ -1858,7 +1914,7 @@ table.list th.dragging .col-resize {
   color: var(--muted);
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 1.3rem;
+  font-size: var(--text-xl);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   cursor: pointer;
@@ -1875,7 +1931,7 @@ table.list th.dragging .col-resize {
 
 .card-tabs .tab-count {
   margin-left: 4px;
-  font-size: 0.95rem;
+  font-size: var(--text-base);
   letter-spacing: 0.02em;
   color: var(--muted);
 }
@@ -1891,11 +1947,11 @@ table.list th.dragging .col-resize {
 .team-chips button {
   padding: 3px 11px;
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--sunken);
   color: var(--muted);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--text-md);
   cursor: pointer;
 }
 
@@ -1981,7 +2037,7 @@ table.list td .badge {
 .team-line {
   margin: 0 0 12px;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-md);
 }
 
 .team-line strong {
@@ -2029,7 +2085,7 @@ table.list td .badge {
   gap: 2px;
   padding: 7px 4px 5px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
 }
 
 .club-tiles .tile-value {
@@ -2041,7 +2097,7 @@ table.list td .badge {
 
 .club-tiles small {
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.06em;
 }
 
@@ -2055,7 +2111,7 @@ table.list td .badge {
   border-bottom: 1px solid var(--border);
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: var(--text-base);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
@@ -2070,7 +2126,7 @@ table.list td .badge {
 
 .club-facts dt {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-md);
 }
 
 .club-facts dd {
@@ -2080,6 +2136,6 @@ table.list td .badge {
 /* An empty list's note that the Gender setting hides matches */
 .empty .empty-hint {
   margin: 8px 0 0;
-  font-size: 0.9rem;
+  font-size: var(--text-base);
 }
 

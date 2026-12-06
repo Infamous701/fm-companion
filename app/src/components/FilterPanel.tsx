@@ -9,6 +9,7 @@ import { attributeLabel } from "../lib/groups";
 import { FIELD_HINTS } from "../lib/fieldColumns";
 import { activeCount, buildSections, clearSection, isOpen, isOpenMap, POSITION_ORDER, QUICK_SECTION, sectionOfField, STAFF_JOB_FIELD } from "../lib/panel";
 import { loadJson, saveJson, subscribeJson } from "../lib/persist";
+import { useAnimatedUnmount } from "../lib/useAnimatedUnmount";
 import {
   activeContractWindow,
   activeGrowthThreshold,
@@ -395,6 +396,7 @@ function Section({ title, open, count, onToggle, onClear, children }: {
   onClear?: () => void;
   children: ReactNode;
 }) {
+  const { mounted, closing } = useAnimatedUnmount(open, 180);
   return (
     <section className={open ? "fp-section open" : "fp-section"}>
       <div className="fp-head">
@@ -410,7 +412,11 @@ function Section({ title, open, count, onToggle, onClear, children }: {
           </button>
         )}
       </div>
-      {open && <div className="fp-body">{children}</div>}
+      {mounted && (
+        <div className={closing ? "fp-collapse closing" : "fp-collapse"}>
+          <div className="fp-body">{children}</div>
+        </div>
+      )}
     </section>
   );
 }

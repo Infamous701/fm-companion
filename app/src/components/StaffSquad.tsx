@@ -8,6 +8,7 @@ import type {
 } from "../bindings";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
+import { segmentKeyDown } from "../lib/tabs";
 import { formatMonthYear } from "../lib/format";
 import { attributeLabel } from "../lib/groups";
 import { preferredJobName, staffJobLabel } from "../lib/jobs";
@@ -450,7 +451,7 @@ export function StaffSquad({
                       </h3>
                     </div>
                   </div>
-                  <div className="squad-switch" role="group" aria-label="Target scope">
+                  <div className="squad-switch" role="group" aria-label="Target scope" onKeyDown={segmentKeyDown}>
                     <button
                       type="button"
                       aria-pressed={targetMode === "anywhere"}

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { loadJson, saveJson, subscribeJson } from "../lib/persist";
+import { DRAWER_CLOSE_MS, useCloseTransition } from "../lib/useAnimatedUnmount";
 import { isTopModalLayer, useFocusTrap } from "../lib/useFocusTrap";
 import { CloseIcon } from "./Icons";
 import { CompareTrayBar } from "./CompareTrayBar";
@@ -67,6 +68,7 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, expandabl
   const backStack = useRef<(() => void)[]>([]);
 
   const layerId = useFocusTrap(panelRef, "drawer");
+  const { closing, requestClose } = useCloseTransition(onClose, DRAWER_CLOSE_MS);
   const effectivePrev = stepLocked ? undefined : onPrev;
   const effectiveNext = stepLocked ? undefined : onNext;
 
@@ -91,7 +93,7 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, expandabl
         e.preventDefault();
         const back = backStack.current[backStack.current.length - 1];
         if (back) back();
-        else onClose();
+        else requestClose();
       } else if (!typing && !e.defaultPrevented && e.key === "ArrowUp" && effectivePrev) {
         e.preventDefault();
         effectivePrev();
@@ -102,14 +104,16 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, expandabl
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
-  }, [layerId, onClose, effectivePrev, effectiveNext]);
+  }, [layerId, requestClose, effectivePrev, effectiveNext]);
+
+  const drawerCls = [isFull ? "drawer full" : wide ? "drawer wide" : "drawer", closing ? "closing" : ""].filter(Boolean).join(" ");
 
   return (
     <>
-      <div className="drawer-backdrop" onClick={onClose} />
+      <div className={closing ? "drawer-backdrop closing" : "drawer-backdrop"} onClick={requestClose} />
       <aside
         ref={panelRef}
-        className={isFull ? "drawer full" : wide ? "drawer wide" : "drawer"}
+        className={drawerCls}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -117,11 +121,11 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, expandabl
       >
         <div className="drawer-bar">
           {isFull ? (
-            <button className="btn quiet drawer-back-btn" onClick={onClose} aria-label={closeLabel} title="Esc to close">
+            <button className="btn quiet drawer-back-btn" onClick={requestClose} aria-label={closeLabel} title="Esc to close">
               ← Back
             </button>
           ) : (
-            <button className="btn quiet icon drawer-close" onClick={onClose} aria-label={closeLabel} title="Esc to close">
+            <button className="btn quiet icon drawer-close" onClick={requestClose} aria-label={closeLabel} title="Esc to close">
               <CloseIcon />
             </button>
           )}

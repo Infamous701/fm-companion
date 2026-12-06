@@ -7,6 +7,7 @@ import { formatMonthYear } from "../lib/format";
 import { CURRENCIES, formatMoney, formatWage } from "../lib/money";
 import { useNav } from "../lib/nav";
 import { loadJson, saveJson } from "../lib/persist";
+import { segmentKeyDown } from "../lib/tabs";
 import { abilityBand, ratingBand } from "../lib/ratings";
 import { formatScore } from "../lib/roles";
 import {
@@ -238,7 +239,7 @@ export function BetterOptions({
           Transfer Targets <span className="muted">· {target.position}</span>
         </h3>
         <div className="squad-options-head-tools">
-          <div className="squad-switch" role="group" aria-label="Which players">
+          <div className="squad-switch" role="group" aria-label="Which players" onKeyDown={segmentKeyDown}>
             {OPTION_MODES.map((o) => (
               <button key={o.value} type="button" aria-pressed={mode === o.value} onClick={() => chooseMode(o.value)}>
                 {o.label}
