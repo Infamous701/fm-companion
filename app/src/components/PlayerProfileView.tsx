@@ -126,8 +126,8 @@ export function ProfileHeader({
       </div>
       <div className="profile-main">
       <h2>
-        <Star uid={p.uid} name={p.name} hotkey size={18} />
         {compareAs && <CompareButton uid={p.uid} name={p.name} kind={compareAs} size={18} />}
+        <Star uid={p.uid} name={p.name} hotkey size={18} />
         {p.name}
         <CopyButton text={p.name} label="Copy name" />
         {c?.squad_number != null && (

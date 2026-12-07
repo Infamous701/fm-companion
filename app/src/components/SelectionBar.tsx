@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent }
 import { createPortal } from "react-dom";
 import { formatNumber } from "../lib/format";
 import { bulkMessage, confirmLabel, confirmQuestion, MAX_BULK, targetLists, whoText, type BulkKind } from "../lib/selection";
-import { MAX_COMPARE, MIN_COMPARE } from "../lib/compare";
 import { listNameProblem, MAX_LIST_NAME } from "../lib/shortlist";
 import { useShortlists } from "../lib/shortlists";
 import { ContextMenu } from "./ContextMenu";
@@ -29,7 +28,6 @@ export function SelectionBar({
   onUndo,
   nameOf,
   onSelectAll,
-  onCompare,
   onClear,
   onDone,
   onDismiss,
@@ -39,7 +37,7 @@ export function SelectionBar({
   total: number;
   /** The list being looked at, or null for all lists. */
   current: number | null;
-  /** On the Shortlists screen: Move and Remove are offered too. Elsewhere only Compare and Add to…. */
+  /** On the Shortlists screen: Move and Remove are offered too. Elsewhere only Add to…. */
   manage?: boolean;
   notice: string | null;
   /** Optional 8-second Undo handler for the last bulk action. */
@@ -48,8 +46,6 @@ export function SelectionBar({
   nameOf: (uid: number) => string | undefined;
   /** Ticks everyone the table matches, on every page. */
   onSelectAll: () => Promise<void>;
-  /** Opens a side-by-side comparison of the ticked people (offered for two to five). */
-  onCompare?: () => void;
   onClear: () => void;
   /** An action went through: the sentence to show (and optional Undo callback); the selection should be cleared. */
   onDone: (text: string, undo?: () => Promise<void>) => void;
@@ -224,16 +220,6 @@ export function SelectionBar({
             </span>
           )}
           <span className="sel-sep" aria-hidden="true" />
-          {onCompare && n >= MIN_COMPARE && (
-            <button
-              className="btn"
-              disabled={n > MAX_COMPARE}
-              onClick={onCompare}
-              title={n > MAX_COMPARE ? `Compare up to ${MAX_COMPARE} people at a time` : "Compare them side by side"}
-            >
-              Compare
-            </button>
-          )}
           <button type="button" className="btn" disabled={busy} aria-haspopup="menu" aria-expanded={menu?.kind === "add"} onClick={(e) => open("add", e.currentTarget)}>
             Add to… <ChevronDownIcon />
           </button>

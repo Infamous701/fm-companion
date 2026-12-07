@@ -51,7 +51,7 @@ import { useShortlists } from "../lib/shortlists";
 import { usesShortlist, withNewExtras, type ListScope } from "../lib/shortlist";
 import { useSelection } from "../lib/useSelection";
 import { SelectAllBox, SelectionBar } from "../components/SelectionBar";
-import { CompareSheet } from "../components/CompareSheet";
+import { CompareButton } from "../components/CompareButton";
 import { CompareTrayBar } from "../components/CompareTray";
 import { collectUids, pageState } from "../lib/selection";
 
@@ -80,6 +80,7 @@ const COLUMNS: Column[] = [
     label: "Name",
     cell: (p) => (
       <>
+        <CompareButton uid={p.uid} name={p.name} kind="player" />
         <Star uid={p.uid} name={p.name} />
         <ListPhoto uid={p.uid} name={p.name} />
         <RowLink uid={p.uid} className="cell-name">
@@ -203,10 +204,8 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const sel = useSelection(`${lockedKey}:${dataVersion}:${gender}`);
-  // tick boxes: always on the Shortlists screen's tables, and on this screen too (to compare, or add people to a list)
+  // tick boxes: on Shortlists and Players tables for bulk shortlist actions
   const selectable = scope ? !!scope.selectable : true;
-  // the people being compared side by side (two to five ticked on the Shortlists screen)
-  const [compare, setCompare] = useState<number[] | null>(null);
   const [density, setDensity] = useState<"comfortable" | "compact">(() => loadJson(`${store}.density`, "comfortable", isDensity));
   const [pageNo, setPageNo] = useState(0);
   // after the profile arrow crosses to another page: which row of that page to open once it has loaded
@@ -225,7 +224,6 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
     if (!active) {
       setOpenUid(null);
       setPlace(null);
-      setCompare(null);
       setHeaderMenu(null);
     }
   }, [active]);
@@ -557,7 +555,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
-      if (openUid !== null || compare !== null || hasOpenModalLayer()) return;
+      if (openUid !== null || hasOpenModalLayer()) return;
       const to = pageForKey(e, pageNo, pages);
       if (to === null) return;
       e.preventDefault();
@@ -565,7 +563,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, pageNo, pages, openUid, compare]);
+  }, [active, pageNo, pages, openUid]);
 
   return (
     <>
@@ -686,10 +684,6 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
             notice={sel.notice}
             onUndo={sel.onUndo}
             nameOf={(uid) => rows.find((r) => r.uid === uid)?.name}
-            onCompare={() => {
-              setOpenUid(null);
-              setCompare([...sel.selected]);
-            }}
             onSelectAll={async () =>
               sel.addAll(
                 await collectUids(total, async (offset, limit) =>
@@ -851,20 +845,6 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
       {openUid === null && place && (
         <Drawer title={place.kind === "club" ? "Club profile" : "National teams"} onClose={() => setPlace(null)}>
           <OpenPlace place={place} />
-        </Drawer>
-      )}
-
-      {compare && (
-        <Drawer title="Compare players" wide closeLabel="Close the comparison" onClose={() => setCompare(null)}>
-          <CompareSheet
-            kind="player"
-            uids={compare}
-            onClose={() => setCompare(null)}
-            onOpen={(uid) => {
-              setCompare(null);
-              setOpenUid(uid);
-            }}
-          />
         </Drawer>
       )}
     </>

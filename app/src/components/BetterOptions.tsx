@@ -437,8 +437,8 @@ export function BetterOptions({
               <tr key={r.uid} data-dim={r.injury === "injured" || undefined}>
                 <td className="squad-who">
                   <div className="squad-who-in">
-                    <Star uid={r.uid} name={r.name} />
                     <CompareButton uid={r.uid} name={r.name} kind="player" />
+                    <Star uid={r.uid} name={r.name} />
                     <ListPhoto uid={r.uid} name={r.name} />
                     <ListBadge kind="nation" uid={r.nation_uid} />
                     <button type="button" className="link-button" onClick={() => onOpen(r.uid)}>

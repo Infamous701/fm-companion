@@ -274,8 +274,8 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
                 {staff.map((s) => (
                   <tr key={s.uid}>
                     <td>
-                      <Star uid={s.uid} name={s.name} />
                       <CompareButton uid={s.uid} name={s.name} kind={s.kind} />
+                      <Star uid={s.uid} name={s.name} />
                       <ListPhoto uid={s.uid} name={s.name} />
                       <RowLink uid={s.uid}>{s.name}</RowLink>
                     </td>
@@ -321,8 +321,8 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
                 <tr key={p.uid}>
                   <td className="num muted">{(order.get(p.uid) ?? 0) + 1}</td>
                   <td>
-                    <Star uid={p.uid} name={p.name} />
                     <CompareButton uid={p.uid} name={p.name} kind="player" />
+                    <Star uid={p.uid} name={p.name} />
                     <ListPhoto uid={p.uid} name={p.name} />
                     <RowLink uid={p.uid}>{p.name}</RowLink>
                     {p.uid === team?.captain_uid && (

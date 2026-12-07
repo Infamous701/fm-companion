@@ -149,8 +149,7 @@ Role filters, sortable role-score columns (`role.*`, `role_forecast.*`, `role_pa
 - **Compare, vs. Baseline (done 2026-12-07):** Replaced the unused "Gap to best" / "Differences only" helpers (`gapText`, `withoutEqualRows`, the latter **decided against 2026-12-07** since most attributes differ anyway) with a remembered `vs. Baseline` toggle and a pin button on columns 2+ to move any person to Column 1 and show signed `+`/`−` differences against them.
 - **Compare, not built:** attribute groups side by side (Technical and Mental next to each other, with face headings repeated per block);
   **saved comparisons** (name a set of people and reopen it later; overlaps with shortlists, so deferred, 2026-11-17);
-  staff's hidden group (about 28 tactical-style values, little use); a compare button on the Players and Staff list rows
-  (the tick boxes cover it today).
+  staff's hidden group (about 28 tactical-style values, little use).
 
 ### People who leave the game, retire or change role (looked at 2026-12-04, deferred by the user)
 

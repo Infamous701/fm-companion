@@ -571,8 +571,8 @@ export function StaffSquad({
                             <tr key={r.uid}>
                               <td className="squad-who">
                                 <div className="squad-who-in">
-                                  <Star uid={r.uid} name={r.name} />
                                   <CompareButton uid={r.uid} name={r.name} kind="staff" />
+                                  <Star uid={r.uid} name={r.name} />
                                   <ListPhoto uid={r.uid} name={r.name} />
                                   <ListBadge kind="nation" uid={r.nation_uid} />
                                   <button type="button" className="link-button" onClick={() => onOpen(r.uid)}>

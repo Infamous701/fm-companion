@@ -110,8 +110,8 @@ export function SimilarPlayersView({ uid, playerName }: { uid: number; playerNam
                     <tr key={p.uid}>
                       <td className="sim-act-col">
                         <span className="sim-acts">
-                          <Star uid={p.uid} name={p.name} size={14} />
                           <CompareButton uid={p.uid} name={p.name} kind="player" size={14} />
+                          <Star uid={p.uid} name={p.name} size={14} />
                         </span>
                       </td>
                       <td>

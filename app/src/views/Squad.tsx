@@ -834,8 +834,8 @@ function RankPanel({
               <tr key={e.uid} data-dim={!e.first_team || isAway(e) || e.injury === "injured"}>
                 <td className="squad-who">
                   <div className="squad-who-in">
-                    <Star uid={e.uid} name={e.name} />
                     <CompareButton uid={e.uid} name={e.name} kind="player" />
+                    <Star uid={e.uid} name={e.name} />
                     <ListPhoto uid={e.uid} name={e.name} />
                     <ListBadge kind="nation" uid={e.nation_uid} />
                     <button type="button" className="link-button" onClick={() => onOpen(e.uid)}>
@@ -1069,8 +1069,8 @@ function DepthPanel({
               <tr key={e.uid} data-starter={e.starter} data-dim={!e.first_team || isAway(e) || e.injury === "injured"}>
                 <td className="squad-who">
                   <div className="squad-who-in">
-                    <Star uid={e.uid} name={e.name} />
                     <CompareButton uid={e.uid} name={e.name} kind="player" />
+                    <Star uid={e.uid} name={e.name} />
                     <ListPhoto uid={e.uid} name={e.name} />
                     <ListBadge kind="nation" uid={e.nation_uid} />
                     <button type="button" className="link-button" onClick={() => onOpen(e.uid)}>

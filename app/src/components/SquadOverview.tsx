@@ -480,8 +480,8 @@ function FinancesCard({
                       {o.expiring.map((p) => (
                         <tr key={p.uid}>
                           <td className="ov-who">
-                            <Star uid={p.uid} name={p.name} />
                             <CompareButton uid={p.uid} name={p.name} kind="player" />
+                            <Star uid={p.uid} name={p.name} />
                             <ListPhoto uid={p.uid} name={p.name} />
                             <Name uid={p.uid} name={p.name} onOpen={onOpen} />
                             {picked.has(p.uid) && <span className="squad-tag starts">My XI</span>}
@@ -547,8 +547,8 @@ function InjuriesBody({
     const team = teamTag(p.team_type);
     return (
       <td className="ov-who">
-        <Star uid={p.uid} name={p.name} />
         <CompareButton uid={p.uid} name={p.name} kind="player" />
+        <Star uid={p.uid} name={p.name} />
         <ListPhoto uid={p.uid} name={p.name} />
         <Name uid={p.uid} name={p.name} onOpen={onOpen} /> <span className="ov-pos">{p.position}</span>
         {team && <span className="squad-tag">{team}</span>}
@@ -702,8 +702,8 @@ function YouthCard({
                 {o.youth.map((p) => (
                   <tr key={p.uid}>
                     <td className="ov-who">
-                      <Star uid={p.uid} name={p.name} />
                       <CompareButton uid={p.uid} name={p.name} kind="player" />
+                      <Star uid={p.uid} name={p.name} />
                       <ListPhoto uid={p.uid} name={p.name} />
                       <Name uid={p.uid} name={p.name} onOpen={onOpen} />
                       <InjuryTag facts={p} />
@@ -808,8 +808,8 @@ function PerformersCard({
                         title={ranked ? undefined : `Fewer than ${t.min_apps} rated appearances: not ranked`}
                       >
                         <td className="ov-who">
-                          <Star uid={p.uid} name={p.name} />
                           <CompareButton uid={p.uid} name={p.name} kind="player" />
+                          <Star uid={p.uid} name={p.name} />
                           <ListPhoto uid={p.uid} name={p.name} />
                           <Name uid={p.uid} name={p.name} onOpen={onOpen} />
                           {p.on_loan_at && (

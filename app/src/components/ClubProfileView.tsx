@@ -287,8 +287,8 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
                   {players.map((p) => (
                     <tr key={p.uid}>
                       <td>
-                        <Star uid={p.uid} name={p.name} />
                         <CompareButton uid={p.uid} name={p.name} kind="player" />
+                        <Star uid={p.uid} name={p.name} />
                         <ListPhoto uid={p.uid} name={p.name} />
                         <ListBadge kind="nation" uid={p.nation_uid} name={p.nation} />
                         <RowLink uid={p.uid}>
@@ -338,8 +338,8 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
                 {staff.map((s) => (
                   <tr key={s.uid}>
                     <td>
-                      <Star uid={s.uid} name={s.name} />
                       <CompareButton uid={s.uid} name={s.name} kind="staff" />
+                      <Star uid={s.uid} name={s.name} />
                       <ListPhoto uid={s.uid} name={s.name} />
                       <ListBadge kind="nation" uid={s.nation_uid} name={s.nation} />
                       <RowLink uid={s.uid}>

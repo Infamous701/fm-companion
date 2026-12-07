@@ -379,8 +379,8 @@ export function SquadDevelopment({
                         <tr key={p.uid} onClick={() => onOpen(p.uid)} className="dev-row">
                           <td className="dev-player-cell">
                             <span className="dev-actions" onClick={(e) => e.stopPropagation()}>
-                              <Star uid={p.uid} name={p.name} />
                               <CompareButton uid={p.uid} name={p.name} kind="player" />
+                              <Star uid={p.uid} name={p.name} />
                             </span>
                             <ListPhoto uid={p.uid} name={p.name} />
                             <div className="dev-player-info">
@@ -461,8 +461,8 @@ function MoverColumn({
               <li key={p.uid} className="dev-mover-item" onClick={() => onOpen(p.uid)}>
                 <div className="dev-mover-left">
                   <span className="dev-actions" onClick={(e) => e.stopPropagation()}>
-                    <Star uid={p.uid} name={p.name} />
                     <CompareButton uid={p.uid} name={p.name} kind="player" />
+                    <Star uid={p.uid} name={p.name} />
                   </span>
                   <ListPhoto uid={p.uid} name={p.name} />
                   <div className="dev-mover-id">

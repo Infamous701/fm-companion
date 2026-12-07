@@ -196,8 +196,8 @@ function Ladder({
             <li key={row.entry.person_uid} className={row.entry.is_player ? "on" : undefined}>
               <span className="vsl-ladder-rank">{row.entry.rank}</span>
               <span className="vsl-ladder-cmp">
-                <Star uid={row.entry.person_uid} name={row.entry.name} size={14} />
                 <CompareButton uid={row.entry.person_uid} name={row.entry.name} kind="player" size={14} />
+                <Star uid={row.entry.person_uid} name={row.entry.name} size={14} />
               </span>
               <span className="vsl-ladder-name">
                 {!row.entry.is_player && nav.openPlayer ? (
