@@ -3,8 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
-  # No paths filter: the `test` check is required by the repo's ruleset, so every
-  # pull request must run it, docs-only ones included.
+  # No top-level paths filter: the `test` check is required by the repo's ruleset,
+  # so every pull request must run it, docs-only ones included.
   pull_request:
 
 # A newer push to the same branch replaces the run in progress.
@@ -14,10 +14,46 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
+  # Detect which parts of the repo changed on PRs so docs-only or frontend-only
+  # PRs don't wait on a full Windows Rust compile. Pushes to main always run all.
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
+      rust: ${{ steps.filter.outputs.rust }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            frontend:
+              - 'app/**'
+              - '!app/src-tauri/**'
+              - 'roles/**'
+              - '.github/workflows/ci.yml'
+            rust:
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'crates/**'
+              - 'app/src-tauri/**'
+              - 'app/src/bindings.ts'
+              - 'db/**'
+              - 'layouts/**'
+              - 'models/**'
+              - 'roles/**'
+              - '.github/workflows/ci.yml'
+
   frontend:
     name: Frontend (test & build)
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -42,6 +78,7 @@ jobs:
         run: npm run build
 
       - name: Upload built frontend for Tauri build
+        if: github.event_name == 'push' || needs.changes.outputs.rust == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: app-dist
@@ -50,9 +87,14 @@ jobs:
 
   rust:
     name: Rust (workspace tests & clippy)
-    needs: frontend
+    needs: [changes, frontend]
+    if: github.event_name == 'push' || needs.changes.outputs.rust == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
+    env:
+      # Skip full PDB debuginfo for CI test binaries (dramatically speeds up Windows linking).
+      CARGO_PROFILE_TEST_DEBUG: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
     steps:
       - uses: actions/checkout@v7
 
@@ -67,6 +109,17 @@ jobs:
         with:
           components: clippy
 
+      # Use LLVM's lld-link when available on the runner (much faster than MSVC link.exe).
+      - name: Enable lld-link
+        shell: pwsh
+        run: |
+          if (Get-Command lld-link -ErrorAction SilentlyContinue) {
+            "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=lld-link" | Out-File -FilePath $env:GITHUB_ENV -Append
+            Write-Host "Using lld-link"
+          } else {
+            Write-Host "lld-link not found; falling back to default MSVC linker"
+          }
+
       - uses: Swatinem/rust-cache@v2
 
       - name: Rust tests (ignored tests need the game or local files and are skipped)
@@ -78,14 +131,16 @@ jobs:
   # Aggregator job keeping the required `test` check name stable for branch rulesets.
   test:
     name: test
-    needs: [frontend, rust]
+    needs: [changes, frontend, rust]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Check job results
         run: |
-          if [ "${{ needs.frontend.result }}" != "success" ] || [ "${{ needs.rust.result }}" != "success" ]; then
-            echo "CI failed: frontend=${{ needs.frontend.result }}, rust=${{ needs.rust.result }}"
-            exit 1
-          fi
+          for res in "${{ needs.changes.result }}" "${{ needs.frontend.result }}" "${{ needs.rust.result }}"; do
+            if [ "$res" != "success" ] && [ "$res" != "skipped" ]; then
+              echo "CI failed: changes=${{ needs.changes.result }}, frontend=${{ needs.frontend.result }}, rust=${{ needs.rust.result }}"
+              exit 1
+            fi
+          done
