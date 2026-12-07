@@ -28,7 +28,7 @@ jobs:
       rust: ${{ steps.filter.outputs.rust }}
     steps:
       - uses: actions/checkout@v7
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: filter
         if: github.event_name == 'pull_request'
         with:
@@ -79,7 +79,7 @@ jobs:
 
       - name: Upload built frontend for Tauri build
         if: github.event_name == 'push' || needs.changes.outputs.rust == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: app-dist
           path: app/dist
@@ -100,7 +100,7 @@ jobs:
 
       # Tauri's build script expects app/dist to exist; reuse the frontend build artifact.
       - name: Download built frontend
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: app-dist
           path: app/dist
