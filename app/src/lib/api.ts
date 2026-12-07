@@ -175,6 +175,10 @@ export const api = {
   scanStatus: () => call<ScanStatus>("scan_status"),
   /** Shows the main window, which starts hidden so no blank window shows while the page loads. */
   showWindow: () => call<void>("show_window"),
+  /** Expands the compact borderless startup window into the full decorated, maximized main app window. */
+  enterMainWindow: () => call<void>("enter_main_window"),
+  /** Closes the app directly from the borderless startup / welcome window. */
+  closeSplash: () => call<void>("close_splash"),
   scanStart: () => call<boolean>("scan_start"),
   /** Ask before the window closes (on), or stop asking. */
   closeGuardSet: (on: boolean) => call<void>("close_guard_set", { on }),

@@ -13,13 +13,17 @@
     "windows": [
       {
         "title": "FM Companion",
-        "width": 1280,
-        "height": 800,
-        "maximized": true,
+        "width": 680,
+        "height": 380,
+        "center": true,
+        "decorations": false,
+        "shadow": false,
+        "resizable": false,
+        "maximized": false,
         "visible": false,
         "backgroundColor": "#0a0f0c",
-        "minWidth": 900,
-        "minHeight": 600
+        "minWidth": 600,
+        "minHeight": 340
       }
     ],
     "security": {

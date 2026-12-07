@@ -8,11 +8,14 @@ import { describeStartup, greeting } from "../lib/startup";
 import { loadJson, saveJson } from "../lib/persist";
 import { markSeen, tipOrder, TIPS } from "../lib/tips";
 import { useFocusTrap } from "../lib/useFocusTrap";
-import { CheckIcon, PageNextIcon, PagePrevIcon } from "./Icons";
+import { Badge } from "./Badge";
+import { CheckIcon, CloseIcon, PageNextIcon, PagePrevIcon } from "./Icons";
 import { PitchArt } from "./PitchArt";
 
-/** How long it takes to fade out (the same as the CSS). */
-const FADE_MS = 300;
+/** How long it takes to fade out before expanding into the main window (matches the CSS). */
+const FADE_MS = 180;
+/** How long the compact startup window stays up once DB and settings are ready (scan continues in the background). */
+const HOLD_SECONDS = 5;
 /** If the app is still not ready after this long, a button lets the user in anyway (something is stuck). */
 const STUCK_MS = 12000;
 
@@ -31,6 +34,7 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
   useFocusTrap(cardRef, "modal", !leaving);
   const [stuck, setStuck] = useState(false);
   const [forced, setForced] = useState(false);
+  const [holdDone, setHoldDone] = useState(false);
   // the tips in the order to show them (unseen first, newest first), worked out once per start; the arrows step
   // through them all
   const [tips] = useState(() =>
@@ -66,8 +70,17 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
 
   const view = describeStartup({ settingsLoaded, summary, summaryFailed: failed, scan });
   const welcome = view.ready && view.empty && !skipped;
-  // Enter automatically once everything is ready (or if the user forced past a stuck load), unless on first-run welcome.
-  const go = (view.ready || forced) && !welcome;
+  // Once DB and settings are ready (returning user), hold the compact window for 5 seconds with a progress fill on the
+  // Kickoff button (any FM scan keeps running in the background). Clicking Kickoff or pressing Enter opens immediately.
+  const holding = view.ready && !welcome && !forced && !skipped;
+
+  useEffect(() => {
+    if (!holding) return;
+    const t = window.setTimeout(() => setHoldDone(true), HOLD_SECONDS * 1000);
+    return () => window.clearTimeout(t);
+  }, [holding]);
+
+  const go = forced || skipped || (holding && holdDone);
 
   useEffect(() => {
     if (!go) return;
@@ -76,13 +89,21 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
     return () => window.clearTimeout(t);
   }, [go]);
 
-  // On the first-run welcome, Escape (or Enter outside a button) carries on without data; left/right arrows step tips.
+  // Left/right arrows step tips; Enter jumps straight into the app during the 5s hold or skips the first-run welcome.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || ["Shift", "Control", "Alt", "Meta"].includes(e.key)) return;
       if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         e.preventDefault();
         stepTip(e.key === "ArrowLeft" ? -1 : 1);
+        return;
+      }
+      if (holding && e.key === "Enter") {
+        const t = e.target as HTMLElement | null;
+        if (!t?.closest("button, a, input, textarea, select")) {
+          e.preventDefault();
+          setForced(true);
+        }
         return;
       }
       if (!welcome) return;
@@ -99,12 +120,14 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
-  }, [welcome]);
+  }, [welcome, holding]);
   /** Carry on from the first-run welcome without any data. */
   function skip() {
     setSkipped(true);
   }
   const hello = greeting(summary);
+  const clubUid = summary?.summary.latest_scan?.my_club_uid ?? null;
+  const clubName = summary?.summary.latest_scan?.my_club ?? null;
 
   const scanView = describeScan(scan, { hasData: !welcome });
   const scanning = scan?.running === true;
@@ -112,95 +135,151 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
   return (
     <div
       className={leaving ? "start leaving" : "start"}
+      data-tauri-drag-region
       role={welcome ? "dialog" : "status"}
       aria-modal={welcome || undefined}
       aria-live={welcome ? undefined : "polite"}
       aria-label={welcome ? "Welcome to FM Companion" : "FM Companion is starting"}
     >
       <PitchArt />
-      <div className="start-card" ref={cardRef}>
-        <img className="start-mark" src={icon} alt="" width={88} height={88} />
-        <div className="start-name">
-          FM <span>Companion</span>
-        </div>
-
-        {!welcome && (
-          <>
-            {hello ? (
-              <div className="start-hello">
-                <p className="start-greeting">{hello.title}</p>
-                {hello.detail && <p className="muted">{hello.detail}</p>}
-              </div>
-            ) : (
-              <p className="start-tag">A companion for Football Manager</p>
-            )}
-            <ul className="start-steps">
-              {view.steps.map((s) => (
-                <li key={s.label} className={s.failed ? "problem" : s.done ? "done" : undefined}>
-                  <span className="start-dot" aria-hidden="true">
-                    {s.done && !s.failed && <CheckIcon />}
-                  </span>
-                  {s.label}
-                </li>
-              ))}
-            </ul>
-            {view.scanLine && <p className="start-scan muted">{view.scanLine}</p>}
-            {!view.ready && stuck && (
-              <div className="start-stuck">
-                <p className="muted">This is taking longer than it should.</p>
-                <button className="btn" onClick={() => setForced(true)}>
-                  Continue anyway
-                </button>
-              </div>
-            )}
-          </>
-        )}
-
-        {welcome && (
-          <div className="start-welcome">
-            <h1>Welcome</h1>
-            <p>There is no game data yet. To get started:</p>
-            <ol>
-              <li>Start Football Manager and load a save.</li>
-              <li>Press Update below. Reading a whole save takes under a minute.</li>
-            </ol>
-            {scanView && (
-              <p className={`start-status ${scanView.tone}`}>
-                {scanView.text}
-                {scanView.detail ? <span className="muted"> · {scanView.detail}</span> : null}
-              </p>
-            )}
-            {scanView?.progress !== undefined && <progress value={scanView.progress} max={1} aria-label="Scan progress" />}
-            <div className="start-actions">
-              <button className="btn primary" onClick={rescan} disabled={scanning}>
-                Update from the game
-              </button>
-              <button className="btn quiet" onClick={skip}>
-                Continue without data
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-      {/* at the bottom of the screen: a tip */}
-      {tip && (
-        <div className="start-foot">
-          <div className="start-tip-row">
-            <button className="btn quiet icon start-tip-step" onClick={() => stepTip(-1)} aria-label="Previous tip" title="Previous tip (←)">
-              <PagePrevIcon />
-            </button>
-            <p className="start-tip" aria-live="polite">
-              <span>Tip</span> {tip.text}
-            </p>
-            <button className="btn quiet icon start-tip-step" onClick={() => stepTip(1)} aria-label="Next tip" title="Next tip (→)">
-              <PageNextIcon />
-            </button>
-          </div>
-          <p className="start-tip-count muted">
-            {tipAt + 1} of {tips.length}
-          </p>
+      {clubUid !== null && (
+        <div className="start-club-watermark" aria-hidden="true">
+          <Badge kind="club" uid={clubUid} name={clubName} />
         </div>
       )}
+      <button
+        type="button"
+        className="btn quiet icon start-close"
+        onClick={() => void api.closeSplash().catch(() => {})}
+        aria-label="Close FM Companion"
+        title="Close"
+      >
+        <CloseIcon />
+      </button>
+
+      <div className="start-body" ref={cardRef} data-tauri-drag-region>
+        {/* Left hero column: emblem, title, and manager/save identity */}
+        <div className="start-hero" data-tauri-drag-region>
+          <div className="start-brand" data-tauri-drag-region>
+            <img className="start-mark" src={icon} alt="" width={54} height={54} />
+            <div className="start-name">
+              FM <span>Companion</span>
+            </div>
+          </div>
+
+          {!welcome ? (
+            hello ? (
+              <div className="start-hello" data-tauri-drag-region>
+                <p className="start-greeting">{hello.title}</p>
+                {hello.detail && (
+                  <p className="start-detail">
+                    {clubUid !== null && <Badge kind="club" uid={clubUid} name={clubName} className="pic-inline" />}
+                    <span>{hello.detail}</span>
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="start-tag" data-tauri-drag-region>
+                A local scouting &amp; squad companion for Football Manager
+              </p>
+            )
+          ) : (
+            <div className="start-hello" data-tauri-drag-region>
+              <p className="start-greeting">Welcome</p>
+              <p className="start-detail">No game data scanned yet</p>
+            </div>
+          )}
+        </div>
+
+        {/* Right glass panel: startup checklist & countdown, or first-run welcome steps */}
+        <div className="start-panel">
+          {!welcome ? (
+            <>
+              <ul className="start-steps">
+                {view.steps.map((s) => (
+                  <li key={s.label} className={s.failed ? "problem" : s.done ? "done" : undefined}>
+                    <span className="start-dot" aria-hidden="true">
+                      {s.done && !s.failed && <CheckIcon />}
+                    </span>
+                    {s.label}
+                  </li>
+                ))}
+              </ul>
+              <div className="start-ready-row">
+                <span className="start-scan muted">{view.scanLine ?? ""}</span>
+                <button
+                  type="button"
+                  className={holding ? "btn start-go counting" : "btn start-go"}
+                  style={holding ? ({ ["--hold-s" as string]: `${HOLD_SECONDS}s` } as React.CSSProperties) : undefined}
+                  disabled={!view.ready}
+                  onClick={() => setForced(true)}
+                >
+                  <span className="start-go-label">
+                    {view.ready ? (
+                      <>
+                        Kickoff <span className="kbd">↵</span>
+                      </>
+                    ) : (
+                      "Loading…"
+                    )}
+                  </span>
+                </button>
+              </div>
+              {!view.ready && stuck && (
+                <div className="start-stuck">
+                  <p className="muted">This is taking longer than it should.</p>
+                  <button className="btn" onClick={() => setForced(true)}>
+                    Continue anyway
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="start-welcome">
+              <p className="start-welcome-lead">To get started:</p>
+              <ol>
+                <li>Start Football Manager and load a save.</li>
+                <li>Press Update below — reading a full save takes under a minute.</li>
+              </ol>
+              {scanView && (
+                <p className={`start-status ${scanView.tone}`}>
+                  {scanView.text}
+                  {scanView.detail ? <span className="muted"> · {scanView.detail}</span> : null}
+                </p>
+              )}
+              {scanView?.progress !== undefined && <progress value={scanView.progress} max={1} aria-label="Scan progress" />}
+              <div className="start-actions">
+                <button className="btn primary" onClick={rescan} disabled={scanning}>
+                  Update from the game
+                </button>
+                <button className="btn quiet" onClick={skip}>
+                  Continue without data
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Bottom broadcast-style tip bar */}
+      {tip && (
+        <div className="start-foot">
+          <button className="btn quiet icon start-tip-step" onClick={() => stepTip(-1)} aria-label="Previous tip" title="Previous tip (←)">
+            <PagePrevIcon />
+          </button>
+          <p className="start-tip" aria-live="polite">
+            <span>Tip</span> {tip.text}
+          </p>
+          <span className="start-tip-count muted">
+            {tipAt + 1}/{tips.length}
+          </span>
+          <button className="btn quiet icon start-tip-step" onClick={() => stepTip(1)} aria-label="Next tip" title="Next tip (→)">
+            <PageNextIcon />
+          </button>
+        </div>
+      )}
+
+      {/* Countdown bar paused while reviewing */}
     </div>
   );
 }

@@ -576,6 +576,47 @@ fn show_window(app: tauri::AppHandle) {
     }
 }
 
+/// Suppresses or restores the Windows 11 DWM accent border color (`0xFFFFFFFE` = none, `0xFFFFFFFF` = OS default).
+#[cfg(windows)]
+fn set_window_border_color(w: &tauri::WebviewWindow, color: u32) {
+    #[link(name = "dwmapi")]
+    extern "system" {
+        fn DwmSetWindowAttribute(hwnd: isize, attr: u32, val: *const u32, size: u32) -> i32;
+    }
+    const DWMWA_BORDER_COLOR: u32 = 34;
+    let Ok(hwnd) = w.hwnd() else { return };
+    // SAFETY: plain Win32 DWM call on this process's own window with a 4-byte COLORREF value; ignored on older Windows.
+    unsafe {
+        let _ = DwmSetWindowAttribute(hwnd.0 as isize, DWMWA_BORDER_COLOR, &color, std::mem::size_of::<u32>() as u32);
+    }
+}
+
+/// Expands the compact borderless startup window into the full decorated, maximized main app window.
+#[tauri::command]
+fn enter_main_window(app: tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        #[cfg(windows)]
+        set_window_border_color(&w, 0xFFFF_FFFF);
+        let _ = w.set_shadow(true);
+        let _ = w.set_decorations(true);
+        let _ = w.set_resizable(true);
+        let _ = w.set_min_size(Some(tauri::LogicalSize::new(900.0, 600.0)));
+        let _ = w.set_size(tauri::LogicalSize::new(1280.0, 800.0));
+        let _ = w.center();
+        let _ = w.maximize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+/// Closes the window directly from the borderless startup / welcome window's close button.
+#[tauri::command]
+fn close_splash(app: tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.destroy();
+    }
+}
+
 /// The window asks before closing from now on (`true`: it is listening and the setting is on), or no longer does.
 #[tauri::command]
 fn close_guard_set(state: tauri::State<'_, AppState>, on: bool) {
@@ -698,6 +739,8 @@ pub fn run() {
             #[cfg(windows)]
             if let Some(w) = app.get_webview_window("main") {
                 set_taskbar_icon(&w);
+                // Hide the Windows 11 OS accent border on the borderless startup window (restored in enter_main_window).
+                set_window_border_color(&w, 0xFFFF_FFFE);
             }
             // the window starts hidden until the UI has drawn its first screen; never leave it hidden for good
             let handle = app.handle().clone();
@@ -762,7 +805,9 @@ pub fn run() {
             close_guard_set,
             close_guard_answered,
             close_confirmed,
-            show_window
+            show_window,
+            enter_main_window,
+            close_splash
         ])
         .build(tauri::generate_context!())
         .expect("error while building the FM Companion app");

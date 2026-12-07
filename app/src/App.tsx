@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { StartScreen } from "./components/StartScreen";
+import { api } from "./lib/api";
 import { NavProvider } from "./lib/nav";
 import { TopBar, type View } from "./components/TopBar";
 import { AppProvider, useApp } from "./lib/context";
@@ -51,8 +52,12 @@ function Shell() {
   const [nationUid, setNationUid] = useState<number | null>(null);
   const nonce = useRef(0);
   const { scan, rescan } = useApp();
-  // the start screen covers the app until it has what it needs, then is gone
+  // the compact borderless start window stays up until the app has what it needs, then expands into the main window
   const [starting, setStarting] = useState(true);
+  const finishStartup = () => {
+    void api.enterMainWindow().catch(() => {});
+    setStarting(false);
+  };
   // the layout warning the user dismissed (its sentence names the versions): hidden until the app restarts
   const [dismissedWarning, setDismissedWarning] = useState<string | null>(null);
   const onView = (v: View) => {
@@ -88,9 +93,16 @@ function Shell() {
     return theme.auto ? watchSystemTheme(() => applyTheme(theme)) : undefined;
   }, [theme]);
 
+  if (starting) {
+    return (
+      <div className="app">
+        <StartScreen onFinished={finishStartup} />
+      </div>
+    );
+  }
+
   return (
     <div className="app">
-      {starting && <StartScreen onFinished={() => setStarting(false)} />}
       <TopBar view={view} onView={onView} theme={theme} onTheme={setTheme} onRequest={onSearch} />
 
       {problem?.tone === "problem" && (

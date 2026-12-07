@@ -14,6 +14,27 @@ const step = (i: number) => ({ "--step": i }) as CSSProperties;
 export function PitchArt() {
   // the touchline-to-touchline mowing stripes, every other one tinted
   const stripes = Array.from({ length: 10 }, (_, i) => i).filter((i) => i % 2 === 0);
+  const outerLine = <rect pathLength={1} style={step(0)} x={0} y={0} width={1050} height={680} />;
+  const innerShapes = (
+    <>
+      <line pathLength={1} style={step(1)} x1={525} y1={0} x2={525} y2={680} />
+      <circle pathLength={1} style={step(2)} cx={525} cy={340} r={91.5} />
+      {/* penalty and goal areas, the penalty arcs and the goals */}
+      <rect pathLength={1} style={step(3)} x={0} y={138.4} width={165} height={403.2} />
+      <rect pathLength={1} style={step(3)} x={885} y={138.4} width={165} height={403.2} />
+      <rect pathLength={1} style={step(4)} x={0} y={248.4} width={55} height={183.2} />
+      <rect pathLength={1} style={step(4)} x={995} y={248.4} width={55} height={183.2} />
+      <path pathLength={1} style={step(5)} d="M165 266.87 A91.5 91.5 0 0 1 165 413.13" />
+      <path pathLength={1} style={step(5)} d="M885 266.87 A91.5 91.5 0 0 0 885 413.13" />
+      <rect pathLength={1} style={step(6)} x={-20} y={303.4} width={20} height={73.2} />
+      <rect pathLength={1} style={step(6)} x={1050} y={303.4} width={20} height={73.2} />
+      {/* corner arcs */}
+      <path pathLength={1} style={step(6)} d="M0 10 A10 10 0 0 0 10 0" />
+      <path pathLength={1} style={step(6)} d="M1040 0 A10 10 0 0 0 1050 10" />
+      <path pathLength={1} style={step(6)} d="M1050 670 A10 10 0 0 0 1040 680" />
+      <path pathLength={1} style={step(6)} d="M10 680 A10 10 0 0 0 0 670" />
+    </>
+  );
   return (
     <div className="splash-art" aria-hidden="true">
       <svg className="splash-svg" viewBox="-30 -10 1110 700" preserveAspectRatio="xMidYMid meet">
@@ -22,26 +43,14 @@ export function PitchArt() {
             <rect key={i} x={i * 105} y={0} width={105} height={680} />
           ))}
         </g>
-        {/* Each line is drawn in, as if being painted (pathLength 1 makes the dash maths the same for every shape);
-            the outline first, then the halfway line and centre circle, then the ends. */}
+        {/* Base chalk lines draw in once on open */}
         <g className="splash-lines" fill="none">
-          <rect pathLength={1} style={step(0)} x={0} y={0} width={1050} height={680} />
-          <line pathLength={1} style={step(1)} x1={525} y1={0} x2={525} y2={680} />
-          <circle pathLength={1} style={step(2)} cx={525} cy={340} r={91.5} />
-          {/* penalty and goal areas, the penalty arcs and the goals */}
-          <rect pathLength={1} style={step(3)} x={0} y={138.4} width={165} height={403.2} />
-          <rect pathLength={1} style={step(3)} x={885} y={138.4} width={165} height={403.2} />
-          <rect pathLength={1} style={step(4)} x={0} y={248.4} width={55} height={183.2} />
-          <rect pathLength={1} style={step(4)} x={995} y={248.4} width={55} height={183.2} />
-          <path pathLength={1} style={step(5)} d="M165 266.87 A91.5 91.5 0 0 1 165 413.13" />
-          <path pathLength={1} style={step(5)} d="M885 266.87 A91.5 91.5 0 0 0 885 413.13" />
-          <rect pathLength={1} style={step(6)} x={-20} y={303.4} width={20} height={73.2} />
-          <rect pathLength={1} style={step(6)} x={1050} y={303.4} width={20} height={73.2} />
-          {/* corner arcs */}
-          <path pathLength={1} style={step(6)} d="M0 10 A10 10 0 0 0 10 0" />
-          <path pathLength={1} style={step(6)} d="M1040 0 A10 10 0 0 0 1050 10" />
-          <path pathLength={1} style={step(6)} d="M1050 670 A10 10 0 0 0 1040 680" />
-          <path pathLength={1} style={step(6)} d="M10 680 A10 10 0 0 0 0 670" />
+          {outerLine}
+          {innerShapes}
+        </g>
+        {/* Glowing highlight trace continuously redrawing along the inner pitch markings */}
+        <g className="splash-lines-glow" fill="none">
+          {innerShapes}
         </g>
         <g className="splash-spots">
           <circle cx={525} cy={340} r={4} />
