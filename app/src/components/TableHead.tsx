@@ -17,8 +17,8 @@ export interface HeadColumn {
   numeric?: boolean;
 }
 
-/** Where a right-click (or the menu key) on a heading asked for the column menu. */
-export type HeaderMenuAt = { key: string; x: number; y: number };
+/** Where a right-click (or the menu key) on a heading (or the empty space after the last column) asked for the column menu. */
+export type HeaderMenuAt = { key: string; x: number; y: number; filler?: boolean };
 
 /**
  * The column widths and the heading row of a list table (players, staff): click to sort (Shift for another
@@ -117,7 +117,17 @@ export function TableHead({
               </th>
             );
           })}
-          <th className="filler" aria-hidden="true" />
+          <th
+            className="filler"
+            aria-hidden="true"
+            title="Right-click for column options"
+            onContextMenu={(e) => {
+              const last = columns[columns.length - 1];
+              if (!last) return;
+              e.preventDefault();
+              onMenu({ key: last.key, x: e.clientX, y: e.clientY, filler: true });
+            }}
+          />
         </tr>
       </thead>
     </>

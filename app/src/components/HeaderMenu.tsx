@@ -54,7 +54,7 @@ export function HeaderMenu({
             </span>
             Add column…
           </button>
-          {at.key !== PINNED && (
+          {!at.filler && at.key !== PINNED && (
             <button
               type="button"
               className="ctx-item"
