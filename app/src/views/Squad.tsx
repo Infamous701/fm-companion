@@ -128,7 +128,7 @@ const isPicked = (v: unknown): v is Picked => {
  * tactic (read live from the game's memory); a card of club facts; and the depth of the slot picked, with cover and future
  * cover. Without a tactic there is no XI: the card and the reason are shown instead.
  */
-export function Squad() {
+export function Squad({ active = true }: { active?: boolean } = {}) {
   const { dataVersion } = useApp();
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [analysisLoad, setAnalysisLoad] = useState<AnalysisLoad>({ state: "loading" });
@@ -220,8 +220,59 @@ export function Squad() {
     setInjured(next);
   };
 
+  useEffect(() => {
+    if (!active) {
+      setOpenPerson(null);
+      setOpenClub(null);
+    }
+  }, [active]);
+
+  useEffect(() => {
+    setClub(null); // never show the last club's facts under a new scan's club
+  }, [dataVersion, attempt]);
+
+  // Primary squad load runs first so it never queues behind Overview/Analysis on the backend SQLite lock.
+  useEffect(() => {
+    let cancelled = false;
+    // A new scan or a retry always reloads the club's facts: the reset above clears them in the same
+    // commit, so the `club` this effect closed over is stale and cannot tell.
+    const clubKey = `${dataVersion}-${attempt}`;
+    api
+      .squad(mode)
+      .then(async (value) => {
+        if (cancelled) return;
+        let nextClub: ClubRow | null | undefined = undefined;
+        if (value && (clubKeyRef.current !== clubKey || club?.uid !== value.club_uid)) {
+          // Load club facts before exposing the squad so BetterOptions gets balance on first render
+          // (no double-query or "no limit" flash) and ClubStrip does not shift the layout.
+          nextClub = await api
+            .clubProfile(value.club_uid)
+            .then((p) => p?.club ?? null)
+            .catch(() => null);
+        }
+        if (cancelled) return;
+        if (value && pinnedClubUid !== null && pinnedClubUid !== value.club_uid) {
+          setPinned([]);
+        }
+        if (value) setPinnedClubUid(value.club_uid);
+        if (nextClub !== undefined) {
+          clubKeyRef.current = clubKey;
+          setClub(nextClub);
+        }
+        setLoad({ state: "ready", value });
+      })
+      .catch((e) => !cancelled && setLoad({ state: "error", message: message(e) }));
+    return () => {
+      cancelled = true;
+    };
+  }, [dataVersion, attempt, mode]);
+
+  // Secondary tab queries wait for the primary squad load so the full-screen skeleton clears as early as possible.
+  const squadReady = load.state === "ready" && load.value !== null && !load.value.needs_rescan;
+
   // the Overview's cards and the header's league benchmark, loaded whatever the tab
   useEffect(() => {
+    if (!squadReady) return;
     setOverview(null); // never show the last scan's numbers while this one loads
     setOverviewError(null);
     let cancelled = false;
@@ -232,10 +283,10 @@ export function Squad() {
     return () => {
       cancelled = true;
     };
-  }, [dataVersion, attempt, overviewAttempt]);
+  }, [squadReady, dataVersion, attempt, overviewAttempt]);
 
   useEffect(() => {
-    if (tab !== "players") return;
+    if (!squadReady || tab !== "players") return;
     setDevLoading(true);
     setDevError(null);
     let cancelled = false;
@@ -256,14 +307,14 @@ export function Squad() {
     return () => {
       cancelled = true;
     };
-  }, [tab, dataVersion, attempt, devRange, devAttempt]);
+  }, [squadReady, tab, dataVersion, attempt, devRange, devAttempt]);
 
   // the Overview's Best XI: Squad Analysis's best formation with the default options (never the Analysis tab's
   // filters or pins); in Fit only also the all-players XI, so the footer can name who replaces whom. Fetched only while
   // the Overview is shown: a change made on another tab leaves it stale, and it is fetched again when the tab is back.
   const bestXiKey = `${dataVersion}|${attempt}|${bestXiAttempt}|${mode}|${injured}`;
   useEffect(() => {
-    if (tab !== "overview" || bestXiForRef.current === bestXiKey) return;
+    if (!squadReady || tab !== "overview" || bestXiForRef.current === bestXiKey) return;
     const cache = bestXiCache.current;
     if (cache.scope !== bestXiScope(bestXiKey)) cache.entries = new Map(); // another scan or a Try again
     cache.scope = bestXiScope(bestXiKey);
@@ -305,49 +356,10 @@ export function Squad() {
     return () => {
       cancelled = true;
     };
-  }, [tab, bestXiKey]); // bestXiKey stands for dataVersion, attempt, bestXiAttempt, mode and injured
+  }, [squadReady, tab, bestXiKey]); // bestXiKey stands for dataVersion, attempt, bestXiAttempt, mode and injured
 
   useEffect(() => {
-    setClub(null); // never show the last club's facts under a new scan's club
-  }, [dataVersion, attempt]);
-
-  useEffect(() => {
-    let cancelled = false;
-    // A new scan or a retry always reloads the club's facts: the reset above clears them in the same
-    // commit, so the `club` this effect closed over is stale and cannot tell.
-    const clubKey = `${dataVersion}-${attempt}`;
-    api
-      .squad(mode)
-      .then(async (value) => {
-        if (cancelled) return;
-        let nextClub: ClubRow | null | undefined = undefined;
-        if (value && (clubKeyRef.current !== clubKey || club?.uid !== value.club_uid)) {
-          // Load club facts before exposing the squad so BetterOptions gets balance on first render
-          // (no double-query or "no limit" flash) and ClubStrip does not shift the layout.
-          nextClub = await api
-            .clubProfile(value.club_uid)
-            .then((p) => p?.club ?? null)
-            .catch(() => null);
-        }
-        if (cancelled) return;
-        if (value && pinnedClubUid !== null && pinnedClubUid !== value.club_uid) {
-          setPinned([]);
-        }
-        if (value) setPinnedClubUid(value.club_uid);
-        if (nextClub !== undefined) {
-          clubKeyRef.current = clubKey;
-          setClub(nextClub);
-        }
-        setLoad({ state: "ready", value });
-      })
-      .catch((e) => !cancelled && setLoad({ state: "error", message: message(e) }));
-    return () => {
-      cancelled = true;
-    };
-  }, [dataVersion, attempt, mode]);
-
-  useEffect(() => {
-    if (!analysisVisited) return;
+    if (!squadReady || !analysisVisited) return;
     let cancelled = false;
     setAnalysisLoad((prev) => (prev.state === "ready" ? prev : { state: "loading" }));
     api
@@ -363,10 +375,10 @@ export function Squad() {
     return () => {
       cancelled = true;
     };
-  }, [analysisVisited, dataVersion, attempt, analysisAttempt, mode, backLine, allowAsymmetric, pinned, injured]);
+  }, [squadReady, analysisVisited, dataVersion, attempt, analysisAttempt, mode, backLine, allowAsymmetric, pinned, injured]);
 
   useEffect(() => {
-    if (!staffVisited) return;
+    if (!squadReady || !staffVisited) return;
     let cancelled = false;
     setStaffLoad((prev) => (prev.state === "ready" ? prev : { state: "loading" }));
     api
@@ -382,7 +394,7 @@ export function Squad() {
     return () => {
       cancelled = true;
     };
-  }, [staffVisited, dataVersion, attempt, staffAttempt, mode]);
+  }, [squadReady, staffVisited, dataVersion, attempt, staffAttempt, mode]);
 
   const chooseMode = (m: SquadViewChoice) => {
     saveJson(VIEW_KEY, m);
