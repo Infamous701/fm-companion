@@ -234,7 +234,7 @@ injury_days: number | null,
 /**
  * The values of the query's `columns`, by key; a key is missing when the value is NULL.
  */
-extra: { [key in string]?: Value }, };
+extra: { [key in string]: Value }, };
 
 export type StaffRow = { uid: number, name: string, age: number | null, is_female: boolean, nation: string | null, nation_code: string | null, club: string | null, club_uid: number | null, division: string | null, ca: number, pa: number, preferred_job: number | null, job_type: number | null, wage: number | null, expires: string | null, 
 /**
@@ -244,7 +244,7 @@ nation_uid: number | null, competition_uid: number | null,
 /**
  * The values of the query's `columns`, by key; a key is missing when the value is NULL.
  */
-extra: { [key in string]?: Value }, };
+extra: { [key in string]: Value }, };
 
 export type ClubRow = { uid: number, name: string, short_name: string | null, division: string | null, reputation: number | null, 
 /**
@@ -295,7 +295,7 @@ nation_uid: number | null, competition_uid: number | null,
 /**
  * The values of the query's `columns`, by key; a key is missing when the value is NULL.
  */
-extra: { [key in string]?: Value }, };
+extra: { [key in string]: Value }, };
 
 export type FieldKind = "number" | "text" | "bool" | "date";
 
