@@ -716,6 +716,17 @@
   }
 }
 
+@keyframes fp-close {
+  from {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
 @keyframes fp-clip {
   0%,
   99% {
@@ -726,17 +737,22 @@
   }
 }
 
+@keyframes fp-body-close {
+  to {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}
+
 .fp-collapse {
   display: grid;
   grid-template-rows: 1fr;
   opacity: 1;
   animation: fp-open var(--dur-med) var(--ease-out) both;
-  transition: grid-template-rows var(--dur-med) var(--ease-out), opacity var(--dur-med) var(--ease-out);
 }
 
 .fp-collapse.closing {
-  grid-template-rows: 0fr;
-  opacity: 0;
+  animation: fp-close var(--dur-med) var(--ease-out) both;
   pointer-events: none;
 }
 
@@ -748,6 +764,7 @@
 
 .fp-collapse.closing .fp-body {
   overflow: hidden;
+  animation: fp-body-close var(--dur-med) var(--ease-out) both;
 }
 
 .fp-quick {
