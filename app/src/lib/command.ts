@@ -544,8 +544,27 @@ export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting
       const at = text.indexOf("..");
       if (at < 0) push(def, "lte", text);
       else {
-        if (at > 0) push(def, "gte", text.slice(0, at));
-        if (at + 2 < text.length) push(def, "lte", text.slice(at + 2));
+        const loText = text.slice(0, at);
+        const hiText = text.slice(at + 2);
+        if (loText === "" && hiText === "") {
+          errors.push(`${fieldName(def)}: a value is missing`);
+        } else if (loText !== "" && hiText !== "") {
+          const lo = parseValue(def, loText, money);
+          const hi = parseValue(def, hiText, money);
+          if ("err" in lo) errors.push(`${fieldName(def)}: ${lo.err}`);
+          if ("err" in hi) errors.push(`${fieldName(def)}: ${hi.err}`);
+          if (!("err" in lo) && !("err" in hi)) {
+            if (typeof lo.v === "string" && typeof hi.v === "string" && lo.v > hi.v) {
+              errors.push(`${fieldName(def)}: the start date is after the end date`);
+            } else {
+              filters.push({ field: def.key, op: "gte", value: lo.v });
+              filters.push({ field: def.key, op: "lte", value: hi.v });
+            }
+          }
+        } else {
+          if (loText !== "") push(def, "gte", loText);
+          if (hiText !== "") push(def, "lte", hiText);
+        }
       }
     } else {
       // numbers: "15" and "15-" at least, "-21" at most, "16-21" or "16..21" between

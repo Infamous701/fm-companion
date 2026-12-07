@@ -73,6 +73,19 @@ describe("one filter", () => {
       filter: { field: "club", op: "in", value: ["Arsenal", "Chelsea"] },
     });
     expect(toFilter(row("expires", "lte", "2030-06-30"), defs.get("expires")!, gbp)).toEqual({ ok: true, filter: { field: "expires", op: "lte", value: "2030-06-30" } });
+    expect(toFilter(row("expires", "eq", "2028-02-29"), defs.get("expires")!, gbp)).toEqual({ ok: true, filter: { field: "expires", op: "eq", value: "2028-02-29" } });
+    expect(toFilter(row("expires", "gte", "2030-02-29"), defs.get("expires")!, gbp)).toEqual({
+      ok: false,
+      why: "Contract expires: not a valid calendar date",
+    });
+    expect(toFilter(row("expires", "lte", "2030-13-01"), defs.get("expires")!, gbp)).toEqual({
+      ok: false,
+      why: "Contract expires: not a valid calendar date",
+    });
+    expect(toFilter(row("expires", "between", "2031-06-30", "2030-06-30"), defs.get("expires")!, gbp)).toEqual({
+      ok: false,
+      why: "Contract expires: the start date is after the end date",
+    });
     expect(toFilter(row("female", "eq", "true"), defs.get("female")!, gbp)).toEqual({ ok: true, filter: { field: "female", op: "eq", value: true } });
   });
 

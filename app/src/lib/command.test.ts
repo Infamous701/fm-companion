@@ -136,6 +136,18 @@ describe("the command line", () => {
       { field: "expires", op: "gte", value: "2030-01-01" },
       { field: "expires", op: "lte", value: "2031-06-30" },
     ]);
+    expect(parseCommand("expires 2030-02-30", DEFS, gbp)).toMatchObject({
+      filters: [],
+      errors: ["Contract expires: not a valid calendar date"],
+    });
+    expect(parseCommand("expires 2031-06-30..2030-01-01", DEFS, gbp)).toMatchObject({
+      filters: [],
+      errors: ["Contract expires: the start date is after the end date"],
+    });
+    expect(parseCommand("expires ..", DEFS, gbp)).toMatchObject({
+      filters: [],
+      errors: ["Contract expires: a value is missing"],
+    });
   });
 
   it("reads several text values: any of them for names, exact for nations", () => {

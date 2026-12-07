@@ -5,7 +5,7 @@
 import type { FieldDef, FieldKind, Filter, Op, Value } from "../bindings";
 import { wordsCover } from "./clubLevels";
 import { isJobField, jobOfFilter } from "./jobs";
-import { formatDate } from "./format";
+import { formatDate, isValidIsoDate } from "./format";
 import { describeListing, listingValues } from "./listing";
 import { describeInjury, durationWords, OUT_FIELD, parseDuration } from "./injury";
 import { describeTraits, traitChips, TRAITS_FIELD } from "./traits";
@@ -109,8 +109,11 @@ export function parseValue(def: FieldDef, text: string, money: MoneySetting): { 
       const n = Number(text.trim().replace(",", "."));
       return text.trim() !== "" && Number.isFinite(n) ? { v: n } : { err: "enter a number" };
     }
-    case "date":
-      return ISO_DATE.test(text.trim()) ? { v: text.trim() } : { err: "enter a date like 2030-06-21" };
+    case "date": {
+      const t = text.trim();
+      if (!ISO_DATE.test(t)) return { err: "enter a date like 2030-06-21" };
+      return isValidIsoDate(t) ? { v: t } : { err: "not a valid calendar date" };
+    }
     case "bool": {
       const t = text.trim().toLowerCase();
       if (t === "true" || t === "yes") return { v: true };
@@ -147,6 +150,9 @@ export function toFilter(row: FilterRow, def: FieldDef, money: MoneySetting): Bu
     if ("err" in r) return bad(r.err);
     const [lo, hi] = r.vs;
     if (typeof lo === "number" && typeof hi === "number" && lo > hi) return bad("the first value is above the second");
+    if (def.kind === "date" && typeof lo === "string" && typeof hi === "string" && lo > hi) {
+      return bad("the start date is after the end date");
+    }
     return { ok: true, filter: { field: def.key, op: "between", value: r.vs } };
   }
   const r = one(row.a);

@@ -1,7 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDuration, formatMonthYear, formatNumber, formatScanTime, formatSize } from "./format";
+import { formatDate, formatDuration, formatMonthYear, formatNumber, formatScanTime, formatSize, isValidIsoDate } from "./format";
 
 describe("format", () => {
+  it("validates Gregorian calendar ISO dates", () => {
+    expect(isValidIsoDate("2030-06-21")).toBe(true);
+    expect(isValidIsoDate("2028-02-29")).toBe(true);
+    expect(isValidIsoDate("2000-02-29")).toBe(true);
+    expect(isValidIsoDate("2030-02-29")).toBe(false);
+    expect(isValidIsoDate("1900-02-29")).toBe(false);
+    expect(isValidIsoDate("2030-04-31")).toBe(false);
+    expect(isValidIsoDate("2030-00-10")).toBe(false);
+    expect(isValidIsoDate("2030-13-01")).toBe(false);
+    expect(isValidIsoDate("2030-06-00")).toBe(false);
+    expect(isValidIsoDate("0000-01-01")).toBe(false);
+    expect(isValidIsoDate("2030-6-1")).toBe(false);
+    expect(isValidIsoDate("soon")).toBe(false);
+  });
+
   it("groups thousands", () => {
     expect(formatNumber(0)).toBe("0");
     expect(formatNumber(218123)).toBe("218,123");
@@ -18,6 +33,7 @@ describe("format", () => {
     expect(formatDate(undefined)).toBe("unknown");
     expect(formatDate("soon")).toBe("soon");
     expect(formatDate("2026-13-01")).toBe("2026-13-01");
+    expect(formatDate("2026-02-30")).toBe("2026-02-30");
   });
 
   it("formats the scan time as UTC", () => {

@@ -486,6 +486,24 @@ fn bad_queries_are_rejected_before_any_sql_runs() {
     assert!(bad(f("female", Op::Eq, num(2))).contains("true or false"));
     assert!(bad(f("expires", Op::Gte, txt("soon"))).contains("date"));
     assert!(bad(f("expires", Op::Gte, txt("2030-06-21'; DROP TABLE person; --"))).contains("date"));
+    // impossible calendar dates (month/day bounds and non-leap years) are rejected
+    for bogus in [
+        "0000-01-01",
+        "2030-00-10",
+        "2030-13-01",
+        "2030-06-00",
+        "2030-04-31",
+        "2030-02-29",
+        "1900-02-29",
+        "2030-99-99",
+    ] {
+        assert!(bad(f("expires", Op::Gte, txt(bogus))).contains("date"), "expected {bogus} to fail");
+    }
+    // valid leap-year dates are accepted
+    assert!(s.list_players(&q(vec![f("expires", Op::Lte, txt("2028-02-29"))])).is_ok());
+    assert!(s.list_players(&q(vec![f("expires", Op::Lte, txt("2000-02-29"))])).is_ok());
+    // inverted date ranges are rejected
+    assert!(bad(f("expires", Op::Between, list(vec![txt("2032-01-01"), txt("2031-01-01")]))).contains("start date"));
     assert!(bad(f("ca", Op::Between, list(vec![num(1), num(2), num(3)]))).contains("exactly two"));
     assert!(bad(f("ca", Op::Between, num(5))).contains("list"));
     assert!(bad(f("ca", Op::In, list(vec![]))).contains("1 to"));

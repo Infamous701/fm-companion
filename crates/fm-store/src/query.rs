@@ -784,12 +784,32 @@ fn from_clause(sp: &Spec, only: Option<&[String]>) -> String {
 // ---------------------------------------------------------------------------------------------
 // Building the SQL
 
-/// `yyyy-mm-dd` with digits where digits belong. The only text ever put into SQL besides the fixed
-/// tables above, so it is validated hard.
+/// `yyyy-mm-dd` representing a real Gregorian calendar date (year >= 1, valid month and day with
+/// leap years). The only text ever put into SQL besides the fixed tables above, so it is validated hard.
 pub(crate) fn is_iso_date(s: &str) -> bool {
     let b = s.as_bytes();
-    b.len() == 10
-        && b.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() })
+    if b.len() != 10
+        || !b.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() })
+    {
+        return false;
+    }
+    let year: u32 = ((b[0] - b'0') as u32) * 1000
+        + ((b[1] - b'0') as u32) * 100
+        + ((b[2] - b'0') as u32) * 10
+        + ((b[3] - b'0') as u32);
+    let month: u32 = ((b[5] - b'0') as u32) * 10 + ((b[6] - b'0') as u32);
+    let day: u32 = ((b[8] - b'0') as u32) * 10 + ((b[9] - b'0') as u32);
+    if year == 0 || !(1..=12).contains(&month) || day == 0 {
+        return false;
+    }
+    let is_leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let max_day = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => if is_leap { 29 } else { 28 },
+        _ => return false,
+    };
+    day <= max_day
 }
 
 /// The age in whole years at `today` (exact: the year difference, minus one before the birthday).
@@ -883,6 +903,13 @@ fn condition(field: &str, expr: &str, kind: FieldKind, f: &Filter, params: &mut 
             let [lo, hi] = l else { return invalid(format!("{what}: between needs exactly two values")) };
             one(lo, params)?;
             one(hi, params)?;
+            if kind == Date {
+                if let (Value::Text(a), Value::Text(b)) = (lo, hi) {
+                    if a > b {
+                        return invalid(format!("{what}: start date is after end date"));
+                    }
+                }
+            }
             Ok(format!("{expr} BETWEEN ? AND ?"))
         }
         (Number | Text, Op::In) => {
