@@ -1,7 +1,7 @@
 // The grey placeholder rows shown in the players table before its first page arrives. Pure; unit-tested.
 
-/** How many placeholder rows: enough to fill the table on a tall window. */
-export const SKELETON_ROWS = 14;
+/** How many placeholder rows: matches a full 50-row page so the table is completely filled on any screen. */
+export const SKELETON_ROWS = 50;
 
 /** A loading bar waits this long (ms) before it shows, so a quick load does not flash. */
 export const LOADING_BAR_DELAY = 150;

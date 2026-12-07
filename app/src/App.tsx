@@ -53,8 +53,19 @@ function Shell() {
   const nonce = useRef(0);
   const { scan, rescan } = useApp();
   // the compact borderless start window stays up until the app has what it needs, then expands into the main window
-  const [starting, setStarting] = useState(true);
+  const [starting, setStarting] = useState(() => {
+    try {
+      return sessionStorage.getItem("fm.entered") !== "1";
+    } catch {
+      return true;
+    }
+  });
   const finishStartup = () => {
+    try {
+      sessionStorage.setItem("fm.entered", "1");
+    } catch {
+      // ignore storage errors
+    }
     void api.enterMainWindow().catch(() => {});
     setStarting(false);
   };
