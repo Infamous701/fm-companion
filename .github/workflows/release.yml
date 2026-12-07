@@ -1,0 +1,97 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build installers without publishing a GitHub Release"
+        type: boolean
+        default: true
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install frontend dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Frontend tests & production build
+        working-directory: app
+        run: |
+          npm test
+          npm run build
+
+      - name: Rust workspace tests
+        run: cargo test --workspace
+
+      # Note: Before cutting the first public release tag, complete Phase 1 of
+      # docs/release-plan.md (bundle layouts/*.json as a Tauri resource and set
+      # bundle.active = true in app/src-tauri/tauri.conf.json).
+      - name: Build Tauri Windows installers (dry run)
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run
+        working-directory: app
+        run: npx tauri build --bundles nsis,msi --config '{"bundle":{"active":true}}'
+
+      - name: Build and publish draft GitHub Release
+        if: github.event_name == 'push' || !inputs.dry_run
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: app
+          tagName: ${{ github.ref_name }}
+          releaseName: "FM Companion ${{ github.ref_name }}"
+          releaseBody: |
+            Windows installers for **FM Companion ${{ github.ref_name }}**.
+
+            > **Note (unsigned beta):** Windows SmartScreen may show a warning on first launch. Click **More info → Run anyway** to install.
+          releaseDraft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          args: --bundles nsis,msi --config '{"bundle":{"active":true}}'
+
+      - name: Generate SHA-256 checksums
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path "target/release/bundle" -Recurse -Include *.exe,*.msi -ErrorAction SilentlyContinue
+          if ($files) {
+            $files | ForEach-Object {
+              $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+              "$h  $($_.Name)"
+            } | Out-File -Encoding utf8 "SHA256SUMS.txt"
+            Get-Content "SHA256SUMS.txt"
+          }
+
+      - name: Upload checksums to draft release
+        if: github.event_name == 'push' || !inputs.dry_run
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if (Test-Path "SHA256SUMS.txt") {
+            gh release upload "${{ github.ref_name }}" "SHA256SUMS.txt" --clobber
+          }

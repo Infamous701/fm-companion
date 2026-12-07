@@ -210,12 +210,12 @@ became two saves with flags 1 and 0, and the first scan of one did not touch the
 once and not on a repeat scan. Note: the first scan after the upgrade adopts the one unnamed save with that manager
 name, whatever career it is. Scan the older career first (for Test G, Liverpool) so it keeps its lists.
 
-### CI: Mac job and release build (tracked in `docs/macos.md` & `docs/release-plan.md`)
+### CI, GitHub workflows, Mac job and release build (updated 2026-12-07; tracked in `docs/macos.md` & `docs/release-plan.md`)
 
-CI today is one Windows job (`.github/workflows/ci.yml`).
-
+- **CI (`.github/workflows/ci.yml`):** split into a fast `frontend` job on `ubuntu-latest` (tests + build, uploads `app/dist`), a `rust` job on `windows-latest` (`cargo test --workspace` + `cargo clippy --workspace --all-targets -- -D clippy::correctness`), and a `test` aggregator job.
+- **GitHub hygiene (done 2026-12-07):** `.github/workflows/release.yml` (draft Windows NSIS/MSI releases + `SHA256SUMS.txt` on `v*` tags), `.github/ISSUE_TEMPLATE/*` (bug report, FM patch/layout, feature request), `.github/pull_request_template.md`, `.github/dependabot.yml` (weekly grouped Cargo, npm, and Actions updates), plus repo settings (`deleteBranchOnMerge`, squash-only merges, `layout` label).
 - **Mac job:** tracked in `docs/macos.md` (milestone 3, parked while no Mac is available).
-- **Release build:** planned for public Windows release — see `docs/release-plan.md` for the full checklist (`bundle.active`, `layouts/` resource bundling, `.github/workflows/release.yml`, `tauri-plugin-updater`, and Windows code signing).
+- **Release build:** remaining Phase 1–3 items (`bundle.active`, `layouts/` resource bundling, `tauri-plugin-updater`, Windows code signing) tracked in `docs/release-plan.md`.
 
 ### Getting a new layout to users after a game update (discussed 2026-11-18; both options wanted, in this order)
 

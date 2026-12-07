@@ -1,0 +1,55 @@
+name: Bug report
+description: Report a crash, wrong stat/data, or UI issue in FM Companion
+labels: ["bug"]
+body:
+  - type: input
+    id: app_version
+    attributes:
+      label: FM Companion version
+      placeholder: e.g. 0.1.0 or commit hash
+    validations:
+      required: true
+
+  - type: input
+    id: fm_version
+    attributes:
+      label: Football Manager version
+      placeholder: e.g. FM27 27.1.1.0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Game store / platform
+      options:
+        - Steam
+        - Xbox App / Game Pass
+        - Epic Games Store
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open FM27 and load save...
+        2. Run scan in FM Companion...
+        3. Go to...
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error message
+      description: Paste any error banner text or relevant lines from `%APPDATA%\dev.fmcompanion.app\app.log`.
+      render: text

@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest a new feature or improvement for FM Companion
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe what you're trying to do in Football Manager / FM Companion.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed idea
+      description: How would you like this to work?

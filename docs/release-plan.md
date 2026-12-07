@@ -1,6 +1,6 @@
 # Public Release Plan
 
-Last updated: 2026-12-01  
+Last updated: 2026-12-07  
 Target: Public Windows release (macOS tracked separately in `docs/macos.md`).
 
 This checklist covers everything needed to take **FM Companion** from a working developer build to a public Windows release.
@@ -28,9 +28,9 @@ This checklist covers everything needed to take **FM Companion** from a working 
 
 ## Phase 2 — Automated releases & updates
 
-- [ ] **GitHub Releases workflow (`.github/workflows/release.yml`)**
-  - Trigger on version tags (`v*`).
-  - Build Windows installers via `tauri-apps/tauri-action` and publish installer artifacts + SHA-256 checksums to a draft GitHub Release.
+- [x] **GitHub Releases workflow (`.github/workflows/release.yml`)** (added 2026-12-07)
+  - Triggers on version tags (`v*`) and manual `workflow_dispatch` (with `dry_run` option).
+  - Builds Windows NSIS/MSI installers via `tauri-apps/tauri-action@v0` and publishes installer artifacts + `SHA256SUMS.txt` to a draft GitHub Release.
 - [ ] **In-app auto-updater (`tauri-plugin-updater`)**
   - Wire `tauri-plugin-updater` against GitHub Releases (`latest.json`) so users receive updates automatically without manual reinstalls.
 - [ ] **Remote layout updates (recommended after beta)**
@@ -47,7 +47,7 @@ This checklist covers everything needed to take **FM Companion** from a working 
   - Add a `LICENSE` file (e.g., MIT or GPL-3.0).
   - Rewrite `README.md` for end users: feature overview, screenshots, download link, quick-start guide, FAQ (read-only memory safety, SmartScreen, save locations, game updates), and preserve credits for FMSuperScout, tdg6661, and edgardavids8.
 - [ ] **Supportability & issue triage**
-  - Add a **"Copy diagnostics"** / **"Open log folder"** action in the UI (app version, layout ID, game version, recent log lines — no personal data) for bug reports.
-  - Add GitHub Issue templates (Bug report, New FM patch / layout request).
+  - [ ] Add a **"Copy diagnostics"** / **"Open log folder"** action in the UI (app version, layout ID, game version, recent log lines — no personal data) for bug reports.
+  - [x] Add GitHub Issue templates (Bug report, New FM patch / layout request, Feature request) and PR template (added 2026-12-07 in `.github/ISSUE_TEMPLATE/` and `.github/pull_request_template.md`).
 - [ ] **Soft launch → v1.0**
   - Release `v0.9.0-beta` to a small group of testers (e.g., FM Discord, Sortitoutsi, `r/footballmanagergames`) to shake out Steam/Epic/Xbox Game Pass differences before tagging `v1.0.0`.

@@ -12,10 +12,14 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
-  test:
-    runs-on: windows-latest
-    timeout-minutes: 30
+  frontend:
+    name: Frontend (test & build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
@@ -25,22 +29,63 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
 
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-
-      # The front end goes first: the Tauri crate's build needs app/dist to exist.
-      - name: Front end install
+      - name: Install dependencies
         working-directory: app
         run: npm ci
 
-      - name: Front end tests
+      - name: Unit tests
         working-directory: app
         run: npm test
 
-      - name: Front end type-check and build
+      - name: Type-check and production build
         working-directory: app
         run: npm run build
 
+      - name: Upload built frontend for Tauri build
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-dist
+          path: app/dist
+          retention-days: 1
+
+  rust:
+    name: Rust (workspace tests & clippy)
+    needs: frontend
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # Tauri's build script expects app/dist to exist; reuse the frontend build artifact.
+      - name: Download built frontend
+        uses: actions/download-artifact@v4
+        with:
+          name: app-dist
+          path: app/dist
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
       - name: Rust tests (ignored tests need the game or local files and are skipped)
         run: cargo test --workspace
+
+      - name: Clippy correctness check
+        run: cargo clippy --workspace --all-targets -- -D clippy::correctness
+
+  # Aggregator job keeping the required `test` check name stable for branch rulesets.
+  test:
+    name: test
+    needs: [frontend, rust]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check job results
+        run: |
+          if [ "${{ needs.frontend.result }}" != "success" ] || [ "${{ needs.rust.result }}" != "success" ]; then
+            echo "CI failed: frontend=${{ needs.frontend.result }}, rust=${{ needs.rust.result }}"
+            exit 1
+          fi
