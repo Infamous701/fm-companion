@@ -38,6 +38,7 @@ discussed, not done), **decided against** (said no, with the reason, so it does 
 ### Future
 
 - **Condition & Match Sharpness in DB & UI (probed 2026-12-06, moved to Future 2026-12-07):** `player.condition` (`0x25C`, `u16`, `0–10000`, verified live against Virgil van Dijk `10000` Peak, Florian Wirtz `10000` Peak, Harvey Elliott `8720` Excellent) and `player.match_sharpness` (`0x258`, `u16`, `0–10000`, unverified against labels) are recorded in `layouts/fm27-27.0.json`; jadedness (`player + 0x25A`, `i16`) is documented in `docs/verification.md`. Wanted later: wire `condition` and `match_sharpness` through `fm-scan` → `fm-store` → Players Condition filters/columns, Player Profile, and Squad Depth.
+- **In-game date picker (added 2026-12-07):** Themed calendar popover for date filter fields (`Contract expires`, `Loan ends`, `Returns from injury`, `Fully fit`, `Added to shortlist`), anchored to the save's `game_date` with quick FM shortcuts (in-game today, +6m, +1y, end of season 30 Jun) while keeping direct `yyyy-mm-dd` typing.
 
 ### Best XI toggle on the Squad screen (deferred 2026-11-24)
 
@@ -47,10 +48,9 @@ The Squad screen displays the user's picked XI read from the `.fm` save file (`M
 
 Split `--v1`–`--v5` in `app/src/styles/tokens.css` into one shared dark-theme rating scale (brightened so luminance rises monotonically from 1 to 20 and all bands clear 4.5:1 on dark surfaces) and one shared light-theme rating scale (deeper tones clearing WCAG AA 4.5:1 on both `surface` and `sunken`), enforced by `app/src/lib/themeCss.test.ts`.
 
-### UI polish items from design review (deferred 2026-11-28, expanded 2026-12-01)
+### UI polish items from design review (done 2026-12-01)
 
-- **Full-app UI & frontend audit tracker (2026-12-01)**: All 15 finding groups (Batches A–D: functional/layering bugs, cross-screen consistency, Settings modal clipping, popup/ARIA gaps, CSS tokens/contrast, and responsive polish) are tracked with checkboxes and line references in `docs/ui-audit.md`.
-- **Shortlists double-sidebar on narrower screens**: On viewports under ~1500px, open the Shortlists Filter panel as an overlay drawer instead of stacking the `260px` lists sidebar beside the `360px` filter panel (tracked under D4 in `docs/ui-audit.md`).
+- **Full-app UI & frontend audit tracker (`docs/ui-audit.md`)**: All 15 finding groups across Batches A–D (including the Shortlists responsive filter drawer at `<= 1440px` under D4) are completed and verified.
 
 ### Out-of-possession roles (parked 2026-11-15: no scoring rule holds on a second club; not shown in the app)
 
