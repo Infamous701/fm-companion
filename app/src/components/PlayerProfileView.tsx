@@ -26,6 +26,7 @@ import { NoteBox } from "./NoteBox";
 import { Star } from "./Star";
 import { CompareButton } from "./CompareButton";
 import { PersonPhoto } from "./PersonPhoto";
+import { attributeDeltaMap } from "../lib/progress";
 import { ProgressView } from "./ProgressView";
 import { ReputationBars } from "./ReputationBars";
 import { PositionsRolesCard } from "./RolesCard";
@@ -585,6 +586,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
       {tab === "progress" ? (
         <ProgressView
           history={pr.history}
+          attributeHistory={pr.attribute_history}
           currentCa={pr.ca}
           currentPa={pr.pa}
           currentClub={pr.person.contract?.club ?? null}
@@ -688,6 +690,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
                 isUnverified={(k) => unverified.playerAttribute(k)}
                 projected={projected}
                 projectedMode={showForecast ? "forecast" : "pa"}
+                deltas={attributeDeltaMap(pr.attribute_history)}
                 marks={marks}
               />
               {g.title === "Physical" && groups.gkSetPieces && (

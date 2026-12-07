@@ -411,13 +411,21 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
 
     // A save loaded from an earlier point: history after this in-game date no longer happened. Not when the scan
     // could not tell which career it belongs to: it may be another career or game version.
-    let snapshots_rewound = match (&data.game_date, resolved.uncertain) {
-        (Some(date), false) => tx.execute(
-            "DELETE FROM person_snapshot WHERE scan_id IN
-               (SELECT scan_id FROM scan WHERE save_id = ?1 AND game_date > ?2)",
-            params![save_id, date],
-        )?,
-        _ => 0,
+    let (snapshots_rewound, attrs_rewound) = match (&data.game_date, resolved.uncertain) {
+        (Some(date), false) => {
+            let s = tx.execute(
+                "DELETE FROM person_snapshot WHERE scan_id IN
+                   (SELECT scan_id FROM scan WHERE save_id = ?1 AND game_date > ?2)",
+                params![save_id, date],
+            )?;
+            let a = tx.execute(
+                "DELETE FROM player_attribute_history WHERE scan_id IN
+                   (SELECT scan_id FROM scan WHERE save_id = ?1 AND game_date > ?2)",
+                params![save_id, date],
+            )?;
+            (s, a)
+        }
+        _ => (0, 0),
     };
 
     // Each person's latest history row for this save, to write only what changed.
@@ -524,6 +532,39 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
     } else {
         false
     };
+    // Read previous attributes for players that may have changed on the same save (skipping when
+    // history was rewound, since current `player_attribute` holds the discarded future scan).
+    let prev_attrs: HashMap<u32, Vec<(i64, i64)>> =
+        if prev_scan_save == Some(save_id) && snapshots_rewound == 0 && attrs_rewound == 0 {
+            let mut map: HashMap<u32, Vec<(i64, i64)>> = HashMap::new();
+            if use_incremental {
+                if !attrs_changed_uids.is_empty() {
+                    let mut st = tx.prepare(
+                        "SELECT attribute_id, value FROM player_attribute WHERE person_uid = ?1",
+                    )?;
+                    for &uid in &attrs_changed_uids {
+                        let pairs = st
+                            .query_map(params![uid], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?
+                            .collect::<rusqlite::Result<Vec<_>>>()?;
+                        if !pairs.is_empty() {
+                            map.insert(uid, pairs);
+                        }
+                    }
+                }
+            } else {
+                let mut st = tx.prepare("SELECT person_uid, attribute_id, value FROM player_attribute")?;
+                let rows = st.query_map([], |r| {
+                    Ok((r.get::<_, u32>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?))
+                })?;
+                for r in rows {
+                    let (uid, aid, val) = r?;
+                    map.entry(uid).or_default().push((aid, val));
+                }
+            }
+            map
+        } else {
+            HashMap::new()
+        };
     ph.end("history read");
 
     // ---- replace current state
@@ -681,6 +722,10 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
             "INSERT INTO person_snapshot (person_uid, scan_id, current_ability, potential_ability, value, club_uid)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         )?;
+        let mut attr_hist = tx.prepare(
+            "INSERT INTO player_attribute_history (person_uid, scan_id, attribute_id, old_value, new_value)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+        )?;
 
         // In id order, so every primary key is appended to instead of split at random pages.
         let mut in_order: Vec<&crate::data::Person> = data.people.iter().collect();
@@ -797,6 +842,16 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
                     }
                     for (id, value) in player_ids.iter().zip(&pl.attributes) {
                         p_attr.execute(params![p.uid, id, value])?;
+                    }
+                    if let Some(old_pairs) = prev_attrs.get(&p.uid) {
+                        for (&id, &new_val) in player_ids.iter().zip(&pl.attributes) {
+                            if let Some(&(_, old_val)) = old_pairs.iter().find(|&&(oid, _)| oid == id) {
+                                let new_i = i64::from(new_val);
+                                if old_val != new_i {
+                                    attr_hist.execute(params![p.uid, scan_id, id, old_val, new_i])?;
+                                }
+                            }
+                        }
                     }
                 }
                 Tracked { ca: pl.current_ability, pa: pl.potential_ability, value: pl.value, club: club_uid }

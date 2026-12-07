@@ -98,6 +98,7 @@ export const TIPS: Tip[] = [
   { id: "season-stats", added: "2026-12-05", text: "Filter players by this or last season's appearances, goals, assists and average rating in the Season stats section of the filter panel, or add them as columns." },
   { id: "best-xi-fit-only", added: "2026-12-05", text: "On the Squad screen, switch Best XI to Fit only to leave injured players out of the best XI and the Analysis formations." },
   { id: "shortlists-extras", added: "2026-12-07", text: "On the Shortlists screen, use ↑/↓ to switch lists, press N to start a new list, click the copy icon beside the list title to copy names, or click Undo within 8 seconds after any bulk change." },
+  { id: "squad-development", added: "2026-12-07", text: "Scroll below the pitch on Squad → Players to track squad and loanee CA, value, and attribute movers across scans, or add CA Change and Value Change columns in Players." },
 ];
 
 /**

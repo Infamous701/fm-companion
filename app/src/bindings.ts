@@ -343,6 +343,8 @@ export type HistoryPoint = { game_date: string | null, scanned_at: string, ca: n
  */
 value: number | null, club: string | null, };
 
+export type AttributeChange = { attribute: string, game_date: string | null, scanned_at: string, old_value: number, new_value: number, };
+
 export type InjuryView = { 
 /**
  * The game's short name, e.g. "ruptured Achilles tendon".
@@ -426,7 +428,11 @@ injuries: Array<InjuryView>,
 /**
  * Chronological scan history in the current save (`person_snapshot`), written whenever CA, PA, value, or club changed.
  */
-history: Array<HistoryPoint>, };
+history: Array<HistoryPoint>, 
+/**
+ * Chronological attribute changes in the current save (`player_attribute_history`, schema version 33).
+ */
+attribute_history: Array<AttributeChange>, };
 
 export type LeagueOption = { competition_uid: number, club_uid: number | null, name: string, is_player_league: boolean, is_my_club_league: boolean, is_my_squad: boolean, };
 
@@ -942,6 +948,42 @@ youth: Array<OverviewPlayer>,
  * `None` when no season statistics were read (an older scan) or none of the club's players played.
  */
 top_performers: TopPerformers | null, };
+
+export type DevelopmentRange = "3m" | "6m" | "1y" | "all";
+
+export type AttrDelta = { attribute: string, old_value: number, new_value: number, delta: number, };
+
+export type SquadMoverRow = { uid: number, name: string, age: number | null, position: string | null, 
+/**
+ * `0` first team, `1+` youth/reserve teams; `None` if no team row.
+ */
+team_type: number | null, on_loan: boolean, 
+/**
+ * When `on_loan` is true, the borrowing club's name.
+ */
+loan_club: string | null, ca: number, pa: number, forecast_ca: number | null, value: number | null, ca_delta: number, pa_delta: number, value_delta: number | null, 
+/**
+ * Sum of all net attribute deltas in this window.
+ */
+attr_net: number, 
+/**
+ * Up to 4 largest attribute changes (by absolute delta, then positive first).
+ */
+top_attr_changes: Array<AttrDelta>, };
+
+export type SquadDevelopmentView = { club_uid: number, range: DevelopmentRange, 
+/**
+ * Complete scans recorded for the current save (needs >= 2 for deltas to appear).
+ */
+scan_count: number, 
+/**
+ * Earliest scan date included in the window (in-game date, or scanned_at fallback).
+ */
+from_date: string | null, 
+/**
+ * Latest scan date in the current save.
+ */
+to_date: string | null, players: Array<SquadMoverRow>, };
 
 export type Performer = { uid: number, name: string, position: string, team_type: number | null, starts: number, subs: number, goals: number, assists: number, player_of_match: number, 
 /**

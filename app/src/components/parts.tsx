@@ -58,13 +58,16 @@ export interface Row {
  * others keep today's value. With `marks` (a role picked in the Roles card), the attributes it counts or
  * counts against are highlighted.
  */
-export function AttributeGroup({ group, values, isUnverified, projected, projectedMode = "pa", marks }: {
+import type { AttrChangeSummary } from "../lib/progress";
+
+export function AttributeGroup({ group, values, isUnverified, projected, projectedMode = "pa", marks, deltas }: {
   group: Group;
   values: Map<string, number>;
   isUnverified: (key: string) => boolean;
   projected?: Map<string, ProjectedValue>;
   projectedMode?: "pa" | "forecast";
   marks?: Map<string, Mark>;
+  deltas?: Map<string, AttrChangeSummary>;
 }) {
   const rows: Row[] = group.keys
     .filter((k) => values.has(k))
@@ -78,14 +81,24 @@ export function AttributeGroup({ group, values, isUnverified, projected, project
           const p = projected?.get(r.key);
           const shown = p ? p.value : r.value;
           const gain = p ? gainText(r.value, p.value) : "";
+          const hist = !projected ? deltas?.get(r.key) : undefined;
+          const histText = hist ? (hist.delta > 0 ? `+${hist.delta}` : `−${Math.abs(hist.delta)}`) : "";
           return (
             <li key={r.key} className={marks?.has(r.key) ? `mark-${marks.get(r.key)}` : undefined}>
               <span className="attr-name">{attributeLabel(r.key)}</span>
-              {projected && (
+              {projected ? (
                 <span className={`attr-gain${gain.startsWith("+") ? " up" : gain ? " down" : ""}`} aria-hidden={!gain}>
                   {gain}
                 </span>
-              )}
+              ) : deltas && deltas.size > 0 ? (
+                <span
+                  className={`attr-gain${hist ? (hist.delta > 0 ? " up" : " down") : ""}`}
+                  aria-hidden={!hist}
+                  title={hist ? `Changed ${hist.oldValue} → ${hist.newValue} across scans in this save` : undefined}
+                >
+                  {histText}
+                </span>
+              ) : null}
               <span
                 className={`attr-val ${ratingBand(shown)}${isTopRating(shown) ? " top" : ""}${p?.uncertain ? " uncertain" : ""}`}
                 title={p ? projectedTitle(r.value, p, projectedMode) : undefined}

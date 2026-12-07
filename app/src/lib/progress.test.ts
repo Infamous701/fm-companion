@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { HistoryPoint } from "../bindings";
-import { buildChartGeometry, filterHistory, summarizeProgress } from "./progress";
+import type { AttributeChange, HistoryPoint } from "../bindings";
+import { attributeDeltaMap, buildChartGeometry, filterHistory, summarizeAttributeChanges, summarizeProgress } from "./progress";
 
 const pt = (game_date: string, ca: number, pa = 180, value: number | null = 10_000_000, club: string | null = "Arsenal"): HistoryPoint => ({
   game_date,
@@ -54,5 +54,24 @@ describe("progress", () => {
     const single = buildChartGeometry([sample[0]])!;
     expect(single.points).toHaveLength(1);
     expect(single.areaPath).toBe("");
+  });
+
+  it("aggregates attribute changes across timeframes and cancels zero-net changes", () => {
+    const changes: AttributeChange[] = [
+      { attribute: "finishing", game_date: "2026-08-01", scanned_at: "2026-08-01 12:00:00", old_value: 14, new_value: 15 },
+      { attribute: "pace", game_date: "2026-08-01", scanned_at: "2026-08-01 12:00:00", old_value: 16, new_value: 17 },
+      { attribute: "finishing", game_date: "2027-01-15", scanned_at: "2027-01-15 12:00:00", old_value: 15, new_value: 16 },
+      { attribute: "pace", game_date: "2027-01-15", scanned_at: "2027-01-15 12:00:00", old_value: 17, new_value: 16 },
+    ];
+    const all = summarizeAttributeChanges(changes, "all", "2027-02-01");
+    expect(all).toEqual([{ attribute: "finishing", oldValue: 14, newValue: 16, delta: 2 }]);
+    const m3 = summarizeAttributeChanges(changes, "3m", "2027-02-01");
+    expect(m3).toEqual([
+      { attribute: "finishing", oldValue: 15, newValue: 16, delta: 1 },
+      { attribute: "pace", oldValue: 17, newValue: 16, delta: -1 },
+    ]);
+    const map = attributeDeltaMap(changes);
+    expect(map.get("finishing")?.delta).toBe(2);
+    expect(map.has("pace")).toBe(false);
   });
 });

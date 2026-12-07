@@ -467,6 +467,44 @@
   font-weight: 700;
 }
 
+.prog-attrs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+
+.prog-attr-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  background: var(--sunken);
+  border: 1px solid var(--border);
+  font-size: var(--text-sm);
+}
+
+.prog-attr-name {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prog-attr-vals {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.prog-attr-delta {
+  font-weight: 700;
+  font-size: var(--text-xs);
+}
+
 /* Vs. League tab: division positional benchmark bars */
 .vsl-view {
   /* below the peer average: an orange amber, mostly --bad with some --warn, so it stays apart from the yellow

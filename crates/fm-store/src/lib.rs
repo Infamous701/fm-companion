@@ -16,6 +16,7 @@ pub mod role_scores;
 pub mod roles;
 pub mod squad;
 pub mod squad_analysis;
+pub mod squad_development;
 pub mod squad_overview;
 pub mod staff_jobs;
 pub mod staff_potential;
@@ -38,7 +39,7 @@ pub use data::{
     StaffPart, Team,
 };
 pub use profile::{
-    AtPa, ClubProfile, ContractView, DbSummary, HistoryPoint, InjuryView, LoanPlace, NamedValue, PersonHit, PersonView, PlaceHit, PlayerProfile,
+    AtPa, AttributeChange, ClubProfile, ContractView, DbSummary, HistoryPoint, InjuryView, LoanPlace, NamedValue, PersonHit, PersonView, PlaceHit, PlayerProfile,
     ProjectedValue, ScanInfo,
     SquadPlace, StaffJobPreference, StaffProfile, TeamView, MAX_HITS,
 };
@@ -55,6 +56,7 @@ pub use squad_analysis::{
     SquadAnalysisOptions, SquadAnalysisView, SquadComposition, SquadConcern, SquadFinances, SquadGrowth,
     SquadPlayerOption, SquadProfile, ValuedPlayer,
 };
+pub use squad_development::{AttrDelta, DevelopmentRange, SquadDevelopmentView, SquadMoverRow};
 pub use squad_overview::{AreaAvailability, OverviewPlayer, Performer, SquadOverview, TopPerformers};
 pub use staff_jobs::StaffJobRating;
 pub use staff_squad::{
@@ -71,7 +73,7 @@ pub use vs_league::{LadderEntry, LeagueMetric, LeagueOption, PlayerVsLeague, Rad
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");
 /// The schema version this build understands.
-pub const SCHEMA_VERSION: i64 = 32;
+pub const SCHEMA_VERSION: i64 = 33;
 
 /// Migrations in order: `(version it upgrades to, SQL)`. Each runs in its own transaction and
 /// sets `schema_version` itself. An existing database is upgraded in place on open.
@@ -107,6 +109,7 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (30, include_str!("../../../db/migrations/030_season_stats.sql")),
     (31, include_str!("../../../db/migrations/031_scan_warnings.sql")),
     (32, include_str!("../../../db/migrations/032_transfer_available.sql")),
+    (33, include_str!("../../../db/migrations/033_attribute_history.sql")),
 ];
 
 /// Runs one migration in its own transaction. With `check_foreign_keys`, any row that breaks a foreign key

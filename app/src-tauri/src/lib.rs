@@ -12,8 +12,8 @@ use std::sync::{Arc, Mutex};
 
 use fm_layout::LayoutSet;
 use fm_store::{
-    AtPa, ClubProfile, ClubRow, DbSummary, DepthEntry, FieldDef, Page, PersonHit, PersonLists, PlaceHit, PlayerProfile, PlayerRow, PlayerVsLeague, Preset, PresetDef, Query,
-    Shortlist, ShortlistEntry, SimilarPlayer, SimilarPlayersQuery, SquadAnalysisOptions, SquadAnalysisView, SquadMode, SquadOverview, SquadSelection, SquadView, StaffOptionRow, StaffOptionsQuery, StaffProfile, StaffRow, StaffSquadView,
+    AtPa, ClubProfile, ClubRow, DbSummary, DepthEntry, DevelopmentRange, FieldDef, Page, PersonHit, PersonLists, PlaceHit, PlayerProfile, PlayerRow, PlayerVsLeague, Preset, PresetDef, Query,
+    Shortlist, ShortlistEntry, SimilarPlayer, SimilarPlayersQuery, SquadAnalysisOptions, SquadAnalysisView, SquadDevelopmentView, SquadMode, SquadOverview, SquadSelection, SquadView, StaffOptionRow, StaffOptionsQuery, StaffProfile, StaffRow, StaffSquadView,
     OptionsPage, OptionsQuery, Store, Subject, Suggested,
 };
 use serde::Serialize;
@@ -341,6 +341,15 @@ fn squad_analysis(
 #[tauri::command]
 fn squad_overview(state: tauri::State<AppState>) -> Result<Option<SquadOverview>, String> {
     with_store(&state, |s| db(s.squad_overview()))
+}
+
+/// Historical CA, PA, value, and attribute development for the user's club across scans.
+#[tauri::command]
+fn squad_development(
+    state: tauri::State<AppState>,
+    range: Option<DevelopmentRange>,
+) -> Result<Option<SquadDevelopmentView>, String> {
+    with_store(&state, |s| db(s.squad_development(None, range.unwrap_or_default())))
 }
 
 /// Backroom staff coverage overview for the user's club.
@@ -773,6 +782,7 @@ pub fn run() {
             club_profile,
             squad,
             squad_analysis,
+            squad_development,
             squad_overview,
             squad_options,
             squad_role,

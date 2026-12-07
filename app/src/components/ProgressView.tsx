@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import type { HistoryPoint } from "../bindings";
+import type { AttributeChange, HistoryPoint } from "../bindings";
+import { attributeLabel } from "../lib/groups";
 import { useApp } from "../lib/context";
 import { formatDate } from "../lib/format";
 import { formatMoney } from "../lib/money";
@@ -8,6 +9,7 @@ import {
   filterHistory,
   pointDate,
   PROGRESS_RANGES,
+  summarizeAttributeChanges,
   summarizeProgress,
   type ProgressRange,
 } from "../lib/progress";
@@ -27,11 +29,13 @@ function deltaClass(n: number): string {
  */
 export function ProgressView({
   history,
+  attributeHistory = [],
   currentCa,
   currentPa,
   currentClub,
 }: {
   history: HistoryPoint[];
+  attributeHistory?: AttributeChange[];
   currentCa: number;
   currentPa: number;
   currentClub: string | null;
@@ -43,6 +47,15 @@ export function ProgressView({
   const visible = useMemo(() => filterHistory(history, range), [history, range]);
   const summary = useMemo(() => summarizeProgress(visible), [visible]);
   const geom = useMemo(() => buildChartGeometry(visible), [visible]);
+  const attrChanges = useMemo(
+    () =>
+      summarizeAttributeChanges(
+        attributeHistory,
+        range,
+        history.length > 0 ? pointDate(history[history.length - 1]) : undefined,
+      ),
+    [attributeHistory, range, history],
+  );
 
   if (history.length === 0) {
     return (
@@ -256,6 +269,28 @@ export function ProgressView({
               </svg>
             </div>
           )
+        )}
+      </section>
+
+      <section className="card">
+        <h2>Attribute Changes</h2>
+        {attrChanges.length === 0 ? (
+          <p className="muted small">
+            No attribute changes recorded in this window yet. Attribute diffs are tracked automatically on every new
+            scan.
+          </p>
+        ) : (
+          <div className="prog-attrs-grid">
+            {attrChanges.map((c) => (
+              <div key={c.attribute} className="prog-attr-item">
+                <span className="prog-attr-name">{attributeLabel(c.attribute)}</span>
+                <span className="prog-attr-vals">
+                  <span className="muted">{c.oldValue} →</span> <strong>{c.newValue}</strong>
+                  <span className={`prog-attr-delta ${deltaClass(c.delta)}`}>{fmtSigned(c.delta)}</span>
+                </span>
+              </div>
+            ))}
+          </div>
         )}
       </section>
 

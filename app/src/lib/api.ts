@@ -9,6 +9,7 @@ import type {
   AtPa,
   ClubProfile,
   ClubRow,
+  DevelopmentRange,
   NationalProfile,
   DepthEntry,
   OptionsPage,
@@ -33,6 +34,7 @@ import type {
   SimilarPlayersQuery,
   SquadAnalysisOptions,
   SquadAnalysisView,
+  SquadDevelopmentView,
   SquadOverview,
   SquadMode,
   SquadSelection,
@@ -127,6 +129,9 @@ export const api = {
     call<SquadAnalysisView | null>("squad_analysis", { options }),
   /** Finances and contracts, injuries and best youth for the Squad Overview tab. */
   squadOverview: () => call<SquadOverview | null>("squad_overview"),
+  /** Historical CA, PA, value, and attribute development for the user's club across scans. */
+  squadDevelopment: (range: DevelopmentRange = "all") =>
+    call<SquadDevelopmentView | null>("squad_development", { range }),
   /** Players elsewhere who beat the starter of a slot in his role (Best available, or within limits). */
   squadOptions: (query: OptionsQuery) => call<OptionsPage>("squad_options", { query }),
   /** The club's players at a position scored in one chosen role, best first, the XI tagged (the role picker). */

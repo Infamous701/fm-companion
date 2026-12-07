@@ -15,6 +15,8 @@ const traitOrder = (k: string) => (TRAIT_KEYS.includes(k) ? TRAIT_KEYS.indexOf(k
 
 /** Extra context shown in tooltips on filter labels and column headers. */
 export const FIELD_HINTS: Record<string, string> = {
+  ca_delta: "CA change from the player's earliest scan in this save to the latest scan",
+  value_delta: "Market value change (pounds) from the player's earliest scan in this save to the latest scan",
   forecast_growth:
     "Predicted CA gain over the next 3 seasons (Forecast 3Y − CA), accounting for age, headroom, hidden mentals, and facilities",
   pa_gap: "Raw remaining potential headroom (PA − CA), ignoring age, personality, and club facilities",
@@ -46,6 +48,8 @@ export function defaultWidthOf(def: FieldDef): number {
   if (/^(season|last)_/.test(def.key)) return 180;
   if (def.key === TRAITS_FIELD) return 320;
   if (def.key.startsWith(TRAIT_COLUMN_PREFIX)) return 130;
+  if (def.key === "ca_delta") return 96;
+  if (def.key === "value_delta") return 124;
   if (def.key === "forecast_growth") return 116;
   if (def.key === "pa_gap") return 96;
   if (def.key.startsWith("personality.")) return 150;
@@ -88,8 +92,14 @@ export function showValue(def: FieldDef, value: Value | undefined): Shown {
     const isJob = isStaffJobField(def.key);
     const decimal = isRole || isJob;
     const bandVal = decimal ? Math.round(value) : value;
-    const isDelta = def.key === "forecast_growth" || def.key === "pa_gap";
-    const text = decimal ? formatScore(value) : isDelta && value > 0 ? `+${formatNumber(value)}` : formatNumber(value);
+    const isDelta = def.key === "forecast_growth" || def.key === "pa_gap" || def.key === "ca_delta" || def.key === "value_delta";
+    const text = decimal
+      ? formatScore(value)
+      : isDelta && value > 0
+        ? `+${formatNumber(value)}`
+        : isDelta && value < 0
+          ? `−${formatNumber(Math.abs(value))}`
+          : formatNumber(value);
     return {
       ...plain(text),
       band: rated ? ratingBand(bandVal) : null,

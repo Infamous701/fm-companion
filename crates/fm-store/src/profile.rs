@@ -130,6 +130,17 @@ pub struct HistoryPoint {
     pub club: Option<String>,
 }
 
+/// One historical attribute change for a player in the current save (`player_attribute_history`).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AttributeChange {
+    pub attribute: String,
+    pub game_date: Option<String>,
+    pub scanned_at: String,
+    pub old_value: i64,
+    pub new_value: i64,
+}
+
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PlayerProfile {
@@ -173,6 +184,8 @@ pub struct PlayerProfile {
     pub injuries: Vec<InjuryView>,
     /// Chronological scan history in the current save (`person_snapshot`), written whenever CA, PA, value, or club changed.
     pub history: Vec<HistoryPoint>,
+    /// Chronological attribute changes in the current save (`player_attribute_history`, schema version 33).
+    pub attribute_history: Vec<AttributeChange>,
 }
 
 /// One injury a player has now, with the dates worked out from the game's day counts.
@@ -701,6 +714,7 @@ impl Store {
             _ => None,
         };
         let history = self.person_history(uid)?;
+        let attribute_history = self.player_attribute_history(uid)?;
         Ok(Some(PlayerProfile {
             person,
             ca,
@@ -725,6 +739,7 @@ impl Store {
             traits: self.player_traits(uid)?,
             injuries: self.player_injuries(uid)?,
             history,
+            attribute_history,
         }))
     }
 
@@ -783,6 +798,31 @@ impl Store {
                     pa: r.get(3)?,
                     value: r.get(4)?,
                     club: r.get(5)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
+    fn player_attribute_history(&self, uid: u32) -> Result<Vec<AttributeChange>> {
+        let mut st = self.conn.prepare(
+            "SELECT a.name, s.game_date, s.scanned_at, h.old_value, h.new_value
+             FROM player_attribute_history h
+             JOIN attribute a ON a.attribute_id = h.attribute_id
+             JOIN scan s ON s.scan_id = h.scan_id
+             WHERE h.person_uid = ?1
+               AND s.status = 'complete'
+               AND s.save_id = (SELECT save_id FROM scan WHERE status = 'complete' ORDER BY scan_id DESC LIMIT 1)
+             ORDER BY h.scan_id ASC, a.attribute_id ASC",
+        )?;
+        let rows = st
+            .query_map(params![uid], |r| {
+                Ok(AttributeChange {
+                    attribute: r.get(0)?,
+                    game_date: r.get(1)?,
+                    scanned_at: r.get(2)?,
+                    old_value: r.get(3)?,
+                    new_value: r.get(4)?,
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;

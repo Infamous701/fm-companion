@@ -1,10 +1,11 @@
 // Pure calculations for the Player Profile Progress tab: timeframe filtering, CA/value/club summaries, and SVG chart points.
 
-import type { HistoryPoint } from "../bindings";
+import type { AttributeChange, HistoryPoint } from "../bindings";
 
-export type ProgressRange = "6m" | "1y" | "all";
+export type ProgressRange = "3m" | "6m" | "1y" | "all";
 
 export const PROGRESS_RANGES: { key: ProgressRange; label: string }[] = [
+  { key: "3m", label: "3m" },
   { key: "6m", label: "6m" },
   { key: "1y", label: "1y" },
   { key: "all", label: "All" },
@@ -33,13 +34,70 @@ function subtractMonths(iso: string, months: number): string {
  */
 export function filterHistory(points: HistoryPoint[], range: ProgressRange): HistoryPoint[] {
   if (range === "all" || points.length <= 1) return points;
-  const months = range === "6m" ? 6 : 12;
+  const months = range === "3m" ? 3 : range === "6m" ? 6 : 12;
   const latest = pointDate(points[points.length - 1]);
   const cutoff = subtractMonths(latest, months);
   const firstIn = points.findIndex((p) => pointDate(p) >= cutoff);
   if (firstIn <= 0) return points;
   // Include one anchor point immediately before the cutoff so growth across the boundary is visible
   return points.slice(firstIn - 1);
+}
+
+export interface AttrChangeSummary {
+  attribute: string;
+  oldValue: number;
+  newValue: number;
+  delta: number;
+}
+
+function attrChangeDate(c: AttributeChange): string {
+  return c.game_date ?? c.scanned_at.slice(0, 10);
+}
+
+/**
+ * Aggregates chronological attribute changes into net per-attribute deltas over `range` relative to `latestDate`
+ * (or the latest change date if omitted). Zero-net changes are excluded; sorted by |delta| desc, gains first.
+ */
+export function summarizeAttributeChanges(
+  changes: AttributeChange[],
+  range: ProgressRange,
+  latestDate?: string,
+): AttrChangeSummary[] {
+  if (changes.length === 0) return [];
+  let filtered = changes;
+  if (range !== "all") {
+    const months = range === "3m" ? 3 : range === "6m" ? 6 : 12;
+    const ref = latestDate ?? attrChangeDate(changes[changes.length - 1]);
+    const cutoff = subtractMonths(ref, months);
+    filtered = changes.filter((c) => attrChangeDate(c) >= cutoff);
+  }
+  const byAttr = new Map<string, { oldValue: number; newValue: number }>();
+  for (const c of filtered) {
+    const existing = byAttr.get(c.attribute);
+    if (existing) {
+      existing.newValue = c.new_value;
+    } else {
+      byAttr.set(c.attribute, { oldValue: c.old_value, newValue: c.new_value });
+    }
+  }
+  const out: AttrChangeSummary[] = [];
+  for (const [attribute, { oldValue, newValue }] of byAttr) {
+    const delta = newValue - oldValue;
+    if (delta !== 0) {
+      out.push({ attribute, oldValue, newValue, delta });
+    }
+  }
+  out.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || b.delta - a.delta || a.attribute.localeCompare(b.attribute));
+  return out;
+}
+
+/** Map of attribute key -> net change over the full save, for inline profile badges. */
+export function attributeDeltaMap(changes: AttributeChange[]): Map<string, AttrChangeSummary> {
+  const m = new Map<string, AttrChangeSummary>();
+  for (const s of summarizeAttributeChanges(changes, "all")) {
+    m.set(s.attribute, s);
+  }
+  return m;
 }
 
 export interface ProgressSummary {

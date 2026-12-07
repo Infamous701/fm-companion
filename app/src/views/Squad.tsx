@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { BackLineFilter, ClubRow, DepthEntry, FormationFit, OtherPosition, PinnedPlayer, SlotPick, SquadAnalysisView, SquadMode, SquadOverview as SquadOverviewData, SquadView, StaffSquadView } from "../bindings";
+import type { BackLineFilter, ClubRow, DepthEntry, DevelopmentRange, FormationFit, OtherPosition, PinnedPlayer, SlotPick, SquadAnalysisView, SquadDevelopmentView, SquadMode, SquadOverview as SquadOverviewData, SquadView, StaffSquadView } from "../bindings";
 import { ListBadge, ListPhoto } from "../components/Badge";
 import { BetterOptions } from "../components/BetterOptions";
 import { CompareButton } from "../components/CompareButton";
@@ -10,6 +10,7 @@ import { InjuryTag } from "../components/InjuryTag";
 import { OpenPerson, OpenPlace } from "../components/ClubProfileView";
 import { Star } from "../components/Star";
 import { SquadAnalysis } from "../components/SquadAnalysis";
+import { SquadDevelopment } from "../components/SquadDevelopment";
 import { SquadHeader, type SquadTab } from "../components/SquadHeader";
 import { SquadOverview, type BestXiLoad } from "../components/SquadOverview";
 import { SquadPitch } from "../components/SquadPitch";
@@ -173,6 +174,11 @@ export function Squad() {
   const [injured, setInjured] = useState<BestXiInjured>(() => loadJson(BEST_XI_INJURED_KEY, "all", isBestXiInjured));
   const [bestXi, setBestXi] = useState<BestXiLoad>({ state: "loading" });
   const [bestXiAttempt, setBestXiAttempt] = useState(0);
+  const [devRange, setDevRange] = useState<DevelopmentRange>("all");
+  const [devData, setDevData] = useState<SquadDevelopmentView | null>(null);
+  const [devLoading, setDevLoading] = useState(false);
+  const [devError, setDevError] = useState<string | null>(null);
+  const [devAttempt, setDevAttempt] = useState(0);
   // what the Best XI shown was asked for (scan, attempts, Judge by, injured); another key means it is stale. The ref
   // gates the fetch (a state in the effect's deps would cancel the Fit only XI's second request), the state the render.
   const [bestXiFor, setBestXiFor] = useState<string | null>(null);
@@ -226,6 +232,30 @@ export function Squad() {
       cancelled = true;
     };
   }, [dataVersion, attempt, overviewAttempt]);
+
+  useEffect(() => {
+    if (tab !== "players") return;
+    setDevLoading(true);
+    setDevError(null);
+    let cancelled = false;
+    api
+      .squadDevelopment(devRange)
+      .then((v) => {
+        if (!cancelled) {
+          setDevData(v);
+          setDevLoading(false);
+        }
+      })
+      .catch((e) => {
+        if (!cancelled) {
+          setDevError(message(e));
+          setDevLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, dataVersion, attempt, devRange, devAttempt]);
 
   // the Overview's Best XI: Squad Analysis's best formation with the default options (never the Analysis tab's
   // filters or pins); in Fit only also the all-players XI, so the footer can name who replaces whom. Fetched only while
@@ -568,6 +598,20 @@ export function Squad() {
             }}
           />
         </div>
+      )}
+      {tab === "players" && (
+        <SquadDevelopment
+          data={devData}
+          loading={devLoading}
+          error={devError}
+          range={devRange}
+          onRange={setDevRange}
+          onRetry={() => setDevAttempt((n) => n + 1)}
+          onOpen={(uid) => {
+            setOpenClub(null);
+            setOpenPerson({ kind: "player", uid });
+          }}
+        />
       )}
       {openPerson !== null && (
         <Drawer
