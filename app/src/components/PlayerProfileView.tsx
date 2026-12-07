@@ -8,6 +8,7 @@ import { attributeSections } from "../lib/sheet";
 import { useApp } from "../lib/context";
 import { useNav } from "../lib/nav";
 import { formatDate } from "../lib/format";
+import { formatHeight } from "../lib/height";
 import { contractJobName, showContractJob, staffJobLabel } from "../lib/jobs";
 import { preferredFoot } from "../lib/foot";
 import { abilityBand, isTopRating, ratingBand } from "../lib/ratings";
@@ -156,7 +157,7 @@ export function ProfileHeader({
           {p.age ?? "?"} <span className="muted">({formatDate(p.birth_date)})</span>
           <GenderMark isFemale={p.is_female} />
         </span>
-        {heightCm != null && <span>{heightCm} cm</span>}
+        {heightCm != null && <span title={`${heightCm} cm`}>{formatHeight(heightCm)}</span>}
         {foot && <span>{foot}</span>}
         {p.kind === "player_staff" && <span>Player and staff</span>}
         {!p.name_is_unique && <span className="badge warn">another person has this name</span>}

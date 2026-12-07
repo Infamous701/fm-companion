@@ -3,6 +3,7 @@ import type { FieldDef, Filter, Subject } from "../bindings";
 import { useApp } from "../lib/context";
 import { CURRENCIES, WAGE_PERIODS, type MoneySetting } from "../lib/money";
 import { buildRoleAnyField, fieldLabel, isMoneyField, parseRoleAnyField, parseValue } from "../lib/filters";
+import { HEIGHT_FIELD } from "../lib/height";
 import { filterToToggles, LISTING_FIELD, TOGGLE_LABEL, togglesToFilter, type Toggle } from "../lib/listing";
 import { filterStages, fitsUnit, inUnit, OUT_FIELD, outBounds, UNIT_LABEL, UNIT_TITLE, switchUnit, unitFor, withUnit, type DurationUnit, INJURY_FIELD, STAGE_LABEL, STAGES, stagesFilter, type InjuryStage } from "../lib/injury";
 import { attributeLabel } from "../lib/groups";
@@ -574,7 +575,7 @@ function BoundBox({ def, bound, filters, update, unit }: { def: FieldDef; bound:
       aria-describedby={error ? errId : undefined}
       title={error ?? undefined}
       placeholder={boundPlaceholder(def, bound)}
-      inputMode={def.kind === "number" && !isMoneyField(def.key) ? "decimal" : undefined}
+      inputMode={def.kind === "number" && !isMoneyField(def.key) && def.key !== HEIGHT_FIELD ? "decimal" : undefined}
       value={shown}
       onChange={(e) => {
         const t = e.target.value;

@@ -452,7 +452,7 @@ const PLAYER_COLS: &[Col] = &[
     coln("female", "Gender", "Identity", Bool, "pe.is_female"),
     col("nation", "Nation", "Identity", Text, "n.name"),
     col("nation_code", "Nation code", "Identity", Text, "n.short_name"),
-    col("height", "Height (cm)", "Identity", Number, "pl.height_cm"),
+    col("height", "Height", "Identity", Number, "pl.height_cm"),
     coln("kind", "Kind (player, player_staff)", "Identity", Text, "pe.kind"),
     coln("ca", "Current ability", "Ability", Number, "pl.current_ability"),
     col(

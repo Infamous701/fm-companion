@@ -60,7 +60,8 @@ describe("cells", () => {
     expect(showValue(def("transfer_listed", "x", "bool"), false).text).toBe("No");
     expect(showValue(def("transfer_listed", "x", "bool"), true).flag).toBe("yes");
     expect(showValue(def("transfer_listed", "x", "bool"), false).flag).toBe("no");
-    expect(showValue(def("height", "x"), 180).flag).toBeNull();
+    expect(showValue(def("height", "Height"), 180)).toEqual({ text: `5' 11"`, band: null, top: false, flag: null });
+    expect(showValue(def("height", "Height"), 188)).toEqual({ text: `6' 2"`, band: null, top: false, flag: null });
   });
   it("show dates the usual way and text as it is", () => {
     expect(showValue(def("expires", "x", "date"), "2031-06-30").text).toBe("30 Jun 2031");

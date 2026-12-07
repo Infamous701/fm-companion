@@ -3,6 +3,7 @@
 
 import type { FieldDef, Value } from "../bindings";
 import { formatDate, formatNumber } from "./format";
+import { formatHeight, HEIGHT_FIELD } from "./height";
 import { isMatchRatingField, isTopRating, matchRating, matchRatingBand, ratingBand, type Band } from "./ratings";
 import { formatScore } from "./roles";
 import { OUT_FIELD, outText } from "./injury";
@@ -85,6 +86,7 @@ export function showValue(def: FieldDef, value: Value | undefined): Shown {
   if (typeof value === "boolean" && def.key.startsWith(TRAIT_COLUMN_PREFIX)) return value ? { ...plain("✓"), flag: "yes" } : plain("");
   if (typeof value === "boolean") return { ...plain(value ? "Yes" : "No"), flag: value ? "yes" : "no" };
   if (typeof value === "number" && def.key === OUT_FIELD) return plain(outText(value));
+  if (typeof value === "number" && def.key === HEIGHT_FIELD) return plain(formatHeight(value));
   if (typeof value === "number" && isMatchRatingField(def.key)) return { ...plain(matchRating(value)), band: matchRatingBand(value) };
   if (typeof value === "number") {
     const rated = isRated(def.key);

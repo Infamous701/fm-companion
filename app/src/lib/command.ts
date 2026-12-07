@@ -20,6 +20,7 @@
 
 import type { FieldDef, Filter, Op } from "../bindings";
 import { parseValue } from "./filters";
+import { HEIGHT_FIELD } from "./height";
 import { findTraits, mergeTraits, NO_TRAITS, searchTraits, TRAIT_COLUMN_PREFIX, traitLabel, TRAITS_FIELD, traitsFilter, withTrait } from "./traits";
 import { isListingWord, LISTING_FIELD, standaloneListing, wordsToValues } from "./listing";
 import { INJURY_FIELD, injuryWord } from "./injury";
@@ -212,10 +213,37 @@ export function suggestFields(word: string, defs: FieldDef[], limit = 8): FieldD
     .map(([d]) => d);
 }
 
-/** Splits a line into words; quoted text (with its spaces) stays part of its word, quotes removed. */
+/** Splits a line into words; quoted text (with its spaces) stays part of its word, quotes removed.
+ * Foot/inch marks immediately after a digit (e.g. `6'2`, `6'2"`) are kept intact. */
 export function tokenize(line: string): string[] {
-  const words = line.match(/(?:"[^"]*"?|'[^']*'?|[^\s"'])+/g) ?? [];
-  return words.map((w) => w.replace(/["']/g, "")).filter((w) => w !== "");
+  const out: string[] = [];
+  let cur = "";
+  let i = 0;
+  while (i < line.length) {
+    const ch = line[i];
+    if (/\s/.test(ch)) {
+      if (cur !== "") {
+        out.push(cur);
+        cur = "";
+      }
+      i++;
+      continue;
+    }
+    const afterDigit = cur.length > 0 && /\d/.test(cur[cur.length - 1]);
+    if ((ch === '"' || ch === "'") && !afterDigit) {
+      const quote = ch;
+      i++;
+      while (i < line.length && line[i] !== quote) {
+        cur += line[i++];
+      }
+      if (i < line.length && line[i] === quote) i++;
+      continue;
+    }
+    cur += ch;
+    i++;
+  }
+  if (cur !== "") out.push(cur);
+  return out;
 }
 
 const OPERATOR = /^(.*?)(>=|<=|!=|=|:|>|<)(.*)$/;
@@ -524,6 +552,10 @@ export function parseCommand(line: string, defs: FieldDef[], money: MoneySetting
         continue;
       }
       text = tokens[i++];
+    }
+    // allow "height 6' 2\"" (space between feet and inches)
+    if (def.key === HEIGHT_FIELD && /^\d(?:'|ft\.?)$/i.test(text) && i < tokens.length && /^\d{1,2}(?:"|in\.?)?$/i.test(tokens[i])) {
+      text = `${text} ${tokens[i++]}`;
     }
 
     if (op !== null) {

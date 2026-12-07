@@ -4,6 +4,7 @@
 
 import type { FieldDef, Filter, Op, Value } from "../bindings";
 import { isMoneyField } from "./filters";
+import { formatHeight, HEIGHT_FIELD } from "./height";
 import type { Group } from "./groups";
 import { abbreviate, unitsPerPound, type MoneySetting } from "./money";
 
@@ -83,6 +84,7 @@ export function findFilter(filters: Filter[], field: string, ops: Op[]): Filter 
 /** A stored value as it is shown in a box: money in the chosen currency and wage period (5M, 350K), the rest as is. */
 export function boxText(def: FieldDef, v: Value | undefined, money: MoneySetting): string {
   if (v === undefined || Array.isArray(v) || typeof v === "boolean") return "";
+  if (typeof v === "number" && def.key === HEIGHT_FIELD) return formatHeight(v);
   if (typeof v === "number" && isMoneyField(def.key)) return abbreviate(v * unitsPerPound(def.key, money));
   return String(v);
 }
@@ -101,6 +103,7 @@ const ZERO_TO_10000 = new Set(["home_reputation", "current_reputation", "world_r
 /** Placeholder for a min/max box: fixed FM scales show their bounds (1–20, 1–200, 0–10000); dates show yyyy-mm-dd; open-ended numbers keep min/max. */
 export function boundPlaceholder(def: FieldDef, bound: Bound): string {
   if (def.kind === "date") return "yyyy-mm-dd";
+  if (def.key === HEIGHT_FIELD) return bound === "min" ? "5'10" : "6'4";
   if (
     /^(attr|pos|role|role_pa|role_forecast|role_any|role_any_pa|role_any_forecast|personality|job|job_pa|will)\./.test(def.key) ||
     ONE_TO_TWENTY.has(def.key)

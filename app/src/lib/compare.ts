@@ -6,6 +6,7 @@ import type { NamedValue, PlayerProfile, StaffProfile } from "../bindings";
 import type { AttrView } from "./atPa";
 import { preferredFoot } from "./foot";
 import { formatDate } from "./format";
+import { formatHeight } from "./height";
 import { attributeLabel, PLAYER_GROUPS, STAFF_GROUPS, type Group } from "./groups";
 import { preferredJobName, staffJobLabel } from "./jobs";
 import { POSITION_ORDER } from "./panel";
@@ -230,7 +231,7 @@ export function playerSections(profiles: readonly PlayerProfile[], fmt: Formatte
     rep("world_reputation", "World rep.", per((p) => p.world_reputation)),
     rep("current_reputation", "Current rep.", per((p) => p.current_reputation)),
     rep("home_reputation", "Home rep.", per((p) => p.home_reputation)),
-    words("build", "Height · foot", per((p) => [p.height_cm == null ? null : `${p.height_cm} cm`, preferredFoot(p.left_foot, p.right_foot)].filter(Boolean).join(" · ") || null)),
+    words("build", "Height · foot", per((p) => [p.height_cm == null ? null : formatHeight(p.height_cm), preferredFoot(p.left_foot, p.right_foot)].filter(Boolean).join(" · ") || null)),
   ];
   const sections: CompareSection[] = [{ title: "Summary", rows: summary }];
 

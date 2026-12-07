@@ -206,6 +206,12 @@ describe("the command line", () => {
       { field: "height", op: "gte", value: 180 },
       { field: "height", op: "lte", value: 190 },
     ]);
+    expect(f("height 6'2").filters).toEqual([{ field: "height", op: "gte", value: 188 }]);
+    expect(f(`height 6' 2"`).filters).toEqual([{ field: "height", op: "gte", value: 188 }]);
+    expect(f("height 5'10-6'4").filters).toEqual([
+      { field: "height", op: "gte", value: 178 },
+      { field: "height", op: "lte", value: 193 },
+    ]);
   });
 
   it("reports what it cannot read and keeps the rest", () => {

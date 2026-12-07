@@ -232,9 +232,22 @@ describe("gender and units", () => {
     expect(describeFilter(f("female", "eq", false), defs.get("female")!, gbp)).toBe("Gender: Male");
   });
 
-  it("puts the unit after the value", () => {
-    expect(describeFilter(f("height", "gte", 180), defs.get("height")!, gbp)).toBe("Height ≥ 180 cm");
-    expect(describeFilter(f("height", "between", [175, 190]), defs.get("height")!, gbp)).toBe("Height 175–190 cm");
+  it("formats height in feet and inches and parses both ft/in and cm", () => {
+    expect(describeFilter(f("height", "gte", 180), defs.get("height")!, gbp)).toBe(`Height ≥ 5' 11"`);
+    expect(describeFilter(f("height", "between", [175, 190]), defs.get("height")!, gbp)).toBe(`Height 5' 9"–6' 3"`);
+    expect(toFilter(row("height", "gte", "6'2"), defs.get("height")!, gbp)).toEqual({
+      ok: true,
+      filter: { field: "height", op: "gte", value: 188 },
+    });
+    expect(toFilter(row("height", "between", `5'10`, `6'4"`), defs.get("height")!, gbp)).toEqual({
+      ok: true,
+      filter: { field: "height", op: "between", value: [178, 193] },
+    });
+    expect(toFilter(row("height", "gte", "185"), defs.get("height")!, gbp)).toEqual({
+      ok: true,
+      filter: { field: "height", op: "gte", value: 185 },
+    });
+    expect(toFilter(row("height", "gte", "6'15"), defs.get("height")!, gbp)).toMatchObject({ ok: false });
   });
 
   it("keeps the unit in a field's name but drops the verification notes", () => {

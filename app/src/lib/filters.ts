@@ -6,6 +6,7 @@ import type { FieldDef, FieldKind, Filter, Op, Value } from "../bindings";
 import { wordsCover } from "./clubLevels";
 import { isJobField, jobOfFilter } from "./jobs";
 import { formatDate, isValidIsoDate } from "./format";
+import { formatHeight, HEIGHT_FIELD, parseHeight } from "./height";
 import { describeListing, listingValues } from "./listing";
 import { describeInjury, durationWords, OUT_FIELD, parseDuration } from "./injury";
 import { describeTraits, traitChips, TRAITS_FIELD } from "./traits";
@@ -98,6 +99,10 @@ export function parseValue(def: FieldDef, text: string, money: MoneySetting): { 
       if (def.key === OUT_FIELD) {
         const days = parseDuration(text);
         return days === null ? { err: "enter weeks or months, like 3w or 2m" } : { v: days };
+      }
+      if (def.key === HEIGHT_FIELD) {
+        const cm = parseHeight(text);
+        return cm === null ? { err: "enter a height like 6'2 or 185" } : { v: cm };
       }
       if (isMoneyField(def.key)) {
         const signed = SIGNED_MONEY_FIELDS.has(def.key);
@@ -214,6 +219,7 @@ function showValue(v: Value, def: FieldDef, money: MoneySetting): string {
   if (typeof v === "number" && def.key === "wage") return formatWage(v, money);
   if (typeof v === "number" && isMoneyField(def.key)) return formatMoney(v, money);
   if (typeof v === "number" && def.key === OUT_FIELD) return durationWords(v);
+  if (typeof v === "number" && def.key === HEIGHT_FIELD) return formatHeight(v);
   if (typeof v === "string" && def.kind === "date") return formatDate(v);
   return String(v);
 }
@@ -264,7 +270,7 @@ export function describeFilter(f: Filter, def: FieldDef, money: MoneySetting, my
   }
   const listed = listingValues(f);
   if (listed) return describeListing(listed);
-  const unit = unitOf(def.label);
+  const unit = def.key === HEIGHT_FIELD ? null : unitOf(def.label);
   const name = CHIP_NAMES[def.key] ?? fieldLabel(def.label.replace(/\s*\(cm\)\s*$/, ""));
   const u = def.key === "wage" ? WAGE_PERIODS[money.period].suffix : unit ? ` ${unit}` : "";
   const v = f.value;
@@ -291,6 +297,7 @@ export function describeFilter(f: Filter, def: FieldDef, money: MoneySetting, my
 
 /** The text a user would type to get `v` back (money in the chosen currency, whole units). */
 function typed(v: Value, def: FieldDef, money: MoneySetting): string {
+  if (typeof v === "number" && def.key === HEIGHT_FIELD) return formatHeight(v);
   if (typeof v === "number" && isMoneyField(def.key)) return String(Math.round(v * unitsPerPound(def.key, money)));
   return String(v);
 }

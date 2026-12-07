@@ -72,7 +72,7 @@ describe("comparing players", () => {
     expect(row(s, "age").judge).toBe(false);
     expect(row(s, "value").text).toEqual(["£216000000", "Not for sale"]);
     expect(row(s, "wage").text).toEqual(["£663000/wk", null]);
-    expect(row(s, "build").text).toEqual(["180 cm · Right footed", "180 cm · Right footed"]);
+    expect(row(s, "build").text).toEqual([`5' 11" · Right footed`, `5' 11" · Right footed`]);
     expect(row(s, "age").values).toEqual([27, 25]);
     expect(row(s, "age").text).toEqual(["27", "25"]);
     expect(row(s, "position").text).toEqual(["ST", "ST"]);
