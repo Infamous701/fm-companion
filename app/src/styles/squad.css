@@ -1260,3 +1260,167 @@ button.squad-club-name {
 .token-injury[data-stage="returning"] {
   color: var(--warn);
 }
+
+/* Squad screen shimmer skeletons */
+.sq-skel-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.sq-skel-head-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px;
+}
+
+.sq-skel-crest {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.sq-skel-head-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.sq-skel-metrics {
+  display: flex;
+  gap: 14px;
+}
+
+.sq-skel-tabs {
+  display: flex;
+  gap: 12px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--border);
+}
+
+.sq-skel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.sq-skel-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sq-skel-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.sq-skel-main {
+  height: 0.9rem;
+  flex: 0 1 auto;
+}
+
+.sq-skel-num {
+  height: 0.85rem;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.sq-skel-pitch-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+}
+
+.sq-skel-pitch {
+  width: 100%;
+  height: 360px;
+  border-radius: var(--radius-lg);
+}
+
+.sq-skel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sq-skel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.sq-skel-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sq-skel-fin {
+  grid-template-rows: auto;
+  grid-template-areas: none;
+  align-items: start;
+}
+
+.sq-skel-fin-left {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sq-skel-fin-right {
+  min-width: 0;
+}
+
+.sq-skel-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sq-skel-stat-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--sunken);
+  border: 1px solid var(--border);
+}
+
+.sq-skel-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sq-skel-pills-div {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.sq-skel-dev-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sq-skel-dev-item {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(140px, 1.15fr) 90px;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--sunken);
+  border: 1px solid var(--border);
+}

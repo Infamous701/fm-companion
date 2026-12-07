@@ -4,6 +4,7 @@ import { FormationPreviewCard } from "./FormationPreviewCard";
 import { InjuryTag } from "./InjuryTag";
 import { ListPhoto } from "./Badge";
 import { CompareButton } from "./CompareButton";
+import { OverviewFinancesSkeleton, OverviewInjuriesSkeleton, OverviewPitchSkeleton, SkeletonLines } from "./SquadSkeletons";
 import { Star } from "./Star";
 import { useApp } from "../lib/context";
 import { formatMonthYear } from "../lib/format";
@@ -85,11 +86,11 @@ export function SquadOverview({
   const best = bestXi.state === "ready" ? bestXi.value : null;
   const bestUids = bestXiUids(best);
   const data = overview ?? null;
-  const dataBody = (render: (o: SquadOverviewData) => React.ReactNode) =>
+  const dataBody = (render: (o: SquadOverviewData) => React.ReactNode, skeleton: React.ReactNode = <SkeletonLines rows={6} cols={3} />) =>
     overviewError !== null ? (
       <CardProblem message={overviewError} onRetry={onRetryOverview} />
     ) : data === null ? (
-      <p className="muted">Loading…</p>
+      skeleton
     ) : (
       render(data)
     );
@@ -109,7 +110,7 @@ export function SquadOverview({
       <FinancesCard
         mode={mode}
         ready={data !== null && overviewError === null}
-        body={dataBody}
+        body={(render) => dataBody(render, <OverviewFinancesSkeleton />)}
         balance={balance}
         picked={picked}
         onOpen={onOpen}
@@ -131,15 +132,18 @@ export function SquadOverview({
             </button>
           )}
         </div>
-        {dataBody((o) => (
-          <InjuriesBody
-            rows={o.injuries}
-            areas={o.availability}
-            picked={picked}
-            best={bestUids}
-            onOpen={onOpen}
-          />
-        ))}
+        {dataBody(
+          (o) => (
+            <InjuriesBody
+              rows={o.injuries}
+              areas={o.availability}
+              picked={picked}
+              best={bestUids}
+              onOpen={onOpen}
+            />
+          ),
+          <OverviewInjuriesSkeleton />,
+        )}
       </section>
       <YouthCard mode={mode} data={data} body={dataBody} onOpen={onOpen} />
       <PerformersCard data={data} body={dataBody} onOpen={onOpen} />
@@ -218,7 +222,7 @@ function BestXiCard({
           </div>
         </div>
         {load.state === "loading" ? (
-          <p className="muted">Finding your best XI…</p>
+          <OverviewPitchSkeleton />
         ) : load.state === "error" ? (
           <CardProblem message={load.message} onRetry={onRetry} />
         ) : (

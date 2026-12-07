@@ -14,6 +14,7 @@ import { SquadDevelopment } from "../components/SquadDevelopment";
 import { SquadHeader, type SquadTab } from "../components/SquadHeader";
 import { SquadOverview, type BestXiLoad } from "../components/SquadOverview";
 import { SquadPitch } from "../components/SquadPitch";
+import { SquadAnalysisSkeleton, SquadScreenSkeleton, StaffSquadSkeleton } from "../components/SquadSkeletons";
 import { StaffSquad } from "../components/StaffSquad";
 import { api } from "../lib/api";
 import { segmentKeyDown } from "../lib/tabs";
@@ -395,7 +396,7 @@ export function Squad() {
     setTab(t);
   };
 
-  if (load.state === "loading") return <p className="muted">Reading your squad…</p>;
+  if (load.state === "loading") return <SquadScreenSkeleton tab={tab} />;
   if (load.state === "error") {
     return (
       <section className="card problem" role="alert">
@@ -483,7 +484,7 @@ export function Squad() {
       {analysisVisited && (
         <div className={tab !== "analysis" ? "squad-tab-hidden" : undefined}>
           {analysisLoad.state === "loading" ? (
-            <p className="muted">Analyzing your squad…</p>
+            <SquadAnalysisSkeleton />
           ) : analysisLoad.state === "error" ? (
             <section className="card problem" role="alert">
               <h2>Squad analysis could not be loaded</h2>
@@ -520,7 +521,7 @@ export function Squad() {
       {staffVisited && (
         <div className={tab !== "staff" ? "squad-tab-hidden" : undefined}>
           {staffLoad.state === "loading" ? (
-            <p className="muted">Loading backroom staff…</p>
+            <StaffSquadSkeleton />
           ) : staffLoad.state === "error" ? (
             <section className="card problem" role="alert">
               <h2>Backroom staff could not be loaded</h2>

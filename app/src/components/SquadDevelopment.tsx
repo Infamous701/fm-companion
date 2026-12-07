@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { DevelopmentRange, SquadDevelopmentView, SquadMoverRow } from "../bindings";
 import { ListPhoto } from "./Badge";
 import { CompareButton } from "./CompareButton";
+import { SquadDevelopmentSkeleton } from "./SquadSkeletons";
 import { Star } from "./Star";
 import { useApp } from "../lib/context";
 import {
@@ -253,7 +254,7 @@ export function SquadDevelopment({
             </button>
           </div>
         ) : loading && !data ? (
-          <p className="muted dev-empty">Loading squad development…</p>
+          <SquadDevelopmentSkeleton />
         ) : !data || data.scan_count < 2 ? (
           <div className="dev-empty">
             <p className="muted">
