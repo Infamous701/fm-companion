@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { Filter } from "../bindings";
 import { CompareTrayBar } from "../components/CompareTray";
-import { DefaultListIcon, DefaultMarkIcon, NewListIcon, RenameIcon, RowTrashIcon, StarIcon } from "../components/Icons";
+import { CopiedIcon, CopyIcon, DefaultListIcon, DefaultMarkIcon, NewListIcon, RenameIcon, RowTrashIcon, StarIcon } from "../components/Icons";
 import { api } from "../lib/api";
+import { copyText } from "../lib/clipboard";
 import { useApp } from "../lib/context";
 import { formatNumber } from "../lib/format";
 import { withGender } from "../lib/gender";
 import { loadJson, saveJson } from "../lib/persist";
-import { ADDED, listKey, listNameProblem, MAX_LIST_NAME, NOTE, SHORTLISTED, type ListScope } from "../lib/shortlist";
+import { MAX_BULK } from "../lib/selection";
+import { ADDED, listKey, listNameProblem, MAX_LIST_NAME, nextShortlistId, NOTE, SHORTLISTED, type ListScope } from "../lib/shortlist";
 import type { Shortlist } from "../bindings";
 import { useShortlists } from "../lib/shortlists";
 import { tabForKey } from "../lib/tabs";
@@ -72,6 +74,30 @@ export function Shortlists() {
       ? (tab === "players" ? list.players : list.staff) === 0
       : sl.totalUnique === 0 || sl.lists.every((l) => (tab === "players" ? l.players : l.staff) === 0);
 
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<number | null>(null);
+  useEffect(() => () => void (copyTimer.current !== null && window.clearTimeout(copyTimer.current)), []);
+
+  const copyNames = async () => {
+    const n = totals[tab] ?? 0;
+    if (n <= 0) return;
+    const filters = withGender(locked, gender);
+    const names: string[] = [];
+    const cap = Math.min(n, MAX_BULK);
+    while (names.length < cap) {
+      const limit = Math.min(500, cap - names.length);
+      const q = { filters, sort: null, then_by: [], offset: names.length, limit, columns: [] };
+      const page = tab === "players" ? await api.listPlayers(q) : await api.listStaff(q);
+      if (page.rows.length === 0) break;
+      for (const r of page.rows) names.push(r.name);
+    }
+    if (names.length > 0 && (await copyText(names.join("\n")))) {
+      setCopied(true);
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => setCopied(false), 1500);
+    }
+  };
+
   // the tabs (left) and the list's name (centre): they go in the table's count row, so one row sits above the table's
   // headings; with nobody on the list there is no table, and they stand on a row of their own
   const lead = (
@@ -113,7 +139,13 @@ export function Shortlists() {
           </span>
         )}
       </div>
-      <ListTitle key={list?.id ?? "all"} list={list} />
+      <ListTitle
+        key={list?.id ?? "all"}
+        list={list}
+        canCopy={(totals[tab] ?? 0) > 0}
+        copied={copied}
+        onCopy={() => void copyNames()}
+      />
     </>
   );
   const scoped = { locked, extraColumns: EXTRA_COLUMNS, lead, hideCount: true, selectable: true, listId: selected };
@@ -163,16 +195,39 @@ export function Shortlists() {
  * place: Enter or leaving the box saves, Escape cancels.
  * "All shortlisted" is not a list, so it is only a heading.
  */
-function ListTitle({ list }: { list: Shortlist | null }) {
+function ListTitle({
+  list,
+  canCopy,
+  copied,
+  onCopy,
+}: {
+  list: Shortlist | null;
+  canCopy: boolean;
+  copied: boolean;
+  onCopy: () => void;
+}) {
   const sl = useShortlists();
   const [text, setText] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const cancelled = useRef(false);
 
+  const copyBtn = canCopy && (
+    <button
+      type="button"
+      className={copied ? "btn quiet icon sl-title-edit copy-btn copied" : "btn quiet icon sl-title-edit copy-btn"}
+      title={copied ? "Copied names to clipboard" : "Copy names to clipboard"}
+      aria-label={copied ? "Copied names to clipboard" : "Copy names to clipboard"}
+      onClick={onCopy}
+    >
+      {copied ? <CopiedIcon /> : <CopyIcon />}
+    </button>
+  );
+
   if (!list) {
     return (
       <h2 className="sl-title">
         <StarIcon filled size={18} /> All shortlisted
+        {copyBtn}
       </h2>
     );
   }
@@ -213,6 +268,7 @@ function ListTitle({ list }: { list: Shortlist | null }) {
         >
           <RenameIcon />
         </button>
+        {copyBtn}
       </h2>
     );
   }
@@ -262,6 +318,25 @@ function ListsPanel({ selected, onPick }: { selected: number | null; onPick: (id
   const [deleting, setDeleting] = useState<number | null>(null);
   const [adding, setAdding] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const rowRefs = useRef<Map<number | null, HTMLButtonElement | null>>(new Map());
+  const addInputRef = useRef<HTMLInputElement | null>(null);
+
+  const onNavKeyDown = (e: ReactKeyboardEvent<HTMLElement>) => {
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+    if (renaming !== null || deleting !== null) return;
+    if ((e.key === "n" || e.key === "N") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      addInputRef.current?.focus();
+      return;
+    }
+    const next = nextShortlistId(sl.lists.map((l) => l.id), selected, e.key);
+    if (next !== undefined) {
+      e.preventDefault();
+      onPick(next);
+      rowRefs.current.get(next)?.focus();
+    }
+  };
 
   const add = async () => {
     const p = listNameProblem(adding, sl.lists);
@@ -305,8 +380,15 @@ function ListsPanel({ selected, onPick }: { selected: number | null; onPick: (id
   };
 
   return (
-    <nav className="sl-lists" aria-label="Your shortlists">
-      <button className={selected === null ? "sl-row all on" : "sl-row all"} aria-current={selected === null ? "true" : undefined} onClick={() => onPick(null)}>
+    <nav className="sl-lists" aria-label="Your shortlists" onKeyDown={onNavKeyDown}>
+      <button
+        ref={(el) => {
+          rowRefs.current.set(null, el);
+        }}
+        className={selected === null ? "sl-row all on" : "sl-row all"}
+        aria-current={selected === null ? "true" : undefined}
+        onClick={() => onPick(null)}
+      >
         <span className="sl-name">All shortlisted</span>
         <span className="sl-count">{formatNumber(sl.totalUnique)}</span>
       </button>
@@ -376,6 +458,9 @@ function ListsPanel({ selected, onPick }: { selected: number | null; onPick: (id
         return (
           <div className={on ? "sl-row on" : "sl-row"} key={l.id}>
             <button
+              ref={(el) => {
+                rowRefs.current.set(l.id, el);
+              }}
               className="sl-pick"
               aria-current={on ? "true" : undefined}
               onClick={() => onPick(l.id)}
@@ -440,9 +525,10 @@ function ListsPanel({ selected, onPick }: { selected: number | null; onPick: (id
       <div className="sl-rule" />
       <div className="sl-edit">
         <input
+          ref={addInputRef}
           aria-label="Name of a new list"
           aria-invalid={renaming === null && problem !== null}
-          placeholder="New list…"
+          placeholder="New list… (N)"
           maxLength={MAX_LIST_NAME}
           value={adding}
           onChange={(e) => {

@@ -130,3 +130,17 @@ export function withNewExtras(saved: readonly string[], extras: readonly string[
   const fresh = extras.filter((k) => !offered.includes(k) && !saved.includes(k));
   return [...saved, ...fresh];
 }
+
+/**
+ * Keyboard navigation in the Shortlists panel: moves between "All shortlisted" (null) and each list id on
+ * ArrowUp, ArrowDown, Home, and End. Returns `undefined` when the key does not move the selection.
+ */
+export function nextShortlistId(ids: readonly number[], current: number | null, key: string): number | null | undefined {
+  const order: (number | null)[] = [null, ...ids];
+  const i = order.indexOf(current);
+  if (key === "ArrowDown") return order[Math.min(order.length - 1, (i < 0 ? 0 : i) + 1)];
+  if (key === "ArrowUp") return order[Math.max(0, (i < 0 ? 0 : i) - 1)];
+  if (key === "Home") return order[0];
+  if (key === "End") return order[order.length - 1];
+  return undefined;
+}

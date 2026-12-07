@@ -660,6 +660,37 @@ table.list td .row-check:focus-visible,
   color: var(--text);
 }
 
+.sel-undo {
+  padding: 3px 10px;
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
+}
+
+.sel-undo:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.sl-undo-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: var(--z-modal);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 8px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: var(--text-md);
+  animation: pop-in var(--dur-med) var(--ease-out) both;
+}
+
 /* "Move 3 people to Next?": one line, cut short (the whole question is its tooltip) rather than wrapping */
 .sel-question {
   min-width: 0;
@@ -761,10 +792,11 @@ table.list td .row-check:focus-visible,
 
 .cmp-head {
   position: sticky;
-  top: 0;
+  top: -12px;
   z-index: 3;
   align-items: start;
-  padding: 8px 0 8px;
+  margin-top: -12px;
+  padding: 12px 0 8px;
   border-bottom: 1px solid var(--border-strong);
   background: var(--bg);
 }

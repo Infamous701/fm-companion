@@ -37,12 +37,13 @@ pub struct Shortlist {
     pub is_default: bool,
 }
 
-/// One person on one list.
+/// One person on one list, with the timestamp they were added (kept so Undo can restore original dates).
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ShortlistEntry {
     pub uid: u32,
     pub list: i64,
+    pub added_at: String,
 }
 
 /// The lists one person is on, and the note on them.
@@ -195,11 +196,11 @@ impl Store {
     pub fn shortlist_entries(&self) -> Result<Vec<ShortlistEntry>> {
         let Some(save) = self.current_save_id()? else { return Ok(Vec::new()) };
         let mut st = self.conn.prepare(
-            "SELECT e.person_uid, e.list_id FROM shortlist_entry e JOIN shortlist_list l ON l.list_id = e.list_id
+            "SELECT e.person_uid, e.list_id, e.added_at FROM shortlist_entry e JOIN shortlist_list l ON l.list_id = e.list_id
              WHERE l.save_id = ?1 ORDER BY e.list_id, e.person_uid",
         )?;
         let rows = st
-            .query_map(params![save], |r| Ok(ShortlistEntry { uid: r.get(0)?, list: r.get(1)? }))?
+            .query_map(params![save], |r| Ok(ShortlistEntry { uid: r.get(0)?, list: r.get(1)?, added_at: r.get(2)? }))?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(rows)
     }
@@ -354,6 +355,38 @@ impl Store {
         }
         tx.commit()?;
         Ok(removed)
+    }
+
+    /// Restores previously removed shortlist entries with their original `added_at` timestamps (used by Undo).
+    /// Entries whose list no longer exists in the current save are rejected; duplicates are skipped.
+    pub fn shortlist_restore(&self, entries: &[ShortlistEntry]) -> Result<usize> {
+        if entries.is_empty() {
+            return Ok(0);
+        }
+        if entries.len() > MAX_BULK {
+            return invalid(format!("at most {MAX_BULK} entries at a time"));
+        }
+        let save = self.need_save()?;
+        let mut checked = std::collections::HashSet::new();
+        for e in entries {
+            if checked.insert(e.list) {
+                self.need_list(save, e.list)?;
+            }
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        let mut restored = 0;
+        {
+            let mut st = tx.prepare(
+                "INSERT INTO shortlist_entry (list_id, person_uid, added_at)
+                 VALUES (?1, ?2, ?3)
+                 ON CONFLICT DO NOTHING",
+            )?;
+            for e in entries {
+                restored += st.execute(params![e.list, e.uid, e.added_at])?;
+            }
+        }
+        tx.commit()?;
+        Ok(restored)
     }
 
     /// Moves several people from one list to another in one step: each who is on `from` comes off it and goes on `to`

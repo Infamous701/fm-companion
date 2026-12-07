@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { loadJson, saveJson, subscribeJson } from "../lib/persist";
 import { DRAWER_CLOSE_MS, useCloseTransition } from "../lib/useAnimatedUnmount";
 import { isTopModalLayer, useFocusTrap } from "../lib/useFocusTrap";
@@ -65,6 +66,7 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, expandabl
     saveJson("profile.fullView", next);
   };
   const panelRef = useRef<HTMLElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const backStack = useRef<(() => void)[]>([]);
 
   const layerId = useFocusTrap(panelRef, "drawer");
@@ -80,7 +82,7 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, expandabl
     };
   }, []);
   const scrollTop = useCallback(() => {
-    panelRef.current?.scrollTo({ top: 0 });
+    bodyRef.current?.scrollTo({ top: 0 });
   }, []);
   const navValue = useMemo(() => ({ pushBack, scrollTop }), [pushBack, scrollTop]);
 
@@ -108,7 +110,7 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, expandabl
 
   const drawerCls = [isFull ? "drawer full" : wide ? "drawer wide" : "drawer", closing ? "closing" : ""].filter(Boolean).join(" ");
 
-  return (
+  return createPortal(
     <>
       <div className={closing ? "drawer-backdrop closing" : "drawer-backdrop"} onClick={requestClose} />
       <aside
@@ -161,16 +163,19 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, expandabl
             </button>
           )}
         </div>
-        <div className={isFull ? "drawer-inner" : undefined}>
-          <DrawerFull.Provider value={isFull}>
-            <DrawerNav.Provider value={navValue}>
-              <DrawerStepLock.Provider value={setStepLocked}>
-                <DrawerSlot.Provider value={slot}>{children}</DrawerSlot.Provider>
-              </DrawerStepLock.Provider>
-            </DrawerNav.Provider>
-          </DrawerFull.Provider>
+        <div ref={bodyRef} className={isFull ? "drawer-body full" : "drawer-body"}>
+          <div className={isFull ? "drawer-inner" : undefined}>
+            <DrawerFull.Provider value={isFull}>
+              <DrawerNav.Provider value={navValue}>
+                <DrawerStepLock.Provider value={setStepLocked}>
+                  <DrawerSlot.Provider value={slot}>{children}</DrawerSlot.Provider>
+                </DrawerStepLock.Provider>
+              </DrawerNav.Provider>
+            </DrawerFull.Provider>
+          </div>
         </div>
       </aside>
-    </>
+    </>,
+    document.body,
   );
 }

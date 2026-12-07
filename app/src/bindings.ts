@@ -1298,7 +1298,7 @@ export type PersonLists = {
  */
 lists: Array<number>, note: string | null, };
 
-export type ShortlistEntry = { uid: number, list: number, };
+export type ShortlistEntry = { uid: number, list: number, added_at: string, };
 
 export type PresetDef = { filters: Array<Filter>, sort: Sort | null, 
 /**

@@ -163,6 +163,7 @@ export const api = {
    *  entries went), moved from one list to another (how many moved). */
   shortlistAddMany: (uids: number[], list: number) => call<number>("shortlist_add_many", { uids, list }),
   shortlistRemoveMany: (uids: number[], list: number | null) => call<number>("shortlist_remove_many", { uids, list }),
+  shortlistRestore: (entries: ShortlistEntry[]) => call<number>("shortlist_restore", { entries }),
   shortlistMove: (uids: number[], from: number, to: number) => call<number>("shortlist_move", { uids, from, to }),
   /** Takes a person off every list; how many they were on. */
   shortlistClear: (uid: number) => call<number>("shortlist_clear", { uid }),

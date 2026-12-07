@@ -201,7 +201,7 @@ describe("comparing players", () => {
     expect(pers.collapsed).toBe(true);
     expect(pers.rows[0].values).toEqual([12, 18]);
     expect(pers.rows[0].judge).toBe(false);
-    expect(pers.rows[0].scale).toBe(null);
+    expect(pers.rows[0].scale).toBe("rating");
     const hid = t.find((x) => x.title === "Hidden")!;
     expect(hid.rows.map((r) => r.label)).toEqual(["Consistency"]); // the feet are in the summary
     expect(t.map((x) => x.title).slice(-2)).toEqual(["Personality", "Hidden"]);

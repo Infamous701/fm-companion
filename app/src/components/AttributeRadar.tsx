@@ -43,12 +43,14 @@ export function AttributeRadar({
   axes,
   series,
   showLegend = false,
+  legendPosition = "bottom",
   hiddenIds,
   onToggleSeries,
 }: {
   axes: RadarAxisLabel[];
   series: RadarSeries[];
   showLegend?: boolean;
+  legendPosition?: "bottom" | "side";
   hiddenIds?: ReadonlySet<string>;
   onToggleSeries?: (id: string) => void;
 }) {
@@ -57,7 +59,7 @@ export function AttributeRadar({
   const visibleSeries = hiddenIds ? series.filter((s) => !hiddenIds.has(s.id)) : series;
 
   return (
-    <div className="radar-wrap">
+    <div className={legendPosition === "side" ? "radar-wrap legend-side" : "radar-wrap"}>
       <svg
         className="radar-svg"
         viewBox="0 0 380 296"

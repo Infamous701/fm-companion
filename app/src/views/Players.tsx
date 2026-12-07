@@ -684,6 +684,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
             manage={!!scope}
             current={scope?.listId ?? null}
             notice={sel.notice}
+            onUndo={sel.onUndo}
             nameOf={(uid) => rows.find((r) => r.uid === uid)?.name}
             onCompare={() => {
               setOpenUid(null);
@@ -697,14 +698,14 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
               )
             }
             onClear={sel.clear}
-            onDone={(text) => {
+            onDone={(text, undo) => {
               sel.clear();
-              sel.notify(text);
+              sel.notify(text, undo);
             }}
             onDismiss={sel.dismiss}
           />
         )}
-        <div className={selectable && sel.selected.size > 0 ? "list-tools hidden" : "list-tools"}>
+        <div className={selectable && (sel.selected.size > 0 || sel.notice !== null) ? "list-tools hidden" : "list-tools"}>
           <button
             className="btn quiet"
             aria-pressed={density === "compact"}

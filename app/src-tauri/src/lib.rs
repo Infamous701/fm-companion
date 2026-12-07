@@ -462,6 +462,12 @@ fn shortlist_remove_many(state: tauri::State<AppState>, uids: Vec<u32>, list: Op
     with_store(&state, |s| db(s.shortlist_remove_many(&uids, list)))
 }
 
+/// Restores previously removed shortlist entries with their original `added_at` timestamps (for Undo).
+#[tauri::command]
+fn shortlist_restore(state: tauri::State<AppState>, entries: Vec<fm_store::ShortlistEntry>) -> Result<usize, String> {
+    with_store(&state, |s| db(s.shortlist_restore(&entries)))
+}
+
 /// Moves several people from one list to another in one step. Returns how many were moved.
 #[tauri::command]
 fn shortlist_move(state: tauri::State<AppState>, uids: Vec<u32>, from: i64, to: i64) -> Result<usize, String> {
@@ -745,6 +751,7 @@ pub fn run() {
             shortlist_clear,
             shortlist_add_many,
             shortlist_remove_many,
+            shortlist_restore,
             shortlist_move,
             person_lists,
             note_set,

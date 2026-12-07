@@ -26,6 +26,7 @@ export function SelectionBar({
   current,
   manage = true,
   notice,
+  onUndo,
   nameOf,
   onSelectAll,
   onCompare,
@@ -41,6 +42,8 @@ export function SelectionBar({
   /** On the Shortlists screen: Move and Remove are offered too. Elsewhere only Compare and Add to…. */
   manage?: boolean;
   notice: string | null;
+  /** Optional 8-second Undo handler for the last bulk action. */
+  onUndo?: (() => Promise<void>) | null;
   /** A person's name, when known (the rows on the page shown), so a confirmation can name a few people. */
   nameOf: (uid: number) => string | undefined;
   /** Ticks everyone the table matches, on every page. */
@@ -48,8 +51,8 @@ export function SelectionBar({
   /** Opens a side-by-side comparison of the ticked people (offered for two to five). */
   onCompare?: () => void;
   onClear: () => void;
-  /** An action went through: the sentence to show; the selection should be cleared. */
-  onDone: (text: string) => void;
+  /** An action went through: the sentence to show (and optional Undo callback); the selection should be cleared. */
+  onDone: (text: string, undo?: () => Promise<void>) => void;
   onDismiss: () => void;
 }) {
   const sl = useShortlists();
@@ -84,27 +87,68 @@ export function SelectionBar({
   if (n === 0 && !notice) return null;
 
   const uids = () => [...selected];
-  const finish = (kind: BulkKind, changed: number | null, listName: string | null) => {
+  const finish = (kind: BulkKind, changed: number | null, listName: string | null, undo?: () => Promise<void>) => {
     setBusy(false);
     setMenu(null);
     setPending(null);
-    if (changed !== null) onDone(bulkMessage(kind, changed, n, listName));
+    if (changed !== null) onDone(bulkMessage(kind, changed, n, listName), changed > 0 ? undo : undefined);
   };
   /** Goes ahead with the pending action. */
   const run = async () => {
     if (!pending) return;
     setBusy(true);
-    if (pending.kind === "remove") return finish("remove", await sl.removeMany(uids(), current), currentName);
+    const ids = uids();
+    if (pending.kind === "remove") {
+      const saved = sl.entriesOf(ids, current);
+      const changed = await sl.removeMany(ids, current);
+      return finish(
+        "remove",
+        changed,
+        currentName,
+        saved.length > 0 ? async () => void (await sl.restoreEntries(saved)) : undefined,
+      );
+    }
     let target = pending.target;
+    let createdListId: number | null = null;
     if (target && "newName" in target) {
       const id = await sl.create(target.newName);
       if (id === null) return setBusy(false);
+      createdListId = id;
       target = { id, name: target.newName };
     }
     if (!target || !("id" in target)) return setBusy(false);
-    if (pending.kind === "add") return finish("add", await sl.addMany(uids(), target.id), target.name);
+    const targetId = target.id;
+    if (pending.kind === "add") {
+      const newlyAdded = ids.filter((u) => !sl.listsOf(u).includes(targetId));
+      const changed = await sl.addMany(ids, targetId);
+      return finish(
+        "add",
+        changed,
+        target.name,
+        newlyAdded.length > 0
+          ? async () => {
+              await sl.removeMany(newlyAdded, targetId);
+              if (createdListId !== null) await sl.remove(createdListId);
+            }
+          : undefined,
+      );
+    }
     if (current === null) return setBusy(false);
-    return finish("move", await sl.moveMany(uids(), current, target.id), target.name);
+    const fromEntries = sl.entriesOf(ids, current);
+    const newlyOnTo = ids.filter((u) => sl.listsOf(u).includes(current) && !sl.listsOf(u).includes(targetId));
+    const changed = await sl.moveMany(ids, current, targetId);
+    return finish(
+      "move",
+      changed,
+      target.name,
+      fromEntries.length > 0
+        ? async () => {
+            if (newlyOnTo.length > 0) await sl.removeMany(newlyOnTo, targetId);
+            await sl.restoreEntries(fromEntries);
+            if (createdListId !== null) await sl.remove(createdListId);
+          }
+        : undefined,
+    );
   };
   const open = (kind: "add" | "move", el: HTMLElement) => {
     const r = el.getBoundingClientRect();
@@ -223,6 +267,25 @@ export function SelectionBar({
           <span className="sel-notice" role="status">
             {notice}
           </span>
+          {onUndo && (
+            <button
+              type="button"
+              className="btn sel-undo"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                const runUndo = onUndo;
+                onDismiss();
+                try {
+                  await runUndo();
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Undo
+            </button>
+          )}
           <button className="btn quiet icon" onClick={onDismiss} aria-label="Dismiss" title="Dismiss">
             <CloseIcon />
           </button>

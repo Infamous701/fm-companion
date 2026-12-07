@@ -97,6 +97,7 @@ export const TIPS: Tip[] = [
   { id: "squad-overview-judge", added: "2026-12-05", text: "Switch Judge by to Forecast or PA on the Squad screen to see the Overview's Best XI and its Expiring contracts at that ability." },
   { id: "season-stats", added: "2026-12-05", text: "Filter players by this or last season's appearances, goals, assists and average rating in the Season stats section of the filter panel, or add them as columns." },
   { id: "best-xi-fit-only", added: "2026-12-05", text: "On the Squad screen, switch Best XI to Fit only to leave injured players out of the best XI and the Analysis formations." },
+  { id: "shortlists-extras", added: "2026-12-07", text: "On the Shortlists screen, use ↑/↓ to switch lists, press N to start a new list, click the copy icon beside the list title to copy names, or click Undo within 8 seconds after any bulk change." },
 ];
 
 /**

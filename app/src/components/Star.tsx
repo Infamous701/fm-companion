@@ -189,7 +189,7 @@ export function ListMenu({ uid, name, x, y, onClose }: { uid: number; name: stri
             className="ctx-item"
             role="menuitem"
             onClick={() => {
-              void sl.clear(uid);
+              void sl.clear(uid, name);
               onClose();
             }}
           >

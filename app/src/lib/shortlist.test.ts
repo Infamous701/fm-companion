@@ -7,6 +7,7 @@ import {
   listKey,
   listNameProblem,
   membership,
+  nextShortlistId,
   resolveListName,
   starAction,
   starTitle,
@@ -45,10 +46,10 @@ describe("list fields", () => {
 describe("membership", () => {
   it("lists each person's lists, oldest list first, each once", () => {
     const m = membership([
-      { uid: 5, list: 9 },
-      { uid: 2, list: 7 },
-      { uid: 5, list: 3 },
-      { uid: 5, list: 3 },
+      { uid: 5, list: 9, added_at: "2026-11-17 10:00:00" },
+      { uid: 2, list: 7, added_at: "2026-11-17 10:00:00" },
+      { uid: 5, list: 3, added_at: "2026-11-17 10:00:00" },
+      { uid: 5, list: 3, added_at: "2026-11-17 10:00:00" },
     ]);
     expect(m.get(5)).toEqual([3, 9]);
     expect(m.get(2)).toEqual([7]);
@@ -127,5 +128,20 @@ describe("a scoped table's extra columns", () => {
     // a layout that was never saved starts with the defaults, which already hold the extras
     expect(withNewExtras(["name", "added", "note"], ["added", "note"], [])).toEqual(["name", "added", "note"]);
     expect(withNewExtras(saved, [], [])).toEqual(saved);
+  });
+});
+
+describe("lists panel keyboard navigation", () => {
+  it("moves between All shortlisted (null) and list ids on arrow, Home, and End keys", () => {
+    const ids = [3, 7, 9];
+    expect(nextShortlistId(ids, null, "ArrowDown")).toBe(3);
+    expect(nextShortlistId(ids, 3, "ArrowDown")).toBe(7);
+    expect(nextShortlistId(ids, 9, "ArrowDown")).toBe(9);
+    expect(nextShortlistId(ids, 7, "ArrowUp")).toBe(3);
+    expect(nextShortlistId(ids, 3, "ArrowUp")).toBeNull();
+    expect(nextShortlistId(ids, null, "ArrowUp")).toBeNull();
+    expect(nextShortlistId(ids, 7, "Home")).toBeNull();
+    expect(nextShortlistId(ids, null, "End")).toBe(9);
+    expect(nextShortlistId(ids, 3, "Enter")).toBeUndefined();
   });
 });

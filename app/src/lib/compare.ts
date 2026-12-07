@@ -157,11 +157,14 @@ function attributeSections(groups: readonly Group[], values: readonly Map<string
 }
 
 /**
- * A section of values that are not better when higher (personality, the hidden group): shown side by side, never
- * highlighted or coloured, and folded away until opened. A key nobody has a value for is left out.
+ * A section of values that are not better when higher (personality, the hidden group): shown side by side with 1-20
+ * rating colors (matching the player profile), never judged as best/worst, and folded away until opened. A key nobody
+ * has a value for is left out.
  */
 function plainSection(title: string, keys: readonly string[], values: readonly Map<string, number>[]): CompareSection[] {
-  const rows = keys.filter((k) => values.some((m) => m.has(k))).map((k) => numeric(`${title.toLowerCase()}.${k}`, attributeLabel(k), values.map((m) => m.get(k) ?? null)));
+  const rows = keys
+    .filter((k) => values.some((m) => m.has(k)))
+    .map((k) => numeric(`${title.toLowerCase()}.${k}`, attributeLabel(k), values.map((m) => m.get(k) ?? null), { scale: "rating" }));
   return rows.length === 0 ? [] : [{ title, rows, collapsed: true }];
 }
 

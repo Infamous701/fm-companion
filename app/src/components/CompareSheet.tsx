@@ -287,6 +287,7 @@ export function CompareSheet({
                   axes={radarAxes}
                   series={radarSeries}
                   showLegend
+                  legendPosition="side"
                   hiddenIds={hiddenRadar}
                   onToggleSeries={toggleRadarSeries}
                 />

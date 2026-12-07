@@ -142,20 +142,10 @@ Role filters, sortable role-score columns (`role.*`, `role_forecast.*`, `role_pa
 - position ratings as sortable list columns;
 - familiarity word toggles (Natural 20, Accomplished 15-19, ...) in the filter panel, like `WordToggles` for club levels.
 
-### Shortlists: undo and later ideas (offered 2026-11-17, deferred by the user)
+### Shortlists: undo and later ideas (done 2026-12-07)
 
-- **Undo for the bulk actions (deferred):** Add to, Move to and Remove now ask first (an inline question in the title row).
-  The idea kept for later is an **Undo** link in the confirmation sentence for about 8 seconds ("Moved 3 people to
-  Next · Undo"), also covering the star's "Remove from all lists". What each undo needs:
-  - *Move:* move the same people back from the target to the source (the store's `shortlist_move` already does it).
-  - *Add:* take off only the people who were new to the list; the app must note who they were before the action (the
-    provider already holds who is on which list), since the store only reports a count.
-  - *Remove:* put them back on the list with their original "Added" dates, which needs a store function that takes
-    the dates (a plain add would stamp today). Read the dates before removing.
-  - A new list made by the action stays (or is removed with the undo, if it is still empty).
-- **Not built, offered the same day:** copying a list's names to the clipboard, and keyboard movement in the lists panel
-  (Up / Down, `N` for a new list). The compare view was built later (two to five people, from the Players, Staff and
-  Shortlists tables).
+- **Undo for bulk actions and Star "Remove from all lists" (done 2026-12-07):** bulk Add, Move, and Remove show an 8-second `Undo` link in the confirmation notice (and Star's "Remove from all lists" shows an 8-second Undo toast), restoring removed entries with their original `added_at` dates via `shortlist_restore`.
+- **Copy list names & lists panel keyboard navigation (done 2026-12-07):** copy icon beside the list title copies all matching names on the active tab; in the lists panel, `↑`/`↓`/`Home`/`End` switch lists and `N` focuses the new-list input.
 - **Compare, deferred:** "Gap to best" (a "−3" beside each number below the best in its row; built, then taken out of the
   sheet 2026-11-17 as too noisy until you know what it is for). `gapText` and the role rows' `top` stay in `lib/compare.ts`,
   tested and unused; to bring it back, show `gapText(value, top)` in `Row` with a remembered tick box.

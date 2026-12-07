@@ -1524,6 +1524,21 @@ fn several_people_can_be_added_moved_and_removed_in_one_step() {
     assert_eq!(on(&s, jan), Vec::<u32>::new());
     assert_eq!(on(&s, default), vec![5]);
 
+    // restore: puts removed entries back with their original added_at timestamps
+    s.shortlist_add_many(&[1, 2], jan).unwrap();
+    s.connection()
+        .execute("UPDATE shortlist_entry SET added_at = '2026-01-05 12:00:00' WHERE list_id = ?1 AND person_uid = 1", [jan])
+        .unwrap();
+    let saved: Vec<_> = s.shortlist_entries().unwrap().into_iter().filter(|e| e.list == jan).collect();
+    assert_eq!(saved.len(), 2);
+    assert_eq!(saved.iter().find(|e| e.uid == 1).unwrap().added_at, "2026-01-05 12:00:00");
+    assert_eq!(s.shortlist_remove_many(&[1, 2], Some(jan)).unwrap(), 2);
+    assert_eq!(on(&s, jan), Vec::<u32>::new());
+    assert_eq!(s.shortlist_restore(&saved).unwrap(), 2);
+    assert_eq!(s.shortlist_restore(&saved).unwrap(), 0, "idempotent on duplicates");
+    let after: Vec<_> = s.shortlist_entries().unwrap().into_iter().filter(|e| e.list == jan).collect();
+    assert_eq!(after.iter().find(|e| e.uid == 1).unwrap().added_at, "2026-01-05 12:00:00");
+
     // another save cannot touch this one's lists
     let mut other = data();
     other.manager_name = "Someone Else".into();
@@ -1531,6 +1546,7 @@ fn several_people_can_be_added_moved_and_removed_in_one_step() {
     assert!(invalid(s.shortlist_add_many(&[1], jan)).contains("no list"));
     assert!(invalid(s.shortlist_move(&[1], jan, default)).contains("no list"));
     assert!(invalid(s.shortlist_remove_many(&[5], Some(default))).contains("no list"));
+    assert!(invalid(s.shortlist_restore(&saved)).contains("no list"));
 }
 
 #[test]

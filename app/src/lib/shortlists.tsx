@@ -2,16 +2,22 @@
 // every change and every new scan; `version` goes up each time, so a list filtered by a shortlist reads again.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Shortlist } from "../bindings";
+import { createPortal } from "react-dom";
+import type { Shortlist, ShortlistEntry } from "../bindings";
+import { CloseIcon } from "../components/Icons";
 import { api } from "./api";
 import { useApp } from "./context";
 import { membership } from "./shortlist";
+
+const UNDO_MS = 8000;
 
 interface ShortlistsValue {
   /** The save's lists, oldest first (the first is the default list). */
   lists: Shortlist[];
   /** The lists a person is on, oldest first; empty when on none. */
   listsOf: (uid: number) => readonly number[];
+  /** Stored entries (with original `added_at` dates) matching `uids` on `list` (or all lists when null/omitted). */
+  entriesOf: (uids: readonly number[], list?: number | null) => ShortlistEntry[];
   /** Deduplicated count of unique people across all shortlists in this save. */
   totalUnique: number;
   /** Goes up after every change, so screens showing a shortlist read it again. */
@@ -21,13 +27,15 @@ interface ShortlistsValue {
   /** On the default list (made as "Shortlist" when there is none yet). */
   addDefault: (uid: number) => Promise<void>;
   set: (uid: number, list: number, on: boolean) => Promise<void>;
-  /** Off every list. */
-  clear: (uid: number) => Promise<void>;
+  /** Off every list (with an 8-second Undo toast). */
+  clear: (uid: number, name?: string) => Promise<void>;
   /** Several people at once. Each gives how many changed (new on the list, moved, entries removed), or null if it failed. */
   addMany: (uids: number[], list: number) => Promise<number | null>;
   moveMany: (uids: number[], from: number, to: number) => Promise<number | null>;
   /** Off one list, or with null off every list. */
   removeMany: (uids: number[], list: number | null) => Promise<number | null>;
+  /** Restores previously removed entries with their original `added_at` dates. */
+  restoreEntries: (entries: ShortlistEntry[]) => Promise<number | null>;
   /** Off the default list (what the star does for someone who is on it and nowhere else). */
   removeDefault: (uid: number) => Promise<void>;
   /** Makes another list the default, the one a star adds to. */
@@ -45,6 +53,7 @@ const NONE: readonly number[] = [];
 const Ctx = createContext<ShortlistsValue>({
   lists: [],
   listsOf: () => NONE,
+  entriesOf: () => [],
   totalUnique: 0,
   version: 0,
   error: null,
@@ -54,6 +63,7 @@ const Ctx = createContext<ShortlistsValue>({
   addMany: async () => null,
   moveMany: async () => null,
   removeMany: async () => null,
+  restoreEntries: async () => null,
   removeDefault: async () => {},
   setDefault: async () => {},
   create: async () => null,
@@ -69,11 +79,37 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function ShortlistsProvider({ children }: { children: ReactNode }) {
   const { dataVersion } = useApp();
   const [lists, setLists] = useState<Shortlist[]>([]);
+  const [entries, setEntries] = useState<ShortlistEntry[]>([]);
   const [members, setMembers] = useState<Map<number, number[]>>(new Map());
   const [version, setVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; undo: () => Promise<void> } | null>(null);
+  const [undoing, setUndoing] = useState(false);
+  const toastTimer = useRef<number | null>(null);
   // only the latest read is kept (a slow earlier one must not overwrite a newer answer)
   const reads = useRef(0);
+
+  const dismissToast = useCallback(() => {
+    setToast(null);
+    if (toastTimer.current !== null) {
+      window.clearTimeout(toastTimer.current);
+      toastTimer.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => void (toastTimer.current !== null && window.clearTimeout(toastTimer.current)), []);
+
+  const showUndoToast = useCallback(
+    (text: string, undo: () => Promise<void>) => {
+      setToast({ text, undo });
+      if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+      toastTimer.current = window.setTimeout(() => {
+        setToast(null);
+        toastTimer.current = null;
+      }, UNDO_MS);
+    },
+    [],
+  );
 
   const reload = useCallback(async () => {
     const n = ++reads.current;
@@ -81,6 +117,7 @@ export function ShortlistsProvider({ children }: { children: ReactNode }) {
       const [l, e] = await Promise.all([api.shortlists(), api.shortlistEntries()]);
       if (n !== reads.current) return;
       setLists(l);
+      setEntries(e);
       setMembers(membership(e));
     } catch {
       /* no database yet, or it cannot be read: no stars; the screens say why */
@@ -113,15 +150,29 @@ export function ShortlistsProvider({ children }: { children: ReactNode }) {
     () => ({
       lists,
       listsOf: (uid) => members.get(uid) ?? NONE,
+      entriesOf: (uids, list = null) => {
+        const set = new Set(uids);
+        return entries.filter((e) => set.has(e.uid) && (list === null || e.list === list));
+      },
       totalUnique: members.size,
       version,
       error,
       addDefault: (uid) => change(async () => void (await api.shortlistSet(uid, null, true)), undefined),
       set: (uid, list, on) => change(async () => void (await api.shortlistSet(uid, list, on)), undefined),
-      clear: (uid) => change(async () => void (await api.shortlistClear(uid)), undefined),
+      clear: (uid, name) =>
+        change(async () => {
+          const saved = entries.filter((e) => e.uid === uid);
+          const removed = await api.shortlistClear(uid);
+          if (removed > 0 && saved.length > 0) {
+            showUndoToast(`Removed ${name ?? "1 person"} from all lists`, async () => {
+              await change(() => api.shortlistRestore(saved), null);
+            });
+          }
+        }, undefined),
       addMany: (uids, list) => change<number | null>(() => api.shortlistAddMany(uids, list), null),
       moveMany: (uids, from, to) => change<number | null>(() => api.shortlistMove(uids, from, to), null),
       removeMany: (uids, list) => change<number | null>(() => api.shortlistRemoveMany(uids, list), null),
+      restoreEntries: (saved) => change<number | null>(() => api.shortlistRestore(saved), null),
       removeDefault: (uid) => change(async () => void (await api.shortlistSet(uid, null, false)), undefined),
       setDefault: (id) => change(async () => void (await api.shortlistSetDefault(id)), undefined),
       create: (name, uid) =>
@@ -138,7 +189,38 @@ export function ShortlistsProvider({ children }: { children: ReactNode }) {
       remove: (id) => change(() => api.shortlistDelete(id), false),
       touch: () => setVersion((v) => v + 1),
     }),
-    [lists, members, version, error, change],
+    [lists, entries, members, version, error, change, showUndoToast],
   );
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      {toast &&
+        createPortal(
+          <div className="sl-undo-toast" role="status" aria-live="polite">
+            <span>{toast.text}</span>
+            <button
+              type="button"
+              className="btn sel-undo"
+              disabled={undoing}
+              onClick={async () => {
+                setUndoing(true);
+                const run = toast.undo;
+                dismissToast();
+                try {
+                  await run();
+                } finally {
+                  setUndoing(false);
+                }
+              }}
+            >
+              Undo
+            </button>
+            <button type="button" className="btn quiet icon" onClick={dismissToast} aria-label="Dismiss" title="Dismiss">
+              <CloseIcon />
+            </button>
+          </div>,
+          document.body,
+        )}
+    </Ctx.Provider>
+  );
 }
