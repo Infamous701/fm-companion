@@ -111,7 +111,7 @@
 }
 
 .dev-down {
-  color: var(--danger);
+  color: var(--bad);
 }
 
 .dev-movers-split {
@@ -337,8 +337,8 @@
 }
 
 .dev-attr-pill.down {
-  color: var(--danger);
-  border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+  color: var(--bad);
+  border-color: color-mix(in srgb, var(--bad) 35%, var(--border));
 }
 
 .dev-no-attr {

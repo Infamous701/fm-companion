@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlayerProfile, StaffProfile } from "../bindings";
-import { bestIndexes, gapText, isEqualRow, isSortable, MAX_COMPARE, MIN_COMPARE, nextSort, orderBy, playerSections, staffSections, traitsSection, withoutEqualRows, worstIndexes, type Formatters } from "./compare";
+import { baselineDiff, bestIndexes, isSortable, MAX_COMPARE, MIN_COMPARE, moveToFirst, nextSort, orderBy, playerSections, staffSections, traitsSection, worstIndexes, type Formatters } from "./compare";
 
 const fmt: Formatters = { money: (p) => `£${p}`, wage: (w) => `£${w}/wk` };
 
@@ -143,10 +143,15 @@ describe("comparing players", () => {
     expect(worstIndexes([15, 18])).toEqual([]);
     expect(worstIndexes([15, 15, 15])).toEqual([]);
     expect(worstIndexes([15, null, 18])).toEqual([]);
-    expect(gapText(15, 18)).toBe("−3");
-    expect(gapText(18, 18)).toBe(null);
-    expect(gapText(17.1, 17.8)).toBe("−0.7");
-    expect(gapText(null, 18)).toBe(null);
+    expect(baselineDiff(15, 18)).toEqual({ text: "−3", sign: "down" });
+    expect(baselineDiff(20, 18)).toEqual({ text: "+2", sign: "up" });
+    expect(baselineDiff(18, 18)).toBe(null);
+    expect(baselineDiff(17.1, 17.8)).toEqual({ text: "−0.7", sign: "down" });
+    expect(baselineDiff(18.5, 17.8)).toEqual({ text: "+0.7", sign: "up" });
+    expect(baselineDiff(null, 18)).toBe(null);
+    expect(moveToFirst([10, 20, 30], 30)).toEqual([30, 10, 20]);
+    expect(moveToFirst([10, 20, 30], 10)).toEqual([10, 20, 30]);
+    expect(moveToFirst([10, 20, 30], 99)).toEqual([10, 20, 30]);
   });
 
   it("measures role gaps to the best role score of all the rows", () => {
@@ -217,17 +222,6 @@ describe("comparing players", () => {
     const pos = s.find((x) => x.title === "Positions")!;
     expect(pos.rows.map((r) => r.label)).toEqual(["AML", "AMC", "ST"]); // pitch order, defence to attack
     expect(row(s, "pos.AML").values).toEqual([18, null]);
-  });
-
-  it("can leave out the rows that are the same for everyone, and the sections left empty", () => {
-    expect(isEqualRow(row(s, "pace"))).toBe(true);
-    expect(isEqualRow(row(s, "finishing"))).toBe(false);
-    const trimmed = withoutEqualRows(s);
-    const all = trimmed.flatMap((x) => x.rows.map((r) => r.key));
-    expect(all).not.toContain("pace");
-    expect(all).not.toContain("build");
-    expect(all).toContain("finishing");
-    expect(trimmed.some((x) => x.title === "Physical")).toBe(false);
   });
 
   it("overlays 3-year forecast attributes and summary CA when view is forecast", () => {

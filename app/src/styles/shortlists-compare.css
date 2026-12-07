@@ -804,9 +804,17 @@ table.list td .row-check:focus-visible,
 /* the corner of the header, above the row labels: the CA | PA switch */
 .cmp-corner {
   display: flex;
-  align-items: flex-end; /* the bottom of the header, level with the last row of the people's headers */
-  justify-content: flex-start;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 6px;
   align-self: stretch;
+}
+
+.cmp-baseline-toggle {
+  font-size: var(--text-xs);
+  padding: 3px 9px;
+  white-space: nowrap;
 }
 
 /* what the comparison puts in the drawer's top bar, after the close button: the title, a hint, the reset */
@@ -906,6 +914,80 @@ table.list td .row-check:focus-visible,
   top: -4px;
   right: 0;
   padding: 3px;
+}
+
+.cmp-pin {
+  padding: 2px;
+  opacity: 0.65;
+  flex-shrink: 0;
+  transition: opacity var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.cmp-pin.pinned {
+  opacity: 1;
+  color: var(--accent);
+}
+
+.cmp-person:hover .cmp-pin,
+.cmp-pin:focus-visible {
+  opacity: 1;
+}
+
+.cmp-base-tag {
+  position: absolute;
+  top: -3px;
+  left: 0;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: var(--accent-ink);
+  cursor: pointer;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.cmp-base-tag:hover {
+  opacity: 0.85;
+}
+
+.cmp-cell-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  justify-self: center;
+  gap: 5px;
+  max-width: 100%;
+}
+
+.cmp-cell-wrap-role {
+  width: 100%;
+  justify-content: center;
+}
+
+.cmp-cell-wrap-role .cmp-cell-role {
+  width: auto;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.cmp-diff {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  min-width: 2.8em;
+  text-align: left;
+}
+
+.cmp-diff.up {
+  color: var(--ok);
+}
+
+.cmp-diff.down {
+  color: var(--bad);
 }
 
 .cmp-title {

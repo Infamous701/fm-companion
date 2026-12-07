@@ -94,6 +94,10 @@ export const PageLastIcon = icon(ChevronsRight, 16);
 export const GripIcon = icon(GripVertical, 14);
 /** In the grip's place on the row that cannot be moved (the pinned Name column). */
 export const PinItemIcon = icon(Pin, 14);
+/** A pin that can be filled when active (e.g. Compare's baseline player). */
+export function PinIcon({ filled = false, size = 14 }: { filled?: boolean; size?: number }) {
+  return <Pin size={size} strokeWidth={1.8} fill={filled ? "currentColor" : "none"} aria-hidden="true" />;
+}
 export const CollapseIcon = icon(PanelLeftClose, 16);
 export const ChevronDownIcon = icon(ChevronDown, 14);
 export const CheckIcon = icon(Check, 14);

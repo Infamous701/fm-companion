@@ -4,9 +4,11 @@ import type { PlayerProfile, StaffProfile } from "../bindings";
 import { api } from "../lib/api";
 import type { AttrView } from "../lib/atPa";
 import {
+  baselineDiff,
   bestIndexes,
   isSortable,
   MIN_COMPARE,
+  moveToFirst,
   nextSort,
   orderBy,
   playerSections,
@@ -29,7 +31,7 @@ import { AttributeRadar, type RadarSeries, type RadarVariant } from "./Attribute
 import { Badge, ListPhoto } from "./Badge";
 import { DrawerSlot } from "./Drawer";
 import { loadJson, saveJson } from "../lib/persist";
-import { CheckIcon, ChevronDownIcon, CloseIcon } from "./Icons";
+import { CheckIcon, ChevronDownIcon, CloseIcon, PinIcon } from "./Icons";
 import { GenderMark } from "./GenderMark";
 import { Star } from "./Star";
 
@@ -73,6 +75,16 @@ export function CompareSheet({
   const pickAttrView = (v: AttrView) => {
     setAttrView(v);
     saveJson("compare.attrView", v);
+  };
+  const [vsBaseline, setVsBaseline] = useState<boolean>(() =>
+    loadJson<boolean>("compare.vsBaseline", false, (v): v is boolean => typeof v === "boolean"),
+  );
+  const toggleVsBaseline = () => {
+    setVsBaseline((prev) => {
+      const next = !prev;
+      saveJson("compare.vsBaseline", next);
+      return next;
+    });
   };
   const [profiles, setProfiles] = useState<Map<number, Loaded | null>>(new Map());
   const [error, setError] = useState<string | null>(null);
@@ -137,6 +149,15 @@ export function CompareSheet({
     else setIds(next);
   };
 
+  const makeBaseline = (uid: number) => {
+    setSort(null);
+    setIds((cur) => moveToFirst(cur, uid));
+    if (!vsBaseline) {
+      setVsBaseline(true);
+      saveJson("compare.vsBaseline", true);
+    }
+  };
+
   if (error) {
     return (
       <section className="card problem" role="alert">
@@ -172,6 +193,15 @@ export function CompareSheet({
       <div className="cmp-head">
         {/* the CA | Forecast | PA switch sits in the corner, at the start of the rows it changes */}
         <div className="cmp-corner">
+          <button
+            type="button"
+            className={`btn cmp-baseline-toggle${vsBaseline ? " primary" : ""}`}
+            aria-pressed={vsBaseline}
+            onClick={toggleVsBaseline}
+            title="Show +/− differences relative to the first column. Click the pin on any person to make them the baseline."
+          >
+            vs. Baseline
+          </button>
           <div className="seg" role="radiogroup" aria-label="Attributes as of" onKeyDown={radioGroupKeyDown}>
             <button
               type="button"
@@ -214,17 +244,49 @@ export function CompareSheet({
             </button>
           </div>
         </div>
-        {people.map((p) => {
+        {people.map((p, idx) => {
           const c = p.person.contract;
           const role = kind === "player" ? (p as PlayerProfile).best_position : c?.job_type != null ? staffJobLabel(c.job_type) : null;
           return (
-            <div className="cmp-person" key={p.person.uid}>
+            <div className={`cmp-person${idx === 0 && vsBaseline ? " is-baseline" : ""}`} key={p.person.uid}>
+              {idx === 0 && vsBaseline && (
+                <button
+                  type="button"
+                  className="cmp-base-tag"
+                  onClick={toggleVsBaseline}
+                  title="Unpin baseline (turn off vs. Baseline)"
+                  aria-label={`Unpin ${p.person.name} as baseline`}
+                >
+                  Baseline ×
+                </button>
+              )}
               <button className="btn quiet icon cmp-remove" onClick={() => remove(p.person.uid)} aria-label={`Take ${p.person.name} out of the comparison`} title="Take out of the comparison">
                 <CloseIcon />
               </button>
               {/* a row each: photo, name, club with its badge, role */}
               <ListPhoto uid={p.person.uid} name={p.person.name} always />
               <span className="cmp-namerow">
+                {idx === 0 && vsBaseline ? (
+                  <button
+                    type="button"
+                    className="btn quiet icon cmp-pin pinned"
+                    onClick={toggleVsBaseline}
+                    aria-label={`Unpin ${p.person.name} as baseline`}
+                    title="Unpin baseline (turn off vs. Baseline)"
+                  >
+                    <PinIcon filled />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn quiet icon cmp-pin"
+                    onClick={() => makeBaseline(p.person.uid)}
+                    aria-label={`Set ${p.person.name} as baseline`}
+                    title={idx === 0 ? "Compare against this person" : "Move to first column and compare against this person"}
+                  >
+                    <PinIcon />
+                  </button>
+                )}
                 <Star uid={p.person.uid} name={p.person.name} />
                 <button className="link-button cmp-name" onClick={() => onOpen(p.person.uid)} title={`Open ${p.person.name}'s profile`}>
                   {p.person.name}
@@ -309,7 +371,7 @@ export function CompareSheet({
                 {!isOpen && <span className="cmp-count">{s.rows.length}</span>}
               </button>
             </h3>
-            {isOpen && s.rows.map((r) => <Row key={r.key} row={r} dir={sort?.key === r.key ? sort.dir : null} onSort={() => setSort(nextSort(sort, r.key))} />)}
+            {isOpen && s.rows.map((r) => <Row key={r.key} row={r} vsBaseline={vsBaseline} dir={sort?.key === r.key ? sort.dir : null} onSort={() => setSort(nextSort(sort, r.key))} />)}
           </section>
         );
       })}
@@ -317,12 +379,14 @@ export function CompareSheet({
   );
 }
 
-function Row({ row, dir, onSort }: { row: CompareRow; dir: SortDir | null; onSort: () => void }) {
+function Row({ row, vsBaseline, dir, onSort }: { row: CompareRow; vsBaseline: boolean; dir: SortDir | null; onSort: () => void }) {
   const best = new Set(row.bestAt ?? (row.judge ? bestIndexes(row.values) : []));
   // the worst is marked in judged rows only (not the role rows: a role someone is not good at is not a weakness)
   const worst = new Set(row.judge ? worstIndexes(row.values) : []);
   const isRoleOrJob =
     row.key === "best_role" || row.key.startsWith("role_") || row.key === "best_job" || row.key.startsWith("job_");
+  const showDiff = vsBaseline && (row.judge || isRoleOrJob);
+  const baseVal = row.values[0] ?? null;
   return (
     <div className={row.shared ? "cmp-row shared" : "cmp-row"} title={row.shared ? "Everyone compared has this trait" : undefined}>
       {isSortable(row) ? (
@@ -343,30 +407,42 @@ function Row({ row, dir, onSort }: { row: CompareRow; dir: SortDir | null; onSor
         const band = v !== null && row.scale ? (row.scale === "ability" ? abilityBand(v) : ratingBand(v)) : null;
         const scoreSuffix = isRoleOrJob && t !== null && v !== null ? ` ${formatScore(v)}` : null;
         const roleLabel = scoreSuffix && t && t.endsWith(scoreSuffix) ? t.slice(0, -scoreSuffix.length) : null;
-        return (
-          <div
-            key={i}
-            className={`${best.has(i) ? "cmp-cell best" : worst.has(i) ? "cmp-cell worst" : "cmp-cell"}${roleLabel ? " cmp-cell-role" : ""}`}
-            title={worst.has(i) ? "The lowest in this row" : roleLabel && t ? t : undefined}
-          >
-            {row.check ? (
-              t !== null && (
-                <span className="cmp-check" role="img" aria-label="Has this trait">
-                  <CheckIcon />
-                </span>
-              )
-            ) : t === null ? (
-              <span className="muted">—</span>
-            ) : roleLabel && v !== null ? (
-              <span className="cmp-role-cell">
-                <span className="cmp-role-name">{roleLabel}</span>
-                <span className={`cmp-role-score rated ${ratingBand(v)}`}>{formatScore(v)}</span>
+        const diff = showDiff && i > 0 ? baselineDiff(v, baseVal) : null;
+        const cellClass = `${best.has(i) ? "cmp-cell best" : worst.has(i) ? "cmp-cell worst" : "cmp-cell"}${roleLabel ? " cmp-cell-role" : ""}`;
+        const cellTitle = worst.has(i) ? "The lowest in this row" : roleLabel && t ? t : undefined;
+        const inner = row.check ? (
+          t !== null && (
+            <span className="cmp-check" role="img" aria-label="Has this trait">
+              <CheckIcon />
+            </span>
+          )
+        ) : t === null ? (
+          <span className="muted">—</span>
+        ) : roleLabel && v !== null ? (
+          <span className="cmp-role-cell">
+            <span className="cmp-role-name">{roleLabel}</span>
+            <span className={`cmp-role-score rated ${ratingBand(v)}`}>{formatScore(v)}</span>
+          </span>
+        ) : band ? (
+          <span className={`rated ${band}${row.scale === "rating" && v !== null && isTopRating(v) ? " top" : ""}`}>{t}</span>
+        ) : (
+          t
+        );
+        if (showDiff && i > 0) {
+          return (
+            <div key={i} className={`cmp-cell-wrap${roleLabel ? " cmp-cell-wrap-role" : ""}`}>
+              <div className={cellClass} title={cellTitle}>
+                {inner}
+              </div>
+              <span className={`cmp-diff${diff ? ` ${diff.sign}` : ""}`} aria-hidden={!diff}>
+                {diff ? diff.text : ""}
               </span>
-            ) : band ? (
-              <span className={`rated ${band}${row.scale === "rating" && v !== null && isTopRating(v) ? " top" : ""}`}>{t}</span>
-            ) : (
-              t
-            )}
+            </div>
+          );
+        }
+        return (
+          <div key={i} className={cellClass} title={cellTitle}>
+            {inner}
           </div>
         );
       })}

@@ -55,11 +55,24 @@ export function worstIndexes(values: readonly (number | null)[]): number[] {
   return values.flatMap((v, i) => (v === low ? [i] : []));
 }
 
-/** How far a number is below the best ("−3", "−0.7"); null for the best itself or when either is missing. */
-export function gapText(value: number | null, top: number | null): string | null {
-  if (value === null || top === null || value >= top) return null;
-  const decimals = Number.isInteger(value) && Number.isInteger(top) ? 0 : 1;
-  return `−${(top - value).toFixed(decimals)}`;
+/** Moves `uid` to index 0 while preserving the relative order of the remaining ids. */
+export function moveToFirst(uids: readonly number[], uid: number): number[] {
+  if (!uids.includes(uid)) return [...uids];
+  return [uid, ...uids.filter((id) => id !== uid)];
+}
+
+/** Signed difference between `value` and Column 1's `baseline` ("+3", "−0.7"); null when equal or either is missing. */
+export function baselineDiff(
+  value: number | null,
+  baseline: number | null,
+): { text: string; sign: "up" | "down" } | null {
+  if (value === null || baseline === null) return null;
+  const delta = value - baseline;
+  if (Math.abs(delta) < 1e-9) return null;
+  const decimals = Number.isInteger(value) && Number.isInteger(baseline) ? 0 : 1;
+  const mag = Math.abs(delta).toFixed(decimals);
+  if (Number(mag) === 0) return null;
+  return delta > 0 ? { text: `+${mag}`, sign: "up" } : { text: `−${mag}`, sign: "down" };
 }
 
 /** Which way a row orders the people: highest first, or lowest first. */
@@ -107,17 +120,6 @@ export function bestIndexes(values: readonly (number | null)[]): number[] {
   const top = Math.max(...known);
   if (known.every((v) => v === top)) return [];
   return values.flatMap((v, i) => (v === top ? [i] : []));
-}
-
-/** Whether every person has the same thing in this row (so it tells the two apart in no way). */
-export function isEqualRow(row: CompareRow): boolean {
-  const first = row.text[0] ?? null;
-  return row.text.every((t) => (t ?? null) === first) && row.values.every((v) => v === row.values[0]);
-}
-
-/** The sections without the rows that are the same for everyone (and without a section left empty). */
-export function withoutEqualRows(sections: readonly CompareSection[]): CompareSection[] {
-  return sections.map((s) => ({ ...s, rows: s.rows.filter((r) => !isEqualRow(r)) })).filter((s) => s.rows.length > 0);
 }
 
 /** A row of numbers, shown as they are unless `show` says otherwise. */

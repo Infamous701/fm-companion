@@ -146,11 +146,8 @@ Role filters, sortable role-score columns (`role.*`, `role_forecast.*`, `role_pa
 
 - **Undo for bulk actions and Star "Remove from all lists" (done 2026-12-07):** bulk Add, Move, and Remove show an 8-second `Undo` link in the confirmation notice (and Star's "Remove from all lists" shows an 8-second Undo toast), restoring removed entries with their original `added_at` dates via `shortlist_restore`.
 - **Copy list names & lists panel keyboard navigation (done 2026-12-07):** copy icon beside the list title copies all matching names on the active tab; in the lists panel, `↑`/`↓`/`Home`/`End` switch lists and `N` focuses the new-list input.
-- **Compare, deferred:** "Gap to best" (a "−3" beside each number below the best in its row; built, then taken out of the
-  sheet 2026-11-17 as too noisy until you know what it is for). `gapText` and the role rows' `top` stay in `lib/compare.ts`,
-  tested and unused; to bring it back, show `gapText(value, top)` in `Row` with a remembered tick box.
-- **Compare, not built:** a "Differences only" toggle (the helper `withoutEqualRows` exists and is tested, nothing uses
-  it); attribute groups side by side (Technical and Mental next to each other, with face headings repeated per block);
+- **Compare, vs. Baseline (done 2026-12-07):** Replaced the unused "Gap to best" / "Differences only" helpers (`gapText`, `withoutEqualRows`, the latter **decided against 2026-12-07** since most attributes differ anyway) with a remembered `vs. Baseline` toggle and a pin button on columns 2+ to move any person to Column 1 and show signed `+`/`−` differences against them.
+- **Compare, not built:** attribute groups side by side (Technical and Mental next to each other, with face headings repeated per block);
   **saved comparisons** (name a set of people and reopen it later; overlaps with shortlists, so deferred, 2026-11-17);
   staff's hidden group (about 28 tactical-style values, little use); a compare button on the Players and Staff list rows
   (the tick boxes cover it today).
