@@ -262,12 +262,23 @@
     "days_out": { "offset": "0x28", "type": "u16", "verified": false },
     "days_to_return": { "offset": "0x2A", "type": "u16", "verified": false },
     "flags": { "offset": "0x2C", "type": "u32", "verified": false },
-    "treatment": { "offset": "0x30", "type": "u8", "verified": false }
+    "treatment": {
+      "offset": "0x30",
+      "type": "u8",
+      "verified": true,
+      "_note": "1 Physio, 2 Specialist (verified 2026-12-04 on 16 Liverpool injuries); 8 Send Home (Ben Hamed Touré), 16 Protective Gear (Oliver Edvardsen), 32 Club Doctor (Francesco Lo Celso) — verified live in FM27 on 2026-12-07."
+    }
   },
   "injury_type": {
     "_note": "The game's catalogue of injury types (136 in FM27), .?AVINJURY@db@@.",
     "name": { "offset": "0x18", "type": "indirect_string", "verified": false },
-    "long_name": { "offset": "0x20", "type": "indirect_string", "verified": false }
+    "long_name": { "offset": "0x20", "type": "indirect_string", "verified": false },
+    "severity": {
+      "offset": "0x6C",
+      "type": "u8",
+      "verified": false,
+      "_note": "Injury severity band 1..=5 across all 136 types (2026-12-07, 27.1.1.0): 1 = very serious (12 types: torn ACL, ruptured Achilles, fractured pelvis), 2 = major (41: torn knee ligaments, dislocated shoulder), 3 = moderate (27: twisted ankle, moderate muscle strains), 4 = minor (32: hamstring/calf strain, food poisoning), 5 = slight (24: cold, flu, virus, bruised shin, tight thigh)."
+    }
   },
   "clock": {
     "_note": "Found with fm-cli find-value on 2026-11-10 by searching the save's date (2030-06-19, -20, -21) on three consecutive days: these are the only single-instance objects whose date moved with the game. Each field names its object's RTTI class (exactly one instance must exist); the offset is from the start of that object. current_date is the date used. start_date sits next to the rule-manager date and reads 2026-07-13. On 2026-11-15 (27.0.1.0, a new save) the game showed Tue 7/14/2026 08:00 (top bar; next match Stoke 7/25 'in 11 days'; newest messages headed Tue Jul 14th) while GAME_RULE_GROUP_MANAGER+0x160 read 2026-07-13 and TRANSFER_MANAGER+0x7F4 read 2026-07-14. The rule-manager date lags a day at times (also 2030-07-02 vs 07-03 in the old save; both agreed on 112 scans at 2030-06-19), so the transfer-manager date is the one used. Removed 2026-11-17: GAME_RULE_GROUP_MANAGER+0x160 (current_date_copy) was only compared with it, and warned on most scans (07-14/07-13, 07-17/07-16 and 2030-07-03/07-02 differed, 07-18 matched), so it is no longer read.",
@@ -409,7 +420,13 @@
     "slot_role": { "offset": "0x40", "type": "u64", "verified": false },
     "instructions": { "offset": "0xE0", "type": "u8", "count": 12, "verified": false },
     "mentality": { "offset": "0x105", "type": "u8", "verified": true },
-    "name": { "offset": "0x778", "type": "indirect_string", "verified": false }
+    "name": { "offset": "0x778", "type": "indirect_string", "verified": false },
+    "team_short_id_back": {
+      "offset": "0x1018",
+      "type": "u32",
+      "verified": true,
+      "_note": "The owning team's short id (object.short_id of a TEAM) sits this many bytes before a map-node PREPARED_TACTICS_CREATOR_ARRAY holder (node + 0x20, holder at node + 0x1038). Checked 2026-12-07 on 27.1.1.0 (Liverpool save): 0x22B (First Team), 0x9908 (U21), 0x9909 (U18), and verified live by the user across cleared XI, new career without XI, match, and reload. Lets the scanner recognise the user's tactic even when no copy holds a picked XI."
+    }
   },
   "save": {
     "_note": "The loaded save's file name without .fm and without a version suffix, found 2026-11-17 by searching game memory for the save's .fm path and reading the owning object. Aveley reads 'G Infamous - Journey' (unchanged after saving), Liverpool 'Test G - Liverpool'. The string is rebuilt when the game saves, so the pointer moves: read it every scan. Identifies a save (career) where the manager name cannot. See docs/superpowers/specs/2026-11-17-save-identity-design.md.",

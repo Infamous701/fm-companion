@@ -452,7 +452,17 @@ fn scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress), warned: &RefCell
                 progress(Progress::Line(format!("tactic       skipped a copy: {p}")));
             }
             let mine = my_players(&data, my_club);
-            crate::tactic::choose_memory_tactic(layout, &found.tactics, &found.selections, |sid| mine.contains(&sid), &short_ids)
+            let my_team_short_id = my_club.and_then(|club| {
+                c.teams.iter().find(|t| t.club_uid == club && t.team_type == 0).and_then(|t| t.short_id)
+            });
+            crate::tactic::choose_memory_tactic(
+                layout,
+                &found.tactics,
+                &found.selections,
+                |sid| mine.contains(&sid),
+                my_team_short_id,
+                &short_ids,
+            )
         }
         Err(e) => Err(e.to_string()),
     };

@@ -43,10 +43,26 @@ export function showsTeam(gender: Gender, isWomen: boolean | null): boolean {
   return gender === "both" || (gender === "female") === Boolean(isWomen);
 }
 
-/** The teams to show, men's then women's, oldest first; a team without a squad stays (the game has not named one). */
-export function visibleTeams<T extends Pick<NationalTeamView, "team_type" | "is_women">>(teams: T[], gender: Gender): T[] {
+/**
+ * The teams to show, men's then women's, oldest first. Senior teams (type 0) always stay; non-senior teams are
+ * hidden when they have no squad, no staff, and no competition (e.g. FM's empty Team 33 / U18 placeholders).
+ */
+export function visibleTeams<
+  T extends Pick<NationalTeamView, "team_type" | "is_women"> & {
+    national_team_id?: number;
+    players?: number;
+    competition?: string | null;
+  },
+>(teams: T[], gender: Gender, staffedTeamIds?: ReadonlySet<number>): T[] {
   return teams
-    .filter((t) => showsTeam(gender, t.is_women))
+    .filter((t) => {
+      if (!showsTeam(gender, t.is_women)) return false;
+      if (t.team_type === 0) return true;
+      const hasPlayers = (t.players ?? 0) > 0;
+      const hasComp = Boolean(t.competition);
+      const hasStaff = staffedTeamIds != null && t.national_team_id != null && staffedTeamIds.has(t.national_team_id);
+      return hasPlayers || hasComp || hasStaff;
+    })
     .sort((a, b) => Number(Boolean(a.is_women)) - Number(Boolean(b.is_women)) || levelRank(a.team_type) - levelRank(b.team_type));
 }
 

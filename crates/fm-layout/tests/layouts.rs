@@ -138,12 +138,14 @@ fn fm27_marks_the_checked_staff_attributes_verified() {
     assert!(!u.contains(&"person.job_preferences".to_string()));
     let x5: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes.")).collect();
     let plain: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes_plain.")).collect();
-    // 68: also the four national_team_container fields, contract.person, the six unverified tactic_memory fields, the 12 injury
-    // fields (player.injuries, injury_list, injury, injury_type; checked 2026-12-04, still marked unverified), the
-    // 5 unverified comp_stats_record fields (passes_attempted, passes_completed, fouls, fouls_against, reds), and
-    // player.match_sharpness (probed 2026-12-06, labels not yet checked).
+    // 68: also the four national_team_container fields, contract.person, the six unverified tactic_memory fields
+    // (mentality verified 2026-12-06; team_short_id_back verified 2026-12-07), the 12 unverified injury fields
+    // (injury.treatment verified 2026-12-07; remaining player.injuries, injury_list, injury, injury_type including
+    // severity still marked unverified), the 5 unverified comp_stats_record fields (passes_attempted,
+    // passes_completed, fouls, fouls_against, reds), and player.match_sharpness (probed 2026-12-06, labels not yet checked).
     assert_eq!((x5.len(), plain.len(), u.len()), (5, 23, 68));
-    // caps, goals, youth caps and goals, every named trait (2026-12-03), tactic_memory.mentality & player.condition (2026-12-06)
+    // caps, goals, youth caps and goals, every named trait (2026-12-03), tactic_memory.mentality & player.condition (2026-12-06),
+    // tactic_memory.team_short_id_back & injury.treatment (2026-12-07)
     for f in [
         "person.intl_caps",
         "person.intl_goals",
@@ -152,6 +154,8 @@ fn fm27_marks_the_checked_staff_attributes_verified() {
         "person.traits",
         "person.traits.dictates_tempo",
         "tactic_memory.mentality",
+        "tactic_memory.team_short_id_back",
+        "injury.treatment",
         "player.condition",
     ] {
         assert!(!u.contains(&f.to_string()), "{f}");

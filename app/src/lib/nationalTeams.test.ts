@@ -50,6 +50,18 @@ describe("which teams are shown", () => {
     expect(visibleTeams(teams, "female").map((t) => t.team_type)).toEqual([0]);
   });
 
+  it("hides empty non-senior teams with no players, staff, or competition, while keeping senior", () => {
+    const teams = [
+      { national_team_id: 1, team_type: 0, is_women: true, players: 0, competition: null },
+      { national_team_id: 2, team_type: 9, is_women: true, players: 23, competition: null },
+      { national_team_id: 3, team_type: 11, is_women: true, players: 0, competition: null },
+      { national_team_id: 4, team_type: 18, is_women: true, players: 0, competition: "U20 Cup" },
+      { national_team_id: 5, team_type: 33, is_women: true, players: 0, competition: null },
+    ];
+    const staffed = new Set([3]);
+    expect(visibleTeams(teams, "female", staffed).map((t) => t.team_type)).toEqual([0, 9, 18, 11]);
+  });
+
   it("opens on the senior team with a squad, else the first with one", () => {
     expect(initialNationalTeam([team(0, false), team(10, false)])?.team_type).toBe(0);
     expect(initialNationalTeam([team(0, false, 0), team(10, false)])?.team_type).toBe(10);

@@ -179,6 +179,8 @@ impl ClubExtras {
 pub struct TeamInfo {
     /// The team object's address: unique within a scan, used as its key.
     pub address: u64,
+    /// The team's short id (`object.short_id`, `team + 0x8`), when the layout has it.
+    pub short_id: Option<u32>,
     pub club_uid: u32,
     pub team_type: u8,
     pub reputation: Option<u16>,
@@ -458,6 +460,8 @@ struct Teams {
     has_squad: HashSet<u64>,
     /// `team.captain` and `team.vice_captain`, if the layout has them.
     captain_offsets: (Option<u64>, Option<u64>),
+    /// `object.short_id`, if the layout has it.
+    short_id_offset: Option<u64>,
     /// The captain and vice captain pointers of each team in `list` (person slots), resolved to people later.
     captain_slots: Vec<(Option<u64>, Option<u64>)>,
 }
@@ -536,9 +540,11 @@ impl Teams {
         };
         self.club_of.insert(address, club_uid);
         let slot = |off: Option<u64>| off.and_then(|o| mem.read_u64(address + o).ok()).filter(|&p| p != 0);
+        let short_id = self.short_id_offset.and_then(|o| mem.read_u32(address + o).ok());
         self.captain_slots.push((slot(self.captain_offsets.0), slot(self.captain_offsets.1)));
         self.list.push(TeamInfo {
             address,
+            short_id,
             club_uid,
             team_type,
             reputation: t.reputation,
@@ -646,6 +652,7 @@ pub fn collect(
     }
     let team_opt = |n: &str| layout.field("team", n).ok().map(|f| f.offset.get());
     teams.captain_offsets = (team_opt("captain"), team_opt("vice_captain"));
+    teams.short_id_offset = layout.field("object", "short_id").ok().map(|f| f.offset.get());
     for (club_uid, list) in &club_teams {
         for &t in list {
             if teams.add(mem, &linker, t, *club_uid, &mut report) {

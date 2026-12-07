@@ -21,6 +21,9 @@ pub struct MemoryTactic {
     /// The holder object it was listed by, and the tactic object itself (for diagnosis).
     pub holder: u64,
     pub object: u64,
+    /// The owning team's short ID (`object.short_id` of a `TEAM`), read before a map-node holder
+    /// when `tactic_memory.team_short_id_back` is in the layout.
+    pub team_short_id: Option<u32>,
     /// The holder's picked short person IDs (`person + 0x8`), one per slot; `None` = nobody picked.
     pub picked: Vec<Option<u32>>,
     /// Each in-possession slot's position bits (the side bits removed) and 64-bit role word.
@@ -59,6 +62,7 @@ struct Fields {
     instructions_len: usize,
     mentality: Option<u64>,
     name: Option<u64>,
+    team_short_id_back: Option<u64>,
 }
 
 fn invalid(layout: &Layout, at: &str, msg: &str) -> LayoutError {
@@ -117,6 +121,7 @@ impl Fields {
             instructions_len: count(layout, "instructions", instructions)?,
             mentality: section.get("mentality").map(|f| f.offset.get()),
             name: section.get("name").map(|f| f.offset.get()),
+            team_short_id_back: section.get("team_short_id_back").map(|f| f.offset.get()),
         }))
     }
 }
@@ -171,6 +176,10 @@ pub fn read_memory_tactics(
             out.problems.push(format!("tactic holder {holder:#x}: implausible tactic list {begin:#x}..{end:#x}"));
             continue;
         }
+        let team_short_id = f.team_short_id_back.and_then(|back| {
+            let addr = holder.checked_sub(back)?;
+            mem.read_u32(addr).ok().filter(|&v| v != 0)
+        });
         let mut at = begin;
         while at < end {
             let item = at;
@@ -187,11 +196,12 @@ pub fn read_memory_tactics(
                 Ok((slots, mentality, instructions, name)) => out.tactics.push(MemoryTactic {
                     holder,
                     object,
-                    picked: picked.clone(),
+                    team_short_id,
                     slots,
                     mentality,
                     instructions,
                     name,
+                    picked: picked.clone(),
                 }),
                 Err(e) => out.problems.push(format!("tactic object {object:#x}: {e}")),
             }
@@ -354,5 +364,29 @@ mod tests {
         holder(&mut f, vt, &[t], &[1]);
         f.layout.sections.remove("tactic_memory");
         assert_eq!(run(&f), MemoryTactics::default());
+    }
+
+    #[test]
+    fn reads_owning_team_short_id_before_map_node_holder() {
+        let mut f = Fixture::new();
+        let vt = f.add_class(&holder_class(&f), 0);
+        let t = tactic(&mut f, &[1], &[2], &[], "NoXI");
+        let back = off(&f, "team_short_id_back");
+        let block = f.alloc(back as usize + 0x100);
+        let h = block + back;
+        f.w32(block, 0x22B);
+        f.w64(h, vt);
+        let list = f.alloc(8);
+        f.w64(list, t);
+        f.w64(h + off(&f, "tactics"), list);
+        f.w64(h + off(&f, "tactics") + 8, list + 8);
+        for i in 0..11 {
+            f.w32(h + off(&f, "picked") + 4 * i, u32::MAX);
+        }
+        let r = run(&f);
+        assert!(r.problems.is_empty(), "{:?}", r.problems);
+        assert_eq!(r.tactics.len(), 1);
+        assert_eq!(r.tactics[0].team_short_id, Some(0x22B));
+        assert!(r.tactics[0].picked.iter().all(Option::is_none));
     }
 }

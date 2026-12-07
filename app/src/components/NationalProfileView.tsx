@@ -47,7 +47,8 @@ interface StaffMember {
  */
 export function NationalProfileView({ profile: np }: { profile: NationalProfile }) {
   const { gender } = useApp();
-  const teams = visibleTeams(np.teams, gender);
+  const staffedTeamIds = new Set(np.jobs.map((j) => j.national_team_id));
+  const teams = visibleTeams(np.teams, gender, staffedTeamIds);
   const [teamId, setTeamId] = useState<number | null>(() => initialNationalTeam(teams)?.national_team_id ?? null);
   const [person, setPerson] = useState<Person | null>(null);
   const [club, setClub] = useState<number | null>(null);

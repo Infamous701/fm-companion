@@ -94,7 +94,20 @@ export function describeInjury(f: Filter): string | null {
 
 /** The game's treatment code in its words (the Medical Centre's Treatment column); null for codes not named. */
 export function treatmentLabel(code: number): string | null {
-  return code === 1 ? "Physio" : code === 2 ? "Specialist" : null;
+  switch (code) {
+    case 1:
+      return "Physio";
+    case 2:
+      return "Specialist";
+    case 8:
+      return "Send Home";
+    case 16:
+      return "Protective Gear";
+    case 32:
+      return "Club Doctor";
+    default:
+      return null;
+  }
 }
 
 /** A profile's injury as the facts a tag needs. */

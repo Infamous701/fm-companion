@@ -70,7 +70,14 @@ describe("the profile's injury line", () => {
     expect(viewFacts(view)).toEqual({ injury: "injured", injury_name: "ruptured Achilles tendon", injury_return: "2026-11-10", injury_fit: "2026-12-10", injury_days: 115 });
   });
   it("names the treatments the game names", () => {
-    expect([treatmentLabel(1), treatmentLabel(2), treatmentLabel(8)]).toEqual(["Physio", "Specialist", null]);
+    expect([
+      treatmentLabel(1),
+      treatmentLabel(2),
+      treatmentLabel(8),
+      treatmentLabel(16),
+      treatmentLabel(32),
+      treatmentLabel(99),
+    ]).toEqual(["Physio", "Specialist", "Send Home", "Protective Gear", "Club Doctor", null]);
   });
 });
 

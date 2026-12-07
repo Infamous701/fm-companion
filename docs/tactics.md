@@ -263,5 +263,6 @@ best XI in the tactic's shape); with no selections at all, the chosen copy's XI 
 at least one copy holding the user's players to be recognised: with a cleared XI and no snapshot left, the save file is
 the fallback (for a Cloud save, a note asking for an XI to be picked). Tests: `the_xi_comes_from_the_live_selection`.
 
-**Open:** mentality; whether the selection rule holds after a match and a reload (checked only across a cleared XI, a
-Quick Pick and two days); recognising the tactic when no copy holds an XI; out-of-possession records.
+**Owning team short ID (2026-12-07, Liverpool Cloud save, 27.1.1.0):** Each team's live `PREPARED_TACTICS_CREATOR_ARRAY` sits inside a `std::map<team_short_id, ...>` node at `node + 0x1038`, with the team's `object.short_id` (`team + 0x8`, `u32`) at `node + 0x20` — i.e., `0x1018` bytes before the holder (`tactic_memory.team_short_id_back`). Checked on Liverpool's three teams: First Team `0x22B`, U21 `0x9908` (no XI picked), U18 `0x9909` (no XI picked). `TeamInfo.short_id` and `MemoryTactic.team_short_id` are now read, and `choose_memory_tactic` falls back to `team_short_id` when no copy holds the user's picked XI (and prefers the live team-map copy over a freed snapshot when the XI is cleared). Verified live by the user on 2026-12-07 across cleared XI, brand-new career without XI, match, and reload (`verified: true` in `layouts/fm27-27.0.json`).
+
+**Open:** out-of-possession records (parked).
