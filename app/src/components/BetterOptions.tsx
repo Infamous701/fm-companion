@@ -381,7 +381,7 @@ export function BetterOptions({
       {rows === null && !error && <p className="muted">Looking…</p>}
       {rows !== null && rows.length === 0 && !error && (
         <p className="muted data-updating-target" data-refresh={optionsRefresh} data-updating={updating ? "true" : undefined}>
-          {emptyTargetsText({ filtered: emptyByFilters, bar: target.bar, realistic, roleCount: selectedRoles.length })}
+          {emptyTargetsText({ filtered: emptyByFilters, target: effectiveTarget, realistic })}
         </p>
       )}
       {rows !== null && rows.length > 0 && (

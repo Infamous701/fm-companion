@@ -570,15 +570,20 @@ export const filtersActive = (f: TargetFilters): boolean =>
   f.min_age !== null || f.max_age !== null || f.contract_ending || f.transfer_listed || f.loan_listed || f.wonderkid || f.fit_only;
 
 /**
- * Why the transfer targets are empty. `filtered`: a filter is on and someone would show without the filters
- * (false when nobody would, so the filters are not to blame and the reason is the bar or the limits).
+ * Why the transfer targets are empty, naming the player to beat. `filtered`: a filter is on and someone would show
+ * without the filters (false when nobody would, so the filters are not to blame and the reason is the bar or the limits).
+ * `target` is the one the list was searched for (its `roles` the card's role choice: empty = any role).
  */
-export function emptyTargetsText(o: { filtered: boolean; bar: number | null; realistic: boolean; roleCount: number }): string {
+export function emptyTargetsText(o: { filtered: boolean; target: Target; realistic: boolean }): string {
+  const t = o.target;
   if (o.filtered) return "Nobody matches these filters.";
-  if (o.bar === null) return o.realistic ? "Nobody within your limits is rated 15+ here." : "Nobody elsewhere is rated 15+ here.";
-  if (o.realistic) return "Nobody within your limits beats him.";
-  if (o.roleCount === 0) return "Nobody elsewhere beats him.";
-  return o.roleCount > 1 ? "Nobody beats him in these roles." : "Nobody beats him in this role.";
+  if (t.bar === null) return o.realistic ? "Nobody within your limits is rated 15+ here." : "Nobody elsewhere is rated 15+ here.";
+  const who = t.who ?? `your best at ${t.position}`;
+  if (o.realistic) return `No one within your limits is better than ${who}.`;
+  const rlist = targetRoles(t);
+  if (rlist.length === 0) return t.who ? `No one elsewhere is better than ${who} here.` : `No one elsewhere is better than ${who}.`;
+  if (rlist.length > 1) return `No one elsewhere is better than ${who} in these roles.`;
+  return t.picked ? `No one elsewhere is better than ${who} as ${rlist[0]}.` : `No one elsewhere is better than ${who} in his role (${rlist[0]}).`;
 }
 
 /** "+0.7": how far above the starter a player scores; nothing when the slot has no starter. */

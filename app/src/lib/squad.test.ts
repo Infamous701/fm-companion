@@ -2,7 +2,7 @@ import type { DepthEntry, OtherPosition, SlotPick } from "../bindings";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MONEY, type MoneySetting } from "./money";
 import { POSITION_SPOTS } from "./pitch";
-import { awayCount, awayText, awayTitle, bestAtHome, NO_XI_TEXT, noXiPicked, NOT_PICKED_TEXT, notPicked, loanedInText, loanedInTitle, filterDepth, coverLabel, DEPTH_SHOWN, depthEntryTeamLabel, depthRows, depthTeamGroups, filterDepthByStatus, filterDepthByTeams, keepSlot, ageFromText, emptyTargetsText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_DEPTH_STATUS, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, targetPlayersAsk, TARGETS_SHOWN, toggleDepthTeam, toggleRole, limitsKey, limitAmount, limitText, unreadBudgetNote, OPTION_MODES, savedLabel, scoreHeading, tacticSourceText, shortRoleName, slotEmptyText, slotSpots, sortDepth, SQUAD_VIEWS, suggestedLimits } from "./squad";
+import { awayCount, awayText, awayTitle, bestAtHome, NO_XI_TEXT, noXiPicked, NOT_PICKED_TEXT, notPicked, loanedInText, loanedInTitle, filterDepth, coverLabel, DEPTH_SHOWN, depthEntryTeamLabel, depthRows, depthTeamGroups, filterDepthByStatus, filterDepthByTeams, keepSlot, ageFromText, emptyTargetsText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_DEPTH_STATUS, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, targetPlayersAsk, TARGETS_SHOWN, toggleDepthTeam, toggleRole, limitsKey, limitAmount, limitText, unreadBudgetNote, OPTION_MODES, savedLabel, scoreHeading, tacticSourceText, shortRoleName, slotEmptyText, slotSpots, sortDepth, SQUAD_VIEWS, suggestedLimits, type Target } from "./squad";
 
 describe("slotSpots", () => {
   it("puts a lone position on its spot", () => {
@@ -286,14 +286,22 @@ describe("filters on the targets", () => {
     expect(isTargetFilters({ ...NO_FILTERS, min_age: 25, max_age: 20 })).toBe(false);
   });
   it("blames the filters for an empty list only when someone would show without them", () => {
-    const base = { filtered: false, bar: 15.9, realistic: false, roleCount: 0 };
+    const any: Target = { position: "GK", role: null, roles: [], bar: 15.9, who: "Rose" };
+    const base = { filtered: false, target: any, realistic: false };
+    const nng = "No-Nonsense Goalkeeper";
     expect(emptyTargetsText({ ...base, filtered: true })).toBe("Nobody matches these filters.");
-    expect(emptyTargetsText(base)).toBe("Nobody elsewhere beats him.");
-    expect(emptyTargetsText({ ...base, realistic: true })).toBe("Nobody within your limits beats him.");
-    expect(emptyTargetsText({ ...base, roleCount: 1 })).toBe("Nobody beats him in this role.");
-    expect(emptyTargetsText({ ...base, roleCount: 2 })).toBe("Nobody beats him in these roles.");
-    expect(emptyTargetsText({ ...base, bar: null })).toBe("Nobody elsewhere is rated 15+ here.");
-    expect(emptyTargetsText({ ...base, bar: null, realistic: true })).toBe("Nobody within your limits is rated 15+ here.");
+    expect(emptyTargetsText(base)).toBe("No one elsewhere is better than Rose here.");
+    expect(emptyTargetsText({ ...base, realistic: true })).toBe("No one within your limits is better than Rose.");
+    expect(emptyTargetsText({ ...base, target: { ...any, role: nng, roles: [nng] } })).toBe(
+      "No one elsewhere is better than Rose in his role (No-Nonsense Goalkeeper).",
+    );
+    expect(emptyTargetsText({ ...base, target: { ...any, role: nng, roles: [nng], picked: true } })).toBe(
+      "No one elsewhere is better than Rose as No-Nonsense Goalkeeper.",
+    );
+    expect(emptyTargetsText({ ...base, target: { ...any, roles: [nng, "Goalkeeper"] } })).toBe("No one elsewhere is better than Rose in these roles.");
+    expect(emptyTargetsText({ ...base, target: { ...any, who: null } })).toBe("No one elsewhere is better than your best at GK.");
+    expect(emptyTargetsText({ ...base, target: { ...any, bar: null } })).toBe("Nobody elsewhere is rated 15+ here.");
+    expect(emptyTargetsText({ ...base, target: { ...any, bar: null }, realistic: true })).toBe("Nobody within your limits is rated 15+ here.");
   });
   it("offers wonderkids, contract ending, transfer listed, loan listed and fit only", () => {
     expect(FILTER_TOGGLES.map((t) => t.label)).toEqual(["Wonderkids", "Contract ending", "Transfer listed", "Loan listed", "Fit only"]);
