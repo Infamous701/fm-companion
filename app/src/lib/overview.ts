@@ -111,9 +111,48 @@ export type Replacements = {
   out: string[];
   /** Fit-only XI players who are not in the all-players XI. */
   in: string[];
-  /** One-for-one pairs, in slot order, only when the two lists are the same length. */
+  /** One-for-one pairs in the injured players' slot order, only when the two lists are the same length and every
+   *  injured player has a newcomer near his slot (see `pairReplacements`). */
   pairs: { out: string; in: string }[] | null;
 };
+
+/** A position's area, as the Injuries card groups them (`area_of` in `fm-store` `squad_overview.rs`). */
+function areaOf(position: string): string | null {
+  if (position === "GK") return "GK";
+  if (["DL", "DC", "DR", "WBL", "WBR", "SW"].includes(position)) return "DEF";
+  if (["DM", "ML", "MC", "MR"].includes(position)) return "MID";
+  if (["AML", "AMC", "AMR", "ST"].includes(position)) return "ATT";
+  return null;
+}
+
+/**
+ * Pairs each injured player with the newcomer nearest his slot: the one now in his slot, else one at his position,
+ * else one in his area (GK / DEF / MID / ATT); a single injured player and newcomer left over pair with each other.
+ * Null when two or more are left unmatched, since any pairing would be a guess.
+ */
+function pairReplacements(out: FormationSlot[], incoming: FormationSlot[]): [FormationSlot, FormationSlot][] | null {
+  const free = new Set(incoming);
+  const match = new Map<FormationSlot, FormationSlot>();
+  const passes: ((o: FormationSlot, n: FormationSlot) => boolean)[] = [
+    (o, n) => o.index === n.index,
+    (o, n) => o.position === n.position,
+    (o, n) => areaOf(o.position) !== null && areaOf(o.position) === areaOf(n.position),
+  ];
+  for (const same of passes) {
+    for (const o of out) {
+      if (match.has(o)) continue;
+      const n = incoming.find((c) => free.has(c) && same(o, c));
+      if (n) {
+        match.set(o, n);
+        free.delete(n);
+      }
+    }
+  }
+  const left = out.filter((o) => !match.has(o));
+  if (left.length === 1 && free.size === 1) match.set(left[0], [...free][0]);
+  else if (left.length > 0) return null;
+  return out.map((o) => [o, match.get(o)!]);
+}
 
 /**
  * Who drops out injured and who comes in, by player rather than slot: the solver reassigns the whole XI, so a fit
@@ -125,10 +164,11 @@ export function replacements(all: FormationFit, fit: FormationFit): Replacements
   const allUids = bestXiUids(all);
   const fitUids = bestXiUids(fit);
   const label = (s: FormationSlot) => s.short_name ?? s.name ?? "";
-  const out = all.slots.filter((s) => s.uid !== null && !fitUids.has(s.uid) && s.injury === "injured").map(label);
-  const incoming = fit.slots.filter((s) => s.uid !== null && !allUids.has(s.uid)).map(label);
-  const pairs = out.length === incoming.length ? out.map((o, i) => ({ out: o, in: incoming[i] })) : null;
-  return { out, in: incoming, pairs };
+  const out = all.slots.filter((s) => s.uid !== null && !fitUids.has(s.uid) && s.injury === "injured");
+  const incoming = fit.slots.filter((s) => s.uid !== null && !allUids.has(s.uid));
+  const paired = out.length === incoming.length ? pairReplacements(out, incoming) : null;
+  const pairs = paired ? paired.map(([o, n]) => ({ out: label(o), in: label(n) })) : null;
+  return { out: out.map(label), in: incoming.map(label), pairs };
 }
 
 export function leagueRankText(league: LeagueBenchmark | null | undefined): string | null {

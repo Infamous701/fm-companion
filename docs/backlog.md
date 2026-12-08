@@ -13,17 +13,15 @@ day or so, **L** several days.
 
 Ranked. Pick from the top.
 
-1. **Best XI "Fit only" replacement pairs** (S) — `replacements()` in `app/src/lib/overview.ts` pairs "A (injured) →
-   B" by list order; with two or more injured starters a pair can name the wrong replacement. Pair by slot or position.
-2. **Season stats in the Player Profile** (M) — store xG, xA and minutes (migration 033; already decoded in `fm-scan`
+1. **Season stats in the Player Profile** (M) — store xG, xA and minutes (migration 033; already decoded in `fm-scan`
    `CompPlayerRecord`), expose them as Players filters/columns and in Top Performers, and add a Season stats card
    (this season and last, league vs. cup). → `docs/season-stats.md`
-3. **Condition and match sharpness** (M) — wire `player.condition` (`0x25C`, verified) and `player.match_sharpness`
+2. **Condition and match sharpness** (M) — wire `player.condition` (`0x25C`, verified) and `player.match_sharpness`
    (`0x258`, not checked against the game's labels) through `fm-scan` → `fm-store` → Players filters/columns, the
    profile and Squad Depth. Check sharpness labels in the game first. Jadedness (`+0x25A`) is in `docs/verification.md`.
-4. **Bug reporting from the app** (S–M) — a "Report a bug" / "Copy diagnostics" action (app version, FM version,
+3. **Bug reporting from the app** (S–M) — a "Report a bug" / "Copy diagnostics" action (app version, FM version,
    layout match, sanitized log lines; no personal data) opening the GitHub bug template. → `docs/release-plan.md` Phase 3
-5. **Public Windows release** (L) — bundling, `layouts/` as resources (or embedded), the updater, signing, `LICENSE`,
+4. **Public Windows release** (L) — bundling, `layouts/` as resources (or embedded), the updater, signing, `LICENSE`,
    README for users. → `docs/release-plan.md`
 
 ## 2. Features (deferred)

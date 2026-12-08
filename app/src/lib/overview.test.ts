@@ -95,6 +95,53 @@ describe("overview logic", () => {
     const fitXi = fit("4-3-3", [slot(0, 1, "Keeper", "GK"), slot(1, 4, "NewWing", "AML"), slot(2, 2, "Wing", "ST")]);
     expect(replacements(allXi, fitXi)).toEqual({ out: ["Nine"], in: ["NewWing"], pairs: [{ out: "Nine", in: "NewWing" }] });
   });
+  it("pairs each injured player with the newcomer in his area, not by list order", () => {
+    // DL and ST injured; the fit DC slides to DL and the winger to ST, so the newcomers land at AML and DC:
+    // by list order Robbo -> Jota and Salah -> Quansah, which is wrong
+    const allXi = fit("4-3-3", [
+      slot(0, 1, "Keeper", "GK"),
+      slot(1, 2, "Robbo", "DL", "injured"),
+      slot(2, 3, "Gakpo", "AML"),
+      slot(3, 4, "Gomez", "DC"),
+      slot(4, 5, "Salah", "ST", "injured"),
+    ]);
+    const fitXi = fit("4-3-3", [
+      slot(0, 1, "Keeper", "GK"),
+      slot(1, 4, "Gomez", "DL"),
+      slot(2, 6, "Jota", "AML"),
+      slot(3, 7, "Quansah", "DC"),
+      slot(4, 3, "Gakpo", "ST"),
+    ]);
+    expect(replacements(allXi, fitXi)).toEqual({
+      out: ["Robbo", "Salah"],
+      in: ["Jota", "Quansah"],
+      pairs: [
+        { out: "Robbo", in: "Quansah" },
+        { out: "Salah", in: "Jota" },
+      ],
+    });
+  });
+  it("prefers the newcomer in the injured player's own slot, then his position", () => {
+    const allXi = fit("4-4-2", [slot(0, 1, "A", "MC", "injured"), slot(1, 2, "B", "DM", "injured"), slot(2, 3, "Fit", "MC")]);
+    const fitXi = fit("4-4-2", [slot(0, 3, "Fit", "MC"), slot(1, 4, "NewMc", "DM"), slot(2, 5, "NewDm", "MC")]);
+    // A's slot now holds a fit player; the newcomer at MC is NewDm (slot 2), B's own slot holds NewMc
+    expect(replacements(allXi, fitXi)).toMatchObject({
+      pairs: [
+        { out: "A", in: "NewDm" },
+        { out: "B", in: "NewMc" },
+      ],
+    });
+  });
+  it("lists rather than pairs when two or more are left without a newcomer in their area", () => {
+    const allXi = fit("4-4-2", [
+      slot(0, 1, "A", "DL", "injured"),
+      slot(1, 2, "B", "DR", "injured"),
+      slot(2, 3, "C", "DM"),
+      slot(3, 4, "D", "MC"),
+    ]);
+    const fitXi = fit("4-4-2", [slot(0, 3, "C", "DL"), slot(1, 4, "D", "DR"), slot(2, 5, "E", "DM"), slot(3, 6, "F", "MC")]);
+    expect(replacements(allXi, fitXi)).toEqual({ out: ["A", "B"], in: ["E", "F"], pairs: null });
+  });
   it("lists rather than pairs when the counts differ, and leaves out fit players dropped", () => {
     const allXi = fit("4-4-2", [
       slot(0, 1, "A", "ST", "injured"),
