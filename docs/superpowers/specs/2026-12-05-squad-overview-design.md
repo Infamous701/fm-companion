@@ -168,6 +168,9 @@ First team; wages per week in the user's wage period setting (`lib/money.ts`).
 - Columns: name, team, age, position, CA, 3Y (forecast CA), PA; Injured / On loan tags. Players out on loan at other
   clubs are included and tagged (they are still the club's youth).
 - "See all →": the Players list filtered to the club, age ≤ 21, sorted by PA.
+- *(2026-12-09: the card is the club's own players only, so players it has on loan from other clubs are left out, and
+  See all filters on "Contracted to" the club (`contracted_to_uid`), so it lists the players out on loan too and
+  matches the card.)*
 
 ### Card: Top Performers (stage 3)
 

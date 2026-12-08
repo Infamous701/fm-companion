@@ -495,6 +495,10 @@ const PLAYER_COLS: &[Col] = &[
     colc("loan_from", "Loaned from", "Contract", Text, "(SELECT lf.name FROM club lf WHERE lf.club_uid = co.loan_from_club_uid)"),
     colc("loan_until", "Loan ends", "Contract", Date, "co.loan_until"),
     colc("loan_from_club_uid", "Loaned from club id (internal)", "Contract", Number, "co.loan_from_club_uid"),
+    // the club that holds his contract: the club he is on loan from, else the club he plays for, so a club's players
+    // can be listed together with those out on loan (the Squad Overview's Best Youth "See all")
+    colc("contracted_to", "Contracted to", "Contract", Text, "COALESCE((SELECT lf.name FROM club lf WHERE lf.club_uid = co.loan_from_club_uid), cl.name)"),
+    colc("contracted_to_uid", "Contracted to club id (internal)", "Contract", Number, "COALESCE(co.loan_from_club_uid, co.club_uid)"),
     colc("division", "Division", "Contract", Text, "comp.name"),
     colc("team_type", "Team type (0 first team)", "Contract", Number, "t.team_type"),
     // The national team that lists the player: the senior one first, then the oldest age level (schema version 12).
@@ -2260,7 +2264,7 @@ impl Store {
         const PERSON_FAME: &str = "COALESCE((SELECT world_reputation FROM player WHERE player.person_uid = person.person_uid),
                                             (SELECT world_reputation FROM staff WHERE staff.person_uid = person.person_uid), 0)";
         let (table, column, fame) = match (subject, field) {
-            (Subject::Club, "name") | (_, "club") | (Subject::Player, "loan_from") => ("club", "name", CLUB_FAME),
+            (Subject::Club, "name") | (_, "club") | (Subject::Player, "loan_from" | "contracted_to") => ("club", "name", CLUB_FAME),
             (Subject::Club, "short_name") => ("club", "short_name", CLUB_FAME),
             (_, "nation") => ("nation", "name", "0"),
             (_, "nation_code") => ("nation", "short_name", "0"),

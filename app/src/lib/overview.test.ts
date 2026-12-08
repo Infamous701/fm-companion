@@ -252,6 +252,9 @@ describe("overview logic", () => {
     expect(contractsSeeAll(676).filters).toContainEqual({ field: "team_type", op: "eq", value: 0 });
     expect(contractsSeeAll(676).columns).toEqual(["wage", "expires"]);
     expect(youthSeeAll(676).filters).toContainEqual({ field: "age", op: "lte", value: 21 });
+    // the club's players out on loan too, as on the card
+    expect(youthSeeAll(676).filters).toContainEqual({ field: "contracted_to_uid", op: "eq", value: 676 });
+    expect(youthSeeAll(676).filters.some((f) => f.field === "club_uid")).toBe(false);
     expect(youthSeeAll(676).sort).toEqual({ field: "pa", desc: true });
     expect(injuriesSeeAll(676)).toEqual({
       filters: [

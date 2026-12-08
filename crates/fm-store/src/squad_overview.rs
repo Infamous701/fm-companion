@@ -15,7 +15,8 @@ const EXPIRING_MONTHS: i64 = 12;
 const TOP_WAGES: usize = 5;
 /// Best Youth list length.
 const YOUTH_LIMIT: usize = 10;
-/// Best Youth: the club's players up to this age, in any team (first team included) or out on loan.
+/// Best Youth: the club's own players up to this age, in any team (first team included) or out on loan; not players
+/// it has on loan from other clubs (the same players as its "See all", contracted to the club).
 const YOUTH_MAX_AGE: i64 = 21;
 /// Top Performers list length.
 const PERFORMERS_LIMIT: usize = 10;
@@ -171,7 +172,8 @@ impl Store {
                     COALESCE(NULLIF(pe.common_name, ''), NULLIF(pe.last_name, ''), pe.display_name),
                     COALESCE(p.best_position, ''), {age}, t.team_type,
                     p.current_ability, p.potential_ability, p.forecast_ca,
-                    c.weekly_wage, c.expires_on, c.club_uid, cl.name, {INJURY_ROW}
+                    c.weekly_wage, c.expires_on, c.club_uid, cl.name, {INJURY_ROW},
+                    c.loan_from_club_uid
              FROM contract c
              JOIN player p ON p.person_uid = c.person_uid
              JOIN person pe ON pe.person_uid = c.person_uid
@@ -181,7 +183,8 @@ impl Store {
             age = crate::query::age_expr(&today),
             INJURY_ROW = crate::query::INJURY_ROW
         ))?;
-        // (player, at the club, i.e. not out on loan)
+        // (player, at the club, i.e. not out on loan), and the players the club has on loan from other clubs
+        let mut loaned_in = std::collections::HashSet::new();
         let rows: Vec<(OverviewPlayer, bool)> = st
             .query_map(params![club_uid], |r| {
                 // a contract found through its lending club may name no club (NULL): not at the club, no error
@@ -206,8 +209,17 @@ impl Store {
                     injury_return,
                     injury_fit: r.get(15)?,
                 };
-                Ok((p, at_club))
+                let from: Option<u32> = r.get(16)?;
+                Ok((p, at_club, from.is_some_and(|f| f != club_uid)))
             })?
+            .map(|row| {
+                row.map(|(p, here, borrowed)| {
+                    if borrowed {
+                        loaned_in.insert(p.uid);
+                    }
+                    (p, here)
+                })
+            })
             .collect::<rusqlite::Result<_>>()?;
 
         let at_club = || rows.iter().filter(|(_, here)| *here).map(|(p, _)| p);
@@ -249,7 +261,7 @@ impl Store {
 
         let mut youth: Vec<&OverviewPlayer> = rows
             .iter()
-            .filter(|(p, _)| p.age.is_some_and(|a| a <= YOUTH_MAX_AGE))
+            .filter(|(p, _)| p.age.is_some_and(|a| a <= YOUTH_MAX_AGE) && !loaned_in.contains(&p.uid))
             .map(|(p, _)| p)
             .collect();
         youth.sort_by(|a, b| b.pa.cmp(&a.pa).then(b.ca.cmp(&a.ca)).then(a.uid.cmp(&b.uid)));

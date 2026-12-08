@@ -233,6 +233,10 @@ export interface MyClub {
 
 export function describeFilter(f: Filter, def: FieldDef, money: MoneySetting, myClub: MyClub | null = null): string {
   if (def.key === "club_uid" && f.op === "eq" && myClub && f.value === myClub.uid) return myClub.name ? `My team: ${myClub.name}` : "My team";
+  // the club's players wherever they play (Best Youth's "See all")
+  if (def.key === "contracted_to_uid" && f.op === "eq" && myClub && f.value === myClub.uid) {
+    return myClub.name ? `My team, incl. out on loan: ${myClub.name}` : "My team, incl. out on loan";
+  }
   if (def.key === "club_uid" && f.op === "ne" && myClub && f.value === myClub.uid) {
     return myClub.name ? `Exclude my team: ${myClub.name}` : "Exclude my team";
   }

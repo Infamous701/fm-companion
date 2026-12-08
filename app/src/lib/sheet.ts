@@ -137,7 +137,7 @@ export function boundPlaceholder(def: FieldDef, bound: Bound): string {
 /** An injury's name and dates: columns only. */
 const INJURY_DETAIL = ["injury_name", "injury_return", "injury_fit"];
 
-export const HIDDEN_FIELDS = new Set(["left_foot", "right_foot", "pos.SW", "nation_code", "kind", "club_uid", "loan_from_club_uid", "team_type", "female", ...INJURY_DETAIL]);
+export const HIDDEN_FIELDS = new Set(["left_foot", "right_foot", "pos.SW", "nation_code", "kind", "club_uid", "loan_from_club_uid", "contracted_to_uid", "team_type", "female", ...INJURY_DETAIL]);
 
 /** The fields to offer in the sheet and the command bar. */
 export const selectableFields = (defs: FieldDef[]): FieldDef[] => defs.filter((d) => !HIDDEN_FIELDS.has(d.key));

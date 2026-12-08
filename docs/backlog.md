@@ -91,7 +91,6 @@ Ranked. Pick from the top.
 ## 3. Bugs and minors
 
 ### Correctness
-- **Best Youth "See all" count** — the card includes players out on loan; its Players list (club, age ≤ 21) cannot.
 - **Season stats edge cases** — a same-size stale `player_stats_hist_dt.cmt` would read as wrong numbers (only caught
   when over 10% of offsets miss); a player loaned out last season has his loan club's line under that club;
   continental and international competition `kind` values not seen yet (any non-zero counts as competitive).
