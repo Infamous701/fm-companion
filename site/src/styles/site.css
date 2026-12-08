@@ -100,7 +100,9 @@ main { padding: 40px 0 72px; }
 
 /* Buttons: a chalk-white card for the main action, hand-written links for the rest. */
 .button { display: inline-flex; align-items: center; gap: 10px; padding: 12px 22px; border-radius: 6px; font-weight: 700; text-decoration: none; border: 2px solid var(--chalk-line); background: transparent; color: var(--chalk); }
-.button.primary { background: var(--chalk); color: var(--board-deep); border-color: var(--chalk); box-shadow: var(--shadow); transform: rotate(-1deg); }
+.button.primary { background: var(--chalk); color: var(--board-deep); border-color: var(--chalk); box-shadow: var(--shadow); }
+.hero .button.primary,
+.closing .button.primary { transform: rotate(-1deg); }
 .button.primary:hover { background: var(--chalk-yellow); border-color: var(--chalk-yellow); }
 .link-hand { font-family: "Caveat Variable", cursive; font-weight: 700; font-size: 1.45rem; color: var(--chalk); text-decoration: none; }
 .link-hand:hover { color: var(--chalk-yellow); }
@@ -168,6 +170,7 @@ main { padding: 40px 0 72px; }
 .sticky-blue { background: var(--note-blue); }
 .sticky-pink { background: var(--note-pink); }
 .sticky a { color: var(--ink); text-decoration-color: var(--ink); }
+.sticky :focus-visible { outline-color: var(--ink); }
 .sticky p { margin: 0; font-size: 0.97rem; }
 .sticky .note-title { font-family: "Caveat Variable", cursive; font-weight: 700; font-size: 1.7rem; line-height: 1.05; margin-bottom: 4px; }
 @media (min-width: 760px) { .sticky { transform: rotate(var(--tilt, 0deg)); } }
@@ -181,14 +184,14 @@ main { padding: 40px 0 72px; }
 }
 .feature .chalk-h { margin-bottom: 0.6em; }
 
-/* A picture pinned to the board with a strip of tape; tilted only on wide screens. */
+/* A picture pinned to the board with a strip of tape; tilted on the home page, on wide screens only. */
 .pinned { position: relative; margin: 0; min-width: 0; }
 .pinned-shot img { border-radius: 3px; box-shadow: var(--shadow-deep); }
 .pinned-diagram { border: 2px dashed var(--chalk-line); border-radius: 8px; padding: 20px; max-width: 520px; width: 100%; justify-self: center; }
 .tape { position: absolute; top: -10px; left: 50%; width: 96px; height: 22px; margin-left: -48px; background: var(--note-yellow); opacity: 0.75; transform: rotate(-3deg); box-shadow: var(--shadow); z-index: 1; }
 @media (min-width: 760px) {
-  .pinned { transform: rotate(1.2deg); }
-  .feature.flip .pinned { transform: rotate(-1.2deg); }
+  .home .pinned { transform: rotate(1.2deg); }
+  .home .feature.flip .pinned { transform: rotate(-1.2deg); }
 }
 
 .chalk-diagram { width: 100%; height: auto; display: block; stroke-linecap: round; stroke-linejoin: round; }
@@ -199,11 +202,11 @@ main { padding: 40px 0 72px; }
 .cd-fill { fill: var(--chalk); }
 .cd-text { font-family: "Caveat Variable", cursive; font-weight: 700; font-size: 19px; fill: var(--chalk-yellow); }
 
-/* Inner pages: calmer than the home page, no tilt. */
-.install .sticky { max-width: 680px; }
-.install .sticky h2 { font-size: 1.6rem; }
-.install .sticky ol { margin: 0; padding-left: 1.3em; }
-.install .sticky li { margin-bottom: 0.5em; }
-.install .sticky code { background: transparent; border-color: var(--ink); color: var(--ink); }
+/* Inner pages: calmer than the home page, no tilt. The download files and checksums sit on a note. */
+.files .sticky { max-width: 760px; }
+.files .sticky h2 { font-size: 1.6rem; }
+.files .sticky .muted { color: var(--ink); }
+.files .sticky code { background: transparent; border-color: var(--ink); color: var(--ink); }
+.files .sticky .file-list li { border-color: var(--ink); }
 .faq h2.chalk-h { margin-bottom: 0.7em; }
 .closing .hand { margin-left: auto; margin-right: auto; }

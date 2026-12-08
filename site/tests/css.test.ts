@@ -76,3 +76,20 @@ describe("colours", () => {
     expect(failing).toEqual([]);
   });
 });
+
+describe("tactics board details", () => {
+  const css = readFileSync(join(SRC, "styles", "site.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+
+  it("tilts things only on the home page (inner pages stay calm)", () => {
+    // A sticky note tilts by its own --tilt (0 unless a page asks), hand-writing and tape always lean a little.
+    const allowed = /^(\.home\b|\.hero\b|\.closing\b|\.hand\b|\.tape\b|\.sticky\b)/;
+    const offenders = [...css.matchAll(/([^{}]+)\{[^{}]*rotate\(/g)]
+      .flatMap((m) => m[1].split(",").map((s) => s.trim()))
+      .filter((sel) => !allowed.test(sel));
+    expect(offenders).toEqual([]);
+  });
+
+  it("keeps the focus ring visible on sticky notes", () => {
+    expect(css).toMatch(/\.sticky :focus-visible\s*\{[^}]*outline-color:\s*var\(--ink\)/);
+  });
+});

@@ -64,6 +64,14 @@ describe.skipIf(!built || offer === null)("downloads once a release is offered",
     expect(text).not.toContain("Coming soon");
     if (offer!.release.prerelease) expect(text).toContain("Beta");
   });
+
+  it("puts the files and checksums on a sticky card", () => {
+    const text = html("download/index.html");
+    const card = text.slice(text.indexOf('class="sticky'));
+    expect(text).toContain('class="sticky');
+    expect(card).toContain("SHA-256");
+    expect(card).toContain(offer!.exe.sha256);
+  });
 });
 
 /** Frontmatter fields of every Markdown file in a content folder. */
@@ -224,13 +232,6 @@ describe.skipIf(!built)("inner pages on the board", () => {
     "%s has a hand-written kicker",
     (page) => expect(handTexts(html(page)).length).toBeGreaterThan(0),
   );
-
-  it("puts the install steps on a sticky card", () => {
-    const text = html("download/index.html");
-    const card = text.slice(text.indexOf('class="sticky'));
-    expect(text).toContain('class="sticky');
-    expect(card.indexOf("Run anyway")).toBeGreaterThan(0);
-  });
 
   it("gives the FAQ chalk headings", () => {
     const main = html("faq/index.html").split("<main>")[1]?.split("</main>")[0] ?? "";
