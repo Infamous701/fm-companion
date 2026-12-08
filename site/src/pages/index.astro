@@ -1,8 +1,38 @@
 ---
+import { getCollection, render } from "astro:content";
 import Base from "../layouts/Base.astro";
 import DownloadButton from "../components/DownloadButton.astro";
+import SafetyStrip from "../components/SafetyStrip.astro";
+import FeatureSection from "../components/FeatureSection.astro";
+
+const highlights = (await getCollection("features", (f) => f.data.highlight)).sort((a, b) => a.data.order - b.data.order);
+const rendered = await Promise.all(highlights.map(async (f) => ({ f, Content: (await render(f)).Content })));
 ---
 
-<Base title="FM Companion" description="Search, compare and plan your Football Manager save outside the game.">
-  <div class="wrap"><h1>FM Companion</h1><DownloadButton /></div>
+<Base title="FM Companion" description="Search, compare and plan your Football Manager save outside the game. A free, read-only companion app for Windows.">
+  <div class="wrap">
+    <section class="hero">
+      <p class="eyebrow">For Football Manager 27 · Windows</p>
+      <h1>Search, compare and plan your Football Manager save outside the game</h1>
+      <p class="lead">
+        FM Companion reads your running save and gives you a fast, filterable view of every player, staff member and
+        club, with tools to find signings, compare them and plan your squad.
+      </p>
+      <DownloadButton />
+      <p><a href="/features">See every feature →</a></p>
+    </section>
+
+    <SafetyStrip />
+
+    {rendered.map(({ f, Content }) => (
+      <FeatureSection id={f.id} title={f.data.title} summary={f.data.summary} image={f.data.image} imageAlt={f.data.imageAlt} href={`/features#${f.id}`}>
+        <Content />
+      </FeatureSection>
+    ))}
+
+    <section class="closing">
+      <h2>Try it on your save</h2>
+      <DownloadButton />
+    </section>
+  </div>
 </Base>

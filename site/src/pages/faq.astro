@@ -1,0 +1,78 @@
+---
+import Base from "../layouts/Base.astro";
+import { feedbackUrl } from "../lib/links";
+---
+
+<Base title="FAQ" description="Is FM Companion safe, why Windows warns on install, what happens after a game update, and more.">
+  <div class="wrap prose faq">
+    <h1>Questions</h1>
+
+    <section id="safe">
+      <h2>Is it safe? Can it change or corrupt my save?</h2>
+      <p>
+        It cannot change your save. FM Companion opens the game with read-only access and copies what it reads into its
+        own database. It never writes to the game's memory, never injects anything into the game and never touches
+        your save files or any game file. If a read fails halfway, it throws that read away and keeps your last one.
+      </p>
+      <p>Football Manager's career mode is single-player, and FM Companion is meant for that.</p>
+    </section>
+
+    <section id="windows-warning">
+      <h2>Why does Windows warn me when I install it?</h2>
+      <p>
+        Windows SmartScreen warns about any program that is not code-signed and that few people have downloaded yet.
+        Signing costs money every year, so the beta is not signed. Click <strong>More info</strong>, then
+        <strong>Run anyway</strong>. If you want to be sure the file is the one published here, compare its SHA-256
+        with the one on the <a href="/download">download page</a>.
+      </p>
+    </section>
+
+    <section id="game-updates">
+      <h2>What happens after a Football Manager update?</h2>
+      <p>
+        A game update can move the data the app reads. When FM Companion meets a game version it has not been checked
+        with, it says so with an amber "New game version" banner. If it can still read the game it carries on; if it
+        can't, it keeps your last read and writes nothing. A new version of the app fixes it, usually soon after the
+        update.
+      </p>
+    </section>
+
+    <section id="stores">
+      <h2>Does it work with Steam, Epic and Xbox / Game Pass?</h2>
+      <p>
+        It is built and tested on the Xbox / Game Pass version of FM27. Steam and Epic should work the same way, and
+        the beta is partly about confirming that. If yours doesn't work, please <a href={feedbackUrl("bug")}>report it</a>
+        and say which store you play on.
+      </p>
+    </section>
+
+    <section id="data">
+      <h2>Where does it keep its data?</h2>
+      <p>
+        In its own folder under your Windows user profile (AppData). It keeps one database file with what it read from
+        your saves, your shortlists and notes, plus a log file. Nothing leaves your PC. Uninstalling removes the app;
+        you can delete that folder too if you want to remove your data.
+      </p>
+    </section>
+
+    <section id="photos">
+      <h2>Why don't I see player photos?</h2>
+      <p>
+        FM Companion shows the same pictures the game does, read from the graphics packs (faces, logos, flags) in your
+        Football Manager graphics folder, usually
+        <code>Documents\Sports Interactive\Football Manager 27\graphics</code>. It doesn't include any pictures itself.
+        Without packs it shows a plain silhouette. If your packs are somewhere else, pick the folder in the app's
+        Settings.
+      </p>
+    </section>
+
+    <section id="report">
+      <h2>How do I report a bug?</h2>
+      <p>
+        Use the <a href={feedbackUrl("bug")}>bug report form</a> on GitHub (a free GitHub account is needed). Say which
+        version of the app and of FM you use, and what happened. Reports are public, so don't paste personal details.
+        You can also <a href={feedbackUrl("feature")}>request a feature</a>.
+      </p>
+    </section>
+  </div>
+</Base>

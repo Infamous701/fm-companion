@@ -97,3 +97,44 @@ describe.skipIf(!built)("features and changelog", () => {
     }
   });
 });
+
+export const FAQ_QUESTIONS = [
+  "Is it safe? Can it change or corrupt my save?",
+  "Why does Windows warn me when I install it?",
+  "What happens after a Football Manager update?",
+  "Does it work with Steam, Epic and Xbox / Game Pass?",
+  "Where does it keep its data?",
+  "Why don't I see player photos?",
+  "How do I report a bug?",
+];
+
+describe.skipIf(!built)("home page and FAQ", () => {
+  it("puts the hero, download, safety strip and features in that order", () => {
+    const text = html("index.html");
+    const order = ["<h1", "download-cta", 'class="safety', 'class="feature'].map((n) => text.indexOf(n));
+    expect(order.every((i) => i >= 0), JSON.stringify(order)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("says the app is read-only, offline and unsigned", () => {
+    const text = html("index.html");
+    const start = text.indexOf('class="safety"');
+    const strip = text.slice(start, text.indexOf("</section>", start)).toLowerCase();
+    expect(start).toBeGreaterThanOrEqual(0);
+    for (const word of ["read-only", "offline", "smartscreen"]) expect(strip, word).toContain(word);
+  });
+
+  it("answers every FAQ question", () => {
+    const headings = [...html("faq/index.html").matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((m) =>
+      m[1].replace(/&#39;/g, "'"),
+    );
+    for (const q of FAQ_QUESTIONS) expect(headings).toContain(q);
+  });
+
+  it("gives every page a title and description", () => {
+    for (const page of pages()) {
+      expect(html(page), page).toMatch(/<title>[^<]+<\/title>/);
+      expect(html(page), page).toMatch(/<meta name="description" content="[^"]+"/);
+    }
+  });
+});
