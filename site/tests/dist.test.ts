@@ -157,3 +157,39 @@ describe.skipIf(!built)("home page and FAQ", () => {
     }
   });
 });
+
+/** Text of every element whose class list includes `hand`, tags stripped. */
+export function handTexts(text: string): string[] {
+  return [...text.matchAll(/<(\w+)[^>]*class="[^"]*\bhand\b[^"]*"[^>]*>([\s\S]*?)<\/\1>/g)].map((m) =>
+    m[2].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(),
+  );
+}
+
+describe.skipIf(!built)("tactics board home", () => {
+  it("opens with the team talk and the headline", () => {
+    const text = html("index.html");
+    expect(text).toMatch(/today(?:'|&#39;)s team talk/);
+    expect(text).toContain("Know your squad better than your assistant does.");
+  });
+
+  it("draws the pitch in the hero", () => {
+    const text = html("index.html");
+    const hero = text.slice(text.indexOf('class="hero'), text.indexOf('class="safety'));
+    expect(hero).toMatch(/<svg\b/);
+  });
+
+  it("makes the safety strip three sticky notes", () => {
+    const text = html("index.html");
+    const start = text.indexOf('class="safety"');
+    const strip = text.slice(start, text.indexOf("</section>", start));
+    expect(strip.match(/class="sticky\b/g)?.length).toBe(3);
+    const words = strip.replace(/<[^>]+>/g, " ").toLowerCase();
+    for (const w of ["read-only", "offline", "smartscreen"]) expect(words, w).toContain(w);
+  });
+
+  it("keeps hand-writing to short accents", () => {
+    for (const page of pages()) {
+      for (const t of handTexts(html(page))) expect(t.length, `${page}: ${t}`).toBeLessThanOrEqual(60);
+    }
+  });
+});

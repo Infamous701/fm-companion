@@ -149,3 +149,30 @@ main { padding: 40px 0 72px; }
 
 .faq section { scroll-margin-top: 16px; }
 .faq h2 { font-size: 1.45rem; }
+
+/* Home hero: the framed board, text left, chalk pitch right. */
+.hero.board-frame { max-width: none; display: grid; gap: 24px; align-items: center; margin-bottom: 32px; }
+@media (min-width: 900px) { .hero.board-frame { grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); } }
+.hero-sub { color: var(--chalk-muted); font-size: 1.08rem; max-width: 520px; }
+.hero .download-cta { margin: 18px 0 14px; }
+.hero-pitch { min-width: 0; }
+
+/* The chalk pitch drawing. */
+.chalk-pitch { width: 100%; height: auto; display: block; stroke-linecap: round; }
+.cp-lines { stroke: var(--chalk); stroke-width: 2.2; opacity: 0.6; }
+.cp-players { fill: var(--chalk); }
+.cp-arrows { stroke: var(--chalk-yellow); stroke-width: 2.6; }
+.cp-weak { stroke: var(--chalk-red); stroke-width: 2.6; stroke-dasharray: 4 4; }
+.cp-label { font-family: "Caveat Variable", cursive; font-weight: 700; font-size: 21px; fill: var(--chalk-yellow); }
+.cp-label-red { fill: var(--chalk-red); }
+
+/* Sticky notes: paper on the board, dark ink. Tilted only on wide screens, so a phone never scrolls sideways. */
+.sticky { color: var(--ink); padding: 16px 18px; border-radius: 2px; box-shadow: var(--shadow); }
+.sticky-yellow { background: var(--note-yellow); }
+.sticky-blue { background: var(--note-blue); }
+.sticky-pink { background: var(--note-pink); }
+.sticky a { color: var(--ink); text-decoration-color: var(--ink); }
+.sticky p { margin: 0; font-size: 0.97rem; }
+.sticky .note-title { font-family: "Caveat Variable", cursive; font-weight: 700; font-size: 1.7rem; line-height: 1.05; margin-bottom: 4px; }
+@media (min-width: 760px) { .sticky { transform: rotate(var(--tilt, 0deg)); } }
+.safety { gap: 18px; margin: 8px 0 40px; }

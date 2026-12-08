@@ -1,0 +1,30 @@
+---
+/** A chalk drawing of half a team on a pitch: six players, two passing arrows and a circled weak spot.
+    With `labels`, hand-written notes point at the best XI and the thin position. Decorative: hidden from screen readers. */
+interface Props {
+  labels?: boolean;
+}
+
+const { labels = false } = Astro.props;
+---
+
+<svg class="chalk-pitch" viewBox="0 0 400 300" fill="none" aria-hidden="true" focusable="false">
+  <g class="cp-lines">
+    <rect x="10" y="10" width="380" height="280" rx="2" />
+    <line x1="200" y1="10" x2="200" y2="290" />
+    <circle cx="200" cy="150" r="40" />
+    <rect x="10" y="90" width="60" height="120" />
+    <rect x="330" y="90" width="60" height="120" />
+  </g>
+  <g class="cp-players">
+    <circle cx="60" cy="80" r="9" /><circle cx="60" cy="220" r="9" /><circle cx="130" cy="150" r="9" />
+    <circle cx="215" cy="95" r="9" /><circle cx="215" cy="205" r="9" /><circle cx="300" cy="150" r="9" />
+  </g>
+  <g class="cp-arrows">
+    <path d="M140 145 C 170 120, 190 110, 205 100" /><path d="M198 94 l9 4 l-6 8" />
+    <path d="M225 100 C 260 105, 280 125, 292 142" /><path d="M286 136 l8 8 l-10 3" />
+  </g>
+  <circle class="cp-weak" cx="215" cy="205" r="17" />
+  {labels && <text class="cp-label" x="232" y="66">your best XI</text>}
+  {labels && <text class="cp-label cp-label-red" x="238" y="250">thin here: 2 targets</text>}
+</svg>
