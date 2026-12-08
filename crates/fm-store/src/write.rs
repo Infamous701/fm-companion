@@ -692,8 +692,9 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         let mut player = tx.prepare(
             "INSERT INTO player (person_uid, current_ability, potential_ability, home_reputation,
                                  current_reputation, world_reputation, height_cm, left_foot, right_foot, morale,
-                                 value, value_is_estimate, best_position, forecast_ca, attrs_hash, roles_hash)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+                                 value, value_is_estimate, best_position, forecast_ca, attrs_hash, roles_hash,
+                                 condition, match_sharpness)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
         )?;
         let mut p_trait = tx.prepare("INSERT INTO player_trait (person_uid, bit, trait) VALUES (?1, ?2, ?3)")?;
         let mut p_injury = tx.prepare(
@@ -804,6 +805,8 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
                     prev_fca,
                     ah,
                     prev_rh,
+                    pl.condition,
+                    pl.match_sharpness,
                 ])?;
                 for (bit, name) in &pl.traits {
                     p_trait.execute(params![p.uid, bit, name])?;

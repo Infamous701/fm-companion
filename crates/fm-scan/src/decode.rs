@@ -163,6 +163,9 @@ pub fn read_names(mem: &dyn ProcessMemory, layout: &Layout, p: u64) -> Result<Na
     })
 }
 
+/// Condition and match sharpness are stored 0-10000 (100.00%).
+const FITNESS_MAX: u16 = 10_000;
+
 /// A game date (`fm_date`): a year and a day of that year.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FmDate {
@@ -261,6 +264,11 @@ pub struct PlayerRecord {
     /// His row in the season statistics index (`player.stats_row`); `None` when the layout has no such field or it
     /// cannot be read.
     pub stats_row: Option<u32>,
+    /// Condition, 0-10000 (FM shows it as a percentage; `player.condition`). `None` when the layout has no such field,
+    /// it cannot be read or is out of range.
+    pub condition: Option<u16>,
+    /// Match sharpness, 0-10000 (`player.match_sharpness`); `None` as for `condition`.
+    pub match_sharpness: Option<u16>,
     /// Unverified (layout says so): the field map's "Guide Value", whole pounds. Looks like the
     /// player's value (Mbappé £161.6M). `None` when the game stores its "not set" marker or the
     /// layout's not-for-sale marker.
@@ -527,6 +535,11 @@ pub fn decode_player(
     let traits = read_traits(mem, layout, r.p);
     let injuries = read_injuries(mem, layout, block);
     let stats_row = layout.field("player", "stats_row").ok().and_then(|f| mem.read_u32(block + f.offset.get()).ok());
+    let fitness = |name: &str| {
+        let f = layout.field("player", name).ok()?;
+        mem.read_u16(block + f.offset.get()).ok().filter(|v| *v <= FITNESS_MAX)
+    };
+    let (condition, match_sharpness) = (fitness("condition"), fitness("match_sharpness"));
 
     Ok(PlayerRecord {
         uid: r.uid,
@@ -554,6 +567,8 @@ pub fn decode_player(
         traits,
         injuries,
         stats_row,
+        condition,
+        match_sharpness,
         guide_value,
         not_for_sale,
         transfer_value,
@@ -675,6 +690,11 @@ mod tests {
         // and bit 48, which the layout does not name
         let at = p + o(&f, "person", "traits");
         f.w64(at, 1 << 19 | 1 << 43 | 1 << 48 | 1 << 58);
+        // condition 87.20% (Excellent), match sharpness 63.94%
+        let at = block + o(&f, "player", "condition");
+        f.w16(at, 8720);
+        let at = block + o(&f, "player", "match_sharpness");
+        f.w16(at, 6394);
 
         let r = PlayerRef { kind: "player", p, class_offset: off, uid: 4242, ca: 128, pa: 130 };
         (f, r)
@@ -701,6 +721,7 @@ mod tests {
         assert!(!rec.not_for_sale);
         assert_eq!((rec.intl_caps, rec.intl_goals), (Some(121), Some(85)));
         assert_eq!((rec.youth_caps, rec.youth_goals), (Some(14), Some(8)));
+        assert_eq!((rec.condition, rec.match_sharpness), (Some(8720), Some(6394)));
         // Named bits only, in bit order; bit 48 has no name in the layout and is skipped.
         assert_eq!(
             rec.traits,
@@ -740,6 +761,16 @@ mod tests {
         let at = r.p - r.class_offset + o(f, "player", "injuries");
         f.w64(at, list);
         list
+    }
+
+    #[test]
+    fn condition_or_sharpness_out_of_range_is_none() {
+        let (mut f, r) = one_player();
+        let at = r.p - r.class_offset + f.layout.field("player", "match_sharpness").unwrap().offset.get();
+        f.w16(at, 10_001);
+        let (mem, _) = f.build();
+        let rec = decode_player(&mem, &f.layout, &r).unwrap();
+        assert_eq!((rec.condition, rec.match_sharpness), (Some(8720), None));
     }
 
     #[test]

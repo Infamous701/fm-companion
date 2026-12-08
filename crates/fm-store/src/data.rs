@@ -215,6 +215,9 @@ pub struct PlayerPart {
     pub left_foot: Option<u8>,
     pub right_foot: Option<u8>,
     pub morale: Option<u8>,
+    /// Condition and match sharpness, 0-10000 as the game stores them (schema version 36); `None` when not read.
+    pub condition: Option<u16>,
+    pub match_sharpness: Option<u16>,
     /// Whole pounds.
     pub value: Option<u32>,
     pub value_is_estimate: bool,

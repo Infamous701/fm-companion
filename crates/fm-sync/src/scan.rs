@@ -658,6 +658,8 @@ fn to_scan_data(
                 left_foot: attr("left_foot"),
                 right_foot: attr("right_foot"),
                 morale: p.morale,
+                condition: p.condition,
+                match_sharpness: p.match_sharpness,
                 value: p.guide_value,
                 value_is_estimate: false,
                 best_position: best_position(&p.positions),

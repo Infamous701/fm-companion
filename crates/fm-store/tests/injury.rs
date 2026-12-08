@@ -80,7 +80,7 @@ fn a_version_27_database_gains_the_injury_table_on_open() {
     }
     {
         let c = rusqlite::Connection::open(&t.0).unwrap();
-        c.execute_batch("DROP TABLE player_injury; DROP TABLE player_season_stats; ALTER TABLE club DROP COLUMN wage_payroll; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; DROP TABLE IF EXISTS player_season_stats; UPDATE schema_version SET version = 27;").unwrap();
+        c.execute_batch("DROP TABLE player_injury; DROP TABLE player_season_stats; ALTER TABLE club DROP COLUMN wage_payroll; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; DROP TABLE IF EXISTS player_season_stats; ALTER TABLE player DROP COLUMN condition; ALTER TABLE player DROP COLUMN match_sharpness; UPDATE schema_version SET version = 27;").unwrap();
     }
     let s = Store::open(&t.0).unwrap();
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);

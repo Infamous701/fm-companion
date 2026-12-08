@@ -107,6 +107,10 @@ The layout files carry the same status field by field (`verified`, `unverified_k
   - `player + 0x25C` (`u16`, 0–10000) is **Condition** (overrides `fm26-26.3.json`'s unverified `0x258`): Virgil van Dijk `10000` (Peak), Florian Wirtz `10000` (Peak), Harvey Elliott `8720` (Excellent); all 110,484 pure players fall in `1..=10000`.
   - `player + 0x258` (`u16`, 0–10000) is **Match Sharpness** (unverified against labels): Van Dijk `6394` (63.9%), Wirtz `6242` (62.4%), Elliott `8000` (80.0%); all 110,484 pure players fall in `2900..=10000`.
   - `player + 0x25A` (`i16`, `-500..186` across 110,484 players; Van Dijk `-206`, Wirtz `-206`, Elliott `-158`) is **Jadedness / Fatigue** (not yet added to layout; needs `i16` field type when wired).
+  - Both are scanned and stored since schema version 36 (`player.condition`, `player.match_sharpness`, 0-10000),
+    not shown in the app. Scan into a copy 2026-12-08 (Aveley save at 2030-09-01): every one of 213,479 players read,
+    condition 1-10000, sharpness 3050-10000; Aveley's first team from 10000 (Johnson, Rose, Brown, Missin and six
+    more) down to 6000 (Katalay), Humphries 9700, Jonas-Dowling 9290, Kamga 7796, Pugh 6674.
   - **Suspensions:** deferred until a player in the save is suspended.
 - The user's tactic: read strictly from game memory (layout `tactic_memory`, `crates/fm-save` removed 2026-12-06). Live checks on 27.1.1.0: unsaved role and XI changes (2026-12-03), Cloud save + cleared XI (2026-12-04), team mentality at `tactic_memory + 0x105` (`u8`, verified live 2026-12-06: Balanced `4` → Positive `5` → Very Attacking `7`, all 4 live copies updated immediately without saving), and owning `team_short_id` at `holder - 0x1018` (`tactic_memory.team_short_id_back`, verified live 2026-12-07 on Liverpool First Team `0x22B`, U21 `0x9908`, U18 `0x9909`, and confirmed by the user across cleared XI, brand-new career with no XI, match, and reload).
 

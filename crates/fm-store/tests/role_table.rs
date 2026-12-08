@@ -87,11 +87,11 @@ fn a_version_13_database_gains_an_empty_table_on_open() {
     {
         // what a version 13 database looks like: no player_role, no squad_tactic, schema_version 13
         let c = Connection::open(&t.0).unwrap();
-        c.execute_batch("DROP TABLE player_role; DROP TABLE squad_tactic; ALTER TABLE person DROP COLUMN short_id; ALTER TABLE contract DROP COLUMN loan_until; ALTER TABLE club DROP COLUMN wage_payroll; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; DROP TABLE IF EXISTS player_season_stats; UPDATE schema_version SET version = 13;").unwrap();
+        c.execute_batch("DROP TABLE player_role; DROP TABLE squad_tactic; ALTER TABLE person DROP COLUMN short_id; ALTER TABLE contract DROP COLUMN loan_until; ALTER TABLE club DROP COLUMN wage_payroll; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; DROP TABLE IF EXISTS player_season_stats; ALTER TABLE player DROP COLUMN condition; ALTER TABLE player DROP COLUMN match_sharpness; UPDATE schema_version SET version = 13;").unwrap();
     }
     let s = Store::open(&t.0).unwrap();
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
-    assert_eq!(fm_store::SCHEMA_VERSION, 35);
+    assert_eq!(fm_store::SCHEMA_VERSION, 36);
     assert_eq!(count(&s, "SELECT COUNT(*) FROM player_role"), 0);
     assert!(count(&s, "SELECT COUNT(*) FROM player") > 0, "the players stay");
 }
@@ -106,7 +106,7 @@ fn a_version_14_database_gains_the_tactic_table_on_open() {
     }
     {
         let c = Connection::open(&t.0).unwrap();
-        c.execute_batch("DROP TABLE squad_tactic; ALTER TABLE person DROP COLUMN short_id; ALTER TABLE contract DROP COLUMN loan_until; ALTER TABLE club DROP COLUMN wage_payroll; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; DROP TABLE IF EXISTS player_season_stats; UPDATE schema_version SET version = 14;").unwrap();
+        c.execute_batch("DROP TABLE squad_tactic; ALTER TABLE person DROP COLUMN short_id; ALTER TABLE contract DROP COLUMN loan_until; ALTER TABLE club DROP COLUMN wage_payroll; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; DROP TABLE IF EXISTS player_season_stats; ALTER TABLE player DROP COLUMN condition; ALTER TABLE player DROP COLUMN match_sharpness; UPDATE schema_version SET version = 14;").unwrap();
     }
     let s = Store::open(&t.0).unwrap();
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
@@ -124,7 +124,7 @@ fn a_version_15_database_gains_the_roles_column_on_open() {
     }
     {
         let c = Connection::open(&t.0).unwrap();
-        c.execute_batch("ALTER TABLE squad_tactic DROP COLUMN roles; ALTER TABLE squad_tactic DROP COLUMN picked_players; ALTER TABLE squad_tactic DROP COLUMN mentality; ALTER TABLE squad_tactic DROP COLUMN instructions; ALTER TABLE squad_tactic DROP COLUMN source; ALTER TABLE person DROP COLUMN short_id; ALTER TABLE contract DROP COLUMN loan_until; ALTER TABLE club DROP COLUMN wage_payroll; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; DROP TABLE IF EXISTS player_season_stats; UPDATE schema_version SET version = 15;").unwrap();
+        c.execute_batch("ALTER TABLE squad_tactic DROP COLUMN roles; ALTER TABLE squad_tactic DROP COLUMN picked_players; ALTER TABLE squad_tactic DROP COLUMN mentality; ALTER TABLE squad_tactic DROP COLUMN instructions; ALTER TABLE squad_tactic DROP COLUMN source; ALTER TABLE person DROP COLUMN short_id; ALTER TABLE contract DROP COLUMN loan_until; ALTER TABLE club DROP COLUMN wage_payroll; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; DROP TABLE IF EXISTS player_season_stats; ALTER TABLE player DROP COLUMN condition; ALTER TABLE player DROP COLUMN match_sharpness; UPDATE schema_version SET version = 15;").unwrap();
     }
     let s = Store::open(&t.0).unwrap();
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
@@ -201,7 +201,7 @@ fn a_version_25_database_marks_its_stored_tactic_as_read_from_the_save_file() {
     }
     {
         let c = Connection::open(&t.0).unwrap();
-        c.execute_batch("ALTER TABLE squad_tactic DROP COLUMN source; ALTER TABLE contract DROP COLUMN loan_until; ALTER TABLE club DROP COLUMN wage_payroll; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; DROP TABLE IF EXISTS player_season_stats; UPDATE schema_version SET version = 25;").unwrap();
+        c.execute_batch("ALTER TABLE squad_tactic DROP COLUMN source; ALTER TABLE contract DROP COLUMN loan_until; ALTER TABLE club DROP COLUMN wage_payroll; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; DROP TABLE IF EXISTS player_season_stats; ALTER TABLE player DROP COLUMN condition; ALTER TABLE player DROP COLUMN match_sharpness; UPDATE schema_version SET version = 25;").unwrap();
     }
     let s = Store::open(&t.0).unwrap();
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
@@ -219,7 +219,7 @@ fn a_version_28_database_gains_the_payroll_column_on_open() {
     }
     {
         let c = Connection::open(&t.0).unwrap();
-        c.execute_batch("ALTER TABLE club DROP COLUMN wage_payroll; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; DROP TABLE IF EXISTS player_season_stats; UPDATE schema_version SET version = 28;").unwrap();
+        c.execute_batch("ALTER TABLE club DROP COLUMN wage_payroll; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; DROP TABLE IF EXISTS player_season_stats; ALTER TABLE player DROP COLUMN condition; ALTER TABLE player DROP COLUMN match_sharpness; UPDATE schema_version SET version = 28;").unwrap();
     }
     let s = Store::open(&t.0).unwrap();
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
@@ -238,7 +238,7 @@ fn a_version_29_database_gains_the_season_stats_table_on_open() {
     }
     {
         let c = Connection::open(&t.0).unwrap();
-        c.execute_batch("DROP TABLE player_season_stats; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; DROP TABLE IF EXISTS player_season_stats; UPDATE schema_version SET version = 29;").unwrap();
+        c.execute_batch("DROP TABLE player_season_stats; ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; DROP TABLE IF EXISTS player_season_stats; ALTER TABLE player DROP COLUMN condition; ALTER TABLE player DROP COLUMN match_sharpness; UPDATE schema_version SET version = 29;").unwrap();
     }
     let s = Store::open(&t.0).unwrap();
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
@@ -257,7 +257,7 @@ fn a_version_30_database_gains_scan_warnings_on_open_and_keeps_its_scans() {
     }
     {
         let c = Connection::open(&t.0).unwrap();
-        c.execute_batch("ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; ALTER TABLE player_season_stats DROP COLUMN minutes; ALTER TABLE player_season_stats DROP COLUMN xg; ALTER TABLE player_season_stats DROP COLUMN xa; ALTER TABLE player_season_stats DROP COLUMN passes_attempted; ALTER TABLE player_season_stats DROP COLUMN passes_completed; ALTER TABLE player_season_stats DROP COLUMN key_passes; ALTER TABLE player_season_stats DROP COLUMN chances_created; ALTER TABLE player_season_stats DROP COLUMN progressive_passes; ALTER TABLE player_season_stats DROP COLUMN dribbles; ALTER TABLE player_season_stats DROP COLUMN shots; ALTER TABLE player_season_stats DROP COLUMN shots_on_target; ALTER TABLE player_season_stats DROP COLUMN crosses_attempted; ALTER TABLE player_season_stats DROP COLUMN crosses_completed; ALTER TABLE player_season_stats DROP COLUMN offsides; ALTER TABLE player_season_stats DROP COLUMN tackles_attempted; ALTER TABLE player_season_stats DROP COLUMN tackles_won; ALTER TABLE player_season_stats DROP COLUMN key_tackles; ALTER TABLE player_season_stats DROP COLUMN interceptions; ALTER TABLE player_season_stats DROP COLUMN headers_attempted; ALTER TABLE player_season_stats DROP COLUMN headers_won; ALTER TABLE player_season_stats DROP COLUMN key_headers; ALTER TABLE player_season_stats DROP COLUMN shots_blocked; ALTER TABLE player_season_stats DROP COLUMN clearances; ALTER TABLE player_season_stats DROP COLUMN possession_won; ALTER TABLE player_season_stats DROP COLUMN possession_lost; ALTER TABLE player_season_stats DROP COLUMN sprints; ALTER TABLE player_season_stats DROP COLUMN distance; ALTER TABLE player_season_stats DROP COLUMN goals_conceded; ALTER TABLE player_season_stats DROP COLUMN clean_sheets; ALTER TABLE player_season_stats DROP COLUMN saves_held; ALTER TABLE player_season_stats DROP COLUMN saves_parried; ALTER TABLE player_season_stats DROP COLUMN saves_tipped; ALTER TABLE player_season_stats DROP COLUMN xg_faced; ALTER TABLE player_season_stats DROP COLUMN xgot_faced; DROP INDEX player_season_stats_club; ALTER TABLE player_season_stats DROP COLUMN ago; ALTER TABLE player_season_stats DROP COLUMN calendar; CREATE INDEX player_season_stats_club ON player_season_stats (club_uid, season); UPDATE schema_version SET version = 30;").unwrap();
+        c.execute_batch("ALTER TABLE scan DROP COLUMN warnings; ALTER TABLE club DROP COLUMN transfer_available; ALTER TABLE club DROP COLUMN transfer_spent; ALTER TABLE player_season_stats DROP COLUMN minutes; ALTER TABLE player_season_stats DROP COLUMN xg; ALTER TABLE player_season_stats DROP COLUMN xa; ALTER TABLE player_season_stats DROP COLUMN passes_attempted; ALTER TABLE player_season_stats DROP COLUMN passes_completed; ALTER TABLE player_season_stats DROP COLUMN key_passes; ALTER TABLE player_season_stats DROP COLUMN chances_created; ALTER TABLE player_season_stats DROP COLUMN progressive_passes; ALTER TABLE player_season_stats DROP COLUMN dribbles; ALTER TABLE player_season_stats DROP COLUMN shots; ALTER TABLE player_season_stats DROP COLUMN shots_on_target; ALTER TABLE player_season_stats DROP COLUMN crosses_attempted; ALTER TABLE player_season_stats DROP COLUMN crosses_completed; ALTER TABLE player_season_stats DROP COLUMN offsides; ALTER TABLE player_season_stats DROP COLUMN tackles_attempted; ALTER TABLE player_season_stats DROP COLUMN tackles_won; ALTER TABLE player_season_stats DROP COLUMN key_tackles; ALTER TABLE player_season_stats DROP COLUMN interceptions; ALTER TABLE player_season_stats DROP COLUMN headers_attempted; ALTER TABLE player_season_stats DROP COLUMN headers_won; ALTER TABLE player_season_stats DROP COLUMN key_headers; ALTER TABLE player_season_stats DROP COLUMN shots_blocked; ALTER TABLE player_season_stats DROP COLUMN clearances; ALTER TABLE player_season_stats DROP COLUMN possession_won; ALTER TABLE player_season_stats DROP COLUMN possession_lost; ALTER TABLE player_season_stats DROP COLUMN sprints; ALTER TABLE player_season_stats DROP COLUMN distance; ALTER TABLE player_season_stats DROP COLUMN goals_conceded; ALTER TABLE player_season_stats DROP COLUMN clean_sheets; ALTER TABLE player_season_stats DROP COLUMN saves_held; ALTER TABLE player_season_stats DROP COLUMN saves_parried; ALTER TABLE player_season_stats DROP COLUMN saves_tipped; ALTER TABLE player_season_stats DROP COLUMN xg_faced; ALTER TABLE player_season_stats DROP COLUMN xgot_faced; DROP INDEX player_season_stats_club; ALTER TABLE player_season_stats DROP COLUMN ago; ALTER TABLE player_season_stats DROP COLUMN calendar; CREATE INDEX player_season_stats_club ON player_season_stats (club_uid, season); ALTER TABLE player DROP COLUMN condition; ALTER TABLE player DROP COLUMN match_sharpness; UPDATE schema_version SET version = 30;").unwrap();
     }
     let s = Store::open(&t.0).unwrap();
     assert_eq!(count(&s, "SELECT MAX(version) FROM schema_version"), fm_store::SCHEMA_VERSION);
