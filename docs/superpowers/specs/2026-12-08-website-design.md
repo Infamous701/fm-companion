@@ -100,8 +100,9 @@ reads the game, and has the installer, without needing a GitHub account or seein
 
 - Files at fixed addresses: `/download/fm-companion-<version>-setup.exe` (NSIS) and `.msi`, plus
   `/download/SHA256SUMS-<version>.txt`.
-- A small `site/src/data/releases.json` (version, date, file names, sizes, SHA-256, prerelease flag) drives the
-  download button, the download page and older-version links. The release workflow writes it.
+- A small hand-edited `site/src/data/releases.json` (version, date, prerelease flag, FM versions) drives the
+  download button, the download page and older-version links; the owner adds an entry with each release's changelog
+  file. Sizes and SHA-256 are worked out by CI at deploy time.
 - Later, the in-app updater (Phase 2 of `docs/release-plan.md`) can read its `latest.json` from the same site.
 
 ### Bug reports: the public feedback repo
@@ -137,9 +138,10 @@ reads the game, and has the installer, without needing a GitHub account or seein
 - `site/` — Astro project with its own `package.json`, separate from `app/`.
 - `.github/workflows/site.yml` — on pushes to `main` touching `site/**`: build and `wrangler pages deploy` to the
   `fm-companion` Pages project.
-- `.github/workflows/release.yml` changes: after the installers are built, copy them and the checksums into the
-  site's download folder, update `releases.json`, build and deploy the site. Stop creating the GitHub draft release
-  (or keep it as a private archive; owner's call — default: keep it as a draft, harmless and private).
+- `.github/workflows/release.yml` is unchanged: it still makes a draft GitHub release in the private repo. When the
+  owner publishes it (it stays private), `site.yml` runs, downloads the installers listed in `releases.json` from the
+  private releases, checks the 25 MiB limit, hashes them, builds and deploys. A Pages deploy replaces every file, so
+  every deploy re-fetches all listed installers.
 - `README.md` links to the site.
 
 ### Tips
@@ -155,7 +157,8 @@ None: the site is not part of the app, so no start-screen tip.
 ## Calls made by Claude (owner to check)
 
 - The site can go live before the first installer, with the download button reading "Coming soon".
-- The release workflow keeps making the private GitHub draft release as an archive, as well as uploading to the site.
+- The private GitHub release is where installers are kept: the owner publishes it (it stays private) and each site
+  deploy fetches from it.
 - Tokens copied from the app, not imported.
 - Screenshots from a save whose name and manager name the owner is happy to show.
 - No analytics, or only Cloudflare's cookieless counts.
