@@ -537,32 +537,49 @@ export const FILTER_TOGGLES = [
   { key: "fit_only", label: "Fit only", hint: "Leave out currently injured players (players back in training still show)" },
 ] as const;
 
+/** Filters read back from local storage: only what the boxes could have saved (ages 14 to 60, from not above to). */
 export function isTargetFilters(v: unknown): v is TargetFilters {
   const o = v as Partial<TargetFilters> | null;
-  const age = (x: unknown) => x === null || (typeof x === "number" && Number.isInteger(x));
+  const age = (x: unknown) => x === null || (typeof x === "number" && Number.isInteger(x) && x >= MIN_AGE && x <= MAX_AGE);
   const win = (x: unknown) => x === 6 || x === 12 || x === 24;
   return (
     typeof o === "object" &&
     o !== null &&
     age(o.min_age) &&
     age(o.max_age) &&
+    (o.min_age == null || o.max_age == null || o.min_age <= o.max_age) &&
     win(o.contract_ending_months) &&
     [o.contract_ending, o.transfer_listed, o.loan_listed, o.wonderkid].every((b) => typeof b === "boolean") &&
     (o.fit_only === undefined || typeof o.fit_only === "boolean")
   );
 }
 
+const MIN_AGE = 14;
+const MAX_AGE = 60;
+
 /** An age typed in a box: a whole number from 14 to 60; empty is no limit. */
 export function ageFromText(text: string): { age: number | null } | { err: string } {
   const t = text.trim();
   if (t === "") return { age: null };
   const n = Number(t);
-  return Number.isInteger(n) && n >= 14 && n <= 60 ? { age: n } : { err: "enter an age from 14 to 60" };
+  return Number.isInteger(n) && n >= MIN_AGE && n <= MAX_AGE ? { age: n } : { err: `enter an age from ${MIN_AGE} to ${MAX_AGE}` };
 }
 
 /** Whether any of the filters is on. */
 export const filtersActive = (f: TargetFilters): boolean =>
   f.min_age !== null || f.max_age !== null || f.contract_ending || f.transfer_listed || f.loan_listed || f.wonderkid || f.fit_only;
+
+/**
+ * Why the transfer targets are empty. `filtered`: a filter is on and someone would show without the filters
+ * (false when nobody would, so the filters are not to blame and the reason is the bar or the limits).
+ */
+export function emptyTargetsText(o: { filtered: boolean; bar: number | null; realistic: boolean; roleCount: number }): string {
+  if (o.filtered) return "Nobody matches these filters.";
+  if (o.bar === null) return o.realistic ? "Nobody within your limits is rated 15+ here." : "Nobody elsewhere is rated 15+ here.";
+  if (o.realistic) return "Nobody within your limits beats him.";
+  if (o.roleCount === 0) return "Nobody elsewhere beats him.";
+  return o.roleCount > 1 ? "Nobody beats him in these roles." : "Nobody beats him in this role.";
+}
 
 /** "+0.7": how far above the starter a player scores; nothing when the slot has no starter. */
 export function gapLabel(score: number, starter: number | null): string {

@@ -824,9 +824,13 @@
 
 .squad-role-pick {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   font-size: var(--text-sm);
+}
+.squad-role-error {
+  margin: 0;
 }
 .squad-view-switch {
   margin-left: auto;

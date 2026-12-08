@@ -12,6 +12,7 @@ import { abilityBand, ratingBand } from "../lib/ratings";
 import { formatScore } from "../lib/roles";
 import {
   CONTRACT_WINDOWS,
+  emptyTargetsText,
   gapLabel,
   limitFromText,
   limitsKey,
@@ -103,6 +104,8 @@ export function BetterOptions({
   const [problem, setProblem] = useState<string | null>(null);
   const [rows, setRows] = useState<OptionRow[] | null>(null);
   const [total, setTotal] = useState<number | null>(null);
+  // the list is empty only because of the filters (someone would show without them)
+  const [emptyByFilters, setEmptyByFilters] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -121,8 +124,8 @@ export function BetterOptions({
     let cancelled = false;
     setError(null);
     setFetching(true);
-    api
-      .squadOptions({
+    const ask = (f: TargetFilters, limit: number) =>
+      api.squadOptions({
         position: target.position,
         role: effectiveTarget.role,
         roles: selectedRoles,
@@ -131,26 +134,34 @@ export function BetterOptions({
         forecast: view.mode === "forecast",
         max_value: maxValue,
         max_wage: maxWage,
-        limit: TARGETS_SHOWN,
+        limit,
         order,
         order_desc: orderDesc,
         filters: {
-          min_age: filters.min_age,
-          max_age: filters.max_age,
-          contract_ending: filters.contract_ending,
-          contract_ending_months: filters.contract_ending ? filters.contract_ending_months : null,
+          min_age: f.min_age,
+          max_age: f.max_age,
+          contract_ending: f.contract_ending,
+          contract_ending_months: f.contract_ending ? f.contract_ending_months : null,
           listed: false,
-          transfer_listed: filters.transfer_listed,
-          loan_listed: filters.loan_listed,
-          wonderkid: filters.wonderkid,
+          transfer_listed: f.transfer_listed,
+          loan_listed: f.loan_listed,
+          wonderkid: f.wonderkid,
           realistic_rep: realistic,
-          fit_only: filters.fit_only,
+          fit_only: f.fit_only,
         },
-      })
-      .then((page) => {
+      });
+    ask(filters, TARGETS_SHOWN)
+      .then(async (page) => {
+        // nobody with the filters on: are the filters the reason, or would nobody show anyway?
+        // (if this second look fails, the filters are taken to be the reason, as before)
+        const filtered =
+          page.rows.length === 0 && filtersActive(filters)
+            ? await ask(NO_FILTERS, 1).then((p) => p.rows.length > 0, () => true)
+            : false;
         if (cancelled) return;
         setRows(page.rows);
         setTotal(page.total);
+        setEmptyByFilters(filtered);
       })
       .catch((e) => !cancelled && setError(message(e)))
       .finally(() => !cancelled && setFetching(false));
@@ -370,11 +381,7 @@ export function BetterOptions({
       {rows === null && !error && <p className="muted">Looking…</p>}
       {rows !== null && rows.length === 0 && !error && (
         <p className="muted data-updating-target" data-refresh={optionsRefresh} data-updating={updating ? "true" : undefined}>
-          {filtersActive(filters)
-            ? "Nobody matches these filters."
-            : target.bar === null
-            ? realistic ? "Nobody within your limits is rated 15+ here." : "Nobody elsewhere is rated 15+ here."
-            : realistic ? "Nobody within your limits beats him." : selectedRoles.length === 0 ? "Nobody elsewhere beats him." : selectedRoles.length > 1 ? "Nobody beats him in these roles." : "Nobody beats him in this role."}
+          {emptyTargetsText({ filtered: emptyByFilters, bar: target.bar, realistic, roleCount: selectedRoles.length })}
         </p>
       )}
       {rows !== null && rows.length > 0 && (

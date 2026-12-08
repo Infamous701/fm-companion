@@ -91,9 +91,6 @@ Ranked. Pick from the top.
 ## 3. Bugs and minors
 
 ### Correctness
-- **Empty targets message** — "Nobody matches these filters." shows whenever a filter is on, even if nobody beats the
-  bar without them; a failed `squad_role` or `roles_at` shows as empty, not as an error; `isTargetFilters` does not
-  check the 14-60 range.
 - **Best Youth "See all" count** — the card includes players out on loan; its Players list (club, age ≤ 21) cannot.
 - **Season stats edge cases** — a same-size stale `player_stats_hist_dt.cmt` would read as wrong numbers (only caught
   when over 10% of offsets miss); a player loaned out last season has his loan club's line under that club;
