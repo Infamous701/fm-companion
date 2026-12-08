@@ -47,15 +47,15 @@ in the app.
 CA from attributes would be about twice as accurate (2.1 against 4.1 CA) and the projection a little sharper.
 Only if a feature needs that precision.
 
-### 7. The user's tactic: remaining save-file gaps
+### 7. The user's tactic: remaining gaps
 
-**Needs:** Cloud saves (Xbox Connected Storage), active tactic selection when multiple saved tactics exist, and out-of-possession shape (`docs/tactics.md`). Formation, in-possession roles and picked XI are done for Local `.fm` saves.
+Formation, in-possession roles, picked XI, mentality and team instructions are read from game memory for Cloud and Local saves alike (2026-12-07; the `.fm` save-file reader was removed). **Needs:** the out-of-possession shape, and a sure answer for which tactic is active when several are saved (today the version most memory copies agree on; a tie is no answer) (`docs/tactics.md`).
 
 ## Parked
 
 ### 5. Out-of-possession roles
 
-Set aside 2026-11-13, restarted 2026-11-14, parked 2026-11-15. `roles/fm27.json` has 39 out-of-possession roles read from FM27 profile screenshots (key and preferable attributes, role lists per position). 164 role orders (80 Liverpool, 84 Arsenal) were collected; no scoring rule holds on the second club: the best rules fitted on Liverpool reach Kendall tau 0.52-0.57 on Arsenal (0.80 for in possession on a held-out club). Only the 12+ listing threshold and an Outlet penalty hold on both. Not shown in the app. Evidence, and what reopening it needs, in `docs/backlog.md`; data and scripts in `research/roles/`.
+Set aside 2026-11-13, restarted 2026-11-14, parked 2026-11-15. `roles/fm27.json` has 39 out-of-possession roles read from FM27 profile screenshots (key and preferable attributes, role lists per position). 164 role orders (80 Liverpool, 84 Arsenal) were collected; no scoring rule holds on the second club: the best rules fitted on Liverpool reach Kendall tau 0.52-0.57 on Arsenal (0.80 for in possession on a held-out club). Only the 12+ listing threshold and an Outlet penalty hold on both. Not shown in the app. Evidence, and what reopening it needs, in `docs/roles-oop.md`; data and scripts in `research/roles/`.
 
 ## Attributes at PA & Forecast in the app: what was built, what is left
 

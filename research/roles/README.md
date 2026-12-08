@@ -25,7 +25,7 @@ The two scans the in-possession fit used are not in the repo (343 MB and 666 MB)
 |---|---|
 | `read-highlights.ps1` | Reads key and preferable attributes from a 2560x1392 FM27 profile screenshot by the colour of each attribute row's bar. `-Gk` for the goalkeeper grid. Reads the out-of-possession pink and violet too (checked on 39 real screenshots, 2026-11-14). The goalkeeper grid is searched 18 px either side because the profile's columns sit about 13 px further left than in the earlier shots. |
 | `capture-role.ps1` | One call per role: saves the game monitor at full size and prints the highlighted attributes. Used with the profile open on the Out of Possession tab, one click per role. `capture-screen.ps1` and `capture-watch.ps1` are its building blocks. |
-| `oop-fit.js` | Tests out-of-possession scoring rules against `oop-orders.txt` (`DB_OOP` = the scan): the in-possession formula, key only, weights, `moves_to` with half-and-half checks. Results in `docs/backlog.md`. |
+| `oop-fit.js` | Tests out-of-possession scoring rules against `oop-orders.txt` (`DB_OOP` = the scan): the in-possession formula, key only, weights, `moves_to` with half-and-half checks. Results in `docs/roles-oop.md`. |
 | `oop-prior.js` | Leave-one-player-out tests on the Liverpool lists: a fixed role order, offsets per role and per role type. |
 | `oop-unnecessary.js` | Searches "unnecessary" penalties for the DC and GK roles, held out (`POS`, `W` set the positions and weight). |
 | `oop-arsenal-test.js` | Fits each rule on Liverpool (`DB_OOP`) and scores it on Arsenal (`DB_OOP2`); `RAW` = a raw-attribute CSV repeats it on 0-100 values. The result that parked out-of-possession roles. |

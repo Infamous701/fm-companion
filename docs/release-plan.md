@@ -36,6 +36,27 @@ This checklist covers everything needed to take **FM Companion** from a working 
 - [ ] **Remote layout updates (recommended after beta)**
   - Fetch signed `layouts/*.json` updates from GitHub (as planned in `docs/design.md`) so FM game patches do not require shipping a full app rebuild.
 
+### Getting a new layout to users after a game update (discussed 2026-11-18; both wanted, in this order)
+
+Moved here from `docs/backlog.md` on 2026-12-08. Today the app reads layouts only from a `layouts` folder in or above
+the folder it starts from, or from `FM_LAYOUTS`, so it works only from the repo. After a game patch with no exact
+layout the app still scans with the nearest one and warns (`layoutWarning` in `app/src/lib/scanBar.ts`).
+
+1. **A new version of the exe (first).** Build every layout into the exe (embedded at build time, like
+   `roles/fm27.json`), so it needs no `layouts` folder, and add Tauri's signed updater. Each game patch is a new app
+   release: simple, every layout shipped with the code it was tested with, and it covers patches that need code (new
+   classes, a changed string format). Cost: a full release for what is usually one small file. Same step: move the
+   database from the repo root to `%APPDATA%\dev.fmcompanion.app\`.
+2. **Update the layout from within the app (on top of 1).** When the game version has no exact layout, fetch a small
+   signed index from the project's GitHub releases (game version, file, checksum), download the matching layout into
+   `%APPDATA%\dev.fmcompanion.app\layouts\` (overriding a built-in layout with the same id), check its signature
+   against an ed25519 public key in the app, and rescan. The request sends nothing about the user. Needs: the index
+   and signing on the release side, the download, the signature check, an offline fallback. The banner would offer it
+   ("A layout for FM 27.2 is available — Update") and keep "An app update will fix this" when none exists yet.
+
+Not decided: scanning with a nearest layout into a temporary database and comparing it with the last scan before
+replacing anything; recording the DLL's size or hash in a layout, since Steam and Xbox builds of one version may differ.
+
 ---
 
 ## Phase 3 — Trust, polish & launch prep
