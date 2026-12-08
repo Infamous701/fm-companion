@@ -149,8 +149,9 @@ main { padding: 40px 0 72px; }
 .faq h2 { font-size: 1.45rem; }
 
 /* Home hero: the framed board, text left, chalk pitch right. */
-.hero.board-frame { max-width: none; display: grid; gap: 24px; align-items: center; margin-bottom: 32px; }
-@media (min-width: 900px) { .hero.board-frame { grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); } }
+.hero.board-frame { max-width: none; display: grid; gap: 28px; align-items: center; margin-bottom: 32px; padding: 28px 22px 32px; }
+@media (min-width: 720px) { .hero.board-frame { padding: 44px 48px 48px; } }
+@media (min-width: 900px) { .hero.board-frame { grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); gap: 40px; } }
 .hero-sub { color: var(--chalk-muted); font-size: 1.08rem; max-width: 520px; }
 .hero .download-cta { margin: 18px 0 14px; }
 .hero-pitch { min-width: 0; }
