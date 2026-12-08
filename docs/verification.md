@@ -179,8 +179,12 @@ Needs competitive matches played in the game (the user plays them; Claude only n
    reuse outfield slots there.
 2. **Continental and international competitions.** Their record `kind` is not seen yet (anything not 0 counts as
    competitive). Check with Liverpool after a Champions League match.
-3. **A save before July.** The scan then keeps the season before last as well, for calendar-year leagues; not checked
-   against such a league.
+3. **A calendar-year league from January to June.** Since schema version 35 each line is dated by its country's top
+   league (`comp_stats.season_start` / `season_end`, unverified fields): at 2030-09-01 only Brazil, Argentina and the
+   United States came out as calendar years, and the Stats tab names their seasons "2030" and "2029"
+   (`docs/season-stats.md`). Not checked in a save between January and June, when such a league is a season ahead
+   of a European one (the new season should be "this season" and the finished one "last season"), nor the day the
+   game switches a league to its new season.
 
 Can be checked on screen now:
 

@@ -600,7 +600,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
 
       {tab === "stats" ? (
         <div className="ss-view">
-          <SeasonStatsView lines={pr.season_stats} current={pr.season} bestPosition={pr.best_position} />
+          <SeasonStatsView lines={pr.season_stats} bestPosition={pr.best_position} />
         </div>
       ) : tab === "progress" ? (
         <ProgressView

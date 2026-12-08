@@ -24,13 +24,6 @@ const PERFORMERS_LIMIT: usize = 10;
 const RATED_SHARE: f64 = 0.3;
 const MIN_RATED_APPS: i64 = 3;
 
-/// The season (its start year) a date falls in: from July, the one starting that year.
-pub(crate) fn season_of(date: &str) -> Option<i64> {
-    let year: i64 = date.get(0..4)?.parse().ok()?;
-    let month: i64 = date.get(5..7)?.parse().ok()?;
-    Some(if month >= 7 { year } else { year - 1 })
-}
-
 /// One player's competitive record for the club in a season (league, cups and any other competitive matches).
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -55,8 +48,10 @@ pub struct Performer {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct TopPerformers {
-    /// The season's start year (2029 is 2029/30).
+    /// The season's start year (2029 is 2029/30, or the calendar year 2029).
     pub season: i64,
+    /// `true` when the club's league plays a calendar year (named "2030", not "2030/31").
+    pub calendar: bool,
     /// `true` for the season in progress, `false` for last season (shown until this season's first match).
     pub current: bool,
     /// Appearances needed to be ranked by rating.
@@ -276,7 +271,7 @@ impl Store {
             [club_uid],
             |r| r.get(0),
         )?;
-        let top_performers = self.top_performers(club_uid, &today, &rows)?;
+        let top_performers = self.top_performers(club_uid, &rows)?;
         Ok(Some(SquadOverview {
             club_uid,
             transfer_budget,
@@ -299,26 +294,32 @@ impl Store {
 
     /// The club's players' (under contract or out on loan from it now) competitive records for the club: this season
     /// once one of them has played in it, else last season.
-    fn top_performers(&self, club_uid: u32, today: &str, rows: &[(OverviewPlayer, bool)]) -> Result<Option<TopPerformers>> {
-        let Some(now) = season_of(today) else { return Ok(None) };
+    fn top_performers(&self, club_uid: u32, rows: &[(OverviewPlayer, bool)]) -> Result<Option<TopPerformers>> {
+        // `ago` is per line (schema version 35): this season and last by the club's own league
         let mut st = self.conn.prepare(
             "SELECT person_uid, SUM(starts), SUM(subs), SUM(goals), SUM(assists), SUM(player_of_match),
-                    SUM(rated_apps), SUM(rating_sum)
-             FROM player_season_stats WHERE club_uid = ?1 AND season = ?2 GROUP BY person_uid",
+                    SUM(rated_apps), SUM(rating_sum), MAX(season), MAX(calendar)
+             FROM player_season_stats WHERE club_uid = ?1 AND ago = ?2 GROUP BY person_uid",
         )?;
-        for (season, current) in [(now, true), (now - 1, false)] {
+        for (ago, current) in [(0, true), (1, false)] {
             let mut players: Vec<Performer> = Vec::new();
-            let lines = st.query_map(params![club_uid, season], |r| {
+            let (mut season, mut calendar) = (0i64, false);
+            let lines = st.query_map(params![club_uid, ago], |r| {
                 Ok((
                     r.get::<_, u32>(0)?,
                     [r.get::<_, i64>(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?],
+                    r.get::<_, i64>(8)?,
+                    r.get::<_, bool>(9)?,
                 ))
             })?;
             for line in lines {
-                let (uid, [starts, subs, goals, assists, pom, rated, sum]) = line?;
+                let (uid, [starts, subs, goals, assists, pom, rated, sum], s, cal) = line?;
                 let Some((p, here)) = rows.iter().find(|(p, _)| p.uid == uid) else { continue };
                 if starts + subs == 0 {
                     continue;
+                }
+                if s > season {
+                    (season, calendar) = (s, cal);
                 }
                 players.push(Performer {
                     uid,
@@ -356,7 +357,7 @@ impl Store {
                     .then(a.uid.cmp(&b.uid))
             });
             players.truncate(PERFORMERS_LIMIT);
-            return Ok(Some(TopPerformers { season, current, min_apps, players }));
+            return Ok(Some(TopPerformers { season, calendar, current, min_apps, players }));
         }
         Ok(None)
     }

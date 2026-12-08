@@ -235,8 +235,13 @@ pub struct PlayerPart {
 /// A player's statistics for one season, kind of competition and team.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SeasonStats {
-    /// The year the season starts (2029 is 2029/30).
+    /// The year the season starts (2029 is 2029/30, or the calendar year 2029).
     pub season: u16,
+    /// How many seasons ago, for this line's team's league: 0 the season in progress, 1 the one before (schema
+    /// version 35). Leagues start their seasons at different times, so this is set per line, not from one date.
+    pub ago: u8,
+    /// `true` when the team's league plays a calendar-year season (named "2030", not "2030/31"; schema version 35).
+    pub calendar: bool,
     /// The game's code: 1 league, 2 cup; others as read.
     pub kind: u8,
     /// The team's short id in the game.

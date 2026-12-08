@@ -3,10 +3,11 @@
 // the sums, per-90 values and percentages are unit-tested.
 
 import type { SeasonLine } from "../bindings";
+import { seasonName } from "./overview";
 
-/** "2030/31" for the season that starts in 2030. */
-export function seasonLabel(season: number): string {
-  return `${season}/${String((season + 1) % 100).padStart(2, "0")}`;
+/** "2030/31" for the season that starts in 2030; "2030" for a league that plays a calendar year. */
+export function seasonLabel(season: number, calendar = false): string {
+  return seasonName(season, calendar);
 }
 
 /** The game's kinds of competition, as the tab names them. */
@@ -14,19 +15,24 @@ export function kindLabel(kind: number): string {
   return kind === 1 ? "League" : kind === 2 ? "Cups" : "Other";
 }
 
-/** The seasons the lines cover, newest first. */
-export function seasonsIn(lines: SeasonLine[]): number[] {
-  return [...new Set(lines.map((l) => l.season))].sort((a, b) => b - a);
+/**
+ * The seasons the lines cover, by how many seasons ago they are (0 this season, 1 last season), this season first. A
+ * line's season is its own league's: in March a calendar-year league is in 2031 while a European one is in 2030/31,
+ * and both are this season.
+ */
+export function agesIn(lines: SeasonLine[]): number[] {
+  return [...new Set(lines.map((l) => l.ago))].sort((a, b) => a - b);
 }
 
-/**
- * The season the tab opens on: the current one once he has played in it, else the newest he has lines for (a player
- * pre-season sees last season). `null` without lines.
- */
-export function defaultSeason(lines: SeasonLine[], current: number | null): number | null {
-  const seasons = seasonsIn(lines);
-  if (current != null && seasons.includes(current)) return current;
-  return seasons[0] ?? null;
+/** The season the tab opens on: this season once he has played in it, else last season. `null` without lines. */
+export function defaultAgo(lines: SeasonLine[]): number | null {
+  return agesIn(lines)[0] ?? null;
+}
+
+/** The name of the season `ago` seasons ago for these lines: "2030/31", "2031", or both for a player who moved between such leagues ("2031 · 2030/31"). */
+export function agoLabel(lines: SeasonLine[], ago: number): string {
+  const names = lines.filter((l) => l.ago === ago).map((l) => seasonLabel(l.season, l.calendar));
+  return [...new Set(names)].join(" · ");
 }
 
 /** The average match rating, two decimals as the game shows it; `null` without a rated appearance. */

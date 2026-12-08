@@ -337,3 +337,39 @@ Checked (Career screen, per-category table):
   matched so far.
 - Imported history (seasons before the save started, e.g. van Dijk's) is a different table: 44-byte career rows with
   apps and goals only, also read from disk on demand.
+
+## Which season a line is in (2026-12-08, schema version 35)
+
+Until v35 every in-memory line got one season from the game date (a season starts in July), so calendar-year leagues
+(Brazil, Argentina, MLS, NWSL; their file lines carry the calendar year) were labelled "2030/31" and, from January to
+June, their new season would have been stored as the previous year's and replaced it. Probed at 2030-09-01 (27.1.1.0,
+Aveley save, `fm-cli probe --class .?AVGAME_COMP_STATS@@ --bytes-out ... [--deref 0x7B8]`):
+- `GAME_COMP_STATS` holds no season year: comparing the 29 competitions that have both last season's (archived)
+  object and this season's, no header field differs by one. `+0x1248` / `+0x1250` is a vector of the competition's
+  all-time records (1,880 bytes, dates from 2002 on), not the season.
+- The competition (`GAME_COMP_STATS + 0x7B8`) has its season's start and end as `fm_date` at `COMP + 0x148` and
+  `+ 0x14C` (the year is the template's, 2025 or 2026; only the month and day are useful): Brasileirão 22 Jan -
+  2 Dec, MLS 21 Feb - 7 Nov, Premier League 21 Aug - 30 May, League Two 2 Aug - 25 May, EFL Cup 7 Aug - 21 Mar.
+  172 of 355 live competitions have it (22,807 + 21,673 player records); the 183 without it are youth, reserve and
+  international competitions (24,090 records, e.g. Argentina's reserve and U20 divisions, Belgian U21).
+- Leagues that had not started 2030/31 (Women's Super League, Première Ligue, Serie A Women: start in September)
+  already had a live object with no player records, so a finished season is not left live with records into the
+  next season's window (seen for these leagues only; the exact switch day is not known).
+Built (`fm-sync` `season_stats.rs`: `country_calendars`, `season_at`, `SeasonClock`; `fm-scan` `CompSeason`):
+- A team follows its country's football calendar: the dates of the top league (by reputation) among the first teams'
+  leagues of clubs with the same league nation, men's and women's apart. The dates of lower, youth and cup
+  competitions are not used, because the scan into a copy showed them unreliable: the Regionalliga, Primera
+  Federación, Tercera Federación, Northern Premier League, the Primavera and English U21/U18 leagues and youth cups
+  have January-to-March templates, and Ligue 3's says 17 October though its 2030/31 was under way in August. A country
+  whose top league has no dates (not running in the save: Türkiye, Scotland, Israel, Russia here) keeps the July rule.
+- Calendar year (`CompSeason::calendar`): the season starts by April and ends the same year. Such a country's season
+  is the year of the latest start on or before the game date, counted as begun up to half the break (at most 28 days)
+  early (the Brasileirão from 28 December). Every other country starts its season in July, as before.
+- Every line stores `ago` (0 the season in progress, 1 the one before, by its own team) and `calendar`. The Players
+  `season_*` / `last_*` fields, Top Performers and the profile's Stats tab use `ago`, so in March a Brazilian
+  player's 2031 is "this season" while an English one's is 2030/31; labels read "2030" for calendar years. A file line
+  is replaced by memory's only for the same season and team (before v35: any line of that season).
+- Scan into a copy at 2030-09-01 (27.1.1.0, Aveley save): calendar lines only for Brazil (17,634), Argentina (14,950)
+  and the United States (13,759 men's, 4,405 women's); Luciano Juba (Bahia) shows 2030 and 2029 (Fluminense) in the
+  Stats tab, Aveley players 2030/31 and 2029/30 as before. Not checked: January to June (the save is in September),
+  when a calendar-year league is a season ahead; the unit tests cover it (`in_march_a_calendar_year_league_is_a_season_ahead`).

@@ -7,13 +7,13 @@ import {
   STAT_MODE_KEY,
   averageRating,
   canPer90,
-  defaultSeason,
+  agesIn,
+  agoLabel,
+  defaultAgo,
   groupsFor,
   isStatMode,
   kindLabel,
   minutesText,
-  seasonLabel,
-  seasonsIn,
   statValue,
   totalOf,
   type StatMode,
@@ -31,18 +31,11 @@ const xgText = (v: number | undefined): string => (v == null ? "–" : (v / 100)
  * season and the Per 90 | Total switches are radio groups (arrow keys move between their buttons); the mode is
  * remembered.
  */
-export function SeasonStatsView({
-  lines,
-  current,
-  bestPosition,
-}: {
-  lines: SeasonLine[];
-  current: number | null;
-  bestPosition: string | null;
-}) {
-  const seasons = seasonsIn(lines);
+export function SeasonStatsView({ lines, bestPosition }: { lines: SeasonLine[]; bestPosition: string | null }) {
+  // seasons by how many ago (0 this season, 1 last), each line by its own league's season
+  const seasons = agesIn(lines);
   const [picked, setPicked] = useState<number | null>(null);
-  const season = picked != null && seasons.includes(picked) ? picked : defaultSeason(lines, current);
+  const season = picked != null && seasons.includes(picked) ? picked : defaultAgo(lines);
   const [mode, setMode] = useState<StatMode>(() => loadJson(STAT_MODE_KEY, "per90", isStatMode));
   const pickMode = (m: StatMode) => {
     setMode(m);
@@ -60,7 +53,7 @@ export function SeasonStatsView({
     );
   }
 
-  const shown = lines.filter((l) => l.season === season);
+  const shown = lines.filter((l) => l.ago === season);
   const total = totalOf(shown);
   const per90Ok = canPer90(total.record);
   const shownMode: StatMode = per90Ok ? mode : "total";
@@ -82,10 +75,10 @@ export function SeasonStatsView({
                   aria-checked={s === season}
                   tabIndex={s === season ? 0 : -1}
                   className={s === season ? "on" : undefined}
-                  title={s === current ? "This season" : "Last season"}
+                  title={s === 0 ? "This season" : "Last season"}
                   onClick={() => setPicked(s)}
                 >
-                  {seasonLabel(s)}
+                  {agoLabel(lines, s)}
                 </button>
               ))}
             </span>
@@ -94,7 +87,7 @@ export function SeasonStatsView({
       </div>
 
       <div className="ss-scroll">
-        <table className="ss-table" aria-label={`Competitive matches in ${seasonLabel(season)}`}>
+        <table className="ss-table" aria-label={`Competitive matches in ${agoLabel(lines, season)}`}>
           <thead>
             <tr>
               <th>Club</th>

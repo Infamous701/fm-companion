@@ -35,7 +35,7 @@ pub use decode::{
 pub use staff::{decode_staff, find_staff, preferred_job, StaffRecord, StaffRef};
 pub use clock::{read_clock, GameClock};
 pub use save_name::{read_save_name, SaveName};
-pub use comp_stats::{read_comp_stats, CompPlayerRecord, CompStats, CompStatsFields, MemoryCompStats};
+pub use comp_stats::{read_comp_stats, CompPlayerRecord, CompSeason, CompStats, CompStatsFields, MemoryCompStats};
 pub use season_stats::{read_stats_index, RecordFields, SeasonRecord, StatsFile, StatsIndex};
 pub use stat_detail::{add_detail, Detail, DetailFields, DETAIL_LEN, DETAIL_STATS};
 pub use tactic::{read_memory_tactics, MemoryTactic, MemoryTactics};

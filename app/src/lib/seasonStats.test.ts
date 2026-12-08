@@ -4,14 +4,15 @@ import {
   GOALKEEPING_GROUP,
   OUTFIELD_GROUPS,
   averageRating,
+  agesIn,
+  agoLabel,
   canPer90,
-  defaultSeason,
+  defaultAgo,
   groupsFor,
   isStatMode,
   kindLabel,
   minutesText,
   seasonLabel,
-  seasonsIn,
   statValue,
   totalOf,
   type StatDef,
@@ -20,6 +21,8 @@ import {
 function line(over: Partial<SeasonLine> = {}): SeasonLine {
   return {
     season: 2030,
+    ago: 0,
+    calendar: false,
     kind: 1,
     club_uid: 1,
     club: "Aveley",
@@ -66,15 +69,28 @@ describe("season stats", () => {
   it("names seasons and kinds", () => {
     expect(seasonLabel(2030)).toBe("2030/31");
     expect(seasonLabel(2099)).toBe("2099/00");
+    expect(seasonLabel(2031, true)).toBe("2031");
     expect([kindLabel(1), kindLabel(2), kindLabel(5)]).toEqual(["League", "Cups", "Other"]);
   });
 
-  it("opens on this season once he has played in it, else the newest", () => {
-    const lines = [line({ season: 2029 }), line({ season: 2030 })];
-    expect(seasonsIn(lines)).toEqual([2030, 2029]);
-    expect(defaultSeason(lines, 2030)).toBe(2030);
-    expect(defaultSeason([line({ season: 2029 })], 2030)).toBe(2029);
-    expect(defaultSeason([], 2030)).toBeNull();
+  it("opens on this season once he has played in it, else last season", () => {
+    const lines = [line({ season: 2029, ago: 1 }), line({ season: 2030 })];
+    expect(agesIn(lines)).toEqual([0, 1]);
+    expect(defaultAgo(lines)).toBe(0);
+    expect(defaultAgo([line({ season: 2029, ago: 1 })])).toBe(1);
+    expect(defaultAgo([])).toBeNull();
+  });
+
+  it("names each season by its league's calendar", () => {
+    // March 2031: he left a Brazilian club (2031 this season, 2030 last) for an English one (2030/31 this season)
+    const lines = [
+      line({ season: 2031, calendar: true, club_uid: 2 }),
+      line({ season: 2030, calendar: true, ago: 1, club_uid: 2 }),
+      line({ season: 2030 }),
+    ];
+    expect(agoLabel(lines, 0)).toBe("2031 · 2030/31");
+    expect(agoLabel(lines, 1)).toBe("2030");
+    expect(agoLabel([line({ season: 2030 }), line({ season: 2030, kind: 2 })], 0)).toBe("2030/31");
   });
 
   it("averages ratings as the game does", () => {

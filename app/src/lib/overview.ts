@@ -397,14 +397,14 @@ export function payroll(o: { wage_payroll: number | null; club_wage_bill: number
   return o.wage_payroll != null ? { amount: o.wage_payroll, fromGame: true } : { amount: o.club_wage_bill, fromGame: false };
 }
 
-/** A season by its start year: 2029 -> "2029/30". */
-export function seasonName(start: number): string {
-  return `${start}/${String((start + 1) % 100).padStart(2, "0")}`;
+/** A season by its start year: 2029 -> "2029/30", or "2029" for a league that plays a calendar year. */
+export function seasonName(start: number, calendar = false): string {
+  return calendar ? String(start) : `${start}/${String((start + 1) % 100).padStart(2, "0")}`;
 }
 
-/** The Top Performers card's sub line: "This season, 2030/31" or "Last season, 2029/30". */
-export function performersSeason(t: Pick<TopPerformers, "season" | "current">): string {
-  return `${t.current ? "This season" : "Last season"}, ${seasonName(t.season)}`;
+/** The Top Performers card's sub line: "This season, 2030/31" or "Last season, 2029/30" (or "This season, 2031"). */
+export function performersSeason(t: Pick<TopPerformers, "season" | "calendar" | "current">): string {
+  return `${t.current ? "This season" : "Last season"}, ${seasonName(t.season, t.calendar)}`;
 }
 
 /** Appearances the way FM writes them: starts, then substitute appearances in brackets when there are any ("33 (24)"). */

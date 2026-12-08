@@ -16,7 +16,8 @@ Ranked. Pick from the top.
 1. **Season stats in the Players list** (M) — stage 3 of the season stats work: Players columns and filters for the
    detailed statistics stored since schema version 34 (xG, xA, minutes, key passes, tackles, per-90 values), ranked
    only with at least 30% of the most minutes in the squad (never under 90); perhaps xG and minutes on Top Performers.
-   Stages 1 (storage) and 2 (the profile's Stats tab) are built. → `docs/season-stats.md`
+   Stages 1 (storage) and 2 (the profile's Stats tab) are built, and seasons are dated by each country's calendar
+   (schema version 35; January to June not yet checked in a save, `docs/verification.md`). → `docs/season-stats.md`
 2. **Condition and match sharpness** (M) — wire `player.condition` (`0x25C`, verified) and `player.match_sharpness`
    (`0x258`, not checked against the game's labels) through `fm-scan` → `fm-store` → Players filters/columns, the
    profile and Squad Depth. Check sharpness labels in the game first. Jadedness (`+0x25A`) is in `docs/verification.md`.

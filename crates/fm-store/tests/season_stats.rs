@@ -6,11 +6,12 @@ mod common;
 use common::{count, player, sample};
 use fm_store::{Filter, Op, Query, ScanData, SeasonStats, Sort, Store, Value};
 
-/// A competitive line for the club of team 0x1000 (Manchester City, club 100): (season, kind, starts, subs, goals,
-/// assists, rated apps, rating sum x 10).
+/// A competitive line for the club of team 0x1000 (Manchester City, club 100), in a league whose season in progress is
+/// 2030/31: (season, kind, starts, subs, goals, assists, rated apps, rating sum x 10).
 fn line(season: u16, kind: u8, v: (u16, u16, u16, u16, u16, u32)) -> SeasonStats {
     SeasonStats {
         season,
+        ago: 2030u16.saturating_sub(season) as u8,
         kind,
         team_short_id: 7842,
         club_uid: Some(100),
@@ -81,10 +82,9 @@ fn the_detail_is_written_or_left_null() {
 
     // the profile carries the lines, newest first, with the club's name and the detail by column
     let p = s.player_profile(1).unwrap().unwrap();
-    assert_eq!(p.season, Some(2030));
     assert_eq!(p.season_stats.len(), 1);
     let l = &p.season_stats[0];
-    assert_eq!((l.season, l.kind, l.starts, l.subs, l.club.is_some()), (2029, 1, 26, 21, true));
+    assert_eq!((l.season, l.ago, l.calendar, l.kind, l.starts, l.subs, l.club.is_some()), (2029, 1, false, 1, 26, 21, true));
     let d = l.detail.as_ref().unwrap();
     assert_eq!((d["minutes"], d["xg"], d["xgot_faced"], d["sprints"]), (2950, 1310, 7, 0));
     let p2 = s.player_profile(2).unwrap().unwrap();
@@ -129,6 +129,25 @@ fn top_performers_rank_last_season_by_rating_until_this_season_starts() {
     let t = store(&d).squad_overview().unwrap().unwrap().top_performers.unwrap();
     assert_eq!((t.season, t.current), (2030, true));
     assert_eq!(t.players.iter().map(|p| p.uid).collect::<Vec<_>>(), vec![5]);
+}
+
+/// A calendar-year league is dated by its own season: in March 2031 its 2031 season is "this season" while a European
+/// league is still in 2030/31 (schema version 35).
+#[test]
+fn this_season_is_each_lines_own_leagues() {
+    let mut d = data();
+    let brazil = |season: u16, ago: u8, apps: u16| SeasonStats { ago, calendar: true, ..line(season, 1, (apps, 0, 1, 0, apps, 70 * u32::from(apps))) };
+    // player 1 moved from a Brazilian club: its 2030 season is last season, its 2031 this season
+    give(&mut d, 1, vec![brazil(2031, 0, 4), brazil(2030, 1, 30)]);
+    let s = store(&d);
+    let page = s.list_players(&query(Vec::new(), &["season_apps", "last_apps"])).unwrap();
+    let r1 = page.rows.iter().find(|r| r.uid == 1).unwrap();
+    assert_eq!((r1.extra.get("season_apps"), r1.extra.get("last_apps")), (Some(&Value::Num(4.0)), Some(&Value::Num(30.0))));
+    let p = s.player_profile(1).unwrap().unwrap();
+    let lines: Vec<(i64, i64, bool)> = p.season_stats.iter().map(|l| (l.season, l.ago, l.calendar)).collect();
+    assert_eq!(lines, vec![(2031, 0, true), (2030, 1, true)], "this season first");
+    let t = s.squad_overview().unwrap().unwrap().top_performers.unwrap();
+    assert_eq!((t.season, t.calendar, t.current), (2031, true, true));
 }
 
 #[test]

@@ -377,9 +377,17 @@ treatment: number, };
 
 export type SeasonLine = { 
 /**
- * The year the season starts (2029 is 2029/30).
+ * The year the season starts (2029 is 2029/30, or the calendar year 2029).
  */
 season: number, 
+/**
+ * Seasons ago by his team's league (schema version 35): 0 the season in progress, 1 the one before.
+ */
+ago: number, 
+/**
+ * `true` when that league plays a calendar year (named "2030", not "2030/31").
+ */
+calendar: boolean, 
 /**
  * 1 league, 2 cups (every cup of the team in one line); other values as the game stores them.
  */
@@ -457,13 +465,8 @@ history: Array<HistoryPoint>,
  */
 attribute_history: Array<AttributeChange>, 
 /**
- * The season the latest scan's in-game date falls in (2030 is 2030/31; a season starts in July); `None` without a
- * date.
- */
-season: number | null, 
-/**
- * His competitive lines of the last and the current season (schema versions 30 and 34), newest season first, then
- * league before cups, then by club; empty when none were read.
+ * His competitive lines of the last and the current season (schema versions 30, 34 and 35), this season first,
+ * then league before cups, then by club; empty when none were read.
  */
 season_stats: Array<SeasonLine>, };
 
@@ -1034,9 +1037,13 @@ on_loan_at: string | null, };
 
 export type TopPerformers = { 
 /**
- * The season's start year (2029 is 2029/30).
+ * The season's start year (2029 is 2029/30, or the calendar year 2029).
  */
 season: number, 
+/**
+ * `true` when the club's league plays a calendar year (named "2030", not "2030/31").
+ */
+calendar: boolean, 
 /**
  * `true` for the season in progress, `false` for last season (shown until this season's first match).
  */

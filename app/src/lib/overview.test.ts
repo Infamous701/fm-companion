@@ -347,8 +347,11 @@ describe("Top Performers", () => {
     expect(seasonName(2029)).toBe("2029/30");
     expect(seasonName(2099)).toBe("2099/00");
     expect(seasonName(2008)).toBe("2008/09");
-    expect(performersSeason({ season: 2030, current: true })).toBe("This season, 2030/31");
-    expect(performersSeason({ season: 2029, current: false })).toBe("Last season, 2029/30");
+    expect(performersSeason({ season: 2030, calendar: false, current: true })).toBe("This season, 2030/31");
+    expect(performersSeason({ season: 2029, calendar: false, current: false })).toBe("Last season, 2029/30");
+    // a calendar-year league (the Brasileirão): its year
+    expect(seasonName(2031, true)).toBe("2031");
+    expect(performersSeason({ season: 2031, calendar: true, current: true })).toBe("This season, 2031");
   });
 
   it("writes appearances and ratings the way FM does", () => {

@@ -419,16 +419,15 @@ fn day_number(iso: &str) -> Option<i64> {
     Some(era * 146_097 + doe - 719_468)
 }
 
-/// A sum over a player's competitive club records (schema version 30) in the season `$back` seasons before the one
-/// `{today}` falls in (from July, the season starting that year); NULL when he has none. Records with no club are left
-/// out (a national team's).
+/// A sum over a player's competitive club records (schema version 30) `$back` seasons ago, each by its own team's
+/// league's season (`ago`, schema version 35: a calendar-year league can be a season ahead of a European one); NULL
+/// when he has none. Records with no club are left out (a national team's).
 macro_rules! season_stat {
     ($back:literal, $expr:literal) => {
         concat!(
             "(SELECT ",
             $expr,
-            " FROM player_season_stats ps WHERE ps.person_uid = pe.person_uid AND ps.club_uid IS NOT NULL AND ps.season = \
-             CAST(strftime('%Y', '{today}') AS INTEGER) - (strftime('%m', '{today}') < '07') - ",
+            " FROM player_season_stats ps WHERE ps.person_uid = pe.person_uid AND ps.club_uid IS NOT NULL AND ps.ago = ",
             $back,
             ")"
         )

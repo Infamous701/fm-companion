@@ -186,11 +186,8 @@ pub struct PlayerProfile {
     pub history: Vec<HistoryPoint>,
     /// Chronological attribute changes in the current save (`player_attribute_history`, schema version 33).
     pub attribute_history: Vec<AttributeChange>,
-    /// The season the latest scan's in-game date falls in (2030 is 2030/31; a season starts in July); `None` without a
-    /// date.
-    pub season: Option<i64>,
-    /// His competitive lines of the last and the current season (schema versions 30 and 34), newest season first, then
-    /// league before cups, then by club; empty when none were read.
+    /// His competitive lines of the last and the current season (schema versions 30, 34 and 35), this season first,
+    /// then league before cups, then by club; empty when none were read.
     pub season_stats: Vec<SeasonLine>,
 }
 
@@ -198,8 +195,12 @@ pub struct PlayerProfile {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SeasonLine {
-    /// The year the season starts (2029 is 2029/30).
+    /// The year the season starts (2029 is 2029/30, or the calendar year 2029).
     pub season: i64,
+    /// Seasons ago by his team's league (schema version 35): 0 the season in progress, 1 the one before.
+    pub ago: i64,
+    /// `true` when that league plays a calendar year (named "2030", not "2030/31").
+    pub calendar: bool,
     /// 1 league, 2 cups (every cup of the team in one line); other values as the game stores them.
     pub kind: i64,
     pub club_uid: Option<i64>,
@@ -774,7 +775,6 @@ impl Store {
             injuries: self.player_injuries(uid)?,
             history,
             attribute_history,
-            season: crate::squad_overview::season_of(&self.reference_date()?.0),
             season_stats: self.player_season_lines(uid)?,
         }))
     }
@@ -784,10 +784,10 @@ impl Store {
         let cols = crate::SEASON_DETAIL_COLUMNS;
         let sql = format!(
             "SELECT s.season, s.kind, s.club_uid, c.name, s.starts, s.subs, s.goals, s.assists, s.player_of_match,
-                    s.yellows, s.reds, s.rated_apps, s.rating_sum, s.fouls, s.fouls_against, {}
+                    s.yellows, s.reds, s.rated_apps, s.rating_sum, s.fouls, s.fouls_against, s.ago, s.calendar, {}
              FROM player_season_stats s LEFT JOIN club c ON c.club_uid = s.club_uid
              WHERE s.person_uid = ?1
-             ORDER BY s.season DESC, s.kind, c.name",
+             ORDER BY s.ago, s.season DESC, s.kind, c.name",
             cols.iter().map(|c| format!("s.{c}")).collect::<Vec<_>>().join(", ")
         );
         let mut st = self.conn.prepare_cached(&sql)?;
@@ -795,12 +795,14 @@ impl Store {
             .query_map(params![uid], |r| {
                 let mut detail = std::collections::BTreeMap::new();
                 for (i, c) in cols.iter().enumerate() {
-                    if let Some(v) = r.get::<_, Option<i64>>(15 + i)? {
+                    if let Some(v) = r.get::<_, Option<i64>>(17 + i)? {
                         detail.insert((*c).to_string(), v);
                     }
                 }
                 Ok(SeasonLine {
                     season: r.get(0)?,
+                    ago: r.get(15)?,
+                    calendar: r.get(16)?,
                     kind: r.get(1)?,
                     club_uid: r.get(2)?,
                     club: r.get(3)?,

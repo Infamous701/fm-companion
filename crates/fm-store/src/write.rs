@@ -703,10 +703,10 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
         let season_sql = format!(
             "INSERT INTO player_season_stats (person_uid, season, kind, team_short_id, club_uid, starts, subs, goals,
                                               assists, player_of_match, yellows, reds, rated_apps, rating_sum, fouls,
-                                              fouls_against, {})
+                                              fouls_against, ago, calendar, {})
              VALUES ({})",
             SEASON_DETAIL_COLUMNS.join(", "),
-            (1..=16 + SEASON_DETAIL_LEN).map(|i| format!("?{i}")).collect::<Vec<_>>().join(", ")
+            (1..=18 + SEASON_DETAIL_LEN).map(|i| format!("?{i}")).collect::<Vec<_>>().join(", ")
         );
         let mut p_season = tx.prepare(&season_sql)?;
         let mut position = tx.prepare("INSERT INTO player_position (person_uid, position, rating) VALUES (?1, ?2, ?3)")?;
@@ -841,6 +841,8 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
                         &s.rating_sum,
                         &s.fouls,
                         &s.fouls_against,
+                        &s.ago,
+                        &s.calendar,
                     ];
                     args.extend(detail.iter().map(|d| d as &dyn rusqlite::ToSql));
                     p_season.execute(rusqlite::params_from_iter(args))?;

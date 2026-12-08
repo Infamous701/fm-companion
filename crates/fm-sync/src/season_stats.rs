@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use fm_layout::Layout;
 use fm_memory::ProcessMemory;
 use fm_scan::{
-    add_detail, read_comp_stats, read_stats_index, Candidates, ClassCount, Collected, CompStats, RecordFields,
-    SeasonRecord, StatsFile,
+    add_detail, read_comp_stats, read_stats_index, Candidates, ClassCount, Collected, CompSeason, CompStats,
+    RecordFields, SeasonRecord, StatsFile,
 };
 use fm_store::SeasonStats;
 
@@ -37,6 +37,7 @@ pub fn read_season_stats(
         return Ok(None);
     }
     let now = current_season(game_date).ok_or("the in-game date is unknown")?;
+    let today = game_date.and_then(parse_date).ok_or("the in-game date is unknown")?;
     let first = now - 1;
     let short_id = layout.field("object", "short_id").map_err(|e| e.to_string())?.offset.get();
     let team_clubs: HashMap<u32, u32> =
@@ -66,6 +67,11 @@ pub fn read_season_stats(
 
     let mut mem_err: Option<String> = None;
     let mut mem_read = false;
+    // Each team's season dates (from memory): those of its country's top league (men's or women's), so a line is dated
+    // by its country's football calendar. Lower and youth leagues' own dates are not used: the Regionalliga, the
+    // Primera Federación, the Primavera and English U21 leagues have January starts in the game's data.
+    let mut team_leagues: HashMap<u32, CompSeason> = HashMap::new();
+    let mut dated = false;
     if has_mem {
         match read_comp_stats(mem, layout, cands, classes) {
             Ok(Some(got)) => {
@@ -73,14 +79,18 @@ pub fn read_season_stats(
                 let player_uids: HashMap<u32, u32> =
                     c.players.iter().filter_map(|(p, _)| p.short_id.map(|sid| (sid, p.uid))).collect();
                 let league_comps: HashSet<u32> = c.teams.iter().filter_map(|t| t.competition_uid).collect();
+                team_leagues = country_calendars(c, &got.seasons);
+                let clock = SeasonClock { today, team_leagues: &team_leagues };
+                clock.date_lines(&mut by_uid);
+                dated = true;
                 let (mem_players, mem_lines) =
-                    merge_comp_stats(&mut by_uid, &got.comps, now, &player_uids, &team_clubs, &league_comps);
+                    merge_comp_stats(&mut by_uid, &got.comps, &clock, &player_uids, &team_clubs, &league_comps);
                 let mut m = format!(
-                    "memory {now}/{:02}: {mem_lines} lines for {mem_players} players from {} comps ({} objects, {} archived)",
-                    (now + 1) % 100,
+                    "memory: {mem_lines} lines for {mem_players} players from {} comps ({} objects, {} archived, {} with season dates)",
                     got.comps.len(),
                     got.objects,
-                    got.archived
+                    got.archived,
+                    got.seasons.len()
                 );
                 if !got.problems.is_empty() {
                     m.push_str(&format!(", {} issues", got.problems.len()));
@@ -105,9 +115,43 @@ pub fn read_season_stats(
         parts.push(format!("memory not read: {e}"));
     }
 
+    if !dated {
+        SeasonClock { today, team_leagues: &team_leagues }.date_lines(&mut by_uid);
+    }
     let kept: usize = by_uid.values().map(Vec::len).sum();
     let line = format!("{kept} competitive season lines for {} players ({})", by_uid.len(), parts.join("; "));
     Ok(Some((by_uid, line)))
+}
+
+/// Each team's season dates, by team short id: the dates of the top league (by reputation, among its clubs' first
+/// teams' leagues) of its club's league nation, men's and women's apart. A country whose top league has no dates (not
+/// running in the save) has none: a lower league's dates are not reliable.
+fn country_calendars(c: &Collected, seasons: &HashMap<u32, CompSeason>) -> HashMap<u32, CompSeason> {
+    let reputation: HashMap<u32, u16> = c.competitions.iter().map(|x| (x.uid, x.reputation.unwrap_or(0))).collect();
+    let country: HashMap<u32, (u32, bool)> = c
+        .clubs
+        .iter()
+        .filter_map(|cl| {
+            let nation = cl.league_nation.as_ref().or(cl.nation.as_ref())?;
+            Some((cl.uid, (nation.uid, cl.is_women.unwrap_or(false))))
+        })
+        .collect();
+    let mut top: HashMap<(u32, bool), (u16, u32)> = HashMap::new();
+    for t in c.teams.iter().filter(|t| t.team_type == 0) {
+        let (Some(comp), Some(&key)) = (t.competition_uid, country.get(&t.club_uid)) else { continue };
+        let r = reputation.get(&comp).copied().unwrap_or(0);
+        let best = top.entry(key).or_insert((r, comp));
+        if (r, comp) > *best {
+            *best = (r, comp);
+        }
+    }
+    c.teams
+        .iter()
+        .filter_map(|t| {
+            let (_, comp) = top.get(country.get(&t.club_uid)?)?;
+            Some((t.short_id?, *seasons.get(comp)?))
+        })
+        .collect()
 }
 
 fn read_file_stats(
@@ -159,36 +203,119 @@ pub fn first_season(game_date: Option<&str>) -> Option<u16> {
     current_season(game_date).map(|s| s - 1)
 }
 
+/// A game date as (year, month, day) from `YYYY-MM-DD`.
+pub fn parse_date(d: &str) -> Option<(i32, u8, u8)> {
+    let y: i32 = d.get(0..4)?.parse().ok()?;
+    let m: u8 = d.get(5..7)?.parse().ok()?;
+    let day: u8 = d.get(8..10)?.parse().ok()?;
+    ((1..=12).contains(&m) && (1..=31).contains(&day)).then_some((y, m, day))
+}
+
+/// Days since 1970-01-01 (proleptic Gregorian), for comparing dates.
+fn day_number(y: i32, m: u8, d: u8) -> i64 {
+    let (y, m) = (i64::from(if m <= 2 { y - 1 } else { y }), i64::from(m));
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + i64::from(d) - 1;
+    era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
+}
+
+/// The most days before its first day that a season is taken to have begun: the game sets up a competition's new
+/// season before it kicks off, and a fixture list can start earlier than the competition's template date.
+const SEASON_LEAD_DAYS: i64 = 28;
+
+/// The season (its start year) a competition with `season` dates is in on `date`. A calendar-year league
+/// (`CompSeason::calendar`) is in the year of its latest start (its month and day) on or before `date`, counting a
+/// season as begun up to half its break (at most four weeks) early. Every other competition, and one without dates,
+/// starts its season in July (`current_season`): their template dates are not reliable enough to go by (Ligue 3's
+/// says 17 October; its 2030/31 was under way in August).
+pub fn season_at(season: Option<CompSeason>, (y, m, d): (i32, u8, u8)) -> u16 {
+    let Some(s) = season.filter(CompSeason::calendar) else {
+        return if m >= 7 { y as u16 } else { (y - 1) as u16 };
+    };
+    // a 29 February start is taken as the 28th, so every year has it
+    let start = |year: i32| day_number(year, s.start.0, s.start.1.min(if s.start.0 == 2 { 28 } else { 31 }));
+    let gap = (start(2001) - day_number(2001, s.end.0, s.end.1)).rem_euclid(365);
+    let lead = (gap / 2).min(SEASON_LEAD_DAYS);
+    let today = day_number(y, m, d);
+    for year in [y + 1, y, y - 1] {
+        if today >= start(year) - lead {
+            return year as u16;
+        }
+    }
+    (y - 2) as u16
+}
+
+/// Dates season lines by each team's country's football calendar (`country_calendars`): the season a record is in, how
+/// many seasons ago that is and whether the country plays a calendar year. Cups, lower leagues and youth teams follow
+/// it (their own dates are not used); a team without known dates starts its season in July.
+pub struct SeasonClock<'a> {
+    pub today: (i32, u8, u8),
+    /// Season dates of each team's country's top league, by team short id.
+    pub team_leagues: &'a HashMap<u32, CompSeason>,
+}
+
+impl SeasonClock<'_> {
+    fn rule(&self, team: u32) -> Option<CompSeason> {
+        self.team_leagues.get(&team).copied()
+    }
+
+    /// Sets every file line's `ago` and `calendar` from its team's league and drops lines from before last season.
+    /// Lines from memory are dated as they are merged (`merge_comp_stats`).
+    pub fn date_lines(&self, by_uid: &mut HashMap<u32, Vec<SeasonStats>>) {
+        for lines in by_uid.values_mut() {
+            lines.retain_mut(|s| {
+                let rule = self.rule(s.team_short_id);
+                let ago = i32::from(season_at(rule, self.today)) - i32::from(s.season);
+                s.calendar = rule.is_some_and(|r| r.calendar());
+                s.ago = ago.clamp(0, 255) as u8;
+                (0..=1).contains(&ago)
+            });
+        }
+        by_uid.retain(|_, l| !l.is_empty());
+    }
+}
+
 /// Merges in-memory current-season competition records (`GAME_COMP_STATS`) into `by_uid`.
 ///
 /// Each competition is classified as league (`kind = 1`) when its uid appears in `league_comps` (any team's league
-/// competition), else cup (`kind = 2`). Multiple competitions of the same `kind` and `team` merge into one line.
-/// For any player with active memory records, any existing `season` lines from the statistics file are replaced so
-/// calendar-year leagues are never double-counted, while earlier seasons remain untouched.
+/// competition), else cup (`kind = 2`). Multiple competitions of the same `kind` and `team` merge into one line. A
+/// record's season is its team's league's season today (`SeasonClock`), so a calendar-year league's season is its
+/// year. File lines for the same season and team are replaced (the file may hold part of the season in progress), so
+/// nothing is counted twice, while other seasons and teams remain untouched. Lines from memory are the season in
+/// progress (`ago` 0); `by_uid` should be dated (`SeasonClock::date_lines`) first.
 /// Returns `(players_updated, lines_added)`.
 pub fn merge_comp_stats(
     by_uid: &mut HashMap<u32, Vec<SeasonStats>>,
     comps: &[CompStats],
-    season: u16,
+    clock: &SeasonClock,
     player_uids: &HashMap<u32, u32>,
     team_clubs: &HashMap<u32, u32>,
     league_comps: &HashSet<u32>,
 ) -> (usize, usize) {
     let mut mem_by_uid: HashMap<u32, Vec<SeasonStats>> = HashMap::new();
+    // whether each line's season is a calendar year, from the dates that dated it
+    let mut calendar: HashMap<(u16, u32), bool> = HashMap::new();
     for comp in comps {
         let kind: u8 = if league_comps.contains(&comp.comp_uid) { 1 } else { 2 };
         for rec in &comp.records {
             let Some(&uid) = player_uids.get(&rec.player) else { continue };
-            let sr = rec.to_season_record(season, kind);
-            add_record(mem_by_uid.entry(uid).or_default(), sr, team_clubs);
+            let rule = clock.rule(rec.team);
+            let season = season_at(rule, clock.today);
+            calendar.entry((season, rec.team)).or_insert(rule.is_some_and(|r| r.calendar()));
+            add_record(mem_by_uid.entry(uid).or_default(), rec.to_season_record(season, kind), team_clubs);
         }
+    }
+    for s in mem_by_uid.values_mut().flatten() {
+        s.calendar = calendar.get(&(s.season, s.team_short_id)).copied().unwrap_or(false);
     }
     let players = mem_by_uid.len();
     let mut lines = 0usize;
     for (uid, mem_lines) in mem_by_uid {
         lines += mem_lines.len();
         let entry = by_uid.entry(uid).or_default();
-        entry.retain(|s| s.season != season);
+        let held: HashSet<(u16, u32)> = mem_lines.iter().map(|s| (s.season, s.team_short_id)).collect();
+        entry.retain(|s| !held.contains(&(s.season, s.team_short_id)));
         entry.extend(mem_lines);
     }
     (players, lines)
@@ -329,6 +456,76 @@ mod tests {
         assert_eq!(fm_scan::DETAIL_STATS, fm_store::SEASON_DETAIL_COLUMNS);
     }
 
+    const LEAGUE_TWO: CompSeason = CompSeason { start: (8, 2), end: (5, 25) };
+    const BRASILEIRAO: CompSeason = CompSeason { start: (1, 22), end: (12, 2) };
+
+    #[test]
+    fn days_count_from_1970() {
+        assert_eq!(day_number(1970, 1, 1), 0);
+        assert_eq!(day_number(2000, 3, 1) - day_number(2000, 2, 28), 2);
+        assert_eq!(day_number(2031, 1, 1) - day_number(2030, 1, 1), 365);
+    }
+
+    #[test]
+    fn each_league_is_in_its_own_season() {
+        // August to May: named by the year it starts, from July
+        assert_eq!(season_at(Some(LEAGUE_TWO), (2030, 9, 1)), 2030);
+        assert_eq!(season_at(Some(LEAGUE_TWO), (2031, 3, 1)), 2030);
+        assert_eq!(season_at(Some(LEAGUE_TWO), (2031, 6, 30)), 2030);
+        assert_eq!(season_at(Some(LEAGUE_TWO), (2031, 7, 1)), 2031);
+        // an August to December youth league is the same, and not a calendar year
+        let u18 = CompSeason { start: (8, 20), end: (12, 10) };
+        assert!(!u18.calendar());
+        assert_eq!(season_at(Some(u18), (2031, 3, 1)), 2030);
+        // a calendar year, with a 51-day break: under way from 28 December
+        assert_eq!(season_at(Some(BRASILEIRAO), (2030, 9, 1)), 2030);
+        assert_eq!(season_at(Some(BRASILEIRAO), (2030, 12, 27)), 2030);
+        assert_eq!(season_at(Some(BRASILEIRAO), (2030, 12, 28)), 2031);
+        assert_eq!(season_at(Some(BRASILEIRAO), (2031, 3, 1)), 2031);
+        // no dates: a season starts in July
+        assert_eq!(season_at(None, (2031, 3, 1)), 2030);
+        assert_eq!(season_at(None, (2031, 7, 1)), 2031);
+        assert!(BRASILEIRAO.calendar() && !LEAGUE_TWO.calendar());
+    }
+
+    #[test]
+    fn in_march_a_calendar_year_league_is_a_season_ahead() {
+        use fm_scan::CompPlayerRecord;
+        // 2031-03-01: League Two is in 2030/31, the Brasileirão in 2031. The file has Aveley's 2029/30 and 2030/31
+        // (part) and the Brazilian club's 2029 and 2030.
+        let line = |season, team| SeasonStats { season, kind: 1, team_short_id: team, starts: 1, ..Default::default() };
+        let mut by_uid = HashMap::from([
+            (1, vec![line(2029, 7842), line(2030, 7842)]),
+            (2, vec![line(2029, 900), line(2030, 900)]),
+        ]);
+        let team_leagues = HashMap::from([(7842, LEAGUE_TWO), (900, BRASILEIRAO)]);
+        let clock = SeasonClock { today: (2031, 3, 1), team_leagues: &team_leagues };
+        clock.date_lines(&mut by_uid);
+        let dated = |uid: u32| {
+            let mut v: Vec<(u16, u8, bool)> = by_uid[&uid].iter().map(|s| (s.season, s.ago, s.calendar)).collect();
+            v.sort();
+            v
+        };
+        assert_eq!(dated(1), vec![(2029, 1, false), (2030, 0, false)]);
+        // 2029 is two seasons ago there, so dropped
+        assert_eq!(dated(2), vec![(2030, 1, true)]);
+
+        let comps = vec![
+            CompStats { comp_uid: 14, records: vec![CompPlayerRecord { player: 10, team: 7842, apps: 20, ..Default::default() }] },
+            CompStats { comp_uid: 500, records: vec![CompPlayerRecord { player: 20, team: 900, apps: 3, ..Default::default() }] },
+        ];
+        let player_uids = HashMap::from([(10, 1), (20, 2)]);
+        merge_comp_stats(&mut by_uid, &comps, &clock, &player_uids, &HashMap::new(), &HashSet::from([14, 500]));
+        let mut br: Vec<(u16, u8, u16)> = by_uid[&2].iter().map(|s| (s.season, s.ago, s.starts + s.subs)).collect();
+        br.sort();
+        // the finished 2030 season is kept as last season; the new one is this season
+        assert_eq!(br, vec![(2030, 1, 1), (2031, 0, 3)]);
+        let mut en: Vec<(u16, u8, u16)> = by_uid[&1].iter().map(|s| (s.season, s.ago, s.starts + s.subs)).collect();
+        en.sort();
+        // League Two's partial 2030/31 file line is replaced by memory's
+        assert_eq!(en, vec![(2029, 1, 1), (2030, 0, 20)]);
+    }
+
     #[test]
     fn the_last_and_the_current_season() {
         assert_eq!(first_season(Some("2030-07-03")), Some(2029));
@@ -449,7 +646,9 @@ mod tests {
         let team_clubs = HashMap::from([(7842, 600), (900, 90)]);
         let league_comps = HashSet::from([14, 500]);
 
-        let (players, lines) = merge_comp_stats(&mut by_uid, &comps, 2030, &player_uids, &team_clubs, &league_comps);
+        let team_leagues = HashMap::from([(7842, LEAGUE_TWO), (900, BRASILEIRAO)]);
+        let clock = SeasonClock { today: (2030, 9, 1), team_leagues: &team_leagues };
+        let (players, lines) = merge_comp_stats(&mut by_uid, &comps, &clock, &player_uids, &team_clubs, &league_comps);
         assert_eq!((players, lines), (2, 3));
 
         // Stuttle: 2029 league from file + 2030 league (0 starts, 3 subs) + 2030 merged cups (0 starts, 2 subs, 130/2).
@@ -466,7 +665,8 @@ mod tests {
         let cal = &by_uid[&42];
         assert_eq!(cal.len(), 2);
         let cal30 = cal.iter().find(|s| s.season == 2030).unwrap();
-        assert_eq!((cal30.starts, cal30.subs, cal30.goals), (10, 2, 4));
+        assert_eq!((cal30.starts, cal30.subs, cal30.goals, cal30.ago, cal30.calendar), (10, 2, 4, 0, true));
+        assert!(stuttle.iter().all(|s| !s.calendar));
 
         // File-only player untouched.
         assert_eq!(by_uid[&99][0].starts, 10);

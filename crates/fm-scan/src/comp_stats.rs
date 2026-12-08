@@ -5,10 +5,13 @@
 //! season. Archived objects (`archived == archived_value`, `0xFFFFFFFF`) hold a finished season and are skipped;
 //! active objects hold a vector of pointers to 172-byte player records. See `docs/season-stats.md`.
 
+use std::collections::HashMap;
+
 use fm_layout::Layout;
 use fm_memory::ProcessMemory;
 
 use crate::candidates::Candidates;
+use crate::decode::FmDate;
 use crate::recognise::ClassCount;
 use crate::season_stats::SeasonRecord;
 use crate::stat_detail::{Detail, DetailFields};
@@ -84,10 +87,43 @@ pub struct CompStats {
     pub records: Vec<CompPlayerRecord>,
 }
 
+/// When a competition's season runs, as month and day (layout `comp_stats.season_start` / `season_end` on the COMP
+/// object, whose year is a stale template's): Brasileirão (1, 22) to (12, 2), Premier League (8, 21) to (5, 30).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CompSeason {
+    pub start: (u8, u8),
+    pub end: (u8, u8),
+}
+
+impl CompSeason {
+    /// From the two game dates; `None` when either is not a date.
+    pub fn from_dates(start: FmDate, end: FmDate) -> Option<CompSeason> {
+        let md = |d: FmDate| -> Option<(u8, u8)> {
+            let iso = d.iso()?;
+            Some((iso.get(5..7)?.parse().ok()?, iso.get(8..10)?.parse().ok()?))
+        };
+        Some(CompSeason { start: md(start)?, end: md(end)? })
+    }
+
+    /// The latest month a calendar-year league starts in (Sweden and Norway in April).
+    pub const CALENDAR_START_BY: u8 = 4;
+
+    /// `true` for a calendar-year league (named "2030"): its season starts by April and ends the same year. A
+    /// season that ends earlier in the year than it starts spans two (named "2030/31"), and so does one that starts
+    /// later in the year and ends in it: those are stages or youth competitions of European-style seasons (the U18
+    /// leagues of English clubs, August to December).
+    pub fn calendar(&self) -> bool {
+        self.start <= self.end && self.start.0 <= Self::CALENDAR_START_BY
+    }
+}
+
 /// Everything read from `GAME_COMP_STATS` objects in memory.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct MemoryCompStats {
     pub comps: Vec<CompStats>,
+    /// When each competition's season runs, by competition uid, for every object (archived ones too) whose COMP has
+    /// both dates; empty when the layout has no `season_start` / `season_end`.
+    pub seasons: HashMap<u32, CompSeason>,
     /// Total `GAME_COMP_STATS` objects found in memory.
     pub objects: usize,
     /// Objects skipped because their `archived` flag matched `archived_value`.
@@ -104,6 +140,8 @@ pub struct CompStatsFields {
     comp_id: u64,
     archived: u64,
     archived_value: u32,
+    /// `season_start`, `season_end` on the COMP object, when the layout has both.
+    season_dates: Option<(u64, u64)>,
     players: u64,
     record_size: usize,
     rec: [usize; 16],
@@ -163,12 +201,17 @@ impl CompStatsFields {
             rec[i] = o;
         }
         let detail = DetailFields::from_layout(layout, "comp_stats_record", record_size)?;
+        let season_dates = match (section.get("season_start"), section.get("season_end")) {
+            (Some(s), Some(e)) => Some((s.offset.get(), e.offset.get())),
+            _ => None,
+        };
         Ok(Some(CompStatsFields {
             class,
             comp: comp.offset.get(),
             comp_id: comp_id.offset.get(),
             archived: archived.offset.get(),
             archived_value,
+            season_dates,
             players: players.offset.get(),
             record_size,
             rec,
@@ -250,6 +293,13 @@ pub fn read_comp_stats(
         };
         if archived == f.archived_value {
             out.archived += 1;
+            if let Some((start, end)) = f.season_dates {
+                if let Ok(comp_ptr) = mem.read_u64(obj + f.comp) {
+                    if let (Ok(id), Some(season)) = (mem.read_u32(comp_ptr + f.comp_id), comp_season(mem, comp_ptr, start, end)) {
+                        out.seasons.entry(id).or_insert(season);
+                    }
+                }
+            }
             continue;
         }
         let comp_ptr = match mem.read_u64(obj + f.comp) {
@@ -270,6 +320,11 @@ pub fn read_comp_stats(
                 continue;
             }
         };
+        if let Some((start, end)) = f.season_dates {
+            if let Some(season) = comp_season(mem, comp_ptr, start, end) {
+                out.seasons.insert(comp_uid, season);
+            }
+        }
         let (begin, end) = match (mem.read_u64(obj + f.players), mem.read_u64(obj + f.players + 8)) {
             (Ok(b), Ok(e)) => (b, e),
             _ => {
@@ -310,6 +365,13 @@ pub fn read_comp_stats(
         }
     }
     Ok(Some(out))
+}
+
+/// A COMP object's season dates (`None` when either cannot be read or is not a date).
+fn comp_season(mem: &dyn ProcessMemory, comp: u64, start: u64, end: u64) -> Option<CompSeason> {
+    let s = FmDate::decode(mem.read_u32(comp + start).ok()?)?;
+    let e = FmDate::decode(mem.read_u32(comp + end).ok()?)?;
+    CompSeason::from_dates(s, e)
 }
 
 /// Reads records at sorted `ptrs`, coalescing nearby addresses into 64 KB chunks to avoid tens of thousands of small
@@ -412,8 +474,29 @@ mod tests {
     }
 
     fn add_comp_stats(f: &mut Fixture, vt: u64, comp_uid: u32, archived: u32, rec_ptrs: &[u64]) -> u64 {
+        add_dated_comp_stats(f, vt, comp_uid, archived, rec_ptrs, None)
+    }
+
+    /// An `fm_date` word: year in the upper 16 bits, day of the year below.
+    fn fm_date(year: u32, day: u32) -> u32 {
+        (year << 16) | day
+    }
+
+    fn add_dated_comp_stats(
+        f: &mut Fixture,
+        vt: u64,
+        comp_uid: u32,
+        archived: u32,
+        rec_ptrs: &[u64],
+        dates: Option<(u32, u32)>,
+    ) -> u64 {
         let obj = f.add_big_object(vt, 0x1320);
-        let comp = f.alloc(0x40);
+        let comp = f.alloc(0x200);
+        if let Some((start, end)) = dates {
+            let (s, e) = (off(f, "comp_stats", "season_start"), off(f, "comp_stats", "season_end"));
+            f.w32(comp + s, start);
+            f.w32(comp + e, end);
+        }
         let comp_id_off = off(f, "comp_stats", "comp_id");
         f.w32(comp + comp_id_off, comp_uid);
         let comp_off = off(f, "comp_stats", "comp");
@@ -531,6 +614,27 @@ mod tests {
         assert_eq!((sr.starts, sr.subs, sr.rated_apps, sr.rating_sum, sr.team), (0, 3, 2, 132, 7842));
         let sr_smith = smith.to_season_record(2030, 1);
         assert_eq!((sr_smith.starts, sr_smith.subs, sr_smith.goals, sr_smith.assists, sr_smith.player_of_match), (3, 0, 2, 2, 1));
+    }
+
+    #[test]
+    fn reads_each_competitions_season_dates_archived_ones_too() {
+        let mut f = Fixture::new();
+        let class = f.layout.class_name("comp_stats").unwrap().to_string();
+        let vt = f.add_class(&class, 0);
+        let p = write_record(&mut f, stuttle_l2());
+        // League Two 2 Aug 2025 - 25 May 2026 (live), Brasileirão 22 Jan - 2 Dec 2026 (archived only), a youth league
+        // with no dates
+        add_dated_comp_stats(&mut f, vt, 14, 0, &[p], Some((fm_date(2025, 214), fm_date(2026, 145))));
+        add_dated_comp_stats(&mut f, vt, 102423, u32::MAX, &[], Some((fm_date(2026, 22), fm_date(2026, 336))));
+        add_dated_comp_stats(&mut f, vt, 19308455, 0, &[], Some((0, 0)));
+        let res = run(&f).unwrap().unwrap();
+        assert_eq!(res.seasons.len(), 2);
+        let l2 = res.seasons[&14];
+        assert_eq!(l2, CompSeason { start: (8, 2), end: (5, 25) });
+        assert!(!l2.calendar());
+        let br = res.seasons[&102423];
+        assert_eq!(br, CompSeason { start: (1, 22), end: (12, 2) });
+        assert!(br.calendar());
     }
 
     #[test]
