@@ -120,12 +120,35 @@ reads the game, and has the installer, without needing a GitHub account or seein
   (follow-up) can prefill them.
 - When reviews come back, GitHub Discussions on this repo is a candidate home for them.
 
-### Look
+### Look: "Tactics board" (chosen by the owner 2026-12-08, replacing the first plain look)
 
-- The app's fonts (Hanken Grotesk, Sofia Sans Condensed, self-hosted from `@fontsource-variable`) and the default
-  dark "Void" palette, with the light "Stone" palette for `prefers-color-scheme: light`. Tokens copied from
-  `app/src/styles/tokens.css` (copied, not imported, so a site change cannot break the app's theme tests).
-- Screenshots in a soft frame, lazy-loaded, as WebP plus PNG fallback.
+The owner found the first build bland and picked mockup E of nine (A–I) because it is unique and matches FM's
+tactics-and-management feel: a dressing-room chalkboard. Mockup: `mock-e-tactics-8c3b.html` (Orca chat folder; its
+markup and colours are the reference).
+
+- **One look, no light mode.** The board is the brand: chalkboard green (radial `#16302a` → `#122822`) everywhere,
+  whatever the visitor's system theme. Colours stay tokens in `tokens.css`: board, board-deep, chalk `#eef3ea`,
+  chalk-muted `#b5c8bd`, chalk-yellow `#ffd75e` (accent, links, the Download link), chalk-red `#ff8a7a`
+  (warnings, "thin here"), wood `#5b3d22`, and three sticky-note papers (yellow `#fdf3b0`, blue `#cdeefd`,
+  pink `#fdd6cf`) with dark ink. The token test checks one complete set and WCAG AA contrast for text pairs.
+- **Fonts, self-hosted:** Sofia Sans Condensed 800 uppercase for headings, Hanken Grotesk for text (both as the app),
+  Caveat for hand-written accents (`@fontsource-variable/caveat`). Hand-writing is only for short accents
+  ("today's team talk:", labels on drawings, sticky notes, "see features →"), never for paragraphs or the FAQ.
+- **Frame:** the page is the board; the header sits on a wooden ledge (a `wood` strip under the nav), and the
+  hero board has the wooden frame. A faint chalk-dust texture (CSS dots) over the board.
+- **Home:** the mockup's hero (hand-written kicker, uppercase headline "Know your squad better than your assistant
+  does.", chalk-white Download button with a hard shadow, "see features →"), a chalk pitch drawing (players as
+  chalk dots, yellow arrows, red dashed circle) that later frames a real screenshot; a sticky-note strip (Find /
+  Compare / Read-only. Offline. Free.); then the feature highlights.
+- **Feature sections:** alternate left/right; heading in chalk caps, summary, three short bullets; beside each a
+  screenshot "pinned" to the board (slight tilt, tape corners), or a small chalk diagram until the screenshots
+  exist. Bullets cut to three per section on the home page; the Features page keeps the full lists.
+- **Inner pages (Features, Download, What's new, FAQ):** the same board, calmer: no tilt, hand-writing only for the
+  page kicker; long text in Hanken on the board at a comfortable width; files and checksums on a sticky-note-style
+  card; FAQ questions as chalk headings with a short yellow underline.
+- **Buttons and links:** primary = chalk-white button, dark ink, hard shadow; secondary = hand-written link with an
+  arrow; links chalk-yellow, underlined.
+- Phone width: the pitch drawing moves under the text, sticky notes stack, the wooden frame thins to 6 px.
 
 ### Screenshots
 
