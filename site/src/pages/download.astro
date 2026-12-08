@@ -1,6 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
 import DownloadButton from "../components/DownloadButton.astro";
+import StickyNote from "../components/StickyNote.astro";
 import { downloadHref, downloadOffer, formatSize, loadDownloads, loadReleases, olderReleases } from "../lib/releases";
 
 const releases = loadReleases();
@@ -12,6 +13,7 @@ const older = olderReleases(releases, latest).filter((r) => downloads[r.version]
 
 <Base title="Download" description="Download FM Companion for Windows, check the file and install it.">
   <div class="wrap prose">
+    <p class="hand">free beta for Windows:</p>
     <h1>Download</h1>
     <DownloadButton />
 
@@ -35,16 +37,18 @@ const older = olderReleases(releases, latest).filter((r) => downloads[r.version]
       </section>
     )}
 
-    <section>
-      <h2>Install</h2>
-      <ol>
-        <li>Run the installer (the <code>-setup.exe</code> file is the simplest; the <code>.msi</code> is for people who prefer it).</li>
-        <li>
-          Windows SmartScreen may say it "protected your PC", because the beta is not signed yet. Click
-          <strong>More info</strong>, then <strong>Run anyway</strong>.
-        </li>
-        <li>Start Football Manager and load your save, then open FM Companion. It reads the game and is ready in about a minute.</li>
-      </ol>
+    <section class="install">
+      <StickyNote colour="yellow">
+        <h2>Install</h2>
+        <ol>
+          <li>Run the installer (the <code>-setup.exe</code> file is the simplest; the <code>.msi</code> is for people who prefer it).</li>
+          <li>
+            Windows SmartScreen may say it "protected your PC", because the beta is not signed yet. Click
+            <strong>More info</strong>, then <strong>Run anyway</strong>.
+          </li>
+          <li>Start Football Manager and load your save, then open FM Companion. It reads the game and is ready in about a minute.</li>
+        </ol>
+      </StickyNote>
     </section>
 
     <section>

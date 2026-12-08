@@ -198,3 +198,11 @@ main { padding: 40px 0 72px; }
 .cd-red { stroke: var(--chalk-red); stroke-width: 2.4; stroke-dasharray: 4 4; }
 .cd-fill { fill: var(--chalk); }
 .cd-text { font-family: "Caveat Variable", cursive; font-weight: 700; font-size: 19px; fill: var(--chalk-yellow); }
+
+/* Inner pages: calmer than the home page, no tilt. */
+.install .sticky { max-width: 680px; }
+.install .sticky h2 { font-size: 1.6rem; }
+.install .sticky ol { margin: 0; padding-left: 1.3em; }
+.install .sticky li { margin-bottom: 0.5em; }
+.install .sticky code { background: transparent; border-color: var(--ink); color: var(--ink); }
+.faq h2.chalk-h { margin-bottom: 0.7em; }

@@ -218,3 +218,24 @@ describe.skipIf(!built)("feature sections on the board", () => {
     expect(Math.max(...all)).toBeGreaterThan(3);
   });
 });
+
+describe.skipIf(!built)("inner pages on the board", () => {
+  it.each(["features/index.html", "download/index.html", "changelog/index.html", "faq/index.html", "404.html"])(
+    "%s has a hand-written kicker",
+    (page) => expect(handTexts(html(page)).length).toBeGreaterThan(0),
+  );
+
+  it("puts the install steps on a sticky card", () => {
+    const text = html("download/index.html");
+    const card = text.slice(text.indexOf('class="sticky'));
+    expect(text).toContain('class="sticky');
+    expect(card.indexOf("Run anyway")).toBeGreaterThan(0);
+  });
+
+  it("gives the FAQ chalk headings", () => {
+    const main = html("faq/index.html").split("<main>")[1]?.split("</main>")[0] ?? "";
+    const headings = [...main.matchAll(/<h2\b[^>]*>/g)].map((m) => m[0]);
+    expect(headings.length).toBeGreaterThanOrEqual(FAQ_QUESTIONS.length);
+    for (const h of headings) expect(h).toContain("chalk-h");
+  });
+});
