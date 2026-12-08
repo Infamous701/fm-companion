@@ -142,6 +142,8 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
   const [staffLoad, setStaffLoad] = useState<StaffLoad>({ state: "loading" });
   const [staffUpdating, setStaffUpdating] = useState(false);
   const [club, setClub] = useState<ClubRow | null>(null);
+  // the club's facts could not be read (the profile failed or found no club): Transfer targets then says so
+  const [clubUnread, setClubUnread] = useState(false);
   /** The scan (`dataVersion-attempt`) the club's facts were loaded for. */
   const clubKeyRef = useRef<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -243,6 +245,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
 
   useEffect(() => {
     setClub(null); // never show the last club's facts under a new scan's club
+    setClubUnread(false);
   }, [dataVersion, attempt]);
 
   // Primary squad load runs first so it never queues behind Overview/Analysis on the backend SQLite lock.
@@ -257,6 +260,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
       .then(async (value) => {
         if (cancelled) return;
         let nextClub: ClubRow | null | undefined = undefined;
+        let unread = false;
         if (value && (clubKeyRef.current !== clubKey || club?.uid !== value.club_uid)) {
           // Load club facts before exposing the squad so BetterOptions gets balance on first render
           // (no double-query or "no limit" flash) and ClubStrip does not shift the layout.
@@ -264,6 +268,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
             .clubProfile(value.club_uid)
             .then((p) => p?.club ?? null)
             .catch(() => null);
+          unread = nextClub === null;
         }
         if (cancelled) return;
         if (value && pinnedClubUid !== null && pinnedClubUid !== value.club_uid) {
@@ -273,6 +278,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
         if (nextClub !== undefined) {
           clubKeyRef.current = clubKey;
           setClub(nextClub);
+          setClubUnread(unread);
         }
         setLoad({ state: "ready", value });
       })
@@ -621,6 +627,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
             key={other ? `o-${other.position}` : `s-${slot?.index}`}
             view={view}
             club={thisClub}
+            clubUnread={clubUnread}
             slot={slot}
             other={other}
             panel={panel}
@@ -953,6 +960,7 @@ function RankPanel({
 function SidePanels({
   view,
   club,
+  clubUnread = false,
   slot,
   other,
   panel,
@@ -965,6 +973,8 @@ function SidePanels({
 }: {
   view: SquadView;
   club: ClubRow | null;
+  /** The club's facts could not be read, so Realistic has no budget to start from. */
+  clubUnread?: boolean;
   slot: SlotPick | null;
   other: OtherPosition | null;
   panel: "depth" | "options";
@@ -1064,7 +1074,7 @@ function SidePanels({
       </div>
       <div className="squad-col-options">
         {target ? (
-          <BetterOptions key={`${view.club_uid}-${position}-${role ?? "auto"}-${dataVersion}`} target={target} roles={roles} view={view} club={club} onOpen={onOpen} onOpenClub={onOpenClub} />
+          <BetterOptions key={`${view.club_uid}-${position}-${role ?? "auto"}-${dataVersion}`} target={target} roles={roles} view={view} club={club} clubUnread={clubUnread} onOpen={onOpen} onOpenClub={onOpenClub} />
         ) : (
           <p className="muted">Looking…</p>
         )}

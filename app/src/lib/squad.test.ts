@@ -2,7 +2,7 @@ import type { DepthEntry, OtherPosition, SlotPick } from "../bindings";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MONEY, type MoneySetting } from "./money";
 import { POSITION_SPOTS } from "./pitch";
-import { awayCount, awayText, awayTitle, bestAtHome, NO_XI_TEXT, noXiPicked, NOT_PICKED_TEXT, notPicked, loanedInText, loanedInTitle, filterDepth, coverLabel, DEPTH_SHOWN, depthEntryTeamLabel, depthRows, depthTeamGroups, filterDepthByStatus, filterDepthByTeams, keepSlot, ageFromText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_DEPTH_STATUS, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, targetPlayersAsk, TARGETS_SHOWN, toggleDepthTeam, toggleRole, limitsKey, limitText, OPTION_MODES, savedLabel, scoreHeading, tacticSourceText, shortRoleName, slotEmptyText, slotSpots, sortDepth, SQUAD_VIEWS, suggestedLimits } from "./squad";
+import { awayCount, awayText, awayTitle, bestAtHome, NO_XI_TEXT, noXiPicked, NOT_PICKED_TEXT, notPicked, loanedInText, loanedInTitle, filterDepth, coverLabel, DEPTH_SHOWN, depthEntryTeamLabel, depthRows, depthTeamGroups, filterDepthByStatus, filterDepthByTeams, keepSlot, ageFromText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_DEPTH_STATUS, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, targetPlayersAsk, TARGETS_SHOWN, toggleDepthTeam, toggleRole, limitsKey, limitAmount, limitText, unreadBudgetNote, OPTION_MODES, savedLabel, scoreHeading, tacticSourceText, shortRoleName, slotEmptyText, slotSpots, sortDepth, SQUAD_VIEWS, suggestedLimits } from "./squad";
 
 describe("slotSpots", () => {
   it("puts a lone position on its spot", () => {
@@ -310,6 +310,25 @@ describe("better options", () => {
     expect(limitText(5_000_000, "value", eur)).toBe("10M");
     expect(limitText(null, "value", gbp)).toBe("");
     expect(limitFromText(limitText(26_000_000, "value", eur), "value", eur)).toEqual({ pounds: 26_000_000 });
+  });
+
+  it("shows a limit as exactly as the search uses it, not rounded to FM's short form", () => {
+    // FM shows 26.4M as "26M"; a box saying "up to 26M" let a 26.3M player through
+    expect(limitText(26_400_000, "value", gbp)).toBe("26.4M");
+    expect(limitText(26_430_000, "value", gbp)).toBe("26.43M");
+    expect(limitText(259_841, "value", gbp)).toBe("259.84K");
+    expect(limitText(950, "wage", gbp)).toBe("950");
+    expect(limitAmount(999_999)).toBe("1M");
+    expect(limitAmount(1_250_000_000)).toBe("1.25B");
+    expect(limitAmount(-5_000_000)).toBe("-5M");
+    // what the box shows reads back as (about) the same limit
+    expect(limitFromText(limitText(26_430_000, "value", gbp), "value", gbp)).toEqual({ pounds: 26_430_000 });
+  });
+
+  it("says so when the club's budget could not be read and no value limit is set", () => {
+    expect(unreadBudgetNote(true, { value: null, wage: 900_000 })).toMatch(/Couldn't read your club's budget/);
+    expect(unreadBudgetNote(true, { value: 5_000_000, wage: null })).toBeNull(); // a limit typed by the user
+    expect(unreadBudgetNote(false, { value: null, wage: null })).toBeNull(); // read, but the club has no money
   });
 
   it("starts from the club's balance and its top wage", () => {

@@ -3,7 +3,7 @@
 import type { Cover, DepthEntry, Filter, OtherPosition, SlotPick } from "../bindings";
 import { parseAmount } from "./filters";
 import { formatScore } from "./roles";
-import { abbreviate, unitsPerPound, type MoneySetting } from "./money";
+import { unitsPerPound, type MoneySetting } from "./money";
 import { POSITION_SPOTS } from "./pitch";
 import { addMonths } from "./quick";
 import { formatDate } from "./format";
@@ -354,9 +354,30 @@ export function limitFromText(text: string, key: "value" | "wage", money: MoneyS
   return n === null ? { err: "enter an amount like 500K or 5M" } : { pounds: Math.round(n / unitsPerPound(key, money)) };
 }
 
-/** A limit as the user types it ("26M"), in the chosen currency and period; no limit is an empty box. */
+/**
+ * An amount as a limit box shows it: FM's K / M / B, but with up to two decimals ("26.43M", "302.48K"), so the box says
+ * what the search uses. FM's own short form rounds 26.4M to "26M", which let players worth 26.3M through "up to 26M".
+ */
+export function limitAmount(n: number): string {
+  const a = Math.abs(n);
+  const short = (v: number, unit: string) => `${Number(v.toFixed(2))}${unit}`;
+  if (a < 999.5) return String(Math.round(n));
+  if (a < 999_995) return short(n / 1_000, "K");
+  if (a < 999_995_000) return short(n / 1_000_000, "M");
+  return short(n / 1_000_000_000, "B");
+}
+
+/** A limit as the user types it ("26.4M"), in the chosen currency and period; no limit is an empty box. */
 export function limitText(pounds: number | null, key: "value" | "wage", money: MoneySetting): string {
-  return pounds === null ? "" : abbreviate(pounds * unitsPerPound(key, money));
+  return pounds === null ? "" : limitAmount(pounds * unitsPerPound(key, money));
+}
+
+/**
+ * What Realistic says when the club's facts could not be read and no value limit has been set: without them the
+ * value limit has nothing to start from, so the list would otherwise quietly show players at any price.
+ */
+export function unreadBudgetNote(clubUnread: boolean, limits: Limits): string | null {
+  return clubUnread && limits.value === null ? "Couldn't read your club's budget, so there is no value limit: type one above." : null;
 }
 
 /** Where the limits start for a club with nothing stored: its available transfer budget (or balance when unread) and its highest wage. */

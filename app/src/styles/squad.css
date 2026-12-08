@@ -723,6 +723,11 @@
   gap: 6px 10px;
   margin-left: auto;
 }
+.squad-limits-note {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+  font-size: var(--text-sm);
+}
 .squad-limit {
   display: inline-flex;
   align-items: center;

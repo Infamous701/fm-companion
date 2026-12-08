@@ -91,9 +91,6 @@ Ranked. Pick from the top.
 ## 3. Bugs and minors
 
 ### Correctness
-- **Realistic targets flash** — the value limit is "no limit" until the club card loads, so Realistic can query twice;
-  if the club card fails it stays unlimited with no sign; the value box rounds (`26.4M` → `26M`) while the query uses
-  the exact balance.
 - **Best XI error flash** — in `Squad.tsx` an error from an older switch/mode can show for one frame before the refetch.
 - **Empty targets message** — "Nobody matches these filters." shows whenever a filter is on, even if nobody beats the
   bar without them; a failed `squad_role` or `roles_at` shows as empty, not as an error; `isTargetFilters` does not

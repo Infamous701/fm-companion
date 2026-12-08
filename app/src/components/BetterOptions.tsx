@@ -16,6 +16,7 @@ import {
   limitFromText,
   limitsKey,
   limitText,
+  unreadBudgetNote,
   OPTION_MODES,
   ageFromText,
   FILTER_TOGGLES,
@@ -65,6 +66,7 @@ export function BetterOptions({
   roles = [],
   view,
   club,
+  clubUnread = false,
   onOpen,
   onOpenClub,
 }: {
@@ -72,6 +74,8 @@ export function BetterOptions({
   roles?: string[];
   view: SquadView;
   club: ClubRow | null;
+  /** The club's facts could not be read: the value limit has nothing to start from, and the panel says so. */
+  clubUnread?: boolean;
   onOpen: (uid: number) => void;
   onOpenClub?: (uid: number) => void;
 }) {
@@ -351,6 +355,7 @@ export function BetterOptions({
             {box("wage", `Wage up to (${CURRENCIES[money.currency].symbol}${money.period === "week" ? "/wk" : money.period === "month" ? "/mo" : "/yr"})`)}
           </div>
         )}
+        {realistic && unreadBudgetNote(clubUnread, limits) && <p className="muted squad-limits-note">{unreadBudgetNote(clubUnread, limits)}</p>}
       </div>
       {problem && (
         <p className="field-error" role="alert">
