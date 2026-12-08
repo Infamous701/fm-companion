@@ -138,12 +138,12 @@ fn fm27_marks_the_checked_staff_attributes_verified() {
     assert!(!u.contains(&"person.job_preferences".to_string()));
     let x5: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes.")).collect();
     let plain: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes_plain.")).collect();
-    // 68: also the four national_team_container fields, contract.person, the six unverified tactic_memory fields
+    // 69: also the four national_team_container fields, contract.person, the six unverified tactic_memory fields
     // (mentality verified 2026-12-06; team_short_id_back verified 2026-12-07), the 12 unverified injury fields
     // (injury.treatment verified 2026-12-07; remaining player.injuries, injury_list, injury, injury_type including
-    // severity still marked unverified), the 5 unverified comp_stats_record fields (passes_attempted,
-    // passes_completed, fouls, fouls_against, reds), and player.match_sharpness (probed 2026-12-06, labels not yet checked).
-    assert_eq!((x5.len(), plain.len(), u.len()), (5, 23, 68));
+    // severity still marked unverified), the 6 unverified comp_stats_record fields (fouls,
+    // fouls_against, reds, xg_faced, key_tackles, key_headers; passes verified 2026-12-08), and player.match_sharpness (probed 2026-12-06, labels not yet checked).
+    assert_eq!((x5.len(), plain.len(), u.len()), (5, 23, 69));
     // caps, goals, youth caps and goals, every named trait (2026-12-03), tactic_memory.mentality & player.condition (2026-12-06),
     // tactic_memory.team_short_id_back & injury.treatment (2026-12-07)
     for f in [
@@ -478,8 +478,30 @@ fn fm27_describes_comp_stats_in_memory() {
         assert_eq!((xa.offset, xa.ty, xa.verified), (Offset(0x1C), FieldType::F32, true));
         assert_eq!(l.field("comp_stats_record", "minutes").unwrap().offset, Offset(0x34));
         assert_eq!(l.field("comp_stats_record", "subs").unwrap().offset, Offset(0x95));
-        assert!(!l.field("comp_stats_record", "passes_attempted").unwrap().verified);
-        assert!(!l.field("comp_stats_record", "passes_completed").unwrap().verified);
+        // Checked on the Performance screen 2026-12-08 (six Aveley players).
+        for (k, off) in [
+            ("passes_attempted", 0x38), ("passes_completed", 0x3A), ("tackles_attempted", 0x3C),
+            ("tackles_won", 0x3E), ("dribbles", 0x40), ("shots", 0x42), ("shots_on_target", 0x44),
+            ("distance", 0x4A), ("offsides", 0x4C), ("crosses_attempted", 0x4E), ("crosses_completed", 0x50),
+            ("key_passes", 0x58), ("interceptions", 0x5E), ("saves_held", 0x62), ("saves_parried", 0x64),
+            ("saves_tipped", 0x66), ("headers_attempted", 0x68), ("headers_won", 0x6A), ("shots_blocked", 0x6E),
+            ("chances_created", 0x70), ("possession_won", 0x76), ("possession_lost", 0x78), ("clearances", 0x7A),
+            ("progressive_passes", 0x7E), ("sprints", 0x80),
+        ] {
+            let f = l.field("comp_stats_record", k).unwrap();
+            assert_eq!((f.offset, f.ty, f.verified), (Offset(off), FieldType::U16, true), "{k}");
+        }
+        for (k, off, ty) in [
+            ("goals_conceded", 0xD, FieldType::U8),
+            ("clean_sheets", 0xA3, FieldType::U8),
+            ("xgot_faced", 0x2C, FieldType::F32),
+        ] {
+            let f = l.field("comp_stats_record", k).unwrap();
+            assert_eq!((f.offset, f.ty, f.verified), (Offset(off), ty, true), "{k}");
+        }
+        for k in ["xg_faced", "key_tackles", "key_headers"] {
+            assert!(!l.field("comp_stats_record", k).unwrap().verified, "{k}");
+        }
         assert!(!l.field("comp_stats_record", "fouls").unwrap().verified);
         assert!(!l.field("comp_stats_record", "fouls_against").unwrap().verified);
         assert!(!l.field("comp_stats_record", "reds").unwrap().verified);

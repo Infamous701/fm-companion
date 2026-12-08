@@ -164,8 +164,14 @@ Needs competitive matches played in the game (the user plays them; Claude only n
    competitions in 0.4 s total). Checked against the in-game Season stats card for 5 players (Stuttle, Rose, Brown of
    Aveley; David Kamara of FC Halifax; Sean Smith of Rochdale): every app, start/sub split, goal, assist, yellow, PoM,
    and rating matches while keeping 2029/30 from the file, and Squad Overview's Top Performers shows "This season,
-   2030/31". Still unchecked in memory: `fouls`, `fouls_against` and `reds` (file-matched only), `passes_attempted` /
-   `passes_completed` (not stored).
+   2030/31". Still unchecked in memory: `fouls`, `fouls_against` and `reds` (file-matched only).
+   **More fields (2026-12-08, same save and date):** 28 more `comp_stats_record` fields (passes, tackles, dribbles,
+   shots, distance, offsides, crosses, key passes, interceptions, headers, blocks, chances created, possession won and
+   lost, clearances, progressive passes, sprints; for goalkeepers goals conceded, clean sheets, saves held, parried and
+   tipped, xG on target faced) checked against the game's Performance screen for six Aveley players (Rose, Brown,
+   Lubega, Missin, Humphries, Brunson): every value matches. Marked verified in the layout; `key_tackles` /
+   `key_headers` (+0x5A / +0x5C, order not told apart) and `xg_faced` (+0x28, not on screen) stay unverified. Not read
+   or stored yet; evidence and the unidentified offsets in `docs/season-stats.md`.
 2. **Continental and international competitions.** Their record `kind` is not seen yet (anything not 0 counts as
    competitive). Check with Liverpool after a Champions League match.
 3. **A save before July.** The scan then keeps the season before last as well, for calendar-year leagues; not checked

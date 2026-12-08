@@ -215,15 +215,36 @@ Checked (Career screen, per-category table):
   | +0x0C | u8 | goals (again at +0xA5) | yes |
   | +0x18 | f32 | xG (again at +0x24) | yes |
   | +0x1C | f32 | xA (again at +0x20) | yes |
+  | +0x0D | u8 | goals conceded (goalkeepers) | Perf |
+  | +0x28 | f32 | probably xG faced (goalkeepers; Rose 3.79, not on screen) | no |
+  | +0x2C | f32 | xG on target faced: (this - conceded) x 90 / minutes = xG prevented per 90 | Perf |
   | +0x34 | u32 | minutes | yes (Stuttle 82, Rose 270) |
-  | +0x38, +0x3A | u16 | probably passes attempted, completed (Stuttle 27 / 27, the game says 100%) | no |
+  | +0x38, +0x3A | u16 | passes attempted, completed | Perf |
+  | +0x3C, +0x3E | u16 | tackles attempted, won | Perf |
+  | +0x40 | u16 | dribbles | Perf |
+  | +0x42, +0x44 | u16 | shots, shots on target | Perf |
   | +0x46 | u16 | fouls committed | file |
   | +0x48 | u16 | fouls suffered | file |
+  | +0x4A | u16 | distance in units of 10 m (the file's +0x56) | Perf |
+  | +0x4C | u16 | offsides | Perf |
+  | +0x4E, +0x50 | u16 | crosses attempted, completed | Perf |
+  | +0x58 | u16 | key passes | Perf |
+  | +0x5A, +0x5C | u16 | key tackles and key headers, in an order not yet told apart | no |
+  | +0x5E | u16 | interceptions | Perf |
+  | +0x62, +0x64, +0x66 | u16 | saves held, parried, tipped | Perf |
+  | +0x68, +0x6A | u16 | headers attempted, won | Perf |
+  | +0x6E | u16 | shots blocked | Perf |
+  | +0x70 | u16 | chances created | Perf |
+  | +0x76, +0x78 | u16 | possession won, lost | Perf |
+  | +0x7A | u16 | clearances | Perf |
+  | +0x7E | u16 | progressive passes | Perf |
+  | +0x80 | u16 | sprints | Perf |
   | +0x95 | u8 | appearances as a substitute (starts = apps - this) | yes |
   | +0x9A | u8 | assists | yes |
   | +0x9F | u8 | yellow cards | yes |
   | +0xA0 | u8 | red cards | file |
   | +0xA1 | u8 | player of the match | yes |
+  | +0xA3 | u8 | clean sheets (goalkeepers) | Perf |
   "yes": against the game's Season stats card for Stuttle, Rose, Brown (Aveley), David Kamara (FC Halifax: League
   Two 3 apps 3 goals xG 2.19 1 PoM 7.37; EFL Cup xG 0.12 6.60; Trophy 6.20) and Sean Smith (Rochdale: League Two 2
   goals 2 assists xG 1.40 1 PoM 7.40; EFL Cup a yellow 6.20; Trophy 1 goal xG 0.89 7.40), every number. "file": the
@@ -232,6 +253,16 @@ Checked (Career screen, per-category table):
   apps and rating sum 91.1%, the rest being whole teams with 2 or 3 more apps in memory (the play-offs, which the
   file's league line seems to leave out). The file's +0x56, which this page had as probably minutes, equals memory
   +0x4A (90.6%), not the minutes; the file's +0x0D is not the competition id (League Two is 10 there in 2029).
+  "Perf" (2026-12-08, 27.1.1.0, same save at 2030-09-01): against the game's Performance screen (Attacking,
+  Passing, Defending, Goalkeeping and Physical tabs, League Two) for six Aveley players: Reggie Rose (GK, 270
+  minutes), Ethan Brown, Bashil Lubega, Ashton Missin, Evan Humphries and Kalen Brunson. Every count, percentage and
+  per-90 value the screen shows matches (per 90 = value x 90 / minutes; distance per 90 = value x 90 / minutes / 100
+  km). Key tackles and key headers: only Humphries has any (1 of each), and +0x5A and +0x5C are both 1 for him; by
+  position +0x5C is common for centre-backs (0.88 per 90) and +0x5A rare, so +0x5A is likely key tackles, unconfirmed.
+  Not identified yet: +0x10 to +0x17 (flag-like), +0x52/+0x54 (a pair), +0x56, +0x6C, +0x72, +0x7C (goalkeepers),
+  +0x82, +0x84, +0x86 (equals key passes except Humphries), +0x96 to +0x99 (perhaps penalties taken, scored, faced,
+  saved), +0x9B/+0x9C (not matches won/played: Brunson 0 and 3 against the game's 2), +0xA2, +0xA6, +0xA7. Mistakes
+  leading to goals was not found. None of the new fields is read or stored yet.
   Read with `fm-cli probe --class .?AVGAME_COMP_STATS@@ --bytes-out <csv> --list-at 0x1278 --key 0x7B8>0xC --len 172`
   (about 10 s).
   Not here: the non-competitive line (friendlies), and seasons older than the one just archived (those are in the
@@ -241,7 +272,8 @@ Checked (Career screen, per-category table):
   (club, nation, competition) to learn what they count.
 - Kinds 3 and 4 appear in 2030 (110 and 4,807 lines); what they are (continental? friendlies under a new code?) is not
   checked.
-- Continental and international kinds, minutes, tackles, passes, dribbles and shots (FM shows per-90 and % values
-  derived from fields not yet mapped).
+- Continental and international kinds. Minutes, tackles, passes, dribbles, shots and the rest are mapped in memory
+  for the season in progress (above, 2026-12-08); in the statistics file (past seasons) only +0x56 = distance is
+  matched so far.
 - Imported history (seasons before the save started, e.g. van Dijk's) is a different table: 44-byte career rows with
   apps and goals only, also read from disk on demand.
