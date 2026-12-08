@@ -30,11 +30,22 @@ Ranked. Pick from the top.
    Players filters/columns, the profile and Squad Depth (FM shows words: Severely lacking / Lacking / Match fit). Jadedness (`+0x25A`) is in
    `docs/verification.md`.
 3. **Bug reporting from the app** (S–M) — a "Report a bug" / "Copy diagnostics" action (app version, FM version,
-   layout match, sanitized log lines; no personal data) opening the GitHub bug template. → `docs/release-plan.md` Phase 3
+   layout match, sanitized log lines; no personal data) opening the bug form in the public feedback repo
+   `Infamous701/fm-companion-feedback`, its fields (`app_version`, `fm_version`, `platform`, `layout`) prefilled through
+   the URL, the log lines copied to the clipboard. → `docs/superpowers/specs/2026-12-08-website-design.md`
 4. **Public Windows release** (L) — bundling, `layouts/` as resources (or embedded), the updater, signing, `LICENSE`,
    README for users. → `docs/release-plan.md`
 
 ## 2. Features (deferred)
+
+### Website (`site/`, `docs/superpowers/specs/2026-12-08-website-design.md`)
+- **Bug-report form on the site** (M) — a form posting to a Cloudflare Worker that opens the issue in the feedback repo
+  (fine-grained token, Turnstile, rate limit, labels `from-website` / `needs-triage`, screenshots to R2, no email in the
+  public issue). Wanted once the beta shows people without GitHub accounts giving up.
+- **Reviews** (M) — parked by the user 2026-12-08: star rating and short comment, held for approval, display name only;
+  GitHub Discussions on the feedback repo is a candidate home.
+- **Interactive demo** (L) — clickable Players / Compare screens on sample data, built on the Astro site.
+- **Custom domain** (S, ~$10–12/yr) — `fm-companion.dev` (unregistered on 2026-12-08), pointed at the same Pages project.
 
 ### Players list
 - **Per-attribute "at PA" columns and filters** (M) — e.g. finishing at PA 17+; needs projected attributes stored per

@@ -61,6 +61,19 @@ replacing anything; recording the DLL's size or hash in a layout, since Steam an
 
 ## Phase 3 — Trust, polish & launch prep
 
+- [x] **Public website** (built 2026-12-08, not deployed yet) — `site/` (Astro), deployed by `.github/workflows/site.yml`
+  to Cloudflare Pages at <https://fm-companion.pages.dev>; bug reports go to the public, issues-only repo
+  `Infamous701/fm-companion-feedback`. Design: `docs/superpowers/specs/2026-12-08-website-design.md`.
+  - To go live: a free Cloudflare account, a Pages project `fm-companion` (Direct Upload), an API token with
+    *Account → Cloudflare Pages → Edit* only, and repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`;
+    then run the Website workflow by hand.
+  - **Release flow with the site:** tag `vX.Y.Z` → `release.yml` builds a draft GitHub release (private, like the
+    repo) → on `main`, add the version to `site/src/data/releases.json` and a file in `site/src/content/changelog/`
+    (`draft: false`) → publish the GitHub release (it stays private) → the Website workflow downloads the listed
+    installers, checks the 25 MiB Pages limit, hashes them and deploys.
+  - WiX (the `.msi`) rejects prerelease versions like `0.9.0-beta.1` unless `bundle.windows.wix.version` is set; the
+    site needs only the `-setup.exe`.
+
 - [ ] **Windows code signing & SmartScreen**
   - **Public beta**: Ship unsigned on GitHub Releases with a clear README note explaining the Windows SmartScreen "More info → Run anyway" prompt.
   - **v1.0**: Configure **Azure Trusted Signing** (or an OV/EV code-signing certificate) in `.github/workflows/release.yml` so SmartScreen warnings are eliminated.
