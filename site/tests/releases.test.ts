@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   compareVersions,
+  downloadOffer,
   downloadHref,
   formatSize,
   installerName,
@@ -59,5 +60,32 @@ describe("formatSize", () => {
   });
   it("shows small files in kilobytes", () => {
     expect(formatSize(2_048)).toBe("2 KB");
+  });
+});
+
+describe("downloadOffer", () => {
+  const exe = (v: string) => ({ name: `fm-companion-${v}-setup.exe`, bytes: 10, sha256: "a" });
+  it("offers nothing when nothing is released", () => {
+    expect(downloadOffer([], {})).toBeNull();
+  });
+  it("offers nothing for a listed release without files", () => {
+    expect(downloadOffer([r("0.9.0", false)], {})).toBeNull();
+  });
+  it("offers the release's installer", () => {
+    expect(downloadOffer([r("0.9.0-beta.1", true)], { "0.9.0-beta.1": { exe: exe("0.9.0-beta.1") } })).toEqual({
+      release: r("0.9.0-beta.1", true),
+      exe: exe("0.9.0-beta.1"),
+    });
+  });
+  it("falls back to an older release when the newest has no files", () => {
+    const offer = downloadOffer([r("0.9.0", false), r("0.9.1", false)], { "0.9.0": { exe: exe("0.9.0") } });
+    expect(offer?.release.version).toBe("0.9.0");
+  });
+  it("prefers a full release with files over a newer beta", () => {
+    const offer = downloadOffer([r("0.9.0", false), r("0.10.0-beta.1", true)], {
+      "0.9.0": { exe: exe("0.9.0") },
+      "0.10.0-beta.1": { exe: exe("0.10.0-beta.1") },
+    });
+    expect(offer?.release.version).toBe("0.9.0");
   });
 });

@@ -3,6 +3,7 @@ name: Website
 # Builds the public website (site/) and deploys it to Cloudflare Pages at https://fm-companion.pages.dev.
 # The installers are not in the repo: every deploy downloads the releases listed in site/src/data/releases.json
 # from this (private) repo's GitHub releases, because a Pages deploy replaces every file.
+# Publish a GitHub release before listing its version in releases.json: a draft cannot be downloaded, and the run fails.
 # Needs repository secrets CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages > Edit) and CLOUDFLARE_ACCOUNT_ID.
 
 on:

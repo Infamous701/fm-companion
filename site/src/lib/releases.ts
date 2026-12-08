@@ -58,6 +58,12 @@ export function latestRelease(releases: Release[]): Release | null {
   return sorted.find((r) => !r.prerelease) ?? sorted[0] ?? null;
 }
 
+/** What the download button offers: by latestRelease's rule, among the releases whose installer was prepared. */
+export function downloadOffer(releases: Release[], downloads: Downloads): { release: Release; exe: FileInfo } | null {
+  const release = latestRelease(releases.filter((r) => downloads[r.version]?.exe));
+  return release ? { release, exe: downloads[release.version]!.exe! } : null;
+}
+
 /** Every release except `latest`, newest first. */
 export function olderReleases(releases: Release[], latest: Release | null): Release[] {
   return newestFirst(releases).filter((r) => r.version !== latest?.version);

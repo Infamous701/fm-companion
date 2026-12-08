@@ -68,9 +68,11 @@ replacing anything; recording the DLL's size or hash in a layout, since Steam an
     *Account → Cloudflare Pages → Edit* only, and repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`;
     then run the Website workflow by hand.
   - **Release flow with the site:** tag `vX.Y.Z` → `release.yml` builds a draft GitHub release (private, like the
-    repo) → on `main`, add the version to `site/src/data/releases.json` and a file in `site/src/content/changelog/`
-    (`draft: false`) → publish the GitHub release (it stays private) → the Website workflow downloads the listed
-    installers, checks the 25 MiB Pages limit, hashes them and deploys.
+    repo) → publish the GitHub release (it stays private; the site redeploys unchanged) → then, on `main`, add the
+    version to `site/src/data/releases.json` and a file in `site/src/content/changelog/` (`draft: false`) → that push
+    runs the Website workflow, which downloads the listed installers, checks the 25 MiB Pages limit, hashes them and
+    deploys. In this order: `gh release download` cannot see a draft, so listing a version before its release is
+    published fails the run (nothing deploys).
   - WiX (the `.msi`) rejects prerelease versions like `0.9.0-beta.1` unless `bundle.windows.wix.version` is set; the
     site needs only the `-setup.exe`.
 

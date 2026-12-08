@@ -1,11 +1,11 @@
 ---
 import Base from "../layouts/Base.astro";
 import DownloadButton from "../components/DownloadButton.astro";
-import { downloadHref, formatSize, latestRelease, loadDownloads, loadReleases, olderReleases } from "../lib/releases";
+import { downloadHref, downloadOffer, formatSize, loadDownloads, loadReleases, olderReleases } from "../lib/releases";
 
 const releases = loadReleases();
 const downloads = loadDownloads();
-const latest = latestRelease(releases);
+const latest = downloadOffer(releases, downloads)?.release ?? null;
 const files = latest ? downloads[latest.version] : undefined;
 const older = olderReleases(releases, latest).filter((r) => downloads[r.version]?.exe);
 ---

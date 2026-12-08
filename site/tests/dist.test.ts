@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { feedbackUrl } from "../src/lib/links";
+import { downloadOffer, loadDownloads, loadReleases } from "../src/lib/releases";
 
 export const DIST = join(__dirname, "..", "dist");
 const built = existsSync(join(DIST, "index.html"));
@@ -45,11 +46,23 @@ it("dist tests are not silently skipped in CI", () => {
   if (process.env.CI) expect(built, "dist/ missing: run npm run build before npm test").toBe(true);
 });
 
-describe.skipIf(!built)("downloads before the first release", () => {
+// What the pages should offer depends on the releases listed and the files CI prepared for this build.
+const offer = downloadOffer(loadReleases(), loadDownloads());
+
+describe.skipIf(!built || offer !== null)("downloads before the first release", () => {
   it.each(["index.html", "download/index.html"])("%s says Coming soon and links no installer", (page) => {
     const text = html(page);
     expect(text).toContain("Coming soon");
     expect(text).not.toContain('href="/download/');
+  });
+});
+
+describe.skipIf(!built || offer === null)("downloads once a release is offered", () => {
+  it.each(["index.html", "download/index.html"])("%s links the offered installer", (page) => {
+    const text = html(page);
+    expect(text).toContain(`href="/download/${offer!.exe.name}"`);
+    expect(text).not.toContain("Coming soon");
+    if (offer!.release.prerelease) expect(text).toContain("Beta");
   });
 });
 
@@ -129,6 +142,12 @@ describe.skipIf(!built)("home page and FAQ", () => {
       m[1].replace(/&#39;/g, "'"),
     );
     for (const q of FAQ_QUESTIONS) expect(headings).toContain(q);
+  });
+
+  it("says the app reads save and game files but never changes them (it does read the .fm save and stats file)", () => {
+    const safe = (html("faq/index.html").split('id="safe"')[1]?.split("</section>")[0] ?? "").replace(/\s+/g, " ");
+    expect(safe).not.toMatch(/never touches/);
+    expect(safe).toMatch(/never changes your save files or any game file/);
   });
 
   it("gives every page a title and description", () => {
