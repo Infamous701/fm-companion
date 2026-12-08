@@ -47,7 +47,14 @@ export function FormationPreviewCard({
   updating?: boolean;
 }) {
   const spots = slotSpots(formation.positions);
-  const modeLabel = mode === "forecast" ? "3Y Forecast" : mode === "pa" ? "At PA" : "CA";
+  const modeLabel = mode === "forecast" ? "Forecast" : mode === "pa" ? "PA" : "CA";
+  const modeTitle =
+    mode === "forecast" ? "Judged by the 3-year forecast" : mode === "pa" ? "Judged at potential ability" : "Judged by current ability";
+  const modePill = (
+    <span className="mode-pill" title={modeTitle}>
+      {modeLabel}
+    </span>
+  );
   return (
     <section
       className="card sa-preview-card"
@@ -58,7 +65,7 @@ export function FormationPreviewCard({
         {controls || titleRight ? (
           <>
             <h3>
-              {heading} <span className="muted">· {modeLabel}</span>
+              {heading} {modePill}
             </h3>
             {titleRight && <div className="ov-head-right">{titleRight}</div>}
             <div className="sa-card-head-tools">
@@ -71,7 +78,7 @@ export function FormationPreviewCard({
             <h3>
               {heading} <span className="muted">· {formation.name}</span>
             </h3>
-            <span className="muted">{modeLabel}</span>
+            {modePill}
           </>
         )}
       </div>

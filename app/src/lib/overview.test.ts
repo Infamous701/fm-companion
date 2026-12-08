@@ -84,6 +84,57 @@ describe("overview logic", () => {
     const none = { selection: "mine", has_picked_xi: false, slots: [] } as unknown as SquadView;
     expect(bestXiDiffRows(f, none)).toBeNull();
   });
+  it("pairs In with Out by position, then by area, not by list order", () => {
+    const view = {
+      selection: "mine",
+      has_picked_xi: true,
+      slots: [
+        { position: "GK", starter: { uid: 1, short_name: "Keeper" } },
+        { position: "DR", starter: { uid: 2, short_name: "Brown" } },
+        { position: "DC", starter: { uid: 3, short_name: "Augusto" } },
+        { position: "MC", starter: { uid: 4, short_name: "Pugh" } },
+        { position: "ST", starter: { uid: 5, short_name: "Stuttle" } },
+      ],
+    } as unknown as SquadView;
+    // the best XI's newcomers come in list order ST, DC, DM, DR; by order they would sit beside DR, DC, MC, ST
+    const f = fit("x", [
+      slot(0, 1, "Keeper", "GK"),
+      slot(1, 15, "Lubega", "ST"),
+      slot(2, 13, "Onuh", "DC"),
+      slot(3, 14, "Nwoko", "DM"),
+      slot(4, 12, "Kamga", "DR"),
+    ]);
+    const rows = bestXiDiffRows(f, view)!.map((r) => [r.incoming?.name ?? null, r.outgoing?.name ?? null]);
+    expect(rows).toEqual([
+      ["Lubega", "Stuttle"],
+      ["Onuh", "Augusto"],
+      ["Nwoko", "Pugh"],
+      ["Kamga", "Brown"],
+    ]);
+  });
+  it("pairs leftovers across areas only when as many come in as go out", () => {
+    const view = {
+      selection: "mine",
+      has_picked_xi: true,
+      slots: [
+        { position: "DL", starter: { uid: 2, short_name: "Back" } },
+        { position: "AML", starter: { uid: 3, short_name: "Wing" } },
+      ],
+    } as unknown as SquadView;
+    const rows = (f: FormationFit) => bestXiDiffRows(f, view)!.map((r) => [r.incoming?.name ?? null, r.outgoing?.name ?? null]);
+    // Nine takes the attacker's place; Mid is the only one left in and Back the only one out, so they pair
+    expect(rows(fit("x", [slot(0, 12, "Mid", "MC"), slot(1, 13, "Nine", "ST")]))).toEqual([
+      ["Mid", "Back"],
+      ["Nine", "Wing"],
+    ]);
+    // with two midfielders left for one full-back, any pairing is a guess: a row each
+    expect(rows(fit("x", [slot(0, 12, "Mid", "MC"), slot(1, 13, "Nine", "ST"), slot(2, 14, "Extra", "DM")]))).toEqual([
+      ["Mid", null],
+      ["Nine", "Wing"],
+      ["Extra", null],
+      [null, "Back"],
+    ]);
+  });
   it("finds injured slots", () => {
     const f = fit("x", [slot(0, 1, "A", "ST", "injured"), slot(1, 2, "B", "ST", "returning"), slot(2, 3, "C")]);
     expect(injuredInXi(f).map((s) => s.uid)).toEqual([1]);
@@ -374,12 +425,12 @@ describe("Best XI shape", () => {
     expect(pickShape({ ...xi, best: top, yours: top }, "yours")).toMatchObject({ formation: top, shape: "best", switchable: false, same: true });
   });
   it("captions the pitch with the shape, unwrapping an unmatched tactic's name", () => {
-    expect(shapeCaption(pickShape(xi, "best"))).toBe("Best shape · 4-3-3");
-    expect(shapeCaption(pickShape(xi, "yours"))).toBe("Your tactic · 4-2-3-1");
+    expect(shapeCaption(pickShape(xi, "best"))).toBe("4-3-3");
+    expect(shapeCaption(pickShape(xi, "yours"))).toBe("4-2-3-1");
     const odd = { ...xi, yours: f("Current (Gegenpress)", 14, true) };
-    expect(shapeCaption(pickShape(odd, "yours"))).toBe("Your tactic · Gegenpress");
+    expect(shapeCaption(pickShape(odd, "yours"))).toBe("Gegenpress");
     const top = f("4-2-3-1", 15.3, true);
-    expect(shapeCaption(pickShape({ ...xi, best: top, yours: top }, "best"))).toBe("Best shape · 4-2-3-1 (your tactic)");
+    expect(shapeCaption(pickShape({ ...xi, best: top, yours: top }, "best"))).toBe("4-2-3-1 (your tactic)");
     expect(shapeCaption(pickShape({ best: null, yours: null, otherBest: null, otherYours: null }, "best"))).toBeNull();
   });
   it("says how much better the best shape is, only on the best shape", () => {

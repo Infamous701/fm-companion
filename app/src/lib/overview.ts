@@ -82,11 +82,30 @@ export function bestXiDiffRows(
     }
   }
   const outgoing = [...picked.values()].filter((p) => !bestUids.has(p.uid));
-  const n = Math.max(incoming.length, outgoing.length);
-  return Array.from({ length: n }, (_, i) => ({
-    incoming: incoming[i] ?? null,
-    outgoing: outgoing[i] ?? null,
-  }));
+  // each newcomer beside the player he most likely replaces: same position first, then same area; the two XIs can be
+  // different shapes, so whoever is left pairs in order across areas, but only when as many come in as go out (any
+  // other pairing would be a guess, so those get a row each)
+  const free = new Set(outgoing);
+  const partner = new Map<XiChange, XiChange>();
+  const passes: ((i: XiChange, o: XiChange) => boolean)[] = [
+    (i, o) => i.position === o.position,
+    (i, o) => areaOf(i.position) !== null && areaOf(i.position) === areaOf(o.position),
+    () => incoming.filter((x) => !partner.has(x)).length === free.size,
+  ];
+  for (const same of passes) {
+    for (const i of incoming) {
+      if (partner.has(i)) continue;
+      const o = outgoing.find((c) => free.has(c) && same(i, c));
+      if (o) {
+        partner.set(i, o);
+        free.delete(o);
+      }
+    }
+  }
+  return [
+    ...incoming.map((i) => ({ incoming: i, outgoing: partner.get(i) ?? null })),
+    ...outgoing.filter((o) => free.has(o)).map((o) => ({ incoming: null, outgoing: o })),
+  ];
 }
 
 /** Slots of the best XI whose player is injured now. */
@@ -500,12 +519,12 @@ export function shapeName(f: FormationFit): string {
   return m ? m[1] : f.name;
 }
 
-/** The pitch caption: "Best shape · 4-3-3", "Best shape · 4-2-3-1 (your tactic)" or "Your tactic · 4-2-3-1". */
+/** The pitch caption: the shape's name ("4-2-3-1"); "4-2-3-1 (your tactic)" when the best shape is the user's own and
+ *  no switch is shown to say so. */
 export function shapeCaption(pick: ShapePick): string | null {
   const f = pick.formation;
   if (!f) return null;
-  if (pick.shape === "yours") return `Your tactic · ${shapeName(f)}`;
-  return `Best shape · ${shapeName(f)}${pick.same ? " (your tactic)" : ""}`;
+  return `${shapeName(f)}${pick.shape === "best" && pick.same ? " (your tactic)" : ""}`;
 }
 
 /** "+1.4 over your tactic" for the best shape's footer: its XI average against the best eleven in the user's shape;
