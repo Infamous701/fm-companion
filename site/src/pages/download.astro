@@ -1,0 +1,72 @@
+---
+import Base from "../layouts/Base.astro";
+import DownloadButton from "../components/DownloadButton.astro";
+import { downloadHref, formatSize, latestRelease, loadDownloads, loadReleases, olderReleases } from "../lib/releases";
+
+const releases = loadReleases();
+const downloads = loadDownloads();
+const latest = latestRelease(releases);
+const files = latest ? downloads[latest.version] : undefined;
+const older = olderReleases(releases, latest).filter((r) => downloads[r.version]?.exe);
+---
+
+<Base title="Download" description="Download FM Companion for Windows, check the file and install it.">
+  <div class="wrap prose">
+    <h1>Download</h1>
+    <DownloadButton />
+
+    {files && latest && (
+      <section>
+        <h2>Files</h2>
+        <ul class="file-list">
+          {[files.exe, files.msi].filter((f) => f !== undefined).map((f) => (
+            <li>
+              <a href={downloadHref(f.name)} download>{f.name}</a> <span class="muted">({formatSize(f.bytes)})</span>
+              <br /><span class="muted">SHA-256</span> <code>{f.sha256}</code>
+            </li>
+          ))}
+        </ul>
+        {files.sums && <p><a href={downloadHref(files.sums)}>All checksums ({files.sums})</a></p>}
+        <p>
+          To check a file, open PowerShell in your Downloads folder and run
+          <code>Get-FileHash .\{files.exe?.name ?? "fm-companion-setup.exe"} -Algorithm SHA256</code>. The result should
+          match the SHA-256 above.
+        </p>
+      </section>
+    )}
+
+    <section>
+      <h2>Install</h2>
+      <ol>
+        <li>Run the installer (the <code>-setup.exe</code> file is the simplest; the <code>.msi</code> is for people who prefer it).</li>
+        <li>
+          Windows SmartScreen may say it "protected your PC", because the beta is not signed yet. Click
+          <strong>More info</strong>, then <strong>Run anyway</strong>.
+        </li>
+        <li>Start Football Manager and load your save, then open FM Companion. It reads the game and is ready in about a minute.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>Requirements</h2>
+      <ul>
+        <li>Windows 10 or 11.</li>
+        <li>Football Manager 27 with a save loaded{latest ? ` (this version reads ${latest.fm})` : ""}.</li>
+      </ul>
+    </section>
+
+    {older.length > 0 && (
+      <section>
+        <h2>Older versions</h2>
+        <ul>
+          {older.map((r) => (
+            <li>
+              <a href={downloadHref(downloads[r.version]!.exe!.name)} download>{r.version}</a>
+              <span class="muted"> · {r.date}{r.prerelease ? " · Beta" : ""}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+  </div>
+</Base>

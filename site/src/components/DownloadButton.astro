@@ -1,0 +1,22 @@
+---
+/** The main download call: the latest release's Windows installer, or "Coming soon" when none is ready. */
+import { downloadHref, formatSize, latestRelease, loadDownloads, loadReleases } from "../lib/releases";
+
+const release = latestRelease(loadReleases());
+const exe = release ? loadDownloads()[release.version]?.exe : undefined;
+---
+
+<div class="download-cta">
+  {release && exe ? (
+    <a class="button primary" href={downloadHref(exe.name)} download>
+      Download for Windows
+    </a>
+    <p class="download-meta">
+      Version {release.version}
+      {release.prerelease && <span class="tag">Beta</span>} · {formatSize(exe.bytes)} · Windows 10/11 · {release.fm}
+    </p>
+  ) : (
+    <span class="button primary is-disabled" aria-disabled="true">Coming soon</span>
+    <p class="download-meta">The first beta is on its way. Windows 10/11 · FM27.</p>
+  )}
+</div>

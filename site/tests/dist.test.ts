@@ -44,3 +44,11 @@ describe.skipIf(!built)("built site (run `npm run build` first)", () => {
 it("dist tests are not silently skipped in CI", () => {
   if (process.env.CI) expect(built, "dist/ missing: run npm run build before npm test").toBe(true);
 });
+
+describe.skipIf(!built)("downloads before the first release", () => {
+  it.each(["index.html", "download/index.html"])("%s says Coming soon and links no installer", (page) => {
+    const text = html(page);
+    expect(text).toContain("Coming soon");
+    expect(text).not.toContain('href="/download/');
+  });
+});
