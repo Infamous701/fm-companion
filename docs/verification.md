@@ -217,6 +217,12 @@ Can be checked on screen now:
    +0x7C4 £259,841 = EUR 302.48K "Available Budget" and +0x4CC £78,596 = EUR 91.494K "Spent This Season", while the budget
    record's transfer_budget read 0. Still to check: the same offsets on Liverpool (whose budget record matched EUR 50.4M
    before anything was spent), and how the budget record's figure relates to the available budget.
+   2026-12-08: only the 895 clubs with a budget record have real wage budget, payroll, available and spent figures; the
+   other 39,211 hold other data there (33,828 read 1,065,353,216 as Available, the float 1.0), which main still
+   stores (nothing shows it). FM shows no budgets for clubs the user does not manage (Man City's Club Info says only
+   "Rich"). Aveley's Transfer Budget page: Available EUR 302K and Spent EUR 91.49K match; Original Budget EUR 412K,
+   Available Transfer Revenue 30%, Next Season's Minimum Guaranteed Budget EUR 608K are not read; the stored
+   transfer_budget (0) matches none of them. Details and the parked fix: `docs/club-budgets.md`.
 
 Checked in the app only with a scratch copy or a forced failure: the plain-sentence scan warnings, the Database
 screen's warning list, and the tactic copy that is now logged instead of warned about. On the next real scan the

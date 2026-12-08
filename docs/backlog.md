@@ -60,8 +60,6 @@ Ranked. Pick from the top.
   `SquadSelection::Best` is still in `fm-store` and `fm-app`.
 - **Squad role picker** (S) — remember the picked role, and use it in the slot's cover and depth verdicts (today
   judged on the starter's role).
-- **Budgets on the Clubs screen** (S) — `transfer_budget` and `wage_budget` are on `ClubRow` but not columns or
-  filters; the wage budget needs the wage-period handling only `wage` has (`lib/filters.ts`, `lib/money.ts`).
 - **Suspensions** (M) — deferred until a player in the save is suspended, to find the field.
 
 ### Compare and shortlists
@@ -163,6 +161,7 @@ Ranked. Pick from the top.
 | Mac support (milestone 3) | 2026-11-17 | Access to a Mac. Plan in `docs/macos.md`. |
 | `fm-input`, "Open in FM" (milestone 5) | 2026-11-28 | The user's call ("do this later"). |
 | Out-of-possession roles | 2026-11-15 | A source for the weights, or several hundred more role lists. → `docs/roles-oop.md` |
+| Budgets on the Clubs screen | 2026-12-08 | The user's call ("park this for future"). Built on the local branch `claude/club-budget-columns` with a scan fix for junk budgets on ~39,000 clubs; what to ship (drop Transfer budget and Payroll, lead with Available) is undecided. → `docs/club-budgets.md` |
 | Enforcing the `test` check before merging | 2026-11-17 | The repo goes public, gets GitHub Pro, or gets other contributors (a Free private repo does not enforce rulesets). |
 
 ## 6. Decided against or skipped
