@@ -1,0 +1,11 @@
+---
+title: "Compare side by side"
+order: 3
+highlight: true
+summary: "Put two to five players or staff side by side and see who is best at what."
+---
+
+- Tick people in any list, or add them to the compare tray from their profile.
+- Summary, best roles, every attribute group, traits and positions, with the best in each row highlighted and the weakest in red.
+- Click a row's label to order everyone by it.
+- Switch to PA to compare what young players could become.

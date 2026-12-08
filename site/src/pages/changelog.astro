@@ -1,0 +1,25 @@
+---
+import { getCollection, render } from "astro:content";
+import Base from "../layouts/Base.astro";
+import { compareVersions } from "../lib/releases";
+
+const entries = (await getCollection("changelog", (e) => !e.data.draft)).sort((a, b) =>
+  compareVersions(b.data.version, a.data.version),
+);
+const rendered = await Promise.all(entries.map(async (e) => ({ e, Content: (await render(e)).Content })));
+const fmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+---
+
+<Base title="What's new" description="What changed in each FM Companion release.">
+  <div class="wrap prose">
+    <h1>What's new</h1>
+    {rendered.length === 0 && <p class="muted">No releases yet. The first beta is on its way.</p>}
+    {rendered.map(({ e, Content }) => (
+      <section class="release" id={`v${e.data.version}`}>
+        <h2>{e.data.version}</h2>
+        <p class="muted">{fmt.format(e.data.date)}</p>
+        <Content />
+      </section>
+    ))}
+  </div>
+</Base>

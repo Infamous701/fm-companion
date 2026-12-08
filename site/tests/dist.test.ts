@@ -52,3 +52,48 @@ describe.skipIf(!built)("downloads before the first release", () => {
     expect(text).not.toContain('href="/download/');
   });
 });
+
+/** Frontmatter fields of every Markdown file in a content folder. */
+function frontmatter(folder: string): Record<string, string>[] {
+  const dir = join(__dirname, "..", "src", "content", folder);
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".md"))
+    .map((f) => {
+      const head = readFileSync(join(dir, f), "utf8").split(/^---\s*$/m)[1] ?? "";
+      return Object.fromEntries(
+        [...head.matchAll(/^(\w+):\s*(.*)$/gm)].map((m) => [m[1], m[2].trim().replace(/^"(.*)"$/, "$1")]),
+      );
+    });
+}
+
+describe.skipIf(!built)("features and changelog", () => {
+  it("lists every feature group in order", () => {
+    const text = html("features/index.html");
+    const titles = frontmatter("features")
+      .sort((a, b) => Number(a.order) - Number(b.order))
+      .map((f) => f.title.replace(/&/g, "&amp;").replace(/'/g, "&#39;"));
+    expect(titles.length).toBeGreaterThanOrEqual(8);
+    const at = titles.map((t) => text.indexOf(t));
+    expect(at.every((i) => i >= 0), JSON.stringify(titles)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+  });
+
+  it("leaves draft changelog entries out", () => {
+    const text = html("changelog/index.html");
+    for (const entry of frontmatter("changelog")) {
+      if (entry.draft === "true") expect(text).not.toContain(`id="v${entry.version}"`);
+      else expect(text).toContain(`id="v${entry.version}"`);
+    }
+  });
+
+  it("gives every image alt text", () => {
+    for (const page of pages()) {
+      for (const tag of html(page).match(/<img\b[^>]*>/g) ?? []) {
+        expect(tag, page).toMatch(/\balt="[^"]*"/);
+        if (!/\baria-hidden="true"|\brole="presentation"|class="[^"]*\bdecor\b/.test(tag) && !tag.includes('src="/favicon.png"')) {
+          expect(tag, page).not.toMatch(/\balt=""/);
+        }
+      }
+    }
+  });
+});
