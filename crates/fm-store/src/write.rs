@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 
-use crate::data::{PersonKind, ScanData, ScanSummary};
+use crate::data::{PersonKind, ScanData, ScanSummary, SEASON_DETAIL_COLUMNS, SEASON_DETAIL_LEN};
 use crate::query::is_iso_date;
 use crate::{Result, StoreError};
 
@@ -700,12 +700,15 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
             "INSERT INTO player_injury (person_uid, seq, name, start_date, days_to_return, days_out, treatment)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         )?;
-        let mut p_season = tx.prepare(
+        let season_sql = format!(
             "INSERT INTO player_season_stats (person_uid, season, kind, team_short_id, club_uid, starts, subs, goals,
                                               assists, player_of_match, yellows, reds, rated_apps, rating_sum, fouls,
-                                              fouls_against)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
-        )?;
+                                              fouls_against, {})
+             VALUES ({})",
+            SEASON_DETAIL_COLUMNS.join(", "),
+            (1..=16 + SEASON_DETAIL_LEN).map(|i| format!("?{i}")).collect::<Vec<_>>().join(", ")
+        );
+        let mut p_season = tx.prepare(&season_sql)?;
         let mut position = tx.prepare("INSERT INTO player_position (person_uid, position, rating) VALUES (?1, ?2, ?3)")?;
         let mut p_attr =
             tx.prepare("INSERT INTO player_attribute (person_uid, attribute_id, value) VALUES (?1, ?2, ?3)")?;
@@ -817,24 +820,30 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
                     ])?;
                 }
                 for s in &pl.season_stats {
-                    p_season.execute(params![
-                        p.uid,
-                        s.season,
-                        s.kind,
-                        s.team_short_id,
-                        s.club_uid,
-                        s.starts,
-                        s.subs,
-                        s.goals,
-                        s.assists,
-                        s.player_of_match,
-                        s.yellows,
-                        s.reds,
-                        s.rated_apps,
-                        s.rating_sum,
-                        s.fouls,
-                        s.fouls_against
-                    ])?;
+                    let detail: [Option<u32>; SEASON_DETAIL_LEN] = match s.detail {
+                        Some(d) => d.map(Some),
+                        None => [None; SEASON_DETAIL_LEN],
+                    };
+                    let mut args: Vec<&dyn rusqlite::ToSql> = vec![
+                        &p.uid,
+                        &s.season,
+                        &s.kind,
+                        &s.team_short_id,
+                        &s.club_uid,
+                        &s.starts,
+                        &s.subs,
+                        &s.goals,
+                        &s.assists,
+                        &s.player_of_match,
+                        &s.yellows,
+                        &s.reds,
+                        &s.rated_apps,
+                        &s.rating_sum,
+                        &s.fouls,
+                        &s.fouls_against,
+                    ];
+                    args.extend(detail.iter().map(|d| d as &dyn rusqlite::ToSql));
+                    p_season.execute(rusqlite::params_from_iter(args))?;
                 }
                 if !use_incremental || attrs_changed_set.contains(&p.uid) {
                     for (key, rating) in data.position_keys.iter().zip(&pl.positions) {

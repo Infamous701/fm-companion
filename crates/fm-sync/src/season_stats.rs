@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use fm_layout::Layout;
 use fm_memory::ProcessMemory;
 use fm_scan::{
-    read_comp_stats, read_stats_index, Candidates, ClassCount, Collected, CompStats, RecordFields, SeasonRecord,
-    StatsFile,
+    add_detail, read_comp_stats, read_stats_index, Candidates, ClassCount, Collected, CompStats, RecordFields,
+    SeasonRecord, StatsFile,
 };
 use fm_store::SeasonStats;
 
@@ -219,6 +219,7 @@ fn add_record(list: &mut Vec<SeasonStats>, r: SeasonRecord, team_clubs: &HashMap
     s.rating_sum += u32::from(r.rating_sum);
     s.fouls += u32::from(r.fouls);
     s.fouls_against += u32::from(r.fouls_against);
+    add_detail(&mut s.detail, r.detail);
 }
 
 /// The statistics file: in `dir` when given (`FM_TEMP`), else under `local_app_data`.
@@ -321,6 +322,11 @@ mod tests {
             f.write_all(r).unwrap();
         }
         p
+    }
+
+    #[test]
+    fn the_detail_columns_are_the_layout_keys() {
+        assert_eq!(fm_scan::DETAIL_STATS, fm_store::SEASON_DETAIL_COLUMNS);
     }
 
     #[test]

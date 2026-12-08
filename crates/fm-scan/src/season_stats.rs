@@ -10,6 +10,7 @@ use fm_memory::ProcessMemory;
 use crate::candidates::Candidates;
 use crate::recognise::ClassCount;
 use crate::singleton::{single_object, SingletonError};
+use crate::stat_detail::{Detail, DetailFields};
 
 /// More rows than any game has: a longer vector is a misread.
 const MAX_ROWS: u64 = 4_000_000;
@@ -135,12 +136,15 @@ pub struct SeasonRecord {
     pub rating_sum: u16,
     pub fouls: u16,
     pub fouls_against: u16,
+    /// The detailed statistics; `None` when the layout does not map them all.
+    pub detail: Option<Detail>,
 }
 
 /// The record's fields, from the layout's `season_stats_record` section.
 #[derive(Debug, Clone)]
 pub struct RecordFields {
     at: [usize; 14],
+    detail: Option<DetailFields>,
 }
 
 const RECORD_FIELDS: [&str; 14] = [
@@ -177,7 +181,8 @@ impl RecordFields {
             }
             at[i] = o;
         }
-        Ok(RecordFields { at })
+        let detail = DetailFields::from_layout(layout, "season_stats_record", record_size)?;
+        Ok(RecordFields { at, detail })
     }
 
     /// Decodes one record. `None` for a record of the wrong size, or one with no appearance at all (the game's
@@ -204,8 +209,13 @@ impl RecordFields {
             rating_sum: w(11),
             fouls: w(12),
             fouls_against: w(13),
+            detail: None,
         };
-        (r.starts > 0 || r.subs > 0).then_some(r)
+        if r.starts == 0 && r.subs == 0 {
+            return None;
+        }
+        let r = SeasonRecord { detail: self.detail.as_ref().map(|d| d.decode(rec)), ..r };
+        Some(r)
     }
 }
 
@@ -241,6 +251,9 @@ mod tests {
         put(&mut r, "rating_sum", &2658u16.to_le_bytes());
         put(&mut r, "fouls", &45u16.to_le_bytes());
         put(&mut r, "fouls_against", &42u16.to_le_bytes());
+        put(&mut r, "minutes", &2950u16.to_le_bytes());
+        put(&mut r, "xg", &1310u16.to_le_bytes());
+        put(&mut r, "headers_attempted", &61u16.to_le_bytes());
         r
     }
 
@@ -266,8 +279,12 @@ mod tests {
                 rating_sum: 2658,
                 fouls: 45,
                 fouls_against: 42,
+                detail: r.detail,
             }
         );
+        let d = r.detail.unwrap();
+        let at = |n: &str| crate::stat_detail::DETAIL_STATS.iter().position(|s| *s == n).unwrap();
+        assert_eq!((d[at("minutes")], d[at("xg")], d[at("headers_attempted")], d[at("saves_held")]), (2950, 1310, 61, 0));
     }
 
     #[test]

@@ -35,7 +35,7 @@ use rusqlite::{Connection, OptionalExtension};
 pub use forecast::{ForecastInput, PeakForecast};
 pub use national::{NationRow, NationalJob, NationalJobPlace, NationalPlace, NationalProfile, NationalSquadPlace, NationalTeamView};
 pub use data::{
-    Club, Competition, Contract, Injury, Nation, SeasonStats, NationalStaff, NationalTeam, Person, PersonKind, PlayerPart, ScanData, ScanSummary,
+    Club, Competition, Contract, Injury, Nation, SeasonStats, SEASON_DETAIL_COLUMNS, SEASON_DETAIL_LEN, NationalStaff, NationalTeam, Person, PersonKind, PlayerPart, ScanData, ScanSummary,
     StaffPart, Team,
 };
 pub use profile::{
@@ -73,7 +73,7 @@ pub use vs_league::{LadderEntry, LeagueMetric, LeagueOption, PlayerVsLeague, Rad
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");
 /// The schema version this build understands.
-pub const SCHEMA_VERSION: i64 = 33;
+pub const SCHEMA_VERSION: i64 = 34;
 
 /// Migrations in order: `(version it upgrades to, SQL)`. Each runs in its own transaction and
 /// sets `schema_version` itself. An existing database is upgraded in place on open.
@@ -110,6 +110,7 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (31, include_str!("../../../db/migrations/031_scan_warnings.sql")),
     (32, include_str!("../../../db/migrations/032_transfer_available.sql")),
     (33, include_str!("../../../db/migrations/033_attribute_history.sql")),
+    (34, include_str!("../../../db/migrations/034_season_stats_detail.sql")),
 ];
 
 /// Runs one migration in its own transaction. With `check_foreign_keys`, any row that breaks a foreign key

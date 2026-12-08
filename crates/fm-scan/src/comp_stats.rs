@@ -11,6 +11,7 @@ use fm_memory::ProcessMemory;
 use crate::candidates::Candidates;
 use crate::recognise::ClassCount;
 use crate::season_stats::SeasonRecord;
+use crate::stat_detail::{Detail, DetailFields};
 
 /// More players than any single competition has: a longer vector is a misread.
 const MAX_PLAYERS_PER_COMP: u64 = 65_536;
@@ -42,6 +43,8 @@ pub struct CompPlayerRecord {
     pub xa: f32,
     pub fouls: u16,
     pub fouls_against: u16,
+    /// The detailed statistics; `None` when the layout does not map them all.
+    pub detail: Option<Detail>,
 }
 
 impl CompPlayerRecord {
@@ -67,6 +70,7 @@ impl CompPlayerRecord {
             rating_sum: self.rating_sum,
             fouls: self.fouls,
             fouls_against: self.fouls_against,
+            detail: self.detail,
         }
     }
 }
@@ -103,6 +107,7 @@ pub struct CompStatsFields {
     players: u64,
     record_size: usize,
     rec: [usize; 16],
+    detail: Option<DetailFields>,
 }
 
 const REC_FIELDS: [(&str, usize); 16] = [
@@ -157,6 +162,7 @@ impl CompStatsFields {
             }
             rec[i] = o;
         }
+        let detail = DetailFields::from_layout(layout, "comp_stats_record", record_size)?;
         Ok(Some(CompStatsFields {
             class,
             comp: comp.offset.get(),
@@ -166,6 +172,7 @@ impl CompStatsFields {
             players: players.offset.get(),
             record_size,
             rec,
+            detail,
         }))
     }
 
@@ -205,6 +212,7 @@ impl CompStatsFields {
             yellows: u8_at(13),
             reds: u8_at(14),
             player_of_match: u8_at(15),
+            detail: self.detail.as_ref().map(|d| d.decode(buf)),
         })
     }
 }
@@ -364,6 +372,10 @@ mod tests {
     fn write_record(f: &mut Fixture, r: CompPlayerRecord) -> u64 {
         let size = f.layout.field("comp_stats", "players").unwrap().extra["record_size"].as_u64().unwrap() as usize;
         let addr = f.alloc(size);
+        let types: Vec<fm_layout::FieldType> = crate::stat_detail::DETAIL_STATS
+            .iter()
+            .map(|n| f.layout.field("comp_stats_record", n).unwrap().ty)
+            .collect();
         let mut put = |name: &str, bytes: &[u8]| {
             let o = off(f, "comp_stats_record", name);
             for (i, &b) in bytes.iter().enumerate() {
@@ -386,6 +398,16 @@ mod tests {
         put("yellows", &[r.yellows]);
         put("reds", &[r.reds]);
         put("player_of_match", &[r.player_of_match]);
+        if let Some(d) = r.detail {
+            for ((name, v), ty) in crate::stat_detail::DETAIL_STATS.iter().zip(d).zip(types) {
+                match ty {
+                    fm_layout::FieldType::U8 => put(name, &[v as u8]),
+                    fm_layout::FieldType::U16 => put(name, &(v as u16).to_le_bytes()),
+                    fm_layout::FieldType::F32 => put(name, &(v as f32 / 100.0).to_le_bytes()),
+                    _ => put(name, &v.to_le_bytes()),
+                }
+            }
+        }
         addr
     }
 
@@ -437,7 +459,17 @@ mod tests {
             xa: 0.03,
             fouls: 2,
             fouls_against: 1,
+            detail: Some(detail(&[("minutes", 82), ("xg", 16), ("xa", 3), ("passes_attempted", 27), ("passes_completed", 27)])),
         }
+    }
+
+    /// A detail with `set` and the rest 0.
+    fn detail(set: &[(&str, u32)]) -> crate::stat_detail::Detail {
+        let mut d = [0u32; crate::stat_detail::DETAIL_LEN];
+        for (n, v) in set {
+            d[crate::stat_detail::DETAIL_STATS.iter().position(|s| s == n).unwrap()] = *v;
+        }
+        d
     }
 
     /// Sean Smith's League Two 2030/31 record (docs/season-stats.md).
@@ -459,6 +491,7 @@ mod tests {
             xa: 0.55,
             fouls: 3,
             fouls_against: 4,
+            detail: Some(detail(&[("minutes", 270), ("xg", 140), ("xa", 55)])),
         }
     }
 
@@ -471,6 +504,7 @@ mod tests {
         let stuttle = stuttle_l2();
         let smith = smith_l2();
         let empty = CompPlayerRecord { player: 12345, team: 7842, apps: 0, ..Default::default() };
+        assert!(stuttle.detail.is_some());
 
         let p1 = write_record(&mut f, stuttle);
         let p2 = write_record(&mut f, smith);
@@ -538,6 +572,7 @@ mod tests {
         let class = f.layout.class_name("comp_stats").unwrap().to_string();
         let vt = f.add_class(&class, 0);
         let mut r = stuttle_l2();
+        r.detail = None;
         r.xg = f32::NAN;
         r.xa = f32::INFINITY;
         let p = write_record(&mut f, r);

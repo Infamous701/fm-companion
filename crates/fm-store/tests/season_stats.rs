@@ -64,6 +64,23 @@ fn stats_are_written_and_refilled_by_the_next_scan() {
 }
 
 #[test]
+fn the_detail_is_written_or_left_null() {
+    let mut d = data();
+    let mut detail = [0u32; fm_store::SEASON_DETAIL_LEN];
+    detail[0] = 2950; // minutes
+    detail[1] = 1310; // xg, hundredths
+    detail[fm_store::SEASON_DETAIL_LEN - 1] = 7; // xgot_faced
+    let mut league = line(2029, 1, (26, 21, 17, 4, 38, 2658));
+    league.detail = Some(detail);
+    give(&mut d, 1, vec![league]);
+    let s = store(&d);
+    assert_eq!(count(&s, "SELECT minutes FROM player_season_stats WHERE person_uid = 1"), 2950);
+    assert_eq!(count(&s, "SELECT xg FROM player_season_stats WHERE person_uid = 1"), 1310);
+    assert_eq!(count(&s, "SELECT xgot_faced FROM player_season_stats WHERE person_uid = 1"), 7);
+    assert_eq!(count(&s, "SELECT COUNT(*) FROM player_season_stats WHERE person_uid = 2 AND minutes IS NULL"), 1);
+}
+
+#[test]
 fn the_list_sums_last_season_over_competitions() {
     let s = store(&data());
     let page = s.list_players(&query(Vec::new(), &["last_apps", "last_goals", "last_rating", "season_apps"])).unwrap();

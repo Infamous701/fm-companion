@@ -255,7 +255,52 @@ pub struct SeasonStats {
     pub rating_sum: u32,
     pub fouls: u32,
     pub fouls_against: u32,
+    /// The detailed statistics (schema version 34), in `SEASON_DETAIL_COLUMNS` order; `None` when not read.
+    pub detail: Option<[u32; SEASON_DETAIL_LEN]>,
 }
+
+/// How many detailed season statistics a line has.
+pub const SEASON_DETAIL_LEN: usize = 34;
+
+/// The detailed season statistics' columns in `player_season_stats`, in order (the same names as the layout keys
+/// `fm_scan::DETAIL_STATS`). `xg`, `xa`, `xg_faced` and `xgot_faced` are hundredths; `distance` is in units of
+/// 10 m.
+pub const SEASON_DETAIL_COLUMNS: [&str; SEASON_DETAIL_LEN] = [
+    "minutes",
+    "xg",
+    "xa",
+    "passes_attempted",
+    "passes_completed",
+    "key_passes",
+    "chances_created",
+    "progressive_passes",
+    "dribbles",
+    "shots",
+    "shots_on_target",
+    "crosses_attempted",
+    "crosses_completed",
+    "offsides",
+    "tackles_attempted",
+    "tackles_won",
+    "key_tackles",
+    "interceptions",
+    "headers_attempted",
+    "headers_won",
+    "key_headers",
+    "shots_blocked",
+    "clearances",
+    "possession_won",
+    "possession_lost",
+    "sprints",
+    "distance",
+    "goals_conceded",
+    "clean_sheets",
+    "saves_held",
+    "saves_parried",
+    "saves_tipped",
+    "xg_faced",
+    "xgot_faced",
+];
 
 /// One injury a player has now.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

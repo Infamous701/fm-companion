@@ -171,8 +171,9 @@ Needs competitive matches played in the game (the user plays them; Claude only n
    tipped, xG on target faced) checked against the game's Performance screen for seven Aveley players (Rose, Brown,
    Lubega, Missin, Humphries, Brunson, Pharrell Johnson): every value matches, key tackles and key headers included
    (Johnson told them apart), and Johnson's Fouls/90 confirms `fouls` in memory. Marked verified in the layout;
-   `xg_faced` (+0x28, not on screen) stays unverified. Not read
-   or stored yet; evidence and the unidentified offsets in `docs/season-stats.md`. The same fields in the statistics file (past
+   `xg_faced` (+0x28, not on screen) stays unverified. Stored since
+   schema version 34 (scan into a copy matched Johnson and Rose again); evidence and the unidentified offsets in
+   `docs/season-stats.md`. The same fields in the statistics file (past
    seasons) were found by pairing the 7,486 archived 2029/30 league records still in memory with the file's lines
    (97-100% agreement, the rest play-off matches; xG and xA in hundredths within 3%); goalkeepers' saves and penalties
    reuse outfield slots there.

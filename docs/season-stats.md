@@ -113,6 +113,18 @@ Checked (Career screen, per-category table):
   remain from the file). `FM_TEMP` overrides the folder. A failure of both sources is a scan warning ("season
   statistics not read"), not a failed scan; over 10% of file records off a record boundary rejects the file.
 - Store: `player_season_stats` (migration 030), refilled every scan inside the scan's single transaction.
+- Detailed statistics (schema version 34, 2026-12-08): 34 more columns on each line (`fm_scan::DETAIL_STATS` =
+  `fm_store::SEASON_DETAIL_COLUMNS`, the same keys in both layout sections): minutes, xG and xA, passing, attacking,
+  defending, possession, sprints, distance, and for goalkeepers goals conceded, clean sheets, saves held / parried /
+  tipped, xG faced and xG on target faced. xG values are stored in hundredths, distance in units of 10 m. One decoder
+  (`fm-scan` `stat_detail.rs`) reads them from either record by the layout's types (a float becomes hundredths);
+  in the file a field marked `only` is kept for a goalkeeper's record or an outfield player's (a goalkeeper's record
+  has goals conceded, a clean sheet or xG faced) and read as 0 for the other. NULL when the layout lacks any of them.
+  Scan into a copy at 2030-09-01: season statistics still read in 0.5 s; the database grew 19 MB (1,368 to 1,387 MB);
+  Pharrell Johnson's and Reggie Rose's 2030/31 League Two lines match the Performance screen (265 minutes, 150 / 127
+  passes, 7 key headers, 11 interceptions, 12 / 12 headers, 9 clearances; 3 conceded, 2 clean sheets, saves 13 / 4 /
+  2, xG on target faced 2.18), and 2029/30 lines come from the file (Ethan Brown 3,077 minutes, xG 2.80, xA 3.20,
+  1,682 / 1,895 passes). Not shown in the app yet.
 - Verified end-to-end 2026-12-06 (27.1.1.0, Aveley save at 2030-09-01, scan into a scratch copy): 61,367 current-season
   lines for 47,988 players from 214 active competitions (513 objects, 158 archived) read alongside the file in 0.4 s
   total; all 5 benchmark players (Stuttle, Rose, Brown, David Kamara, Sean Smith) match the in-game Season stats card
@@ -301,7 +313,7 @@ Checked (Career screen, per-category table):
   Not identified yet: +0x10 to +0x17 (flag-like), +0x52/+0x54 (a pair), +0x56, +0x6C, +0x72, +0x7C (goalkeepers),
   +0x82, +0x84, +0x86 (equals key passes except Humphries), +0x96 to +0x99 (perhaps penalties taken, scored, faced,
   saved), +0x9B/+0x9C (not matches won/played: Brunson 0 and 3 against the game's 2), +0xA2, +0xA6, +0xA7. Mistakes
-  leading to goals was not found. None of the new fields is read or stored yet.
+  leading to goals was not found. The named fields are read and stored since schema version 34 (see "In the app").
   Read with `fm-cli probe --class .?AVGAME_COMP_STATS@@ --bytes-out <csv> --list-at 0x1278 --key 0x7B8>0xC --len 172`
   (about 10 s).
   Not here: the non-competitive line (friendlies), and seasons older than the one just archived (those are in the
