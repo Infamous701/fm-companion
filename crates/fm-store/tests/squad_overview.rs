@@ -123,24 +123,20 @@ fn youth_includes_players_out_on_loan_and_names_the_club() {
     assert_eq!(o.youth[2].on_loan_at.as_deref(), Some("Real Madrid C.F."));
     // He is not in the first-team lists or the injuries of a club he is only on loan from.
     assert!(!uids(&o.top_wages).contains(&3));
-    // The card's "See all" (contracted to the club, 21 or under) lists the same players, the loanee included,
-    // and names the club that holds his contract.
+    // The card's "See all" (contracted to the club, 21 or under) lists the same players, the loanee included.
     let s = store_with(&d);
     let filters = vec![
         Filter { field: "contracted_to_uid".into(), op: Op::Eq, value: Value::Num(100.0) },
         Filter { field: "age".into(), op: Op::Lte, value: Value::Num(21.0) },
     ];
-    let q = Query { filters, columns: vec!["contracted_to".into()], ..Query::default() };
+    let q = Query { filters, ..Query::default() };
     let page = s.list_players(&q).unwrap();
     let mut listed: Vec<u32> = page.rows.iter().map(|r| r.uid).collect();
     listed.sort();
     assert_eq!(listed, vec![2, 3, 5]);
     let loanee = page.rows.iter().find(|r| r.uid == 3).unwrap();
     assert_eq!(loanee.club.as_deref(), Some("Real Madrid C.F."));
-    assert_eq!(loanee.extra.get("contracted_to"), Some(&Value::Text("Manchester City".into())));
-    // by name too, and "Club" alone still finds only those playing there
-    let by_name = Query { filters: vec![Filter { field: "contracted_to".into(), op: Op::Eq, value: Value::Text("manchester city".into()) }], ..Query::default() };
-    assert!(s.list_players(&by_name).unwrap().rows.iter().any(|r| r.uid == 3));
+    // "Club" alone still finds only those playing there
     let at_club = Query { filters: vec![Filter { field: "club_uid".into(), op: Op::Eq, value: Value::Num(100.0) }], ..Query::default() };
     assert!(!s.list_players(&at_club).unwrap().rows.iter().any(|r| r.uid == 3));
 }

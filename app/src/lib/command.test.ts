@@ -17,7 +17,6 @@ const DEFS: FieldDef[] = [
   d("best_position", "Best position", "text"),
   d("has_contract", "Has a contract", "bool"),
   d("club", "Club", "text"),
-  d("contracted_to", "Contracted to", "text"),
   d("club_uid", "Club id (internal)", "number"),
   d("division", "Division", "text"),
   d("value", "Value, pounds (unverified)", "number"),
@@ -153,11 +152,6 @@ describe("the command line", () => {
 
   it("reads several text values: any of them for names, exact for nations", () => {
     expect(parseCommand("club arsenal,chelsea", DEFS, gbp).filters).toEqual([{ field: "club", op: "contains", value: ["arsenal", "chelsea"] }]);
-  });
-
-  it("reads contracted and owner as the club that holds the contract", () => {
-    expect(parseCommand("contracted aveley", DEFS, gbp).filters).toEqual([{ field: "contracted_to", op: "contains", value: "aveley" }]);
-    expect(parseCommand("owner aveley", DEFS, gbp).filters).toEqual([{ field: "contracted_to", op: "contains", value: "aveley" }]);
   });
 
   it("reads yes/no fields alone, with yes or no, or negated", () => {

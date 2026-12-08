@@ -21,7 +21,6 @@ export const FIELD_HINTS: Record<string, string> = {
   forecast_growth:
     "Predicted CA gain over the next 3 seasons (Forecast 3Y − CA), accounting for age, headroom, hidden mentals, and facilities",
   pa_gap: "Raw remaining potential headroom (PA − CA), ignoring age, personality, and club facilities",
-  contracted_to: "The club that holds his contract: the club he is on loan from, else the club he plays for",
 };
 
 /** Whether a field key is a role score (`role.*`, `role_pa.*`, or `role_forecast.*`). */

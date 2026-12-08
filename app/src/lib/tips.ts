@@ -101,7 +101,6 @@ export const TIPS: Tip[] = [
   { id: "shortlists-extras", added: "2026-12-07", text: "On the Shortlists screen, use ↑/↓ to switch lists, press N to start a new list, click the copy icon beside the list title to copy names, or click Undo within 8 seconds after any bulk change." },
   { id: "squad-development", added: "2026-12-07", text: "Scroll below the pitch on Squad → Players to track squad and loanee CA, value, and attribute movers across scans, or add CA Change and Value Change columns in Players." },
   { id: "compare-baseline", added: "2026-12-07", text: "In a comparison, turn on vs. Baseline (or click the pin on any player) to move them to the first column and see +/− differences against them." },
-  { id: "contracted-to", added: "2026-12-09", text: "To list a club's players together with those it has out on loan, filter Players on Contracted to (Contract section of the filter panel) or type contracted and the club's name in the search box." },
 ];
 
 /**
