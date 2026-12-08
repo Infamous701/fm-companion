@@ -1,5 +1,6 @@
 import type { AreaAvailability, OverviewPlayer, SquadOverview as SquadOverviewData, SquadView } from "../bindings";
 import { InjurySwitch } from "./InjurySwitch";
+import { ShapeSwitch } from "./ShapeSwitch";
 import { FormationPreviewCard } from "./FormationPreviewCard";
 import { InjuryTag } from "./InjuryTag";
 import { ListPhoto } from "./Badge";
@@ -40,7 +41,12 @@ import {
   youthSeeAll,
   wageRoom,
   payroll,
+  pickShape,
+  shapeCaption,
+  shapeGapText,
+  shapeName,
   type BestXiInjured,
+  type BestXiShape,
 } from "../lib/overview";
 import { abilityBand, matchRating, matchRatingBand, ratingBand } from "../lib/ratings";
 import { formatScore } from "../lib/roles";
@@ -64,6 +70,8 @@ export function SquadOverview({
   onRetryBestXi,
   injured,
   onInjured,
+  shape,
+  onShape,
   mode,
   balance,
   onOpen,
@@ -77,6 +85,8 @@ export function SquadOverview({
   onRetryBestXi: () => void;
   injured: BestXiInjured;
   onInjured: (v: BestXiInjured) => void;
+  shape: BestXiShape;
+  onShape: (v: BestXiShape) => void;
   mode: SquadViewChoice;
   balance: number | null;
   onOpen: (uid: number) => void;
@@ -84,7 +94,7 @@ export function SquadOverview({
 }) {
   const { openPlayers } = useNav();
   const picked = pickedUids(view);
-  const best = bestXi.state === "ready" ? bestXi.value : null;
+  const best = bestXi.state === "ready" ? pickShape(bestXi.xi, shape).formation : null;
   const bestUids = bestXiUids(best);
   const data = overview ?? null;
   const dataBody = (render: (o: SquadOverviewData) => React.ReactNode, skeleton: React.ReactNode = <SkeletonLines rows={6} cols={3} />) =>
@@ -104,6 +114,8 @@ export function SquadOverview({
         onRetry={onRetryBestXi}
         injured={injured}
         onInjured={onInjured}
+        shape={shape}
+        onShape={onShape}
         injuredOut={data ? injuryCounts(data.injuries, picked).out : null}
         onOpen={onOpen}
         onAnalysis={onAnalysis}
@@ -184,6 +196,8 @@ function BestXiCard({
   onRetry,
   injured,
   onInjured,
+  shape,
+  onShape,
   injuredOut,
   onOpen,
   onAnalysis,
@@ -193,13 +207,16 @@ function BestXiCard({
   onRetry: () => void;
   injured: BestXiInjured;
   onInjured: (v: BestXiInjured) => void;
+  shape: BestXiShape;
+  onShape: (v: BestXiShape) => void;
   injuredOut: number | null;
   onOpen: (uid: number) => void;
   onAnalysis: () => void;
 }) {
-  const bestVal = load.state === "ready" ? load.value : null;
+  const pick = load.state === "ready" ? pickShape(load.xi, shape) : null;
+  const bestVal = pick?.formation ?? null;
   const xiRefresh = useRefreshPulse(
-    [bestVal, load.state === "ready" ? load.mode : null, injured],
+    [bestVal, load.state === "ready" ? load.mode : null, injured, pick?.shape],
     load.state === "ready" && !load.updating && bestVal !== null,
   );
   const analysisLink = (
@@ -214,10 +231,18 @@ function BestXiCard({
           Updating…
         </span>
       )}
+      {load.state === "ready" && pick?.switchable && load.xi.best && load.xi.yours && (
+        <ShapeSwitch
+          value={pick.shape}
+          onChange={onShape}
+          bestName={shapeName(load.xi.best)}
+          yoursName={shapeName(load.xi.yours)}
+        />
+      )}
       <InjurySwitch value={injured} onChange={onInjured} />
     </div>
   );
-  if (load.state !== "ready" || load.value === null) {
+  if (load.state !== "ready" || pick === null || pick.formation === null) {
     return (
       <section className="card ov-card ov-xi" aria-label="Best XI">
         <div className="ov-head">
@@ -237,17 +262,19 @@ function BestXiCard({
       </section>
     );
   }
-  const best = load.value;
+  const best = pick.formation;
   const pickedAvg = pickedAverage(view);
+  const gap = shapeGapText(pick, load.xi);
   const diffRows = bestXiDiffRows(best, view);
   const hurt = injuredInXiText(best);
-  const swaps = injured === "fit" && load.other ? replacements(load.other, best) : null;
+  const swaps = injured === "fit" && pick.other ? replacements(pick.other, best) : null;
   const footer = (
     <div className="ov-xi-foot" data-refresh={xiRefresh}>
       <p className="ov-xi-avg">
         <span className="ov-label">XI average</span>{" "}
         <strong className={`ov-big rated ${ratingBand(best.xi_avg)}`}>{formatScore(best.xi_avg)}</strong>
         {pickedAvg !== null && <span className="muted"> vs your XI {formatScore(pickedAvg)}</span>}
+        {gap && <span className="muted"> · {gap}</span>}
       </p>
       {diffRows &&
         (diffRows.length === 0 ? (
@@ -327,6 +354,7 @@ function BestXiCard({
         onOpen={onOpen}
         titleRight={analysisLink}
         controls={controls}
+        caption={shapeCaption(pick) ?? undefined}
         footer={footer}
         refresh={xiRefresh}
       />

@@ -292,6 +292,10 @@ pub struct SquadAnalysisView {
     pub tactic: Option<TacticInfo>,
     pub current_formation: Option<FormationFit>,
     pub current_formation_rank: Option<usize>,
+    /// The best XI the solver finds in the user's own shape (with these options, so Fit only leaves the injured out),
+    /// kept even when the shape ranks below the `formations` cut. Unlike `current_formation`, never FM's picked XI.
+    /// None when the tactic's shape is not known or the options filter it out.
+    pub best_in_current_shape: Option<FormationFit>,
     pub formations: Vec<FormationFit>,
     pub squad_players: Vec<SquadPlayerOption>,
     pub pillars: Vec<AttributePillar>,
@@ -980,6 +984,7 @@ impl Store {
                 tactic: squad.tactic,
                 current_formation: None,
                 current_formation_rank: None,
+                best_in_current_shape: None,
                 formations: Vec::new(),
                 squad_players: Vec::new(),
                 pillars: Vec::new(),
@@ -1113,6 +1118,7 @@ impl Store {
 
         // Record the current formation's 1-based rank among all evaluated shapes, then keep top 15.
         let current_formation_rank = formations.iter().position(|f| f.is_current).map(|i| i + 1);
+        let best_in_current_shape = formations.iter().find(|f| f.is_current).cloned();
         formations.truncate(15);
 
         let by_uid: HashMap<u32, &ClubPlayer> = players.iter().map(|p| (p.uid, p)).collect();
@@ -1639,6 +1645,7 @@ impl Store {
             tactic: squad.tactic,
             current_formation,
             current_formation_rank,
+            best_in_current_shape,
             formations,
             squad_players,
             pillars,

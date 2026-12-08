@@ -22,6 +22,7 @@ export function FormationPreviewCard({
   newUids,
   titleRight,
   controls,
+  caption,
   footer,
   refresh,
   updating,
@@ -36,6 +37,8 @@ export function FormationPreviewCard({
   titleRight?: ReactNode;
   /** Extra controls in the second header row (the injury switch), opposite the formation name. */
   controls?: ReactNode;
+  /** Replaces the formation's name beside the controls (e.g. "Your tactic · 4-2-3-1"). */
+  caption?: string;
   /** Shown under the pitch. */
   footer?: ReactNode;
   /** Alternating refresh phase to pulse the card border on toggle changes. */
@@ -59,7 +62,7 @@ export function FormationPreviewCard({
             </h3>
             {titleRight && <div className="ov-head-right">{titleRight}</div>}
             <div className="sa-card-head-tools">
-              <span className="muted">{formation.name}</span>
+              <span className="muted">{caption ?? formation.name}</span>
               {controls}
             </div>
           </>

@@ -77,12 +77,18 @@
 }
 .ov-xi .sa-card-head-tools {
   flex: 1 0 100%;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
+  row-gap: 6px;
   margin-top: 4px;
 }
+/* the shape and injured switches stay on one line each; on a narrow card they move under the caption */
 .ov-xi .sa-card-head-tools .ov-head-controls {
   margin-left: auto;
+  gap: 8px;
+}
+.ov-xi .squad-switch button {
+  white-space: nowrap;
 }
 .ov-head h3,
 .ov-xi .sa-card-head h3 {

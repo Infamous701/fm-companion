@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { BackLineFilter, ClubRow, DepthEntry, DevelopmentRange, FormationFit, OtherPosition, PinnedPlayer, SlotPick, SquadAnalysisView, SquadDevelopmentView, SquadMode, SquadOverview as SquadOverviewData, SquadView, StaffSquadView } from "../bindings";
+import type { BackLineFilter, ClubRow, DepthEntry, DevelopmentRange, OtherPosition, PinnedPlayer, SlotPick, SquadAnalysisView, SquadDevelopmentView, SquadMode, SquadOverview as SquadOverviewData, SquadView, StaffSquadView } from "../bindings";
 import { ListBadge, ListPhoto } from "../components/Badge";
 import { BetterOptions } from "../components/BetterOptions";
 import { CompareButton } from "../components/CompareButton";
@@ -24,10 +24,14 @@ import { formatMoney, formatWage } from "../lib/money";
 import {
   bestXiScope,
   BEST_XI_INJURED_KEY,
+  BEST_XI_SHAPE_KEY,
   isBestXiInjured,
+  isBestXiShape,
   OVERVIEW_OTHER_CLUB_TEXT,
   shownBestXi,
   type BestXiInjured,
+  type BestXiSet,
+  type BestXiShape,
 } from "../lib/overview";
 import { loadJson, saveJson } from "../lib/persist";
 import { abilityBand, ratingBand } from "../lib/ratings";
@@ -75,7 +79,7 @@ type AnalysisLoad = { state: "loading" } | { state: "error"; message: string } |
 type StaffLoad = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: StaffSquadView | null };
 
 /** One Best XI as cached per Judge by and injured setting. */
-type BestXiEntry = { value: FormationFit | null; other: FormationFit | null };
+type BestXiEntry = BestXiSet;
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -177,6 +181,8 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
   const [overviewVisited, setOverviewVisited] = useState<boolean>(() => tab === "overview");
   // the Best XI counts injured players or leaves them out; shared with the Analysis tab
   const [injured, setInjured] = useState<BestXiInjured>(() => loadJson(BEST_XI_INJURED_KEY, "all", isBestXiInjured));
+  // the Best XI card's shape: the best one for the squad, or the user's own tactic (no refetch: both come in one answer)
+  const [shape, setShape] = useState<BestXiShape>(() => loadJson(BEST_XI_SHAPE_KEY, "yours", isBestXiShape));
   const [bestXi, setBestXi] = useState<BestXiLoad>({ state: "loading" });
   const [bestXiAttempt, setBestXiAttempt] = useState(0);
   const [devRange, setDevRange] = useState<DevelopmentRange>("all");
@@ -222,6 +228,10 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
   const chooseInjured = (next: BestXiInjured) => {
     saveJson(BEST_XI_INJURED_KEY, next);
     setInjured(next);
+  };
+  const chooseShape = (next: BestXiShape) => {
+    saveJson(BEST_XI_SHAPE_KEY, next);
+    setShape(next);
   };
 
   useEffect(() => {
@@ -326,7 +336,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
     cache.scope = bestXiScope(bestXiKey);
     const hit = cache.entries.get(bestXiKey);
     if (hit) {
-      setBestXi({ state: "ready", value: hit.value, other: hit.other, mode });
+      setBestXi({ state: "ready", xi: { ...hit }, mode });
       bestXiForRef.current = bestXiKey;
       setBestXiFor(bestXiKey);
       return;
@@ -336,15 +346,16 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
     setBestXi((prev) => (prev.state === "ready" ? prev : { state: "loading" }));
     const ask = (exclude_injured: boolean) =>
       api.squadAnalysis({ mode, back_line: "all", allow_asymmetric: false, pinned: [], exclude_injured });
-    const entry: BestXiEntry = { value: null, other: null };
+    const entry: BestXiEntry = { best: null, yours: null, otherBest: null, otherYours: null };
     let done = false;
     ask(injured === "fit")
       .then((v) => {
         if (cancelled) return;
         done = true;
-        entry.value = v?.formations[0] ?? null;
+        entry.best = v?.formations[0] ?? null;
+        entry.yours = v?.best_in_current_shape ?? null;
         cache.entries.set(bestXiKey, entry);
-        setBestXi({ state: "ready", value: entry.value, other: entry.other, mode });
+        setBestXi({ state: "ready", xi: { ...entry }, mode });
         bestXiForRef.current = bestXiKey;
         setBestXiFor(bestXiKey);
       })
@@ -353,9 +364,9 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
       ask(false)
         .then((v) => {
           if (cancelled) return;
-          const other = v?.formations[0] ?? null;
-          entry.other = other;
-          if (done) setBestXi((prev) => (prev.state === "ready" ? { ...prev, other } : prev));
+          entry.otherBest = v?.formations[0] ?? null;
+          entry.otherYours = v?.best_in_current_shape ?? null;
+          if (done) setBestXi((prev) => (prev.state === "ready" ? { ...prev, xi: { ...entry } } : prev));
         })
         .catch(() => undefined); // without it the footer shows only the injured count
     }
@@ -493,6 +504,8 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
             }}
             injured={injured}
             onInjured={chooseInjured}
+            shape={shape}
+            onShape={chooseShape}
             mode={mode}
             balance={thisClub?.balance ?? null}
             onOpen={(uid) => setOpenPerson({ kind: "player", uid })}

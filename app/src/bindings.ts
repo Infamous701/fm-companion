@@ -878,7 +878,13 @@ export type LeagueBenchmark = { league_name: string, club_count: number, avg_ca:
 
 export type SquadProfile = { first_team_count: number, xi_avg_age: number | null, age_buckets: Array<ProfileBucket>, contract_buckets: Array<ProfileBucket>, xi_strengths: Array<AttrAvg>, xi_weaknesses: Array<AttrAvg>, xi_consistency: number | null, xi_important_matches: number | null, xi_professionalism: number | null, xi_injury_proneness: number | null, growth: SquadGrowth, finances: SquadFinances, composition: SquadComposition, league: LeagueBenchmark | null, };
 
-export type SquadAnalysisView = { club_uid: number, club_name: string, game_date: string, mode: SquadMode, needs_rescan: boolean, tactic: TacticInfo | null, current_formation: FormationFit | null, current_formation_rank: number | null, formations: Array<FormationFit>, squad_players: Array<SquadPlayerOption>, pillars: Array<AttributePillar>, profile: SquadProfile | null, concerns: Array<SquadConcern>, player_concerns: Array<PlayerConcerns>, };
+export type SquadAnalysisView = { club_uid: number, club_name: string, game_date: string, mode: SquadMode, needs_rescan: boolean, tactic: TacticInfo | null, current_formation: FormationFit | null, current_formation_rank: number | null, 
+/**
+ * The best XI the solver finds in the user's own shape (with these options, so Fit only leaves the injured out),
+ * kept even when the shape ranks below the `formations` cut. Unlike `current_formation`, never FM's picked XI.
+ * None when the tactic's shape is not known or the options filter it out.
+ */
+best_in_current_shape: FormationFit | null, formations: Array<FormationFit>, squad_players: Array<SquadPlayerOption>, pillars: Array<AttributePillar>, profile: SquadProfile | null, concerns: Array<SquadConcern>, player_concerns: Array<PlayerConcerns>, };
 
 export type AreaAvailability = { 
 /**
