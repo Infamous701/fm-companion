@@ -467,13 +467,13 @@ export function judgedAbilityTitle(mode: SquadViewChoice): string {
 
 /** The Overview's Best XI as loaded: `mode` is the Judge by it was worked out for, and `updating` is set while the
  *  XI for a new Judge by or injured setting is on its way (the card keeps this one on screen, dimmed). */
-/** The XIs one Best XI request gives: the best shape's and the user's shape's, each with its all-players XI in Fit only
- *  (`other*`, for the footer's who-replaces-whom; null in All, or until its second request answers). */
+/** The XIs one Best XI request gives: the best formation's (`otherBest`, its all-players XI in Fit only, for the
+ *  footer's who-replaces-whom; null in All, or until its second request answers) and FM's picked XI in the user's
+ *  tactic (`yours`, the analysis' `current_formation`, injured starters tagged; it never follows Fit only). */
 export type BestXiSet = {
   best: FormationFit | null;
   yours: FormationFit | null;
   otherBest: FormationFit | null;
-  otherYours: FormationFit | null;
 };
 
 export type BestXiLoad =
@@ -486,31 +486,32 @@ export type BestXiLoad =
       updating?: boolean;
     };
 
-/** Whether the Best XI card shows the best shape for the squad or the best eleven in the user's own tactic. */
+/** Whether the card shows the app's best XI or the XI the user picked in FM. */
 export type BestXiShape = "best" | "yours";
 export const BEST_XI_SHAPE_KEY = "squad.bestXi.shape";
 export const isBestXiShape = (v: unknown): v is BestXiShape => v === "best" || v === "yours";
 
-/** What the card shows for a shape choice. */
+/** The card's heading for a shape. */
+export const shapeHeading = (shape: BestXiShape): string => (shape === "yours" ? "Your XI" : "Best XI");
+
+/** What the card shows for a `Best XI | Your XI` choice. */
 export type ShapePick = {
-  /** The XI on the pitch, and its all-players XI for the Fit only footer. */
+  /** The XI on the pitch, and its all-players XI for the Fit only footer (none for Your XI). */
   formation: FormationFit | null;
   other: FormationFit | null;
-  /** The shape actually shown: "best" when the user's shape is not known, or when it is the best shape. */
+  /** The XI actually shown: "best" whenever FM has no XI picked (or its selection is not known). */
   shape: BestXiShape;
-  /** The switch is worth showing: the user's shape is known and differs from the best one. */
+  /** FM has an XI picked, so the switch is shown. */
   switchable: boolean;
-  /** The best shape is the user's own. */
-  same: boolean;
 };
 
-export function pickShape(xi: BestXiSet, choice: BestXiShape): ShapePick {
-  const same = xi.best?.is_current === true;
-  const switchable = xi.yours !== null && xi.best !== null && !same;
+/** `hasPicked`: FM has an XI picked and the selection is known (`pickedUids(view).size > 0`). */
+export function pickShape(xi: BestXiSet, choice: BestXiShape, hasPicked: boolean): ShapePick {
+  const switchable = hasPicked && xi.yours !== null && xi.best !== null;
   const shape: BestXiShape = switchable ? choice : "best";
   return shape === "yours"
-    ? { formation: xi.yours, other: xi.otherYours, shape, switchable, same }
-    : { formation: xi.best, other: xi.otherBest, shape, switchable, same };
+    ? { formation: xi.yours, other: null, shape, switchable }
+    : { formation: xi.best, other: xi.otherBest, shape, switchable };
 }
 
 /** The tactic's name without the analysis' "Current (…)" wrapper, used when no generated shape matches it. */
@@ -519,21 +520,9 @@ export function shapeName(f: FormationFit): string {
   return m ? m[1] : f.name;
 }
 
-/** The pitch caption: the shape's name ("4-2-3-1"); "4-2-3-1 (your tactic)" when the best shape is the user's own and
- *  no switch is shown to say so. */
+/** The pitch caption: the formation's name ("4-2-3-1"). */
 export function shapeCaption(pick: ShapePick): string | null {
-  const f = pick.formation;
-  if (!f) return null;
-  return `${shapeName(f)}${pick.shape === "best" && pick.same ? " (your tactic)" : ""}`;
-}
-
-/** "+1.4 over your tactic" for the best shape's footer: its XI average against the best eleven in the user's shape;
- *  null when that shape is shown, not known, or the gap rounds to nothing. */
-export function shapeGapText(pick: ShapePick, xi: BestXiSet): string | null {
-  if (pick.shape !== "best" || !pick.switchable || !xi.best || !xi.yours) return null;
-  const gap = Math.round((xi.best.xi_avg - xi.yours.xi_avg) * 10) / 10;
-  if (Math.abs(gap) < 0.1) return null;
-  return `${gap > 0 ? "+" : "−"}${Math.abs(gap).toFixed(1)} over your tactic`;
+  return pick.formation ? shapeName(pick.formation) : null;
 }
 
 /** The part of a Best XI key that names the scan (and any Try again): `dataVersion|attempt|bestXiAttempt`. */

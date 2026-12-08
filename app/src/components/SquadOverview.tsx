@@ -43,8 +43,7 @@ import {
   payroll,
   pickShape,
   shapeCaption,
-  shapeGapText,
-  shapeName,
+  shapeHeading,
   type BestXiInjured,
   type BestXiShape,
 } from "../lib/overview";
@@ -94,7 +93,8 @@ export function SquadOverview({
 }) {
   const { openPlayers } = useNav();
   const picked = pickedUids(view);
-  const best = bestXi.state === "ready" ? pickShape(bestXi.xi, shape).formation : null;
+  // the Injuries card marks who is in the app's best XI, whatever the formation card shows
+  const best = bestXi.state === "ready" ? bestXi.xi.best : null;
   const bestUids = bestXiUids(best);
   const data = overview ?? null;
   const dataBody = (render: (o: SquadOverviewData) => React.ReactNode, skeleton: React.ReactNode = <SkeletonLines rows={6} cols={3} />) =>
@@ -213,7 +213,8 @@ function BestXiCard({
   onOpen: (uid: number) => void;
   onAnalysis: () => void;
 }) {
-  const pick = load.state === "ready" ? pickShape(load.xi, shape) : null;
+  const pick = load.state === "ready" ? pickShape(load.xi, shape, pickedUids(view).size > 0) : null;
+  const yours = pick?.shape === "yours";
   const bestVal = pick?.formation ?? null;
   const xiRefresh = useRefreshPulse(
     [bestVal, load.state === "ready" ? load.mode : null, injured, pick?.shape],
@@ -231,22 +232,20 @@ function BestXiCard({
           Updating…
         </span>
       )}
-      {load.state === "ready" && pick?.switchable && load.xi.best && load.xi.yours && (
-        <ShapeSwitch
-          value={pick.shape}
-          onChange={onShape}
-          bestName={shapeName(load.xi.best)}
-          yoursName={shapeName(load.xi.yours)}
-        />
-      )}
-      <InjurySwitch value={injured} onChange={onInjured} />
+      {pick?.switchable && <ShapeSwitch value={pick.shape} onChange={onShape} />}
+      <InjurySwitch
+        value={injured}
+        onChange={onInjured}
+        disabledTitle={yours ? "Your XI is shown as picked in FM; injured players are marked" : undefined}
+      />
     </div>
   );
+  const heading = shapeHeading(pick?.shape ?? "best");
   if (load.state !== "ready" || pick === null || pick.formation === null) {
     return (
-      <section className="card ov-card ov-xi" aria-label="Best XI">
+      <section className="card ov-card ov-xi" aria-label={heading}>
         <div className="ov-head">
-          <h3>Best XI</h3>
+          <h3>{heading}</h3>
           <div className="ov-head-controls">
             {controls}
             {analysisLink}
@@ -263,18 +262,18 @@ function BestXiCard({
     );
   }
   const best = pick.formation;
-  const pickedAvg = pickedAverage(view);
-  const gap = shapeGapText(pick, load.xi);
-  const diffRows = bestXiDiffRows(best, view);
+  // Your XI is FM's own pick: nothing to compare it with, and Fit only does not apply (its injured are marked)
+  const pickedAvg = yours ? null : pickedAverage(view);
+  const diffRows = yours ? null : bestXiDiffRows(best, view);
   const hurt = injuredInXiText(best);
-  const swaps = injured === "fit" && pick.other ? replacements(pick.other, best) : null;
+  const swaps = !yours && injured === "fit" && pick.other ? replacements(pick.other, best) : null;
+  const fitOnly = injured === "fit" && !yours;
   const footer = (
     <div className="ov-xi-foot" data-refresh={xiRefresh}>
       <p className="ov-xi-avg">
         <span className="ov-label">XI average</span>{" "}
         <strong className={`ov-big rated ${ratingBand(best.xi_avg)}`}>{formatScore(best.xi_avg)}</strong>
         {pickedAvg !== null && <span className="muted"> vs your XI {formatScore(pickedAvg)}</span>}
-        {gap && <span className="muted"> · {gap}</span>}
       </p>
       {diffRows &&
         (diffRows.length === 0 ? (
@@ -319,8 +318,8 @@ function BestXiCard({
             </table>
           </div>
         ))}
-      {injured === "all" && hurt && <p className="ov-hurt">{hurt}</p>}
-      {injured === "fit" &&
+      {!fitOnly && hurt && <p className="ov-hurt">{hurt}</p>}
+      {fitOnly &&
         (swaps === "formation" ? (
           <p className="muted">Formation changes without injured players</p>
         ) : swaps !== null ? (
@@ -349,7 +348,7 @@ function BestXiCard({
     <div className="ov-xi" data-updating={load.updating ? "true" : undefined}>
       <FormationPreviewCard
         formation={best}
-        heading="Best XI"
+        heading={heading}
         mode={load.mode}
         onOpen={onOpen}
         titleRight={analysisLink}

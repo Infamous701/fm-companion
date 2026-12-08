@@ -30,7 +30,7 @@ import {
   isBestXiShape,
   pickShape,
   shapeCaption,
-  shapeGapText,
+  shapeHeading,
   leagueRankText,
   newXiUids,
   overviewEmptyText,
@@ -410,35 +410,32 @@ describe("judgedAbility", () => {
   });
 });
 
-describe("Best XI shape", () => {
+describe("Best XI | Your XI", () => {
   const f = (name: string, xi_avg: number, is_current = false) => ({ name, xi_avg, is_current, slots: [] }) as unknown as FormationFit;
   const best = f("4-3-3", 15.24);
   const yours = f("4-2-3-1", 14.1, true);
-  const xi = { best, yours, otherBest: f("4-3-3 all", 15.5), otherYours: f("4-2-3-1 all", 14.5, true) };
-  it("shows the shape asked for, with its own all-players XI", () => {
-    expect(pickShape(xi, "best")).toMatchObject({ formation: best, other: xi.otherBest, shape: "best", switchable: true });
-    expect(pickShape(xi, "yours")).toMatchObject({ formation: yours, other: xi.otherYours, shape: "yours", switchable: true });
+  const xi = { best, yours, otherBest: f("4-3-3 all", 15.5) };
+  it("shows the XI asked for; Your XI has no all-players XI to compare", () => {
+    expect(pickShape(xi, "best", true)).toEqual({ formation: best, other: xi.otherBest, shape: "best", switchable: true });
+    expect(pickShape(xi, "yours", true)).toEqual({ formation: yours, other: null, shape: "yours", switchable: true });
   });
-  it("falls back to the best shape when the user's is unknown or is the best", () => {
-    expect(pickShape({ ...xi, yours: null }, "yours")).toMatchObject({ formation: best, shape: "best", switchable: false, same: false });
-    const top = f("4-2-3-1", 15.3, true);
-    expect(pickShape({ ...xi, best: top, yours: top }, "yours")).toMatchObject({ formation: top, shape: "best", switchable: false, same: true });
+  it("shows the best XI, with no switch, when FM has no XI picked", () => {
+    expect(pickShape(xi, "yours", false)).toEqual({ formation: best, other: xi.otherBest, shape: "best", switchable: false });
+    expect(pickShape({ ...xi, yours: null }, "yours", true)).toMatchObject({ formation: best, shape: "best", switchable: false });
   });
-  it("captions the pitch with the shape, unwrapping an unmatched tactic's name", () => {
-    expect(shapeCaption(pickShape(xi, "best"))).toBe("4-3-3");
-    expect(shapeCaption(pickShape(xi, "yours"))).toBe("4-2-3-1");
-    const odd = { ...xi, yours: f("Current (Gegenpress)", 14, true) };
-    expect(shapeCaption(pickShape(odd, "yours"))).toBe("Gegenpress");
-    const top = f("4-2-3-1", 15.3, true);
-    expect(shapeCaption(pickShape({ ...xi, best: top, yours: top }, "best"))).toBe("4-2-3-1 (your tactic)");
-    expect(shapeCaption(pickShape({ best: null, yours: null, otherBest: null, otherYours: null }, "best"))).toBeNull();
+  it("still offers Your XI when it uses the best formation", () => {
+    const same = { ...xi, best: f("4-2-3-1", 15.3, true) };
+    expect(pickShape(same, "yours", true)).toMatchObject({ formation: yours, shape: "yours", switchable: true });
   });
-  it("says how much better the best shape is, only on the best shape", () => {
-    expect(shapeGapText(pickShape(xi, "best"), xi)).toBe("+1.1 over your tactic");
-    expect(shapeGapText(pickShape(xi, "yours"), xi)).toBeNull();
-    const close = { ...xi, yours: f("4-2-3-1", 15.2, true) };
-    expect(shapeGapText(pickShape(close, "best"), close)).toBeNull();
-    expect(shapeGapText(pickShape({ ...xi, yours: null }, "best"), { ...xi, yours: null })).toBeNull();
+  it("captions the pitch with the formation, unwrapping an unmatched tactic's name", () => {
+    expect(shapeCaption(pickShape(xi, "best", true))).toBe("4-3-3");
+    expect(shapeCaption(pickShape(xi, "yours", true))).toBe("4-2-3-1");
+    expect(shapeCaption(pickShape({ ...xi, yours: f("Current (Gegenpress)", 14, true) }, "yours", true))).toBe("Gegenpress");
+    expect(shapeCaption(pickShape({ best: null, yours: null, otherBest: null }, "best", true))).toBeNull();
+  });
+  it("names the card after the XI shown", () => {
+    expect(shapeHeading("best")).toBe("Best XI");
+    expect(shapeHeading("yours")).toBe("Your XI");
   });
   it("reads the remembered choice", () => {
     expect(isBestXiShape("yours")).toBe(true);
@@ -449,7 +446,7 @@ describe("Best XI shape", () => {
 describe("shownBestXi", () => {
   const ready = {
     state: "ready" as const,
-    xi: { best: null, yours: null, otherBest: null, otherYours: null },
+    xi: { best: null, yours: null, otherBest: null },
     mode: "now" as const,
   };
   it("shows the XI loaded for this key", () => {

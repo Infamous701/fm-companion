@@ -346,29 +346,6 @@ fn fit_only_leaves_injured_players_out_of_the_formations_only() {
 }
 
 #[test]
-fn best_in_current_shape_is_the_solver_xi_in_the_users_shape_and_follows_fit_only() {
-    let store = store_with_injured(&[11]);
-    let all = analysis(&store, false, vec![]);
-    let fit = analysis(&store, true, vec![]);
-    let (ba, bf) = (all.best_in_current_shape.as_ref().unwrap(), fit.best_in_current_shape.as_ref().unwrap());
-    assert!(ba.is_current && bf.is_current);
-    let shape = |f: &fm_store::FormationFit| {
-        let mut p = f.slots.iter().map(|s| s.position.clone()).collect::<Vec<_>>();
-        p.sort();
-        p
-    };
-    let mut tactic = ["GK", "DR", "DC", "DC", "DL", "DM", "MC", "MC", "AMR", "AML", "ST"].map(String::from).to_vec();
-    tactic.sort();
-    assert_eq!(shape(ba), tactic);
-    // it is the ranked entry for that shape, not FM's picked XI
-    assert_eq!(Some(ba), all.formations.iter().find(|f| f.is_current));
-    // Fit only leaves the injured striker out of it; Your XI keeps him
-    assert!(ba.slots.iter().any(|s| s.uid == Some(11)));
-    assert!(!bf.slots.iter().any(|s| s.uid == Some(11)));
-    assert!(fit.current_formation.as_ref().unwrap().slots.iter().any(|s| s.uid == Some(11)));
-}
-
-#[test]
 fn an_injured_pinned_player_stays_in_fit_only() {
     let store = store_with_injured(&[11]);
     let fit = analysis(&store, true, vec![PinnedPlayer { uid: 11, position: Some("ST".into()) }]);

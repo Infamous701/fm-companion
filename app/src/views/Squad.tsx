@@ -181,8 +181,8 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
   const [overviewVisited, setOverviewVisited] = useState<boolean>(() => tab === "overview");
   // the Best XI counts injured players or leaves them out; shared with the Analysis tab
   const [injured, setInjured] = useState<BestXiInjured>(() => loadJson(BEST_XI_INJURED_KEY, "all", isBestXiInjured));
-  // the Best XI card's shape: the best one for the squad, or the user's own tactic (no refetch: both come in one answer)
-  const [shape, setShape] = useState<BestXiShape>(() => loadJson(BEST_XI_SHAPE_KEY, "yours", isBestXiShape));
+  // the Overview card shows the app's Best XI or the user's picked XI (no refetch: both come in one answer)
+  const [shape, setShape] = useState<BestXiShape>(() => loadJson(BEST_XI_SHAPE_KEY, "best", isBestXiShape));
   const [bestXi, setBestXi] = useState<BestXiLoad>({ state: "loading" });
   const [bestXiAttempt, setBestXiAttempt] = useState(0);
   const [devRange, setDevRange] = useState<DevelopmentRange>("all");
@@ -346,14 +346,14 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
     setBestXi((prev) => (prev.state === "ready" ? prev : { state: "loading" }));
     const ask = (exclude_injured: boolean) =>
       api.squadAnalysis({ mode, back_line: "all", allow_asymmetric: false, pinned: [], exclude_injured });
-    const entry: BestXiEntry = { best: null, yours: null, otherBest: null, otherYours: null };
+    const entry: BestXiEntry = { best: null, yours: null, otherBest: null };
     let done = false;
     ask(injured === "fit")
       .then((v) => {
         if (cancelled) return;
         done = true;
         entry.best = v?.formations[0] ?? null;
-        entry.yours = v?.best_in_current_shape ?? null;
+        entry.yours = v?.current_formation ?? null;
         cache.entries.set(bestXiKey, entry);
         setBestXi({ state: "ready", xi: { ...entry }, mode });
         bestXiForRef.current = bestXiKey;
@@ -365,7 +365,6 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
         .then((v) => {
           if (cancelled) return;
           entry.otherBest = v?.formations[0] ?? null;
-          entry.otherYours = v?.best_in_current_shape ?? null;
           if (done) setBestXi((prev) => (prev.state === "ready" ? { ...prev, xi: { ...entry } } : prev));
         })
         .catch(() => undefined); // without it the footer shows only the injured count
