@@ -17,6 +17,7 @@ import { CompareButton } from "./CompareButton";
 import { Dropdown } from "./Dropdown";
 import { ArrowRightIcon } from "./Icons";
 import { Star } from "./Star";
+import { useRefreshPulse, type RefreshPhase } from "../lib/useRefreshPulse";
 
 function fmtMetricVal(m: LeagueMetric, wageFmt: (p: number) => string): string {
   if (m.kind === "wage") return wageFmt(m.value);
@@ -151,6 +152,7 @@ function Ladder({
   note,
   onShowAll,
   mode,
+  refresh,
 }: {
   entries: LadderEntry[];
   /** The tab's mode: its ability column (CA, 3-year forecast CA or PA) has the brighter heading. */
@@ -159,6 +161,7 @@ function Ladder({
   total: number;
   note: ReactNode;
   onShowAll?: () => void;
+  refresh?: RefreshPhase;
 }) {
   const nav = useNav();
   const { money } = useApp();
@@ -168,7 +171,7 @@ function Ladder({
     <span className={m === mode ? "vsl-ladder-num on" : "vsl-ladder-num"}>{label}</span>
   );
   return (
-    <div className="vsl-ladder">
+    <div className="vsl-ladder data-updating-target" data-refresh={refresh}>
       <h3>
         {title} <span className="muted">· {total} peers</span>
         {note && <span className="muted small"> · {note}</span>}
@@ -263,6 +266,9 @@ export function VsLeagueView({
   const [data, setData] = useState<PlayerVsLeague | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const dataRefresh = useRefreshPulse([data], !loading && data !== null);
+  const radarRefresh = useRefreshPulse([data, showMyLeague], !loading && data !== null);
+  const updating = loading && data !== null;
 
   // Reset selected target, mode, and role when stepping to another player
   useEffect(() => {
@@ -436,12 +442,12 @@ export function VsLeagueView({
   );
 
   return (
-    <div className="vsl-view">
+    <div className="vsl-view" data-updating={updating ? "true" : undefined}>
       {toolsSlot ? createPortal(controls, toolsSlot) : <div className="vsl-bar">{controls}</div>}
 
       <div className="vsl-top-grid">
         {hasRadar && (
-          <section className="card radar-card">
+          <section className="card radar-card" data-card-refresh={radarRefresh}>
             <div className="card-title">
               <h2>
                 {data.is_my_squad ? "Shape vs. Squad" : "Shape vs. League"}
@@ -460,18 +466,20 @@ export function VsLeagueView({
               )}
             </div>
             {cohort}
-            <AttributeRadar axes={radarAxes} series={radarSeries} showLegend />
+            <div className="data-updating-target" data-refresh={radarRefresh}>
+              <AttributeRadar axes={radarAxes} series={radarSeries} showLegend />
+            </div>
           </section>
         )}
 
-        <section className="card vsl-summary-card">
+        <section className="card vsl-summary-card" data-card-refresh={dataRefresh}>
           <h2>
             Vs. {data.competition_name}
             <ModeTag mode={activeMode} what="The role score and ranking" />
           </h2>
           {!hasRadar && cohort}
           {(strengths.length > 0 || watchouts.length > 0) && (
-            <div className="vsl-standouts">
+            <div className="vsl-standouts data-updating-target" data-refresh={dataRefresh}>
               {strengths.map((s) => (
                 <span key={s.key} className="vsl-pill good">
                   {titleCase(attributeLabel(s.label))} · Top {s.top_pct}%
@@ -484,7 +492,7 @@ export function VsLeagueView({
               ))}
             </div>
           )}
-          <div className="vsl-summary-grid">
+          <div className="vsl-summary-grid data-updating-target">
             {summaryColumns(data.summary).map((col, i) =>
               i === 0 ? (
                 // the ability rows pick what the whole tab shows: today, the 3-year forecast, or PA
@@ -541,13 +549,14 @@ export function VsLeagueView({
                 const ask = openPlayers ? fullRankingAsk(data, activeMode) : null;
                 return ask && openPlayers ? () => openPlayers(ask.filters, ask.columns, ask.sort) : undefined;
               })()}
+              refresh={dataRefresh}
             />
           )}
         </section>
       </div>
 
       {data.attributes.length > 0 && (
-        <section className="card">
+        <section className="card" data-card-refresh={dataRefresh}>
           <div className="card-title">
             <h2>
               {data.role_label ? `${data.role_label} Attributes` : "Key Attributes"}
@@ -555,7 +564,7 @@ export function VsLeagueView({
             </h2>
             <span className="muted small">Sorted by key role attributes first, highest delta</span>
           </div>
-          <div className="vsl-list vsl-attr-grid">
+          <div className="vsl-list vsl-attr-grid data-updating-target">
             {data.attributes.map((m) => (
               <MetricRow key={m.key} m={m} wageFmt={wageFmt} isSquad={data.is_my_squad} />
             ))}
@@ -564,12 +573,12 @@ export function VsLeagueView({
       )}
 
       {data.personality_hidden.length > 0 && (
-        <section className="card">
+        <section className="card" data-card-refresh={dataRefresh}>
           <div className="card-title">
             <h2>Personality &amp; Hidden</h2>
             <span className="muted small">Lower is better for Controversy, Dirtiness &amp; Injury Proneness</span>
           </div>
-          <div className="vsl-list vsl-attr-grid">
+          <div className="vsl-list vsl-attr-grid data-updating-target">
             {data.personality_hidden.map((m) => (
               <MetricRow key={m.key} m={m} wageFmt={wageFmt} isSquad={data.is_my_squad} />
             ))}

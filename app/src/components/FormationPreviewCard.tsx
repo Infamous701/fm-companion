@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { FormationFit, SquadMode } from "../bindings";
+import type { RefreshPhase } from "../lib/useRefreshPulse";
 import { InjuryMark } from "./InjuryTag";
 import { PitchLines } from "./PitchLines";
 import { TokenPhoto } from "./SquadPitch";
@@ -22,6 +23,8 @@ export function FormationPreviewCard({
   titleRight,
   controls,
   footer,
+  refresh,
+  updating,
 }: {
   formation: FormationFit;
   heading: string;
@@ -35,11 +38,19 @@ export function FormationPreviewCard({
   controls?: ReactNode;
   /** Shown under the pitch. */
   footer?: ReactNode;
+  /** Alternating refresh phase to pulse the card border on toggle changes. */
+  refresh?: RefreshPhase;
+  /** Dims the pitch while an updated XI is still loading. */
+  updating?: boolean;
 }) {
   const spots = slotSpots(formation.positions);
   const modeLabel = mode === "forecast" ? "3Y Forecast" : mode === "pa" ? "At PA" : "CA";
   return (
-    <section className="card sa-preview-card" aria-label={`${heading}: ${formation.name}`}>
+    <section
+      className="card sa-preview-card"
+      aria-label={`${heading}: ${formation.name}`}
+      data-card-refresh={refresh}
+    >
       <div className="sa-card-head">
         {controls || titleRight ? (
           <>
@@ -62,14 +73,14 @@ export function FormationPreviewCard({
         )}
       </div>
       {!footer && (
-        <div className="sa-preview-meta">
+        <div className="sa-preview-meta data-updating-target" data-refresh={refresh} data-updating={updating ? "true" : undefined}>
           <span>
             XI Avg: <strong className={`rated ${ratingBand(formation.xi_avg)}`}>{formatScore(formation.xi_avg)}</strong>
           </span>
           <span>Best 11 Used: {formation.top11_fit}/11</span>
         </div>
       )}
-      <div className="squad-pitch-wrap">
+      <div className="squad-pitch-wrap data-updating-target" data-updating={updating ? "true" : undefined}>
         <div className="pitch squad-pitch" role="group" aria-label={`${formation.name} optimal XI`}>
           <PitchLines />
           {formation.slots.map((slot, i) => {
@@ -83,7 +94,7 @@ export function FormationPreviewCard({
                 : `${slot.position}: no eligible player`;
             return (
               <button
-                key={`${formation.name}-${slot.index}`}
+                key={slot.index}
                 type="button"
                 className="squad-token"
                 data-empty={empty}

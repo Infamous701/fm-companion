@@ -12,6 +12,7 @@ import {
   type TopRole,
 } from "../lib/roles";
 import type { NamedValue, PlayerRoles } from "../bindings";
+import type { RefreshPhase } from "../lib/useRefreshPulse";
 
 /**
  * Positions and roles in one card: the pitch of position ratings on the left, his best roles over all positions
@@ -29,6 +30,8 @@ export function PositionsRolesCard({
   now,
   selected,
   onSelect,
+  refresh,
+  updating = false,
 }: {
   /** Every position's 1-20 rating, for the pitch. */
   ratings: ReadonlyMap<string, number>;
@@ -43,10 +46,12 @@ export function PositionsRolesCard({
   now: PlayerRoles | null;
   selected: string | undefined;
   onSelect: (id: string | null) => void;
+  refresh?: RefreshPhase;
+  updating?: boolean;
 }) {
   const picked = top.find((t) => t.id === selected)?.position;
   return (
-    <section className="card roles-card">
+    <section className="card roles-card" data-card-refresh={refresh}>
       <div className="card-title roles-title">
         <h2>{top.length > 0 ? "Positions and roles" : "Positions"}</h2>
         {top.length > 0 && (
@@ -60,7 +65,11 @@ export function PositionsRolesCard({
       <div className="positions-body">
         <PositionRatings ratings={ratings} best={best} picked={picked} />
         {top.length > 0 ? (
-          <ol className={`role-list${now ? " with-change" : ""}`}>
+          <ol
+            className={`role-list data-updating-target${now ? " with-change" : ""}`}
+            data-refresh={refresh}
+            data-updating={updating ? "true" : undefined}
+          >
             {top.map((t) => {
               const change = now ? scoreChange(scoreNow(now, t.position, t.role.name), t.role.score) : "";
               const on = t.id === selected;

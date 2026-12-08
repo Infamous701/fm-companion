@@ -43,6 +43,7 @@ import { applyColumns, DEFAULT_SORT, viewDef } from "../lib/views";
 import { columnKeysForField, columnOffer, groupFields, menuFields } from "../lib/columnMenu";
 import { useColumnDrag } from "../lib/useColumnDrag";
 import { useSavedViews } from "../lib/useSavedViews";
+import { useRefreshPulse } from "../lib/useRefreshPulse";
 import { playerSets, toggleSet, type ColumnSet } from "../lib/columnSets";
 import { EmptyList } from "../components/EmptyList";
 import { ListBadge, ListPhoto } from "../components/Badge";
@@ -170,7 +171,7 @@ type Load = { state: "loading" } | { state: "error"; message: string } | { state
 
 /** Players of the save: quick filters, filter chips, a sortable table, and a profile in a side panel. */
 export function Players({ request, active = true, scope }: { request: PlayersRequest | null; active?: boolean; scope?: ListScope }) {
-  const { money, gender, setGender, dataVersion } = useApp();
+  const { money, gender, setGender, dataVersion, listPhotos, listBadges } = useApp();
   // on the Shortlists screen: own saved layout, a list that always applies, and the note column on by default
   const store = scope?.store ?? "players";
   const locked = scope?.locked ?? NO_FILTERS;
@@ -442,6 +443,11 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
   const pages = pageCount(total, PAGE_SIZE);
   // rows that really belong to the page shown (while another loads, the old rows stay on screen)
   const settled = load.state === "ready" && load.pageNo === pageNo && !fetching;
+  const columnsKey = columns.map((c) => c.key).join(",");
+  const tableRefresh = useRefreshPulse(
+    [page, density, money.currency, money.period, listPhotos, listBadges, columnsKey],
+    settled,
+  );
 
   // fewer rows than before (a rescan, a changed filter): stay inside the list
   useEffect(() => {
@@ -730,7 +736,10 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
       </div>
 
       {load.state !== "error" && (
-      <div className={drag.resizing ? "table-card resizing" : drag.dragKey ? "table-card moving" : "table-card"}>
+      <div
+        className={drag.resizing ? "table-card resizing" : drag.dragKey ? "table-card moving" : "table-card"}
+        data-card-refresh={tableRefresh}
+      >
         <TableScroll stale={fetching && !!page} busy={fetching}>
           <table ref={tableRef} className={density === "compact" ? "list fixed dense" : "list fixed"} style={{ minWidth: tableMin }}>
             <TableHead
@@ -753,7 +762,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
               }
             />
             <RowNavProvider value={rowNav}>
-            <tbody onKeyDown={openUid === null ? rowArrowKeys : undefined}>
+            <tbody data-refresh-fade={tableRefresh} onKeyDown={openUid === null ? rowArrowKeys : undefined}>
               {/* before the first page has arrived: grey rows where the players will be */}
               {load.state === "loading" &&
                 Array.from({ length: SKELETON_ROWS }, (_, r) => (

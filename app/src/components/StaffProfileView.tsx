@@ -11,6 +11,7 @@ import { AbilityTiles, InternationalsFact, NationalJobsFact, PersonalityGroup, P
 import { intlText } from "../lib/traits";
 import { ReputationBars } from "./ReputationBars";
 import { StaffJobsCard } from "./StaffJobsCard";
+import { useRefreshPulse } from "../lib/useRefreshPulse";
 
 export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
   const { unverified } = useApp();
@@ -27,6 +28,8 @@ export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
     : undefined;
   const [picked, setPicked] = useState<string | null>(null);
   const [jobMode, setJobMode] = useState<JobListMode>("all");
+  const attrRefresh = useRefreshPulse([showPa]);
+  const jobsRefresh = useRefreshPulse([showPa, jobMode]);
   const prefs = willingnessMap(sp.job_preferences);
   const shownJobs = filterJobsByMode(jobsFor(sp, showPa), prefs, jobMode);
   const top = topJobs(shownJobs);
@@ -86,9 +89,10 @@ export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
         viewSwitch={viewSwitch}
         selected={selected?.id}
         onSelect={setPicked}
+        refresh={jobsRefresh}
       />
 
-      <section className="card">
+      <section className="card" data-card-refresh={attrRefresh}>
         <div className="card-title">
           <h2>Attributes</h2>
           <span className="title-right">
@@ -107,7 +111,7 @@ export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
             ) : null}
           </span>
         </div>
-        <div className="attr-groups">
+        <div className="attr-groups" data-refresh={attrRefresh}>
           {before.map((g) => (
             <AttributeGroup key={g.title} group={g} values={values} projected={projected} marks={marks} isUnverified={(k) => unverified.staffAttribute(k)} />
           ))}

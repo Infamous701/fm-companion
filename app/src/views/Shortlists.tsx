@@ -13,6 +13,7 @@ import { ADDED, listKey, listNameProblem, MAX_LIST_NAME, nextShortlistId, NOTE, 
 import type { Shortlist } from "../bindings";
 import { useShortlists } from "../lib/shortlists";
 import { tabForKey } from "../lib/tabs";
+import { useRefreshPulse } from "../lib/useRefreshPulse";
 import { Players } from "./Players";
 import { Staff } from "./Staff";
 
@@ -73,6 +74,7 @@ export function Shortlists() {
     list !== null
       ? (tab === "players" ? list.players : list.staff) === 0
       : sl.totalUnique === 0 || sl.lists.every((l) => (tab === "players" ? l.players : l.staff) === 0);
+  const emptyRefresh = useRefreshPulse([selected, tab]);
 
   const [copied, setCopied] = useState(false);
   const copyTimer = useRef<number | null>(null);
@@ -160,7 +162,7 @@ export function Shortlists() {
           <>
             <div className="sl-head">{lead}</div>
             <CompareTrayBar />
-            <div className="sl-empty">
+            <div className="sl-empty" data-refresh={emptyRefresh}>
               {list ? (
                 <>
                   <p>

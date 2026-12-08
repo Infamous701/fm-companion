@@ -51,6 +51,10 @@ fn attribute_history_records_diffs_only_and_handles_rewind() {
     // Squad development over "all" sees CA +4, Value +2M, pace +1, finishing -1 (attr_net = 0).
     let dev_all = store.squad_development(None, DevelopmentRange::All).unwrap().unwrap();
     assert_eq!(dev_all.scan_count, 3);
+    assert_eq!(
+        dev_all.available_ranges,
+        vec![DevelopmentRange::ThreeMonths, DevelopmentRange::SixMonths, DevelopmentRange::All]
+    );
     let h_all = dev_all.players.iter().find(|p| p.uid == 1).unwrap();
     assert_eq!(h_all.ca_delta, 4);
     assert_eq!(h_all.value_delta, Some(2_000_000));
@@ -109,4 +113,54 @@ fn squad_development_includes_loaned_out_players() {
     assert!(l.on_loan);
     assert_eq!(l.loan_club.as_deref(), Some("Real Madrid C.F."));
     assert_eq!(l.ca_delta, 7);
+}
+
+#[test]
+fn squad_development_ignores_null_game_date_for_range_cutoff_and_marks_available_ranges() {
+    let db = TempDb::new("dev-null-date");
+    let mut store = Store::open(&db.0).unwrap();
+
+    // Scan 1: 3 Jul 2030
+    let mut s1 = sample();
+    s1.save_name = Some("Future Save".into());
+    s1.game_date = Some("2030-07-03".into());
+    store.write_scan(&s1).unwrap();
+
+    // Scan 2: game_date failed to read (NULL), so scanned_at is real-world ~2026.
+    // Scan 3: legacy sentinel game_date '1900-01-01' (from before clock.rs rejected < 1990).
+    // Neither must be mistaken for an older in-game date when computing 3m/6m/1y windows.
+    let mut s2 = s1.clone();
+    s2.game_date = None;
+    store.write_scan(&s2).unwrap();
+
+    let mut s2b = s1.clone();
+    s2b.game_date = None;
+    let sentinel_scan_id = store.write_scan(&s2b).unwrap().scan_id;
+    store
+        .connection()
+        .execute("UPDATE scan SET game_date = '1900-01-01' WHERE scan_id = ?1", [sentinel_scan_id])
+        .unwrap();
+
+    // Scan 4: 1 Sep 2030 (~2 months after Scan 1 — shorter than 3m).
+    let mut s3 = s1.clone();
+    s3.game_date = Some("2030-09-01".into());
+    s3.people.iter_mut().find(|p| p.uid == 1).unwrap().player.as_mut().unwrap().current_ability = 196;
+    store.write_scan(&s3).unwrap();
+
+    for range in [
+        DevelopmentRange::ThreeMonths,
+        DevelopmentRange::SixMonths,
+        DevelopmentRange::OneYear,
+        DevelopmentRange::All,
+    ] {
+        let dev = store.squad_development(None, range).unwrap().unwrap();
+        assert_eq!(dev.from_date.as_deref(), Some("2030-07-03"));
+        assert_eq!(dev.to_date.as_deref(), Some("2030-09-01"));
+        // Only `All` is available because the in-game span (Jul -> Sep 2030) is under 3 months.
+        assert_eq!(dev.available_ranges, vec![DevelopmentRange::All]);
+    }
+
+    // Player profile history must also strip the 1900-01-01 sentinel date to None.
+    let profile = store.player_profile(1).unwrap().unwrap();
+    assert!(profile.history.iter().all(|h| h.game_date.as_deref() != Some("1900-01-01")));
 }

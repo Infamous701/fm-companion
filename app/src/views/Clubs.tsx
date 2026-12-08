@@ -42,6 +42,7 @@ import { clickSort, parseSavedSorts, querySorts, sortsOf } from "../lib/sorting"
 import { useColumnDrag } from "../lib/useColumnDrag";
 import { useColumnLayout } from "../lib/useColumnLayout";
 import { useSavedViews } from "../lib/useSavedViews";
+import { useRefreshPulse } from "../lib/useRefreshPulse";
 import { applyColumns, viewDef } from "../lib/views";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -302,6 +303,11 @@ export function Clubs({ open, onOpened, active = true }: { open?: OpenRequest | 
   const goToPage = (p: number) => setPageNo(clampPage(p, pages));
   // rows that really belong to the page shown (while another loads, the old rows stay on screen)
   const settled = load.state === "ready" && load.pageNo === pageNo && !fetching;
+  const columnsKey = columns.map((c) => c.key).join(",");
+  const tableRefresh = useRefreshPulse(
+    [page, density, money.currency, money.period, listBadges, columnsKey],
+    settled,
+  );
   // fewer rows than before (a rescan, a changed filter): stay inside the list
   useEffect(() => {
     if (settled && pageNo > pages - 1) setPageNo(clampPage(pageNo, pages));
@@ -503,7 +509,10 @@ export function Clubs({ open, onOpened, active = true }: { open?: OpenRequest | 
           </div>
 
           {load.state !== "error" && (
-          <div className={drag.resizing ? "table-card resizing" : drag.dragKey ? "table-card moving" : "table-card"}>
+          <div
+            className={drag.resizing ? "table-card resizing" : drag.dragKey ? "table-card moving" : "table-card"}
+            data-card-refresh={tableRefresh}
+          >
             <TableScroll stale={fetching && !!page} busy={fetching}>
               <table ref={tableRef} className={density === "compact" ? "list fixed dense" : "list fixed"} style={{ minWidth: tableMin }}>
                 <TableHead
@@ -519,7 +528,7 @@ export function Clubs({ open, onOpened, active = true }: { open?: OpenRequest | 
                   nameLead={false}
                 />
                 <RowNavProvider value={rowNav}>
-                <tbody onKeyDown={openUid === null ? rowArrowKeys : undefined}>
+                <tbody data-refresh-fade={tableRefresh} onKeyDown={openUid === null ? rowArrowKeys : undefined}>
                   {load.state === "loading" &&
                     Array.from({ length: SKELETON_ROWS }, (_, r) => (
                       <tr key={`skeleton-${r}`} className="skeleton-row" aria-hidden="true">

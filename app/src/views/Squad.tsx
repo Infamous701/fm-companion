@@ -68,6 +68,7 @@ import {
 import {
   type StaffCategoryTab,
 } from "../lib/staffSquad";
+import { useRefreshPulse } from "../lib/useRefreshPulse";
 
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: SquadView | null };
 type AnalysisLoad = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: SquadAnalysisView | null };
@@ -131,8 +132,11 @@ const isPicked = (v: unknown): v is Picked => {
 export function Squad({ active = true }: { active?: boolean } = {}) {
   const { dataVersion } = useApp();
   const [load, setLoad] = useState<Load>({ state: "loading" });
+  const [squadUpdating, setSquadUpdating] = useState(false);
   const [analysisLoad, setAnalysisLoad] = useState<AnalysisLoad>({ state: "loading" });
+  const [analysisUpdating, setAnalysisUpdating] = useState(false);
   const [staffLoad, setStaffLoad] = useState<StaffLoad>({ state: "loading" });
+  const [staffUpdating, setStaffUpdating] = useState(false);
   const [club, setClub] = useState<ClubRow | null>(null);
   /** The scan (`dataVersion-attempt`) the club's facts were loaded for. */
   const clubKeyRef = useRef<string | null>(null);
@@ -234,6 +238,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
   // Primary squad load runs first so it never queues behind Overview/Analysis on the backend SQLite lock.
   useEffect(() => {
     let cancelled = false;
+    setSquadUpdating(true);
     // A new scan or a retry always reloads the club's facts: the reset above clears them in the same
     // commit, so the `club` this effect closed over is stale and cannot tell.
     const clubKey = `${dataVersion}-${attempt}`;
@@ -261,7 +266,8 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
         }
         setLoad({ state: "ready", value });
       })
-      .catch((e) => !cancelled && setLoad({ state: "error", message: message(e) }));
+      .catch((e) => !cancelled && setLoad({ state: "error", message: message(e) }))
+      .finally(() => !cancelled && setSquadUpdating(false));
     return () => {
       cancelled = true;
     };
@@ -361,6 +367,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
   useEffect(() => {
     if (!squadReady || !analysisVisited) return;
     let cancelled = false;
+    setAnalysisUpdating(true);
     setAnalysisLoad((prev) => (prev.state === "ready" ? prev : { state: "loading" }));
     api
       .squadAnalysis({
@@ -371,7 +378,8 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
         exclude_injured: injured === "fit",
       })
       .then((value) => !cancelled && setAnalysisLoad({ state: "ready", value }))
-      .catch((e) => !cancelled && setAnalysisLoad({ state: "error", message: message(e) }));
+      .catch((e) => !cancelled && setAnalysisLoad({ state: "error", message: message(e) }))
+      .finally(() => !cancelled && setAnalysisUpdating(false));
     return () => {
       cancelled = true;
     };
@@ -380,6 +388,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
   useEffect(() => {
     if (!squadReady || !staffVisited) return;
     let cancelled = false;
+    setStaffUpdating(true);
     setStaffLoad((prev) => (prev.state === "ready" ? prev : { state: "loading" }));
     api
       .staffSquad(mode === "pa")
@@ -390,7 +399,8 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
           setStaffCaps(loadJson(`squad.staff.caps.${value.club_uid}`, {}, isCapsMap));
         }
       })
-      .catch((e) => !cancelled && setStaffLoad({ state: "error", message: message(e) }));
+      .catch((e) => !cancelled && setStaffLoad({ state: "error", message: message(e) }))
+      .finally(() => !cancelled && setStaffUpdating(false));
     return () => {
       cancelled = true;
     };
@@ -467,7 +477,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
         onOpenPerson={(kind, uid) => setOpenPerson({ kind, uid })}
       />
       {overviewVisited && (
-        <div className={tab !== "overview" ? "squad-tab-hidden" : undefined}>
+        <div className={tab !== "overview" ? "squad-tab-pane squad-tab-hidden" : "squad-tab-pane"}>
           <SquadOverview
             view={view}
             overview={overview?.club_uid === view.club_uid ? overview : null}
@@ -494,7 +504,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
         <CompareTrayBar />
       </div>
       {analysisVisited && (
-        <div className={tab !== "analysis" ? "squad-tab-hidden" : undefined}>
+        <div className={tab !== "analysis" ? "squad-tab-pane squad-tab-hidden" : "squad-tab-pane"}>
           {analysisLoad.state === "loading" ? (
             <SquadAnalysisSkeleton />
           ) : analysisLoad.state === "error" ? (
@@ -526,12 +536,13 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
               pinned={pinned}
               onPinned={setPinned}
               onOpen={(uid) => setOpenPerson({ kind: "player", uid })}
+              updating={analysisUpdating}
             />
           )}
         </div>
       )}
       {staffVisited && (
-        <div className={tab !== "staff" ? "squad-tab-hidden" : undefined}>
+        <div className={tab !== "staff" ? "squad-tab-pane squad-tab-hidden" : "squad-tab-pane"}>
           {staffLoad.state === "loading" ? (
             <StaffSquadSkeleton />
           ) : staffLoad.state === "error" ? (
@@ -561,6 +572,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
               caps={staffCaps}
               onCapsChange={updateStaffCaps}
               onOpen={(uid) => setOpenPerson({ kind: "staff", uid })}
+              updating={staffUpdating}
             />
           )}
         </div>
@@ -578,7 +590,8 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
           </section>
         </div>
       ) : (
-        <div className={`squad-body squad-body-wide${tab !== "players" ? " squad-tab-hidden" : ""}`}>
+        <div className={`squad-body squad-body-wide squad-tab-pane${tab !== "players" ? " squad-tab-hidden" : ""}`}>
+          <div className="data-updating-target" data-updating={squadUpdating ? "true" : undefined}>
           <SquadPitch
             slots={view.slots}
             others={view.other_positions}
@@ -591,6 +604,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
             onSelect={(i) => chooseSelected({ index: i, position: view.slots[i].position, other: false })}
             onSelectOther={(position) => chooseSelected({ index: 0, position, other: true })}
           />
+          </div>
           <SidePanels
             key={other ? `o-${other.position}` : `s-${slot?.index}`}
             view={view}
@@ -601,6 +615,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
             onPanel={choosePanel}
             depthStatus={depthStatus}
             onDepthStatus={chooseDepthStatus}
+            updating={squadUpdating}
             onOpen={(uid) => {
               setOpenClub(null);
               setOpenPerson({ kind: "player", uid });
@@ -805,6 +820,7 @@ function RankPanel({
   onOrder,
   rolePicker,
   onOpen,
+  updating = false,
 }: {
   position: string;
   note: string;
@@ -820,13 +836,35 @@ function RankPanel({
   onOrder: (next: DepthOrder) => void;
   rolePicker?: React.ReactNode;
   onOpen: (uid: number) => void;
+  updating?: boolean;
 }) {
   const { money } = useApp();
   const [teams, setTeams] = useState<string[]>([]);
   const rows = sortDepth(filterDepth(depth, teams, status, gameDate), order, orderDesc);
   const abilityLabel = mode === "forecast" ? "3Y" : atPa ? "PA" : "CA";
+  const depthRefresh = useRefreshPulse(
+    [
+      mode,
+      teams.join("|"),
+      status.contract_ending,
+      status.contract_ending_months,
+      status.transfer_listed,
+      status.loan_listed,
+      status.on_loan,
+      order,
+      orderDesc,
+      depth,
+      money.currency,
+      money.period,
+    ],
+    !updating,
+  );
   return (
-    <section className="card squad-depth" aria-label={`Squad at ${position}`}>
+    <section
+      className="card squad-depth"
+      aria-label={`Squad at ${position}`}
+      data-card-refresh={depthRefresh}
+    >
       <div className="squad-depth-head">
         <h3>
           Squad Depth <span className="muted">· {position} · {note}</span>
@@ -837,12 +875,14 @@ function RankPanel({
       {depth.length === 0 ? (
         <p className="muted">{slotEmptyText()}</p>
       ) : rows.length === 0 ? (
-        <p className="muted">No squad players match these filters.</p>
+        <p className="muted data-updating-target" data-refresh={depthRefresh} data-updating={updating ? "true" : undefined}>
+          No squad players match these filters.
+        </p>
       ) : (
-        <div className="squad-table-scroll">
+        <div className="squad-table-scroll data-updating-target" data-updating={updating ? "true" : undefined}>
         <table className="squad-table">
           <DepthTableHead abilityLabel={abilityLabel} order={order} orderDesc={orderDesc} onOrder={onOrder} />
-          <tbody>
+          <tbody data-refresh={depthRefresh}>
             {rows.map((e) => (
               <tr key={e.uid} data-dim={!e.first_team || isAway(e) || e.injury === "injured"}>
                 <td className="squad-who">
@@ -907,6 +947,7 @@ function SidePanels({
   onPanel,
   depthStatus,
   onDepthStatus,
+  updating = false,
   onOpen,
   onOpenClub,
 }: {
@@ -918,6 +959,7 @@ function SidePanels({
   onPanel: (p: "depth" | "options") => void;
   depthStatus: DepthStatusFilters;
   onDepthStatus: (next: DepthStatusFilters) => void;
+  updating?: boolean;
   onOpen: (uid: number) => void;
   onOpenClub: (uid: number) => void;
 }) {
@@ -998,14 +1040,14 @@ function SidePanels({
       <div className="squad-col-depth">
         {role !== null ? (
           ready ? (
-            <RankPanel position={position} note={`as ${role}`} depth={ready.rows} slots={view.slots} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} status={depthStatus} onStatus={onDepthStatus} order={depthOrder} orderDesc={depthOrderDesc} onOrder={chooseDepthOrder} rolePicker={rolePicker} onOpen={onOpen} />
+            <RankPanel position={position} note={`as ${role}`} depth={ready.rows} slots={view.slots} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} status={depthStatus} onStatus={onDepthStatus} order={depthOrder} orderDesc={depthOrderDesc} onOrder={chooseDepthOrder} rolePicker={rolePicker} onOpen={onOpen} updating={updating} />
           ) : (
             <p className="muted">Looking…</p>
           )
         ) : other ? (
-          <RankPanel position={other.position} note="not in your formation" depth={other.depth} slots={view.slots} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} status={depthStatus} onStatus={onDepthStatus} order={depthOrder} orderDesc={depthOrderDesc} onOrder={chooseDepthOrder} rolePicker={rolePicker} onOpen={onOpen} />
+          <RankPanel position={other.position} note="not in your formation" depth={other.depth} slots={view.slots} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} status={depthStatus} onStatus={onDepthStatus} order={depthOrder} orderDesc={depthOrderDesc} onOrder={chooseDepthOrder} rolePicker={rolePicker} onOpen={onOpen} updating={updating} />
         ) : (
-          slot && <DepthPanel key={slot.index} slot={slot} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} status={depthStatus} onStatus={onDepthStatus} order={depthOrder} orderDesc={depthOrderDesc} onOrder={chooseDepthOrder} rolePicker={rolePicker} onOpen={onOpen} />
+          slot && <DepthPanel key={slot.index} slot={slot} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} status={depthStatus} onStatus={onDepthStatus} order={depthOrder} orderDesc={depthOrderDesc} onOrder={chooseDepthOrder} rolePicker={rolePicker} onOpen={onOpen} updating={updating} />
         )}
       </div>
       <div className="squad-col-options">
@@ -1031,6 +1073,7 @@ function DepthPanel({
   onOrder,
   rolePicker,
   onOpen,
+  updating = false,
 }: {
   slot: SlotPick;
   atPa: boolean;
@@ -1043,6 +1086,7 @@ function DepthPanel({
   onOrder: (next: DepthOrder) => void;
   rolePicker?: React.ReactNode;
   onOpen: (uid: number) => void;
+  updating?: boolean;
 }) {
   const { money } = useApp();
   const [teams, setTeams] = useState<string[]>([]);
@@ -1050,8 +1094,29 @@ function DepthPanel({
   const abilityLabel = mode === "forecast" ? "3Y" : atPa ? "PA" : "CA";
   const coverTone = slot.cover === "Covered" ? "covered" : slot.cover === "Thin" ? "thin" : "missing";
   const coverText = slot.cover === "Covered" ? "Covered" : slot.cover === "Thin" ? "Thin" : "No depth";
+  const depthRefresh = useRefreshPulse(
+    [
+      mode,
+      teams.join("|"),
+      status.contract_ending,
+      status.contract_ending_months,
+      status.transfer_listed,
+      status.loan_listed,
+      status.on_loan,
+      order,
+      orderDesc,
+      slot.depth,
+      money.currency,
+      money.period,
+    ],
+    !updating,
+  );
   return (
-    <section className="card squad-depth" aria-label={`Depth at ${slot.position}`}>
+    <section
+      className="card squad-depth"
+      aria-label={`Depth at ${slot.position}`}
+      data-card-refresh={depthRefresh}
+    >
       <div className="squad-depth-head">
         <div className="squad-depth-title-row">
           <h3>
@@ -1072,12 +1137,14 @@ function DepthPanel({
       {slot.depth.length === 0 ? (
         <p className="muted">{slotEmptyText()}</p>
       ) : rows.length === 0 ? (
-        <p className="muted">No squad players match these filters.</p>
+        <p className="muted data-updating-target" data-refresh={depthRefresh} data-updating={updating ? "true" : undefined}>
+          No squad players match these filters.
+        </p>
       ) : (
-        <div className="squad-table-scroll">
+        <div className="squad-table-scroll data-updating-target" data-updating={updating ? "true" : undefined}>
         <table className="squad-table">
           <DepthTableHead abilityLabel={abilityLabel} order={order} orderDesc={orderDesc} onOrder={onOrder} />
-          <tbody>
+          <tbody data-refresh={depthRefresh}>
             {rows.map((e) => (
               <tr key={e.uid} data-starter={e.starter} data-dim={!e.first_team || isAway(e) || e.injury === "injured"}>
                 <td className="squad-who">

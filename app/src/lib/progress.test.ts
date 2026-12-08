@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AttributeChange, HistoryPoint } from "../bindings";
-import { attributeDeltaMap, buildChartGeometry, filterHistory, summarizeAttributeChanges, summarizeProgress } from "./progress";
+import { attributeDeltaMap, availableProgressRanges, buildChartGeometry, filterHistory, summarizeAttributeChanges, summarizeProgress } from "./progress";
 
 const pt = (game_date: string, ca: number, pa = 180, value: number | null = 10_000_000, club: string | null = "Arsenal"): HistoryPoint => ({
   game_date,
@@ -73,5 +73,17 @@ describe("progress", () => {
     const map = attributeDeltaMap(changes);
     expect(map.get("finishing")?.delta).toBe(2);
     expect(map.has("pace")).toBe(false);
+  });
+
+  it("enables only ranges covered by in-game dates and ignores null or sentinel game_date values", () => {
+    expect(availableProgressRanges(sample)).toEqual(["3m", "6m", "1y", "all"]);
+    const shortSpan: HistoryPoint[] = [
+      pt("2030-07-03", 90),
+      { game_date: null, scanned_at: "2026-12-01 12:00:00", ca: 91, pa: 180, value: 10_000_000, club: "Arsenal" },
+      { game_date: "1900-01-01", scanned_at: "2026-12-02 12:00:00", ca: 91, pa: 180, value: 10_000_000, club: "Arsenal" },
+      pt("2030-09-01", 92),
+    ];
+    expect(availableProgressRanges(shortSpan)).toEqual(["all"]);
+    expect(filterHistory(shortSpan, "3m")).toHaveLength(4);
   });
 });

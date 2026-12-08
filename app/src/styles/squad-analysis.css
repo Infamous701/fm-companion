@@ -574,6 +574,7 @@
   height: 100%;
   border-radius: var(--radius-pill);
   background: var(--info);
+  transition: width var(--dur-slow) var(--ease-out), background-color var(--dur-med) var(--ease-out);
 }
 
 .sa-bar-fill[data-tone="ok"] {

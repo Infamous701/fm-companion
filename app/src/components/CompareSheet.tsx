@@ -34,6 +34,7 @@ import { loadJson, saveJson } from "../lib/persist";
 import { CheckIcon, ChevronDownIcon, CloseIcon, PinIcon } from "./Icons";
 import { GenderMark } from "./GenderMark";
 import { Star } from "./Star";
+import { useRefreshPulse } from "../lib/useRefreshPulse";
 
 const isOpenMap = (v: unknown): v is Record<string, boolean> => typeof v === "object" && v !== null && !Array.isArray(v) && Object.values(v).every((x) => typeof x === "boolean");
 
@@ -141,6 +142,8 @@ export function CompareSheet({
     // present is rebuilt from profiles and ids, which are what changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profiles, ids, kind, fmt, ready, sort, activeView]);
+  const rowsRefresh = useRefreshPulse([activeView, vsBaseline, ids.join(","), sort?.key, sort?.dir], ready);
+  const radarRefresh = useRefreshPulse([activeView, ids.join(",")], ready);
 
   const remove = (uid: number) => {
     onRemoved?.(uid);
@@ -344,7 +347,7 @@ export function CompareSheet({
               </button>
             </h3>
             {chartOpen && (
-              <div className="cmp-radar-body">
+              <div className="cmp-radar-body" data-refresh={radarRefresh}>
                 <AttributeRadar
                   axes={radarAxes}
                   series={radarSeries}
@@ -371,7 +374,19 @@ export function CompareSheet({
                 {!isOpen && <span className="cmp-count">{s.rows.length}</span>}
               </button>
             </h3>
-            {isOpen && s.rows.map((r) => <Row key={r.key} row={r} vsBaseline={vsBaseline} dir={sort?.key === r.key ? sort.dir : null} onSort={() => setSort(nextSort(sort, r.key))} />)}
+            {isOpen && (
+              <div className="cmp-rows" data-refresh={rowsRefresh}>
+                {s.rows.map((r) => (
+                  <Row
+                    key={r.key}
+                    row={r}
+                    vsBaseline={vsBaseline}
+                    dir={sort?.key === r.key ? sort.dir : null}
+                    onSort={() => setSort(nextSort(sort, r.key))}
+                  />
+                ))}
+              </div>
+            )}
           </section>
         );
       })}

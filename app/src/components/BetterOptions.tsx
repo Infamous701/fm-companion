@@ -37,6 +37,7 @@ import { Badge, ListBadge, ListPhoto } from "./Badge";
 import { CompareButton } from "./CompareButton";
 import { InjuryTag } from "./InjuryTag";
 import { Star } from "./Star";
+import { useRefreshPulse } from "../lib/useRefreshPulse";
 
 const MODE_KEY = "squad.options";
 const ORDER_KEY = "squad.options.order";
@@ -98,6 +99,7 @@ export function BetterOptions({
   const [problem, setProblem] = useState<string | null>(null);
   const [rows, setRows] = useState<OptionRow[] | null>(null);
   const [total, setTotal] = useState<number | null>(null);
+  const [fetching, setFetching] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const realistic = mode === "realistic";
@@ -114,6 +116,7 @@ export function BetterOptions({
   useEffect(() => {
     let cancelled = false;
     setError(null);
+    setFetching(true);
     api
       .squadOptions({
         position: target.position,
@@ -145,11 +148,15 @@ export function BetterOptions({
         setRows(page.rows);
         setTotal(page.total);
       })
-      .catch((e) => !cancelled && setError(message(e)));
+      .catch((e) => !cancelled && setError(message(e)))
+      .finally(() => !cancelled && setFetching(false));
     return () => {
       cancelled = true;
     };
   }, [target.position, rolesKey, target.bar, view.at_pa, view.mode, realistic, maxValue, maxWage, order, orderDesc, JSON.stringify(filters)]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const optionsRefresh = useRefreshPulse([rows, money.currency, money.period], !fetching && rows !== null);
+  const updating = fetching && rows !== null;
 
   const chooseMode = (m: OptionModeChoice) => {
     saveJson(MODE_KEY, m);
@@ -233,7 +240,11 @@ export function BetterOptions({
   );
 
   return (
-    <section className="card squad-depth squad-options" aria-label={`Transfer targets at ${target.position}`}>
+    <section
+      className="card squad-depth squad-options"
+      aria-label={`Transfer targets at ${target.position}`}
+      data-card-refresh={optionsRefresh}
+    >
       <div className="squad-depth-head">
         <h3>
           Transfer Targets <span className="muted">· {target.position}</span>
@@ -353,7 +364,7 @@ export function BetterOptions({
       )}
       {rows === null && !error && <p className="muted">Looking…</p>}
       {rows !== null && rows.length === 0 && !error && (
-        <p className="muted">
+        <p className="muted data-updating-target" data-refresh={optionsRefresh} data-updating={updating ? "true" : undefined}>
           {filtersActive(filters)
             ? "Nobody matches these filters."
             : target.bar === null
@@ -362,7 +373,7 @@ export function BetterOptions({
         </p>
       )}
       {rows !== null && rows.length > 0 && (
-        <div className="squad-table-scroll">
+        <div className="squad-table-scroll data-updating-target" data-updating={updating ? "true" : undefined}>
         <table className="squad-table squad-options-table">
           <thead>
             <tr>
@@ -432,7 +443,7 @@ export function BetterOptions({
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody data-refresh={optionsRefresh}>
             {rows.map((r) => (
               <tr key={r.uid} data-dim={r.injury === "injured" || undefined}>
                 <td className="squad-who">

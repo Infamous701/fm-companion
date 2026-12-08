@@ -24,6 +24,7 @@ import { BackIcon, SortDownIcon, SortUpIcon } from "./Icons";
 import { PlayerProfileView } from "./PlayerProfileView";
 import { Rating, ReputationBar } from "./Rating";
 import { StaffProfileView } from "./StaffProfileView";
+import { useRefreshPulse } from "../lib/useRefreshPulse";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -82,6 +83,7 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
     k === "name" ? s.name : k === "job" ? staffJobLabel(s.job_type) : k === "age" ? s.age : k === "pa" ? s.pa : s.ca,
   );
   const where = away ? "players out on loan" : (selectedRow?.label ?? "No team");
+  const squadRefresh = useRefreshPulse([team, tab, playerSort.key, playerSort.desc, staffSort.key, staffSort.desc]);
 
   return (
     <>
@@ -189,7 +191,7 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
         )}
       </header>
 
-      <section className="card squad-card">
+      <section className="card squad-card" data-card-refresh={squadRefresh}>
         {rows.length > 1 && (
           <div className="team-chips" role="radiogroup" aria-label="Team">
             {rows.map((r, i) => {
@@ -267,7 +269,7 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
             );
           })}
         </div>
-        <div id="squad-panel" role="tabpanel" aria-labelledby={`squad-tab-${tab}`}>
+        <div id="squad-panel" role="tabpanel" aria-labelledby={`squad-tab-${tab}`} data-refresh={squadRefresh}>
           {tab === "players" ? (
             players.length === 0 ? (
               <p className="muted">No players in {where}.</p>

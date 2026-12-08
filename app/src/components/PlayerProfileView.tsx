@@ -33,6 +33,7 @@ import { ReputationBars } from "./ReputationBars";
 import { PositionsRolesCard } from "./RolesCard";
 import { VsLeagueView } from "./VsLeagueView";
 import { AttributeGroup, Fact, Money, UnverifiedBadge } from "./parts";
+import { useRefreshPulse } from "../lib/useRefreshPulse";
 
 /** Name, id, age, nation, height, club and contract: the top of any profile. */
 /** Current and potential ability as two tiles under the photo (players and staff). */
@@ -462,6 +463,8 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
   }, [canFocusRole, roleFocus, showForecast, projGoal, pr.person.uid, focusTarget?.position, focusTarget?.role.name, dataVersion]);
 
   const activeProj = canFocusRole && roleFocus && focusedAtPa ? focusedAtPa : baseProj;
+  const projLoading = canFocusRole && roleFocus && focusStatus === "loading";
+  const projRefresh = useRefreshPulse([showForecast, showPa, activeProj], !projLoading);
   const projected = showProj ? projectionMap({ at_pa: activeProj }) : undefined;
   const shownRoles = showProj ? activeProj?.roles ?? pr.roles : pr.roles;
   const top = topRoles(shownRoles);
@@ -623,9 +626,11 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
             now={showProj ? pr.roles : null}
             selected={selected?.id}
             onSelect={setPicked}
+            refresh={projRefresh}
+            updating={projLoading}
           />
 
-      <section className="card">
+      <section className="card" data-card-refresh={projRefresh}>
         <div className="card-title">
           <h2>Attributes</h2>
           <span className="title-right">
@@ -682,7 +687,11 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
             {tag}
           </span>
         </div>
-        <div className="attr-groups attr-groups-fm">
+        <div
+          className="attr-groups attr-groups-fm data-updating-target"
+          data-refresh={projRefresh}
+          data-updating={projLoading ? "true" : undefined}
+        >
           {groups.shown.map((g) => (
             <div key={g.title} className="attr-col-stack">
               <AttributeGroup

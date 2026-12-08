@@ -45,6 +45,7 @@ import {
 import { abilityBand, matchRating, matchRatingBand, ratingBand } from "../lib/ratings";
 import { formatScore } from "../lib/roles";
 import type { SquadViewChoice } from "../lib/squad";
+import { useRefreshPulse } from "../lib/useRefreshPulse";
 
 export type { BestXiLoad } from "../lib/overview";
 
@@ -196,6 +197,11 @@ function BestXiCard({
   onOpen: (uid: number) => void;
   onAnalysis: () => void;
 }) {
+  const bestVal = load.state === "ready" ? load.value : null;
+  const xiRefresh = useRefreshPulse(
+    [bestVal, load.state === "ready" ? load.mode : null, injured],
+    load.state === "ready" && !load.updating && bestVal !== null,
+  );
   const analysisLink = (
     <button type="button" className="link-button ov-go" onClick={onAnalysis}>
       Analysis →
@@ -237,7 +243,7 @@ function BestXiCard({
   const hurt = injuredInXiText(best);
   const swaps = injured === "fit" && load.other ? replacements(load.other, best) : null;
   const footer = (
-    <div className="ov-xi-foot">
+    <div className="ov-xi-foot" data-refresh={xiRefresh}>
       <p className="ov-xi-avg">
         <span className="ov-label">XI average</span>{" "}
         <strong className={`ov-big rated ${ratingBand(best.xi_avg)}`}>{formatScore(best.xi_avg)}</strong>
@@ -322,6 +328,7 @@ function BestXiCard({
         titleRight={analysisLink}
         controls={controls}
         footer={footer}
+        refresh={xiRefresh}
       />
     </div>
   );
@@ -345,6 +352,7 @@ function FinancesCard({
 }) {
   const { money } = useApp();
   const { openPlayers } = useNav();
+  const finRefresh = useRefreshPulse([mode, money.currency, money.period], ready);
   const suffix = WAGE_PERIODS[money.period].suffix;
   const head = (
     <div className="ov-head ov-fin-head">
@@ -353,7 +361,7 @@ function FinancesCard({
     </div>
   );
   return (
-    <section className="card ov-card ov-fin" aria-label="Finances and contracts">
+    <section className="card ov-card ov-fin" aria-label="Finances and contracts" data-card-refresh={finRefresh}>
       {!ready && head}
       {body((o) => {
         const widths = bucketWidths(o.contract_buckets.map((b) => b.count));
@@ -480,7 +488,7 @@ function FinancesCard({
                         <th className="num">Expires</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody data-refresh={finRefresh}>
                       {o.expiring.map((p) => (
                         <tr key={p.uid}>
                           <td className="ov-who">
@@ -659,10 +667,11 @@ function YouthCard({
   onOpen: (uid: number) => void;
 }) {
   const { openPlayers } = useNav();
+  const ythRefresh = useRefreshPulse([mode], data !== null);
   // the column Judge by points at is in bold
   const judged = (m: SquadViewChoice) => (m === mode ? "true" : undefined);
   return (
-    <section className="card ov-card ov-yth" aria-label="Best youth">
+    <section className="card ov-card ov-yth" aria-label="Best youth" data-card-refresh={ythRefresh}>
       <div className="ov-head">
         <h3>Best Youth</h3>
         <span className="ov-sub">21 and under</span>
@@ -702,7 +711,7 @@ function YouthCard({
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody data-refresh={ythRefresh}>
                 {o.youth.map((p) => (
                   <tr key={p.uid}>
                     <td className="ov-who">

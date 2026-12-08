@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { DevelopmentRange, SquadDevelopmentView, SquadMoverRow } from "../bindings";
 import { ListPhoto } from "./Badge";
 import { CompareButton } from "./CompareButton";
@@ -21,6 +21,7 @@ import {
 import { formatDate } from "../lib/format";
 import { formatMoney } from "../lib/money";
 import { abilityBand } from "../lib/ratings";
+import { useRefreshPulse } from "../lib/useRefreshPulse";
 
 function fmtSigned(n: number): string {
   return n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0";
@@ -36,6 +37,12 @@ function fmtMoneyDelta(delta: number | null, money: ReturnType<typeof useApp>["m
   const sign = delta > 0 ? "+" : "−";
   return `${sign}${formatMoney(Math.abs(delta), money)}`;
 }
+
+const RANGE_WORDS: Record<Exclude<DevelopmentRange, "all">, string> = {
+  "3m": "3 months",
+  "6m": "6 months",
+  "1y": "1 year",
+};
 
 /**
  * Squad Development section rendered below the Pitch + Depth/Targets cards on the Squad -> Players tab.
@@ -66,9 +73,32 @@ export function SquadDevelopment({
   const [changedOnly, setChangedOnly] = useState(false);
   const [search, setSearch] = useState("");
 
+  const availableRanges = useMemo(
+    () => new Set<DevelopmentRange>(data?.available_ranges ?? []),
+    [data?.available_ranges],
+  );
+  const hasHistory = (data?.scan_count ?? 0) >= 2;
+  const activeRange: DevelopmentRange =
+    hasHistory && availableRanges.has(range) ? range : "all";
+
+  // If the selected range is no longer supported by this save's scan span, snap back to All.
+  useEffect(() => {
+    if (hasHistory && !availableRanges.has(range) && availableRanges.has("all")) {
+      onRange("all");
+    }
+  }, [hasHistory, availableRanges, range, onRange]);
+
   const scoped = useMemo(() => (data ? filterByScope(data.players, scope) : []), [data, scope]);
   const summary = useMemo(() => summarizeDevelopment(scoped), [scoped]);
   const { risers, fallers } = useMemo(() => splitMovers(scoped), [scoped]);
+  const moversRefresh = useRefreshPulse([scope, data], !loading && data !== null);
+  const dateRefresh = useRefreshPulse([data?.from_date, data?.to_date], !loading && data !== null);
+  const tableRefresh = useRefreshPulse(
+    [scope, data, changedOnly, sortKey, sortDesc, money.currency],
+    !loading && data !== null,
+  );
+  const cardRefresh = useRefreshPulse([scope, data, changedOnly], !loading && data !== null);
+  const updating = loading && data !== null;
   const tableRows = useMemo(() => {
     let rows = scoped;
     if (changedOnly) {
@@ -109,12 +139,12 @@ export function SquadDevelopment({
 
   return (
     <section className="dev-section" aria-label="Squad development">
-      <div className="card dev-overview-card">
+      <div className="card dev-overview-card" data-card-refresh={cardRefresh}>
         <div className="dev-head">
           <div className="dev-head-left">
             <h3>Squad Development</h3>
             {data && data.scan_count >= 2 && (
-              <div className="dev-inline-stats">
+              <div className="dev-inline-stats data-updating-target" data-refresh={moversRefresh} data-updating={updating ? "true" : undefined}>
                 <span>
                   <strong className="dev-up">{summary.risers}↑</strong>
                   {" / "}
@@ -125,7 +155,7 @@ export function SquadDevelopment({
                   <>
                     <span className="dev-sep" aria-hidden="true">·</span>
                     <span>
-                      Top gain{" "}
+                      <span className="muted">Top gain</span>{" "}
                       <button
                         type="button"
                         className="link-button dev-inline-link"
@@ -141,7 +171,7 @@ export function SquadDevelopment({
                   <>
                     <span className="dev-sep" aria-hidden="true">·</span>
                     <span>
-                      Top drop{" "}
+                      <span className="muted">Top drop</span>{" "}
                       <button
                         type="button"
                         className="link-button dev-inline-link"
@@ -157,7 +187,7 @@ export function SquadDevelopment({
                   <>
                     <span className="dev-sep" aria-hidden="true">·</span>
                     <span>
-                      Top value{" "}
+                      <span className="muted">Top value</span>{" "}
                       <button
                         type="button"
                         className="link-button dev-inline-link"
@@ -175,7 +205,7 @@ export function SquadDevelopment({
                   <>
                     <span className="dev-sep" aria-hidden="true">·</span>
                     <span>
-                      Value drop{" "}
+                      <span className="muted">Value drop</span>{" "}
                       <button
                         type="button"
                         className="link-button dev-inline-link"
@@ -193,7 +223,7 @@ export function SquadDevelopment({
                   <>
                     <span className="dev-sep" aria-hidden="true">·</span>
                     <span>
-                      Net value{" "}
+                      <span className="muted">Net value</span>{" "}
                       <strong className={deltaClass(summary.totalValueDelta)}>
                         {fmtMoneyDelta(summary.totalValueDelta, money)}
                       </strong>
@@ -204,7 +234,7 @@ export function SquadDevelopment({
                   <>
                     <span className="dev-sep" aria-hidden="true">·</span>
                     <span>
-                      Net attrs{" "}
+                      <span className="muted">Net attrs</span>{" "}
                       <strong className={deltaClass(summary.totalAttrNet)}>
                         {fmtSigned(summary.totalAttrNet)}
                       </strong>
@@ -229,18 +259,35 @@ export function SquadDevelopment({
               ))}
             </div>
             <div className="dev-range-group">
-              {dateSpan && <span className="dev-date-span">{dateSpan}</span>}
+              {dateSpan && (
+                <span className="dev-date-span" data-refresh-fade={dateRefresh} title="Scan date window">
+                  {dateSpan}
+                </span>
+              )}
               <div className="squad-switch" role="group" aria-label="Development timeframe">
-                {DEVELOPMENT_RANGES.map((r) => (
-                  <button
-                    key={r.key}
-                    type="button"
-                    aria-pressed={range === r.key}
-                    onClick={() => onRange(r.key)}
-                  >
-                    {r.label}
-                  </button>
-                ))}
+                {DEVELOPMENT_RANGES.map((r) => {
+                  const enabled = hasHistory && availableRanges.has(r.key);
+                  const tip =
+                    r.key === "all"
+                      ? enabled
+                        ? "Full scan history in this save"
+                        : "Needs at least two scans in this save"
+                      : enabled
+                        ? `Changes over the last ${RANGE_WORDS[r.key]}`
+                        : `Needs scans spanning at least ${RANGE_WORDS[r.key]}`;
+                  return (
+                    <button
+                      key={r.key}
+                      type="button"
+                      aria-pressed={activeRange === r.key}
+                      disabled={!enabled}
+                      title={tip}
+                      onClick={() => onRange(r.key)}
+                    >
+                      {r.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -263,7 +310,11 @@ export function SquadDevelopment({
             </p>
           </div>
         ) : (
-          <div className="dev-movers-split">
+          <div
+            className="dev-movers-split data-updating-target"
+            data-refresh={moversRefresh}
+            data-updating={updating ? "true" : undefined}
+          >
             <MoverColumn
               title="Improved"
               emptyText="No players improved in this window."
@@ -280,10 +331,9 @@ export function SquadDevelopment({
             />
           </div>
         )}
-      </div>
 
-      {data && data.scan_count >= 2 && (
-        <section className="card dev-table-card" aria-label="Squad growth table">
+        {data && data.scan_count >= 2 && (
+          <div className="dev-table-section" role="region" aria-label="Squad growth table">
             <div className="dev-table-head">
               <div className="dev-head-title">
                 <h4>
@@ -319,7 +369,7 @@ export function SquadDevelopment({
               </div>
             </div>
             {showTable && (
-              <div className="dev-table-wrap">
+              <div className="dev-table-wrap data-updating-target" data-updating={updating ? "true" : undefined}>
                 <table className="dev-table">
                   <thead>
                     <tr>
@@ -372,7 +422,7 @@ export function SquadDevelopment({
                       <th>Top Attribute Changes</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody data-refresh={tableRefresh}>
                     {tableRows.map((p) => {
                       const pct = paPercent(p.ca, p.pa);
                       const headroom = Math.max(0, p.pa - p.ca);
@@ -424,8 +474,9 @@ export function SquadDevelopment({
                 </table>
               </div>
             )}
-          </section>
-      )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

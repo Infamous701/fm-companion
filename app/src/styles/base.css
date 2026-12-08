@@ -775,6 +775,114 @@ h2 {
   }
 }
 
+/* Data refresh animations when switching toggles, tabs, or filters: paired keyframes restart cleanly on rapid clicks
+   without unmounting DOM nodes or losing scroll position. */
+@keyframes data-refresh-a {
+  from {
+    opacity: 0.36;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes data-refresh-b {
+  from {
+    opacity: 0.36;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Opacity-only refresh for tables with horizontal sticky columns (so sticky cells never detach). */
+@keyframes data-fade-a {
+  from {
+    opacity: 0.34;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes data-fade-b {
+  from {
+    opacity: 0.34;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Subtle accent border kiss on cards and table frames when their data updates after a toggle switch. */
+@keyframes card-pulse-a {
+  0% {
+    border-color: color-mix(in srgb, var(--accent) 46%, var(--border));
+  }
+  100% {
+    border-color: var(--border);
+  }
+}
+
+@keyframes card-pulse-b {
+  0% {
+    border-color: color-mix(in srgb, var(--accent) 46%, var(--border));
+  }
+  100% {
+    border-color: var(--border);
+  }
+}
+
+@keyframes fade-lift {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+[data-refresh="a"] {
+  animation: data-refresh-a 210ms var(--ease-out);
+}
+
+[data-refresh="b"] {
+  animation: data-refresh-b 210ms var(--ease-out);
+}
+
+[data-refresh-fade="a"] {
+  animation: data-fade-a 200ms var(--ease-out);
+}
+
+[data-refresh-fade="b"] {
+  animation: data-fade-b 200ms var(--ease-out);
+}
+
+.card[data-card-refresh="a"],
+.table-card[data-card-refresh="a"] {
+  animation: card-pulse-a 320ms var(--ease-out);
+}
+
+.card[data-card-refresh="b"],
+.table-card[data-card-refresh="b"] {
+  animation: card-pulse-b 320ms var(--ease-out);
+}
+
+.data-updating-target {
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.data-updating-target[data-updating="true"],
+[data-updating="true"] .data-updating-target {
+  opacity: 0.5;
+}
+
 /* Brief colour cross-fade when the user switches palettes in Settings (removed after 200ms). */
 .theme-switching,
 .theme-switching * {

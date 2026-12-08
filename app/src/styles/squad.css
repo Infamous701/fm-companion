@@ -105,6 +105,7 @@
   font: inherit;
   font-weight: 500;
   cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
 .squad-tabs button:hover {
   color: var(--text);
@@ -344,6 +345,9 @@
 .squad-tab-hidden {
   display: none !important;
 }
+.squad-tab-pane:not(.squad-tab-hidden) {
+  animation: fade-lift var(--dur-med) var(--ease-out) both;
+}
 .squad-switch button:focus-visible,
 .squad-contract-win button:focus-visible {
   outline: 2px solid var(--accent);
@@ -355,7 +359,6 @@
   width: 100%;
   gap: 18px;
   align-items: start;
-  animation: fade 140ms var(--ease-out) both;
 }
 .squad-body-wide {
   grid-template-columns: auto minmax(340px, 1fr) minmax(360px, 1.25fr);
@@ -474,7 +477,7 @@
   color: var(--text);
   font: inherit;
   cursor: pointer;
-  transition: transform 140ms var(--ease-out);
+  transition: left var(--dur-slow) var(--ease-out), top var(--dur-slow) var(--ease-out), transform 140ms var(--ease-out), opacity var(--dur-med) var(--ease-out);
 }
 .squad-token:hover {
   transform: translate(-50%, -50%) scale(1.05);
@@ -857,6 +860,7 @@
   font: inherit;
   font-size: var(--text-sm);
   cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
 }
 .squad-toggle:hover {
   border-color: var(--border-strong);
@@ -880,6 +884,7 @@
   font: inherit;
   font-size: var(--text-xs);
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 .squad-contract-win button[aria-checked="true"] {
   background: var(--accent-soft);
@@ -958,6 +963,7 @@ button.squad-club-name {
   font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 .staff-cat-tab:hover {
   color: var(--text);
@@ -1011,6 +1017,7 @@ button.squad-club-name {
   font: inherit;
   font-size: var(--text-sm);
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
 .staff-role-pill:hover {
   border-color: var(--border-strong);
@@ -1079,6 +1086,7 @@ button.squad-club-name {
   color: var(--muted);
   font: inherit;
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 .staff-sub-pill:hover {
   color: var(--text);

@@ -151,6 +151,7 @@
   width: 44px;
   height: 34px;
   color: var(--shirt-ink-hover);
+  transition: transform var(--dur-med) var(--ease-out);
 }
 
 .rating-spot svg {
@@ -163,6 +164,7 @@
   stroke: var(--shirt-stroke);
   stroke-width: 1.4;
   stroke-linejoin: round;
+  transition: stroke var(--dur-med) var(--ease-out), filter var(--dur-med) var(--ease-out);
 }
 
 .rating-spot.v1 svg {
@@ -1935,6 +1937,7 @@ table.list th.dragging .col-resize {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
 
 .card-tabs button:hover {
@@ -1970,6 +1973,7 @@ table.list th.dragging .col-resize {
   font: inherit;
   font-size: var(--text-md);
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
 .team-chips button:hover {

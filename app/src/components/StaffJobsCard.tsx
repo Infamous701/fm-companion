@@ -9,6 +9,7 @@ import {
   type JobListMode,
 } from "../lib/staffJobs";
 import { InfoTip } from "./parts";
+import type { RefreshPhase } from "../lib/useRefreshPulse";
 
 const RING_R = 6.5;
 const RING_C = 2 * Math.PI * RING_R;
@@ -71,6 +72,7 @@ export function StaffJobsCard({
   viewSwitch,
   selected,
   onSelect,
+  refresh,
 }: {
   /** The jobs to list, best first. */
   top: StaffJobRating[];
@@ -84,13 +86,14 @@ export function StaffJobsCard({
   viewSwitch?: ReactNode;
   selected: string | undefined;
   onSelect: (id: string | null) => void;
+  refresh?: RefreshPhase;
 }) {
   if (top.length === 0) return null;
   const hasPrefs = prefs.size > 0;
   const hasPreferred = [...prefs.values()].some((r) => r >= WILLING_MIN);
   const activeMode: JobListMode = hasPreferred ? mode : "all";
   return (
-    <section className="card staff-jobs-card">
+    <section className="card staff-jobs-card" data-card-refresh={refresh}>
       <div className="card-title roles-title">
         <h2>Top jobs</h2>
         <InfoTip
@@ -129,7 +132,10 @@ export function StaffJobsCard({
         )}
         {viewSwitch && <span className="roles-switch">{viewSwitch}</span>}
       </div>
-      <ol className={`role-list staff-job-list${hasPrefs ? " with-prefs" : ""}${now ? " with-change" : ""}`}>
+      <ol
+        className={`role-list staff-job-list${hasPrefs ? " with-prefs" : ""}${now ? " with-change" : ""}`}
+        data-refresh={refresh}
+      >
         {top.map((j) => {
           const change = now ? scoreChange(jobScoreNow(now, j.id), j.score) : "";
           const on = j.id === selected;

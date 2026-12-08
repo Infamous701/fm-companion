@@ -780,7 +780,8 @@ impl Store {
 
     fn person_history(&self, uid: u32) -> Result<Vec<HistoryPoint>> {
         let mut st = self.conn.prepare(
-            "SELECT s.game_date, s.scanned_at, ps.current_ability, ps.potential_ability, ps.value, cl.name
+            "SELECT CASE WHEN s.game_date >= '1990-01-01' THEN s.game_date END,
+                    s.scanned_at, ps.current_ability, ps.potential_ability, ps.value, cl.name
              FROM person_snapshot ps
              JOIN scan s ON s.scan_id = ps.scan_id
              LEFT JOIN club cl ON cl.club_uid = ps.club_uid
@@ -806,7 +807,8 @@ impl Store {
 
     fn player_attribute_history(&self, uid: u32) -> Result<Vec<AttributeChange>> {
         let mut st = self.conn.prepare(
-            "SELECT a.name, s.game_date, s.scanned_at, h.old_value, h.new_value
+            "SELECT a.name, CASE WHEN s.game_date >= '1990-01-01' THEN s.game_date END,
+                    s.scanned_at, h.old_value, h.new_value
              FROM player_attribute_history h
              JOIN attribute a ON a.attribute_id = h.attribute_id
              JOIN scan s ON s.scan_id = h.scan_id

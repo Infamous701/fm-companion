@@ -54,6 +54,7 @@
   font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
 .prof-tab:hover {
@@ -100,6 +101,7 @@
 
 .prof-overview-full {
   margin-top: 10px;
+  animation: fade-lift var(--dur-med) var(--ease-out) both;
 }
 
 /* 8-axis FM Attribute Octagon */
@@ -131,6 +133,22 @@
 .radar-spoke {
   stroke: var(--border);
   stroke-width: 1;
+}
+
+@keyframes radar-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.radar-series {
+  transform-origin: 190px 148px;
+  animation: radar-in var(--dur-med) var(--ease-out) both;
 }
 
 .radar-series.player .radar-poly {
@@ -302,6 +320,7 @@
   flex-direction: column;
   gap: 12px;
   margin-top: 10px;
+  animation: fade-lift var(--dur-med) var(--ease-out) both;
 }
 
 .prog-view .card {
@@ -514,6 +533,7 @@
   flex-direction: column;
   gap: 12px;
   margin-top: 10px;
+  animation: fade-lift var(--dur-med) var(--ease-out) both;
 }
 
 .vsl-view .card {
@@ -638,6 +658,7 @@
   font-size: var(--text-sm);
   text-align: left;
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .vsl-summary-card .vsl-row.vsl-pick:hover {
@@ -774,6 +795,7 @@
   flex-direction: column;
   gap: 12px;
   margin-top: 10px;
+  animation: fade-lift var(--dur-med) var(--ease-out) both;
 }
 
 .sim-view .card {
@@ -1062,6 +1084,7 @@
 .vsl-fill {
   height: 100%;
   border-radius: var(--radius-pill);
+  transition: width var(--dur-slow) var(--ease-out), background-color var(--dur-med) var(--ease-out);
 }
 
 /* against the peer average: green above it, yellow about level (or where neither way is better: age, wage),
@@ -1087,6 +1110,7 @@
   /* the text colour, so it shows on every bar colour */
   background: var(--text);
   transform: translateX(-50%);
+  transition: left var(--dur-slow) var(--ease-out);
 }
 
 .vsl-delta {

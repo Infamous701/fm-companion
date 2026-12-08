@@ -35,6 +35,7 @@ import { ListBadge, ListPhoto } from "./Badge";
 import { CompareButton } from "./CompareButton";
 import { ArrowRightIcon } from "./Icons";
 import { Star } from "./Star";
+import { useRefreshPulse } from "../lib/useRefreshPulse";
 
 const TARGET_MODE_KEY = "squad.staff.options.mode";
 const TARGET_ORDER_KEY = "squad.staff.options.order";
@@ -65,6 +66,7 @@ export function StaffSquad({
   caps,
   onCapsChange,
   onOpen,
+  updating = false,
 }: {
   view: StaffSquadView;
   club: ClubRow | null;
@@ -73,6 +75,7 @@ export function StaffSquad({
   caps: Record<string, number>;
   onCapsChange: (next: Record<string, number>) => void;
   onOpen: (uid: number) => void;
+  updating?: boolean;
 }) {
   const { dataVersion, money } = useApp();
   const { openStaff } = useNav();
@@ -106,6 +109,7 @@ export function StaffSquad({
   const [wageProblem, setWageProblem] = useState<string | null>(null);
 
   const [targets, setTargets] = useState<StaffOptionRow[] | null>(null);
+  const [targetFetching, setTargetFetching] = useState(false);
   const [targetError, setTargetError] = useState<string | null>(null);
 
   const catRoles = useMemo(
@@ -156,7 +160,7 @@ export function StaffSquad({
   useEffect(() => {
     if (!activeArea) return;
     let cancelled = false;
-    setTargets(null);
+    setTargetFetching(true);
     setTargetError(null);
     api
       .staffOptions({
@@ -174,11 +178,20 @@ export function StaffSquad({
         },
       })
       .then((rows) => !cancelled && setTargets(rows))
-      .catch((e) => !cancelled && setTargetError(message(e)));
+      .catch((e) => !cancelled && setTargetError(message(e)))
+      .finally(() => !cancelled && setTargetFetching(false));
     return () => {
       cancelled = true;
     };
   }, [activeArea?.id, view.at_pa, aboveScore, targetOrder, targetOrderDesc, freeOnly, realistic, effectiveMaxWage, prefOnly, dataVersion]);
+
+  const catRefresh = useRefreshPulse([category]);
+  const clubStaffRefresh = useRefreshPulse([activeArea?.id, view, money.currency, money.period], !updating);
+  const targetsRefresh = useRefreshPulse(
+    [targets, money.currency, money.period],
+    !targetFetching && targets !== null,
+  );
+  const targetsUpdating = targetFetching && targets !== null;
 
   const chooseRole = (roleId: string) => {
     setSelectedByCat((prev) => ({ ...prev, [category]: roleId }));
@@ -266,7 +279,7 @@ export function StaffSquad({
           })}
         </div>
 
-        <div className="staff-pill-row staff-pill-row-divided">
+        <div className="staff-pill-row staff-pill-row-divided" data-refresh={catRefresh}>
               {catRoles.map((r) => {
                 const kids = childAreas(view.areas, r.id);
                 const status = effectiveRoleStatus(r, kids, caps[r.id]);
@@ -329,7 +342,11 @@ export function StaffSquad({
           {/* Separate Side-by-Side Cards: Club Staff (left) + Better Targets (right) */}
           {activeArea && (
             <div className="staff-split-cards">
-              <section className="card staff-detail-card" aria-label={`Club staff for ${activeArea.label}`}>
+              <section
+                className="card staff-detail-card"
+                aria-label={`Club staff for ${activeArea.label}`}
+                data-card-refresh={clubStaffRefresh}
+              >
                 <div className="staff-detail-head">
                   <div className="staff-detail-title-wrap">
                     <div className="staff-detail-title-row">
@@ -365,13 +382,13 @@ export function StaffSquad({
                 </div>
 
                 {activeArea.staff.length === 0 ? (
-                  <div className="staff-empty">
+                  <div className="staff-empty data-updating-target" data-refresh={clubStaffRefresh} data-updating={updating ? "true" : undefined}>
                     <p className="muted">
                       No one on your staff currently covers {activeArea.label}. Check Better targets to fill this role.
                     </p>
                   </div>
                 ) : (
-                  <div className="staff-table-wrap">
+                  <div className="staff-table-wrap data-updating-target" data-updating={updating ? "true" : undefined}>
                     <table className="squad-table">
                       <thead>
                         <tr>
@@ -385,7 +402,7 @@ export function StaffSquad({
                           <th>Expires</th>
                         </tr>
                       </thead>
-                      <tbody>
+                      <tbody data-refresh={clubStaffRefresh}>
                         {activeArea.staff.map((m) => {
                           const expiring = isExpiringSoon(m.contract_expires, view.game_date);
                           return (
@@ -437,7 +454,11 @@ export function StaffSquad({
                 )}
               </section>
 
-              <section className="card staff-detail-card" aria-label={`Better targets for ${activeArea.label}`}>
+              <section
+                className="card staff-detail-card"
+                aria-label={`Better targets for ${activeArea.label}`}
+                data-card-refresh={targetsRefresh}
+              >
                 <div className="staff-detail-head">
                   <div className="staff-detail-title-wrap">
                     <div className="staff-detail-title-row">
@@ -512,9 +533,11 @@ export function StaffSquad({
                 ) : targets === null ? (
                   <p className="muted">Looking…</p>
                 ) : targets.length === 0 ? (
-                  <p className="muted">No staff match these filters.</p>
+                  <p className="muted data-updating-target" data-refresh={targetsRefresh} data-updating={targetsUpdating ? "true" : undefined}>
+                    No staff match these filters.
+                  </p>
                 ) : (
-                  <div className="staff-table-wrap">
+                  <div className="staff-table-wrap data-updating-target" data-updating={targetsUpdating ? "true" : undefined}>
                     <table className="squad-table">
                       <thead>
                         <tr>
@@ -564,7 +587,7 @@ export function StaffSquad({
                           </th>
                         </tr>
                       </thead>
-                      <tbody>
+                      <tbody data-refresh={targetsRefresh}>
                         {targets.map((r) => {
                           const diff = activeArea.best_score !== null ? r.score - activeArea.best_score : null;
                           return (

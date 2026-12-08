@@ -16,6 +16,7 @@ import { Rating, ReputationBar } from "./Rating";
 import { PlaceLink, RowLink, rowArrowKeys } from "./RowLink";
 import { RowNavProvider, type Place } from "../lib/rowNav";
 import { Star } from "./Star";
+import { useRefreshPulse } from "../lib/useRefreshPulse";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -112,6 +113,15 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
     (s, k) => (k === "job" ? jobRank(s.jobs[0]) : k === "name" ? s.name : k === "club" ? s.club : k === "age" ? s.age : k === "pa" ? s.pa : s.ca),
   );
   const headCoach = staff.find((s) => s.jobs.includes(16));
+  const teamRefresh = useRefreshPulse([team?.national_team_id]);
+  const panelRefresh = useRefreshPulse([
+    team?.national_team_id,
+    tab,
+    sort.key,
+    sort.desc,
+    staffSort.key,
+    staffSort.desc,
+  ]);
 
   return (
     <>
@@ -124,7 +134,7 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
         </>
       )}
       <div hidden={away}>
-      <header className="card club-head">
+      <header className="card club-head" data-card-refresh={teamRefresh}>
         <div className="club-title">
           <Badge kind="nation" uid={np.nation_uid} name={np.name} className="pic-club-lg" />
           <div>
@@ -135,7 +145,7 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
             </p>
           </div>
         </div>
-        <div className="club-tiles">
+        <div className="club-tiles" data-refresh={teamRefresh}>
           <div title="The team's reputation">
             <span className="tile-value">{team?.reputation == null ? "—" : <ReputationBar n={team.reputation} />}</span>
             <small>Reputation</small>
@@ -184,7 +194,7 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
         </div>
       </header>
 
-      <section className="card squad-card">
+      <section className="card squad-card" data-card-refresh={panelRefresh}>
         {teams.length > 1 && (
           <div className="team-chips" role="radiogroup" aria-label="National team">
             {teams.map((t, i) => {
@@ -253,7 +263,7 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
             {np.name} has no {gender === "both" ? "national team" : gender === "female" ? "women's national team" : "men's national team"} in this save.
           </p>
         ) : (
-          <div id="nat-panel" role="tabpanel" aria-labelledby={`nat-tab-${tab}`}>
+          <div id="nat-panel" role="tabpanel" aria-labelledby={`nat-tab-${tab}`} data-refresh={panelRefresh}>
             {tab === "staff" ? (
               staff.length === 0 ? (
                 <p className="muted">No staff at {name}.</p>

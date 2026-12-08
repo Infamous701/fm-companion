@@ -10,6 +10,7 @@ import { titleCase } from "../lib/titleCase";
 import { Badge, ListPhoto } from "./Badge";
 import { CompareButton } from "./CompareButton";
 import { Star } from "./Star";
+import { useRefreshPulse } from "../lib/useRefreshPulse";
 
 /**
  * Player "Similar" tab: finds players with matching position and attribute profile
@@ -24,6 +25,8 @@ export function SimilarPlayersView({ uid, playerName }: { uid: number; playerNam
   const [rows, setRows] = useState<SimilarPlayer[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const simRefresh = useRefreshPulse([rows, money.currency, money.period], !loading && rows !== null);
+  const updating = loading && rows !== null;
 
   useEffect(() => {
     let cancelled = false;
@@ -81,12 +84,12 @@ export function SimilarPlayersView({ uid, playerName }: { uid: number; playerNam
           <p className="muted">Finding similar players…</p>
         </section>
       ) : !rows || rows.length === 0 ? (
-        <section className="card">
-          <p className="muted">No similar players match the current filters. Try turning off Younger or Cheaper.</p>
+        <section className="card" data-card-refresh={simRefresh}>
+          <p className="muted" data-refresh={simRefresh}>No similar players match the current filters. Try turning off Younger or Cheaper.</p>
         </section>
       ) : (
-        <section className="card sim-card">
-          <div className="sim-table-wrap">
+        <section className="card sim-card" data-card-refresh={simRefresh}>
+          <div className="sim-table-wrap data-updating-target" data-updating={updating ? "true" : undefined}>
             <table className="sim-table">
               <thead>
                 <tr>
@@ -103,7 +106,7 @@ export function SimilarPlayersView({ uid, playerName }: { uid: number; playerNam
                   <th className="num">Match</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody data-refresh={simRefresh}>
                 {rows.map((p) => {
                   const band = p.similarity >= 92 ? "high" : p.similarity >= 86 ? "mid" : "low";
                   return (

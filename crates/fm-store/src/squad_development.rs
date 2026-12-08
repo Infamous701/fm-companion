@@ -76,6 +76,8 @@ pub struct SquadMoverRow {
 pub struct SquadDevelopmentView {
     pub club_uid: u32,
     pub range: DevelopmentRange,
+    /// Timeframes supported by this save's scan history (bounded ranges require a scan at or before the cutoff).
+    pub available_ranges: Vec<DevelopmentRange>,
     /// Complete scans recorded for the current save (needs >= 2 for deltas to appear).
     pub scan_count: i64,
     /// Earliest scan date included in the window (in-game date, or scanned_at fallback).
@@ -84,6 +86,9 @@ pub struct SquadDevelopmentView {
     pub to_date: Option<String>,
     pub players: Vec<SquadMoverRow>,
 }
+
+/// Earliest plausible in-game date; matches `Store::reference_date` and ignores FM's `1900-01-01` sentinel.
+const MIN_GAME_DATE: &str = "1990-01-01";
 
 /// Subtract `months` calendar months from an ISO date `YYYY-MM-DD`, returning `YYYY-MM-DD`.
 fn subtract_months(iso: &str, months: i64) -> Option<String> {
@@ -121,7 +126,8 @@ impl Store {
         let Some((latest_scan_id, save_id, latest_club, latest_date)) = self
             .conn
             .query_row(
-                "SELECT scan_id, save_id, my_club_uid, COALESCE(game_date, substr(scanned_at, 1, 10))
+                "SELECT scan_id, save_id, my_club_uid,
+                        COALESCE(CASE WHEN game_date >= '1990-01-01' THEN game_date END, substr(scanned_at, 1, 10))
                  FROM scan WHERE status = 'complete' ORDER BY scan_id DESC LIMIT 1",
                 [],
                 |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, Option<u32>>(2)?, r.get::<_, Option<String>>(3)?)),
@@ -135,38 +141,80 @@ impl Store {
             return Ok(None);
         };
 
-        // Load all complete scans in this save, oldest first.
-        let scans: Vec<(i64, String)> = {
+        // Load all complete scans in this save, oldest first. Keep valid in-game `game_date`
+        // (`>= 1990-01-01`, ignoring FM's `1900-01-01` sentinel) separate from the wall-clock
+        // `scanned_at` date so an undated/sentinel scan is never mistaken for an older in-game date.
+        let scans: Vec<(i64, Option<String>, String)> = {
             let mut st = self.conn.prepare(
-                "SELECT scan_id, COALESCE(game_date, substr(scanned_at, 1, 10))
+                "SELECT scan_id, CASE WHEN game_date >= '1990-01-01' THEN game_date END, substr(scanned_at, 1, 10)
                  FROM scan
                  WHERE save_id = ?1 AND status = 'complete'
                  ORDER BY scan_id ASC",
             )?;
-            let rows = st.query_map(params![save_id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?;
+            let rows = st.query_map(params![save_id], |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, String>(2)?))
+            })?;
             rows.collect::<rusqlite::Result<Vec<_>>>()?
         };
 
         let scan_count = scans.len() as i64;
-        let to_date = latest_date.or_else(|| scans.last().map(|(_, d)| d.clone()));
-        let cutoff_date = range.months().and_then(|m| to_date.as_deref().and_then(|d| subtract_months(d, m)));
+        let has_game_dates = scans.iter().any(|(_, gd, _)| gd.as_deref().is_some_and(|d| d >= MIN_GAME_DATE));
+        fn scan_date<'a>(s: &'a (i64, Option<String>, String), has_game_dates: bool) -> Option<&'a str> {
+            if has_game_dates {
+                s.1.as_deref().filter(|d| *d >= MIN_GAME_DATE)
+            } else {
+                Some(s.2.as_str())
+            }
+        }
 
-        // Baseline scan: the last scan at or before `cutoff_date` (or the first scan in the window / save).
+        let to_date = scans
+            .iter()
+            .rev()
+            .find_map(|s| scan_date(s, has_game_dates).map(str::to_string))
+            .or(latest_date);
+        let first_dated_idx = scans.iter().position(|s| scan_date(s, has_game_dates).is_some()).unwrap_or(0);
+        let last_idx = scans.len().saturating_sub(1);
+
+        let base_for_months = |months: i64| -> Option<usize> {
+            let cutoff = to_date.as_deref().and_then(|d| subtract_months(d, months))?;
+            scans
+                .iter()
+                .rposition(|s| scan_date(s, has_game_dates).is_some_and(|d| d <= cutoff.as_str()))
+                .filter(|&idx| idx < last_idx)
+        };
+
+        let mut available_ranges = Vec::new();
+        if scan_count >= 2 {
+            for r in [
+                DevelopmentRange::ThreeMonths,
+                DevelopmentRange::SixMonths,
+                DevelopmentRange::OneYear,
+            ] {
+                if let Some(m) = r.months() {
+                    if base_for_months(m).is_some() {
+                        available_ranges.push(r);
+                    }
+                }
+            }
+            available_ranges.push(DevelopmentRange::All);
+        }
+
+        // Baseline scan: the last dated scan at or before `cutoff_date` (or the earliest scan).
         let (baseline_scan_id, from_date, attr_min_scan_id) = if scans.is_empty() {
             (latest_scan_id, None, latest_scan_id)
-        } else if let Some(ref cutoff) = cutoff_date {
-            // Find the latest scan <= cutoff as the baseline snapshot; if none, use the first scan.
-            let base_idx = scans
-                .iter()
-                .rposition(|(_, d)| d.as_str() <= cutoff.as_str())
-                .unwrap_or(0);
-            let (base_id, ref base_date) = scans[base_idx];
+        } else if let Some(months) = range.months() {
+            let base_idx = base_for_months(months).unwrap_or(first_dated_idx);
+            let base_id = scans[base_idx].0;
+            let base_date = scan_date(&scans[base_idx], has_game_dates).map(str::to_string);
             // Attribute changes strictly after base_id happened within the window (base_id -> latest).
-            let min_attr_id = scans.get(base_idx + 1).map(|(id, _)| *id).unwrap_or(latest_scan_id + 1);
-            (base_id, Some(base_date.clone()), min_attr_id)
+            let min_attr_id = scans.get(base_idx + 1).map(|(id, _, _)| *id).unwrap_or(latest_scan_id + 1);
+            (base_id, base_date, min_attr_id)
         } else {
-            let (first_id, ref first_date) = scans[0];
-            (first_id, Some(first_date.clone()), first_id)
+            let first_id = scans[0].0;
+            let first_date = scan_date(&scans[0], has_game_dates)
+                .or_else(|| scans.get(first_dated_idx).and_then(|s| scan_date(s, has_game_dates)))
+                .map(str::to_string);
+            (first_id, first_date, first_id)
         };
 
         let (today, _) = self.reference_date()?;
@@ -213,6 +261,7 @@ impl Store {
             return Ok(Some(SquadDevelopmentView {
                 club_uid,
                 range,
+                available_ranges,
                 scan_count,
                 from_date,
                 to_date,
@@ -334,6 +383,7 @@ impl Store {
         Ok(Some(SquadDevelopmentView {
             club_uid,
             range,
+            available_ranges,
             scan_count,
             from_date,
             to_date,

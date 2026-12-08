@@ -53,6 +53,7 @@ import { STAFF_COLUMNS, STAFF_DEFAULT_SORT } from "../lib/staffColumns";
 import { useColumnDrag } from "../lib/useColumnDrag";
 import { useColumnLayout } from "../lib/useColumnLayout";
 import { useSavedViews } from "../lib/useSavedViews";
+import { useRefreshPulse } from "../lib/useRefreshPulse";
 import { applyColumns, viewDef } from "../lib/views";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -143,7 +144,7 @@ type Load = { state: "loading" } | { state: "error"; message: string } | { state
  * the + on a filter chip), columns move and resize, and filters, sort and columns can be saved as a view.
  */
 export function Staff({ open, onOpened, scope, active = true }: { open?: OpenRequest | null; onOpened?: () => void; scope?: ListScope; active?: boolean } = {}) {
-  const { gender, setGender, dataVersion, money } = useApp();
+  const { gender, setGender, dataVersion, money, listPhotos, listBadges } = useApp();
   // on the Shortlists screen: own saved layout, a list that always applies, and the note column on by default
   const store = scope?.store ?? "staff";
   const locked = scope?.locked ?? NO_FILTERS;
@@ -370,6 +371,11 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
   const goToPage = (p: number) => setPageNo(clampPage(p, pages));
   // rows that really belong to the page shown (while another loads, the old rows stay on screen)
   const settled = load.state === "ready" && load.pageNo === pageNo && !fetching;
+  const columnsKey = columns.map((c) => c.key).join(",");
+  const tableRefresh = useRefreshPulse(
+    [page, density, money.currency, money.period, listPhotos, listBadges, columnsKey],
+    settled,
+  );
   // fewer rows than before (a rescan, a changed filter): stay inside the list
   useEffect(() => {
     if (settled && pageNo > pages - 1) setPageNo(clampPage(pageNo, pages));
@@ -610,7 +616,10 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
           </div>
 
           {load.state !== "error" && (
-          <div className={drag.resizing ? "table-card resizing" : drag.dragKey ? "table-card moving" : "table-card"}>
+          <div
+            className={drag.resizing ? "table-card resizing" : drag.dragKey ? "table-card moving" : "table-card"}
+            data-card-refresh={tableRefresh}
+          >
             <TableScroll stale={fetching && !!page} busy={fetching}>
               <table ref={tableRef} className={density === "compact" ? "list fixed dense" : "list fixed"} style={{ minWidth: tableMin }}>
                 <TableHead
@@ -633,7 +642,7 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
                   }
                 />
                 <RowNavProvider value={rowNav}>
-                <tbody onKeyDown={openUid === null ? rowArrowKeys : undefined}>
+                <tbody data-refresh-fade={tableRefresh} onKeyDown={openUid === null ? rowArrowKeys : undefined}>
                   {load.state === "loading" &&
                     Array.from({ length: SKELETON_ROWS }, (_, r) => (
                       <tr key={`skeleton-${r}`} className="skeleton-row" aria-hidden="true">

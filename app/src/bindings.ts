@@ -973,6 +973,10 @@ top_attr_changes: Array<AttrDelta>, };
 
 export type SquadDevelopmentView = { club_uid: number, range: DevelopmentRange, 
 /**
+ * Timeframes supported by this save's scan history (bounded ranges require a scan at or before the cutoff).
+ */
+available_ranges: Array<DevelopmentRange>, 
+/**
  * Complete scans recorded for the current save (needs >= 2 for deltas to appear).
  */
 scan_count: number, 

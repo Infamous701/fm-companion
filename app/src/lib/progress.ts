@@ -11,9 +11,16 @@ export const PROGRESS_RANGES: { key: ProgressRange; label: string }[] = [
   { key: "all", label: "All" },
 ];
 
+const MIN_GAME_DATE = "1990-01-01";
+
+/** Returns `d` only when it is a real in-game date (ignores FM's `1900-01-01` sentinel). */
+function validGameDate(d: string | null): string | null {
+  return d != null && d >= MIN_GAME_DATE ? d : null;
+}
+
 /** Display date for a snapshot: prefers the in-game date, falling back to the scan timestamp's yyyy-mm-dd prefix. */
 export function pointDate(pt: HistoryPoint): string {
-  return pt.game_date ?? pt.scanned_at.slice(0, 10);
+  return validGameDate(pt.game_date) ?? pt.scanned_at.slice(0, 10);
 }
 
 /** Shifts an ISO yyyy-mm-dd date backward by `months` months. */
@@ -28,6 +35,42 @@ function subtractMonths(iso: string, months: number): string {
   return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
+/** Comparable date for range cutoffs: ignores wall-clock `scanned_at` and sentinel dates when in-game dates exist. */
+function comparableDate(pt: HistoryPoint, hasGameDates: boolean): string | null {
+  return hasGameDates ? validGameDate(pt.game_date) : pt.scanned_at.slice(0, 10);
+}
+
+/** Timeframes supported by `points` (bounded ranges require a snapshot at or before the cutoff). */
+export function availableProgressRanges(points: HistoryPoint[]): ProgressRange[] {
+  if (points.length < 2) return ["all"];
+  const hasGameDates = points.some((p) => validGameDate(p.game_date) != null);
+  let latest: string | null = null;
+  for (let i = points.length - 1; i >= 0; i--) {
+    const d = comparableDate(points[i], hasGameDates);
+    if (d) {
+      latest = d;
+      break;
+    }
+  }
+  if (!latest) return ["all"];
+  const out: ProgressRange[] = [];
+  for (const [key, months] of [
+    ["3m", 3],
+    ["6m", 6],
+    ["1y", 12],
+  ] as const) {
+    const cutoff = subtractMonths(latest, months);
+    const hasBase = points.some((p, idx) => {
+      if (idx === points.length - 1) return false;
+      const d = comparableDate(p, hasGameDates);
+      return d != null && d <= cutoff;
+    });
+    if (hasBase) out.push(key);
+  }
+  out.push("all");
+  return out;
+}
+
 /**
  * Filters chronological history points to the chosen range relative to the latest point's date.
  * Always keeps at least the last point before the cutoff (if one exists) so the chart shows the baseline entering the window.
@@ -35,9 +78,21 @@ function subtractMonths(iso: string, months: number): string {
 export function filterHistory(points: HistoryPoint[], range: ProgressRange): HistoryPoint[] {
   if (range === "all" || points.length <= 1) return points;
   const months = range === "3m" ? 3 : range === "6m" ? 6 : 12;
-  const latest = pointDate(points[points.length - 1]);
+  const hasGameDates = points.some((p) => validGameDate(p.game_date) != null);
+  let latest: string | null = null;
+  for (let i = points.length - 1; i >= 0; i--) {
+    const d = comparableDate(points[i], hasGameDates);
+    if (d) {
+      latest = d;
+      break;
+    }
+  }
+  if (!latest) return points;
   const cutoff = subtractMonths(latest, months);
-  const firstIn = points.findIndex((p) => pointDate(p) >= cutoff);
+  const firstIn = points.findIndex((p) => {
+    const d = comparableDate(p, hasGameDates);
+    return d != null && d >= cutoff;
+  });
   if (firstIn <= 0) return points;
   // Include one anchor point immediately before the cutoff so growth across the boundary is visible
   return points.slice(firstIn - 1);
@@ -51,7 +106,7 @@ export interface AttrChangeSummary {
 }
 
 function attrChangeDate(c: AttributeChange): string {
-  return c.game_date ?? c.scanned_at.slice(0, 10);
+  return validGameDate(c.game_date) ?? c.scanned_at.slice(0, 10);
 }
 
 /**

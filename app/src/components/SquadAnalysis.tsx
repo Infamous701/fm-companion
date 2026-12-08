@@ -24,6 +24,7 @@ import {
   type ConcernFilter,
   type PlayerConcernFilter,
 } from "../lib/squadAnalysis";
+import { useRefreshPulse } from "../lib/useRefreshPulse";
 
 const MAX_PINS = 3;
 const MAX_CONCERN_CHIPS = 4;
@@ -51,6 +52,7 @@ export function SquadAnalysis({
   onOpen,
   injured,
   onInjured,
+  updating = false,
 }: {
   view: SquadAnalysisView;
   backLine: BackLineFilter;
@@ -62,6 +64,7 @@ export function SquadAnalysis({
   onOpen: (uid: number) => void;
   injured: BestXiInjured;
   onInjured: (v: BestXiInjured) => void;
+  updating?: boolean;
 }) {
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const [concernFilter, setConcernFilter] = useState<ConcernFilter>("all");
@@ -73,6 +76,11 @@ export function SquadAnalysis({
 
   const selectedFormation: FormationFit | null =
     view.formations.find((f) => f.name === selectedName) ?? view.formations[0] ?? null;
+
+  const formRefresh = useRefreshPulse([view], !updating);
+  const previewRefresh = useRefreshPulse([selectedFormation?.name, view], !updating);
+  const concernRefresh = useRefreshPulse([concernFilter, view], !updating);
+  const playerConcernRefresh = useRefreshPulse([playerFilter, view], !updating);
 
   const counts = concernCounts(view.concerns);
   const visibleConcerns = filterConcerns(view.concerns, concernFilter);
@@ -99,7 +107,11 @@ export function SquadAnalysis({
   return (
     <div className="sa-view">
       <div className="sa-top-grid">
-        <section className="card sa-formations-card" aria-label="Best formations for your squad">
+        <section
+          className="card sa-formations-card"
+          aria-label="Best formations for your squad"
+          data-card-refresh={formRefresh}
+        >
           <div className="sa-formations-inner">
           <div className="sa-card-head">
             <h3>Best Formations</h3>
@@ -203,11 +215,11 @@ export function SquadAnalysis({
           )}
 
           {view.formations.length === 0 ? (
-            <p className="muted">
+            <p className="muted data-updating-target" data-refresh={formRefresh} data-updating={updating ? "true" : undefined}>
               No valid formations match these filters and pinned players. Try unlocking a position or clearing a pin.
             </p>
           ) : (
-            <div className="sa-formations-scroll">
+            <div className="sa-formations-scroll data-updating-target" data-updating={updating ? "true" : undefined}>
               <table className="sa-formations-table">
                 <thead>
                   <tr>
@@ -234,7 +246,7 @@ export function SquadAnalysis({
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody data-refresh={formRefresh}>
                   {view.formations.map((f, idx) => {
                     const isSel = selectedFormation?.name === f.name;
                     const delta = formatFormationDelta(f);
@@ -406,12 +418,18 @@ export function SquadAnalysis({
             heading="Selected Formation"
             mode={view.mode}
             onOpen={onOpen}
+            refresh={previewRefresh}
+            updating={updating}
           />
         )}
       </div>
 
       <div className="sa-bottom-grid">
-      <section className="card sa-concerns-card" aria-label="Areas of concern">
+      <section
+        className="card sa-concerns-card"
+        aria-label="Areas of concern"
+        data-card-refresh={concernRefresh}
+      >
         <div className="sa-bottom-inner">
         <div className="sa-card-head">
           <h3>
@@ -438,15 +456,15 @@ export function SquadAnalysis({
             ))}
           </div>
         </div>
-        <div className="sa-bottom-scroll">
+        <div className="sa-bottom-scroll data-updating-target" data-updating={updating ? "true" : undefined}>
         {visibleConcerns.length === 0 ? (
-          <p className="muted">
+          <p className="muted" data-refresh={concernRefresh}>
             {view.concerns.length === 0
               ? "No major squad concerns detected for this view."
               : "No concerns in this category."}
           </p>
         ) : (
-          <div className="sa-concerns-list">
+          <div className="sa-concerns-list" data-refresh={concernRefresh}>
             {visibleConcerns.map((c) => (
               <article key={c.id} className="sa-concern-item" data-severity={c.severity}>
                 <div className="sa-concern-top">
@@ -495,7 +513,11 @@ export function SquadAnalysis({
         </div>
       </section>
 
-      <section className="card sa-player-concerns-card" aria-label="Concerns per player">
+      <section
+        className="card sa-player-concerns-card"
+        aria-label="Concerns per player"
+        data-card-refresh={playerConcernRefresh}
+      >
         <div className="sa-bottom-inner">
         <div className="sa-card-head">
           <h3>
@@ -527,9 +549,9 @@ export function SquadAnalysis({
             ))}
           </div>
         </div>
-        <div className="sa-bottom-scroll">
+        <div className="sa-bottom-scroll data-updating-target" data-updating={updating ? "true" : undefined}>
         {visiblePlayers.length === 0 ? (
-          <p className="muted">No players match this filter.</p>
+          <p className="muted" data-refresh={playerConcernRefresh}>No players match this filter.</p>
         ) : (
           <table className="squad-table sa-players-table">
             <thead>
@@ -541,7 +563,7 @@ export function SquadAnalysis({
                 <th>Concerns</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody data-refresh={playerConcernRefresh}>
               {visiblePlayers.map((p) => (
                 <tr key={p.uid} data-dim={!p.first_team && p.starter_slot === null}>
                   <td className="squad-who">
@@ -588,13 +610,21 @@ export function SquadAnalysis({
         </div>
       </section>
 
-      {view.profile && <SquadProfileCard profile={view.profile} />}
+      {view.profile && <SquadProfileCard profile={view.profile} refresh={formRefresh} updating={updating} />}
       </div>
     </div>
   );
 }
 
-function SquadProfileCard({ profile }: { profile: SquadProfile }) {
+function SquadProfileCard({
+  profile,
+  refresh,
+  updating,
+}: {
+  profile: SquadProfile;
+  refresh?: "a" | "b";
+  updating?: boolean;
+}) {
   const { money } = useApp();
   const maxAge = Math.max(1, ...profile.age_buckets.map((b) => b.count));
   const { league } = profile;
@@ -602,7 +632,12 @@ function SquadProfileCard({ profile }: { profile: SquadProfile }) {
   const fmtDelta = (d: number) => `${d > 0 ? "+" : ""}${d.toFixed(1)}`;
 
   return (
-    <section className="card sa-profile-card" aria-label="Squad profile">
+    <section
+      className="card sa-profile-card"
+      aria-label="Squad profile"
+      data-card-refresh={refresh}
+      data-updating={updating ? "true" : undefined}
+    >
       <div className="sa-card-head">
         <h3>Squad Profile</h3>
         <span className="muted">First Team ({profile.first_team_count})</span>

@@ -72,6 +72,7 @@
   font: inherit;
   font-size: var(--text-md);
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
 .fchip .fchip-label {
@@ -524,6 +525,7 @@ table.list .num {
   font: inherit;
   font-size: var(--text-md);
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
 .chip-btn:hover {

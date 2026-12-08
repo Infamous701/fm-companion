@@ -5,6 +5,7 @@ import { useApp } from "../lib/context";
 import { formatDate } from "../lib/format";
 import { formatMoney } from "../lib/money";
 import {
+  availableProgressRanges,
   buildChartGeometry,
   filterHistory,
   pointDate,
@@ -14,6 +15,7 @@ import {
   type ProgressRange,
 } from "../lib/progress";
 import { radioGroupKeyDown } from "../lib/tabs";
+import { useRefreshPulse } from "../lib/useRefreshPulse";
 
 function fmtSigned(n: number): string {
   return n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0";
@@ -22,6 +24,12 @@ function fmtSigned(n: number): string {
 function deltaClass(n: number): string {
   return n > 0 ? "prog-up" : n < 0 ? "prog-down" : "muted";
 }
+
+const RANGE_WORDS: Record<Exclude<ProgressRange, "all">, string> = {
+  "3m": "3 months",
+  "6m": "6 months",
+  "1y": "1 year",
+};
 
 /**
  * Player growth history tab powered by `person_snapshot` (`PlayerProfile.history`):
@@ -43,18 +51,21 @@ export function ProgressView({
   const { money } = useApp();
   const [range, setRange] = useState<ProgressRange>("all");
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const availableRanges = useMemo(() => new Set(availableProgressRanges(history)), [history]);
+  const activeRange: ProgressRange = availableRanges.has(range) ? range : "all";
+  const rangeRefresh = useRefreshPulse([activeRange]);
 
-  const visible = useMemo(() => filterHistory(history, range), [history, range]);
+  const visible = useMemo(() => filterHistory(history, activeRange), [history, activeRange]);
   const summary = useMemo(() => summarizeProgress(visible), [visible]);
   const geom = useMemo(() => buildChartGeometry(visible), [visible]);
   const attrChanges = useMemo(
     () =>
       summarizeAttributeChanges(
         attributeHistory,
-        range,
+        activeRange,
         history.length > 0 ? pointDate(history[history.length - 1]) : undefined,
       ),
-    [attributeHistory, range, history],
+    [attributeHistory, activeRange, history],
   );
 
   if (history.length === 0) {
@@ -103,7 +114,7 @@ export function ProgressView({
   return (
     <div className="prog-view">
       {summary && (
-        <div className="prog-kpis">
+        <div className="prog-kpis" data-refresh={rangeRefresh}>
           <div className="prog-kpi">
             <span className="prog-kpi-label">CA Change</span>
             <strong className={`prog-kpi-val ${deltaClass(summary.caDelta)}`}>
@@ -141,26 +152,38 @@ export function ProgressView({
         </div>
       )}
 
-      <section className="card prog-chart-card">
+      <section className="card prog-chart-card" data-card-refresh={rangeRefresh}>
         <div className="card-title">
           <h2>CA Progression</h2>
           <span className="seg" role="radiogroup" aria-label="Progress timeframe" onKeyDown={radioGroupKeyDown}>
-            {PROGRESS_RANGES.map((r) => (
-              <button
-                key={r.key}
-                type="button"
-                role="radio"
-                aria-checked={range === r.key}
-                tabIndex={range === r.key ? 0 : -1}
-                className={range === r.key ? "on" : undefined}
-                onClick={() => {
-                  setRange(r.key);
-                  setHoveredIdx(null);
-                }}
-              >
-                {r.label}
-              </button>
-            ))}
+            {PROGRESS_RANGES.map((r) => {
+              const enabled = availableRanges.has(r.key);
+              const on = activeRange === r.key;
+              const tip =
+                r.key === "all"
+                  ? "Full scan history for this player"
+                  : enabled
+                    ? `Changes over the last ${RANGE_WORDS[r.key]}`
+                    : `Needs scans spanning at least ${RANGE_WORDS[r.key]}`;
+              return (
+                <button
+                  key={r.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  tabIndex={on ? 0 : -1}
+                  disabled={!enabled}
+                  title={tip}
+                  className={on ? "on" : undefined}
+                  onClick={() => {
+                    setRange(r.key);
+                    setHoveredIdx(null);
+                  }}
+                >
+                  {r.label}
+                </button>
+              );
+            })}
           </span>
         </div>
 
@@ -171,7 +194,7 @@ export function ProgressView({
           </p>
         ) : (
           geom && (
-            <div className="prog-chart-wrap">
+            <div className="prog-chart-wrap" data-refresh={rangeRefresh}>
               {activePoint && (
                 <div className="prog-chart-tip">
                   <strong>{formatDate(pointDate(activePoint.point))}</strong>
@@ -272,15 +295,15 @@ export function ProgressView({
         )}
       </section>
 
-      <section className="card">
+      <section className="card" data-card-refresh={rangeRefresh}>
         <h2>Attribute Changes</h2>
         {attrChanges.length === 0 ? (
-          <p className="muted small">
+          <p className="muted small" data-refresh={rangeRefresh}>
             No attribute changes recorded in this window yet. Attribute diffs are tracked automatically on every new
             scan.
           </p>
         ) : (
-          <div className="prog-attrs-grid">
+          <div className="prog-attrs-grid" data-refresh={rangeRefresh}>
             {attrChanges.map((c) => (
               <div key={c.attribute} className="prog-attr-item">
                 <span className="prog-attr-name">{attributeLabel(c.attribute)}</span>
@@ -294,9 +317,9 @@ export function ProgressView({
         )}
       </section>
 
-      <section className="card">
+      <section className="card" data-card-refresh={rangeRefresh}>
         <h2>Scan Milestones</h2>
-        <div className="prog-timeline">
+        <div className="prog-timeline" data-refresh={rangeRefresh}>
           {milestones.map((m, i) => (
             <div className="prog-trow" key={`${m.date}-${i}`}>
               <span className="prog-tdate">{formatDate(m.date)}</span>

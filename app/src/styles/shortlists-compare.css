@@ -980,6 +980,7 @@ table.list td .row-check:focus-visible,
   flex-shrink: 0;
   min-width: 2.8em;
   text-align: left;
+  animation: fade var(--dur-med) var(--ease-out) both;
 }
 
 .cmp-diff.up {
@@ -1053,6 +1054,11 @@ table.list td .row-check:focus-visible,
 .cmp-row {
   min-height: 23px;
   border-bottom: 1px solid var(--border);
+  transition: background-color 90ms var(--ease-out);
+}
+
+.cmp-rows:not([data-refresh]) {
+  animation: fade-lift var(--dur-fast) var(--ease-out) both;
 }
 
 .cmp-row:hover {
