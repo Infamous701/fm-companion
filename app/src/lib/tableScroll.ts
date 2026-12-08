@@ -18,6 +18,18 @@ export function scrollEdges(scrollLeft: number, clientWidth: number, scrollWidth
 }
 
 /** Distance in pixels for one click of the left/right scroll button (~55% of visible non-pinned area, min 220px). */
+/** Half the height of the scroll buttons, so a centred button never pokes above the table. */
+const HSCROLL_HALF = 22;
+
+/**
+ * Where the left/right scroll buttons are centred, in px from the top of the table box, given the height of the rows
+ * shown (the table, or the box when the table is taller): their middle, not the whole box's, so with a few rows the
+ * buttons sit beside them and not in the empty space below; 0 (not measured yet) is the box's middle.
+ */
+export function hscrollCentre(shownHeight: number): number | string {
+  return shownHeight > 0 ? Math.max(HSCROLL_HALF, shownHeight / 2) : "50%";
+}
+
 export function scrollStepPx(clientWidth: number, pinnedWidth: number): number {
   const visible = Math.max(0, clientWidth - pinnedWidth);
   return Math.max(220, Math.round(visible * 0.55));
