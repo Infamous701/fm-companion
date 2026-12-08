@@ -48,7 +48,7 @@ import type { OpenRequest } from "../lib/search";
 import { columnFields, selectableFields } from "../lib/sheet";
 import { shortHeading } from "../lib/shortNames";
 import { SKELETON_ROWS, skeletonWidth } from "../lib/skeleton";
-import { clickSort, parseSavedSorts, querySorts, sortsOf } from "../lib/sorting";
+import { clickSort, parseSavedSorts, querySorts, sortsOf, usableSorts } from "../lib/sorting";
 import { STAFF_COLUMNS, STAFF_DEFAULT_SORT } from "../lib/staffColumns";
 import { useColumnDrag } from "../lib/useColumnDrag";
 import { useColumnLayout } from "../lib/useColumnLayout";
@@ -331,6 +331,15 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
 
   // a stored filter on a field that no longer exists would only make the list fail
   const known = useMemo(() => new Set((defs ?? []).map((d) => d.key)), [defs]);
+  // a saved sort on a field this build does not have (an older build, or another branch) would only make the list fail
+  const sortable = useMemo(
+    () => (defs ? usableSorts(sorts, (k) => known.has(k) || BUILT_IN.has(k), STAFF_DEFAULT_SORT) : sorts),
+    [defs, sorts, known],
+  );
+  // and it is put right where it is kept, so the headings and the saved sort agree
+  useEffect(() => {
+    if (defs && JSON.stringify(sortable) !== JSON.stringify(sorts)) setSorts(sortable);
+  }, [defs, sortable]); // eslint-disable-line react-hooks/exhaustive-deps
   const usable = useMemo(() => (defs ? filters.filter((f) => known.has(f.field) && f.field !== "female") : []), [defs, filters, known]);
   // a list filtered by a shortlist or a note reads again when one changes
   const shortlistTick = usesShortlist(usable) || locked.length > 0 ? shortlists.version : 0;
@@ -349,7 +358,7 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
     api
       .listStaff({
         filters: withGender([...usable, ...locked], gender),
-        ...querySorts(sorts),
+        ...querySorts(sortable),
         offset: pageNo * PAGE_SIZE,
         limit: PAGE_SIZE,
         columns: wantedKey ? wantedKey.split(",") : [],
@@ -362,7 +371,7 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
     };
     // (`locked` is told apart by lockedKey)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [defs, usable, lockedKey, gender, sorts, pageNo, dataVersion, wantedKey, shortlistTick, retrySeq]);
+  }, [defs, usable, lockedKey, gender, sortable, pageNo, dataVersion, wantedKey, shortlistTick, retrySeq]);
 
   const page = load.state === "ready" ? load.page : null;
   const rows = page?.rows ?? [];
