@@ -1,55 +1,27 @@
-/* Colour tokens, copied (not imported) from the app's app/src/styles/tokens.css:
-   "Void" is the default dark palette, "Stone" the light one for visitors whose system prefers light.
-   Every colour on the site comes from these properties (tests/css.test.ts). */
+/* Colour tokens for the "Tactics board" look: a dressing-room chalkboard in a wooden frame.
+   One look for everyone, no light mode. Every colour on the site comes from these properties
+   (tests/css.test.ts checks that, and that every text pair meets WCAG AA). */
 
 :root {
   color-scheme: dark;
-  --bg: #08090b;
-  --sunken: #0c0e11;
-  --surface: #121418;
-  --raised: #1a1d23;
-  --border: #232730;
-  --border-strong: #353b48;
-  --text: #edf0f5;
-  --muted: #939aa8;
-  --faint: #6f7787;
-  --accent: #cbd5e1;
-  --accent-ink: #0a0c0f;
-  --accent-soft: rgba(203, 213, 225, 0.12);
-  --ok: #4cc38a;
-  --ok-bg: rgba(76, 195, 138, 0.12);
-  --warn: #f2b84b;
-  --warn-bg: rgba(242, 184, 75, 0.13);
-  --bad: #f26b61;
-  --bad-bg: rgba(242, 107, 97, 0.13);
-  --info: #6cb4f2;
-  --info-bg: rgba(108, 180, 242, 0.13);
-  --shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-}
+  --board: #16302a;
+  --board-deep: #122822;
+  --chalk: #eef3ea;
+  --chalk-muted: #b5c8bd;
+  --chalk-yellow: #ffd75e;
+  --chalk-red: #ff8a7a;
+  --wood: #5b3d22;
+  --wood-dark: #3f2916;
+  --note-yellow: #fdf3b0;
+  --note-blue: #cdeefd;
+  --note-pink: #fdd6cf;
+  --ink: #2c2614;
 
-@media (prefers-color-scheme: light) {
-  :root {
-    color-scheme: light;
-    --bg: #f8f9fb;
-    --sunken: #f1f3f7;
-    --surface: #ffffff;
-    --raised: #ffffff;
-    --border: #e1e5ec;
-    --border-strong: #c7cedb;
-    --text: #111827;
-    --muted: #4b5563;
-    --faint: #646d7a;
-    --accent: #1e293b;
-    --accent-ink: #ffffff;
-    --accent-soft: rgba(30, 41, 59, 0.08);
-    --ok: #187544;
-    --ok-bg: rgba(24, 117, 68, 0.11);
-    --warn: #8a5a00;
-    --warn-bg: rgba(138, 90, 0, 0.11);
-    --bad: #b3372d;
-    --bad-bg: rgba(179, 55, 45, 0.1);
-    --info: #1961a3;
-    --info-bg: rgba(25, 97, 163, 0.1);
-    --shadow: 0 24px 60px rgba(15, 23, 42, 0.16);
-  }
+  /* Helpers: chalk lines, smudges and shadows. */
+  --chalk-line: rgba(238, 243, 234, 0.28);
+  --chalk-faint: rgba(238, 243, 234, 0.12);
+  --dust: rgba(238, 243, 234, 0.035);
+  --shade: rgba(0, 0, 0, 0.45);
+  --shadow: 3px 4px 0 rgba(0, 0, 0, 0.35);
+  --shadow-deep: 0 18px 40px rgba(0, 0, 0, 0.5);
 }
