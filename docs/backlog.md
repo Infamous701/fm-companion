@@ -26,8 +26,8 @@ Ranked. Pick from the top.
    totals table written by the scan (v36, ~10 MB) so sorting 213k players stays fast. Open: all 34 or ~20, both
    seasons or this one only, club or league minutes for the 30%.
 2. **Condition and match sharpness** (M) — both are scanned and stored since schema version 36 (`player.condition`,
-   `player.match_sharpness`, 0-10000; 2026-12-08), not shown anywhere yet (the user's choice). Left: check sharpness
-   against the game's screen, then Players filters/columns, the profile and Squad Depth. Jadedness (`+0x25A`) is in
+   `player.match_sharpness`, 0-10000; 2026-12-08), not shown anywhere yet (the user's choice); sharpness verified against the game 2026-12-08. Left:
+   Players filters/columns, the profile and Squad Depth (FM shows words: Severely lacking / Lacking / Match fit). Jadedness (`+0x25A`) is in
    `docs/verification.md`.
 3. **Bug reporting from the app** (S–M) — a "Report a bug" / "Copy diagnostics" action (app version, FM version,
    layout match, sanitized log lines; no personal data) opening the GitHub bug template. → `docs/release-plan.md` Phase 3

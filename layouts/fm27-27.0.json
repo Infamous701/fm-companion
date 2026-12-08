@@ -182,8 +182,8 @@
     "match_sharpness": {
       "offset": "0x258",
       "type": "u16",
-      "verified": false,
-      "_note": "Player match sharpness / fitness on a 0-10000 scale (all 110,484 pure players fall in 2900..=10000; Van Dijk 6394, Wirtz 6242, Elliott 8000 on 2026-07-20). Stays unverified until checked against FM's sharpness labels."
+      "verified": true,
+      "_note": "Player match sharpness on a 0-10000 scale (all 213,479 players fall in 3050..=10000 at 2030-09-01). Verified 2026-12-08 (27.1.1.0, Aveley save at 2030-09-01) against the profile's Fitness card and the squad list's Shp icons: Hertonk Katalay 6000 and Tyrell Griffith 6200 'Severely lacking in match sharpness'; Chibby Nwoko 7000, Ian Kamga 7796 and Sean Corry 8400 'Lacking match sharpness'; Danny Surridge 8700 'Match fit'; the squad list ticks every player from 8600 up, and its arrows rise with the value below that. FM shows only these words and icons, not the number."
     },
     "morale": {
       "verified": false,

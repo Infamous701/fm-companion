@@ -138,14 +138,14 @@ fn fm27_marks_the_checked_staff_attributes_verified() {
     assert!(!u.contains(&"person.job_preferences".to_string()));
     let x5: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes.")).collect();
     let plain: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes_plain.")).collect();
-    // 70: also the four national_team_container fields, contract.person, the six unverified tactic_memory fields
+    // 69: also the four national_team_container fields, contract.person, the six unverified tactic_memory fields
     // (mentality verified 2026-12-06; team_short_id_back verified 2026-12-07), the 12 unverified injury fields
     // (injury.treatment verified 2026-12-07; remaining player.injuries, injury_list, injury, injury_type including
     // severity still marked unverified), the 3 unverified comp_stats_record fields (fouls_against,
     // reds, xg_faced; passes, fouls, key tackles and headers verified 2026-12-08), the 2 unverified
-    // season_stats_record penalty fields (2026-12-08), comp_stats.season_start and season_end (2026-12-08), and
-    // player.match_sharpness (probed 2026-12-06, labels not yet checked).
-    assert_eq!((x5.len(), plain.len(), u.len()), (5, 23, 70));
+    // season_stats_record penalty fields (2026-12-08), and comp_stats.season_start and season_end
+    // (2026-12-08); player.match_sharpness was verified 2026-12-08.
+    assert_eq!((x5.len(), plain.len(), u.len()), (5, 23, 69));
     // caps, goals, youth caps and goals, every named trait (2026-12-03), tactic_memory.mentality & player.condition (2026-12-06),
     // tactic_memory.team_short_id_back & injury.treatment (2026-12-07)
     for f in [
@@ -159,6 +159,7 @@ fn fm27_marks_the_checked_staff_attributes_verified() {
         "tactic_memory.team_short_id_back",
         "injury.treatment",
         "player.condition",
+        "player.match_sharpness",
     ] {
         assert!(!u.contains(&f.to_string()), "{f}");
     }

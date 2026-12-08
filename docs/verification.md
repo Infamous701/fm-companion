@@ -105,12 +105,18 @@ The layout files carry the same status field by field (`verified`, `unverified_k
 - Staff tactical style, preferred formations, coaching qualification.
 - **Condition, match sharpness & jadedness (2026-12-06, 27.1.1.0, Liverpool save at 2026-07-20):**
   - `player + 0x25C` (`u16`, 0–10000) is **Condition** (overrides `fm26-26.3.json`'s unverified `0x258`): Virgil van Dijk `10000` (Peak), Florian Wirtz `10000` (Peak), Harvey Elliott `8720` (Excellent); all 110,484 pure players fall in `1..=10000`.
-  - `player + 0x258` (`u16`, 0–10000) is **Match Sharpness** (unverified against labels): Van Dijk `6394` (63.9%), Wirtz `6242` (62.4%), Elliott `8000` (80.0%); all 110,484 pure players fall in `2900..=10000`.
+  - `player + 0x258` (`u16`, 0–10000) is **Match Sharpness** (verified 2026-12-08, below): Van Dijk `6394` (63.9%), Wirtz `6242` (62.4%), Elliott `8000` (80.0%); all 110,484 pure players fall in `2900..=10000`.
   - `player + 0x25A` (`i16`, `-500..186` across 110,484 players; Van Dijk `-206`, Wirtz `-206`, Elliott `-158`) is **Jadedness / Fatigue** (not yet added to layout; needs `i16` field type when wired).
   - Both are scanned and stored since schema version 36 (`player.condition`, `player.match_sharpness`, 0-10000),
     not shown in the app. Scan into a copy 2026-12-08 (Aveley save at 2030-09-01): every one of 213,479 players read,
     condition 1-10000, sharpness 3050-10000; Aveley's first team from 10000 (Johnson, Rose, Brown, Missin and six
     more) down to 6000 (Katalay), Humphries 9700, Jonas-Dowling 9290, Kamga 7796, Pugh 6674.
+  - **Match sharpness verified 2026-12-08** against the game (Aveley save at 2030-09-01; the profile's Fitness card and
+    the squad list's Shp column, read through Orca): Katalay 6000 and Griffith 6200 "Severely lacking in match
+    sharpness"; Nwoko 7000, Kamga 7796 and Corry 8400 "Lacking match sharpness"; Surridge 8700 "Match fit"; the
+    squad list ticks every player from 8600 up (17 players) and shows rising arrows below. The game shows words and
+    icons only, so the exact thresholds are not known (between 6200 and 7000, and between 8400 and 8600). Condition
+    agrees again: 10000 "Peak" (Katalay, Griffith), 9022-9529 "Excellent", 7986 "Good" (Nwoko), 7294 "Fair" (Missin).
   - **Suspensions:** deferred until a player in the save is suspended.
 - The user's tactic: read strictly from game memory (layout `tactic_memory`, `crates/fm-save` removed 2026-12-06). Live checks on 27.1.1.0: unsaved role and XI changes (2026-12-03), Cloud save + cleared XI (2026-12-04), team mentality at `tactic_memory + 0x105` (`u8`, verified live 2026-12-06: Balanced `4` → Positive `5` → Very Attacking `7`, all 4 live copies updated immediately without saving), and owning `team_short_id` at `holder - 0x1018` (`tactic_memory.team_short_id_back`, verified live 2026-12-07 on Liverpool First Team `0x22B`, U21 `0x9908`, U18 `0x9909`, and confirmed by the user across cleared XI, brand-new career with no XI, match, and reload).
 
@@ -186,7 +192,9 @@ Needs competitive matches played in the game (the user plays them; Claude only n
 3. **A calendar-year league from January to June.** Since schema version 35 each line is dated by its country's top
    league (`comp_stats.season_start` / `season_end`, unverified fields): at 2030-09-01 only Brazil, Argentina and the
    United States came out as calendar years, and the Stats tab names their seasons "2030" and "2029"
-   (`docs/season-stats.md`). Not checked in a save between January and June, when such a league is a season ahead
+   (`docs/season-stats.md`). FM names MLS seasons the same way: Lionel Messi's Career screen (2026-12-08) lists
+   Inter Miami 2030 and 2029, and his stored lines match it (2030 league 14 (9), 1 goal, 1 assist; 2029 league 22 (8),
+   2 goals, 8 assists; cup 1 (1), 2 assists). Not checked in a save between January and June, when such a league is a season ahead
    of a European one (the new season should be "this season" and the finished one "last season"), nor the day the
    game switches a league to its new season.
 
