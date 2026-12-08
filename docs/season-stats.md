@@ -223,13 +223,14 @@ Checked (Career screen, per-category table):
   | +0x3C, +0x3E | u16 | tackles attempted, won | Perf |
   | +0x40 | u16 | dribbles | Perf |
   | +0x42, +0x44 | u16 | shots, shots on target | Perf |
-  | +0x46 | u16 | fouls committed | file |
+  | +0x46 | u16 | fouls committed | file, Perf |
   | +0x48 | u16 | fouls suffered | file |
   | +0x4A | u16 | distance in units of 10 m (the file's +0x56) | Perf |
   | +0x4C | u16 | offsides | Perf |
   | +0x4E, +0x50 | u16 | crosses attempted, completed | Perf |
   | +0x58 | u16 | key passes | Perf |
-  | +0x5A, +0x5C | u16 | key tackles and key headers, in an order not yet told apart | no |
+  | +0x5A | u16 | key tackles | Perf |
+  | +0x5C | u16 | key headers | Perf |
   | +0x5E | u16 | interceptions | Perf |
   | +0x62, +0x64, +0x66 | u16 | saves held, parried, tipped | Perf |
   | +0x68, +0x6A | u16 | headers attempted, won | Perf |
@@ -254,11 +255,11 @@ Checked (Career screen, per-category table):
   file's league line seems to leave out). The file's +0x56, which this page had as probably minutes, equals memory
   +0x4A (90.6%), not the minutes; the file's +0x0D is not the competition id (League Two is 10 there in 2029).
   "Perf" (2026-12-08, 27.1.1.0, same save at 2030-09-01): against the game's Performance screen (Attacking,
-  Passing, Defending, Goalkeeping and Physical tabs, League Two) for six Aveley players: Reggie Rose (GK, 270
-  minutes), Ethan Brown, Bashil Lubega, Ashton Missin, Evan Humphries and Kalen Brunson. Every count, percentage and
+  Passing, Defending, Goalkeeping and Physical tabs, League Two) for seven Aveley players: Reggie Rose (GK, 270
+  minutes), Ethan Brown, Bashil Lubega, Ashton Missin, Evan Humphries, Kalen Brunson and Pharrell Johnson. Every count, percentage and
   per-90 value the screen shows matches (per 90 = value x 90 / minutes; distance per 90 = value x 90 / minutes / 100
-  km). Key tackles and key headers: only Humphries has any (1 of each), and +0x5A and +0x5C are both 1 for him; by
-  position +0x5C is common for centre-backs (0.88 per 90) and +0x5A rare, so +0x5A is likely key tackles, unconfirmed.
+  km). Key tackles and key headers were told apart by Pharrell Johnson: Key Tackles 0 (+0x5A 0), Key Headers/90 2.38
+  (+0x5C 7 over 265 minutes); his Fouls/90 0.34 also confirms +0x46 in memory.
   Not identified yet: +0x10 to +0x17 (flag-like), +0x52/+0x54 (a pair), +0x56, +0x6C, +0x72, +0x7C (goalkeepers),
   +0x82, +0x84, +0x86 (equals key passes except Humphries), +0x96 to +0x99 (perhaps penalties taken, scored, faced,
   saved), +0x9B/+0x9C (not matches won/played: Brunson 0 and 3 against the game's 2), +0xA2, +0xA6, +0xA7. Mistakes
