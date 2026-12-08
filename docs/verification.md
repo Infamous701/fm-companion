@@ -223,6 +223,13 @@ Can be checked on screen now:
    values stored before. Among those 895 the Available figure is often far above the season's transfer budget (Man City
    £389.8M available, £48.9M budget; Aveley 0 budget, £259,841 available): not explained, and Available is still checked on
    Aveley only. Wage budgets of 8,000,000 a week for Man City, Real Madrid and Barcelona look like a cap: not checked.
+   Checked in FM the same day: the game shows no budget figures for a club the user does not manage (Man City's Club Info
+   says only "Rich" under Finance), so AI clubs' budgets cannot be checked on screen. Aveley's Transfer Budget page shows
+   Available Budget EUR 302K (= the stored Available), Spent This Season EUR 91.49K, Original Budget EUR 412K (about
+   £353.9K), Available Transfer Revenue 30% and Next Season's Minimum Guaranteed Budget EUR 608K (about £522.3K). The
+   stored transfer_budget (0) is neither of these, so it is not the season's Original Budget; what it is stays open.
+   Available is the live figure: the original budget, less spending, plus the club's share of sales, so it can sit far
+   above or below the stored transfer_budget.
 
 Checked in the app only with a scratch copy or a forced failure: the plain-sentence scan warnings, the Database
 screen's warning list, and the tactic copy that is now logged instead of warned about. On the next real scan the
