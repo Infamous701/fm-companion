@@ -186,6 +186,40 @@ pub struct PlayerProfile {
     pub history: Vec<HistoryPoint>,
     /// Chronological attribute changes in the current save (`player_attribute_history`, schema version 33).
     pub attribute_history: Vec<AttributeChange>,
+    /// The season the latest scan's in-game date falls in (2030 is 2030/31; a season starts in July); `None` without a
+    /// date.
+    pub season: Option<i64>,
+    /// His competitive lines of the last and the current season (schema versions 30 and 34), newest season first, then
+    /// league before cups, then by club; empty when none were read.
+    pub season_stats: Vec<SeasonLine>,
+}
+
+/// One competitive line: a season, a kind of competition and a club.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SeasonLine {
+    /// The year the season starts (2029 is 2029/30).
+    pub season: i64,
+    /// 1 league, 2 cups (every cup of the team in one line); other values as the game stores them.
+    pub kind: i64,
+    pub club_uid: Option<i64>,
+    pub club: Option<String>,
+    pub starts: i64,
+    pub subs: i64,
+    pub goals: i64,
+    pub assists: i64,
+    pub player_of_match: i64,
+    pub yellows: i64,
+    pub reds: i64,
+    /// Appearances with a rating; the average is `rating_sum / (rated_apps * 10)`.
+    pub rated_apps: i64,
+    /// Sum of match ratings x 10.
+    pub rating_sum: i64,
+    pub fouls: i64,
+    pub fouls_against: i64,
+    /// The detailed statistics (schema version 34) by column name (`crate::SEASON_DETAIL_COLUMNS`): xG values in
+    /// hundredths, distance in units of 10 m. `None` when they were not read.
+    pub detail: Option<std::collections::BTreeMap<String, i64>>,
 }
 
 /// One injury a player has now, with the dates worked out from the game's day counts.
@@ -740,7 +774,52 @@ impl Store {
             injuries: self.player_injuries(uid)?,
             history,
             attribute_history,
+            season: crate::squad_overview::season_of(&self.reference_date()?.0),
+            season_stats: self.player_season_lines(uid)?,
         }))
+    }
+
+    /// A player's competitive season lines with their club's name.
+    fn player_season_lines(&self, uid: u32) -> Result<Vec<SeasonLine>> {
+        let cols = crate::SEASON_DETAIL_COLUMNS;
+        let sql = format!(
+            "SELECT s.season, s.kind, s.club_uid, c.name, s.starts, s.subs, s.goals, s.assists, s.player_of_match,
+                    s.yellows, s.reds, s.rated_apps, s.rating_sum, s.fouls, s.fouls_against, {}
+             FROM player_season_stats s LEFT JOIN club c ON c.club_uid = s.club_uid
+             WHERE s.person_uid = ?1
+             ORDER BY s.season DESC, s.kind, c.name",
+            cols.iter().map(|c| format!("s.{c}")).collect::<Vec<_>>().join(", ")
+        );
+        let mut st = self.conn.prepare_cached(&sql)?;
+        let rows = st
+            .query_map(params![uid], |r| {
+                let mut detail = std::collections::BTreeMap::new();
+                for (i, c) in cols.iter().enumerate() {
+                    if let Some(v) = r.get::<_, Option<i64>>(15 + i)? {
+                        detail.insert((*c).to_string(), v);
+                    }
+                }
+                Ok(SeasonLine {
+                    season: r.get(0)?,
+                    kind: r.get(1)?,
+                    club_uid: r.get(2)?,
+                    club: r.get(3)?,
+                    starts: r.get(4)?,
+                    subs: r.get(5)?,
+                    goals: r.get(6)?,
+                    assists: r.get(7)?,
+                    player_of_match: r.get(8)?,
+                    yellows: r.get(9)?,
+                    reds: r.get(10)?,
+                    rated_apps: r.get(11)?,
+                    rating_sum: r.get(12)?,
+                    fouls: r.get(13)?,
+                    fouls_against: r.get(14)?,
+                    detail: (!detail.is_empty()).then_some(detail),
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
     }
 
     /// A player's current injuries in the game's order.

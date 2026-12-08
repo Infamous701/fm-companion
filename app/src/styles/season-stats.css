@@ -1,0 +1,123 @@
+/* The player profile's Stats tab (components/SeasonStatsView.tsx). */
+
+.ss-view {
+  margin-top: 10px;
+  animation: fade-lift var(--dur-med) var(--ease-out) both;
+}
+
+.ss-view .card {
+  margin-top: 0;
+}
+
+.ss-scroll {
+  overflow-x: auto;
+}
+
+.ss-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.ss-table th {
+  padding: 0 6px 6px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ss-table td {
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.ss-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.ss-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ss-club {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ss-total td {
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 0;
+  font-weight: 600;
+}
+
+.ss-groups-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 16px 0 10px;
+}
+
+.ss-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.ss-group {
+  padding: 10px 12px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.ss-group h3 {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.ss-group dl {
+  margin: 0;
+}
+
+.ss-stat {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: var(--text-sm);
+}
+
+.ss-stat + .ss-stat {
+  border-top: 1px solid var(--border);
+}
+
+.ss-stat dt {
+  color: var(--text);
+}
+
+.ss-stat dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ss-stat dd.muted {
+  font-weight: 400;
+}
+
+.ss-note {
+  margin: 12px 0 0;
+}

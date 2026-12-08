@@ -49,6 +49,7 @@ fn generate() -> String {
         HistoryPoint::decl(&cfg),
         AttributeChange::decl(&cfg),
         InjuryView::decl(&cfg),
+        SeasonLine::decl(&cfg),
         PlayerProfile::decl(&cfg),
         LeagueOption::decl(&cfg),
         LeagueMetric::decl(&cfg),

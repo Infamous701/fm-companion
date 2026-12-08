@@ -40,7 +40,7 @@ pub use data::{
 };
 pub use profile::{
     AtPa, AttributeChange, ClubProfile, ContractView, DbSummary, HistoryPoint, InjuryView, LoanPlace, NamedValue, PersonHit, PersonView, PlaceHit, PlayerProfile,
-    ProjectedValue, ScanInfo,
+    ProjectedValue, ScanInfo, SeasonLine,
     SquadPlace, StaffJobPreference, StaffProfile, TeamView, MAX_HITS,
 };
 pub use query::{

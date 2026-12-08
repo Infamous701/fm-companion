@@ -13,9 +13,10 @@ day or so, **L** several days.
 
 Ranked. Pick from the top.
 
-1. **Season stats in the Player Profile** (M) — store xG, xA and minutes (migration 033; already decoded in `fm-scan`
-   `CompPlayerRecord`), expose them as Players filters/columns and in Top Performers, and add a Season stats card
-   (this season and last, league vs. cup). → `docs/season-stats.md`
+1. **Season stats in the Players list** (M) — stage 3 of the season stats work: Players columns and filters for the
+   detailed statistics stored since schema version 34 (xG, xA, minutes, key passes, tackles, per-90 values), ranked
+   only with at least 30% of the most minutes in the squad (never under 90); perhaps xG and minutes on Top Performers.
+   Stages 1 (storage) and 2 (the profile's Stats tab) are built. → `docs/season-stats.md`
 2. **Condition and match sharpness** (M) — wire `player.condition` (`0x25C`, verified) and `player.match_sharpness`
    (`0x258`, not checked against the game's labels) through `fm-scan` → `fm-store` → Players filters/columns, the
    profile and Squad Depth. Check sharpness labels in the game first. Jadedness (`+0x25A`) is in `docs/verification.md`.
@@ -120,8 +121,9 @@ Ranked. Pick from the top.
 - **Club finances** — the budget record's other words (+0x0, +0x8, +0x10, +0x14) are unexplained; the budget
   record's `transfer_budget` read 0 for Aveley while the game offered EUR 302K (it is only a fallback now); the
   Available Budget and Spent This Season tile is checked on Aveley only.
-- **Season stats not read** — minutes (probably +0x56), tackles, passes, shots and per-90 figures; imported history
-  (seasons before the save started, a separate 44-byte career table). → `docs/season-stats.md`
+- **Season stats not read** — imported history (seasons before the save started, a separate 44-byte career table);
+  penalties (paired but not named on screen); a cup line per competition (cups are merged into one line per team).
+  → `docs/season-stats.md`
 - **Tactic** — out-of-possession shape; which tactic is active when several are saved. → `docs/research.md` item 7
 - **Club details** — team personality ("Highly Ambitious", "Determined") is not stored and no club, team or squad
   average separates the groups (perhaps the squad's leaders); C.D. Eldense shows Good for a stored academy level 9

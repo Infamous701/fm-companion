@@ -124,7 +124,16 @@ Checked (Career screen, per-category table):
   Pharrell Johnson's and Reggie Rose's 2030/31 League Two lines match the Performance screen (265 minutes, 150 / 127
   passes, 7 key headers, 11 interceptions, 12 / 12 headers, 9 clearances; 3 conceded, 2 clean sheets, saves 13 / 4 /
   2, xG on target faced 2.18), and 2029/30 lines come from the file (Ethan Brown 3,077 minutes, xG 2.80, xA 3.20,
-  1,682 / 1,895 passes). Not shown in the app yet.
+  1,682 / 1,895 passes).
+- The player profile's Stats tab (2026-12-08; `components/SeasonStatsView.tsx`, logic in `lib/seasonStats.ts`,
+  `PlayerProfile.season` and `season_stats`, `SeasonLine` with the detail by column name): a season switch (this
+  season and last), a row per club and kind of competition (League, Cups) with apps, minutes, goals, assists, xG, xA,
+  PoM, cards and average rating, a total row when there are several, then Attacking, Passing, Defending and
+  Possession and physical groups for the whole season (a goalkeeper gets Goalkeeping and Possession and physical:
+  conceded, clean sheets, saves, save rate, xG prevented), Per 90 | Total (remembered as `profile.stats.mode`; per 90
+  needs 90 minutes; clean sheets stay a total). Checked in the window against the Performance screen: Johnson's
+  per-90 values (43.13 passes completed, 2.38 key headers, 5.43 progressive passes, 13.92 / 9.51 possession, 0.9 km)
+  and Rose's xG prevented (-0.27 per 90) are the game's.
 - Verified end-to-end 2026-12-06 (27.1.1.0, Aveley save at 2030-09-01, scan into a scratch copy): 61,367 current-season
   lines for 47,988 players from 214 active competitions (513 objects, 158 archived) read alongside the file in 0.4 s
   total; all 5 benchmark players (Stuttle, Rose, Brown, David Kamara, Sean Smith) match the in-game Season stats card

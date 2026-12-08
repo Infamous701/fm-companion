@@ -78,6 +78,17 @@ fn the_detail_is_written_or_left_null() {
     assert_eq!(count(&s, "SELECT xg FROM player_season_stats WHERE person_uid = 1"), 1310);
     assert_eq!(count(&s, "SELECT xgot_faced FROM player_season_stats WHERE person_uid = 1"), 7);
     assert_eq!(count(&s, "SELECT COUNT(*) FROM player_season_stats WHERE person_uid = 2 AND minutes IS NULL"), 1);
+
+    // the profile carries the lines, newest first, with the club's name and the detail by column
+    let p = s.player_profile(1).unwrap().unwrap();
+    assert_eq!(p.season, Some(2030));
+    assert_eq!(p.season_stats.len(), 1);
+    let l = &p.season_stats[0];
+    assert_eq!((l.season, l.kind, l.starts, l.subs, l.club.is_some()), (2029, 1, 26, 21, true));
+    let d = l.detail.as_ref().unwrap();
+    assert_eq!((d["minutes"], d["xg"], d["xgot_faced"], d["sprints"]), (2950, 1310, 7, 0));
+    let p2 = s.player_profile(2).unwrap().unwrap();
+    assert!(p2.season_stats[0].detail.is_none(), "a line read without the detail");
 }
 
 #[test]

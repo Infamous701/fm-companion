@@ -375,6 +375,29 @@ days_left: number | null,
  */
 treatment: number, };
 
+export type SeasonLine = { 
+/**
+ * The year the season starts (2029 is 2029/30).
+ */
+season: number, 
+/**
+ * 1 league, 2 cups (every cup of the team in one line); other values as the game stores them.
+ */
+kind: number, club_uid: number | null, club: string | null, starts: number, subs: number, goals: number, assists: number, player_of_match: number, yellows: number, reds: number, 
+/**
+ * Appearances with a rating; the average is `rating_sum / (rated_apps * 10)`.
+ */
+rated_apps: number, 
+/**
+ * Sum of match ratings x 10.
+ */
+rating_sum: number, fouls: number, fouls_against: number, 
+/**
+ * The detailed statistics (schema version 34) by column name (`crate::SEASON_DETAIL_COLUMNS`): xG values in
+ * hundredths, distance in units of 10 m. `None` when they were not read.
+ */
+detail: { [key in string]: number } | null, };
+
 export type PlayerProfile = { person: PersonView, ca: number, pa: number, home_reputation: number | null, current_reputation: number | null, world_reputation: number | null, height_cm: number | null, left_foot: number | null, right_foot: number | null, morale: number | null, 
 /**
  * Whole pounds.
@@ -432,7 +455,17 @@ history: Array<HistoryPoint>,
 /**
  * Chronological attribute changes in the current save (`player_attribute_history`, schema version 33).
  */
-attribute_history: Array<AttributeChange>, };
+attribute_history: Array<AttributeChange>, 
+/**
+ * The season the latest scan's in-game date falls in (2030 is 2030/31; a season starts in July); `None` without a
+ * date.
+ */
+season: number | null, 
+/**
+ * His competitive lines of the last and the current season (schema versions 30 and 34), newest season first, then
+ * league before cups, then by club; empty when none were read.
+ */
+season_stats: Array<SeasonLine>, };
 
 export type LeagueOption = { competition_uid: number, club_uid: number | null, name: string, is_player_league: boolean, is_my_club_league: boolean, is_my_squad: boolean, };
 

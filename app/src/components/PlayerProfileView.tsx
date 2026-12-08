@@ -31,6 +31,7 @@ import { attributeDeltaMap } from "../lib/progress";
 import { ProgressView } from "./ProgressView";
 import { ReputationBars } from "./ReputationBars";
 import { PositionsRolesCard } from "./RolesCard";
+import { SeasonStatsView } from "./SeasonStatsView";
 import { VsLeagueView } from "./VsLeagueView";
 import { AttributeGroup, Fact, Money, UnverifiedBadge } from "./parts";
 import { useRefreshPulse } from "../lib/useRefreshPulse";
@@ -387,7 +388,7 @@ function profileGroups(goalkeeper: boolean): { shown: Group[]; gkSetPieces: Grou
 export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
   const { unverified, dataVersion } = useApp();
   const isFull = useContext(DrawerFull);
-  const [tab, setTab] = useState<"overview" | "progress" | "league">("overview");
+  const [tab, setTab] = useState<"overview" | "stats" | "progress" | "league">("overview");
   // the element beside the tabs where the Versus tab puts its switches (state, so the tab re-renders once it exists)
   const [tabTools, setTabTools] = useState<HTMLDivElement | null>(null);
   const progressSummary = summarizeProgress(pr.history);
@@ -560,6 +561,16 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
         <button
           type="button"
           role="tab"
+          aria-selected={tab === "stats"}
+          tabIndex={tab === "stats" ? 0 : -1}
+          className={tab === "stats" ? "prof-tab on" : "prof-tab"}
+          onClick={() => setTab("stats")}
+        >
+          Stats
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={tab === "progress"}
           tabIndex={tab === "progress" ? 0 : -1}
           className={tab === "progress" ? "prof-tab on" : "prof-tab"}
@@ -587,7 +598,11 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
       <div className="prof-tabs-tools" ref={setTabTools} />
       </div>
 
-      {tab === "progress" ? (
+      {tab === "stats" ? (
+        <div className="ss-view">
+          <SeasonStatsView lines={pr.season_stats} current={pr.season} bestPosition={pr.best_position} />
+        </div>
+      ) : tab === "progress" ? (
         <ProgressView
           history={pr.history}
           attributeHistory={pr.attribute_history}
