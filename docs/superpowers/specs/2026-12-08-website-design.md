@@ -123,7 +123,7 @@ reads the game, and has the installer, without needing a GitHub account or seein
 ### Look: "Tactics board" (chosen by the owner 2026-12-08, replacing the first plain look)
 
 The owner found the first build bland and picked mockup E of nine (A–I) because it is unique and matches FM's
-tactics-and-management feel: a dressing-room chalkboard. Mockup: `mock-e-tactics-8c3b.html` (Orca chat folder; its
+tactics-and-management feel: a dressing-room chalkboard. Mockup: `docs/superpowers/specs/2026-12-08-website-mockup-tactics.html` (its
 markup and colours are the reference).
 
 - **One look, no light mode.** The board is the brand: chalkboard green (radial `#16302a` → `#122822`) everywhere,
