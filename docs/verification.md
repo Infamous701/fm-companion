@@ -172,7 +172,10 @@ Needs competitive matches played in the game (the user plays them; Claude only n
    Lubega, Missin, Humphries, Brunson, Pharrell Johnson): every value matches, key tackles and key headers included
    (Johnson told them apart), and Johnson's Fouls/90 confirms `fouls` in memory. Marked verified in the layout;
    `xg_faced` (+0x28, not on screen) stays unverified. Not read
-   or stored yet; evidence and the unidentified offsets in `docs/season-stats.md`.
+   or stored yet; evidence and the unidentified offsets in `docs/season-stats.md`. The same fields in the statistics file (past
+   seasons) were found by pairing the 7,486 archived 2029/30 league records still in memory with the file's lines
+   (97-100% agreement, the rest play-off matches; xG and xA in hundredths within 3%); goalkeepers' saves and penalties
+   reuse outfield slots there.
 2. **Continental and international competitions.** Their record `kind` is not seen yet (anything not 0 counts as
    competitive). Check with Liverpool after a Champions League match.
 3. **A save before July.** The scan then keeps the season before last as well, for calendar-year leagues; not checked

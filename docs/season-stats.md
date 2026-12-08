@@ -45,9 +45,47 @@ Memory holds only an index:
 | +0x27 | u8 | kind: 0 non-competitive, 1 league, 2 cup (continental and international not seen yet) | yes |
 | +0x3E | u16 | fouls committed | yes |
 | +0x40 | u16 | fouls suffered | yes |
-| +0x56 | u16 | probably minutes (Stuttle 2029/30 league: 2790 over 26 starts + 21 subs) | no |
+| +0x56 | u16 | distance in units of 10 m (memory +0x4A) | mem |
 
-A season has one record per kind (and per club for a player who moved). An all-zero record with only the kind byte
+More fields, "mem" (2026-12-08): found by pairing the 7,486 archived 2029/30 league records still in memory at the start
+of 2030/31 (`comp_stats_record`, checked on the Performance screen) with the file's 2029 league lines of the same
+team, goals, assists, PoM, yellows and fouls, in 21 leagues (`research/season-stats/filemap.mjs <comp.csv> <file>`).
+Counts agree for 97-100% of pairs; every disagreement is a team whose play-off matches memory counts and the file's
+league line leaves out.
+
+| Offset | Type | Field | Memory |
+|---|---|---|---|
+| +0x17 | u16 | minutes | +0x34 |
+| +0x19 | u8 | goals conceded (goalkeepers) | +0x0D |
+| +0x1A, +0x1B | u8 | probably penalties taken, scored (names not checked on screen) | +0x96, +0x97 |
+| +0x1E | u8 | clean sheets (goalkeepers) | +0xA3 |
+| +0x30, +0x32 | u16 | passes attempted, completed | +0x38, +0x3A |
+| +0x34, +0x36 | u16 | tackles attempted, won; goalkeepers: +0x98, +0x99 (probably penalties faced, saved) | +0x3C, +0x3E |
+| +0x38, +0x3A | u16 | headers attempted, won; goalkeepers: saves held, parried | +0x68, +0x6A / +0x62, +0x64 |
+| +0x3C | u16 | dribbles | +0x40 |
+| +0x42, +0x44 | u16 | shots, on target | +0x42, +0x44 |
+| +0x4E | u16 | xG faced, hundredths (goalkeepers) | +0x28 |
+| +0x58 | u16 | offsides | +0x4C |
+| +0x5A, +0x5C | u16 | memory +0x52, +0x54; goalkeepers: saves tipped, xG on target faced (hundredths) | +0x52, +0x54 / +0x66, +0x2C |
+| +0x5E | u16 | key passes | +0x58 |
+| +0x60, +0x62 | u16 | key tackles, key headers | +0x5A, +0x5C |
+| +0x64 | u16 | interceptions | +0x5E |
+| +0x66 | u16 | chances created | +0x70 |
+| +0x6C, +0x6E | u16 | possession lost, won | +0x78, +0x76 |
+| +0x70, +0x72 | u16 | xG, xA in hundredths (within 3% of memory for 99.4%; a few hundredths off, as if each match were rounded) | +0x18, +0x1C |
+| +0x74 | u16 | clearances | +0x7A |
+| +0x88 | u16 | sprints | +0x80 |
+| +0x8C | u16 | progressive passes | +0x7E |
+| +0x98, +0x9A | u16 | crosses attempted, completed | +0x4E, +0x50 |
+| +0x9C | u16 | shots blocked | +0x6E |
+
+For goalkeepers the file reuses outfield slots (a goalkeeper's headers and tackles are 0 in memory), so which meaning
+applies is decided by the player's position. Also paired but not named: memory +0x6C -> +0x9E, +0x72 -> +0x68,
++0x7C (goalkeepers) -> +0x68, +0x82 -> +0x8E, +0x84 -> +0x90, +0x86 -> +0x92, +0x9D -> +0x2C, +0x9E -> +0x2E.
+
+A season has one record per kind (and per club for a player who moved: 6,211 players have league or cup lines at
+two or more clubs in 2029/30, 642 already in 2030/31; memory likewise keeps one record per player and team in each
+competition, and a loan's lines go to the borrowing club). An all-zero record with only the kind byte
 set is a placeholder.
 
 Checked (Career screen, per-category table):

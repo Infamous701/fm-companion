@@ -138,12 +138,13 @@ fn fm27_marks_the_checked_staff_attributes_verified() {
     assert!(!u.contains(&"person.job_preferences".to_string()));
     let x5: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes.")).collect();
     let plain: Vec<&String> = u.iter().filter(|f| f.starts_with("staff.attributes_plain.")).collect();
-    // 66: also the four national_team_container fields, contract.person, the six unverified tactic_memory fields
+    // 68: also the four national_team_container fields, contract.person, the six unverified tactic_memory fields
     // (mentality verified 2026-12-06; team_short_id_back verified 2026-12-07), the 12 unverified injury fields
     // (injury.treatment verified 2026-12-07; remaining player.injuries, injury_list, injury, injury_type including
     // severity still marked unverified), the 3 unverified comp_stats_record fields (fouls_against,
-    // reds, xg_faced; passes, fouls, key tackles and headers verified 2026-12-08), and player.match_sharpness (probed 2026-12-06, labels not yet checked).
-    assert_eq!((x5.len(), plain.len(), u.len()), (5, 23, 66));
+    // reds, xg_faced; passes, fouls, key tackles and headers verified 2026-12-08), the 2 unverified
+    // season_stats_record penalty fields (2026-12-08), and player.match_sharpness (probed 2026-12-06, labels not yet checked).
+    assert_eq!((x5.len(), plain.len(), u.len()), (5, 23, 68));
     // caps, goals, youth caps and goals, every named trait (2026-12-03), tactic_memory.mentality & player.condition (2026-12-06),
     // tactic_memory.team_short_id_back & injury.treatment (2026-12-07)
     for f in [
@@ -455,6 +456,29 @@ fn the_real_fm27_layouts_describe_the_tactic_in_a_save() {
         assert_eq!(t["position_bits"][14], "ST");
     }
     assert!(set.get("fm26-26.3").unwrap().save_file().is_none(), "FM26 saves were not checked");
+}
+
+#[test]
+fn fm27_maps_the_statistics_file_to_memory() {
+    // Paired with the archived 2029/30 league records in memory, 2026-12-08.
+    let set = real();
+    let l = set.get("fm27-27.1").unwrap();
+    for (k, off, ty) in [
+        ("minutes", 0x17, FieldType::U16),
+        ("goals_conceded", 0x19, FieldType::U8),
+        ("clean_sheets", 0x1E, FieldType::U8),
+        ("passes_attempted", 0x30, FieldType::U16),
+        ("headers_attempted", 0x38, FieldType::U16),
+        ("distance", 0x56, FieldType::U16),
+        ("xg", 0x70, FieldType::U16),
+        ("xa", 0x72, FieldType::U16),
+        ("xgot_faced", 0x5C, FieldType::U16),
+        ("shots_blocked", 0x9C, FieldType::U16),
+    ] {
+        let f = l.field("season_stats_record", k).unwrap();
+        assert_eq!((f.offset, f.ty, f.verified), (Offset(off), ty, true), "{k}");
+    }
+    assert!(!l.field("season_stats_record", "penalties_taken").unwrap().verified);
 }
 
 #[test]
