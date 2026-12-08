@@ -91,6 +91,9 @@ Ranked. Pick from the top.
 ## 3. Bugs and minors
 
 ### Correctness
+- **Best Youth names cut to "…"** (S, 2026-12-09) — at a 1700 px window (zoom 125%) the Squad Overview's Best Youth
+  card shows every name as "…": the compare, star and photo before the name leave it no room. Readable when wider. Needs
+  a minimum width for the name, or fewer icons in the cell (the compare button on hover only, as in the lists).
 - **Season stats edge cases** — a same-size stale `player_stats_hist_dt.cmt` would read as wrong numbers (only caught
   when over 10% of offsets miss); a player loaned out last season has his loan club's line under that club;
   continental and international competition `kind` values not seen yet (any non-zero counts as competitive).
