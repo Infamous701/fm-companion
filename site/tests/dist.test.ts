@@ -193,3 +193,28 @@ describe.skipIf(!built)("tactics board home", () => {
     }
   });
 });
+
+/** The HTML of every `<section class="feature ...">` on a page. */
+function featureSections(text: string): { cls: string; body: string }[] {
+  return [...text.matchAll(/<section class="(feature\b[^"]*)"[\s\S]*?<\/section>/g)].map((m) => ({ cls: m[1], body: m[0] }));
+}
+
+describe.skipIf(!built)("feature sections on the board", () => {
+  it("gives every highlighted section a picture or a chalk diagram", () => {
+    const sections = featureSections(html("index.html"));
+    expect(sections.length).toBeGreaterThanOrEqual(4);
+    for (const s of sections) expect(s.body).toMatch(/<img\b|<svg\b/);
+  });
+
+  it("alternates the sections", () => {
+    for (const page of ["index.html", "features/index.html"]) {
+      featureSections(html(page)).forEach((s, i) => expect(/\bflip\b/.test(s.cls), `${page} #${i}`).toBe(i % 2 === 1));
+    }
+  });
+
+  it("shows at most three bullets per section on the home page, all of them on Features", () => {
+    for (const s of featureSections(html("index.html"))) expect(s.body.match(/<li\b/g)?.length ?? 0).toBeLessThanOrEqual(3);
+    const all = featureSections(html("features/index.html")).map((s) => s.body.match(/<li\b/g)?.length ?? 0);
+    expect(Math.max(...all)).toBeGreaterThan(3);
+  });
+});

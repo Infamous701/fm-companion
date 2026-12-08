@@ -30,8 +30,8 @@ const rendered = await Promise.all(highlights.map(async (f) => ({ f, Content: (a
 
     <SafetyStrip />
 
-    {rendered.map(({ f, Content }) => (
-      <FeatureSection id={f.id} title={f.data.title} summary={f.data.summary} image={f.data.image} imageAlt={f.data.imageAlt} href={`/features#${f.id}`}>
+    {rendered.map(({ f, Content }, i) => (
+      <FeatureSection id={f.id} title={f.data.title} summary={f.data.summary} image={f.data.image} imageAlt={f.data.imageAlt} diagram={f.data.diagram} flip={i % 2 === 1} limit={3} href={`/features#${f.id}`}>
         <Content />
       </FeatureSection>
     ))}

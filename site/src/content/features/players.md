@@ -2,6 +2,7 @@
 title: "Find any player"
 order: 1
 highlight: true
+diagram: search
 summary: "Search the whole database by typing what you want, like pa 150- age -21 pos st, or by picking it in a filter panel."
 ---
 

@@ -11,6 +11,7 @@ const features = defineCollection({
       highlight: z.boolean().default(false),
       image: image().optional(),
       imageAlt: z.string().optional(),
+      diagram: z.enum(["search", "profile", "compare", "squad", "list"]).default("list"),
     }),
 });
 

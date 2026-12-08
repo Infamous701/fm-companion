@@ -2,6 +2,7 @@
 title: "Plan your squad"
 order: 5
 highlight: true
+diagram: squad
 summary: "See your best XI, where you are thin, who could replace whom, and how your tactic suits your players."
 ---
 

@@ -2,6 +2,7 @@
 title: "Compare side by side"
 order: 3
 highlight: true
+diagram: compare
 summary: "Put two to five players or staff side by side and see who is best at what."
 ---
 

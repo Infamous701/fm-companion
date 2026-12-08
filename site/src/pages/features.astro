@@ -17,8 +17,8 @@ const rendered = await Promise.all(features.map(async (f) => ({ f, Content: (awa
     <nav class="toc" aria-label="Feature groups">
       {features.map((f) => <a href={`#${f.id}`}>{f.data.title}</a>)}
     </nav>
-    {rendered.map(({ f, Content }) => (
-      <FeatureSection id={f.id} title={f.data.title} summary={f.data.summary} image={f.data.image} imageAlt={f.data.imageAlt}>
+    {rendered.map(({ f, Content }, i) => (
+      <FeatureSection id={f.id} title={f.data.title} summary={f.data.summary} image={f.data.image} imageAlt={f.data.imageAlt} diagram={f.data.diagram} flip={i % 2 === 1}>
         <Content />
       </FeatureSection>
     ))}

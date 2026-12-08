@@ -2,6 +2,7 @@
 title: "Player profiles"
 order: 2
 highlight: true
+diagram: profile
 summary: "Every attribute, his best roles and positions, and what he could look like at his potential."
 ---
 

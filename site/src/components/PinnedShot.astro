@@ -1,0 +1,87 @@
+---
+/** A screenshot taped to the board, or, until the screenshot exists, a small chalk diagram of the screen.
+    The diagrams are decorative and hidden from screen readers. Tilted on wide screens only. */
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+export type Diagram = "search" | "profile" | "compare" | "squad" | "list";
+
+interface Props {
+  image?: ImageMetadata;
+  alt?: string;
+  diagram: Diagram;
+  eager?: boolean;
+}
+
+const { image, alt, diagram, eager = false } = Astro.props;
+---
+
+<figure class:list={["pinned", { "pinned-shot": image, "pinned-diagram": !image }]}>
+  <span class="tape" aria-hidden="true"></span>
+  {image ? (
+    <Image src={image} alt={alt ?? ""} widths={[640, 1100, 1600]} sizes="(min-width: 960px) 620px, 100vw" loading={eager ? "eager" : "lazy"} />
+  ) : (
+    <svg class="chalk-diagram" viewBox="0 0 320 200" fill="none" aria-hidden="true" focusable="false">
+      {diagram === "search" && (
+        <g>
+          <rect class="cd-line" x="16" y="18" width="288" height="34" rx="6" />
+          <circle class="cd-line" cx="36" cy="35" r="8" /><path class="cd-line" d="M42 41 l7 7" />
+          <text class="cd-text" x="58" y="42">pa 150- age -21 pos st</text>
+          <rect class="cd-yellow" x="16" y="64" width="70" height="20" rx="10" />
+          <rect class="cd-yellow" x="94" y="64" width="64" height="20" rx="10" />
+          <rect class="cd-yellow" x="166" y="64" width="58" height="20" rx="10" />
+          {[100, 124, 148, 172].map((y) => <path class="cd-line cd-thin" d={`M16 ${y} H304`} />)}
+          {[100, 124, 148].map((y) => <circle class="cd-fill" cx="26" cy={y + 10} r="5" />)}
+        </g>
+      )}
+      {diagram === "profile" && (
+        <g>
+          <circle class="cd-line" cx="50" cy="50" r="28" />
+          <path class="cd-line" d="M92 36 H190" /><path class="cd-line cd-thin" d="M92 58 H160" />
+          {[0, 1, 2, 3, 4].map((i) => (
+            <g>
+              <path class="cd-line cd-thin" d={`M22 ${108 + i * 18} H88`} />
+              <path class="cd-yellow" d={`M100 ${108 + i * 18} H${130 + ((i * 37) % 70)}`} />
+            </g>
+          ))}
+          <rect class="cd-line" x="218" y="96" width="86" height="92" rx="4" />
+          <circle class="cd-fill" cx="261" cy="120" r="5" /><circle class="cd-fill" cx="240" cy="160" r="5" /><circle class="cd-fill" cx="282" cy="160" r="5" />
+        </g>
+      )}
+      {diagram === "compare" && (
+        <g>
+          {[0, 1, 2].map((c) => (
+            <g>
+              <circle class="cd-line" cx={64 + c * 96} cy="34" r="16" />
+              {[0, 1, 2, 3, 4].map((r) => (
+                <path class={(r + c) % 3 === 0 ? "cd-yellow" : "cd-line cd-thin"} d={`M${30 + c * 96} ${76 + r * 24} H${48 + c * 96 + ((r * 23 + c * 31) % 46)}`} />
+              ))}
+            </g>
+          ))}
+          <circle class="cd-red" cx="252" cy="148" r="16" />
+        </g>
+      )}
+      {diagram === "squad" && (
+        <g>
+          <rect class="cd-line" x="70" y="10" width="180" height="180" rx="2" />
+          <path class="cd-line cd-thin" d="M70 100 H250" /><circle class="cd-line cd-thin" cx="160" cy="100" r="24" />
+          {[[160, 176], [104, 146], [140, 150], [180, 150], [216, 146], [120, 104], [160, 112], [200, 104], [108, 54], [160, 36], [212, 54]].map(([x, y]) => (
+            <circle class="cd-fill" cx={x} cy={y} r="6" />
+          ))}
+          <circle class="cd-red" cx="216" cy="146" r="13" />
+          <path class="cd-yellow" d="M262 146 C 286 140, 290 112, 276 96" /><path class="cd-yellow" d="M270 102 l6 -8 l5 9" />
+        </g>
+      )}
+      {diagram === "list" && (
+        <g>
+          {[24, 58, 92, 126, 160].map((y) => (
+            <g>
+              <path class="cd-yellow" d={`M18 ${y} l5 6 l10 -12`} />
+              <path class="cd-line" d={`M48 ${y} H${200 + (y % 80)}`} />
+            </g>
+          ))}
+        </g>
+      )}
+    </svg>
+  )}
+</figure>

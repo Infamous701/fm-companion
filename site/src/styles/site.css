@@ -123,13 +123,9 @@ main { padding: 40px 0 72px; }
 
 .feature { display: grid; gap: 24px; padding: 48px 0; border-top: 2px dashed var(--chalk-faint); scroll-margin-top: 16px; }
 .feature:first-of-type { border-top: 0; }
-@media (min-width: 960px) {
-  .feature.has-image { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; }
-}
 .feature-summary { font-size: 1.12rem; color: var(--chalk-muted); }
 .feature ul { padding-left: 1.2em; }
 .feature li { margin-bottom: 0.45em; }
-.shot { margin: 0; border-radius: 4px; overflow: hidden; box-shadow: var(--shadow-deep); }
 
 .release { border-top: 2px dashed var(--chalk-faint); padding-top: 24px; }
 
@@ -176,3 +172,29 @@ main { padding: 40px 0 72px; }
 .sticky .note-title { font-family: "Caveat Variable", cursive; font-weight: 700; font-size: 1.7rem; line-height: 1.05; margin-bottom: 4px; }
 @media (min-width: 760px) { .sticky { transform: rotate(var(--tilt, 0deg)); } }
 .safety { gap: 18px; margin: 8px 0 40px; }
+
+/* Feature sections: text and a pinned picture side by side, alternating sides on wide screens. */
+@media (min-width: 960px) {
+  .feature { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; gap: 48px; }
+  .feature.flip { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); }
+  .feature.flip .feature-text { order: 2; }
+}
+.feature .chalk-h { margin-bottom: 0.6em; }
+
+/* A picture pinned to the board with a strip of tape; tilted only on wide screens. */
+.pinned { position: relative; margin: 0; min-width: 0; }
+.pinned-shot img { border-radius: 3px; box-shadow: var(--shadow-deep); }
+.pinned-diagram { border: 2px dashed var(--chalk-line); border-radius: 8px; padding: 20px; max-width: 520px; width: 100%; justify-self: center; }
+.tape { position: absolute; top: -10px; left: 50%; width: 96px; height: 22px; margin-left: -48px; background: var(--note-yellow); opacity: 0.75; transform: rotate(-3deg); box-shadow: var(--shadow); z-index: 1; }
+@media (min-width: 760px) {
+  .pinned { transform: rotate(1.2deg); }
+  .feature.flip .pinned { transform: rotate(-1.2deg); }
+}
+
+.chalk-diagram { width: 100%; height: auto; display: block; stroke-linecap: round; stroke-linejoin: round; }
+.cd-line { stroke: var(--chalk); stroke-width: 2.2; opacity: 0.85; }
+.cd-thin { stroke-width: 1.6; opacity: 0.45; }
+.cd-yellow { stroke: var(--chalk-yellow); stroke-width: 2.6; }
+.cd-red { stroke: var(--chalk-red); stroke-width: 2.4; stroke-dasharray: 4 4; }
+.cd-fill { fill: var(--chalk); }
+.cd-text { font-family: "Caveat Variable", cursive; font-weight: 700; font-size: 19px; fill: var(--chalk-yellow); }
