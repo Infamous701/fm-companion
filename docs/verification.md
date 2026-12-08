@@ -217,6 +217,12 @@ Can be checked on screen now:
    +0x7C4 £259,841 = EUR 302.48K "Available Budget" and +0x4CC £78,596 = EUR 91.494K "Spent This Season", while the budget
    record's transfer_budget read 0. Still to check: the same offsets on Liverpool (whose budget record matched EUR 50.4M
    before anything was spent), and how the budget record's figure relates to the available budget.
+   2026-12-08, a full scan (40,106 clubs): the finance object's wage budget, payroll, available and spent figures hold
+   other data for the clubs without a budget record (39,211 of them; 33,828 read 1,065,353,216 as Available, the bytes of
+   the float 1.0). The scan now reads them only for a club with a budget record (895 clubs), and the Clubs list hides
+   values stored before. Among those 895 the Available figure is often far above the season's transfer budget (Man City
+   £389.8M available, £48.9M budget; Aveley 0 budget, £259,841 available): not explained, and Available is still checked on
+   Aveley only. Wage budgets of 8,000,000 a week for Man City, Real Madrid and Barcelona look like a cap: not checked.
 
 Checked in the app only with a scratch copy or a forced failure: the plain-sentence scan warnings, the Database
 screen's warning list, and the tactic copy that is now logged instead of warned about. On the next real scan the

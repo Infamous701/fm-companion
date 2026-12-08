@@ -168,10 +168,14 @@ impl ClubExtras {
         // the budget record the finance object points to (the transfer budget); money budgets are never negative
         let record = self.budgets.and_then(|b| mem.read_u64(fin? + b).ok()).filter(|&r| r != 0);
         into.transfer_budget = i32_at(record, self.transfer_budget).filter(|&v| v >= 0);
-        into.wage_budget = i32_at(fin, self.wage_budget).filter(|&v| v >= 0);
-        into.wage_payroll = i32_at(fin, self.wage_payroll).filter(|&v| v >= 0);
-        into.transfer_available = i32_at(fin, self.transfer_available).filter(|&v| v >= 0);
-        into.transfer_spent = i32_at(fin, self.transfer_spent).filter(|&v| v >= 0);
+        // The other budget figures sit in the finance object itself, but hold them only for a club the game keeps a
+        // budget for (one with a budget record, those in the leagues the save runs): for the rest the same bytes
+        // are other data (floats such as 1.0, read as 1,065,353,216). Seen in a full scan, 2026-12-08.
+        let budgeted = record.and(fin);
+        into.wage_budget = i32_at(budgeted, self.wage_budget).filter(|&v| v >= 0);
+        into.wage_payroll = i32_at(budgeted, self.wage_payroll).filter(|&v| v >= 0);
+        into.transfer_available = i32_at(budgeted, self.transfer_available).filter(|&v| v >= 0);
+        into.transfer_spent = i32_at(budgeted, self.transfer_spent).filter(|&v| v >= 0);
     }
 }
 
@@ -1159,6 +1163,16 @@ mod tests {
         // and what is left of the transfer budget (302K euros) after 91.49K euros spent this season
         f.w32(fin + o(f, "club_finance", "transfer_available"), 259_841);
         f.w32(fin + o(f, "club_finance", "transfer_spent"), 78_596);
+        // PSV: a club the game keeps no budget for (no budget record): a balance, and other data where the budgets
+        // would be
+        let other = f.mem_u64(w.team_p1 + o(f, "team", "club"));
+        let fin2 = f.alloc(0x900);
+        f.w64(other + fin_at, fin2);
+        f.w32(fin2 + bal, 104_517);
+        for field in ["wage_budget", "wage_payroll", "transfer_available", "transfer_spent"] {
+            let at = o(f, "club_finance", field);
+            f.w32(fin2 + at, 1.0f32.to_bits());
+        }
 
         let c = run(&w);
         let a = c.clubs.iter().find(|k| k.uid == 100).unwrap();
@@ -1171,9 +1185,11 @@ mod tests {
         assert_eq!((a.transfer_available, a.transfer_spent), (Some(259_841), Some(78_596)));
         // both nations are in the nation list, even though no person is from them
         assert!(c.nations.iter().any(|n| n.uid == 801) && c.nations.iter().any(|n| n.uid == 802));
-        // PSV has none of these set: no nation, status unknown (0 is not a status), no info or finance object
+        // PSV has no nation, status unknown (0 is not a status), no info object; a finance object without a budget
+        // record: its balance, and no budgets
         let p = c.clubs.iter().find(|k| k.uid == 101).unwrap();
-        assert_eq!((p.nation.is_none(), p.professional_status, p.training_facilities, p.balance), (true, None, None, None));
+        assert_eq!((p.nation.is_none(), p.professional_status, p.training_facilities), (true, None, None));
+        assert_eq!(p.balance, Some(104_517));
         assert_eq!((p.transfer_budget, p.wage_budget, p.wage_payroll), (None, None, None));
         assert_eq!((p.transfer_available, p.transfer_spent), (None, None));
     }

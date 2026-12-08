@@ -276,10 +276,11 @@ training_facilities: number | null, youth_facilities: number | null, academy_coa
  */
 balance: number | null, 
 /**
- * Transfer budget in pounds; wage budget in pounds per week (read from the game, not yet checked against its
- * Finances screen: layout `club_budget`).
+ * The season's transfer budget and what is left of it (the game's Available Budget), in pounds; the wage budget
+ * and the payroll (wages and bonuses paid now), in pounds per week. Checked on the game's Finances screen
+ * 2026-12-05. The game keeps them only for clubs in the leagues the save runs; others have none.
  */
-transfer_budget: number | null, transfer_available: number | null, wage_budget: number | null, 
+transfer_budget: number | null, transfer_available: number | null, wage_budget: number | null, wage_payroll: number | null, 
 /**
  * The first team's captain and vice captain, if they are people in the database.
  */

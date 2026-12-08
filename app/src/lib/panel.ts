@@ -47,7 +47,7 @@ const CLUB_LAYOUT: { title: string; keys: string[] }[] = [
   { title: "Club", keys: ["name", "nation", "division", "reputation", "reputation_level", "professional_status", "head_coach", "captain"] },
   { title: "Squad", keys: ["first_team_players", "first_team_avg_ca", "first_team_avg_pa", "first_team_avg_age"] },
   { title: "Facilities", keys: ["training_facilities", "youth_facilities", "academy_coaching", "youth_recruitment"] },
-  { title: "Finances", keys: ["balance"] },
+  { title: "Finances", keys: ["balance", "transfer_available", "transfer_budget", "wage_budget", "wage_payroll"] },
 ];
 
 /** Positions in the order the game lists them (the position ratings section). */

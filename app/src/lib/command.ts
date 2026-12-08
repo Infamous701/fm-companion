@@ -53,6 +53,11 @@ const ALIASES: Record<string, string | string[]> = {
   goals: "intl_goals",
   ycaps: "youth_caps",
   ygoals: "youth_goals",
+  // a club's budgets
+  avail: "transfer_available",
+  budget: "transfer_available",
+  tbud: "transfer_budget",
+  wbud: "wage_budget",
 };
 
 /** Lower case, letters and digits only. */

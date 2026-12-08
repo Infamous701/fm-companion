@@ -76,20 +76,25 @@ describe("staff column sets", () => {
 
 describe("club column sets", () => {
   const club = (key: string, group: string): FieldDef => ({ key, label: key, group, kind: "number" });
-  it("are the first team's figures and the facility levels, as the club field list groups them", () => {
+  it("are the first team's figures, the facility levels and the money, as the club field list groups them", () => {
     const defs = [
       club("name", "Club"),
       club("reputation", "Club"),
       club("first_team_players", "Squad"),
       club("first_team_avg_ca", "Squad"),
       club("balance", "Finances"),
+      club("transfer_available", "Finances"),
+      club("transfer_budget", "Finances"),
+      club("wage_budget", "Finances"),
+      club("wage_payroll", "Finances"),
       club("training_facilities", "Facilities"),
       club("youth_facilities", "Facilities"),
     ];
     const sets = clubSets(defs);
-    expect(sets.map((s) => s.label)).toEqual(["Squad", "Facilities"]);
+    expect(sets.map((s) => s.label)).toEqual(["Squad", "Facilities", "Finances"]);
     expect(sets[0].keys).toEqual(["first_team_players", "first_team_avg_ca"]);
     expect(sets[1].keys).toEqual(["training_facilities", "youth_facilities"]);
+    expect(sets[2].keys).toEqual(["balance", "transfer_available", "transfer_budget", "wage_budget", "wage_payroll"]);
   });
   it("leave out a group the database has no fields for", () => {
     expect(clubSets([club("first_team_players", "Squad")]).map((s) => s.label)).toEqual(["Squad"]);

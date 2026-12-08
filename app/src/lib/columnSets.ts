@@ -56,11 +56,11 @@ export function staffSets(defs: FieldDef[]): ColumnSet[] {
 }
 
 /** The club field groups that are sets: a group of one field is just a column. */
-const CLUB_SET_GROUPS = ["Squad", "Facilities"];
+const CLUB_SET_GROUPS = ["Squad", "Facilities", "Finances"];
 
 /**
- * The sets for the clubs table: the first team's figures (Squad) and the facility levels (Facilities), as the
- * club field list groups them. Only fields the database has; empty sets are dropped.
+ * The sets for the clubs table: the first team's figures (Squad), the facility levels (Facilities) and the money
+ * (Finances: balance, transfer and wage budgets, payroll), as the club field list groups them. Only fields the database has; empty sets are dropped.
  */
 export function clubSets(defs: FieldDef[]): ColumnSet[] {
   return CLUB_SET_GROUPS.map((group) => ({

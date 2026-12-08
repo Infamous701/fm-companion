@@ -65,9 +65,13 @@ export function convert(pounds: number, m: MoneySetting): number {
   return pounds * m.rates[m.currency];
 }
 
+/** Money fields stored per week, shown and typed in the chosen period: a person's wage, a club's wage budget and payroll. */
+const WAGE_FIELDS: ReadonlySet<string> = new Set(["wage", "wage_budget", "wage_payroll"]);
+export const isWageField = (key: string): boolean => WAGE_FIELDS.has(key);
+
 /** Units of the chosen currency per stored pound for a field: wages also follow the chosen period. */
 export function unitsPerPound(key: string, m: MoneySetting): number {
-  return convert(1, m) * (key === "wage" ? WAGE_PERIODS[m.period].perWeek : 1);
+  return convert(1, m) * (isWageField(key) ? WAGE_PERIODS[m.period].perWeek : 1);
 }
 
 function trim(n: number): string {

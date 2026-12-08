@@ -247,11 +247,13 @@ pub struct ClubRow {
     pub youth_recruitment: Option<i64>,
     /// Bank balance in pounds.
     pub balance: Option<i64>,
-    /// Transfer budget in pounds; wage budget in pounds per week (read from the game, not yet checked against its
-    /// Finances screen: layout `club_budget`).
+    /// The season's transfer budget and what is left of it (the game's Available Budget), in pounds; the wage budget
+    /// and the payroll (wages and bonuses paid now), in pounds per week. Checked on the game's Finances screen
+    /// 2026-12-05. The game keeps them only for clubs in the leagues the save runs; others have none.
     pub transfer_budget: Option<i64>,
     pub transfer_available: Option<i64>,
     pub wage_budget: Option<i64>,
+    pub wage_payroll: Option<i64>,
     /// The first team's captain and vice captain, if they are people in the database.
     pub captain_uid: Option<u32>,
     pub captain: Option<String>,
@@ -569,6 +571,15 @@ const STAFF_COLS: &[Col] = &[
     NOTE_COL,
 ];
 
+/// A club budget figure held in the finance object, kept only for a club with a transfer budget (a budget record).
+/// Scans before 2026-12-08 stored the same bytes for every other club, where they are other data (floats such as
+/// 1.0 read as 1,065,353,216); the scan now leaves them empty, and this hides the old values.
+macro_rules! budgeted {
+    ($col:literal) => {
+        concat!("CASE WHEN c.transfer_budget IS NOT NULL THEN ", $col, " END")
+    };
+}
+
 const CLUB_COLS: &[Col] = &[
     // The game's own women's-club flag, under the same key as people's gender so that the global Gender
     // setting applies. A club whose scan did not read it (NULL) counts as a men's club.
@@ -588,6 +599,11 @@ const CLUB_COLS: &[Col] = &[
     col("captain", "Captain", "Club", Text, "cap.display_name COLLATE NOCASE"),
     col("professional_status", "Professional status", "Club", Number, "c.professional_status"),
     col("balance", "Balance", "Finances", Number, "c.balance"),
+    // the budgets of a club the game keeps them for (one with a transfer budget); see `budgeted!`
+    col("transfer_available", "Transfer available", "Finances", Number, budgeted!("c.transfer_available")),
+    col("transfer_budget", "Transfer budget", "Finances", Number, "c.transfer_budget"),
+    col("wage_budget", "Wage budget", "Finances", Number, budgeted!("c.wage_budget")),
+    col("wage_payroll", "Payroll", "Finances", Number, budgeted!("c.wage_payroll")),
     col("training_facilities", "Training facilities", "Facilities", Number, "c.training_facilities"),
     col("youth_facilities", "Youth facilities", "Facilities", Number, "c.youth_facilities"),
     col("academy_coaching", "Academy coaching", "Facilities", Number, "c.academy_coaching"),
@@ -732,7 +748,9 @@ const CLUB_SPEC: Spec = Spec {
              cn.name, cn.short_name, c.professional_status, c.training_facilities, c.youth_facilities,
              c.academy_coaching, c.youth_recruitment, c.balance,
              cap.person_uid, cap.display_name, vc.person_uid, vc.display_name, c.reputation_level,
-             c.nation_uid, ft.competition_uid, c.transfer_budget, c.transfer_available, c.wage_budget",
+             c.nation_uid, ft.competition_uid, c.transfer_budget, CASE WHEN c.transfer_budget IS NOT NULL THEN c.transfer_available END,
+             CASE WHEN c.transfer_budget IS NOT NULL THEN c.wage_budget END,
+             CASE WHEN c.transfer_budget IS NOT NULL THEN c.wage_payroll END",
     attributes: None,
     positions: false,
     personality: false,
@@ -2116,6 +2134,7 @@ impl Store {
                 transfer_budget: r.get(26)?,
                 transfer_available: r.get(27)?,
                 wage_budget: r.get(28)?,
+                wage_payroll: r.get(29)?,
                 extra: BTreeMap::new(),
             })
         })

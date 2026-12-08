@@ -107,6 +107,23 @@ describe("one filter", () => {
     expect(describeFilter({ field: "balance", op: "lte", value: -5_000_000 }, balance, gbp)).toBe("Balance ≤ -£5M");
   });
 
+  it("a club's transfer budgets are money; its wage budget and payroll are wages in the chosen period", () => {
+    const available = def("transfer_available", "number", "Transfer available");
+    expect(toFilter(row("transfer_available", "gte", "20m"), available, gbp)).toEqual({
+      ok: true,
+      filter: { field: "transfer_available", op: "gte", value: 20_000_000 },
+    });
+    expect(describeFilter({ field: "transfer_available", op: "gte", value: 20_000_000 }, available, gbp)).toBe("Transfer available ≥ £20M");
+    // stored per week: 52K a year is 1K a week, and the chip reads back in the year
+    const perYear: MoneySetting = { ...gbp, period: "year" };
+    for (const key of ["wage_budget", "wage_payroll"]) {
+      const d = def(key, "number", key === "wage_budget" ? "Wage budget" : "Payroll");
+      expect(toFilter(row(key, "lte", "52k"), d, perYear)).toEqual({ ok: true, filter: { field: key, op: "lte", value: 1_000 } });
+      expect(describeFilter({ field: key, op: "lte", value: 1_000 }, d, perYear)).toMatch(/≤ £52K\/yr$/);
+    }
+    expect(toFilter(row("transfer_budget", "gte", "-1m"), def("transfer_budget", "number", "Transfer budget"), gbp)).toMatchObject({ ok: false });
+  });
+
   it("reads the injury time in days and words it back in its unit", () => {
     const out = def("injury_out", "number", "Out for");
     expect(toFilter(row("injury_out", "lte", "2w"), out, gbp)).toEqual({ ok: true, filter: { field: "injury_out", op: "lte", value: 14 } });

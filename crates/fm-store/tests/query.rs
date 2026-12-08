@@ -246,6 +246,15 @@ fn a_scan_stores_the_clubs_details_and_the_list_shows_them() {
         city.academy_coaching = Some(17);
         city.youth_recruitment = Some(0);
         city.balance = Some(-2_500_000);
+        city.transfer_budget = Some(40_000_000);
+        city.transfer_available = Some(12_500_000);
+        city.wage_budget = Some(1_800_000);
+        city.wage_payroll = Some(1_650_000);
+        // what scans before 2026-12-08 stored for a club the game keeps no budget for: other data, never shown
+        let madrid = d.clubs.iter_mut().find(|c| c.uid == 101).unwrap();
+        madrid.transfer_available = Some(1_065_353_216);
+        madrid.wage_budget = Some(132_776_209);
+        madrid.wage_payroll = Some(7);
     }
     {
         let first = d.teams.iter_mut().find(|t| t.key == 0x1000).unwrap();
@@ -261,18 +270,36 @@ fn a_scan_stores_the_clubs_details_and_the_list_shows_them() {
     assert_eq!(city.professional_status, Some(1));
     assert_eq!((city.training_facilities, city.youth_facilities, city.academy_coaching, city.youth_recruitment), (Some(20), Some(19), Some(17), Some(0)));
     assert_eq!(city.balance, Some(-2_500_000));
+    assert_eq!(
+        (city.transfer_budget, city.transfer_available, city.wage_budget, city.wage_payroll),
+        (Some(40_000_000), Some(12_500_000), Some(1_800_000), Some(1_650_000))
+    );
     assert_eq!(count(&s, "SELECT league_nation_uid FROM club WHERE club_uid = 100"), 769);
     assert_eq!((city.captain_uid, city.captain.as_deref()), (Some(1), Some("Erling Haaland")));
     assert_eq!((city.vice_captain_uid, city.vice_captain.as_deref()), (Some(5), Some("Olivia Smith")));
     // a club the scan read nothing for has nothing
     let madrid = clubs.iter().find(|c| c.uid == 101).unwrap();
     assert_eq!((madrid.nation.clone(), madrid.training_facilities, madrid.balance), (None, None, None));
+    assert_eq!((madrid.transfer_available, madrid.wage_budget, madrid.wage_payroll), (None, None, None));
     // the fields filter and sort like the others
     let one = |f: Filter| s.list_clubs(&q(vec![f])).unwrap().total;
     assert_eq!(one(f("nation", Op::Contains, txt("norw"))), 1);
     assert_eq!(one(f("training_facilities", Op::Gte, num(18))), 1);
     assert_eq!(one(f("balance", Op::Lte, num(0))), 1);
     assert_eq!(one(f("captain", Op::Contains, txt("haaland"))), 1);
+    // budgets: a club without them is left out of any budget filter, and sorts after those with them
+    assert_eq!(one(f("transfer_available", Op::Gte, num(10_000_000))), 1);
+    assert_eq!(one(f("transfer_available", Op::Lte, num(10_000_000))), 0);
+    assert_eq!(one(f("transfer_budget", Op::Gte, num(1))), 1);
+    assert_eq!(one(f("wage_budget", Op::Gte, num(1_000_000))), 1);
+    assert_eq!(one(f("wage_payroll", Op::Lte, num(2_000_000))), 1);
+    assert_eq!(one(f("wage_budget", Op::Gte, num(100_000_000))), 0, "no budgets without a transfer budget");
+    for key in ["transfer_available", "transfer_budget", "wage_budget", "wage_payroll"] {
+        let rows = s.list_clubs(&sorted(vec![], key, true)).unwrap().rows;
+        assert_eq!(rows[0].uid, 100, "{key}");
+        let rows = s.list_clubs(&sorted(vec![], key, false)).unwrap().rows;
+        assert_eq!(rows[0].uid, 100, "{key}: clubs without the figure come last either way");
+    }
     assert_eq!((madrid.captain.clone(), madrid.vice_captain.clone()), (None, None));
 }
 
@@ -1131,6 +1158,7 @@ fn a_club_view_saves_with_every_club_column() {
         "name", "nation", "division", "reputation", "reputation_level", "first_team_players", "first_team_avg_ca",
         "first_team_avg_pa", "first_team_avg_age", "head_coach", "captain", "professional_status", "balance",
         "training_facilities", "youth_facilities", "academy_coaching", "youth_recruitment", "short_name", "female",
+        "transfer_available", "transfer_budget", "wage_budget", "wage_payroll",
     ]
     .map(String::from)
     .to_vec();

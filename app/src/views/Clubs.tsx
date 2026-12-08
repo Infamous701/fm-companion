@@ -26,11 +26,11 @@ import { PINNED, totalWidth } from "../lib/columns";
 import { clubSets, toggleSet, type ColumnSet } from "../lib/columnSets";
 import { mergeFilters } from "../lib/command";
 import { useApp } from "../lib/context";
-import { defaultWidthOf, extraKeys, headingOf as fieldHeading, showValue } from "../lib/fieldColumns";
+import { defaultWidthOf, extraKeys, FIELD_HINTS, headingOf as fieldHeading, showValue } from "../lib/fieldColumns";
 import { isFilterList } from "../lib/filters";
 import { formatNumber } from "../lib/format";
 import { withGender } from "../lib/gender";
-import { formatMoney, type MoneySetting } from "../lib/money";
+import { formatMoney, formatWage, isWageField, WAGE_PERIODS, type MoneySetting } from "../lib/money";
 import { isWidthOrNull, OVERLAY_BELOW, panelWidth } from "../lib/panelWidth";
 import { PAGE_SIZE, clampPage, pageCount, pageForKey, stepProfile } from "../lib/paging";
 import { hasOpenModalLayer } from "../lib/useFocusTrap";
@@ -53,6 +53,7 @@ const STORE = "clubs";
 interface Column {
   key: string;
   label: string;
+  hint?: string;
   numeric?: boolean;
   cell: (r: ClubRow) => ReactNode;
 }
@@ -105,6 +106,12 @@ function builtInCell(key: string, money: MoneySetting): (r: ClubRow) => ReactNod
       return (r) => statusWord(r.professional_status);
     case "balance":
       return (r) => (r.balance == null ? "" : formatMoney(r.balance, money));
+    case "transfer_available":
+    case "transfer_budget":
+      return (r) => (r[key] == null ? "" : formatMoney(r[key], money));
+    case "wage_budget":
+    case "wage_payroll":
+      return (r) => (r[key] == null ? "" : formatWage(r[key], money));
     case "training_facilities":
     case "youth_facilities":
     case "academy_coaching":
@@ -225,7 +232,7 @@ export function Clubs({ open, onOpened, active = true }: { open?: OpenRequest | 
   const fieldDefs = useMemo(() => new Map(columnFields(defs ?? []).filter((d) => !BUILT_IN.has(d.key)).map((d) => [d.key, d])), [defs]);
   const byKey = useMemo(() => {
     const m = new Map<string, Column>(
-      CLUB_COLUMNS.map((c) => [c.key, { key: c.key, label: c.label, numeric: c.numeric, cell: builtInCell(c.key, money) }]),
+      CLUB_COLUMNS.map((c) => [c.key, { key: c.key, label: c.label, hint: FIELD_HINTS[c.key], numeric: c.numeric, cell: builtInCell(c.key, money) }]),
     );
     for (const d of fieldDefs.values()) {
       m.set(d.key, {
@@ -269,7 +276,8 @@ export function Clubs({ open, onOpened, active = true }: { open?: OpenRequest | 
     widths,
     columns.map((c) => c.key),
   );
-  const headingOf = (c: { key: string; label: string }) => c.label;
+  // wage figures carry the chosen period, as the players' Wage heading does: "Wage budget /wk"
+  const headingOf = (c: { key: string; label: string }) => (isWageField(c.key) ? `${c.label} ${WAGE_PERIODS[money.period].suffix}` : c.label);
 
   // a stored filter on a field that no longer exists would only make the list fail
   const known = useMemo(() => new Set((defs ?? []).map((d) => d.key)), [defs]);

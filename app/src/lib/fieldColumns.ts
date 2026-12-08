@@ -14,6 +14,9 @@ import { TRAIT_COLUMN_PREFIX, traitLabel, TRAIT_KEYS, TRAITS_FIELD } from "./tra
 /** Where a trait sits in the picker (unknown keys last). */
 const traitOrder = (k: string) => (TRAIT_KEYS.includes(k) ? TRAIT_KEYS.indexOf(k) : TRAIT_KEYS.length);
 
+/** Budgets exist only where the game keeps them: clubs in the leagues the save runs. */
+const BUDGET_NOTE = "Known only for clubs in the leagues your save runs; other clubs show none.";
+
 /** Extra context shown in tooltips on filter labels and column headers. */
 export const FIELD_HINTS: Record<string, string> = {
   ca_delta: "CA change from the player's earliest scan in this save to the latest scan",
@@ -21,6 +24,10 @@ export const FIELD_HINTS: Record<string, string> = {
   forecast_growth:
     "Predicted CA gain over the next 3 seasons (Forecast 3Y − CA), accounting for age, headroom, hidden mentals, and facilities",
   pa_gap: "Raw remaining potential headroom (PA − CA), ignoring age, personality, and club facilities",
+  transfer_available: `What the club can still spend this season, the game's Available Budget. ${BUDGET_NOTE}`,
+  transfer_budget: `The club's transfer budget for the season, before any spending. ${BUDGET_NOTE}`,
+  wage_budget: `The most the club will pay in wages. ${BUDGET_NOTE}`,
+  wage_payroll: `What the club pays in wages now, bonuses included, in every team. ${BUDGET_NOTE}`,
 };
 
 /** Whether a field key is a role score (`role.*`, `role_pa.*`, or `role_forecast.*`). */

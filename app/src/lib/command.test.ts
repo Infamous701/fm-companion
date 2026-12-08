@@ -72,6 +72,27 @@ describe("field names", () => {
     expect(p.columns).toEqual(["short_name"]);
   });
 
+  it("know a club's budgets by short words", () => {
+    const clubDefs: FieldDef[] = [
+      { key: "balance", label: "Balance", group: "Finances", kind: "number" },
+      { key: "transfer_available", label: "Transfer available", group: "Finances", kind: "number" },
+      { key: "transfer_budget", label: "Transfer budget", group: "Finances", kind: "number" },
+      { key: "wage_budget", label: "Wage budget", group: "Finances", kind: "number" },
+      { key: "wage_payroll", label: "Payroll", group: "Finances", kind: "number" },
+    ];
+    const keyOf = (w: string) => {
+      const r = resolveField(w, clubDefs);
+      return "def" in r ? r.def.key : r.error;
+    };
+    expect(["avail", "budget", "tbud", "wbud", "payroll"].map(keyOf)).toEqual([
+      "transfer_available", "transfer_available", "transfer_budget", "wage_budget", "wage_payroll",
+    ]);
+    const p = parseCommand("avail 20m- col wbud,payroll", clubDefs, gbp);
+    expect(p.errors).toEqual([]);
+    expect(p.filters).toEqual([{ field: "transfer_available", op: "gte", value: 20_000_000 }]);
+    expect(p.columns).toEqual(["wage_budget", "wage_payroll"]);
+  });
+
   it("say what an ambiguous start could mean", () => {
     expect(key("nat")).toMatch(/could mean .*nation.*natural_fitness/);
     expect(key("co")).toMatch(/could mean/);

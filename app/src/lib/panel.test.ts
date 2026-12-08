@@ -176,6 +176,7 @@ describe("panel sections for clubs", () => {
     d("first_team_players"), d("first_team_avg_ca"), d("first_team_avg_pa"), d("first_team_avg_age"), d("head_coach", "text"),
     d("nation", "text"), d("professional_status"), d("balance"), d("training_facilities"), d("youth_facilities"),
     d("academy_coaching"), d("youth_recruitment"), d("captain", "text"), d("reputation_level"),
+    d("transfer_available"), d("transfer_budget"), d("wage_budget"), d("wage_payroll"),
   ];
 
   it("are a Club and a Squad section, with nothing else", () => {
@@ -184,7 +185,7 @@ describe("panel sections for clubs", () => {
       ["Club", ["name", "nation", "division", "reputation", "reputation_level", "professional_status", "head_coach", "captain"]],
       ["Squad", ["first_team_players", "first_team_avg_ca", "first_team_avg_pa", "first_team_avg_age"]],
       ["Facilities", ["training_facilities", "youth_facilities", "academy_coaching", "youth_recruitment"]],
-      ["Finances", ["balance"]],
+      ["Finances", ["balance", "transfer_available", "transfer_budget", "wage_budget", "wage_payroll"]],
     ]);
   });
 });

@@ -10,7 +10,7 @@ import { formatHeight, HEIGHT_FIELD, parseHeight } from "./height";
 import { describeListing, listingValues } from "./listing";
 import { describeInjury, durationWords, OUT_FIELD, parseDuration } from "./injury";
 import { describeTraits, traitChips, TRAITS_FIELD } from "./traits";
-import { WAGE_PERIODS, formatMoney, formatWage, unitsPerPound, type MoneySetting } from "./money";
+import { WAGE_PERIODS, formatMoney, formatWage, isWageField, unitsPerPound, type MoneySetting } from "./money";
 
 export interface FilterRow {
   /** Identity for React; not sent. */
@@ -43,7 +43,7 @@ const OPS: Record<FieldKind, Op[]> = {
 export const opsFor = (kind: FieldKind): Op[] => OPS[kind];
 
 /** Fields whose stored value is pounds; the user types them in the chosen currency. */
-const MONEY_FIELDS = new Set(["value", "wage", "balance"]);
+const MONEY_FIELDS = new Set(["value", "wage", "balance", "transfer_available", "transfer_budget", "wage_budget", "wage_payroll"]);
 /** Money fields that can legitimately be negative (clubs in debt). */
 const SIGNED_MONEY_FIELDS = new Set(["balance"]);
 export const isMoneyField = (key: string): boolean => MONEY_FIELDS.has(key);
@@ -216,7 +216,7 @@ export const unitOf = (label: string): string | null => /\((cm)\)\s*$/.exec(labe
 
 function showValue(v: Value, def: FieldDef, money: MoneySetting): string {
   if (typeof v === "boolean") return v ? "yes" : "no";
-  if (typeof v === "number" && def.key === "wage") return formatWage(v, money);
+  if (typeof v === "number" && isWageField(def.key)) return formatWage(v, money);
   if (typeof v === "number" && isMoneyField(def.key)) return formatMoney(v, money);
   if (typeof v === "number" && def.key === OUT_FIELD) return durationWords(v);
   if (typeof v === "number" && def.key === HEIGHT_FIELD) return formatHeight(v);
@@ -272,7 +272,7 @@ export function describeFilter(f: Filter, def: FieldDef, money: MoneySetting, my
   if (listed) return describeListing(listed);
   const unit = def.key === HEIGHT_FIELD ? null : unitOf(def.label);
   const name = CHIP_NAMES[def.key] ?? fieldLabel(def.label.replace(/\s*\(cm\)\s*$/, ""));
-  const u = def.key === "wage" ? WAGE_PERIODS[money.period].suffix : unit ? ` ${unit}` : "";
+  const u = isWageField(def.key) ? WAGE_PERIODS[money.period].suffix : unit ? ` ${unit}` : "";
   const v = f.value;
   if (def.key === "female" && f.op === "eq" && typeof v === "boolean") return v ? "Gender: Female" : "Gender: Male";
   if (isJobField(def.key) && (f.op === "eq" || f.op === "in")) {

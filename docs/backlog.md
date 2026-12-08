@@ -60,8 +60,6 @@ Ranked. Pick from the top.
   `SquadSelection::Best` is still in `fm-store` and `fm-app`.
 - **Squad role picker** (S) — remember the picked role, and use it in the slot's cover and depth verdicts (today
   judged on the starter's role).
-- **Budgets on the Clubs screen** (S) — `transfer_budget` and `wage_budget` are on `ClubRow` but not columns or
-  filters; the wage budget needs the wage-period handling only `wage` has (`lib/filters.ts`, `lib/money.ts`).
 - **Suspensions** (M) — deferred until a player in the save is suspended, to find the field.
 
 ### Compare and shortlists
