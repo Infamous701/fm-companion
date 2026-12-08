@@ -1,0 +1,78 @@
+---
+/** Every page's frame: head, header with the main links, footer with feedback links, credits and the disclaimer. */
+import "../styles/site.css";
+import { feedbackUrl } from "../lib/links";
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+const path = Astro.url.pathname.replace(/\/$/, "") || "/";
+const nav = [
+  { href: "/features", label: "Features" },
+  { href: "/download", label: "Download" },
+  { href: "/changelog", label: "What's new" },
+  { href: "/faq", label: "FAQ" },
+];
+const pageTitle = title === "FM Companion" ? title : `${title} · FM Companion`;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="/"><img src="/favicon.png" alt="" width="28" height="28" />FM Companion</a>
+        <nav class="site-nav" aria-label="Main">
+          {nav.map((item) => (
+            <a href={item.href} aria-current={path === item.href ? "page" : undefined}>{item.label}</a>
+          ))}
+          <a href={feedbackUrl("bug")}>Report a bug</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="footer-links">
+          <a href={feedbackUrl("bug")}>Report a bug</a>
+          <a href={feedbackUrl("feature")}>Request a feature</a>
+          <a href="/changelog">What's new</a>
+          <a href="/faq">FAQ</a>
+        </div>
+        <h2>Credits</h2>
+        <ul>
+          <li>
+            The memory offsets come from <a href="https://github.com/mavarobli/FMSuperScout">FMSuperScout</a> (MIT
+            licence) and from <strong>tdg6661</strong>, whose Cheat Engine tables FMSuperScout's offsets credit.
+          </li>
+          <li>
+            The base list of each role's key and preferable attributes comes from <strong>edgardavids8</strong>, "FM26:
+            Important Attributes for Every Role", on sortitoutsi.net.
+          </li>
+        </ul>
+        <p>
+          FM Companion is a fan-made tool. It is not affiliated with Sports Interactive or SEGA. Football Manager is a
+          trademark of Sports Interactive.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>
