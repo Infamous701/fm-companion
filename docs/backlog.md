@@ -18,6 +18,13 @@ Ranked. Pick from the top.
    only with at least 30% of the most minutes in the squad (never under 90); perhaps xG and minutes on Top Performers.
    Stages 1 (storage) and 2 (the profile's Stats tab) are built, and seasons are dated by each country's calendar
    (schema version 35; January to June not yet checked in a save, `docs/verification.md`). → `docs/season-stats.md`
+   Plan (explained 2026-12-08, deferred by the user): about 20 fields as this / last season pairs (minutes, xG, xG/90,
+   shots/90, dribbles/90, xA/90, key passes/90, chances created/90, pass %, progressive passes/90, tackles won/90,
+   interceptions/90, headers won %, possession won/90, distance/90, sprints/90; keepers: save %, xG prevented/90,
+   clean sheets); per-90 blank below 30% of the most minutes at his club (never under 90); grouped like the Stats tab
+   in the filter panel, short search-box names (`xg90 0.4-`), a "Season stats" column set; a per-player, per-season
+   totals table written by the scan (v36, ~10 MB) so sorting 213k players stays fast. Open: all 34 or ~20, both
+   seasons or this one only, club or league minutes for the 30%.
 2. **Condition and match sharpness** (M) — wire `player.condition` (`0x25C`, verified) and `player.match_sharpness`
    (`0x258`, not checked against the game's labels) through `fm-scan` → `fm-store` → Players filters/columns, the
    profile and Squad Depth. Check sharpness labels in the game first. Jadedness (`+0x25A`) is in `docs/verification.md`.
