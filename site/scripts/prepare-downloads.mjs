@@ -9,23 +9,31 @@ import { fileURLToPath } from "node:url";
 const PAGES_LIMIT = 25 * 1024 * 1024;
 
 /** Our published names; must match installerName() in src/lib/releases.ts (tests/prepare.test.ts checks). */
+/** @param {string} version @param {"exe" | "msi"} kind */
 const ourName = (version, kind) =>
   kind === "exe" ? `fm-companion-${version}-setup.exe` : `fm-companion-${version}.msi`;
 
 /** Names the file may have in the GitHub release: ours, or the ones Tauri's bundler gives it. */
+/** @param {string} version @param {"exe" | "msi"} kind @param {string[]} files */
 function candidates(version, kind, files) {
-  const tauri = (f) =>
+  const tauri = (/** @type {string} */ f) =>
     kind === "exe" ? f.endsWith(`_${version}_x64-setup.exe`) : f.includes(`_${version}_x64_`) && f.endsWith(".msi");
   return files.filter((f) => f === ourName(version, kind) || tauri(f));
 }
 
+/**
+ * @param {{ releases: import("../src/lib/releases").Release[]; sourceDir: string; outDir: string; generatedPath: string; maxBytes?: number }} options
+ * @returns {Promise<import("../src/lib/releases").Downloads>}
+ */
 export async function prepareDownloads({ releases, sourceDir, outDir, generatedPath, maxBytes = PAGES_LIMIT }) {
   const files = releases.length ? await readdir(sourceDir) : [];
+  /** @type {import("../src/lib/releases").Downloads} */
   const result = {};
   for (const { version } of releases) {
+    /** @type {import("../src/lib/releases").Downloads[string]} */
     const entry = {};
     const sums = [];
-    for (const kind of ["exe", "msi"]) {
+    for (const kind of /** @type {const} */ (["exe", "msi"])) {
       const [found] = candidates(version, kind, files);
       if (!found) {
         if (kind === "exe") throw new Error(`Release ${version}: installer not found (expected ${ourName(version, "exe")} or Tauri's name) in ${sourceDir}`);

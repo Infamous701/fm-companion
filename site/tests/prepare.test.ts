@@ -3,7 +3,6 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-// @ts-expect-error -- plain .mjs script without type declarations
 import { prepareDownloads } from "../scripts/prepare-downloads.mjs";
 import { installerName, type Release } from "../src/lib/releases";
 
@@ -26,7 +25,7 @@ describe("prepareDownloads", () => {
     const result = await prepareDownloads({ releases: [rel("0.9.0")], ...paths });
 
     expect(result["0.9.0"].exe).toEqual({ name: installerName("0.9.0", "exe"), bytes: 10, sha256: sha("0123456789") });
-    expect(result["0.9.0"].msi.name).toBe(installerName("0.9.0", "msi"));
+    expect(result["0.9.0"].msi?.name).toBe(installerName("0.9.0", "msi"));
     expect(result["0.9.0"].sums).toBe("SHA256SUMS-0.9.0.txt");
     expect(readFileSync(join(paths.outDir, "fm-companion-0.9.0-setup.exe"), "utf8")).toBe("0123456789");
     expect(readFileSync(join(paths.outDir, "SHA256SUMS-0.9.0.txt"), "utf8").trim().split("\n")).toEqual([
@@ -39,7 +38,7 @@ describe("prepareDownloads", () => {
   it("accepts Tauri's own file names and renames them", async () => {
     const paths = setup({ "FM Companion_0.9.0_x64-setup.exe": "exe", "FM Companion_0.9.0_x64_en-US.msi": "msi" });
     const result = await prepareDownloads({ releases: [rel("0.9.0")], ...paths });
-    expect(result["0.9.0"].exe.name).toBe("fm-companion-0.9.0-setup.exe");
+    expect(result["0.9.0"].exe?.name).toBe("fm-companion-0.9.0-setup.exe");
     expect(readFileSync(join(paths.outDir, "fm-companion-0.9.0.msi"), "utf8")).toBe("msi");
   });
 
