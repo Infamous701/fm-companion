@@ -463,9 +463,14 @@ describe("shownBestXi", () => {
     expect(shownBestXi(ready, "3|0|0|now|all", "4|0|0|pa|all")).toEqual({ state: "loading" });
     expect(shownBestXi(ready, null, "3|0|0|now|all")).toEqual({ state: "loading" });
   });
-  it("passes an error through", () => {
+  it("shows an error only for the settings it came from", () => {
     const err = { state: "error" as const, message: "x" };
-    expect(shownBestXi(err, null, "3|0|0|now|all")).toBe(err);
+    expect(shownBestXi(err, "3|0|0|now|all", "3|0|0|now|all")).toBe(err);
+    // switched to another Judge by, injured setting or scan: loading until the new request answers
+    expect(shownBestXi(err, "3|0|0|now|all", "3|0|0|pa|all")).toEqual({ state: "loading" });
+    expect(shownBestXi(err, "3|0|0|now|all", "3|0|0|now|fit")).toEqual({ state: "loading" });
+    expect(shownBestXi(err, "3|0|0|now|all", "4|0|0|now|all")).toEqual({ state: "loading" });
+    expect(shownBestXi(err, null, "3|0|0|now|all")).toEqual({ state: "loading" });
   });
   it("names the scan part of a key", () => {
     expect(bestXiScope("3|1|2|pa|fit")).toBe("3|1|2");

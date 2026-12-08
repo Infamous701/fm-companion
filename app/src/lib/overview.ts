@@ -530,10 +530,12 @@ export function bestXiScope(key: string): string {
   return key.split("|").slice(0, 3).join("|");
 }
 
-/** What the Best XI card shows: the XI for `key` once it is loaded; while another Judge by or injured setting of the
- *  same scan loads, the XI on screen, marked updating; otherwise (first load, a new scan) loading. */
+/** What the Best XI card shows: the XI (or the error) for `key` once it is loaded; while another Judge by or injured
+ *  setting of the same scan loads, the XI on screen, marked updating; otherwise (first load, a new scan, or an error
+ *  from other settings, which would otherwise show for a frame before the new request starts) loading. */
 export function shownBestXi(load: BestXiLoad, loadedFor: string | null, key: string): BestXiLoad {
-  if (load.state === "error" || loadedFor === key) return load;
+  if (loadedFor === key) return load;
+  if (load.state === "error") return { state: "loading" };
   if (load.state === "ready" && loadedFor !== null && bestXiScope(loadedFor) === bestXiScope(key)) {
     return { ...load, updating: true };
   }

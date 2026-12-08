@@ -91,7 +91,6 @@ Ranked. Pick from the top.
 ## 3. Bugs and minors
 
 ### Correctness
-- **Best XI error flash** — in `Squad.tsx` an error from an older switch/mode can show for one frame before the refetch.
 - **Empty targets message** — "Nobody matches these filters." shows whenever a filter is on, even if nobody beats the
   bar without them; a failed `squad_role` or `roles_at` shows as empty, not as an error; `isTargetFilters` does not
   check the 14-60 range.

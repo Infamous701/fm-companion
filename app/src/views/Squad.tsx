@@ -365,7 +365,12 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
         bestXiForRef.current = bestXiKey;
         setBestXiFor(bestXiKey);
       })
-      .catch((e) => !cancelled && setBestXi({ state: "error", message: message(e) }));
+      .catch((e) => {
+        if (cancelled) return;
+        setBestXi({ state: "error", message: message(e) });
+        // the error belongs to these settings (the ref stays, so coming back to them tries again)
+        setBestXiFor(bestXiKey);
+      });
     if (injured === "fit") {
       ask(false)
         .then((v) => {
