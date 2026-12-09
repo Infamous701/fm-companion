@@ -12,11 +12,7 @@ day or so, **L** several days.
 
 Ranked. Pick from the top.
 
-1. **Bug reporting from the app** (S–M) — a "Report a bug" / "Copy diagnostics" action (app version, FM version,
-   layout match, sanitized log lines; no personal data) opening the bug form in the public feedback repo
-   `Infamous701/fm-companion-feedback`, its fields (`app_version`, `fm_version`, `platform`, `layout`) prefilled through
-   the URL, the log lines copied to the clipboard. → `docs/superpowers/specs/2026-12-08-website-design.md`
-2. **Public Windows release** (L) — layouts are built into the exe and the NSIS installer builds (2026-12-09); left:
+1. **Public Windows release** (L) — layouts are built into the exe and the NSIS installer builds (2026-12-09); left:
    the clean-machine smoke test, the updater, signing, `LICENSE`, README for users. → `docs/release-plan.md`
 
 ## 2. Features (deferred)

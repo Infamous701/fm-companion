@@ -94,7 +94,7 @@ replacing anything; recording the DLL's size or hash in a layout, since Steam an
   - Add a `LICENSE` file (e.g., MIT or GPL-3.0).
   - Rewrite `README.md` for end users: feature overview, screenshots, download link, quick-start guide, FAQ (read-only memory safety, SmartScreen, save locations, game updates), and preserve credits for FMSuperScout, tdg6661, and edgardavids8.
 - [ ] **Supportability & issue triage**
-  - [ ] Add a **"Copy diagnostics"** / **"Open log folder"** action in the UI (app version, layout ID, game version, recent log lines — no personal data) for bug reports.
+  - [x] Add a **"Copy diagnostics"** / **"Open log folder"** action in the UI (app version, layout ID, game version, recent log lines — no personal data) for bug reports. Built 2026-12-09: Settings > Help (Report a bug opens the bug form with the versions filled in and copies the diagnostics; Copy; Open folder; a "What is copied" preview). `app/src-tauri/src/diagnostics.rs` leaves out the Windows user name, the home folder and the save's name.
   - [x] Add GitHub Issue templates (Bug report, New FM patch / layout request, Feature request) and PR template (added 2026-12-07 in `.github/ISSUE_TEMPLATE/` and `.github/pull_request_template.md`).
 - [ ] **Soft launch → v1.0**
   - Release `v0.9.0-beta` to a small group of testers (e.g., FM Discord, Sortitoutsi, `r/footballmanagergames`) to shake out Steam/Epic/Xbox Game Pass differences before tagging `v1.0.0`.

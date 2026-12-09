@@ -11,6 +11,16 @@ log_path: string,
  */
 db_size_mb: number, summary: DbSummary, };
 
+export type Diagnostics = { 
+/**
+ * The report, ready to paste.
+ */
+text: string, app_version: string, 
+/**
+ * The game and its version as the latest scan read them ("FM27 27.1.1.0"); `None` before any scan.
+ */
+game_version: string | null, };
+
 export type LayoutStatus = { 
 /**
  * The layout the latest scan used; `None` if there is no scan.

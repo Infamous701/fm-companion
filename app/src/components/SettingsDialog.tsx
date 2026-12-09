@@ -1,4 +1,7 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { api } from "../lib/api";
+import { bugReportUrl, copiedText } from "../lib/bugReport";
+import { copyText } from "../lib/clipboard";
 import { useApp } from "../lib/context";
 import { GENDERS, GENDER_CODES } from "../lib/gender";
 import { CURRENCIES, CURRENCY_CODES, WAGE_PERIODS, WAGE_PERIOD_CODES } from "../lib/money";
@@ -19,6 +22,76 @@ function Row({ title, hint, children }: { title: string; hint: string; children:
       </div>
       <div className="set-control">{children}</div>
     </div>
+  );
+}
+
+/**
+ * Help: report a bug on GitHub (the form opens with the versions filled in, and the diagnostics are copied to paste
+ * into it), copy the diagnostics alone, open the log's folder, and see exactly what would be copied.
+ */
+function HelpSection() {
+  const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async (f: () => Promise<string>) => {
+    setBusy(true);
+    try {
+      setNote({ text: await f(), bad: false });
+    } catch (e) {
+      setNote({ text: e instanceof Error ? e.message : String(e), bad: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const copy = async () => {
+    const d = await api.diagnostics();
+    setPreview(d.text);
+    return { d, copied: await copyText(d.text) };
+  };
+  return (
+    <section className="set-section" aria-label="Help">
+      <h3>Help</h3>
+      <Row title="Report a bug" hint="Opens the bug form on GitHub with the versions filled in, and copies the diagnostics for you to paste into it.">
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              const { d, copied } = await copy();
+              await api.openIssues(bugReportUrl(d.app_version, d.game_version));
+              return copiedText(true, copied);
+            })
+          }
+        >
+          Report a bug
+        </button>
+      </Row>
+      <Row title="Copy diagnostics" hint="The app's and the game's versions, the latest scan and the last lines of the app's log, without your user name, your folders or your save's name.">
+        <button type="button" className="btn" disabled={busy} onClick={() => run(async () => copiedText(false, (await copy()).copied))}>
+          Copy
+        </button>
+      </Row>
+      <Row title="Log folder" hint="Where the app keeps app.log, the record of its starts, scans and closes.">
+        <button type="button" className="btn" disabled={busy} onClick={() => run(async () => (await api.openLogFolder(), "The log folder is open."))}>
+          Open folder
+        </button>
+      </Row>
+      <p className={note?.bad ? "set-note bad" : "set-note"} role="status" aria-live="polite">
+        {note?.text}
+      </p>
+      <details
+        className="set-diag"
+        onToggle={(e) => {
+          if ((e.currentTarget as HTMLDetailsElement).open && preview === null) {
+            api.diagnostics().then((d) => setPreview(d.text), (err) => setPreview(String(err)));
+          }
+        }}
+      >
+        <summary>What is copied</summary>
+        <pre className="set-diag-text">{preview ?? "Reading…"}</pre>
+      </details>
+    </section>
   );
 }
 
@@ -154,6 +227,8 @@ export function SettingsDialog({ theme, onTheme, onClose }: { theme: ThemePrefs;
               </button>
             </Row>
           </section>
+
+          <HelpSection />
           </div>
         </>
       )}

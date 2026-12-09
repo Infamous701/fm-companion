@@ -6,6 +6,7 @@ import { beginLoad, endLoad } from "./loading";
 import { withTraitColumns } from "./traits";
 import type {
   AppSummary,
+  Diagnostics,
   AtPa,
   ClubProfile,
   ClubRow,
@@ -148,6 +149,12 @@ export const api = {
   /** The photo the game uses for this person, as a data URL; null when the game's pictures have none. */
   personPhoto: (uid: number) => call<string | null>("person_photo", { uid }),
   photosStatus: () => call<PhotosStatus>("photos_status"),
+  /** A report for a bug report, with the person's user name, home folder and save name left out. */
+  diagnostics: () => call<Diagnostics>("diagnostics_report"),
+  /** Opens the project's issues (only those) in the browser. */
+  openIssues: (url: string) => call<void>("open_issues", { url }),
+  /** Opens the folder that holds app.log. */
+  openLogFolder: () => call<void>("open_log_folder"),
   /** Opens the system's folder chooser; the folder picked, or null if the user cancelled. */
   photosPickFolder: () => call<string | null>("photos_pick_folder"),
   /** Uses this folder for pictures and remembers it; null goes back to finding it automatically. */

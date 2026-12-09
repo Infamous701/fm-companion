@@ -6,7 +6,7 @@
 //! 64-bit integers are exported as `number`: ts-rs would say `bigint`, but every value that reaches
 //! the UI fits in 53 bits and travels as a JSON number.
 
-use fm_app_lib::{AppSummary, FinishKind, LayoutStatus, PhotosSource, PhotosStatus, PictureKind, ScanFinished, ScanStatus};
+use fm_app_lib::{AppSummary, Diagnostics, FinishKind, LayoutStatus, PhotosSource, PhotosStatus, PictureKind, ScanFinished, ScanStatus};
 use fm_store::*;
 use ts_rs::{Config, TS};
 
@@ -17,6 +17,7 @@ fn generate() -> String {
     let decls = [
         // the command results
         AppSummary::decl(&cfg),
+        Diagnostics::decl(&cfg),
         LayoutStatus::decl(&cfg),
         ScanStatus::decl(&cfg),
         ScanFinished::decl(&cfg),

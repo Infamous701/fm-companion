@@ -4,6 +4,7 @@
 
 mod applog;
 mod close_guard;
+mod diagnostics;
 mod photos;
 mod sync;
 
@@ -21,6 +22,7 @@ use tauri::{Emitter, Manager};
 use ts_rs::TS;
 
 pub use applog::AppLog;
+pub use diagnostics::Diagnostics;
 pub use photos::{PhotosSource, PhotosStatus, PictureKind};
 pub use sync::{FinishKind, ScanFinished, ScanState, ScanStatus};
 
@@ -161,6 +163,51 @@ fn db<T>(r: fm_store::Result<T>) -> Result<T, String> {
 #[tauri::command]
 fn summary(state: tauri::State<AppState>) -> Result<AppSummary, String> {
     with_store(&state, |store| app_summary(store, &state.db_path, state.log.path()))
+}
+
+/// A report for a bug report: versions, the latest scan, the database and the last lines of `app.log`, with the
+/// person's user name, home folder and save name left out (`diagnostics`).
+#[tauri::command]
+fn diagnostics_report(state: tauri::State<AppState>) -> Diagnostics {
+    let log = std::fs::read_to_string(state.log.path()).unwrap_or_default();
+    let private = diagnostics::Private::from_env();
+    let guard = state.store.lock();
+    let (summary, size) = match guard.as_deref() {
+        Ok(Ok(store)) => match app_summary(store, &state.db_path, state.log.path()) {
+            Ok(s) => (Ok(s.summary), Some(s.db_size_mb)),
+            Err(e) => (Err(e), None),
+        },
+        Ok(Err(why)) => (Err(why.clone()), None),
+        Err(_) => (Err("the database lock was poisoned".to_string()), None),
+    };
+    diagnostics::report(env!("CARGO_PKG_VERSION"), summary.as_ref().map_err(String::as_str), size, &log, &private)
+}
+
+/// Opens the project's bug form (or another page of its issues) in the browser; any other address is refused.
+#[tauri::command]
+fn open_issues(url: String) -> Result<(), String> {
+    if !diagnostics::may_open(&url) {
+        return Err("only the project's issues page can be opened".into());
+    }
+    open_with_system(&url)
+}
+
+/// Opens the folder that holds `app.log` in the file manager.
+#[tauri::command]
+fn open_log_folder(state: tauri::State<AppState>) -> Result<(), String> {
+    let dir = state.log.path().parent().ok_or("the log has no folder")?;
+    open_with_system(&dir.display().to_string())
+}
+
+/// Hands an address or a folder to the system (Explorer on Windows, which opens a web address in the default browser).
+fn open_with_system(target: &str) -> Result<(), String> {
+    #[cfg(windows)]
+    let program = "explorer";
+    #[cfg(target_os = "macos")]
+    let program = "open";
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let program = "xdg-open";
+    std::process::Command::new(program).arg(target).spawn().map(|_| ()).map_err(|e| format!("cannot open {target}: {e}"))
 }
 
 #[tauri::command]
@@ -755,6 +802,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             summary,
+            diagnostics_report,
+            open_issues,
+            open_log_folder,
             layout_status_cmd,
             search_people,
             search_players,

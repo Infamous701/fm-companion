@@ -80,6 +80,7 @@ export const TIPS: Tip[] = [
   { id: "staff-top-jobs", added: "2026-11-26", text: "In a staff member's Top jobs card, switch between Best Role and Preferred, and click any job to highlight its key and preferable attributes." },
   { id: "staff-job-filters", added: "2026-11-27", text: "On the Staff screen, open Job in Filters to pick a job, switch between CA and PA rating, and filter by FM willing (10+, 15+, or 20)." },
   { id: "players-role-filter", added: "2026-11-22", text: "Filter and sort the Players list by any role: pick a position on the pitch in Ability to see its roles (and switch Match roles to Any for OR), use the Columns menu, or type e.g. role ap 17 in the search box." },
+  { id: "report-bug", added: "2026-12-09", text: "To report a bug, open Settings (Ctrl+,) and pick Report a bug under Help: the form opens on GitHub and the diagnostics are copied, ready to paste." },
   { id: "nav-shortcuts", added: "2026-11-28", text: "Press Alt+1 through Alt+6 to jump directly between Players, Staff, Clubs, Squad, Shortlists and Database." },
   { id: "squad-multi-role", added: "2026-11-28", text: "In Transfer targets on the Squad screen, toggle multiple role chips (or Any) to find players who fit any of those roles at the position." },
   { id: "theme-swatches", added: "2026-11-29", text: "In Settings (Ctrl+,) under Appearance, pick any theme swatch or turn on System (Auto) to pair your favourite Dark and Light themes." },
