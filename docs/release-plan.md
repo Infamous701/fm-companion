@@ -73,9 +73,9 @@ replacing anything; recording the DLL's size or hash in a layout, since Steam an
 ## Phase 3 — Trust, polish & launch prep
 
 - [x] **Public website** (built 2026-12-08, not deployed yet) — `site/` (Astro), deployed by `.github/workflows/site.yml`
-  to Cloudflare Pages at <https://fm-companion-4a8.pages.dev>; bug reports go to the public, issues-only repo
+  to Cloudflare Pages at <https://fmcompanion.pages.dev>; bug reports go to the public, issues-only repo
   `Infamous701/fm-companion-feedback`. Design: `docs/superpowers/specs/2026-12-08-website-design.md`.
-  - To go live: a free Cloudflare account, a Pages project `fm-companion` (Direct Upload), an API token with
+  - To go live: a free Cloudflare account, a Pages project `fmcompanion` (Direct Upload; `fm-companion.pages.dev` belongs to someone else), an API token with
     *Account → Cloudflare Pages → Edit* only, and repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`;
     then run the Website workflow by hand.
   - **Release flow with the site:** tag `vX.Y.Z` → `release.yml` builds a draft GitHub release (private, like the

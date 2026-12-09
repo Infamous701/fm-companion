@@ -21,7 +21,7 @@ reads the game, and has the installer, without needing a GitHub account or seein
 - Credits for FMSuperScout (MIT) and tdg6661 for the offsets (the project's rule for the README applies here too).
 - A changelog / "What's new" page, so testers see their reports led to fixes.
 - A "not affiliated with Sports Interactive or SEGA" line; no FM or SI logos or artwork.
-- Free to run: hosted at `https://fm-companion-4a8.pages.dev` (Cloudflare Pages).
+- Free to run: hosted at `https://fmcompanion.pages.dev` (Cloudflare Pages).
 
 ## Non-goals (for now)
 
@@ -160,7 +160,7 @@ markup and colours are the reference).
 
 - `site/` — Astro project with its own `package.json`, separate from `app/`.
 - `.github/workflows/site.yml` — on pushes to `main` touching `site/**`: build and `wrangler pages deploy` to the
-  `fm-companion` Pages project.
+  `fmcompanion` Pages project.
 - `.github/workflows/release.yml` is unchanged: it still makes a draft GitHub release in the private repo. When the
   owner publishes it (it stays private), `site.yml` runs, downloads the installers listed in `releases.json` from the
   private releases, checks the 25 MiB limit, hashes them, builds and deploys. A Pages deploy replaces every file, so

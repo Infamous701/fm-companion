@@ -1,6 +1,6 @@
 # FM companion
 
-Website (downloads, features, FAQ): <https://fm-companion-4a8.pages.dev>. Bug reports and feature requests:
+Website (downloads, features, FAQ): <https://fmcompanion.pages.dev>. Bug reports and feature requests:
 <https://github.com/Infamous701/fm-companion-feedback>.
 
 A local desktop companion for Football Manager. It reads the running game's database from

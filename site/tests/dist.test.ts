@@ -251,7 +251,7 @@ describe.skipIf(!built)("icons", () => {
       expect(text, page).toMatch(/<link rel="icon" type="image\/png" sizes="32x32" href="\/favicon-32.png"/);
       expect(text, page).toMatch(/<link rel="icon" type="image\/png" sizes="16x16" href="\/favicon-16.png"/);
       expect(text, page).toMatch(/<link rel="apple-touch-icon" sizes="180x180" href="\/apple-touch-icon.png"/);
-      expect(text, page).toContain('<meta property="og:image" content="https://fm-companion-4a8.pages.dev/og-image.png"');
+      expect(text, page).toContain('<meta property="og:image" content="https://fmcompanion.pages.dev/og-image.png"');
     }
   });
 
