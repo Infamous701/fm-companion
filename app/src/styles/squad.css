@@ -494,6 +494,10 @@
   cursor: pointer;
   transition: left var(--dur-slow) var(--ease-out), top var(--dur-slow) var(--ease-out), transform 140ms var(--ease-out), opacity var(--dur-med) var(--ease-out);
 }
+.squad-token:hover,
+.squad-token:focus-visible {
+  z-index: 3;
+}
 .squad-token:hover {
   transform: translate(-50%, -50%) scale(1.05);
 }
@@ -652,6 +656,24 @@
   .token-flag {
     width: 15px;
     height: 11px;
+  }
+}
+@container (max-width: 360px) {
+  .token-ring {
+    width: 30px;
+    height: 30px;
+  }
+  .token-name {
+    max-width: 66px;
+    font-size: 0.6rem;
+    line-height: 1.15;
+  }
+  .token-role {
+    font-size: 0.52rem;
+    line-height: 1.1;
+  }
+  .squad-token[data-other="true"] {
+    transform: translate(-50%, -50%) scale(0.78);
   }
 }
 .squad-side {
@@ -856,6 +878,7 @@
 .squad-token[data-other="true"]:hover,
 .squad-token[data-other="true"]:focus-visible,
 .squad-token[data-other="true"][data-selected="true"] {
+  z-index: 3;
   opacity: 1;
 }
 

@@ -99,9 +99,6 @@ Ranked. Pick from the top.
   memory (their in-progress object is flagged archived like a finished one; `first_season_comps`,
   `docs/season-stats.md`); unchecked from January, when calendar-year leagues roll over first.
 
-### Accessibility
-- Pitch: at the narrowest width a dim spot can be partly covered.
-
 ## 4. Open research and unchecked
 
 ### Open questions (game data)
