@@ -19,7 +19,7 @@ export function scrollEdges(scrollLeft: number, clientWidth: number, scrollWidth
 
 /** Distance in pixels for one click of the left/right scroll button (~55% of visible non-pinned area, min 220px). */
 /** Half the height of the scroll buttons, so a centred button never pokes above the table. */
-const HSCROLL_HALF = 22;
+const HSCROLL_HALF = 25;
 
 /**
  * Where the left/right scroll buttons are centred, in px from the top of the table box, given the height of the rows

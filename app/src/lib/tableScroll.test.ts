@@ -36,7 +36,7 @@ describe("hscrollCentre", () => {
     expect(hscrollCentre(700)).toBe(350);
   });
   it("keeps a button below the top of a tiny table", () => {
-    expect(hscrollCentre(30)).toBe(22);
+    expect(hscrollCentre(30)).toBe(25);
   });
   it("uses the box's middle until the rows are measured", () => {
     expect(hscrollCentre(0)).toBe("50%");

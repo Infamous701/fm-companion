@@ -337,21 +337,22 @@ table.list tbody tr.skeleton-row:hover td.pin {
   top: 50%;
   transform: translateY(-50%);
   z-index: 4;
-  width: 30px;
-  height: 44px;
+  /* easy to see over the rows: solid, the accent's border and arrow, a ring of the accent's soft tint */
+  width: 34px;
+  height: 50px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--border-strong);
-  background: color-mix(in srgb, var(--surface-2) 92%, transparent);
-  color: var(--text);
+  border: 1.5px solid var(--accent);
+  background: var(--surface-2);
+  color: var(--accent);
   font-size: var(--text-xl);
+  font-weight: 700;
   line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  opacity: 0.78;
-  box-shadow: var(--shadow);
-  transition: opacity 0.15s, background 0.15s, border-color 0.15s, transform 0.15s;
+  box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow);
+  transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.15s;
   backdrop-filter: blur(4px);
 }
 
@@ -366,10 +367,8 @@ table.list tbody tr.skeleton-row:hover td.pin {
 
 .table-hscroll:hover,
 .table-hscroll:focus-visible {
-  opacity: 1;
-  background: var(--surface-3, var(--surface-2));
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .table-hscroll:active {
