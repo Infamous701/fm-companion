@@ -1179,9 +1179,9 @@
   }
 }
 
-@media (max-width: 1200px) {
+@media (max-width: 1100px) {
   /* a narrow window: the top bar keeps the links, and drops what can be guessed (with the icons and the status's words
-     the bar needs about 1160px: narrower, the status and the gear went past the window's right edge) */
+     the bar needs about 1080px: narrower, the status and the gear went past the window's right edge) */
   .topnav {
     gap: 10px;
     padding: 0 12px;
@@ -1199,7 +1199,7 @@
   }
 }
 
-@media (max-width: 880px) {
+@media (max-width: 850px) {
   /* narrower still: the logo stays without its name, the links and the search box tighten, so the top bar is never
      wider than the window (it made every screen, and every drawer over it, scroll sideways) */
   .brand-name {
@@ -1235,6 +1235,12 @@
   }
 }
 
+/* the Database screen's button beside the game status: lit while that screen is open */
+.top-db[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 /* ---- the search box in the top bar ---- */
 
 .gsearch {
@@ -1256,9 +1262,9 @@
 }
 
 /* A wide window: the search box, at its full 720px, sits in the middle of the window itself, whatever the two ends
-   hold. The left end (logo and six links) needs about 790px, so this starts at 2300px; narrower, the box is centred
-   between the two ends (from 1600px it covered Shortlists and Database, and it shrank to 320px). */
-@media (min-width: 2300px) {
+   hold. The left end (logo and five links) needs about 660px, so this starts at 2080px; narrower, the box is centred
+   between the two ends (from 1600px it covered the last links, and it shrank to 320px). */
+@media (min-width: 2080px) {
   .topnav {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 720px minmax(0, 1fr);
