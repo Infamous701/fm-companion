@@ -467,6 +467,7 @@
 }
 .squad-token {
   position: absolute;
+  z-index: 2;
   transform: translate(-50%, -50%);
   display: flex;
   flex-direction: column;
@@ -834,6 +835,7 @@
 
 /* a position the tactic does not use: a dim spot that still takes a click */
 .squad-token[data-other="true"] {
+  z-index: 1;
   opacity: 0.75;
   /* a little smaller, so a dim spot close to a used token stays clear of it */
   transform: translate(-50%, -50%) scale(0.85);

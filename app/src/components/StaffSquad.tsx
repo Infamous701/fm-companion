@@ -531,7 +531,7 @@ export function StaffSquad({
                 {targetError ? (
                   <p className="field-error">{targetError}</p>
                 ) : targets === null ? (
-                  <p className="muted">Looking…</p>
+                  <p className="muted" aria-live="polite">Looking…</p>
                 ) : targets.length === 0 ? (
                   <p className="muted data-updating-target" data-refresh={targetsRefresh} data-updating={targetsUpdating ? "true" : undefined}>
                     No staff match these filters.

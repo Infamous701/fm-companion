@@ -7,6 +7,7 @@ import { formatWage } from "../lib/money";
 import { leagueRankText } from "../lib/overview";
 import { SQUAD_VIEWS, type SquadViewChoice } from "../lib/squad";
 import { roleCoverageCounts } from "../lib/staffSquad";
+import { tabForKey } from "../lib/tabs";
 
 export type SquadTab = "overview" | "players" | "analysis" | "staff";
 
@@ -74,10 +75,14 @@ export function SquadHeader({
       ] as [string, string][]).filter(([, v]) => v !== "")
     : [];
 
-  const onTabKey = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
-    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+  const onTabKey = (e: KeyboardEvent<HTMLButtonElement>, current: SquadTab) => {
+    const next = tabForKey(
+      TABS.map((t) => t.value),
+      current,
+      e.key,
+    );
+    if (!next) return;
     e.preventDefault();
-    const next = TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length].value;
     onTab(next);
     requestAnimationFrame(() => document.getElementById(`squad-tab-${next}`)?.focus());
   };
@@ -155,16 +160,17 @@ export function SquadHeader({
         </div>
         <div className="squad-head-bottom">
           <div className="squad-tabs" role="tablist" aria-label="Squad view">
-            {TABS.map((t, i) => (
+            {TABS.map((t) => (
               <button
                 key={t.value}
                 id={`squad-tab-${t.value}`}
                 type="button"
                 role="tab"
                 aria-selected={tab === t.value}
+                aria-controls={`squad-panel-${t.value}`}
                 tabIndex={tab === t.value ? 0 : -1}
                 onClick={() => onTab(t.value)}
-                onKeyDown={(e) => onTabKey(e, i)}
+                onKeyDown={(e) => onTabKey(e, t.value)}
               >
                 {t.label}
               </button>

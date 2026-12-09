@@ -498,7 +498,12 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
         onOpenPerson={(kind, uid) => setOpenPerson({ kind, uid })}
       />
       {overviewVisited && (
-        <div className={tab !== "overview" ? "squad-tab-pane squad-tab-hidden" : "squad-tab-pane"}>
+        <div
+          id="squad-panel-overview"
+          role="tabpanel"
+          aria-labelledby="squad-tab-overview"
+          className={tab !== "overview" ? "squad-tab-pane squad-tab-hidden" : "squad-tab-pane"}
+        >
           <SquadOverview
             view={view}
             overview={overview?.club_uid === view.club_uid ? overview : null}
@@ -527,7 +532,12 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
         <CompareTrayBar />
       </div>
       {analysisVisited && (
-        <div className={tab !== "analysis" ? "squad-tab-pane squad-tab-hidden" : "squad-tab-pane"}>
+        <div
+          id="squad-panel-analysis"
+          role="tabpanel"
+          aria-labelledby="squad-tab-analysis"
+          className={tab !== "analysis" ? "squad-tab-pane squad-tab-hidden" : "squad-tab-pane"}
+        >
           {analysisLoad.state === "loading" ? (
             <SquadAnalysisSkeleton />
           ) : analysisLoad.state === "error" ? (
@@ -565,7 +575,12 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
         </div>
       )}
       {staffVisited && (
-        <div className={tab !== "staff" ? "squad-tab-pane squad-tab-hidden" : "squad-tab-pane"}>
+        <div
+          id="squad-panel-staff"
+          role="tabpanel"
+          aria-labelledby="squad-tab-staff"
+          className={tab !== "staff" ? "squad-tab-pane squad-tab-hidden" : "squad-tab-pane"}
+        >
           {staffLoad.state === "loading" ? (
             <StaffSquadSkeleton />
           ) : staffLoad.state === "error" ? (
@@ -600,8 +615,14 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
           )}
         </div>
       )}
+      <div
+        id="squad-panel-players"
+        role="tabpanel"
+        aria-labelledby="squad-tab-players"
+        className={tab !== "players" ? "squad-tab-hidden" : undefined}
+      >
       {slot === null && other === null ? (
-        <div className={`squad-side squad-side-alone${tab !== "players" ? " squad-tab-hidden" : ""}`}>
+        <div className="squad-side squad-side-alone">
           <section className="card squad-notactic" role="note">
             <h3>Your tactic is not available</h3>
             <p className="muted">{view.tactic_note ?? NO_TACTIC_TEXT}</p>
@@ -613,7 +634,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
           </section>
         </div>
       ) : (
-        <div className={`squad-body squad-body-wide squad-tab-pane${tab !== "players" ? " squad-tab-hidden" : ""}`}>
+        <div className="squad-body squad-body-wide squad-tab-pane">
           <div className="data-updating-target" data-updating={squadUpdating ? "true" : undefined}>
           <SquadPitch
             slots={view.slots}
@@ -665,6 +686,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
           }}
         />
       )}
+      </div>
       {openPerson !== null && (
         <Drawer
           title={openPerson.kind === "staff" ? "Staff profile" : "Player profile"}
@@ -1095,7 +1117,7 @@ function SidePanels({
           ) : ready ? (
             <RankPanel position={position} note={`as ${role}`} depth={ready.rows} slots={view.slots} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} status={depthStatus} onStatus={onDepthStatus} order={depthOrder} orderDesc={depthOrderDesc} onOrder={chooseDepthOrder} rolePicker={rolePicker} onOpen={onOpen} updating={updating} />
           ) : (
-            <p className="muted">Looking…</p>
+            <p className="muted" aria-live="polite">Looking…</p>
           )
         ) : other ? (
           <RankPanel position={other.position} note="not in your formation" depth={other.depth} slots={view.slots} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} status={depthStatus} onStatus={onDepthStatus} order={depthOrder} orderDesc={depthOrderDesc} onOrder={chooseDepthOrder} rolePicker={rolePicker} onOpen={onOpen} updating={updating} />
@@ -1118,7 +1140,7 @@ function SidePanels({
             </p>
           </section>
         ) : (
-          <p className="muted">Looking…</p>
+          <p className="muted" aria-live="polite">Looking…</p>
         )}
       </div>
     </div>
