@@ -337,11 +337,12 @@ table.list tbody tr.skeleton-row:hover td.pin {
   top: 50%;
   transform: translateY(-50%);
   z-index: 4;
-  /* easy to see over the rows: solid, the accent's border and arrow, a ring of the accent's soft tint */
+  /* easy to see over the rows: solid, the accent's border and arrow. A whole-pixel border and no ring or blur: a
+     1.5px border drew unevenly at 125-150% display scaling, and a soft ring around it blurred the edge */
   width: 34px;
   height: 50px;
   border-radius: var(--radius-pill);
-  border: 1.5px solid var(--accent);
+  border: 2px solid var(--accent);
   background: var(--surface-2);
   color: var(--accent);
   font-size: var(--text-xl);
@@ -351,9 +352,8 @@ table.list tbody tr.skeleton-row:hover td.pin {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow);
+  box-shadow: var(--shadow);
   transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.15s;
-  backdrop-filter: blur(4px);
 }
 
 /* at the table's left edge, over the pinned Name column, as the right one is at its right edge */
