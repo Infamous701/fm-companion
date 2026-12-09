@@ -2,6 +2,8 @@ target/
 node_modules/
 dist/
 *.db
+# Extracted from tdg6661's Cheat Engine table: a local reference, not ours to publish.
+docs/field-map.xlsx
 *.db-wal
 *.db-shm
 *.db.bak*

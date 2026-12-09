@@ -11,9 +11,10 @@ Done: the repo is public and MIT; CI, the website deploy and the `Protect main` 
 work; the Dependabot alerts are cleared; bug reports moved to this repo's issues; every package declares MIT; the
 app carries the third-party licences (Settings > Help & About > Open-source licences). Still open, in order:
 
-1. Remove `docs/field-map.xlsx` (an extraction of tdg6661's FMCET Cheat Engine table, not ours to publish) from
-   the repo and its history; keep it locally, git-ignored.
-2. Archive `Infamous701/fm-companion-feedback` once this repo's issue forms are live.
+1. Done 2026-12-10: `docs/field-map.xlsx` (an extraction of tdg6661's FMCET Cheat Engine table, not ours to
+   publish) is git-ignored and gone from the history; the repo was recreated under the same name, since GitHub keeps
+   every pull request's commits (PRs #1 to #10 went with it). The private archive still has it.
+2. Done 2026-12-10: `Infamous701/fm-companion-feedback` is archived; its README points here.
 3. Clean-machine smoke test (Phase 1), including the Start Menu, taskbar and Add/Remove Programs icons.
 4. Pick the first version (e.g. `0.9.0-beta.1`), set it in `tauri.conf.json`, tag it, publish the draft release,
    then list it in `site/src/data/releases.json` with a changelog entry (Phase 3's release flow). That first run

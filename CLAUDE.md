@@ -9,7 +9,9 @@ staff and clubs. Windows first, Mac later.
 - `docs/design.md` — architecture, repository layout, scanner design, build order, risks.
 - `db/schema.sql` and `db/migrations/` — SQLite schema, currently version 36 (migrations 002–036).
 - `layouts/fm26-26.3.json`, `layouts/fm27-27.0.json`, `layouts/fm27-27.1.json`, `layouts/fm27-27.2.json` — game memory layouts (offsets as data).
-- `docs/field-map.xlsx` — reference list of game fields. Only rows marked "Known" have offsets.
+- `docs/field-map.xlsx` — reference list of game fields. Only rows marked "Known" have offsets. Local only and
+  git-ignored: it is extracted from tdg6661's FMCET Cheat Engine table, which is not ours to publish (removed from the
+  public repo and its history on 2026-12-10). Never commit it.
 - `docs/verification.md` — what has been checked against the game, and what has not.
 - `docs/backlog.md` — everything deferred, open, unchecked, skipped or decided against, and what each needs.
 

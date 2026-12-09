@@ -56,7 +56,7 @@ fm-companion/
     schema.sql               Version 1 schema
     migrations/
   docs/
-    field-map.xlsx           Reference extracted from the Cheat Engine table
+    field-map.xlsx           Reference extracted from the Cheat Engine table (local only, git-ignored)
     repin-guide.md           How to verify offsets after a game patch
   .github/workflows/         ci.yml runs the tests on Windows (built, #25); build and release for Windows and Mac not yet
 ```

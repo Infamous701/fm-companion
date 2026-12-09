@@ -9,7 +9,7 @@ All memory inspection is strictly read-only. Never write to game memory, never i
 
 ## 1. Check Existing References First
 
-- `docs/field-map.xlsx` — known vs. unmapped game fields.
+- `docs/field-map.xlsx` — known vs. unmapped game fields (local only, git-ignored; never commit it).
 - `layouts/fm27-*.json` — existing offsets, `class_names` (MSVC RTTI), `abi`, `verified`, and `unverified_keys`.
 - `docs/verification.md` — what has already been verified against the game.
 - Published clean-room reference: FMSuperScout (`core/Fields.cs`, MIT).

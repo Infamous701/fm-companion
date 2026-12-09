@@ -20,7 +20,7 @@ Read these before making architectural or data-model changes:
 3. **No hardcoded offsets in Rust**: Every offset comes from a layout file in `layouts/`.
 4. **Atomic scans**: A failed or partial scan must leave the SQLite database unchanged.
 5. **Testable memory layer**: Keep `fm-memory` behind a trait so `fm-scan` stays unit-testable against fake memory images.
-6. **Clean-room references**: Do not decode or decompile encoded Cheat Engine table scripts. Use published references (FMSuperScout, MIT) and `docs/field-map.xlsx`. Keep credits for FMSuperScout and tdg6661 in `README.md`.
+6. **Clean-room references**: Do not decode or decompile encoded Cheat Engine table scripts. Use published references (FMSuperScout, MIT) and `docs/field-map.xlsx` (local only, git-ignored: extracted from tdg6661's Cheat Engine table, never commit it). Keep credits for FMSuperScout and tdg6661 in `README.md`.
 7. **Protect `fm-companion.db`**: Never run experimental scans or automated UI tests directly against the root `fm-companion.db`. Always use a copy via `--db <copy>` or `FM_DB=<copy>`.
 
 ## Working Agreement
