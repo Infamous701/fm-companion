@@ -59,7 +59,7 @@ function HelpSection() {
           onClick={() =>
             run(async () => {
               const { d, copied } = await copy();
-              await api.openIssues(bugReportUrl(d.app_version, d.game_version));
+              await api.openIssues(bugReportUrl(d.app_version, d.game_version, d.layout_exact));
               return copiedText(true, copied);
             })
           }

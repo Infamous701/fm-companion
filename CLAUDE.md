@@ -168,11 +168,11 @@ staff and clubs. Windows first, Mac later.
   Configs are searched 8 levels deep (logo packs nest deeper than face packs). Real-folder check:
   `cargo test -p fm-app --release --lib photos::tests::real_graphics -- --ignored --nocapture`.
 - The app writes `app.log` (start, window close, exit, panics) to `%APPDATA%\dev.fmcompanion.app\`.
-  Settings > Help reports bugs (2026-12-09): Report a bug opens the GitHub bug form (`.github/ISSUE_TEMPLATE/bug_report.yml`,
-  versions filled in by `lib/bugReport.ts`) and copies the diagnostics; Copy diagnostics; Open folder (the log's); a
+  Settings > Help reports bugs (2026-12-09): Report a bug opens the bug form in the public feedback repo `Infamous701/fm-companion-feedback` (`bug_report.yml`;
+  versions and the banner question filled in by `lib/bugReport.ts`, the platform left to the person) and copies the diagnostics; Copy diagnostics; Open folder (the log's); a
   "What is copied" preview. The report (`diagnostics_report`, `app/src-tauri/src/diagnostics.rs`) has the app's and the
   game's versions, the layout match, the latest scan, the database and the last 60 log lines, with the Windows user name,
-  the home folder and the save's name left out; `open_issues` opens only the project's issues address.
+  the home folder and the save's name left out; `open_issues` opens only the feedback repo's issues address.
   It asks "Close FM Companion?" before the window closes (`components/CloseConfirm.tsx`, `app/src-tauri/src/close_guard.rs`:
   the window arms the guard once it is listening and the `confirm_close` setting is on; a close it does not answer
   within 2 s goes ahead, so a hung page cannot hold the app open; "Don't ask again", or Settings > Window > Ask before

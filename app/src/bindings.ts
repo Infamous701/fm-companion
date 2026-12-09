@@ -19,7 +19,11 @@ text: string, app_version: string,
 /**
  * The game and its version as the latest scan read them ("FM27 27.1.1.0"); `None` before any scan.
  */
-game_version: string | null, };
+game_version: string | null, 
+/**
+ * Whether the latest scan's layout matched the game exactly (no amber "New game version" banner); `None` before any scan.
+ */
+layout_exact: boolean | null, };
 
 export type LayoutStatus = { 
 /**
