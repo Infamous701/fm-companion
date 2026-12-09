@@ -201,7 +201,12 @@ impl Store {
         // The candidates: with one role, every player's row in it; with 2+ roles or none, each player's best role
         // among the allowed set (the first by effective score, then by role name).
         let (source, role_clause, role_param, extra_roles): (String, &str, Option<&str>, &[&str]) = match effective_roles.as_slice() {
-            [single] => ("player_role r".to_string(), "AND r.role = ?3", Some(*single), &[]),
+            [single] => (
+                "player_role r JOIN player_position pp ON pp.person_uid = r.person_uid AND pp.position = r.position AND pp.rating >= ?1".to_string(),
+                "AND r.role = ?3",
+                Some(*single),
+                &[],
+            ),
             [] => (
                 format!(
                     "(SELECT x.person_uid, x.position, x.role, x.score, x.score_at_pa, x.score_forecast FROM
@@ -276,7 +281,6 @@ impl Store {
         };
         let from_where = format!(
             "FROM {source}
-             JOIN player_position pp ON pp.person_uid = r.person_uid AND pp.position = r.position AND pp.rating >= ?1
              JOIN player pl ON pl.person_uid = r.person_uid
              JOIN person pe ON pe.person_uid = r.person_uid
              LEFT JOIN contract c ON c.person_uid = r.person_uid
