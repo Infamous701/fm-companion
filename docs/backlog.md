@@ -3,8 +3,7 @@
 What is open: wanted and not built, bugs, unchecked, parked, or decided against. Finished work is not kept here (see
 git history and `CLAUDE.md`). Detail lives in the linked docs; each entry here is a line or two.
 
-Last updated 2026-12-08 (reorganized: done items and the changelog removed; out-of-possession evidence moved to
-`docs/roles-oop.md`, layout delivery to `docs/release-plan.md`).
+Last updated 2026-12-09 (cleaned up finished Section 3 items; Season stats in Players and Condition/sharpness moved to post-release).
 
 **Format:** **Title** (size) — what is needed. → where the detail is. Sizes are rough: **S** an hour or two, **M** a
 day or so, **L** several days.
@@ -13,28 +12,30 @@ day or so, **L** several days.
 
 Ranked. Pick from the top.
 
-1. **Season stats in the Players list** (M) — stage 3 of the season stats work: Players columns and filters for the
-   detailed statistics stored since schema version 34 (xG, xA, minutes, key passes, tackles, per-90 values), ranked
-   only with at least 30% of the most minutes in the squad (never under 90); perhaps xG and minutes on Top Performers.
-   Stages 1 (storage) and 2 (the profile's Stats tab) are built, and seasons are dated by each country's calendar
-   (schema version 35; January to June not yet checked in a save, `docs/verification.md`). → `docs/season-stats.md`
-   Plan (explained 2026-12-08, deferred by the user): about 20 fields as this / last season pairs (minutes, xG, xG/90,
-   shots/90, dribbles/90, xA/90, key passes/90, chances created/90, pass %, progressive passes/90, tackles won/90,
-   interceptions/90, headers won %, possession won/90, distance/90, sprints/90; keepers: save %, xG prevented/90,
-   clean sheets); per-90 blank below 30% of the most minutes at his club (never under 90); grouped like the Stats tab
-   in the filter panel, short search-box names (`xg90 0.4-`), a "Season stats" column set; a per-player, per-season
-   totals table written by the scan (v36, ~10 MB) so sorting 213k players stays fast. Open: all 34 or ~20, both
-   seasons or this one only, club or league minutes for the 30%.
-2. **Condition and match sharpness** (M) — both are scanned and stored since schema version 36 (`player.condition`,
-   `player.match_sharpness`, 0-10000; 2026-12-08), not shown anywhere yet (the user's choice); sharpness verified against the game 2026-12-08. Left:
-   Players filters/columns, the profile and Squad Depth (FM shows words: Severely lacking / Lacking / Match fit). Jadedness (`+0x25A`) is in
-   `docs/verification.md`.
-3. **Bug reporting from the app** (S–M) — a "Report a bug" / "Copy diagnostics" action (app version, FM version,
+1. **Bug reporting from the app** (S–M) — a "Report a bug" / "Copy diagnostics" action (app version, FM version,
    layout match, sanitized log lines; no personal data) opening the GitHub bug template. → `docs/release-plan.md` Phase 3
-4. **Public Windows release** (L) — bundling, `layouts/` as resources (or embedded), the updater, signing, `LICENSE`,
+2. **Public Windows release** (L) — bundling, `layouts/` as resources (or embedded), the updater, signing, `LICENSE`,
    README for users. → `docs/release-plan.md`
 
 ## 2. Features (deferred)
+
+### Post-release
+- **Season stats in the Players list** (M) — stage 3 of the season stats work: Players columns and filters for the
+  detailed statistics stored since schema version 34 (xG, xA, minutes, key passes, tackles, per-90 values), ranked
+  only with at least 30% of the most minutes in the squad (never under 90); perhaps xG and minutes on Top Performers.
+  Stages 1 (storage) and 2 (the profile's Stats tab) are built, and seasons are dated by each country's calendar
+  (schema version 35; January to June not yet checked in a save, `docs/verification.md`). → `docs/season-stats.md`
+  Plan (explained 2026-12-08, deferred by the user): about 20 fields as this / last season pairs (minutes, xG, xG/90,
+  shots/90, dribbles/90, xA/90, key passes/90, chances created/90, pass %, progressive passes/90, tackles won/90,
+  interceptions/90, headers won %, possession won/90, distance/90, sprints/90; keepers: save %, xG prevented/90,
+  clean sheets); per-90 blank below 30% of the most minutes at his club (never under 90); grouped like the Stats tab
+  in the filter panel, short search-box names (`xg90 0.4-`), a "Season stats" column set; a per-player, per-season
+  totals table written by the scan (v36, ~10 MB) so sorting 213k players stays fast. Open: all 34 or ~20, both
+  seasons or this one only, club or league minutes for the 30%.
+- **Condition and match sharpness** (M) — both are scanned and stored since schema version 36 (`player.condition`,
+  `player.match_sharpness`, 0-10000; 2026-12-08), not shown anywhere yet (the user's choice); sharpness verified
+  against the game 2026-12-08. Left: Players filters/columns, the profile and Squad Depth (FM shows words: Severely
+  lacking / Lacking / Match fit). Jadedness (`+0x25A`) is in `docs/verification.md`.
 
 ### Players list
 - **Per-attribute "at PA" columns and filters** (M) — e.g. finishing at PA 17+; needs projected attributes stored per
@@ -94,23 +95,12 @@ Ranked. Pick from the top.
 - **Season stats edge cases** — a same-size stale `player_stats_hist_dt.cmt` would read as wrong numbers (only caught
   when over 10% of offsets miss); a player loaned out last season has his loan club's line under that club;
   continental and international competition `kind` values not seen yet (any non-zero counts as competitive).
+  In a new save's first season, competitions without season dates (youth, reserve, international) are not read from
+  memory (their in-progress object is flagged archived like a finished one; `first_season_comps`,
+  `docs/season-stats.md`); unchecked from January, when calendar-year leagues roll over first.
 
 ### Accessibility
-- Transfer-target limits: an invalid limit leaves the text and alert up, no `aria-invalid` / `aria-describedby`; one
-  error slot is shared by the age and money boxes.
-- The Depth | Transfer targets switch is not a tablist; "Looking…" has no `aria-live`.
-- The Squad tabs have no Home/End keys and no `aria-controls` / `tabpanel` wiring.
-- Pitch: tab order puts dim spots before the XI; at the narrowest width a dim spot can be partly covered.
-
-### Test gaps
-- Squad targets: women's club with male candidates, the PA view with limits, no manager club, limit 0 or over 200,
-  staff on top wage, month/year wage conversion in `limitFromText`, exact age / Wonderkid / contract-expiry boundaries
-  in the store tests.
-
-### Code quality
-- `score_formation` in `squad_analysis.rs` takes nine positional arguments (clippy `too_many_arguments`); group them.
-- `.ov-grid` height is `calc(100vh - 266px)`, coupled to the header's height; derive it from the layout.
-- The role-less Squad options query joins the 15+ rating twice.
+- Pitch: at the narrowest width a dim spot can be partly covered.
 
 ## 4. Open research and unchecked
 
