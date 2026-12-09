@@ -49,6 +49,14 @@ jobs:
       - name: Rust workspace tests
         run: cargo test --workspace
 
+      # The licences shown in Settings > Help & About, rebuilt from the dependencies this
+      # build uses (the committed file can lag behind a Dependabot bump).
+      - name: Third-party notices
+        shell: pwsh
+        run: |
+          cargo install cargo-about --locked --features cli --version 0.9.3
+          node scripts/third-party-notices.mjs
+
       # Layouts are built into the exe (crates/fm-layout/build.rs) and bundling is
       # on in tauri.conf.json. Before the first public tag, finish the clean-machine
       # smoke test in docs/release-plan.md Phase 1.

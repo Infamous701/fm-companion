@@ -178,11 +178,11 @@ staff and clubs. Windows first, Mac later.
   Configs are searched 8 levels deep (logo packs nest deeper than face packs). Real-folder check:
   `cargo test -p fm-app --release --lib photos::tests::real_graphics -- --ignored --nocapture`.
 - The app writes `app.log` (start, window close, exit, panics) to `%APPDATA%\dev.fmcompanion.app\`.
-  Settings > Help & About reports bugs (2026-12-09): Report a bug opens the bug form in the public feedback repo `Infamous701/fm-companion-feedback` (`bug_report.yml`;
+  Settings > Help & About reports bugs (2026-12-09): Report a bug opens the bug form in this repo's issues (`.github/ISSUE_TEMPLATE/bug_report.yml`; the separate feedback repo `Infamous701/fm-companion-feedback` was retired 2026-12-09;
   versions and the banner question filled in by `lib/bugReport.ts`, the platform left to the person) and copies the diagnostics; Copy diagnostics; Open folder (the log's); a
   "What is copied" preview. The report (`diagnostics_report`, `app/src-tauri/src/diagnostics.rs`) has the app's and the
   game's versions, the layout match, the latest scan, the database and the last 60 log lines, with the Windows user name,
-  the home folder and the save's name left out; `open_issues` opens only the feedback repo's issues address.
+  the home folder and the save's name left out; `open_issues` opens only this repo's issues address. Help & About also has a Licence line and an "Open-source licences" fold-out showing `app/src-tauri/THIRD-PARTY-NOTICES.txt` (embedded; `third_party_notices` command), written by `node scripts/third-party-notices.mjs` (cargo-about with `licenses/about.toml` / `about.hbs`, the app's npm production packages, FMSuperScout's MIT notice) and rebuilt by every release build; rerun it after changing dependencies.
   It asks "Close FM Companion?" before the window closes (`components/CloseConfirm.tsx`, `app/src-tauri/src/close_guard.rs`:
   the window arms the guard once it is listening and the `confirm_close` setting is on; a close it does not answer
   within 2 s goes ahead, so a hung page cannot hold the app open; "Don't ask again", or Settings > General > Ask before
@@ -235,7 +235,7 @@ staff and clubs. Windows first, Mac later.
   - **Profiles, Compare & Performance:** Player profiles and Player compare both have the 3-way `CA | Forecast | PA` switch; Staff compare has `CA | PA`. Startup auto-scan skips when the Local `.fm` save file and in-game date match the last scan; schema v23 uses incremental diff writes for player attributes, positions, and roles; a slim global loading bar sits under the top navigation bar. The app enters automatically once the database and settings load.
 - Public website (2026-12-08): `site/`, an Astro static site (features and changelog as Markdown, downloads from
   `site/src/data/releases.json`), deployed by `.github/workflows/site.yml` to Cloudflare Pages
-  (<https://fmcompanion.pages.dev>); bug reports go to the public issues-only repo `Infamous701/fm-companion-feedback`.
+  (<https://fmcompanion.pages.dev>); bug reports go to this repo's issues (the footer also links the source code and credits the OFL fonts).
   `cd site && npm run build && npm test`. Design: `docs/superpowers/specs/2026-12-08-website-design.md`; the release
   flow is in `docs/release-plan.md` Phase 3. Keep the site's feature copy and FAQ true of the app as built.
 - Parked: `fm-input` (milestone 5, "Open in FM", parked 2026-11-28) and Mac support (milestone 3, no Mac; see `docs/macos.md`). Public Windows release checklist: `docs/release-plan.md`.

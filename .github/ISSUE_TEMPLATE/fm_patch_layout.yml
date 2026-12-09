@@ -1,12 +1,17 @@
-name: New FM patch / layout update
-description: Report a new Football Manager update or "New game version" layout warning
+name: Football Manager update / "New game version"
+description: Football Manager updated and FM Companion shows the amber "New game version" banner or can't read the game
 labels: ["layout"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        After a game update the app may need an update too. Tell us which version you're on. **This issue will be public.**
+
   - type: input
     id: fm_version
     attributes:
       label: New Football Manager version
-      placeholder: e.g. 27.2.0.0
+      placeholder: e.g. 27.2.0
     validations:
       required: true
 
@@ -21,11 +26,17 @@ body:
     validations:
       required: true
 
+  - type: input
+    id: app_version
+    attributes:
+      label: FM Companion version
+      placeholder: e.g. 0.9.0-beta.1
+
   - type: textarea
     id: details
     attributes:
-      label: What broke or changed?
-      description: Include the amber banner message, any scan errors, or `fm-cli diagnose` output if available.
+      label: What do you see?
+      description: The banner's text (its Details / Copy button gives the technical reason), and whether lists look wrong.
       render: text
     validations:
       required: true

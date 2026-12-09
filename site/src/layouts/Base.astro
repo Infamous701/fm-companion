@@ -1,7 +1,7 @@
 ---
 /** Every page's frame: head, header with the main links, footer with feedback links, credits and the disclaimer. */
 import "../styles/site.css";
-import { feedbackUrl } from "../lib/links";
+import { SOURCE_URL, feedbackUrl } from "../lib/links";
 
 interface Props {
   title: string;
@@ -68,6 +68,7 @@ const pageTitle = title === "FM Companion" ? title : `${title} · FM Companion`;
           <a href={feedbackUrl("feature")}>Request a feature</a>
           <a href="/changelog">What's new</a>
           <a href="/faq">FAQ</a>
+          <a href={SOURCE_URL}>Source code</a>
         </div>
         <h2>Credits</h2>
         <ul>
@@ -79,9 +80,14 @@ const pageTitle = title === "FM Companion" ? title : `${title} · FM Companion`;
             The base list of each role's key and preferable attributes comes from <strong>edgardavids8</strong>, "FM26:
             Important Attributes for Every Role", on sortitoutsi.net.
           </li>
+          <li>
+            Fonts: Hanken Grotesk, Sofia Sans Condensed and Caveat, under the
+            <a href="https://openfontlicense.org">SIL Open Font License 1.1</a>.
+          </li>
         </ul>
         <p>
-          FM Companion is a fan-made tool. It is not affiliated with Sports Interactive or SEGA. Football Manager is a
+          FM Companion is free and open source (<a href={SOURCE_URL + "/blob/main/LICENSE"}>MIT licence</a>). It is a
+          fan-made tool, not affiliated with Sports Interactive or SEGA. Football Manager is a
           trademark of Sports Interactive.
         </p>
       </div>

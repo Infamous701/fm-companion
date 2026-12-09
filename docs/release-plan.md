@@ -5,6 +5,25 @@ Target: Public Windows release (macOS tracked separately in `docs/macos.md`).
 
 This checklist covers everything needed to take **FM Companion** from a working developer build to a public Windows release.
 
+## Before the first public release (audit 2026-12-09)
+
+Done: the repo is public and MIT; CI, the website deploy and the `Protect main` ruleset (required `test` check)
+work; the Dependabot alerts are cleared; bug reports moved to this repo's issues; every package declares MIT; the
+app carries the third-party licences (Settings > Help & About > Open-source licences). Still open, in order:
+
+1. Remove `docs/field-map.xlsx` (an extraction of tdg6661's FMCET Cheat Engine table, not ours to publish) from
+   the repo and its history; keep it locally, git-ignored.
+2. Archive `Infamous701/fm-companion-feedback` once this repo's issue forms are live.
+3. Clean-machine smoke test (Phase 1), including the Start Menu, taskbar and Add/Remove Programs icons.
+4. Pick the first version (e.g. `0.9.0-beta.1`), set it in `tauri.conf.json`, tag it, publish the draft release,
+   then list it in `site/src/data/releases.json` with a changelog entry (Phase 3's release flow). That first run
+   also creates `/updates/latest.json`; the updater with `installMode: currentUser` is proven by the second release.
+5. Rewrite `README.md` for players (Phase 3), and keep the website's copy and FAQ true of the release.
+6. Optional: scan the real `fm-companion.db` with 27.2.
+
+Kept, the user's choice (2026-12-09): the website screenshots show real player photos and club, league and nation
+logos from the user's installed graphics packs.
+
 ---
 
 ## Phase 1 — Installable Windows build (must-have)
@@ -111,10 +130,10 @@ replacing anything; recording the DLL's size or hash in a layout, since Steam an
 
 ## Phase 3 — Trust, polish & launch prep
 
-- [x] **Public website** (built 2026-12-08, not deployed yet) — `site/` (Astro), deployed by `.github/workflows/site.yml`
-  to Cloudflare Pages at <https://fmcompanion.pages.dev>; bug reports go to the public, issues-only repo
-  `Infamous701/fm-companion-feedback`. Design: `docs/superpowers/specs/2026-12-08-website-design.md`.
-  - To go live: a free Cloudflare account, a Pages project `fmcompanion` (Direct Upload; `fm-companion.pages.dev` belongs to someone else), an API token with
+- [x] **Public website** (built 2026-12-08, live 2026-12-09, Astro 7 since 2026-12-09) — `site/` (Astro), deployed by
+  `.github/workflows/site.yml` to Cloudflare Pages at <https://fmcompanion.pages.dev>; bug reports go to this repo's
+  issues (until 2026-12-09 to the issues-only repo `Infamous701/fm-companion-feedback`, made while the code was private). Design: `docs/superpowers/specs/2026-12-08-website-design.md`.
+  - Set up (done 2026-12-09): a free Cloudflare account, a Pages project `fmcompanion` (Direct Upload; `fm-companion.pages.dev` belongs to someone else), an API token with
     *Account → Cloudflare Pages → Edit* only, and repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`;
     then run the Website workflow by hand.
   - **Release flow with the site:** tag `vX.Y.Z` → `release.yml` builds a draft GitHub release → publish the
@@ -129,10 +148,14 @@ replacing anything; recording the DLL's size or hash in a layout, since Steam an
   - **Public beta**: Ship unsigned on GitHub Releases with a clear README note explaining the Windows SmartScreen "More info → Run anyway" prompt.
   - **v1.0**: Configure **Azure Trusted Signing** (or an OV/EV code-signing certificate) in `.github/workflows/release.yml` so SmartScreen warnings are eliminated.
 - [ ] **License & user-facing documentation**
-  - Add a `LICENSE` file (e.g., MIT or GPL-3.0).
+  - [x] `LICENSE` (MIT, 2026-12-09); `license = "MIT"` in every crate and npm package; third-party notices in
+    `app/src-tauri/THIRD-PARTY-NOTICES.txt` (`scripts/third-party-notices.mjs`: cargo-about for the Rust crates,
+    accepted licences in `licenses/about.toml`, all permissive plus MPL-2.0 for five Tauri crates used unmodified;
+    the app's npm production packages, including the OFL fonts; FMSuperScout's MIT notice), shown in the app and
+    rebuilt by `release.yml`. The website's footer credits its OFL fonts and links the source.
   - Rewrite `README.md` for end users: feature overview, screenshots, download link, quick-start guide, FAQ (read-only memory safety, SmartScreen, save locations, game updates), and preserve credits for FMSuperScout, tdg6661, and edgardavids8.
 - [ ] **Supportability & issue triage**
   - [x] Add a **"Copy diagnostics"** / **"Open log folder"** action in the UI (app version, layout ID, game version, recent log lines — no personal data) for bug reports. Built 2026-12-09: Settings > Help & About (Report a bug opens the bug form with the versions filled in and copies the diagnostics; Copy; Open folder; a "What is copied" preview). `app/src-tauri/src/diagnostics.rs` leaves out the Windows user name, the home folder and the save's name.
-  - [x] Add GitHub Issue templates (Bug report, New FM patch / layout request, Feature request) and PR template (added 2026-12-07 in `.github/ISSUE_TEMPLATE/` and `.github/pull_request_template.md`).
+  - [x] Add GitHub Issue templates (Bug report, New FM patch / layout request, Feature request) and PR template (added 2026-12-07 in `.github/ISSUE_TEMPLATE/` and `.github/pull_request_template.md`; replaced 2026-12-09 by the feedback repo's newer forms, which the app's Report a bug fills in by field id).
 - [ ] **Soft launch → v1.0**
   - Release `v0.9.0-beta` to a small group of testers (e.g., FM Discord, Sortitoutsi, `r/footballmanagergames`) to shake out Steam/Epic/Xbox Game Pass differences before tagging `v1.0.0`.

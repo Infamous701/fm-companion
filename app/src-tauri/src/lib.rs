@@ -215,6 +215,13 @@ async fn update_install(app: tauri::AppHandle) -> Result<bool, String> {
     result
 }
 
+/// The licences of the open-source software built into the app (`THIRD-PARTY-NOTICES.txt`, written by
+/// `scripts/third-party-notices.mjs`), for Settings > Help & About.
+#[tauri::command]
+fn third_party_notices() -> &'static str {
+    include_str!("../THIRD-PARTY-NOTICES.txt")
+}
+
 /// Opens the project's bug form (or another page of its issues) in the browser; any other address is refused.
 #[tauri::command]
 fn open_issues(url: String) -> Result<(), String> {
@@ -859,6 +866,7 @@ pub fn run() {
             diagnostics_report,
             open_issues,
             open_log_folder,
+            third_party_notices,
             update_check,
             update_install,
             layout_status_cmd,

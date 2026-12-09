@@ -154,6 +154,8 @@ export const api = {
   photosStatus: () => call<PhotosStatus>("photos_status"),
   /** A report for a bug report, with the person's user name, home folder and save name left out. */
   diagnostics: () => call<Diagnostics>("diagnostics_report"),
+  /** The licences of the open-source software built into the app, as one text. */
+  thirdPartyNotices: () => call<string>("third_party_notices"),
   /** Opens the project's issues (only those) in the browser. */
   openIssues: (url: string) => call<void>("open_issues", { url }),
   /** The newer version the website offers, or null when this is the newest. */

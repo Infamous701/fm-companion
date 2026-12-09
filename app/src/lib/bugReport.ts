@@ -2,11 +2,11 @@
 // person would otherwise have to look up filled in. The diagnostics themselves are copied, not put in the address (it
 // would be too long, and the person should see what they post).
 
-/** The feedback repo's issues; the app opens nothing else (the Rust side checks it too, `diagnostics::may_open`). */
-export const ISSUES_URL = "https://github.com/Infamous701/fm-companion-feedback/issues/";
+/** The project's issues (the code repo); the app opens nothing else (the Rust side checks it too, `diagnostics::may_open`). */
+export const ISSUES_URL = "https://github.com/Infamous701/fm-companion/issues/";
 
 /**
- * The bug form (`bug_report.yml` in `Infamous701/fm-companion-feedback`), filled in by its field ids: the app's
+ * The bug form (`bug_report.yml` in `Infamous701/fm-companion`), filled in by its field ids: the app's
  * version, the game's version, and `layout`, its question whether the amber "New game version" banner showed (an
  * exact layout match means no banner). Without a scan the game's version and the banner are left for the person.
  * The platform (Steam, Xbox, Epic) is left for the person too: the app does not know it.

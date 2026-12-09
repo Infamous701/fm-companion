@@ -4,6 +4,7 @@ description = "Read-only process memory access behind a trait, with a fake image
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [dependencies]
 thiserror.workspace = true

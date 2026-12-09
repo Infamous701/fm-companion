@@ -10,8 +10,8 @@ use ts_rs::TS;
 /// How many of the log's last lines go in the report.
 pub const LOG_LINES: usize = 60;
 
-/// The only address the app opens a browser at: the issues of the public feedback repo (bug reports go there, not to the code repo).
-pub const ISSUES_URL: &str = "https://github.com/Infamous701/fm-companion-feedback/issues/";
+/// The only address the app opens a browser at: the issues of the public code repo, where bug reports go.
+pub const ISSUES_URL: &str = "https://github.com/Infamous701/fm-companion/issues/";
 
 #[derive(Debug, Clone, Serialize, TS)]
 pub struct Diagnostics {
@@ -283,9 +283,9 @@ mod tests {
 
     #[test]
     fn only_the_projects_issues_may_be_opened() {
-        assert!(may_open("https://github.com/Infamous701/fm-companion-feedback/issues/new?template=bug_report.yml&app_version=0.1.0"));
+        assert!(may_open("https://github.com/Infamous701/fm-companion/issues/new?template=bug_report.yml&app_version=0.1.0"));
         assert!(!may_open("https://example.com/"));
-        assert!(!may_open("https://github.com/Infamous701/fm-companion-feedback/issues/new\" & calc"));
-        assert!(!may_open("http://github.com/Infamous701/fm-companion-feedback/issues/"));
+        assert!(!may_open("https://github.com/Infamous701/fm-companion/issues/new\" & calc"));
+        assert!(!may_open("http://github.com/Infamous701/fm-companion/issues/"));
     }
 }

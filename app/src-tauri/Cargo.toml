@@ -4,6 +4,7 @@ description = "FM companion desktop app: the Tauri shell over fm-store."
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [lib]
 name = "fm_app_lib"

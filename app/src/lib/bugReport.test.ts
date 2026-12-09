@@ -4,7 +4,7 @@ import { bugReportUrl, copiedText, ISSUES_URL } from "./bugReport";
 describe("bugReportUrl", () => {
   it("opens the public feedback repo's bug form with the versions filled in", () => {
     const url = new URL(bugReportUrl("0.1.0", "FM27 27.1.1.0", true));
-    expect(ISSUES_URL).toBe("https://github.com/Infamous701/fm-companion-feedback/issues/");
+    expect(ISSUES_URL).toBe("https://github.com/Infamous701/fm-companion/issues/");
     expect(url.href.startsWith(`${ISSUES_URL}new?`)).toBe(true);
     expect(url.searchParams.get("template")).toBe("bug_report.yml");
     expect(url.searchParams.get("app_version")).toBe("0.1.0");

@@ -829,6 +829,12 @@
   white-space: pre;
 }
 
+/* the open-source licences: long, so taller, and wrapped so no line needs a sideways scroll */
+.set-notices {
+  max-height: 320px;
+  white-space: pre-wrap;
+}
+
 .toggle-switch {
   position: relative;
   display: inline-flex;

@@ -4,6 +4,7 @@ description = "Reads the running game and writes the database: the scan pipeline
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [dependencies]
 anyhow = "1"

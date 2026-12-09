@@ -4,6 +4,7 @@ description = "Finds game objects in process memory and decodes them through a l
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [dependencies]
 fm-layout = { path = "../fm-layout" }

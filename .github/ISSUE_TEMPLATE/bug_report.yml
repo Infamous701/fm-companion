@@ -1,12 +1,18 @@
 name: Bug report
-description: Report a crash, wrong stat/data, or UI issue in FM Companion
-labels: ["bug"]
+description: Report a crash, wrong data or a screen that doesn't work in FM Companion
+labels: ["bug", "needs-triage"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **This issue will be public**, so don't paste personal details.
+
   - type: input
     id: app_version
     attributes:
       label: FM Companion version
-      placeholder: e.g. 0.1.0 or commit hash
+      description: The version in the installer's file name (fm-companion-<version>-setup.exe), or in Windows Settings > Apps > Installed apps.
+      placeholder: e.g. 0.9.0-beta.1
     validations:
       required: true
 
@@ -14,7 +20,7 @@ body:
     id: fm_version
     attributes:
       label: Football Manager version
-      placeholder: e.g. FM27 27.1.1.0
+      placeholder: e.g. FM27 27.1.1
     validations:
       required: true
 
@@ -30,11 +36,22 @@ body:
     validations:
       required: true
 
+  - type: dropdown
+    id: layout
+    attributes:
+      label: Did the app show the amber "New game version" banner?
+      options:
+        - "No"
+        - "Yes"
+        - Not sure
+    validations:
+      required: true
+
   - type: textarea
     id: description
     attributes:
       label: What happened?
-      description: Describe the bug and what you expected to happen instead.
+      description: What went wrong, and what you expected instead. Screenshots help (drag them in).
     validations:
       required: true
 
@@ -43,13 +60,15 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Open FM27 and load save...
-        2. Run scan in FM Companion...
-        3. Go to...
+        1. Load my save in FM27
+        2. Open FM Companion and go to...
+        3. Click...
 
   - type: textarea
     id: logs
     attributes:
-      label: Logs or error message
-      description: Paste any error banner text or relevant lines from `%APPDATA%\dev.fmcompanion.app\app.log`.
+      label: Log or error message
+      description: |
+        Any error text the app showed, or the last lines of `app.log` (type `%APPDATA%\dev.fmcompanion.app` into the
+        File Explorer address bar to find it). Remove anything personal first.
       render: text

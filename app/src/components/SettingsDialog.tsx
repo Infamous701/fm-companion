@@ -224,11 +224,12 @@ function UpdatesGroup() {
 /**
  * Help & About: report a bug on GitHub (the form opens with the versions filled in, and the diagnostics are copied to
  * paste into it), copy the diagnostics alone, open the log's folder, see exactly what would be copied; and the app's
- * and the game's versions, and the credits.
+ * and the game's versions, the credits and the licence (MIT), with the open-source licences folded away.
  */
 function HelpPage({ diag }: { diag: Diagnostics | null }) {
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [notices, setNotices] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<string>) => {
     setBusy(true);
@@ -300,6 +301,20 @@ function HelpPage({ diag }: { diag: Diagnostics | null }) {
         <Fact title="FM Companion">{diag ? `Version ${diag.app_version}` : "…"}</Fact>
         <Fact title="Game">{diag ? gameLine(diag.game_version, diag.layout_exact) : "…"}</Fact>
         <Fact title="Credits">Game offsets from FMSuperScout (MIT) and tdg6661; role attributes after edgardavids8 on sortitoutsi.net.</Fact>
+        <Fact title="Licence">Free and open source under the MIT licence. Not affiliated with Sports Interactive or SEGA.</Fact>
+        <div className="set-row set-row-stack">
+          <details
+            className="set-diag"
+            onToggle={(e) => {
+              if ((e.currentTarget as HTMLDetailsElement).open && notices === null) {
+                api.thirdPartyNotices().then(setNotices, (err) => setNotices(String(err)));
+              }
+            }}
+          >
+            <summary>Open-source licences</summary>
+            <pre className="set-diag-text set-notices">{notices ?? "Reading…"}</pre>
+          </details>
+        </div>
       </Group>
     </>
   );
