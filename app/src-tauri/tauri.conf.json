@@ -31,8 +31,21 @@
     }
   },
   "bundle": {
-    "active": false,
-    "targets": "all",
+    "active": true,
+    "targets": ["nsis", "msi"],
+    "publisher": "FM Companion",
+    "category": "Utility",
+    "shortDescription": "A desktop companion for Football Manager",
+    "longDescription": "Reads the running Football Manager game (read-only) into a local database, then searches, filters and compares players, staff and clubs.",
+    "copyright": "FM Companion contributors",
+    "windows": {
+      "nsis": {
+        "installMode": "both",
+        "installerIcon": "icons/icon.ico",
+        "headerImage": "installer/header.bmp",
+        "sidebarImage": "installer/sidebar.bmp"
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

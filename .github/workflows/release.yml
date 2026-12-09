@@ -49,9 +49,9 @@ jobs:
       - name: Rust workspace tests
         run: cargo test --workspace
 
-      # Note: Before cutting the first public release tag, complete Phase 1 of
-      # docs/release-plan.md (bundle layouts/*.json as a Tauri resource and set
-      # bundle.active = true in app/src-tauri/tauri.conf.json).
+      # Layouts are built into the exe (crates/fm-layout/build.rs) and bundling is
+      # on in tauri.conf.json. Before the first public tag, finish the clean-machine
+      # smoke test in docs/release-plan.md Phase 1.
       - name: Build Tauri Windows installers (dry run)
         if: github.event_name == 'workflow_dispatch' && inputs.dry_run
         working-directory: app

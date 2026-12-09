@@ -1,6 +1,6 @@
 # Public Release Plan
 
-Last updated: 2026-12-07  
+Last updated: 2026-12-09  
 Target: Public Windows release (macOS tracked separately in `docs/macos.md`).
 
 This checklist covers everything needed to take **FM Companion** from a working developer build to a public Windows release.
@@ -9,15 +9,26 @@ This checklist covers everything needed to take **FM Companion** from a working 
 
 ## Phase 1 — Installable Windows build (must-have)
 
-- [ ] **Bundle `layouts/` as a Tauri resource**
-  - Currently `find_layouts()` in `app/src-tauri/src/lib.rs` only checks `FM_LAYOUTS` or walks up parent directories of the working directory.
-  - Add `layouts/*.json` to `bundle.resources` in `app/src-tauri/tauri.conf.json`.
-  - Update `find_layouts()` to fall back to Tauri's `resource_dir()` so installed builds always locate bundled layouts.
-  - Verify `find_db()` creates and opens `fm-companion.db` cleanly inside the OS app data directory (`%LOCALAPPDATA%`) on a fresh machine.
-- [ ] **Enable Tauri bundling & app metadata**
-  - Set `bundle.active` to `true` in `app/src-tauri/tauri.conf.json`.
-  - Configure Windows installer targets (NSIS `.exe` and/or MSI), publisher metadata, and verify icons across Start Menu, taskbar, and Add/Remove Programs.
-  - Bump version from `0.1.0` when cutting the first beta/release.
+- [x] **Layouts built into the exe** (2026-12-09; embedded rather than a Tauri resource)
+  - `crates/fm-layout/build.rs` embeds every `layouts/*.json` at build time; `LayoutSet::builtin()` / `LayoutSet::load(None)`.
+  - A layouts folder is now only an override: `FM_LAYOUTS`, or a `layouts` folder in or above the working directory
+    (`find_layouts()`, a development run). Otherwise the app uses the built-in layouts (logged as `layouts: built in`).
+    `fm-cli` still reads `--layouts` (default `layouts`).
+  - Checked 2026-12-09: the release exe, copied to a folder with no `layouts` above it and given a fresh `FM_DB`,
+    attached to FM 27.1.1.0, picked `fm27-27.1` and wrote a full scan (69,847 people) in 15.6 s.
+  - Without `FM_DB` or a repo database the app opens `%APPDATA%\dev.fmcompanion.app\fm-companion.db` (`find_db`'s
+    fallback, unit tested); not yet seen on a fresh machine.
+- [x] **Enable Tauri bundling & app metadata** (2026-12-09)
+  - `bundle.active` is `true`, targets NSIS and MSI; publisher, category and descriptions are set.
+  - The NSIS installer asks "just me" (default, `%LOCALAPPDATA%\FM Companion`, no admin prompt) or "everyone"
+    (`C:\Program Files\FM Companion`, admin) (`installMode: both`); it carries the app icon and a header and sidebar
+    in the app's dark green (`app/src-tauri/installer/`, drawn by `make-images.ps1` from the app icon; rerun it when
+    the icon changes). `npx tauri build --bundles nsis` builds `FM Companion_0.1.0_x64-setup.exe` (4.7 MB).
+  - Tauri downloads NSIS on the first bundle; on a slow connection it times out (`timeout: global`). Fix: put
+    `nsis-3.13.zip`'s folder at `%LOCALAPPDATA%\tauri\NSIS` and `nsis_tauri_utils.dll` (v0.5.3) under
+    `Plugins\x86-unicode\additional\` there.
+  - Left: the icons in the Start Menu, taskbar and Add/Remove Programs after installing; bump the version from `0.1.0`
+    when cutting the first beta.
 - [ ] **Clean-machine smoke test**
   - Install and run the packaged `.exe` on a clean Windows environment (or Windows Sandbox / VM) with no Rust, Node, or repo files present:
     - First launch with FM closed → clean empty state, no errors.

@@ -172,6 +172,10 @@ staff and clubs. Windows first, Mac later.
   the window arms the guard once it is listening and the `confirm_close` setting is on; a close it does not answer
   within 2 s goes ahead, so a hung page cannot hold the app open; "Don't ask again", or Settings > Window > Ask before
   closing, turns it off).
+  Every `layouts/*.json` is built into the binaries (`crates/fm-layout/build.rs`, `LayoutSet::builtin`); the app
+  uses a layouts folder only when `FM_LAYOUTS` names one or a `layouts` folder is in or above its working directory
+  (a development run), so an installed app needs none. `npx tauri build --bundles nsis` (from `app/`) builds the
+  per-user installer (`docs/release-plan.md` Phase 1).
   Env overrides: `FM_DB`, `FM_LAYOUTS`, `FM_GRAPHICS`, `FM_TEMP` (the game's Temporary folder, for the season statistics file). A UI can be driven and screenshotted without touching the mouse
   by launching the built exe with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333` and
   connecting over the DevTools protocol (use a copy of the database, since the shortlist stars and notes write).
