@@ -328,6 +328,10 @@ describe("better options", () => {
     expect(limitFromText("5m", "value", gbp)).toEqual({ pounds: 5_000_000 });
     expect(limitFromText("10M", "value", eur)).toEqual({ pounds: 5_000_000 });
     expect(limitFromText("200k", "wage", gbp)).toEqual({ pounds: 200_000 });
+    expect(limitFromText("130k", "wage", { ...gbp, period: "month" })).toEqual({ pounds: 30_000 });
+    expect(limitFromText("5.2m", "wage", { ...gbp, period: "year" })).toEqual({ pounds: 100_000 });
+    // Value limits are unaffected by wage period.
+    expect(limitFromText("5m", "value", { ...gbp, period: "year" })).toEqual({ pounds: 5_000_000 });
   });
 
   it("treats an empty box as no limit and a bad one as an error", () => {
