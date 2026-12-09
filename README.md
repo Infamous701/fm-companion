@@ -31,3 +31,8 @@ The base list of each role's key and preferable attributes (`roles/fm27.json`) c
 cargo build --workspace
 cargo test --workspace
 ```
+
+## Licence
+
+MIT; see `LICENSE`. The game data this app reads belongs to Sports Interactive; FM Companion is a fan-made
+tool, not affiliated with Sports Interactive or SEGA.
