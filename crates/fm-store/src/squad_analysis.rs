@@ -767,17 +767,26 @@ fn formation_from_picked_squad(
     }
 }
 
-fn score_formation(
-    name: &str,
-    positions: &[String],
+/// Shape and display metadata for a formation passed to [`score_formation`].
+struct FormationSpec<'a> {
+    name: &'a str,
+    positions: &'a [String],
     is_current: bool,
     is_asymmetric: bool,
-    players: &[ClubPlayer],
-    top11: &[usize],
-    pinned: &[PinnedPlayer],
+}
+
+/// Squad pool and scoring options passed to [`score_formation`].
+struct ScoreContext<'a> {
+    players: &'a [ClubPlayer],
+    top11: &'a [usize],
+    pinned: &'a [PinnedPlayer],
     mode: SquadMode,
     exclude_injured: bool,
-) -> Option<FormationFit> {
+}
+
+fn score_formation(spec: FormationSpec<'_>, ctx: ScoreContext<'_>) -> Option<FormationFit> {
+    let FormationSpec { name, positions, is_current, is_asymmetric } = spec;
+    let ScoreContext { players, top11, pinned, mode, exclude_injured } = ctx;
     let at_pa = mode == SquadMode::Pa;
     let pin_map: HashMap<u32, Option<&str>> = pinned
         .iter()
@@ -1035,7 +1044,21 @@ impl Store {
                 .iter()
                 .filter_map(|g| {
                     let is_cur = current_sig.as_ref().is_some_and(|sig| shape_signature(&g.positions) == *sig);
-                    score_formation(&g.name, &g.positions, is_cur, g.is_asymmetric, &players, top11, &opts.pinned, mode, exclude_injured)
+                    score_formation(
+                        FormationSpec {
+                            name: &g.name,
+                            positions: &g.positions,
+                            is_current: is_cur,
+                            is_asymmetric: g.is_asymmetric,
+                        },
+                        ScoreContext {
+                            players: &players,
+                            top11,
+                            pinned: &opts.pinned,
+                            mode,
+                            exclude_injured,
+                        },
+                    )
                 })
                 .collect();
             if let Some(cur_pos) = current_positions.as_ref() {
@@ -1045,7 +1068,21 @@ impl Store {
                         .as_ref()
                         .map(|t| format!("Current ({})", t.name))
                         .unwrap_or_else(|| "Current tactic".into());
-                    if let Some(f) = score_formation(&label, cur_pos, true, false, &players, top11, &opts.pinned, mode, exclude_injured) {
+                    if let Some(f) = score_formation(
+                        FormationSpec {
+                            name: &label,
+                            positions: cur_pos,
+                            is_current: true,
+                            is_asymmetric: false,
+                        },
+                        ScoreContext {
+                            players: &players,
+                            top11,
+                            pinned: &opts.pinned,
+                            mode,
+                            exclude_injured,
+                        },
+                    ) {
                         out.push(f);
                     }
                 }
@@ -1082,7 +1119,21 @@ impl Store {
             if squad.has_picked_xi && squad.slots.len() == 11 {
                 Some(formation_from_picked_squad(&cur_name, &squad.slots, &players, &top11_current))
             } else {
-                score_formation(&cur_name, cur_pos, true, false, &players, &top11_current, &[], mode, false)
+                score_formation(
+                    FormationSpec {
+                        name: &cur_name,
+                        positions: cur_pos,
+                        is_current: true,
+                        is_asymmetric: false,
+                    },
+                    ScoreContext {
+                        players: &players,
+                        top11: &top11_current,
+                        pinned: &[],
+                        mode,
+                        exclude_injured: false,
+                    },
+                )
             }
         });
         let current_baseline_avg = current_formation.as_ref().map(|f| f.xi_avg);
