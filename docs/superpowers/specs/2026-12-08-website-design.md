@@ -21,7 +21,7 @@ reads the game, and has the installer, without needing a GitHub account or seein
 - Credits for FMSuperScout (MIT) and tdg6661 for the offsets (the project's rule for the README applies here too).
 - A changelog / "What's new" page, so testers see their reports led to fixes.
 - A "not affiliated with Sports Interactive or SEGA" line; no FM or SI logos or artwork.
-- Free to run: hosted at `https://fm-companion.pages.dev` (Cloudflare Pages).
+- Free to run: hosted at `https://fm-companion-4a8.pages.dev` (Cloudflare Pages).
 
 ## Non-goals (for now)
 

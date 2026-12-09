@@ -208,7 +208,7 @@ staff and clubs. Windows first, Mac later.
   - **Profiles, Compare & Performance:** Player profiles and Player compare both have the 3-way `CA | Forecast | PA` switch; Staff compare has `CA | PA`. Startup auto-scan skips when the Local `.fm` save file and in-game date match the last scan; schema v23 uses incremental diff writes for player attributes, positions, and roles; a slim global loading bar sits under the top navigation bar. The app enters automatically once the database and settings load.
 - Public website (2026-12-08): `site/`, an Astro static site (features and changelog as Markdown, downloads from
   `site/src/data/releases.json`), deployed by `.github/workflows/site.yml` to Cloudflare Pages
-  (<https://fm-companion.pages.dev>); bug reports go to the public issues-only repo `Infamous701/fm-companion-feedback`.
+  (<https://fm-companion-4a8.pages.dev>); bug reports go to the public issues-only repo `Infamous701/fm-companion-feedback`.
   `cd site && npm run build && npm test`. Design: `docs/superpowers/specs/2026-12-08-website-design.md`; the release
   flow is in `docs/release-plan.md` Phase 3. Keep the site's feature copy and FAQ true of the app as built.
 - Parked: `fm-input` (milestone 5, "Open in FM", parked 2026-11-28) and Mac support (milestone 3, no Mac; see `docs/macos.md`). Public Windows release checklist: `docs/release-plan.md`.
