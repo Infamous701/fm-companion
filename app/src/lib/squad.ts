@@ -33,6 +33,9 @@ export function slotSpots(positions: string[]): { x: number; y: number }[] {
   const hasGk = (total.get("GK") ?? 0) > 0;
   const threeDc = (total.get("DC") ?? 0) >= 3;
   const fiveBack = threeDc && hasFullBacks;
+  // a central midfielder in front of a defensive one: the two lines move apart (43 and 57 are a token's height
+  // apart, so on a small pitch the midfielder's name and role sat under the other's photo)
+  const midAndDm = (total.get("MC") ?? 0) > 0 && (total.get("DM") ?? 0) > 0;
 
   const seen = new Map<string, number>();
   return positions.map((p) => {
@@ -47,7 +50,7 @@ export function slotSpots(positions: string[]): { x: number; y: number }[] {
     if (fiveBack && p === "DR" && n === 1) return { x: 89, y: 74.5 };
 
     // Lift a 3-CB line slightly when a GK is present so the central CB clears the GK's score badge.
-    const y = p === "DC" && threeDc && hasGk ? 75 : spot.y;
+    const y = p === "DC" && threeDc && hasGk ? 75 : midAndDm && p === "MC" ? 40 : midAndDm && p === "DM" ? 60 : spot.y;
 
     if (n === 1) return { x: spot.x, y };
     let step = n === 2 ? 30 : n === 3 ? 25 : 20;
@@ -537,32 +540,54 @@ export const FILTER_TOGGLES = [
   { key: "fit_only", label: "Fit only", hint: "Leave out currently injured players (players back in training still show)" },
 ] as const;
 
+/** Filters read back from local storage: only what the boxes could have saved (ages 14 to 60, from not above to). */
 export function isTargetFilters(v: unknown): v is TargetFilters {
   const o = v as Partial<TargetFilters> | null;
-  const age = (x: unknown) => x === null || (typeof x === "number" && Number.isInteger(x));
+  const age = (x: unknown) => x === null || (typeof x === "number" && Number.isInteger(x) && x >= MIN_AGE && x <= MAX_AGE);
   const win = (x: unknown) => x === 6 || x === 12 || x === 24;
   return (
     typeof o === "object" &&
     o !== null &&
     age(o.min_age) &&
     age(o.max_age) &&
+    (o.min_age == null || o.max_age == null || o.min_age <= o.max_age) &&
     win(o.contract_ending_months) &&
     [o.contract_ending, o.transfer_listed, o.loan_listed, o.wonderkid].every((b) => typeof b === "boolean") &&
     (o.fit_only === undefined || typeof o.fit_only === "boolean")
   );
 }
 
+const MIN_AGE = 14;
+const MAX_AGE = 60;
+
 /** An age typed in a box: a whole number from 14 to 60; empty is no limit. */
 export function ageFromText(text: string): { age: number | null } | { err: string } {
   const t = text.trim();
   if (t === "") return { age: null };
   const n = Number(t);
-  return Number.isInteger(n) && n >= 14 && n <= 60 ? { age: n } : { err: "enter an age from 14 to 60" };
+  return Number.isInteger(n) && n >= MIN_AGE && n <= MAX_AGE ? { age: n } : { err: `enter an age from ${MIN_AGE} to ${MAX_AGE}` };
 }
 
 /** Whether any of the filters is on. */
 export const filtersActive = (f: TargetFilters): boolean =>
   f.min_age !== null || f.max_age !== null || f.contract_ending || f.transfer_listed || f.loan_listed || f.wonderkid || f.fit_only;
+
+/**
+ * Why the transfer targets are empty, naming the player to beat. `filtered`: a filter is on and someone would show
+ * without the filters (false when nobody would, so the filters are not to blame and the reason is the bar or the limits).
+ * `target` is the one the list was searched for (its `roles` the card's role choice: empty = any role).
+ */
+export function emptyTargetsText(o: { filtered: boolean; target: Target; realistic: boolean }): string {
+  const t = o.target;
+  if (o.filtered) return "Nobody matches these filters.";
+  if (t.bar === null) return o.realistic ? "Nobody within your limits is rated 15+ here." : "Nobody elsewhere is rated 15+ here.";
+  const who = t.who ?? `your best at ${t.position}`;
+  if (o.realistic) return `No one within your limits is better than ${who}.`;
+  const rlist = targetRoles(t);
+  if (rlist.length === 0) return t.who ? `No one elsewhere is better than ${who} here.` : `No one elsewhere is better than ${who}.`;
+  if (rlist.length > 1) return `No one elsewhere is better than ${who} in these roles.`;
+  return t.picked ? `No one elsewhere is better than ${who} as ${rlist[0]}.` : `No one elsewhere is better than ${who} in his role (${rlist[0]}).`;
+}
 
 /** "+0.7": how far above the starter a player scores; nothing when the slot has no starter. */
 export function gapLabel(score: number, starter: number | null): string {

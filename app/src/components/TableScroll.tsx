@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { horizontalWheelDelta, scrollEdges, scrollStepPx } from "../lib/tableScroll";
+import { horizontalWheelDelta, hscrollCentre, scrollEdges, scrollStepPx } from "../lib/tableScroll";
 
 const HOLD_DELAY_MS = 220;
 const HOLD_PX_PER_FRAME = 14;
@@ -22,6 +22,8 @@ export function TableScroll({
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ canLeft: false, canRight: false });
   const [pinnedW, setPinnedW] = useState(0);
+  // the height of the rows shown (the table, or the box when the table is taller): the buttons and fades keep to it
+  const [shownH, setShownH] = useState(0);
 
   const holdTimer = useRef<number | null>(null);
   const holdRaf = useRef<number | null>(null);
@@ -35,6 +37,9 @@ export function TableScroll({
     const pin = el.querySelector<HTMLElement>("th.pin");
     const w = pin ? Math.round(pin.getBoundingClientRect().width) : 0;
     setPinnedW((prev) => (prev === w ? prev : w));
+    const tbl = el.querySelector<HTMLElement>("table");
+    const h = Math.round(tbl ? Math.min(tbl.offsetHeight, el.clientHeight) : el.clientHeight);
+    setShownH((prev) => (prev === h ? prev : h));
   }, []);
 
   useEffect(() => {
@@ -135,11 +140,11 @@ export function TableScroll({
       </div>
       {edges.canLeft && (
         <>
-          <div className="table-fade table-fade-left" style={{ left: pinnedW }} aria-hidden="true" />
+          <div className="table-fade table-fade-left" style={{ left: pinnedW, height: shownH || undefined }} aria-hidden="true" />
           <button
             type="button"
             className="table-hscroll table-hscroll-left"
-            style={{ left: pinnedW + 8 }}
+            style={{ top: hscrollCentre(shownH) }}
             aria-label="Scroll columns left"
             title="Scroll columns left (click, hold, Shift+Wheel, or wheel on header)"
             onClick={() => step(-1)}
@@ -154,10 +159,11 @@ export function TableScroll({
       )}
       {edges.canRight && (
         <>
-          <div className="table-fade table-fade-right" aria-hidden="true" />
+          <div className="table-fade table-fade-right" style={{ height: shownH || undefined }} aria-hidden="true" />
           <button
             type="button"
             className="table-hscroll table-hscroll-right"
+            style={{ top: hscrollCentre(shownH) }}
             aria-label="Scroll columns right"
             title="Scroll columns right (click, hold, Shift+Wheel, or wheel on header)"
             onClick={() => step(1)}

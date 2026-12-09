@@ -1,6 +1,6 @@
 /* Squad Overview tab: five cards that fill a wide screen (Best XI on the left; Finances & Contracts above Injuries in
-   the middle; Best Youth above Top Performers on the right). Below 1500px two columns and the page scrolls; below
-   1000px one column. */
+   the middle; Best Youth above Top Performers on the right). Below 1900px two columns and the page scrolls (narrower,
+   the Expiring table's names shrank to "…"); below 1000px one column. */
 .ov-grid {
   display: grid;
   grid-template-columns: 470px minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
@@ -9,8 +9,11 @@
     "xi fin fin yth"
     "xi inj inj top";
   gap: 12px;
-  height: calc(100vh - 266px);
-  min-height: 700px;
+  flex: 1;
+  height: 0;
+  /* the cards' tiles and bars do not scroll: a shorter window scrolls the page instead of cutting off the last of the
+     contracts and the first team by area */
+  min-height: 940px;
 }
 .ov-xi {
   grid-area: xi;
@@ -374,6 +377,13 @@
     padding-left: 14px;
   }
 }
+/* a card too narrow for the table beside the tiles (two columns of cards): the players go under the tiles */
+@container (max-width: 900px) {
+  .ov-inj-body {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 14px;
+  }
+}
 .ov-injury-name::first-letter {
   text-transform: uppercase;
 }
@@ -480,6 +490,33 @@
 .ov-top .ov-table td + td {
   padding-left: 16px;
 }
+/* Best Youth and Top Performers in a narrow card: a name longer than 108px wraps onto a second line instead of
+   shortening to "…", and it keeps at least 72px (with the compare button, star and photo, the cell's 154px), so a card
+   too narrow for that scrolls sideways (.ov-scroll) with the player column pinned on the left */
+.ov-yth .ov-who > .link-button,
+.ov-top .ov-who > .link-button {
+  min-width: 72px;
+  /* and never wider than the cell leaves it beside the 82px of compare button, star and photo */
+  max-width: min(108px, calc(100% - 82px));
+  white-space: normal;
+  text-align: left;
+  line-height: 1.2;
+}
+/* the cell no longer gives its room away first (max-width: 1px elsewhere): it is as wide as its content needs */
+.ov-yth .ov-who,
+.ov-top .ov-who {
+  max-width: none;
+  width: auto;
+}
+.ov-yth .ov-table th:first-child,
+.ov-yth .ov-who,
+.ov-top .ov-table th:first-child,
+.ov-top .ov-who {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
 /* the highest wages on the left, "See all in Players" on the right of the same line */
 .ov-wages-row {
   display: flex;
@@ -498,7 +535,7 @@
   color: var(--muted);
 }
 
-@media (max-width: 1500px) {
+@media (max-width: 1899px) {
   .ov-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: auto;
@@ -506,6 +543,7 @@
       "fin fin"
       "xi inj"
       "yth top";
+    flex: none;
     height: auto;
     min-height: 0;
   }

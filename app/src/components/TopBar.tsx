@@ -12,6 +12,8 @@ import { SettingsDialog } from "./SettingsDialog";
 
 export type View = "players" | "staff" | "clubs" | "squad" | "shortlists" | "summary";
 
+/** The screens, in the order of their Alt+number keys; the Database screen is not one of the links (it is the button
+ * beside the game status, at the right end), but keeps the last key. */
 const LINKS: { view: View; label: string; icon: ReactNode }[] = [
   { view: "players", label: "Players", icon: <PlayersIcon /> },
   { view: "staff", label: "Staff", icon: <StaffIcon /> },
@@ -21,7 +23,10 @@ const LINKS: { view: View; label: string; icon: ReactNode }[] = [
   { view: "summary", label: "Database", icon: <DatabaseIcon /> },
 ];
 
-/** The brand, the links to every screen, the search, the connection to the game, and the settings (a gear, or Ctrl+,). */
+const DATABASE = LINKS.findIndex((l) => l.view === "summary");
+
+/** The brand, the links to every screen, the search, the connection to the game with the Database screen beside it
+ * (Alt+6), and the settings (a gear, or Ctrl+,). */
 export function TopBar({ view, onView, theme, onTheme, onRequest }: {
   view: View;
   onView: (v: View) => void;
@@ -32,6 +37,7 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const loading = useGlobalLoading();
   const navRef = useRef<HTMLElement>(null);
+  const barRef = useRef<HTMLElement>(null);
   const [indicator, setIndicator] = useState<{ left: number; width: number; ready: boolean }>({ left: 0, width: 0, ready: false });
 
   useLayoutEffect(() => {
@@ -39,7 +45,11 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
     if (!nav) return;
     const measure = () => {
       const active = nav.querySelector<HTMLButtonElement>(".top-link.active");
-      if (!active) return;
+      // no link is lit on the Database screen (its button is at the right end): the underline goes
+      if (!active) {
+        setIndicator({ left: 0, width: 0, ready: false });
+        return;
+      }
       const left = active.offsetLeft + 10;
       const width = Math.max(0, active.offsetWidth - 20);
       setIndicator((prev) => ({ left, width, ready: prev.width > 0 }));
@@ -49,6 +59,20 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
     ro?.observe(nav);
     return () => ro?.disconnect();
   }, [view]);
+  // both ends of the bar are kept as wide as the wider one (--end-w), so the search box is in the middle of the window
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    const ends = bar ? [...bar.querySelectorAll<HTMLElement>(".top-left, .top-right")] : [];
+    if (!bar || ends.length === 0) return;
+    const measure = () => {
+      const w = Math.ceil(Math.max(...ends.map((e) => e.offsetWidth)));
+      if (bar.style.getPropertyValue("--end-w") !== `${w}px`) bar.style.setProperty("--end-w", `${w}px`);
+    };
+    measure();
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+    for (const e of ends) ro?.observe(e);
+    return () => ro?.disconnect();
+  }, []);
   // Ctrl+, opens the settings; Alt+1..Alt+6 switches top-level screens (not behind Settings or StartScreen)
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -68,7 +92,7 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
     return () => document.removeEventListener("keydown", key);
   }, [onView]);
   return (
-    <header className="topnav">
+    <header className="topnav" ref={barRef}>
       <div className="top-left">
         <div className="brand">
           <img className="brand-mark" src={icon} alt="" width={36} height={36} />
@@ -78,7 +102,7 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
           </div>
         </div>
         <nav className="top-links" aria-label="Main" ref={navRef}>
-          {LINKS.map((l, i) => (
+          {LINKS.map((l, i) => l.view === "summary" ? null : (
             <button
               key={l.view}
               className={view === l.view ? "top-link active" : "top-link"}
@@ -87,7 +111,7 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
               onClick={() => onView(l.view)}
             >
               {l.icon}
-              {l.label}
+              <span className="top-link-label">{l.label}</span>
             </button>
           ))}
           {indicator.width > 0 && (
@@ -102,6 +126,16 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
       <SearchBar onRequest={onRequest} view={view} />
       <div className="top-right">
         <ScanPill />
+        <button
+          type="button"
+          className="btn icon quiet top-db"
+          aria-current={view === "summary" ? "page" : undefined}
+          onClick={() => onView("summary")}
+          aria-label="Database"
+          title={`Database: what was read from the game, and when (Alt+${DATABASE + 1})`}
+        >
+          <DatabaseIcon />
+        </button>
         <button type="button" className="btn icon quiet" onClick={() => setSettingsOpen(true)} aria-label="Settings" title="Settings (Ctrl+,)">
           <SettingsIcon />
         </button>

@@ -327,8 +327,9 @@ export function injuriesSeeAll(clubUid: number): { filters: Filter[]; columns: s
 /** Players list filters for the Youth card's "See all". */
 export function youthSeeAll(clubUid: number): { filters: Filter[]; columns: string[]; sort: { field: string; desc: boolean } } {
   return {
+    // contracted to the club, so the players it has out on loan are listed as on the card
     filters: [
-      { field: "club_uid", op: "eq", value: clubUid },
+      { field: "contracted_to_uid", op: "eq", value: clubUid },
       { field: "age", op: "lte", value: 21 },
     ],
     columns: ["age", "pa"],

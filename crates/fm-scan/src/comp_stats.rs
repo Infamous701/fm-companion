@@ -2,10 +2,12 @@
 //!
 //! The statistics file (`season_stats.rs`) lags the season in progress. The game holds the current season's
 //! competitive records for every player in memory inside `.?AVGAME_COMP_STATS@@` objects, one per competition and
-//! season. Archived objects (`archived == archived_value`, `0xFFFFFFFF`) hold a finished season and are skipped;
-//! active objects hold a vector of pointers to 172-byte player records. See `docs/season-stats.md`.
+//! season. Archived objects (`archived == archived_value`, `0xFFFFFFFF`) normally hold a finished season, but in the
+//! first season of a new save the season in progress is flagged the same way (it has no earlier season); they are
+//! returned apart (`MemoryCompStats::archived_comps`) for `fm-sync` to decide. Every object holds a vector of pointers
+//! to 172-byte player records. See `docs/season-stats.md`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use fm_layout::Layout;
 use fm_memory::ProcessMemory;
@@ -115,6 +117,16 @@ impl CompSeason {
     pub fn calendar(&self) -> bool {
         self.start <= self.end && self.start.0 <= Self::CALENDAR_START_BY
     }
+
+    /// `true` when `(month, day)` falls between the start and the end, both included (a season that ends earlier in
+    /// the year than it starts wraps over the new year).
+    pub fn contains(&self, md: (u8, u8)) -> bool {
+        if self.start <= self.end {
+            self.start <= md && md <= self.end
+        } else {
+            md >= self.start || md <= self.end
+        }
+    }
 }
 
 /// Everything read from `GAME_COMP_STATS` objects in memory.
@@ -126,8 +138,14 @@ pub struct MemoryCompStats {
     pub seasons: HashMap<u32, CompSeason>,
     /// Total `GAME_COMP_STATS` objects found in memory.
     pub objects: usize,
-    /// Objects skipped because their `archived` flag matched `archived_value`.
+    /// Objects whose `archived` flag matched `archived_value`.
     pub archived: usize,
+    /// The records of archived objects, one per competition (the copy with the most records: a competition can have
+    /// two identical objects). In the first season of a new save every object is flagged archived, the one in
+    /// progress too (it has no earlier season); `fm-sync` decides which of these are the season in progress.
+    pub archived_comps: Vec<CompStats>,
+    /// Competitions that have a non-archived object (with or without records).
+    pub live: HashSet<u32>,
     /// Non-fatal problems encountered while reading individual objects or records.
     pub problems: Vec<String>,
 }
@@ -260,7 +278,8 @@ impl CompStatsFields {
     }
 }
 
-/// Reads every non-archived `GAME_COMP_STATS` object in memory.
+/// Reads every `GAME_COMP_STATS` object in memory: non-archived ones into `comps`, archived ones (one per
+/// competition) into `archived_comps`.
 ///
 /// `Ok(None)` when the layout has no `comp_stats` section. `Err` only for a broken layout; unreadable objects or
 /// records are skipped and noted in `MemoryCompStats::problems`.
@@ -291,16 +310,9 @@ pub fn read_comp_stats(
                 continue;
             }
         };
-        if archived == f.archived_value {
+        let is_archived = archived == f.archived_value;
+        if is_archived {
             out.archived += 1;
-            if let Some((start, end)) = f.season_dates {
-                if let Ok(comp_ptr) = mem.read_u64(obj + f.comp) {
-                    if let (Ok(id), Some(season)) = (mem.read_u32(comp_ptr + f.comp_id), comp_season(mem, comp_ptr, start, end)) {
-                        out.seasons.entry(id).or_insert(season);
-                    }
-                }
-            }
-            continue;
         }
         let comp_ptr = match mem.read_u64(obj + f.comp) {
             Ok(0) => {
@@ -322,8 +334,15 @@ pub fn read_comp_stats(
         };
         if let Some((start, end)) = f.season_dates {
             if let Some(season) = comp_season(mem, comp_ptr, start, end) {
-                out.seasons.insert(comp_uid, season);
+                if is_archived {
+                    out.seasons.entry(comp_uid).or_insert(season);
+                } else {
+                    out.seasons.insert(comp_uid, season);
+                }
             }
+        }
+        if !is_archived {
+            out.live.insert(comp_uid);
         }
         let (begin, end) = match (mem.read_u64(obj + f.players), mem.read_u64(obj + f.players + 8)) {
             (Ok(b), Ok(e)) => (b, e),
@@ -360,8 +379,17 @@ pub fn read_comp_stats(
         ptrs.dedup();
 
         let records = read_pooled_records(mem, &f, &ptrs, comp_uid, &mut out.problems);
-        if !records.is_empty() {
+        if records.is_empty() {
+            continue;
+        }
+        if !is_archived {
             out.comps.push(CompStats { comp_uid, records });
+        } else if let Some(have) = out.archived_comps.iter_mut().find(|c| c.comp_uid == comp_uid) {
+            if records.len() > have.records.len() {
+                have.records = records;
+            }
+        } else {
+            out.archived_comps.push(CompStats { comp_uid, records });
         }
     }
     Ok(Some(out))
@@ -608,12 +636,39 @@ mod tests {
         assert_eq!(res.comps.len(), 1);
         assert_eq!(res.comps[0].comp_uid, 14);
         assert_eq!(res.comps[0].records, vec![stuttle, smith]);
+        // the archived object is kept apart, and both competitions with a live object are known
+        assert_eq!(res.archived_comps.len(), 1);
+        assert_eq!(res.archived_comps[0].comp_uid, 14);
+        assert_eq!(res.archived_comps[0].records, vec![stuttle]);
+        assert_eq!(res.live, HashSet::from([14, 1301427]));
 
         // Check SeasonRecord conversion (starts = apps - subs).
         let sr = stuttle.to_season_record(2030, 1);
         assert_eq!((sr.starts, sr.subs, sr.rated_apps, sr.rating_sum, sr.team), (0, 3, 2, 132, 7842));
         let sr_smith = smith.to_season_record(2030, 1);
         assert_eq!((sr_smith.starts, sr_smith.subs, sr_smith.goals, sr_smith.assists, sr_smith.player_of_match), (3, 0, 2, 2, 1));
+    }
+
+    #[test]
+    fn keeps_one_archived_object_per_competition() {
+        // A new save's first season: every object is flagged archived, and a competition can have two identical
+        // copies (seen 2026-12-09 on 27.1.1.0). One copy per competition is kept, the one with more records.
+        let mut f = Fixture::new();
+        let class = f.layout.class_name("comp_stats").unwrap().to_string();
+        let vt = f.add_class(&class, 0);
+        let (stuttle, smith) = (stuttle_l2(), smith_l2());
+        let a = write_record(&mut f, stuttle);
+        let b = write_record(&mut f, smith);
+        let c = write_record(&mut f, stuttle);
+        add_comp_stats(&mut f, vt, 11, u32::MAX, &[c]);
+        add_comp_stats(&mut f, vt, 11, u32::MAX, &[a, b]);
+
+        let res = run(&f).unwrap().unwrap();
+        assert!(res.problems.is_empty(), "{:?}", res.problems);
+        assert_eq!((res.objects, res.archived), (2, 2));
+        assert!(res.comps.is_empty() && res.live.is_empty());
+        assert_eq!(res.archived_comps.len(), 1);
+        assert_eq!(res.archived_comps[0].records, vec![stuttle, smith]);
     }
 
     #[test]
@@ -635,6 +690,11 @@ mod tests {
         let br = res.seasons[&102423];
         assert_eq!(br, CompSeason { start: (1, 22), end: (12, 2) });
         assert!(br.calendar());
+        // League Two runs 2 Aug - 25 May over the new year; the Brasileirão inside one year
+        assert!(l2.contains((8, 2)) && l2.contains((12, 31)) && l2.contains((1, 1)) && l2.contains((5, 25)));
+        assert!(!l2.contains((5, 26)) && !l2.contains((7, 15)) && !l2.contains((8, 1)));
+        assert!(br.contains((1, 22)) && br.contains((7, 1)) && br.contains((12, 2)));
+        assert!(!br.contains((1, 21)) && !br.contains((12, 3)));
     }
 
     #[test]

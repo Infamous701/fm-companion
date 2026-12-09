@@ -2,7 +2,7 @@ import type { DepthEntry, OtherPosition, SlotPick } from "../bindings";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MONEY, type MoneySetting } from "./money";
 import { POSITION_SPOTS } from "./pitch";
-import { awayCount, awayText, awayTitle, bestAtHome, NO_XI_TEXT, noXiPicked, NOT_PICKED_TEXT, notPicked, loanedInText, loanedInTitle, filterDepth, coverLabel, DEPTH_SHOWN, depthEntryTeamLabel, depthRows, depthTeamGroups, filterDepthByStatus, filterDepthByTeams, keepSlot, ageFromText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_DEPTH_STATUS, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, targetPlayersAsk, TARGETS_SHOWN, toggleDepthTeam, toggleRole, limitsKey, limitAmount, limitText, unreadBudgetNote, OPTION_MODES, savedLabel, scoreHeading, tacticSourceText, shortRoleName, slotEmptyText, slotSpots, sortDepth, SQUAD_VIEWS, suggestedLimits } from "./squad";
+import { awayCount, awayText, awayTitle, bestAtHome, NO_XI_TEXT, noXiPicked, NOT_PICKED_TEXT, notPicked, loanedInText, loanedInTitle, filterDepth, coverLabel, DEPTH_SHOWN, depthEntryTeamLabel, depthRows, depthTeamGroups, filterDepthByStatus, filterDepthByTeams, keepSlot, ageFromText, emptyTargetsText, filtersActive, FILTER_TOGGLES, gapLabel, isTargetFilters, limitFromText, NO_DEPTH_STATUS, NO_FILTERS, roleTarget, otherTarget, resolvePick, slotTarget, targetHint, targetFilters, targetPlayersAsk, TARGETS_SHOWN, toggleDepthTeam, toggleRole, limitsKey, limitAmount, limitText, unreadBudgetNote, OPTION_MODES, savedLabel, scoreHeading, tacticSourceText, shortRoleName, slotEmptyText, slotSpots, sortDepth, SQUAD_VIEWS, suggestedLimits, type Target } from "./squad";
 
 describe("slotSpots", () => {
   it("puts a lone position on its spot", () => {
@@ -38,6 +38,13 @@ describe("slotSpots", () => {
     expect([dl.x, lcb.x, cb.x, rcb.x, dr.x]).toEqual([11, 30, 50, 70, 89]);
     expect(dr.y).toBeLessThan(cb.y);
     expect(gk.y - cb.y).toBeGreaterThanOrEqual(15);
+  });
+
+  it("moves a central midfielder and a defensive one apart when the shape has both", () => {
+    const [mc, dm] = slotSpots(["MC", "DM"]);
+    expect(dm.y - mc.y).toBeGreaterThanOrEqual(20);
+    expect(slotSpots(["MC"])[0]).toEqual(POSITION_SPOTS.MC);
+    expect(slotSpots(["DM"])[0]).toEqual(POSITION_SPOTS.DM);
   });
 });
 
@@ -278,6 +285,31 @@ describe("filters on the targets", () => {
     expect(isTargetFilters(null)).toBe(false);
     expect(isTargetFilters({ min_age: null })).toBe(false);
   });
+  it("accepts only ages the boxes could have saved", () => {
+    expect(isTargetFilters({ ...NO_FILTERS, min_age: 14, max_age: 60 })).toBe(true);
+    expect(isTargetFilters({ ...NO_FILTERS, min_age: 21, max_age: 21 })).toBe(true);
+    expect(isTargetFilters({ ...NO_FILTERS, min_age: 5 })).toBe(false);
+    expect(isTargetFilters({ ...NO_FILTERS, max_age: 99 })).toBe(false);
+    expect(isTargetFilters({ ...NO_FILTERS, min_age: 25, max_age: 20 })).toBe(false);
+  });
+  it("blames the filters for an empty list only when someone would show without them", () => {
+    const any: Target = { position: "GK", role: null, roles: [], bar: 15.9, who: "Rose" };
+    const base = { filtered: false, target: any, realistic: false };
+    const nng = "No-Nonsense Goalkeeper";
+    expect(emptyTargetsText({ ...base, filtered: true })).toBe("Nobody matches these filters.");
+    expect(emptyTargetsText(base)).toBe("No one elsewhere is better than Rose here.");
+    expect(emptyTargetsText({ ...base, realistic: true })).toBe("No one within your limits is better than Rose.");
+    expect(emptyTargetsText({ ...base, target: { ...any, role: nng, roles: [nng] } })).toBe(
+      "No one elsewhere is better than Rose in his role (No-Nonsense Goalkeeper).",
+    );
+    expect(emptyTargetsText({ ...base, target: { ...any, role: nng, roles: [nng], picked: true } })).toBe(
+      "No one elsewhere is better than Rose as No-Nonsense Goalkeeper.",
+    );
+    expect(emptyTargetsText({ ...base, target: { ...any, roles: [nng, "Goalkeeper"] } })).toBe("No one elsewhere is better than Rose in these roles.");
+    expect(emptyTargetsText({ ...base, target: { ...any, who: null } })).toBe("No one elsewhere is better than your best at GK.");
+    expect(emptyTargetsText({ ...base, target: { ...any, bar: null } })).toBe("Nobody elsewhere is rated 15+ here.");
+    expect(emptyTargetsText({ ...base, target: { ...any, bar: null }, realistic: true })).toBe("Nobody within your limits is rated 15+ here.");
+  });
   it("offers wonderkids, contract ending, transfer listed, loan listed and fit only", () => {
     expect(FILTER_TOGGLES.map((t) => t.label)).toEqual(["Wonderkids", "Contract ending", "Transfer listed", "Loan listed", "Fit only"]);
   });
@@ -296,6 +328,10 @@ describe("better options", () => {
     expect(limitFromText("5m", "value", gbp)).toEqual({ pounds: 5_000_000 });
     expect(limitFromText("10M", "value", eur)).toEqual({ pounds: 5_000_000 });
     expect(limitFromText("200k", "wage", gbp)).toEqual({ pounds: 200_000 });
+    expect(limitFromText("130k", "wage", { ...gbp, period: "month" })).toEqual({ pounds: 30_000 });
+    expect(limitFromText("5.2m", "wage", { ...gbp, period: "year" })).toEqual({ pounds: 100_000 });
+    // Value limits are unaffected by wage period.
+    expect(limitFromText("5m", "value", { ...gbp, period: "year" })).toEqual({ pounds: 5_000_000 });
   });
 
   it("treats an empty box as no limit and a bad one as an error", () => {

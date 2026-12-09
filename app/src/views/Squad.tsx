@@ -498,7 +498,12 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
         onOpenPerson={(kind, uid) => setOpenPerson({ kind, uid })}
       />
       {overviewVisited && (
-        <div className={tab !== "overview" ? "squad-tab-pane squad-tab-hidden" : "squad-tab-pane"}>
+        <div
+          id="squad-panel-overview"
+          role="tabpanel"
+          aria-labelledby="squad-tab-overview"
+          className={tab !== "overview" ? "squad-tab-pane squad-tab-hidden" : "squad-tab-pane"}
+        >
           <SquadOverview
             view={view}
             overview={overview?.club_uid === view.club_uid ? overview : null}
@@ -527,7 +532,12 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
         <CompareTrayBar />
       </div>
       {analysisVisited && (
-        <div className={tab !== "analysis" ? "squad-tab-pane squad-tab-hidden" : "squad-tab-pane"}>
+        <div
+          id="squad-panel-analysis"
+          role="tabpanel"
+          aria-labelledby="squad-tab-analysis"
+          className={tab !== "analysis" ? "squad-tab-pane squad-tab-hidden" : "squad-tab-pane"}
+        >
           {analysisLoad.state === "loading" ? (
             <SquadAnalysisSkeleton />
           ) : analysisLoad.state === "error" ? (
@@ -565,7 +575,12 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
         </div>
       )}
       {staffVisited && (
-        <div className={tab !== "staff" ? "squad-tab-pane squad-tab-hidden" : "squad-tab-pane"}>
+        <div
+          id="squad-panel-staff"
+          role="tabpanel"
+          aria-labelledby="squad-tab-staff"
+          className={tab !== "staff" ? "squad-tab-pane squad-tab-hidden" : "squad-tab-pane"}
+        >
           {staffLoad.state === "loading" ? (
             <StaffSquadSkeleton />
           ) : staffLoad.state === "error" ? (
@@ -600,8 +615,14 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
           )}
         </div>
       )}
+      <div
+        id="squad-panel-players"
+        role="tabpanel"
+        aria-labelledby="squad-tab-players"
+        className={tab !== "players" ? "squad-tab-hidden" : undefined}
+      >
       {slot === null && other === null ? (
-        <div className={`squad-side squad-side-alone${tab !== "players" ? " squad-tab-hidden" : ""}`}>
+        <div className="squad-side squad-side-alone">
           <section className="card squad-notactic" role="note">
             <h3>Your tactic is not available</h3>
             <p className="muted">{view.tactic_note ?? NO_TACTIC_TEXT}</p>
@@ -613,7 +634,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
           </section>
         </div>
       ) : (
-        <div className={`squad-body squad-body-wide squad-tab-pane${tab !== "players" ? " squad-tab-hidden" : ""}`}>
+        <div className="squad-body squad-body-wide squad-tab-pane">
           <div className="data-updating-target" data-updating={squadUpdating ? "true" : undefined}>
           <SquadPitch
             slots={view.slots}
@@ -665,6 +686,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
           }}
         />
       )}
+      </div>
       {openPerson !== null && (
         <Drawer
           title={openPerson.kind === "staff" ? "Staff profile" : "Player profile"}
@@ -994,6 +1016,7 @@ function SidePanels({
   const position = other ? other.position : (slot?.position ?? "");
   const [role, setRole] = useState<string | null>(null);
   const [roles, setRoles] = useState<string[]>([]);
+  const [rolesError, setRolesError] = useState<string | null>(null);
   const [depthOrder, setDepthOrder] = useState<DepthOrder>(() => loadJson(DEPTH_ORDER_KEY, "score", isDepthOrder));
   const [depthOrderDesc, setDepthOrderDesc] = useState<boolean>(() =>
     loadJson(DEPTH_ORDER_DESC_KEY, defaultDepthDesc(loadJson(DEPTH_ORDER_KEY, "score", isDepthOrder)), isBool),
@@ -1005,19 +1028,25 @@ function SidePanels({
     setDepthOrder(next);
     setDepthOrderDesc(nextDesc);
   };
-  // the rows of the picked role, with what they were read for: a result for another role, view or scan is not shown
-  const [chosen, setChosen] = useState<{ role: string; mode: SquadMode; version: number; rows: DepthEntry[] } | null>(null);
+  // the rows of the picked role, with what they were read for: a result for another role, view or scan is not shown;
+  // `error` when they could not be read (never shown as an empty squad, which would drop the bar to beat)
+  const [chosen, setChosen] = useState<{ role: string; mode: SquadMode; version: number; rows: DepthEntry[]; error?: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    setRolesError(null);
     api
       .rolesAt(position)
       .then((r) => !cancelled && setRoles(r))
-      .catch(() => !cancelled && setRoles([]));
+      .catch((e) => {
+        if (cancelled) return;
+        setRoles([]);
+        setRolesError(message(e));
+      });
     return () => {
       cancelled = true;
     };
-  }, [position]);
+  }, [position, dataVersion]);
 
   useEffect(() => {
     setChosen(null);
@@ -1026,14 +1055,16 @@ function SidePanels({
     api
       .squadRole(position, role, view.mode)
       .then((rows) => !cancelled && setChosen({ role, mode: view.mode, version: dataVersion, rows }))
-      .catch(() => !cancelled && setChosen({ role, mode: view.mode, version: dataVersion, rows: [] }));
+      .catch((e) => !cancelled && setChosen({ role, mode: view.mode, version: dataVersion, rows: [], error: message(e) }));
     return () => {
       cancelled = true;
     };
   }, [position, role, view.mode, dataVersion]);
 
   const ready = role !== null && chosen?.role === role && chosen.mode === view.mode && chosen.version === dataVersion ? chosen : null;
-  const target = role !== null ? (ready ? roleTarget(position, role, ready.rows) : null) : other ? otherTarget(other) : slot ? slotTarget(slot) : null;
+  const roleFailed = ready?.error ?? null;
+  const target =
+    role !== null ? (ready && !roleFailed ? roleTarget(position, role, ready.rows) : null) : other ? otherTarget(other) : slot ? slotTarget(slot) : null;
 
   const rolePicker = (
     <div className="squad-role-pick">
@@ -1049,6 +1080,11 @@ function SidePanels({
         width="265px"
         showLabel={false}
       />
+      {rolesError && (
+        <span className="field-error squad-role-error" role="alert" title={rolesError}>
+          Couldn't read the roles at {position}
+        </span>
+      )}
     </div>
   );
 
@@ -1066,10 +1102,22 @@ function SidePanels({
       </div>
       <div className="squad-col-depth">
         {role !== null ? (
-          ready ? (
+          roleFailed ? (
+            <section className="card squad-depth" aria-label={`Squad at ${position}`}>
+              <div className="squad-depth-head">
+                <h3>
+                  Squad Depth <span className="muted">· {position} · as {role}</span>
+                </h3>
+                {rolePicker}
+              </div>
+              <p className="field-error" role="alert">
+                Couldn't score your squad as {role}: {roleFailed}
+              </p>
+            </section>
+          ) : ready ? (
             <RankPanel position={position} note={`as ${role}`} depth={ready.rows} slots={view.slots} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} status={depthStatus} onStatus={onDepthStatus} order={depthOrder} orderDesc={depthOrderDesc} onOrder={chooseDepthOrder} rolePicker={rolePicker} onOpen={onOpen} updating={updating} />
           ) : (
-            <p className="muted">Looking…</p>
+            <p className="muted" aria-live="polite">Looking…</p>
           )
         ) : other ? (
           <RankPanel position={other.position} note="not in your formation" depth={other.depth} slots={view.slots} atPa={view.at_pa} mode={view.mode} gameDate={view.game_date} status={depthStatus} onStatus={onDepthStatus} order={depthOrder} orderDesc={depthOrderDesc} onOrder={chooseDepthOrder} rolePicker={rolePicker} onOpen={onOpen} updating={updating} />
@@ -1080,8 +1128,19 @@ function SidePanels({
       <div className="squad-col-options">
         {target ? (
           <BetterOptions key={`${view.club_uid}-${position}-${role ?? "auto"}-${dataVersion}`} target={target} roles={roles} view={view} club={club} clubUnread={clubUnread} onOpen={onOpen} onOpenClub={onOpenClub} />
+        ) : roleFailed ? (
+          <section className="card squad-depth squad-options" aria-label={`Transfer targets at ${position}`}>
+            <div className="squad-depth-head">
+              <h3>
+                Transfer Targets <span className="muted">· {position}</span>
+              </h3>
+            </div>
+            <p className="muted">
+              None shown: they are judged against your squad as {role}, which could not be read. Pick another role to try again.
+            </p>
+          </section>
         ) : (
-          <p className="muted">Looking…</p>
+          <p className="muted" aria-live="polite">Looking…</p>
         )}
       </div>
     </div>

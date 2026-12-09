@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Sort } from "../bindings";
-import { clickSort, MAX_SORTS, parseSavedSorts, querySorts, sortLevel, sortsOf } from "./sorting";
+import { clickSort, MAX_SORTS, parseSavedSorts, querySorts, sortLevel, sortsOf, usableSorts } from "./sorting";
 
 const asc = (field: string): Sort => ({ field, desc: false });
 const desc = (field: string): Sort => ({ field, desc: true });
@@ -78,5 +78,25 @@ describe("sorts and queries", () => {
   it("give a column's place in the sort", () => {
     expect(sortLevel([desc("pa"), asc("age")], "age")).toBe(2);
     expect(sortLevel([desc("pa")], "age")).toBe(0);
+  });
+});
+
+describe("usableSorts", () => {
+  const known = (f: string) => ["reputation", "name", "balance"].includes(f);
+  const fallback = { field: "reputation", desc: true };
+  it("keeps sorts on fields the list has", () => {
+    expect(usableSorts([{ field: "balance", desc: false }, { field: "name", desc: false }], known, fallback)).toEqual([
+      { field: "balance", desc: false },
+      { field: "name", desc: false },
+    ]);
+  });
+  it("drops a sort on a field this build does not have, keeping the rest", () => {
+    expect(usableSorts([{ field: "transfer_available", desc: true }, { field: "name", desc: false }], known, fallback)).toEqual([
+      { field: "name", desc: false },
+    ]);
+  });
+  it("falls back to the default when nothing is left", () => {
+    expect(usableSorts([{ field: "transfer_available", desc: true }], known, fallback)).toEqual([fallback]);
+    expect(usableSorts([], known, fallback)).toEqual([fallback]);
   });
 });

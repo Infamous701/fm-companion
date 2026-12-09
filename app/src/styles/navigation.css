@@ -296,13 +296,22 @@
 
 /* ---- top bar ---- */
 
+/* three columns: the brand and links, the search box, the game status and settings. Both ends are at least as wide as
+   the wider of the two (--end-w, measured by TopBar), so the box is always in the middle of the window: it gets
+   narrower rather than move off centre (never under --search-min). In a window too narrow for that, the right end gives
+   up the room it does not need and the box sits as near the middle as it can. */
 .topnav {
   position: relative;
   flex: none;
   z-index: 20;
-  display: flex;
+  display: grid;
+  --top-gap: 14px;
+  grid-template-columns:
+    minmax(var(--end-w, max-content), 1fr)
+    minmax(var(--search-min, 160px), 720px)
+    minmax(min(var(--end-w, 0px), calc(100% - var(--end-w, 0px) - var(--search-min, 160px) - 2 * var(--top-gap))), 1fr);
   align-items: center;
-  gap: 14px;
+  gap: var(--top-gap);
   height: 56px;
   padding: 0 12px;
   background: var(--sunken);
@@ -748,6 +757,9 @@
 
 .fp-collapse {
   display: grid;
+  /* the column is the panel's width: a long label ("National Team Job, Nation", "Contract Expires") shortens instead of
+     widening its section past the panel's edge, which cut off the boxes on the right of the Staff panel */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr;
   opacity: 1;
   animation: fp-open var(--dur-med) var(--ease-out) both;
@@ -790,6 +802,12 @@
 
 .filter-panel .sheet-box {
   width: 4.5em;
+}
+
+/* a label too long for the room the boxes leave wraps onto a second line rather than shortening to "…" */
+.filter-panel .sheet-label {
+  white-space: normal;
+  line-height: 1.2;
 }
 
 .fp-pos-roles {
@@ -1170,10 +1188,25 @@
   }
 }
 
-@media (max-width: 1040px) {
-  /* a narrow window: the top bar keeps the links, and drops what can be guessed */
+@media (max-width: 2079px) {
+  /* below 2080px the left end is slimmer, the logo without its name and the links without their icons, so the search
+     box can stay in the middle of the window (with them the left end needs about 660px; without, about 420px) */
+  .brand-name {
+    display: none;
+  }
+  .brand {
+    padding-right: 0;
+  }
+  .top-link svg {
+    display: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  /* a narrow window: the top bar keeps the links, and drops what can be guessed (with the icons and the status's words
+     the bar needs about 1080px: narrower, the status and the gear went past the window's right edge) */
   .topnav {
-    gap: 10px;
+    --top-gap: 10px;
     padding: 0 12px;
   }
   .top-link {
@@ -1189,7 +1222,7 @@
   }
 }
 
-@media (max-width: 820px) {
+@media (max-width: 850px) {
   /* narrower still: the logo stays without its name, the links and the search box tighten, so the top bar is never
      wider than the window (it made every screen, and every drawer over it, scroll sideways) */
   .brand-name {
@@ -1201,19 +1234,42 @@
   .top-link {
     padding: 0 7px;
   }
-  .gsearch {
-    min-width: 110px;
+  .topnav {
+    --search-min: 110px;
   }
+}
+
+@media (max-width: 720px) {
+  /* the narrowest windows (down to the 600px minimum): the links are their icons, the names kept for screen readers
+     and in the tooltips, so the status and the gear stay inside the window */
+  .top-link {
+    padding: 0 9px;
+  }
+  .top-link svg {
+    display: block;
+  }
+  .top-link-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* the Database screen's button beside the game status: lit while that screen is open */
+.top-db[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 /* ---- the search box in the top bar ---- */
 
 .gsearch {
   position: relative;
-  flex: 0 1 720px;
-  min-width: 160px;
-  /* auto margins centre the box in the space between the links and the status (a narrow window) */
-  margin: 0 auto;
+  width: 100%;
+  min-width: 0;
 }
 
 /* the two ends of the top bar: the brand and links on the left, the game status and settings on the right */
@@ -1225,25 +1281,14 @@
   gap: 14px;
   height: 100%;
 }
-
-/* A wide window: the search box sits in the middle of the window itself, whatever the two ends hold. Both ends get
-   an equal share (1fr) of what the box leaves, and the box gets less as the window narrows (never under 320px), so
-   the ends always have room (the left end needs about 600px). Narrower than this the box is centred between them. */
-@media (min-width: 1600px) {
-  .topnav {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(320px, calc(100vw - 1280px), 720px) minmax(0, 1fr);
-  }
-  .gsearch {
-    width: 100%;
-    min-width: 0;
-    margin: 0;
-  }
-  .top-right {
-    justify-content: flex-end;
-  }
+/* each end only as wide as its content (TopBar measures them), at its side of the column */
+.top-left {
+  justify-self: start;
 }
-
+.top-right {
+  justify-self: end;
+  justify-content: flex-end;
+}
 
 .gsearch-box {
   display: flex;

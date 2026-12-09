@@ -264,7 +264,7 @@
     "comp_id": { "offset": "0xC", "type": "u32", "verified": true, "_note": "Competition unique id on the COMP object (matches competition.competition_uid)." },
     "season_start": { "offset": "0x148", "type": "fm_date", "verified": false, "_note": "On the COMP object (like comp_id): the first day of the competition's season. The year is the template's (2025 or 2026, stale); only the month and day are used. Brasileirao 22 Jan, MLS 21 Feb, Premier League 21 Aug, League Two 2 Aug, EFL Cup 7 Aug (2026-12-08, 27.1.1.0, Aveley save at 2030-09-01; docs/season-stats.md). Youth, reserve and international competitions often have none." },
     "season_end": { "offset": "0x14C", "type": "fm_date", "verified": false, "_note": "On the COMP object: the last day of the competition's season, month and day only (Brasileirao 2 Dec, MLS 7 Nov, Premier League 30 May, League Two 25 May). A season that ends earlier in the year than it starts spans two years (2030/31); otherwise it is a calendar year (2030)." },
-    "archived": { "offset": "0x125C", "type": "u32", "verified": true, "archived_value": 4294967295, "_note": "0xFFFFFFFF on an archived (finished) season; anything else is the season in progress." },
+    "archived": { "offset": "0x125C", "type": "u32", "verified": true, "archived_value": 4294967295, "_note": "0xFFFFFFFF on an archived (finished) season; anything else is the season in progress. In a new save's first season the season in progress is 0xFFFFFFFF too (no earlier season; 2026-12-09, docs/season-stats.md)." },
     "players": { "offset": "0x1278", "type": "pointer", "verified": true, "record_size": 172, "_note": "Vector (begin, end u64) of pointers to 172-byte (0xAC) player records (comp_stats_record)." }
   },
   "comp_stats_record": {

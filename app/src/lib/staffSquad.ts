@@ -41,7 +41,8 @@ export function shortAttrCode(key: string): string {
 /** Compact inline summary of a staff member's top attributes (e.g. `GKS 13 · DET 12 · MOT 11`). */
 export function formatTopAttrs(attrs: readonly NamedValue[]): string {
   if (attrs.length === 0) return "—";
-  return attrs.map((a) => `${shortAttrCode(a.name)} ${a.value}`).join(" · ");
+  // a no-break space keeps each code with its value, so a narrow table wraps the list between attributes
+  return attrs.map((a) => `${shortAttrCode(a.name)} ${a.value}`).join(" · ");
 }
 
 /** True when `expires` (YYYY-MM-DD) is within `months` (default 6) of `gameDate` (YYYY-MM-DD). */

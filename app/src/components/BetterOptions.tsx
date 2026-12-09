@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useId, useState } from "react";
 import type { ClubRow, OptionOrder, OptionRow, SquadView } from "../bindings";
 import { ArrowRightIcon } from "./Icons";
 import { api } from "../lib/api";
@@ -12,6 +12,7 @@ import { abilityBand, ratingBand } from "../lib/ratings";
 import { formatScore } from "../lib/roles";
 import {
   CONTRACT_WINDOWS,
+  emptyTargetsText,
   gapLabel,
   limitFromText,
   limitsKey,
@@ -100,9 +101,15 @@ export function BetterOptions({
     return { ...NO_FILTERS, ...loaded, fit_only: Boolean(loaded.fit_only) };
   });
   const [typedAge, setTypedAge] = useState<{ min_age: string | null; max_age: string | null }>({ min_age: null, max_age: null });
-  const [problem, setProblem] = useState<string | null>(null);
+  const [ageProblem, setAgeProblem] = useState<{ fields: ("min_age" | "max_age")[]; text: string } | null>(null);
+  const [limitProblems, setLimitProblems] = useState<{ value?: string; wage?: string }>({});
+  const ageErrorId = useId();
+  const valueErrorId = useId();
+  const wageErrorId = useId();
   const [rows, setRows] = useState<OptionRow[] | null>(null);
   const [total, setTotal] = useState<number | null>(null);
+  // the list is empty only because of the filters (someone would show without them)
+  const [emptyByFilters, setEmptyByFilters] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -121,8 +128,8 @@ export function BetterOptions({
     let cancelled = false;
     setError(null);
     setFetching(true);
-    api
-      .squadOptions({
+    const ask = (f: TargetFilters, limit: number) =>
+      api.squadOptions({
         position: target.position,
         role: effectiveTarget.role,
         roles: selectedRoles,
@@ -131,26 +138,34 @@ export function BetterOptions({
         forecast: view.mode === "forecast",
         max_value: maxValue,
         max_wage: maxWage,
-        limit: TARGETS_SHOWN,
+        limit,
         order,
         order_desc: orderDesc,
         filters: {
-          min_age: filters.min_age,
-          max_age: filters.max_age,
-          contract_ending: filters.contract_ending,
-          contract_ending_months: filters.contract_ending ? filters.contract_ending_months : null,
+          min_age: f.min_age,
+          max_age: f.max_age,
+          contract_ending: f.contract_ending,
+          contract_ending_months: f.contract_ending ? f.contract_ending_months : null,
           listed: false,
-          transfer_listed: filters.transfer_listed,
-          loan_listed: filters.loan_listed,
-          wonderkid: filters.wonderkid,
+          transfer_listed: f.transfer_listed,
+          loan_listed: f.loan_listed,
+          wonderkid: f.wonderkid,
           realistic_rep: realistic,
-          fit_only: filters.fit_only,
+          fit_only: f.fit_only,
         },
-      })
-      .then((page) => {
+      });
+    ask(filters, TARGETS_SHOWN)
+      .then(async (page) => {
+        // nobody with the filters on: are the filters the reason, or would nobody show anyway?
+        // (if this second look fails, the filters are taken to be the reason, as before)
+        const filtered =
+          page.rows.length === 0 && filtersActive(filters)
+            ? await ask(NO_FILTERS, 1).then((p) => p.rows.length > 0, () => true)
+            : false;
         if (cancelled) return;
         setRows(page.rows);
         setTotal(page.total);
+        setEmptyByFilters(filtered);
       })
       .catch((e) => !cancelled && setError(message(e)))
       .finally(() => !cancelled && setFetching(false));
@@ -185,63 +200,74 @@ export function BetterOptions({
     if (text === null) return;
     const parsed = ageFromText(text);
     if ("err" in parsed) {
-      setProblem(`${which === "min_age" ? "Age from" : "Age to"}: ${parsed.err}`);
+      setAgeProblem({ fields: [which], text: `${which === "min_age" ? "Age from" : "Age to"}: ${parsed.err}` });
       return;
     }
     const next = { ...filters, [which]: parsed.age };
     if (next.min_age !== null && next.max_age !== null && next.min_age > next.max_age) {
-      setProblem("Age from is above Age to");
+      setAgeProblem({ fields: ["min_age", "max_age"], text: "Age from is above Age to" });
       return;
     }
-    setProblem(null);
+    setAgeProblem(null);
     changeFilters(next);
     setTypedAge((t) => ({ ...t, [which]: null }));
   };
 
-  const ageBox = (which: "min_age" | "max_age", label: string) => (
-    <label className="squad-limit">
-      <span>{label}</span>
-      <input
-        className="squad-age-box"
-        aria-label={which === "min_age" ? "Age from" : "Age to"}
-        value={typedAge[which] ?? (filters[which] === null ? "" : String(filters[which]))}
-        placeholder="any"
-        inputMode="numeric"
-        onChange={(e) => setTypedAge((t) => ({ ...t, [which]: e.target.value }))}
-        onBlur={() => applyAge(which)}
-        onKeyDown={(e) => e.key === "Enter" && applyAge(which)}
-      />
-    </label>
-  );
+  const ageBox = (which: "min_age" | "max_age", label: string) => {
+    const invalid = ageProblem?.fields.includes(which) ?? false;
+    return (
+      <label className="squad-limit">
+        <span>{label}</span>
+        <input
+          className="squad-age-box"
+          aria-label={which === "min_age" ? "Age from" : "Age to"}
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? ageErrorId : undefined}
+          value={typedAge[which] ?? (filters[which] === null ? "" : String(filters[which]))}
+          placeholder="any"
+          inputMode="numeric"
+          onChange={(e) => setTypedAge((t) => ({ ...t, [which]: e.target.value }))}
+          onBlur={() => applyAge(which)}
+          onKeyDown={(e) => e.key === "Enter" && applyAge(which)}
+        />
+      </label>
+    );
+  };
 
   const apply = (which: "value" | "wage") => {
     const text = typed[which];
     if (text === null) return;
     const parsed = limitFromText(text, which, money);
     if ("err" in parsed) {
-      setProblem(`${which === "value" ? "Value" : "Wage"}: ${parsed.err}`);
+      setLimitProblems((p) => ({ ...p, [which]: `${which === "value" ? "Value" : "Wage"}: ${parsed.err}` }));
       return;
     }
-    setProblem(null);
+    setLimitProblems((p) => ({ ...p, [which]: undefined }));
     const next = { ...limits, [which]: parsed.pounds };
     setEdited(next);
     saveJson(key, next);
     setTyped((t) => ({ ...t, [which]: null }));
   };
 
-  const box = (which: "value" | "wage", label: string) => (
-    <label className="squad-limit">
-      <span>{label}</span>
-      <input
-        value={typed[which] ?? limitText(limits[which], which, money)}
-        placeholder="no limit"
-        inputMode="text"
-        onChange={(e) => setTyped((t) => ({ ...t, [which]: e.target.value }))}
-        onBlur={() => apply(which)}
-        onKeyDown={(e) => e.key === "Enter" && apply(which)}
-      />
-    </label>
-  );
+  const box = (which: "value" | "wage", label: string) => {
+    const err = limitProblems[which];
+    const errId = which === "value" ? valueErrorId : wageErrorId;
+    return (
+      <label className="squad-limit">
+        <span>{label}</span>
+        <input
+          value={typed[which] ?? limitText(limits[which], which, money)}
+          placeholder="no limit"
+          inputMode="text"
+          aria-invalid={err ? true : undefined}
+          aria-describedby={err ? errId : undefined}
+          onChange={(e) => setTyped((t) => ({ ...t, [which]: e.target.value }))}
+          onBlur={() => apply(which)}
+          onKeyDown={(e) => e.key === "Enter" && apply(which)}
+        />
+      </label>
+    );
+  };
 
   return (
     <section
@@ -342,7 +368,7 @@ export function BetterOptions({
               onClick={() => {
                 changeFilters(NO_FILTERS);
                 setTypedAge({ min_age: null, max_age: null });
-                setProblem(null);
+                setAgeProblem(null);
               }}
             >
               Reset
@@ -357,9 +383,19 @@ export function BetterOptions({
         )}
         {realistic && unreadBudgetNote(clubUnread, limits) && <p className="muted squad-limits-note">{unreadBudgetNote(clubUnread, limits)}</p>}
       </div>
-      {problem && (
-        <p className="field-error" role="alert">
-          {problem}
+      {ageProblem && (
+        <p id={ageErrorId} className="field-error" role="alert">
+          {ageProblem.text}
+        </p>
+      )}
+      {realistic && limitProblems.value && (
+        <p id={valueErrorId} className="field-error" role="alert">
+          {limitProblems.value}
+        </p>
+      )}
+      {realistic && limitProblems.wage && (
+        <p id={wageErrorId} className="field-error" role="alert">
+          {limitProblems.wage}
         </p>
       )}
       {error && (
@@ -367,14 +403,14 @@ export function BetterOptions({
           {error}
         </p>
       )}
-      {rows === null && !error && <p className="muted">Looking…</p>}
+      {rows === null && !error && (
+        <p className="muted" aria-live="polite">
+          Looking…
+        </p>
+      )}
       {rows !== null && rows.length === 0 && !error && (
         <p className="muted data-updating-target" data-refresh={optionsRefresh} data-updating={updating ? "true" : undefined}>
-          {filtersActive(filters)
-            ? "Nobody matches these filters."
-            : target.bar === null
-            ? realistic ? "Nobody within your limits is rated 15+ here." : "Nobody elsewhere is rated 15+ here."
-            : realistic ? "Nobody within your limits beats him." : selectedRoles.length === 0 ? "Nobody elsewhere beats him." : selectedRoles.length > 1 ? "Nobody beats him in these roles." : "Nobody beats him in this role."}
+          {emptyTargetsText({ filtered: emptyByFilters, target: effectiveTarget, realistic })}
         </p>
       )}
       {rows !== null && rows.length > 0 && (

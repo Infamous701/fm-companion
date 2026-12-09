@@ -58,6 +58,15 @@ export function querySorts(sorts: readonly Sort[]): { sort: Sort | null; then_by
   return { sort: sorts[0] ?? null, then_by: sorts.slice(1) };
 }
 
+/**
+ * The sorts the list can ask for: a saved sort on a field this build no longer has (or never had, from another
+ * branch) would only make the list fail, so it is dropped; with none left, the list's default.
+ */
+export function usableSorts(sorts: readonly Sort[], known: (field: string) => boolean, fallback: Sort): Sort[] {
+  const kept = sorts.filter((s) => known(s.field));
+  return kept.length > 0 ? kept : [fallback];
+}
+
 /** The sorts of a query or a saved view (empty when it has none). */
 export function sortsOf(def: { sort?: Sort | null; then_by?: Sort[] }): Sort[] {
   return def.sort ? [def.sort, ...(def.then_by ?? [])] : [];

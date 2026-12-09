@@ -38,7 +38,7 @@ import { autoTraitColumns } from "../lib/traits";
 import { columnFields, selectableFields } from "../lib/sheet";
 import { shortHeading } from "../lib/shortNames";
 import { SKELETON_ROWS, skeletonWidth } from "../lib/skeleton";
-import { clickSort, parseSavedSorts, querySorts, sortsOf } from "../lib/sorting";
+import { clickSort, parseSavedSorts, querySorts, sortsOf, usableSorts } from "../lib/sorting";
 import { applyColumns, DEFAULT_SORT, viewDef } from "../lib/views";
 import { columnKeysForField, columnOffer, groupFields, menuFields } from "../lib/columnMenu";
 import { useColumnDrag } from "../lib/useColumnDrag";
@@ -401,6 +401,15 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
 
   // a stored filter on a field that no longer exists would only make the list fail
   const known = useMemo(() => new Set((defs ?? []).map((d) => d.key)), [defs]);
+  // a saved sort on a field this build does not have (an older build, or another branch) would only make the list fail
+  const sortable = useMemo(
+    () => (defs ? usableSorts(sorts, (k) => known.has(k) || BUILT_IN.has(k), DEFAULT_SORT) : sorts),
+    [defs, sorts, known],
+  );
+  // and it is put right where it is kept, so the headings and the saved sort agree
+  useEffect(() => {
+    if (defs && JSON.stringify(sortable) !== JSON.stringify(sorts)) setSorts(sortable);
+  }, [defs, sortable]); // eslint-disable-line react-hooks/exhaustive-deps
   const usable = useMemo(
     () => (defs ? filters.filter((f) => (known.has(f.field) || isInternalField(f.field)) && f.field !== "female") : []),
     [defs, filters, known],
@@ -422,7 +431,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
     api
       .listPlayers({
         filters: withGender([...usable, ...locked], gender),
-        ...querySorts(sorts),
+        ...querySorts(sortable),
         offset: pageNo * PAGE_SIZE,
         limit: PAGE_SIZE,
         columns: wantedKey ? wantedKey.split(",") : [],
@@ -435,7 +444,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
     };
     // (`locked` is told apart by lockedKey)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [defs, usable, lockedKey, gender, sorts, pageNo, dataVersion, wantedKey, shortlistTick, retrySeq]);
+  }, [defs, usable, lockedKey, gender, sortable, pageNo, dataVersion, wantedKey, shortlistTick, retrySeq]);
 
   const page = load.state === "ready" ? load.page : null;
   const rows = page?.rows ?? [];

@@ -373,3 +373,26 @@ Built (`fm-sync` `season_stats.rs`: `country_calendars`, `season_at`, `SeasonClo
   and the United States (13,759 men's, 4,405 women's); Luciano Juba (Bahia) shows 2030 and 2029 (Fluminense) in the
   Stats tab, Aveley players 2030/31 and 2029/30 as before. Not checked: January to June (the save is in September),
   when a calendar-year league is a season ahead; the unit tests cover it (`in_march_a_calendar_year_league_is_a_season_ahead`).
+
+## A new save's first season (2026-12-09)
+
+New save "FM Companion - Man Utd" (27.1.1.0), game date 2026-09-13, after four league rounds and one Champions League
+match: the scan stored no line for any Manchester United player. All 223 `GAME_COMP_STATS` objects had `+0x125C` =
+0xFFFFFFFF, the "archived" value, though the Premier League's held this season (380 records, about 19 players and 63
+appearances per team after four rounds). In an established save the season in progress holds an index there; in the
+first season there is no earlier season, and the object in progress keeps 0xFFFFFFFF. Three competitions had two
+identical objects (same records), so one copy per competition is taken.
+
+Built (`fm-scan` `read_comp_stats`: `MemoryCompStats::archived_comps`, `live`; `fm-sync` `first_season_comps`,
+`CompSeason::contains`): an archived competition counts as the season in progress when it has no live object and the
+game date (month and day) is inside its own season dates. Last season's object of a competition that has rolled over
+sits beside a live one and is still skipped; a finished tournament's is outside its dates. A competition without
+dates (youth, reserve and international ones) is left out, so in a new save's first season the youth and reserve
+leagues have no lines until the statistics file has them.
+
+Checked: a scan into a copy read 10,459 lines from 27 first-season competitions (was 0); United's league and Champions
+League lines match the game's selection screen before the derby (Mbeumo 3 goals 1 assist, Dalot 3 assists, Rashford 2,
+Tielemans 1, Šeško 1) plus Fernandes' winner in it. Not checked: an established save after this change (it reads the
+same live objects as before; `first_season_comps` adds nothing when every competition has a live object), and a new
+save from January, when calendar-year leagues roll over while European ones are still in their first season (the
+per-competition rule is meant to cover it).

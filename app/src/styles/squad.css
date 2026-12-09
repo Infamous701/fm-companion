@@ -1,10 +1,17 @@
 /* Squad screen: aligned header, compact club facts strip, toolbar, and full-width 3-column body */
 .squad-screen {
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   gap: 10px;
   width: 100%;
   padding-top: 4px;
+}
+@media (min-width: 1900px) {
+  .squad-screen:has(.squad-tab-pane:not(.squad-tab-hidden) .ov-grid) {
+    flex: 1;
+    min-height: 0;
+  }
 }
 .squad-screen .card {
   margin-top: 0;
@@ -348,6 +355,12 @@
 .squad-tab-pane:not(.squad-tab-hidden) {
   animation: fade-lift var(--dur-med) var(--ease-out) both;
 }
+.squad-tab-pane:has(.ov-grid) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 .squad-switch button:focus-visible,
 .squad-contract-win button:focus-visible {
   outline: 2px solid var(--accent);
@@ -463,9 +476,11 @@
 }
 .squad-pitch {
   overflow: visible;
+  container-type: inline-size;
 }
 .squad-token {
   position: absolute;
+  z-index: 2;
   transform: translate(-50%, -50%);
   display: flex;
   flex-direction: column;
@@ -609,6 +624,35 @@
   letter-spacing: 0.04em;
   line-height: 1.25;
   white-space: nowrap;
+}
+/* a small pitch (a narrow window, or the Overview's Best XI card): smaller tokens, so neighbours do not cover each
+   other's names and roles */
+@container (max-width: 460px) {
+  .squad-token {
+    gap: 1px;
+  }
+  .token-ring {
+    width: 36px;
+    height: 36px;
+    border-width: 2px;
+  }
+  .token-name {
+    max-width: 74px;
+    padding: 0 4px;
+    font-size: 0.66rem;
+  }
+  .token-score {
+    top: -8px;
+    right: -18px;
+    font-size: 0.66rem;
+  }
+  .token-role {
+    font-size: 0.58rem;
+  }
+  .token-flag {
+    width: 15px;
+    height: 11px;
+  }
 }
 .squad-side {
   display: flex;
@@ -804,6 +848,7 @@
 
 /* a position the tactic does not use: a dim spot that still takes a click */
 .squad-token[data-other="true"] {
+  z-index: 1;
   opacity: 0.75;
   /* a little smaller, so a dim spot close to a used token stays clear of it */
   transform: translate(-50%, -50%) scale(0.85);
@@ -824,9 +869,13 @@
 
 .squad-role-pick {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   font-size: var(--text-sm);
+}
+.squad-role-error {
+  margin: 0;
 }
 .squad-view-switch {
   margin-left: auto;
@@ -1203,7 +1252,9 @@ button.squad-club-name {
   font-family: var(--mono);
   font-size: var(--text-sm);
   color: var(--muted);
-  white-space: nowrap;
+  /* wraps between attributes when the table is short of room, instead of pushing the last columns out of the card */
+  white-space: normal;
+  min-width: 13ch;
 }
 .staff-expiring {
   color: var(--warn);

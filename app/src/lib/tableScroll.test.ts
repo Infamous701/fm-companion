@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { horizontalWheelDelta, scrollEdges, scrollStepPx } from "./tableScroll";
+import { horizontalWheelDelta, hscrollCentre, scrollEdges, scrollStepPx } from "./tableScroll";
 
 describe("tableScroll", () => {
   it("reports neither edge when the table fits", () => {
@@ -27,5 +27,18 @@ describe("tableScroll", () => {
     expect(horizontalWheelDelta({ ...base, shiftKey: true, hasOverflow: false })).toBeNull();
     // Native trackpad horizontal swipe stays untouched
     expect(horizontalWheelDelta({ ...base, inHeader: true, deltaX: 120, deltaY: 10 })).toBeNull();
+  });
+});
+
+describe("hscrollCentre", () => {
+  it("centres the buttons on the rows shown", () => {
+    expect(hscrollCentre(160)).toBe(80);
+    expect(hscrollCentre(700)).toBe(350);
+  });
+  it("keeps a button below the top of a tiny table", () => {
+    expect(hscrollCentre(30)).toBe(25);
+  });
+  it("uses the box's middle until the rows are measured", () => {
+    expect(hscrollCentre(0)).toBe("50%");
   });
 });

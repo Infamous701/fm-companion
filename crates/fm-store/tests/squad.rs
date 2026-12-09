@@ -1493,3 +1493,165 @@ fn my_xi_keeps_an_injured_pick() {
     let e = mine.slots[st].starter.as_ref().expect("his pick is kept");
     assert_eq!((e.uid, e.injury.as_deref()), (12, Some("injured")));
 }
+
+#[test]
+fn womens_club_excludes_male_candidates() {
+    let mut d = candidate_scan();
+    let my_club = d.my_club_uid.unwrap();
+    d.clubs.iter_mut().find(|c| c.uid == my_club).unwrap().is_women = Some(true);
+    for uid in [10, 11, 21] {
+        tweak(&mut d, uid, |p| p.is_female = true);
+    }
+    let s = open(&d);
+    let rows = s.squad_options(&better_than_the_striker(&s, false)).unwrap();
+    assert_eq!(uids(&rows), vec![21]);
+}
+
+#[test]
+fn pa_view_respects_value_and_wage_limits() {
+    let mut d = candidate_scan();
+    tweak(&mut d, 20, |p| {
+        p.player.as_mut().unwrap().potential_ability = 190;
+        p.player.as_mut().unwrap().value = Some(5_000_000);
+        p.contract.as_mut().unwrap().weekly_wage = Some(50_000);
+    });
+    tweak(&mut d, 21, |p| {
+        p.player.as_mut().unwrap().potential_ability = 190;
+        p.player.as_mut().unwrap().value = Some(50_000_000);
+        p.contract.as_mut().unwrap().weekly_wage = Some(50_000);
+    });
+    tweak(&mut d, 22, |p| {
+        p.player.as_mut().unwrap().potential_ability = 190;
+        p.player.as_mut().unwrap().value = Some(5_000_000);
+        p.contract.as_mut().unwrap().weekly_wage = Some(300_000);
+    });
+    let s = open(&d);
+    let base = better_than_the_striker(&s, true);
+    let rows = s
+        .squad_options(&OptionsQuery {
+            max_value: Some(10_000_000),
+            max_wage: Some(100_000),
+            ..base
+        })
+        .unwrap();
+    // 20 fits both limits, 900 has unknown value/wage (kept), 21 exceeds value, 22 exceeds wage.
+    assert!(uids(&rows).contains(&20) && uids(&rows).contains(&900));
+    assert!(!uids(&rows).contains(&21) && !uids(&rows).contains(&22));
+}
+
+#[test]
+fn options_are_empty_without_a_manager_club() {
+    let mut d = candidate_scan();
+    d.my_club_uid = None;
+    let s = open(&d);
+    let page = s
+        .squad_options_page(&OptionsQuery {
+            position: "ST".into(),
+            role: None,
+            roles: Vec::new(),
+            above: None,
+            at_pa: false,
+            forecast: false,
+            max_value: None,
+            max_wage: None,
+            limit: 50,
+            order: Default::default(),
+            order_desc: None,
+            filters: OptionFilters::default(),
+        })
+        .unwrap();
+    assert!(page.rows.is_empty());
+    assert_eq!(page.total, 0);
+}
+
+#[test]
+fn options_rejects_limit_zero_and_over_200() {
+    let s = open(&candidate_scan());
+    let base = better_than_the_striker(&s, false);
+    assert!(matches!(
+        s.squad_options_page(&OptionsQuery { limit: 0, ..base.clone() }),
+        Err(fm_store::StoreError::Invalid(_))
+    ));
+    assert!(matches!(
+        s.squad_options_page(&OptionsQuery { limit: 201, ..base }),
+        Err(fm_store::StoreError::Invalid(_))
+    ));
+}
+
+#[test]
+fn staff_on_high_wage_do_not_raise_club_top_wage() {
+    let mut d = candidate_scan();
+    tweak(&mut d, 11, |p| p.contract.as_mut().unwrap().weekly_wage = Some(120_000));
+    let mut coach = common::staff(800, "Club Coach", Some(0x1000), 180);
+    coach.contract.as_mut().unwrap().weekly_wage = Some(999_000);
+    d.people.push(coach);
+    let s = open(&d);
+    assert_eq!(squad_in(&s, &SHAPE_442).club_top_wage, Some(120_000));
+}
+
+#[test]
+fn exact_age_wonderkid_and_contract_expiry_boundaries() {
+    let mut d = candidate_scan();
+    d.game_date = Some("2026-07-01".into());
+    // 20: turns 20 today, PA 150 (wonderkid), contract expires yesterday (2026-06-30)
+    tweak(&mut d, 20, |p| {
+        p.birth_date = Some("2006-07-01".into());
+        p.player.as_mut().unwrap().potential_ability = 150;
+        p.contract.as_mut().unwrap().expires_on = Some("2026-06-30".into());
+    });
+    // 21: turns 21 today, PA 190 (not a wonderkid), contract expires today (2026-07-01)
+    tweak(&mut d, 21, |p| {
+        p.birth_date = Some("2005-07-01".into());
+        p.player.as_mut().unwrap().potential_ability = 190;
+        p.contract.as_mut().unwrap().expires_on = Some("2026-07-01".into());
+    });
+    // 22: still 20 today (turns 21 tomorrow), PA 150 (wonderkid), contract expires in exactly 1 year (2027-07-01)
+    tweak(&mut d, 22, |p| {
+        p.birth_date = Some("2005-07-02".into());
+        p.player.as_mut().unwrap().potential_ability = 150;
+        p.contract.as_mut().unwrap().expires_on = Some("2027-07-01".into());
+    });
+    // 900: 25 today, contract expires 1 day past 1 year (2027-07-02)
+    let mut c900 = d.people.iter().find(|p| p.uid == 20).unwrap().contract.clone().unwrap();
+    c900.weekly_wage = Some(10_000);
+    c900.expires_on = Some("2027-07-02".into());
+    tweak(&mut d, 900, |p| {
+        p.birth_date = Some("2001-07-01".into());
+        p.player.as_mut().unwrap().potential_ability = 149;
+        p.contract = Some(c900);
+    });
+    let s = open(&d);
+    let base = better_than_the_striker(&s, false);
+
+    let wk = s
+        .squad_options(&OptionsQuery {
+            filters: OptionFilters { wonderkid: true, ..Default::default() },
+            ..base.clone()
+        })
+        .unwrap();
+    assert_eq!(uids(&wk), vec![20, 22], "20 and 22 are <=20 with PA >=150; 21 turned 21 today");
+
+    let min21 = s
+        .squad_options(&OptionsQuery {
+            filters: OptionFilters { min_age: Some(21), ..Default::default() },
+            ..base.clone()
+        })
+        .unwrap();
+    assert_eq!(uids(&min21), vec![21, 900]);
+
+    let max20 = s
+        .squad_options(&OptionsQuery {
+            filters: OptionFilters { max_age: Some(20), ..Default::default() },
+            ..base.clone()
+        })
+        .unwrap();
+    assert_eq!(uids(&max20), vec![20, 22]);
+
+    let exp = s
+        .squad_options(&OptionsQuery {
+            filters: OptionFilters { contract_ending: true, ..Default::default() },
+            ..base
+        })
+        .unwrap();
+    assert_eq!(uids(&exp), vec![21, 22], "2026-07-01 and 2027-07-01 are in window; 2026-06-30 and 2027-07-02 are out");
+}

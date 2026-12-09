@@ -3,7 +3,7 @@
 mod common;
 
 use common::{player, sample};
-use fm_store::{Injury, OverviewPlayer, ScanData, Store, Team};
+use fm_store::{Filter, Injury, Op, OverviewPlayer, Query, ScanData, Store, Team, Value};
 
 const GAME_DATE: &str = "2026-07-15";
 
@@ -113,12 +113,32 @@ fn youth_includes_players_out_on_loan_and_names_the_club() {
     // A 20-year-old in the first team counts too, and a 25-year-old in the youth team does not.
     d.people.push(at_team(first_team(5, "2030-06-30", 100, 120, 155), 0x1000, "2006-03-01"));
     d.people.push(at_team(first_team(6, "2030-06-30", 100, 90, 170), 0x1002, "2001-03-01"));
+    // An 18-year-old of Real Madrid on loan at Manchester City is not one of its own: not on the card.
+    let mut borrowed = at_team(first_team(7, "2030-06-30", 100, 90, 190), 0x1000, "2012-03-01");
+    borrowed.contract.as_mut().unwrap().loan_from_club_uid = Some(101);
+    d.people.push(borrowed);
     let o = store_with(&d).squad_overview().unwrap().unwrap();
     assert_eq!(uids(&o.youth), vec![2, 5, 3]); // PA 160, 155, then 150
     assert!(o.youth[0].on_loan_at.is_none());
     assert_eq!(o.youth[2].on_loan_at.as_deref(), Some("Real Madrid C.F."));
     // He is not in the first-team lists or the injuries of a club he is only on loan from.
     assert!(!uids(&o.top_wages).contains(&3));
+    // The card's "See all" (contracted to the club, 21 or under) lists the same players, the loanee included.
+    let s = store_with(&d);
+    let filters = vec![
+        Filter { field: "contracted_to_uid".into(), op: Op::Eq, value: Value::Num(100.0) },
+        Filter { field: "age".into(), op: Op::Lte, value: Value::Num(21.0) },
+    ];
+    let q = Query { filters, ..Query::default() };
+    let page = s.list_players(&q).unwrap();
+    let mut listed: Vec<u32> = page.rows.iter().map(|r| r.uid).collect();
+    listed.sort();
+    assert_eq!(listed, vec![2, 3, 5]);
+    let loanee = page.rows.iter().find(|r| r.uid == 3).unwrap();
+    assert_eq!(loanee.club.as_deref(), Some("Real Madrid C.F."));
+    // "Club" alone still finds only those playing there
+    let at_club = Query { filters: vec![Filter { field: "club_uid".into(), op: Op::Eq, value: Value::Num(100.0) }], ..Query::default() };
+    assert!(!s.list_players(&at_club).unwrap().rows.iter().any(|r| r.uid == 3));
 }
 
 #[test]

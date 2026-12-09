@@ -80,35 +80,6 @@ export function SquadPitch({
     <div className="squad-pitch-wrap has-caption">
       <div className="pitch squad-pitch" role="group" aria-label="Squad XI">
         <PitchLines />
-        {others.map((o) => {
-          const best = bestAtHome(o.depth);
-          const home = POSITION_SPOTS[o.position] ?? { x: 50, y: 50 };
-          // the full backs sit further out than a used slot would, clear of a back three's spread
-          const spot = { ...home, x: OTHER_SPOT_X[o.position] ?? home.x };
-          const label = best
-            ? `${o.position}, not in your formation. Your best here: ${best.name}, ${best.role} ${formatScore(best.score)}`
-            : `${o.position}, not in your formation. ${slotEmptyText()}`;
-          const picked = o.position === selectedOther;
-          return (
-            <button
-              key={`other-${o.position}`}
-              type="button"
-              className="squad-token"
-              data-other="true"
-              data-selected={picked}
-              aria-pressed={picked}
-              data-empty="true"
-              style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
-              onClick={() => onSelectOther(o.position)}
-              title={label}
-              aria-label={label}
-            >
-              <span className="token-ring">
-                <span className="token-photo token-none">{o.position}</span>
-              </span>
-            </button>
-          );
-        })}
         {slots.map((slot, i) => {
           const who = slot.starter;
           const emptyText = notPicked(slot, selection) ? NOT_PICKED_TEXT : slotEmptyText();
@@ -145,6 +116,35 @@ export function SquadPitch({
               </span>
               <span className="token-name">{who ? who.short_name : emptyText}</span>
               {roleName && <span className="token-role">{shortRoleName(roleName)}</span>}
+            </button>
+          );
+        })}
+        {others.map((o) => {
+          const best = bestAtHome(o.depth);
+          const home = POSITION_SPOTS[o.position] ?? { x: 50, y: 50 };
+          // the full backs sit further out than a used slot would, clear of a back three's spread
+          const spot = { ...home, x: OTHER_SPOT_X[o.position] ?? home.x };
+          const label = best
+            ? `${o.position}, not in your formation. Your best here: ${best.name}, ${best.role} ${formatScore(best.score)}`
+            : `${o.position}, not in your formation. ${slotEmptyText()}`;
+          const picked = o.position === selectedOther;
+          return (
+            <button
+              key={`other-${o.position}`}
+              type="button"
+              className="squad-token"
+              data-other="true"
+              data-selected={picked}
+              aria-pressed={picked}
+              data-empty="true"
+              style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
+              onClick={() => onSelectOther(o.position)}
+              title={label}
+              aria-label={label}
+            >
+              <span className="token-ring">
+                <span className="token-photo token-none">{o.position}</span>
+              </span>
             </button>
           );
         })}
