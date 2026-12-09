@@ -39,7 +39,7 @@ fn hex(s: &str) -> Result<u64> {
 }
 
 pub fn run(args: &Args) -> Result<()> {
-    let s = Session::open(&args.process, &args.module, &args.layouts)?;
+    let s = Session::open(&args.process, &args.module, Some(&args.layouts))?;
     let at = hex(&args.index)?;
     let begin = s.mem.read_u64(at)?;
     let end = s.mem.read_u64(at + 8)?;

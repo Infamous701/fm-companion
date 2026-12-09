@@ -69,11 +69,14 @@ pub struct Session {
 }
 
 impl Session {
-    /// Loads layouts (before touching the game, so a broken directory fails early), attaches
-    /// with read and query rights only, and finds the module and its file version.
-    pub fn open(process: &str, module: &str, layouts_dir: &Path) -> Result<Session> {
-        let layouts = LayoutSet::load_dir(layouts_dir)
-            .with_context(|| format!("loading layouts from {}", layouts_dir.display()))?;
+    /// Loads layouts (from `layouts_dir`, else the ones built into the binary; before touching the
+    /// game, so a broken directory fails early), attaches with read and query rights only, and
+    /// finds the module and its file version.
+    pub fn open(process: &str, module: &str, layouts_dir: Option<&Path>) -> Result<Session> {
+        let layouts = LayoutSet::load(layouts_dir).with_context(|| match layouts_dir {
+            Some(d) => format!("loading layouts from {}", d.display()),
+            None => "loading the built-in layouts".to_string(),
+        })?;
         let (mem, pid) = attach(process)?;
         let module = find_module(mem.as_ref(), process, module)?;
         let version = module_file_version(&module.path)

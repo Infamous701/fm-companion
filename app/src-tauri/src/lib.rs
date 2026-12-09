@@ -33,7 +33,7 @@ const SEARCH_UP: usize = 6;
 pub struct AppState {
     pub db_path: PathBuf,
     pub log: AppLog,
-    /// The folder of layout files, if one was found.
+    /// The folder of layout files, if one was found; `None` uses the layouts built into the app.
     pub layouts_dir: Option<PathBuf>,
     /// The open database, or why it could not be opened (shown to the user, never a crash).
     pub store: Mutex<Result<Store, String>>,
@@ -65,7 +65,8 @@ pub fn find_db(env: Option<&str>, start: &Path, fallback: &Path) -> PathBuf {
 }
 
 /// Where the layout files are: `FM_LAYOUTS` if set; else a `layouts` folder holding `.json` files in
-/// the working directory or one of its parents.
+/// the working directory or one of its parents (a development run). `None` means the layouts built
+/// into the app are used.
 pub fn find_layouts(env: Option<&str>, start: &Path) -> Option<PathBuf> {
     if let Some(p) = env.filter(|p| !p.trim().is_empty()) {
         return Some(PathBuf::from(p));
@@ -90,13 +91,15 @@ pub fn find_layouts(env: Option<&str>, start: &Path) -> Option<PathBuf> {
 pub struct LayoutStatus {
     /// The layout the latest scan used; `None` if there is no scan.
     pub layout_id: Option<String>,
+    /// The layouts folder in use; `None` when the layouts built into the app are used.
     pub layouts_dir: Option<String>,
     /// `section.field` or `section.field.key` of everything still unverified.
     pub unverified: Vec<String>,
-    /// Why `unverified` could not be worked out (no layouts folder, unknown layout id, a broken file).
+    /// Why `unverified` could not be worked out (unknown layout id, a broken file).
     pub problem: Option<String>,
 }
 
+/// `layouts` is the layouts folder in use; `None` means the layouts built into the app.
 pub fn layout_status(store: &Store, layouts: Option<&Path>) -> Result<LayoutStatus, String> {
     let summary = store.summary().map_err(|e| e.to_string())?;
     let Some(scan) = summary.latest_scan else { return Ok(LayoutStatus::default()) };
@@ -105,14 +108,11 @@ pub fn layout_status(store: &Store, layouts: Option<&Path>) -> Result<LayoutStat
         layouts_dir: layouts.map(|p| p.display().to_string()),
         ..LayoutStatus::default()
     };
-    let Some(dir) = layouts else {
-        status.problem = Some("the layouts folder was not found, so unverified fields cannot be marked".into());
-        return Ok(status);
-    };
-    match LayoutSet::load_dir(dir) {
+    let place = layouts.map_or_else(|| "the built-in layouts".to_string(), |d| d.display().to_string());
+    match LayoutSet::load(layouts) {
         Err(e) => status.problem = Some(format!("cannot read the layouts: {e}")),
         Ok(set) => match set.get(&scan.layout_id) {
-            None => status.problem = Some(format!("layout '{}' is not in {}", scan.layout_id, dir.display())),
+            None => status.problem = Some(format!("layout '{}' is not in {place}", scan.layout_id)),
             Some(layout) => status.unverified = layout.unverified_fields(),
         },
     }
@@ -522,13 +522,7 @@ pub fn start_scan(app: &tauri::AppHandle, is_startup: bool) -> bool {
             let _ = app.emit(sync::STATUS_EVENT, s);
         }
     };
-    let Some(layouts) = state.layouts_dir.clone() else {
-        let done = sync::finished(Err(anyhow::anyhow!("the layouts folder was not found")), vec![]);
-        state.log.line(&format!("scan finished: {:?}: {}", done.kind, done.message));
-        state.scan.end(done);
-        emit(&state.scan.snapshot());
-        return false;
-    };
+    let layouts = state.layouts_dir.clone();
     let save = state.store.lock().ok().and_then(|g| g.as_ref().ok().and_then(|s| s.setting_get(sync::SAVE_SETTING).ok().flatten()));
     let mut opts = sync::options(layouts, state.db_path.clone(), save);
     opts.skip_if_save_unchanged = is_startup;
@@ -728,7 +722,7 @@ pub fn run() {
                 }
             ));
             let layouts_dir = find_layouts(std::env::var("FM_LAYOUTS").ok().as_deref(), &cwd);
-            log.line(&format!("layouts: {}", layouts_dir.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "NOT found".into())));
+            log.line(&format!("layouts: {}", layouts_dir.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "built in".into())));
             let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
             let chosen = store.as_ref().ok().and_then(|s| s.setting_get(GRAPHICS_SETTING).ok().flatten());
             let photos = Arc::new(photos::Photos::new(chosen, std::env::var("FM_GRAPHICS").ok(), home));
@@ -943,6 +937,15 @@ mod tests {
     }
 
     #[test]
+    fn with_no_layouts_folder_the_built_in_layouts_are_used() {
+        let s = store_with_scan("fm27-27.0");
+        let st = layout_status(&s, None).unwrap();
+        assert_eq!((st.layouts_dir, st.problem), (None, None));
+        assert!(st.unverified.contains(&"player.morale".to_string()));
+        assert_eq!(layout_status(&store_with_scan("fm99-99.9"), None).unwrap().problem.unwrap(), "layout 'fm99-99.9' is not in the built-in layouts");
+    }
+
+    #[test]
     fn a_layout_that_cannot_be_looked_up_is_a_problem_not_an_empty_list() {
         let layouts = repo_layouts();
         let s = store_with_scan("fm99-99.9");
@@ -951,7 +954,6 @@ mod tests {
         assert!(st.problem.unwrap().contains("fm99-99.9"));
 
         let s = store_with_scan("fm27-27.0");
-        assert!(layout_status(&s, None).unwrap().problem.unwrap().contains("not found"));
         let missing = PathBuf::from("Z:\\no\\such\\layouts");
         assert!(layout_status(&s, Some(&missing)).unwrap().problem.unwrap().contains("cannot read"));
     }

@@ -15,13 +15,17 @@ export type LayoutStatus = {
 /**
  * The layout the latest scan used; `None` if there is no scan.
  */
-layout_id: string | null, layouts_dir: string | null, 
+layout_id: string | null, 
+/**
+ * The layouts folder in use; `None` when the layouts built into the app are used.
+ */
+layouts_dir: string | null, 
 /**
  * `section.field` or `section.field.key` of everything still unverified.
  */
 unverified: Array<string>, 
 /**
- * Why `unverified` could not be worked out (no layouts folder, unknown layout id, a broken file).
+ * Why `unverified` could not be worked out (unknown layout id, a broken file).
  */
 problem: string | null, };
 

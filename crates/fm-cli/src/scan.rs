@@ -37,7 +37,7 @@ pub fn run(args: &Args) -> Result<()> {
     let opts = ScanOptions {
         process: args.process.clone(),
         module: args.module.clone(),
-        layouts: args.layouts.clone(),
+        layouts: Some(args.layouts.clone()),
         db: args.db.clone(),
         save: args.save.clone(),
         max_failed_percent: args.max_failed_percent,

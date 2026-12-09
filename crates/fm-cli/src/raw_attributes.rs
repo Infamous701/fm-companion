@@ -45,7 +45,7 @@ fn field(s: &str) -> String {
 
 pub fn run(args: &Args) -> Result<()> {
     let total = Instant::now();
-    let s = Session::open(&args.process, &args.module, &args.layouts)?;
+    let s = Session::open(&args.process, &args.module, Some(&args.layouts))?;
     let selection = s.selection()?;
     let layout = selection.layout();
     println!(

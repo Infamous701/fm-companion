@@ -44,8 +44,8 @@ pub struct ScanOptions {
     pub process: String,
     /// Name of the game module.
     pub module: String,
-    /// Directory holding the layout files.
-    pub layouts: PathBuf,
+    /// Directory holding the layout files; `None` uses the layouts built into the binary.
+    pub layouts: Option<PathBuf>,
     /// Database file to write (created if missing).
     pub db: PathBuf,
     /// Name of your manager. Needed when the game holds more than one human manager with a job.
@@ -58,11 +58,11 @@ pub struct ScanOptions {
 }
 
 impl ScanOptions {
-    pub fn new(layouts: impl Into<PathBuf>, db: impl Into<PathBuf>) -> ScanOptions {
+    pub fn new(layouts: Option<PathBuf>, db: impl Into<PathBuf>) -> ScanOptions {
         ScanOptions {
             process: DEFAULT_PROCESS.into(),
             module: DEFAULT_MODULE.into(),
-            layouts: layouts.into(),
+            layouts,
             db: db.into(),
             save: None,
             max_failed_percent: DEFAULT_MAX_FAILED_PERCENT,
@@ -211,7 +211,7 @@ pub fn run_scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress)) -> Resul
 fn scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress), warned: &RefCell<Vec<String>>) -> Result<ScanOutcome> {
     let total = Instant::now();
     progress(Progress::Stage(Stage::Attaching));
-    let s = Session::open(&opts.process, &opts.module, &opts.layouts)?;
+    let s = Session::open(&opts.process, &opts.module, opts.layouts.as_deref())?;
     let selection = s.selection()?;
     let layout = selection.layout();
     progress(Progress::Line(format!(

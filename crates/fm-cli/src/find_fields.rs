@@ -127,7 +127,7 @@ pub fn run(args: &Args) -> Result<()> {
         bail!("give at least one --field distance:width:value");
     }
     let fields: Vec<Field> = args.fields.iter().map(|f| parse_field(f)).collect::<Result<_>>()?;
-    let s = Session::open(&args.process, &args.module, &args.layouts)?;
+    let s = Session::open(&args.process, &args.module, Some(&args.layouts))?;
     let t = Instant::now();
     let regions = s.data_regions()?;
     let mut hits: Vec<u64> = Vec::new();

@@ -192,7 +192,7 @@ fn short_version(v: &str) -> String {
 }
 
 /// The options for a scan from the app.
-pub fn options(layouts: PathBuf, db: PathBuf, save: Option<String>) -> ScanOptions {
+pub fn options(layouts: Option<PathBuf>, db: PathBuf, save: Option<String>) -> ScanOptions {
     let mut o = ScanOptions::new(layouts, db);
     o.save = save.filter(|s| !s.trim().is_empty());
     o
@@ -309,9 +309,9 @@ mod tests {
 
     #[test]
     fn a_blank_save_name_means_automatic() {
-        let o = options(PathBuf::from("layouts"), PathBuf::from("x.db"), Some("  ".into()));
+        let o = options(Some(PathBuf::from("layouts")), PathBuf::from("x.db"), Some("  ".into()));
         assert_eq!(o.save, None);
-        let o = options(PathBuf::from("layouts"), PathBuf::from("x.db"), Some("G Infamous".into()));
+        let o = options(Some(PathBuf::from("layouts")), PathBuf::from("x.db"), Some("G Infamous".into()));
         assert_eq!(o.save.as_deref(), Some("G Infamous"));
         assert_eq!((o.process.as_str(), o.module.as_str()), ("fm.exe", "game_plugin.dll"));
     }
@@ -320,7 +320,7 @@ mod tests {
     fn running_against_no_game_reports_it_and_leaves_the_state_idle() {
         let state = ScanState::default();
         assert!(state.begin());
-        let mut o = options(PathBuf::from("no-such-layouts"), PathBuf::from("no-such.db"), None);
+        let mut o = options(Some(PathBuf::from("no-such-layouts")), PathBuf::from("no-such.db"), None);
         // a process name that cannot exist, so the result does not depend on whether FM is open
         o.process = "no-such-process-for-fm-companion-tests.exe".into();
         let lines = Mutex::new(Vec::new());

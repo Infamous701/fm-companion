@@ -207,7 +207,7 @@ fn club_byte(s: &Session, layout: &fm_layout::Layout, range: &std::ops::Range<u6
 }
 
 pub fn run(args: &Args) -> Result<()> {
-    let s = Session::open(&args.process, &args.module, &args.layouts)?;
+    let s = Session::open(&args.process, &args.module, Some(&args.layouts))?;
     let selection = s.selection()?;
     let layout = selection.layout();
     let range = s.module.base..s.module.base + s.module.size;

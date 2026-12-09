@@ -230,7 +230,25 @@ pub struct LayoutSet {
     layouts: BTreeMap<String, Layout>,
 }
 
+/// Every `layouts/*.json` of the repository at build time, as `(file name, json text)`.
+const BUILTIN: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/builtin_layouts.rs"));
+
 impl LayoutSet {
+    /// The layouts built into this binary (every `layouts/*.json` of the repository when it was
+    /// built), so an installed app needs no layouts folder.
+    pub fn builtin() -> Result<LayoutSet> {
+        LayoutSet::from_sources(BUILTIN.iter().map(|(name, text)| (format!("built-in {name}"), *text)))
+    }
+
+    /// The layouts in `dir` when one is given (a development folder or `FM_LAYOUTS`), else the
+    /// built-in ones.
+    pub fn load(dir: Option<&Path>) -> Result<LayoutSet> {
+        match dir {
+            Some(d) => LayoutSet::load_dir(d),
+            None => LayoutSet::builtin(),
+        }
+    }
+
     /// Loads every `*.json` file in `dir` (not recursive).
     pub fn load_dir(dir: impl AsRef<Path>) -> Result<LayoutSet> {
         let dir = dir.as_ref();
@@ -743,5 +761,16 @@ mod tests {
         assert_eq!(parse_version(""), None);
         assert_eq!(parse_version("27."), None);
         assert_eq!(parse_version("27.x"), None);
+    }
+
+    #[test]
+    fn the_built_in_layouts_are_the_repository_folder() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../layouts");
+        let built_in = super::LayoutSet::builtin().unwrap();
+        let on_disk = super::LayoutSet::load_dir(dir).unwrap();
+        let ids = |s: &super::LayoutSet| s.iter().map(|l| l.id.clone()).collect::<Vec<_>>();
+        assert_eq!(ids(&built_in), ids(&on_disk));
+        assert!(ids(&built_in).iter().any(|id| id == "fm27-27.1"));
+        assert_eq!(ids(&super::LayoutSet::load(None).unwrap()), ids(&on_disk));
     }
 }
