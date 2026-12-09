@@ -240,3 +240,26 @@ describe.skipIf(!built)("inner pages on the board", () => {
     for (const h of headings) expect(h).toContain("chalk-h");
   });
 });
+
+describe.skipIf(!built)("icons", () => {
+  /** Every local file a page's head points at for icons and link previews. */
+  const ICONS = ["/favicon.png", "/favicon-32.png", "/favicon-16.png", "/apple-touch-icon.png", "/og-image.png"];
+
+  it("gives every page the small tab icons, the phone icon and a link-preview image", () => {
+    for (const page of pages()) {
+      const text = html(page);
+      expect(text, page).toMatch(/<link rel="icon" type="image\/png" sizes="32x32" href="\/favicon-32.png"/);
+      expect(text, page).toMatch(/<link rel="icon" type="image\/png" sizes="16x16" href="\/favicon-16.png"/);
+      expect(text, page).toMatch(/<link rel="apple-touch-icon" sizes="180x180" href="\/apple-touch-icon.png"/);
+      expect(text, page).toContain('<meta property="og:image" content="https://fm-companion.pages.dev/og-image.png"');
+    }
+  });
+
+  it("ships every icon file it points at", () => {
+    for (const icon of ICONS) expect(existsSync(join(DIST, icon)), icon).toBe(true);
+  });
+
+  it("shows the full icon on the download page", () => {
+    expect(html("download/index.html")).toMatch(/<img[^>]*alt="FM Companion icon"/);
+  });
+});

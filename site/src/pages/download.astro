@@ -2,6 +2,8 @@
 import Base from "../layouts/Base.astro";
 import DownloadButton from "../components/DownloadButton.astro";
 import StickyNote from "../components/StickyNote.astro";
+import { Image } from "astro:assets";
+import icon from "../assets/fmc-icon.png";
 import { downloadHref, downloadOffer, formatSize, loadDownloads, loadReleases, olderReleases } from "../lib/releases";
 
 const releases = loadReleases();
@@ -13,8 +15,13 @@ const older = olderReleases(releases, latest).filter((r) => downloads[r.version]
 
 <Base title="Download" description="Download FM Companion for Windows, check the file and install it.">
   <div class="wrap prose">
-    <p class="hand">free beta for Windows:</p>
-    <h1>Download</h1>
+    <div class="download-head">
+      <Image class="download-icon" src={icon} alt="FM Companion icon" widths={[160, 320]} sizes="160px" loading="eager" />
+      <div>
+        <p class="hand">free beta for Windows:</p>
+        <h1>Download</h1>
+      </div>
+    </div>
     <DownloadButton />
 
     {files && latest && (
