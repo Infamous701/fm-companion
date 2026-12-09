@@ -19,7 +19,8 @@ This checklist covers everything needed to take **FM Companion** from a working 
   - Without `FM_DB` or a repo database the app opens `%APPDATA%\dev.fmcompanion.app\fm-companion.db` (`find_db`'s
     fallback, unit tested); not yet seen on a fresh machine.
 - [x] **Enable Tauri bundling & app metadata** (2026-12-09)
-  - `bundle.active` is `true`, targets NSIS and MSI; publisher, category and descriptions are set.
+  - `bundle.active` is `true`, targets NSIS only (the MSI was dropped on 2026-12-09, see Phase 2); publisher, category
+    and descriptions are set.
   - The NSIS installer installs for the current user only (`installMode: currentUser`, `%LOCALAPPDATA%\FM Companion`,
     no admin prompt, so updates install without one either; until 2026-12-09 it was `both`, which also offered
     `C:\Program Files\FM Companion` and asked admin users for rights on every install and update); it carries the app icon and a header and sidebar
@@ -42,7 +43,7 @@ This checklist covers everything needed to take **FM Companion** from a working 
 
 - [x] **GitHub Releases workflow (`.github/workflows/release.yml`)** (added 2026-12-07)
   - Triggers on version tags (`v*`) and manual `workflow_dispatch` (with `dry_run` option).
-  - Builds Windows NSIS/MSI installers via `tauri-apps/tauri-action@v0` and publishes installer artifacts + `SHA256SUMS.txt` to a draft GitHub Release.
+  - Builds the Windows NSIS installer via `tauri-apps/tauri-action@v1` and publishes it (with its updater `.sig`) + `SHA256SUMS.txt` to a draft GitHub Release.
 - [x] **In-app auto-updater (`tauri-plugin-updater`)** (built 2026-12-09; rehearsed end to end locally 2026-12-09, not yet
   through the website)
   - Local rehearsal (2026-12-09, FM 27.2 out that day): signed test builds 0.1.1 (no 27.2 layout) -> 0.1.2 (`fm27-27.2`)
@@ -57,9 +58,10 @@ This checklist covers everything needed to take **FM Companion** from a working 
   - The rehearsal builds used `nsis.installMode: both`, whose installer asks for the highest rights, so an admin user
     got a UAC prompt on every update. Switched to `currentUser` on 2026-12-09 (the user's choice), so updates need no
     prompt; not yet rehearsed with it.
-  - Open: the `.msi` (WiX) installs for all users in Program Files, but the updater always runs the NSIS `.exe`
-    (the manifest has only its signature), so an MSI install would get a second, per-user copy on its first update.
-    Either drop the MSI from releases or say on the download page that it does not update itself.
+  - No `.msi` (dropped 2026-12-09, the user's choice): WiX installs for all users in Program Files, but the updater
+    always runs the NSIS `.exe` (the manifest has only its signature), so an MSI install would have gained a second,
+    per-user copy on its first update. The app builds, the release workflow and the website offer only the `-setup.exe`;
+    `prepare-downloads.mjs` ignores an `.msi` in a release.
   - The relaunched app does not keep the environment of the one that updated (`FM_DB` etc.); only matters for tests.
   - The app asks `https://fmcompanion.pages.dev/updates/latest.json` (the code repo is private, so the site serves the
     manifest and the installer, not GitHub). The site builds that file from `site/src/data/releases.json`: the newest
@@ -116,8 +118,7 @@ replacing anything; recording the DLL's size or hash in a layout, since Steam an
     runs the Website workflow, which downloads the listed installers, checks the 25 MiB Pages limit, hashes them and
     deploys. In this order: `gh release download` cannot see a draft, so listing a version before its release is
     published fails the run (nothing deploys).
-  - WiX (the `.msi`) rejects prerelease versions like `0.9.0-beta.1` unless `bundle.windows.wix.version` is set; the
-    site needs only the `-setup.exe`.
+  - Prerelease versions like `0.9.0-beta.1` are fine: only WiX (the `.msi`, no longer built) rejected them.
 
 - [ ] **Windows code signing & SmartScreen**
   - **Public beta**: Ship unsigned on GitHub Releases with a clear README note explaining the Windows SmartScreen "More info → Run anyway" prompt.

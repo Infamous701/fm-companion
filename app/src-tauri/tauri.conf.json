@@ -33,8 +33,7 @@
   "bundle": {
     "active": true,
     "targets": [
-      "nsis",
-      "msi"
+      "nsis"
     ],
     "publisher": "FM Companion",
     "category": "Utility",

@@ -46,12 +46,11 @@ describe("olderReleases", () => {
 });
 
 describe("file names", () => {
-  it("names the installers", () => {
-    expect(installerName("0.9.0", "exe")).toBe("fm-companion-0.9.0-setup.exe");
-    expect(installerName("0.9.0", "msi")).toBe("fm-companion-0.9.0.msi");
+  it("names the installer", () => {
+    expect(installerName("0.9.0")).toBe("fm-companion-0.9.0-setup.exe");
   });
-  it("serves them from /download/", () => {
-    expect(downloadHref("fm-companion-0.9.0.msi")).toBe("/download/fm-companion-0.9.0.msi");
+  it("serves it from /download/", () => {
+    expect(downloadHref("fm-companion-0.9.0-setup.exe")).toBe("/download/fm-companion-0.9.0-setup.exe");
   });
 });
 
@@ -94,7 +93,7 @@ describe("downloadOffer", () => {
 describe("updateManifest", () => {
   const site = "https://fmcompanion.pages.dev";
   const file = (version: string, signature?: string) => ({
-    exe: { name: installerName(version, "exe"), bytes: 1, sha256: "x", ...(signature ? { signature } : {}) },
+    exe: { name: installerName(version), bytes: 1, sha256: "x", ...(signature ? { signature } : {}) },
   });
 
   it("offers the app the download button's release, with its signature and full address", () => {

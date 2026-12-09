@@ -57,7 +57,7 @@ jobs:
           for version in $(jq -r '.[].version' src/data/releases.json); do
             echo "Fetching v$version"
             gh release download "v$version" --repo "$GITHUB_REPOSITORY" --dir ../downloads-src \
-              --pattern "*.exe" --pattern "*.msi" --pattern "*.exe.sig" --clobber
+              --pattern "*.exe" --pattern "*.exe.sig" --clobber
           done
 
       - name: Prepare downloads (size check, checksums)

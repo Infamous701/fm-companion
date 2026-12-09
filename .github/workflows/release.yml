@@ -61,7 +61,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: npx tauri build --bundles nsis,msi --config '{"bundle":{"active":true,"createUpdaterArtifacts":true}}'
+        run: npx tauri build --bundles nsis --config '{"bundle":{"active":true,"createUpdaterArtifacts":true}}'
 
       - name: Build and publish draft GitHub Release
         if: github.event_name == 'push' || !inputs.dry_run
@@ -80,12 +80,12 @@ jobs:
             > **Note (unsigned beta):** Windows SmartScreen may show a warning on first launch. Click **More info → Run anyway** to install.
           releaseDraft: true
           prerelease: ${{ contains(github.ref_name, '-') }}
-          args: --bundles nsis,msi --config '{"bundle":{"active":true,"createUpdaterArtifacts":true}}'
+          args: --bundles nsis --config '{"bundle":{"active":true,"createUpdaterArtifacts":true}}'
 
       - name: Generate SHA-256 checksums
         shell: pwsh
         run: |
-          $files = Get-ChildItem -Path "target/release/bundle" -Recurse -Include *.exe,*.msi -ErrorAction SilentlyContinue
+          $files = Get-ChildItem -Path "target/release/bundle" -Recurse -Include *.exe -ErrorAction SilentlyContinue
           if ($files) {
             $files | ForEach-Object {
               $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()

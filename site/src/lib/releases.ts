@@ -21,7 +21,8 @@ export type FileInfo = {
 };
 
 /** Written by scripts/prepare-downloads.mjs at deploy time, keyed by version. */
-export type Downloads = Record<string, { exe?: FileInfo; msi?: FileInfo; sums?: string }>;
+/** Only the NSIS installer is offered: the app updates itself with it, so an .msi install would end up as two copies. */
+export type Downloads = Record<string, { exe?: FileInfo; sums?: string }>;
 
 type Parsed = { nums: number[]; pre: (number | string)[] | null };
 
@@ -99,8 +100,8 @@ export function olderReleases(releases: Release[], latest: Release | null): Rele
   return newestFirst(releases).filter((r) => r.version !== latest?.version);
 }
 
-export function installerName(version: string, kind: "exe" | "msi"): string {
-  return kind === "exe" ? `fm-companion-${version}-setup.exe` : `fm-companion-${version}.msi`;
+export function installerName(version: string): string {
+  return `fm-companion-${version}-setup.exe`;
 }
 
 export function downloadHref(name: string): string {
