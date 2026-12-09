@@ -25,6 +25,22 @@ game_version: string | null,
  */
 layout_exact: boolean | null, };
 
+export type UpdateInfo = { version: string, current_version: string, 
+/**
+ * The release notes, if the website gave any.
+ */
+notes: string | null, };
+
+export type UpdateProgress = { 
+/**
+ * Bytes downloaded so far.
+ */
+downloaded: number, 
+/**
+ * The installer's size, when the server says it.
+ */
+total: number | null, };
+
 export type LayoutStatus = { 
 /**
  * The layout the latest scan used; `None` if there is no scan.

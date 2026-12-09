@@ -12,7 +12,13 @@ export type Release = {
   fm: string;
 };
 
-export type FileInfo = { name: string; bytes: number; sha256: string };
+export type FileInfo = {
+  name: string;
+  bytes: number;
+  sha256: string;
+  /** The app updater's signature of this installer (the release's .sig file), when the release build made one. */
+  signature?: string;
+};
 
 /** Written by scripts/prepare-downloads.mjs at deploy time, keyed by version. */
 export type Downloads = Record<string, { exe?: FileInfo; msi?: FileInfo; sums?: string }>;
@@ -62,6 +68,30 @@ export function latestRelease(releases: Release[]): Release | null {
 export function downloadOffer(releases: Release[], downloads: Downloads): { release: Release; exe: FileInfo } | null {
   const release = latestRelease(releases.filter((r) => downloads[r.version]?.exe));
   return release ? { release, exe: downloads[release.version]!.exe! } : null;
+}
+
+/** What the app's updater reads at /updates/latest.json (Tauri's static update format). */
+export type UpdateManifest = {
+  version: string;
+  notes: string;
+  pub_date: string;
+  platforms: Record<"windows-x86_64", { signature: string; url: string }>;
+};
+
+/**
+ * The version the app is offered: by latestRelease's rule (as the download button), among the releases whose installer
+ * carries an updater signature; null when none does. `site` is the site's address, for the installer's full URL.
+ */
+export function updateManifest(releases: Release[], downloads: Downloads, site: string): UpdateManifest | null {
+  const release = latestRelease(releases.filter((r) => downloads[r.version]?.exe?.signature));
+  if (!release) return null;
+  const exe = downloads[release.version]!.exe!;
+  return {
+    version: release.version,
+    notes: `What's new: ${new URL("/changelog/", site).href}`,
+    pub_date: `${release.date}T00:00:00Z`,
+    platforms: { "windows-x86_64": { signature: exe.signature!, url: new URL(downloadHref(exe.name), site).href } },
+  };
 }
 
 /** Every release except `latest`, newest first. */

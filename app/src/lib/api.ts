@@ -7,6 +7,7 @@ import { withTraitColumns } from "./traits";
 import type {
   AppSummary,
   Diagnostics,
+  UpdateInfo,
   AtPa,
   ClubProfile,
   ClubRow,
@@ -61,6 +62,8 @@ const QUIET_COMMANDS = new Set([
   "photos_status",
   "layout_status_cmd",
   "person_photo",
+  "update_check",
+  "update_install",
 ]);
 
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
@@ -153,6 +156,10 @@ export const api = {
   diagnostics: () => call<Diagnostics>("diagnostics_report"),
   /** Opens the project's issues (only those) in the browser. */
   openIssues: (url: string) => call<void>("open_issues", { url }),
+  /** The newer version the website offers, or null when this is the newest. */
+  updateCheck: () => call<UpdateInfo | null>("update_check"),
+  /** Downloads, checks and installs the newer version; the app then closes and the new one starts. False when nothing was newer. */
+  updateInstall: () => call<boolean>("update_install"),
   /** Opens the folder that holds app.log. */
   openLogFolder: () => call<void>("open_log_folder"),
   /** Opens the system's folder chooser; the folder picked, or null if the user cancelled. */

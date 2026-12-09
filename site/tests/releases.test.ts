@@ -8,6 +8,7 @@ import {
   latestRelease,
   olderReleases,
   type Release,
+  updateManifest,
 } from "../src/lib/releases";
 
 const r = (version: string, prerelease: boolean): Release => ({ version, date: "2027-01-01", prerelease, fm: "FM27" });
@@ -87,5 +88,28 @@ describe("downloadOffer", () => {
       "0.10.0-beta.1": { exe: exe("0.10.0-beta.1") },
     });
     expect(offer?.release.version).toBe("0.9.0");
+  });
+});
+
+describe("updateManifest", () => {
+  const site = "https://fmcompanion.pages.dev";
+  const file = (version: string, signature?: string) => ({
+    exe: { name: installerName(version, "exe"), bytes: 1, sha256: "x", ...(signature ? { signature } : {}) },
+  });
+
+  it("offers the app the download button's release, with its signature and full address", () => {
+    const m = updateManifest([r("0.9.0", false), r("0.9.1", false)], { "0.9.0": file("0.9.0", "old"), "0.9.1": file("0.9.1", "sig") }, site);
+    expect(m).toEqual({
+      version: "0.9.1",
+      notes: "What's new: https://fmcompanion.pages.dev/changelog/",
+      pub_date: "2027-01-01T00:00:00Z",
+      platforms: { "windows-x86_64": { signature: "sig", url: "https://fmcompanion.pages.dev/download/fm-companion-0.9.1-setup.exe" } },
+    });
+  });
+
+  it("skips releases without a signature, and is null when none has one", () => {
+    expect(updateManifest([r("0.9.0", false), r("0.9.1", false)], { "0.9.0": file("0.9.0", "old"), "0.9.1": file("0.9.1") }, site)?.version).toBe("0.9.0");
+    expect(updateManifest([r("0.9.0", false)], { "0.9.0": file("0.9.0") }, site)).toBeNull();
+    expect(updateManifest([], {}, site)).toBeNull();
   });
 });

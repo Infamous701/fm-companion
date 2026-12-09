@@ -17,6 +17,8 @@ import {
   type SettingsPage,
 } from "../lib/settingsPages";
 import { radioGroupKeyDown } from "../lib/tabs";
+import { updates } from "../lib/appUpdates";
+import { loadAutoCheck, saveAutoCheck, statusText, useUpdateState } from "../lib/updates";
 import type { ThemePrefs } from "../lib/theme";
 import { AppearancePageIcon, CloseIcon, FemaleIcon, GeneralPageIcon, HelpPageIcon, MaleIcon } from "./Icons";
 import { Modal } from "./Modal";
@@ -184,6 +186,42 @@ function AppearancePage({ theme, onTheme }: { theme: ThemePrefs; onTheme: (t: Th
 }
 
 /**
+ * Updates: check now (or update, when a newer version was found), and whether to check when the app starts. The state
+ * is shared with the banner over the screens (`lib/appUpdates.ts`).
+ */
+function UpdatesGroup() {
+  const { state } = useUpdateState(updates);
+  const [auto, setAuto] = useState(loadAutoCheck);
+  const busy = state.kind === "checking" || state.kind === "installing";
+  const offer = state.kind === "available" || (state.kind === "error" && state.info !== undefined);
+  return (
+    <Group title="Updates">
+      <Row title="Check for updates" hint={statusText(state)}>
+        {offer ? (
+          <button type="button" className="btn" onClick={() => void updates.install()}>
+            Update now
+          </button>
+        ) : (
+          <button type="button" className="btn" disabled={busy} onClick={() => void updates.check()}>
+            {state.kind === "checking" ? "Checking…" : "Check now"}
+          </button>
+        )}
+      </Row>
+      <Row title="Check when the app starts" hint="A quiet look at the website; nothing about you is sent.">
+        <Switch
+          on={auto}
+          label="Check for updates when the app starts"
+          onChange={(on) => {
+            setAuto(on);
+            saveAutoCheck(on);
+          }}
+        />
+      </Row>
+    </Group>
+  );
+}
+
+/**
  * Help & About: report a bug on GitHub (the form opens with the versions filled in, and the diagnostics are copied to
  * paste into it), copy the diagnostics alone, open the log's folder, see exactly what would be copied; and the app's
  * and the game's versions, and the credits.
@@ -257,6 +295,7 @@ function HelpPage({ diag }: { diag: Diagnostics | null }) {
       <p className={note?.bad ? "set-note bad" : "set-note"} role="status" aria-live="polite">
         {note?.text}
       </p>
+      <UpdatesGroup />
       <Group title="About">
         <Fact title="FM Companion">{diag ? `Version ${diag.app_version}` : "…"}</Fact>
         <Fact title="Game">{diag ? gameLine(diag.game_version, diag.layout_exact) : "…"}</Fact>

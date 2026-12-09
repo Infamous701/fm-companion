@@ -7,6 +7,7 @@ mod close_guard;
 mod diagnostics;
 mod photos;
 mod sync;
+mod updater;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -25,6 +26,7 @@ pub use applog::AppLog;
 pub use diagnostics::Diagnostics;
 pub use photos::{PhotosSource, PhotosStatus, PictureKind};
 pub use sync::{FinishKind, ScanFinished, ScanState, ScanStatus};
+pub use updater::{UpdateInfo, UpdateProgress};
 
 pub const DB_FILE: &str = "fm-companion.db";
 pub const LAYOUTS_DIR: &str = "layouts";
@@ -181,6 +183,34 @@ fn diagnostics_report(state: tauri::State<AppState>) -> Diagnostics {
         Err(_) => (Err("the database lock was poisoned".to_string()), None),
     };
     diagnostics::report(env!("CARGO_PKG_VERSION"), summary.as_ref().map_err(String::as_str), size, &log, &private)
+}
+
+/// The newer version the website offers, or none when this is the newest (`updater`).
+#[tauri::command]
+async fn update_check(app: tauri::AppHandle) -> Result<Option<UpdateInfo>, String> {
+    let result = updater::check(&app).await;
+    if let Some(state) = app.try_state::<AppState>() {
+        state.log.line(&match &result {
+            Ok(Some(u)) => format!("update: {} available (this is {})", u.version, u.current_version),
+            Ok(None) => "update: this is the newest version".to_string(),
+            Err(e) => format!("update: check failed: {e}"),
+        });
+    }
+    result
+}
+
+/// Downloads, checks and installs the newer version; the app then closes and the new one starts. `false` when there
+/// was nothing newer after all.
+#[tauri::command]
+async fn update_install(app: tauri::AppHandle) -> Result<bool, String> {
+    if let Some(state) = app.try_state::<AppState>() {
+        state.log.line("update: installing");
+    }
+    let result = updater::install(&app).await;
+    if let (Err(e), Some(state)) = (&result, app.try_state::<AppState>()) {
+        state.log.line(&format!("update: install failed: {e}"));
+    }
+    result
 }
 
 /// Opens the project's bug form (or another page of its issues) in the browser; any other address is refused.
@@ -738,6 +768,7 @@ fn scan_start(app: tauri::AppHandle) -> bool {
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 on_close_requested(window, api);
@@ -826,6 +857,8 @@ pub fn run() {
             diagnostics_report,
             open_issues,
             open_log_folder,
+            update_check,
+            update_install,
             layout_status_cmd,
             search_people,
             search_players,

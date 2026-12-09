@@ -1,4 +1,5 @@
-// Copies each listed release's installers into public/download/, checks Cloudflare Pages' file size limit,
+// Copies each listed release's installers into public/download/, checks Cloudflare Pages' file size limit, keeps the
+// installer's updater signature (its .sig file) when the release has one,
 // writes SHA256SUMS-<version>.txt and src/data/downloads.generated.json (sizes and hashes for the pages).
 // Usage: node scripts/prepare-downloads.mjs --from <folder with the release assets>
 import { createHash } from "node:crypto";
@@ -49,6 +50,10 @@ export async function prepareDownloads({ releases, sourceDir, outDir, generatedP
       await mkdir(outDir, { recursive: true });
       await copyFile(source, join(outDir, name));
       entry[kind] = { name, bytes: size, sha256 };
+      // the updater's signature of the installer (`<file>.sig`, made by the release build), for /updates/latest.json
+      if (kind === "exe" && files.includes(`${found}.sig`)) {
+        entry.exe = { ...entry.exe, signature: (await readFile(`${source}.sig`, "utf8")).trim() };
+      }
       sums.push(`${sha256}  ${name}`);
     }
     entry.sums = `SHA256SUMS-${version}.txt`;
