@@ -9,7 +9,8 @@
     "xi fin fin yth"
     "xi inj inj top";
   gap: 12px;
-  height: calc(100vh - 266px);
+  flex: 1;
+  height: 0;
   /* the cards' tiles and bars do not scroll: a shorter window scrolls the page instead of cutting off the last of the
      contracts and the first team by area */
   min-height: 940px;
@@ -542,6 +543,7 @@
       "fin fin"
       "xi inj"
       "yth top";
+    flex: none;
     height: auto;
     min-height: 0;
   }

@@ -1,10 +1,17 @@
 /* Squad screen: aligned header, compact club facts strip, toolbar, and full-width 3-column body */
 .squad-screen {
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   gap: 10px;
   width: 100%;
   padding-top: 4px;
+}
+@media (min-width: 1900px) {
+  .squad-screen:has(.squad-tab-pane:not(.squad-tab-hidden) .ov-grid) {
+    flex: 1;
+    min-height: 0;
+  }
 }
 .squad-screen .card {
   margin-top: 0;
@@ -347,6 +354,12 @@
 }
 .squad-tab-pane:not(.squad-tab-hidden) {
   animation: fade-lift var(--dur-med) var(--ease-out) both;
+}
+.squad-tab-pane:has(.ov-grid) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 .squad-switch button:focus-visible,
 .squad-contract-win button:focus-visible {
