@@ -463,6 +463,7 @@
 }
 .squad-pitch {
   overflow: visible;
+  container-type: inline-size;
 }
 .squad-token {
   position: absolute;
@@ -609,6 +610,35 @@
   letter-spacing: 0.04em;
   line-height: 1.25;
   white-space: nowrap;
+}
+/* a small pitch (a narrow window, or the Overview's Best XI card): smaller tokens, so neighbours do not cover each
+   other's names and roles */
+@container (max-width: 460px) {
+  .squad-token {
+    gap: 1px;
+  }
+  .token-ring {
+    width: 36px;
+    height: 36px;
+    border-width: 2px;
+  }
+  .token-name {
+    max-width: 74px;
+    padding: 0 4px;
+    font-size: 0.66rem;
+  }
+  .token-score {
+    top: -8px;
+    right: -18px;
+    font-size: 0.66rem;
+  }
+  .token-role {
+    font-size: 0.58rem;
+  }
+  .token-flag {
+    width: 15px;
+    height: 11px;
+  }
 }
 .squad-side {
   display: flex;
@@ -1207,7 +1237,9 @@ button.squad-club-name {
   font-family: var(--mono);
   font-size: var(--text-sm);
   color: var(--muted);
-  white-space: nowrap;
+  /* wraps between attributes when the table is short of room, instead of pushing the last columns out of the card */
+  white-space: normal;
+  min-width: 13ch;
 }
 .staff-expiring {
   color: var(--warn);

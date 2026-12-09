@@ -33,6 +33,9 @@ export function slotSpots(positions: string[]): { x: number; y: number }[] {
   const hasGk = (total.get("GK") ?? 0) > 0;
   const threeDc = (total.get("DC") ?? 0) >= 3;
   const fiveBack = threeDc && hasFullBacks;
+  // a central midfielder in front of a defensive one: the two lines move apart (43 and 57 are a token's height
+  // apart, so on a small pitch the midfielder's name and role sat under the other's photo)
+  const midAndDm = (total.get("MC") ?? 0) > 0 && (total.get("DM") ?? 0) > 0;
 
   const seen = new Map<string, number>();
   return positions.map((p) => {
@@ -47,7 +50,7 @@ export function slotSpots(positions: string[]): { x: number; y: number }[] {
     if (fiveBack && p === "DR" && n === 1) return { x: 89, y: 74.5 };
 
     // Lift a 3-CB line slightly when a GK is present so the central CB clears the GK's score badge.
-    const y = p === "DC" && threeDc && hasGk ? 75 : spot.y;
+    const y = p === "DC" && threeDc && hasGk ? 75 : midAndDm && p === "MC" ? 40 : midAndDm && p === "DM" ? 60 : spot.y;
 
     if (n === 1) return { x: spot.x, y };
     let step = n === 2 ? 30 : n === 3 ? 25 : 20;

@@ -39,7 +39,7 @@ describe("staffSquad helpers", () => {
         { name: "determination", value: 12 },
         { name: "motivating", value: 11 },
       ]),
-    ).toBe("GKS 13 · DET 12 · MOT 11");
+    ).toBe("GKS 13 · DET 12 · MOT 11");
   });
 
   it("detects contracts expiring within 6 months of the game date", () => {

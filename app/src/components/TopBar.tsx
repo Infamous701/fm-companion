@@ -87,7 +87,7 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
               onClick={() => onView(l.view)}
             >
               {l.icon}
-              {l.label}
+              <span className="top-link-label">{l.label}</span>
             </button>
           ))}
           {indicator.width > 0 && (

@@ -39,6 +39,13 @@ describe("slotSpots", () => {
     expect(dr.y).toBeLessThan(cb.y);
     expect(gk.y - cb.y).toBeGreaterThanOrEqual(15);
   });
+
+  it("moves a central midfielder and a defensive one apart when the shape has both", () => {
+    const [mc, dm] = slotSpots(["MC", "DM"]);
+    expect(dm.y - mc.y).toBeGreaterThanOrEqual(20);
+    expect(slotSpots(["MC"])[0]).toEqual(POSITION_SPOTS.MC);
+    expect(slotSpots(["DM"])[0]).toEqual(POSITION_SPOTS.DM);
+  });
 });
 
 describe("labels", () => {

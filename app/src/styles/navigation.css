@@ -748,6 +748,9 @@
 
 .fp-collapse {
   display: grid;
+  /* the column is the panel's width: a long label ("National Team Job, Nation", "Contract Expires") shortens instead of
+     widening its section past the panel's edge, which cut off the boxes on the right of the Staff panel */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr;
   opacity: 1;
   animation: fp-open var(--dur-med) var(--ease-out) both;
@@ -790,6 +793,12 @@
 
 .filter-panel .sheet-box {
   width: 4.5em;
+}
+
+/* a label too long for the room the boxes leave wraps onto a second line rather than shortening to "…" */
+.filter-panel .sheet-label {
+  white-space: normal;
+  line-height: 1.2;
 }
 
 .fp-pos-roles {
@@ -1170,8 +1179,9 @@
   }
 }
 
-@media (max-width: 1040px) {
-  /* a narrow window: the top bar keeps the links, and drops what can be guessed */
+@media (max-width: 1200px) {
+  /* a narrow window: the top bar keeps the links, and drops what can be guessed (with the icons and the status's words
+     the bar needs about 1160px: narrower, the status and the gear went past the window's right edge) */
   .topnav {
     gap: 10px;
     padding: 0 12px;
@@ -1189,7 +1199,7 @@
   }
 }
 
-@media (max-width: 820px) {
+@media (max-width: 880px) {
   /* narrower still: the logo stays without its name, the links and the search box tighten, so the top bar is never
      wider than the window (it made every screen, and every drawer over it, scroll sideways) */
   .brand-name {
@@ -1201,8 +1211,27 @@
   .top-link {
     padding: 0 7px;
   }
-  .gsearch {
+  .topnav .gsearch {
     min-width: 110px;
+  }
+}
+
+@media (max-width: 720px) {
+  /* the narrowest windows (down to the 600px minimum): the links are their icons, the names kept for screen readers
+     and in the tooltips, so the status and the gear stay inside the window */
+  .top-link {
+    padding: 0 9px;
+  }
+  .top-link svg {
+    display: block;
+  }
+  .top-link-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -1226,13 +1255,13 @@
   height: 100%;
 }
 
-/* A wide window: the search box sits in the middle of the window itself, whatever the two ends hold. Both ends get
-   an equal share (1fr) of what the box leaves, and the box gets less as the window narrows (never under 320px), so
-   the ends always have room (the left end needs about 600px). Narrower than this the box is centred between them. */
-@media (min-width: 1600px) {
+/* A wide window: the search box, at its full 720px, sits in the middle of the window itself, whatever the two ends
+   hold. The left end (logo and six links) needs about 790px, so this starts at 2300px; narrower, the box is centred
+   between the two ends (from 1600px it covered Shortlists and Database, and it shrank to 320px). */
+@media (min-width: 2300px) {
   .topnav {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(320px, calc(100vw - 1280px), 720px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 720px minmax(0, 1fr);
   }
   .gsearch {
     width: 100%;

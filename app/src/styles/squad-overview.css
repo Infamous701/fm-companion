@@ -1,6 +1,6 @@
 /* Squad Overview tab: five cards that fill a wide screen (Best XI on the left; Finances & Contracts above Injuries in
-   the middle; Best Youth above Top Performers on the right). Below 1500px two columns and the page scrolls; below
-   1000px one column. */
+   the middle; Best Youth above Top Performers on the right). Below 1900px two columns and the page scrolls (narrower,
+   the Expiring table's names shrank to "…"); below 1000px one column. */
 .ov-grid {
   display: grid;
   grid-template-columns: 470px minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
@@ -10,7 +10,9 @@
     "xi inj inj top";
   gap: 12px;
   height: calc(100vh - 266px);
-  min-height: 700px;
+  /* the cards' tiles and bars do not scroll: a shorter window scrolls the page instead of cutting off the last of the
+     contracts and the first team by area */
+  min-height: 940px;
 }
 .ov-xi {
   grid-area: xi;
@@ -374,6 +376,13 @@
     padding-left: 14px;
   }
 }
+/* a card too narrow for the table beside the tiles (two columns of cards): the players go under the tiles */
+@container (max-width: 900px) {
+  .ov-inj-body {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 14px;
+  }
+}
 .ov-injury-name::first-letter {
   text-transform: uppercase;
 }
@@ -525,7 +534,7 @@
   color: var(--muted);
 }
 
-@media (max-width: 1500px) {
+@media (max-width: 1899px) {
   .ov-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: auto;
