@@ -480,6 +480,33 @@
 .ov-top .ov-table td + td {
   padding-left: 16px;
 }
+/* Best Youth and Top Performers in a narrow card: a name longer than 108px wraps onto a second line instead of
+   shortening to "…", and it keeps at least 72px (with the compare button, star and photo, the cell's 154px), so a card
+   too narrow for that scrolls sideways (.ov-scroll) with the player column pinned on the left */
+.ov-yth .ov-who > .link-button,
+.ov-top .ov-who > .link-button {
+  min-width: 72px;
+  /* and never wider than the cell leaves it beside the 82px of compare button, star and photo */
+  max-width: min(108px, calc(100% - 82px));
+  white-space: normal;
+  text-align: left;
+  line-height: 1.2;
+}
+/* the cell no longer gives its room away first (max-width: 1px elsewhere): it is as wide as its content needs */
+.ov-yth .ov-who,
+.ov-top .ov-who {
+  max-width: none;
+  width: auto;
+}
+.ov-yth .ov-table th:first-child,
+.ov-yth .ov-who,
+.ov-top .ov-table th:first-child,
+.ov-top .ov-who {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
 /* the highest wages on the left, "See all in Players" on the right of the same line */
 .ov-wages-row {
   display: flex;
