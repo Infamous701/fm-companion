@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "fm27-27.2",
+  "game": "FM27",
+  "module": "game_plugin.dll",
+  "module_version": "27.2",
+  "extends": "fm27-27.1",
+  "source": "FM27 27.2 (game_plugin.dll file version 27.2, product 27.2.0+2531741, Xbox package 0.9.2667.0, 2026-12-09) reads with the fm27-27.1 layout unchanged, apart from the unverified clock.start_date. Checked 2026-12-09 on the Man Utd save at in-game 2026-09-13, the same date as the last 27.1.1.0 scan (scan 204): fm-cli diagnose found the same class names and class offsets, every player and every staff member but one with a plausible ID and CA/PA, and every team pointing back to its club; a scan into a copy read 0 unreadable people, contracts or teams. Compared with scan 204 by game ID, for every person, club and team in both: the same people and attribute values for every original (non-generated) player, position ratings, staff attributes, injuries, traits, season statistics (10,597 lines), staff job preferences, nations and national teams; the finances of all 257 clubs with a budget identical but one transfer_spent. What differed was game state only: 11 transfers, player values drifting a few percent, and the game's generated players (779 nameless in the old session, 22 new); staff contracts' squad_number byte, which means nothing for staff, changed 2 -> 1. clock.start_date (GAME_RULE_GROUP_MANAGER + 0x164) no longer holds a date in 27.2; nothing stores it, and the current date reads as before."
+}

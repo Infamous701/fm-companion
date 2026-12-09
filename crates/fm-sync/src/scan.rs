@@ -124,6 +124,13 @@ pub struct ScanOutcome {
 
 const LAST_SCAN_SAVE_KEY: &str = "last_scan_save_key";
 
+/// Whether the last scan (`(game version, layout id)`) was read the way this one would be. An unchanged save is
+/// skipped only then: after a game update, or an app update that brings the exact layout for this game version,
+/// the stored data came from another reader and the save is read again.
+fn same_reader(last: (&str, &str), game_version: &str, layout_id: &str) -> bool {
+    last == (game_version, layout_id)
+}
+
 /// Memory-only identity key for startup auto-scan skip (Option A): matches when the same save
 /// (name + Cloud/Local flag) is open on the same in-game date.
 fn memory_save_key(save_name: Option<&str>, cloud: Option<bool>, game_date: Option<&str>) -> Option<String> {
@@ -240,8 +247,12 @@ fn scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress), warned: &RefCell
         ),
         None => "date         unknown (not stored)".to_string(),
     }));
-    if !clock.problems.is_empty() {
-        progress(Progress::Warning(warnings::game_date(&clock.problems)));
+    match warnings::game_date(clock.current.is_some(), &clock.problems) {
+        Some(w) => progress(Progress::Warning(w)),
+        None if !clock.problems.is_empty() => {
+            progress(Progress::Line(format!("clock        {}", clock.problems.join("; "))))
+        }
+        None => {}
     }
 
     // The save's name identifies the career in the database. Unreadable is not fatal: the scan then finds its
@@ -271,7 +282,9 @@ fn scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress), warned: &RefCell
                 if saved_key.as_deref() == Some(key.as_str()) {
                     if let Some(ds) = db_sum {
                         if let Some(ls) = ds.latest_scan {
-                            if ds.players > 0 {
+                            if ds.players > 0
+                                && same_reader((&ls.game_version, &ls.layout_id), &s.version, &layout.id)
+                            {
                                 progress(Progress::Line(format!(
                                     "skipped      same save and in-game date as last scan ({}, {}); press Update for a live scan  [{}]",
                                     save.name.as_deref().unwrap_or(""),
@@ -810,6 +823,15 @@ mod tests {
         assert!(w.contains("Test G - Liverpool") && w.contains("Test G"), "{w}");
         assert!(w.contains("shortlists") && w.contains("notes") && w.contains("history"), "{w}");
         assert!(w.contains("different career"), "it must say what to do if this is another career: {w}");
+    }
+
+    #[test]
+    fn an_unchanged_save_is_read_again_after_a_new_game_version_or_layout() {
+        // The last scan: FM 27.2 read with the 27.1 layout (nearest), before an app update added fm27-27.2.
+        let last = ("27.2.0.0", "fm27-27.1");
+        assert!(same_reader(last, "27.2.0.0", "fm27-27.1"), "nothing changed: the scan may be skipped");
+        assert!(!same_reader(last, "27.2.0.0", "fm27-27.2"), "the app now has the exact layout");
+        assert!(!same_reader(last, "27.3.0.0", "fm27-27.1"), "the game was updated");
     }
 
     fn list(pairs: &[(&str, u8)]) -> Vec<(String, u8)> {

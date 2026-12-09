@@ -25,12 +25,16 @@ impl ScanWarning {
     }
 }
 
-/// The in-game date could not be read (`problems` from the clock).
-pub fn game_date(problems: &[String]) -> ScanWarning {
-    ScanWarning::new(
-        "The in-game date could not be read, so ages, contract lengths and season figures may be a little off.",
-        problems.join("; "),
-    )
+/// The in-game date could not be read (`problems` from the clock). Only the current date matters to the user: when
+/// it was read (`date_read`), the clock's other problems (the save's start date, which nothing stores) are for the
+/// log alone, so there is no warning; none either when there are no problems (a layout without a clock).
+pub fn game_date(date_read: bool, problems: &[String]) -> Option<ScanWarning> {
+    (!date_read && !problems.is_empty()).then(|| {
+        ScanWarning::new(
+            "The in-game date could not be read, so ages, contract lengths and season figures may be a little off.",
+            problems.join("; "),
+        )
+    })
 }
 
 /// The save's name or its Cloud/Local flag could not be read.
@@ -78,7 +82,7 @@ mod tests {
 
     fn all() -> Vec<ScanWarning> {
         vec![
-            game_date(&["clock.current: cannot read X + 0x10".into()]),
+            game_date(false, &["clock.current: cannot read X + 0x10".into()]).unwrap(),
             save_name(&["save.name: cannot read the string at X + 0x28".into()]),
             manager_not_found("Jo", "\"Ann\""),
             save_adopted("Ann", "My career"),
@@ -95,6 +99,17 @@ mod tests {
             assert!(t.ends_with('.'), "{t}");
             assert!(!t.contains("0x") && !t.contains('_') && !t.contains("::"), "jargon in {t}");
         }
+    }
+
+    #[test]
+    fn a_clock_problem_warns_only_when_the_date_is_missing() {
+        let p = vec![".?AVGAME_RULE_GROUP_MANAGER@@ + 0x164 holds 0x01000100, which is not a date".to_string()];
+        // FM 27.2: the save's start date moved, the current date did not. Nothing the user sees depends on it.
+        assert_eq!(game_date(true, &p), None);
+        assert_eq!(game_date(true, &[]), None);
+        // A layout without a clock section: the date is unknown, not unreadable.
+        assert_eq!(game_date(false, &[]), None);
+        assert_eq!(game_date(false, &p).and_then(|w| w.detail), Some(p[0].clone()));
     }
 
     #[test]

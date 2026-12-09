@@ -170,7 +170,7 @@ fn summary(state: tauri::State<AppState>) -> Result<AppSummary, String> {
 /// A report for a bug report: versions, the latest scan, the database and the last lines of `app.log`, with the
 /// person's user name, home folder and save name left out (`diagnostics`).
 #[tauri::command]
-fn diagnostics_report(state: tauri::State<AppState>) -> Diagnostics {
+fn diagnostics_report(app: tauri::AppHandle, state: tauri::State<AppState>) -> Diagnostics {
     let log = std::fs::read_to_string(state.log.path()).unwrap_or_default();
     let private = diagnostics::Private::from_env();
     let guard = state.store.lock();
@@ -182,7 +182,9 @@ fn diagnostics_report(state: tauri::State<AppState>) -> Diagnostics {
         Ok(Err(why)) => (Err(why.clone()), None),
         Err(_) => (Err("the database lock was poisoned".to_string()), None),
     };
-    diagnostics::report(env!("CARGO_PKG_VERSION"), summary.as_ref().map_err(String::as_str), size, &log, &private)
+    // The app's version as installed and compared by the updater (tauri.conf.json), not the crate's.
+    let version = app.package_info().version.to_string();
+    diagnostics::report(&version, summary.as_ref().map_err(String::as_str), size, &log, &private)
 }
 
 /// The newer version the website offers, or none when this is the newest (`updater`).
@@ -812,7 +814,7 @@ pub fn run() {
             let store = Store::open(&db_path).map_err(|e| format!("cannot open {}: {e}", db_path.display()));
             log.line(&format!(
                 "start: version {}, pid {}, database {} ({})",
-                env!("CARGO_PKG_VERSION"),
+                app.package_info().version,
                 std::process::id(),
                 db_path.display(),
                 match &store {

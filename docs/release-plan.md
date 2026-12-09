@@ -20,8 +20,9 @@ This checklist covers everything needed to take **FM Companion** from a working 
     fallback, unit tested); not yet seen on a fresh machine.
 - [x] **Enable Tauri bundling & app metadata** (2026-12-09)
   - `bundle.active` is `true`, targets NSIS and MSI; publisher, category and descriptions are set.
-  - The NSIS installer asks "just me" (default, `%LOCALAPPDATA%\FM Companion`, no admin prompt) or "everyone"
-    (`C:\Program Files\FM Companion`, admin) (`installMode: both`); it carries the app icon and a header and sidebar
+  - The NSIS installer installs for the current user only (`installMode: currentUser`, `%LOCALAPPDATA%\FM Companion`,
+    no admin prompt, so updates install without one either; until 2026-12-09 it was `both`, which also offered
+    `C:\Program Files\FM Companion` and asked admin users for rights on every install and update); it carries the app icon and a header and sidebar
     in the app's dark green (`app/src-tauri/installer/`, drawn by `make-images.ps1` from the app icon; rerun it when
     the icon changes). `npx tauri build --bundles nsis` builds `FM Companion_0.1.0_x64-setup.exe` (4.7 MB).
   - Tauri downloads NSIS on the first bundle; on a slow connection it times out (`timeout: global`). Fix: put
@@ -42,7 +43,24 @@ This checklist covers everything needed to take **FM Companion** from a working 
 - [x] **GitHub Releases workflow (`.github/workflows/release.yml`)** (added 2026-12-07)
   - Triggers on version tags (`v*`) and manual `workflow_dispatch` (with `dry_run` option).
   - Builds Windows NSIS/MSI installers via `tauri-apps/tauri-action@v0` and publishes installer artifacts + `SHA256SUMS.txt` to a draft GitHub Release.
-- [x] **In-app auto-updater (`tauri-plugin-updater`)** (built 2026-12-09; not yet tried end to end: it needs two published releases)
+- [x] **In-app auto-updater (`tauri-plugin-updater`)** (built 2026-12-09; rehearsed end to end locally 2026-12-09, not yet
+  through the website)
+  - Local rehearsal (2026-12-09, FM 27.2 out that day): signed test builds 0.1.1 (no 27.2 layout) -> 0.1.2 (`fm27-27.2`)
+    -> 0.1.3 (fixes below), each built with `--config` setting `version` and pointing `plugins.updater.endpoints` at a
+    Node server on `http://127.0.0.1:8765` (`dangerousInsecureTransportProtocol`, test builds only) that served a
+    `latest.json` shaped like `updateManifest`. The installed per-user 0.1.1 found 0.1.2 5 s after start, showed the
+    banner above the amber "New game version" one, downloaded, quit, installed passively and relaunched (not elevated)
+    on 0.1.2 with the exact layout; 0.1.2 -> 0.1.3 the same, 6 s from click to relaunch. Found and fixed: the log and
+    Settings > Help & About reported the crate version (0.1.0), not the app's (`package_info().version`); the first scan
+    after an update that brings the exact layout was skipped as "save unchanged" yet showed "Up to date" (it now skips
+    only when the last scan used the same game version and layout, `same_reader` in `fm-sync`).
+  - The rehearsal builds used `nsis.installMode: both`, whose installer asks for the highest rights, so an admin user
+    got a UAC prompt on every update. Switched to `currentUser` on 2026-12-09 (the user's choice), so updates need no
+    prompt; not yet rehearsed with it.
+  - Open: the `.msi` (WiX) installs for all users in Program Files, but the updater always runs the NSIS `.exe`
+    (the manifest has only its signature), so an MSI install would get a second, per-user copy on its first update.
+    Either drop the MSI from releases or say on the download page that it does not update itself.
+  - The relaunched app does not keep the environment of the one that updated (`FM_DB` etc.); only matters for tests.
   - The app asks `https://fmcompanion.pages.dev/updates/latest.json` (the code repo is private, so the site serves the
     manifest and the installer, not GitHub). The site builds that file from `site/src/data/releases.json`: the newest
     release whose installer has a `.sig` (`updateManifest` in `site/src/lib/releases.ts`, `site/src/pages/updates/[file].ts`);

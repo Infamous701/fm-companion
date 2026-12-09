@@ -13,6 +13,14 @@ From 2026-12-03 the game is 27.1.1.0 (Xbox package 0.9.2562.0); `fm27-27.1` matc
 A 27.1.1.0 scan of the PSG save into a copy, at the same in-game date as the last 27.1 scan (2026-07-20, scan 107),
 matched it exactly: the same counts and checksums for players (CA, PA, value, forecast CA), all 2.4 million player
 attribute values, contracts and wages, all 624,786 role scores, staff attributes and club balances.
+From 2026-12-09 the game is 27.2 (Xbox package 0.9.2667.0, product 27.2.0+2531741), read with layout `fm27-27.2`,
+which is `fm27-27.1` under the new version number. A 27.2 scan of the Man Utd save into a copy, at the same in-game
+date as the last 27.1.1.0 scan (2026-09-13, scan 204), compared by game ID: every original player's attributes,
+CA, PA and person details, position ratings, staff attributes, injuries, traits, season statistics, staff job
+preferences, nations, national teams and the finances of all 257 clubs with a budget matched; what differed was game
+state only (the evidence is in the layout's `source`). The one change: `clock.start_date` no longer holds a date,
+and nothing stores it (a scan logs it and no longer shows it as a date warning). Nothing was re-read off the game's
+screens for 27.2.
 The layout files carry the same status field by field (`verified`, `unverified_keys`, `_note`); this page is the summary.
 
 **Verified** means a value read by the scanner was compared with what FM shows and matched.

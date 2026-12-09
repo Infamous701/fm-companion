@@ -8,7 +8,7 @@ staff and clubs. Windows first, Mac later.
 
 - `docs/design.md` — architecture, repository layout, scanner design, build order, risks.
 - `db/schema.sql` and `db/migrations/` — SQLite schema, currently version 36 (migrations 002–036).
-- `layouts/fm26-26.3.json`, `layouts/fm27-27.0.json`, `layouts/fm27-27.1.json` — game memory layouts (offsets as data).
+- `layouts/fm26-26.3.json`, `layouts/fm27-27.0.json`, `layouts/fm27-27.1.json`, `layouts/fm27-27.2.json` — game memory layouts (offsets as data).
 - `docs/field-map.xlsx` — reference list of game fields. Only rows marked "Known" have offsets.
 - `docs/verification.md` — what has been checked against the game, and what has not.
 - `docs/backlog.md` — everything deferred, open, unchecked, skipped or decided against, and what each needs.
@@ -17,8 +17,14 @@ staff and clubs. Windows first, Mac later.
 
 - Milestone 1 (Windows scanner writing players, staff and clubs to SQLite) is built: build steps 1-9
   are done and run against FM27. `fm-cli scan` writes a full save to SQLite in under a minute.
-- Development target: FM27 27.1 (Xbox app, installed at `D:\Games\Football Manager 27`), `game_plugin.dll` file
-  version 27.1 (product 27.1.0+2505117), layout `fm27-27.1` (exact match), which is `fm27-27.0` under the new version:
+- Development target: FM27 27.2 (Xbox app, installed at `D:\Games\Football Manager 27`, package 0.9.2667.0), `game_plugin.dll`
+  file version 27.2 (product 27.2.0+2531741), layout `fm27-27.2` (exact match), which is `fm27-27.1` under the new version:
+  checked 2026-12-09 by scanning into a copy at the same in-game date as the last 27.1.1.0 scan and comparing every table
+  by game ID (see the layout's `source`); only the unverified, unstored `clock.start_date` stopped reading (a log line, not
+  a warning: `warnings::game_date` warns only when the current date is missing). A startup scan of an unchanged save is
+  skipped only when the last scan used the same game version and layout (`same_reader` in `fm-sync` `scan.rs`), so an app
+  update that brings the exact layout reads the save again. Before that, 27.1 (product 27.1.0+2505117) read with
+  `fm27-27.1`, which is `fm27-27.0` under the new version:
   checked 2026-11-18 by scanning into a copy at the same in-game date as the last 27.0.1.0 scan and comparing every
   table (identical for every original person; see the layout's `source`). 27.1.1.0 (2026-12-03) reads with `fm27-27.1` unchanged: a scan into a copy at the same in-game date matched the last scan exactly. The project was built on 27.0.0.0 and 27.0.1.0.
   After a game update: run `fm-cli diagnose`, scan into a copy (`fm-cli scan --db <copy>`), compare it with the last
@@ -184,7 +190,10 @@ staff and clubs. Windows first, Mac later.
   Every `layouts/*.json` is built into the binaries (`crates/fm-layout/build.rs`, `LayoutSet::builtin`); the app
   uses a layouts folder only when `FM_LAYOUTS` names one or a `layouts` folder is in or above its working directory
   (a development run), so an installed app needs none. `npx tauri build --bundles nsis` (from `app/`) builds the
-  per-user installer (`docs/release-plan.md` Phase 1).
+  per-user installer (`installMode: currentUser` since 2026-12-09, so installs and updates need no admin prompt;
+  `docs/release-plan.md` Phase 1). The app's version is Tauri's (`tauri.conf.json`, `app.package_info().version`, in
+  `app.log` and Settings), not the crates' `CARGO_PKG_VERSION`. The updater was rehearsed end to end locally on
+  2026-12-09 (signed test builds and a localhost manifest; `docs/release-plan.md` Phase 2).
   The app updates itself (2026-12-09, `tauri-plugin-updater`): it reads `https://fmcompanion.pages.dev/updates/latest.json`,
   which the site builds from the newest signed release in `site/src/data/releases.json`; a quiet check 5 s after start
   (release builds only), a banner (`components/UpdateBanner.tsx`) and Settings > Help & About > Updates (`lib/updates.ts`,
