@@ -144,7 +144,7 @@ export function TableScroll({
           <button
             type="button"
             className="table-hscroll table-hscroll-left"
-            style={{ left: pinnedW + 8, top: hscrollCentre(shownH) }}
+            style={{ top: hscrollCentre(shownH) }}
             aria-label="Scroll columns left"
             title="Scroll columns left (click, hold, Shift+Wheel, or wheel on header)"
             onClick={() => step(-1)}

@@ -355,6 +355,11 @@ table.list tbody tr.skeleton-row:hover td.pin {
   backdrop-filter: blur(4px);
 }
 
+/* at the table's left edge, over the pinned Name column, as the right one is at its right edge */
+.table-hscroll-left {
+  left: 8px;
+}
+
 .table-hscroll-right {
   right: 16px;
 }
