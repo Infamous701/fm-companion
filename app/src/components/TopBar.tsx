@@ -37,6 +37,7 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const loading = useGlobalLoading();
   const navRef = useRef<HTMLElement>(null);
+  const barRef = useRef<HTMLElement>(null);
   const [indicator, setIndicator] = useState<{ left: number; width: number; ready: boolean }>({ left: 0, width: 0, ready: false });
 
   useLayoutEffect(() => {
@@ -58,6 +59,20 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
     ro?.observe(nav);
     return () => ro?.disconnect();
   }, [view]);
+  // both ends of the bar are kept as wide as the wider one (--end-w), so the search box is in the middle of the window
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    const ends = bar ? [...bar.querySelectorAll<HTMLElement>(".top-left, .top-right")] : [];
+    if (!bar || ends.length === 0) return;
+    const measure = () => {
+      const w = Math.ceil(Math.max(...ends.map((e) => e.offsetWidth)));
+      if (bar.style.getPropertyValue("--end-w") !== `${w}px`) bar.style.setProperty("--end-w", `${w}px`);
+    };
+    measure();
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+    for (const e of ends) ro?.observe(e);
+    return () => ro?.disconnect();
+  }, []);
   // Ctrl+, opens the settings; Alt+1..Alt+6 switches top-level screens (not behind Settings or StartScreen)
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -77,7 +92,7 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
     return () => document.removeEventListener("keydown", key);
   }, [onView]);
   return (
-    <header className="topnav">
+    <header className="topnav" ref={barRef}>
       <div className="top-left">
         <div className="brand">
           <img className="brand-mark" src={icon} alt="" width={36} height={36} />

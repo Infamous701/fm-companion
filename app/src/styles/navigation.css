@@ -296,13 +296,22 @@
 
 /* ---- top bar ---- */
 
+/* three columns: the brand and links, the search box, the game status and settings. Both ends are at least as wide as
+   the wider of the two (--end-w, measured by TopBar), so the box is always in the middle of the window: it gets
+   narrower rather than move off centre (never under --search-min). In a window too narrow for that, the right end gives
+   up the room it does not need and the box sits as near the middle as it can. */
 .topnav {
   position: relative;
   flex: none;
   z-index: 20;
-  display: flex;
+  display: grid;
+  --top-gap: 14px;
+  grid-template-columns:
+    minmax(var(--end-w, max-content), 1fr)
+    minmax(var(--search-min, 160px), 720px)
+    minmax(min(var(--end-w, 0px), calc(100% - var(--end-w, 0px) - var(--search-min, 160px) - 2 * var(--top-gap))), 1fr);
   align-items: center;
-  gap: 14px;
+  gap: var(--top-gap);
   height: 56px;
   padding: 0 12px;
   background: var(--sunken);
@@ -1179,11 +1188,25 @@
   }
 }
 
+@media (max-width: 2079px) {
+  /* below 2080px the left end is slimmer, the logo without its name and the links without their icons, so the search
+     box can stay in the middle of the window (with them the left end needs about 660px; without, about 420px) */
+  .brand-name {
+    display: none;
+  }
+  .brand {
+    padding-right: 0;
+  }
+  .top-link svg {
+    display: none;
+  }
+}
+
 @media (max-width: 1100px) {
   /* a narrow window: the top bar keeps the links, and drops what can be guessed (with the icons and the status's words
      the bar needs about 1080px: narrower, the status and the gear went past the window's right edge) */
   .topnav {
-    gap: 10px;
+    --top-gap: 10px;
     padding: 0 12px;
   }
   .top-link {
@@ -1211,8 +1234,8 @@
   .top-link {
     padding: 0 7px;
   }
-  .topnav .gsearch {
-    min-width: 110px;
+  .topnav {
+    --search-min: 110px;
   }
 }
 
@@ -1245,10 +1268,8 @@
 
 .gsearch {
   position: relative;
-  flex: 0 1 720px;
-  min-width: 160px;
-  /* auto margins centre the box in the space between the links and the status (a narrow window) */
-  margin: 0 auto;
+  width: 100%;
+  min-width: 0;
 }
 
 /* the two ends of the top bar: the brand and links on the left, the game status and settings on the right */
@@ -1260,25 +1281,14 @@
   gap: 14px;
   height: 100%;
 }
-
-/* A wide window: the search box, at its full 720px, sits in the middle of the window itself, whatever the two ends
-   hold. The left end (logo and five links) needs about 660px, so this starts at 2080px; narrower, the box is centred
-   between the two ends (from 1600px it covered the last links, and it shrank to 320px). */
-@media (min-width: 2080px) {
-  .topnav {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 720px minmax(0, 1fr);
-  }
-  .gsearch {
-    width: 100%;
-    min-width: 0;
-    margin: 0;
-  }
-  .top-right {
-    justify-content: flex-end;
-  }
+/* each end only as wide as its content (TopBar measures them), at its side of the column */
+.top-left {
+  justify-self: start;
 }
-
+.top-right {
+  justify-self: end;
+  justify-content: flex-end;
+}
 
 .gsearch-box {
   display: flex;
