@@ -1,0 +1,23 @@
+---
+/** The three things forum readers ask first, as sticky notes: does it touch my game, does it phone home, why does Windows warn. */
+import StickyNote from "./StickyNote.astro";
+---
+
+<section class="safety" aria-labelledby="safety-title">
+  <h2 id="safety-title" class="visually-hidden">Is it safe?</h2>
+  <StickyNote colour="yellow" tilt={-2}>
+    <p class="note-title">Read-only</p>
+    <p>It only reads the game's memory while you play. It never changes your game or your save.</p>
+  </StickyNote>
+  <StickyNote colour="blue" tilt={1.5}>
+    <p class="note-title">Works offline</p>
+    <p>Nothing leaves your PC. No account, no sign-in, nothing about you or your save is sent anywhere.</p>
+  </StickyNote>
+  <StickyNote colour="pink" tilt={-1}>
+    <p class="note-title">Unsigned beta</p>
+    <p>
+      Windows SmartScreen will warn you: click <strong>More info</strong>, then <strong>Run anyway</strong>.
+      <a href="/faq#windows-warning">Why?</a>
+    </p>
+  </StickyNote>
+</section>

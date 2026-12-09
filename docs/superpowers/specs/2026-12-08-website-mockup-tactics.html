@@ -1,0 +1,60 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Hanken+Grotesk:wght@400;600;700&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:var(--background,#fff);color:var(--foreground,#171717);font-family:var(--font-sans,system-ui)}
+.cap{font-size:14px;color:var(--muted-foreground,#666);margin:0 0 8px}
+.m{--board:#16302a;--board2:#122822;--chalk:#eef3ea;--mute:#b5c8bd;--yel:#ffd75e;--red:#ff8a7a;
+  position:relative;overflow:hidden;border-radius:var(--radius,10px);color:var(--chalk);font-family:"Hanken Grotesk",system-ui,sans-serif;padding:0 20px 22px;
+  background:radial-gradient(120% 90% at 30% 20%,var(--board),var(--board2));border:10px solid #5b3d22;box-shadow:inset 0 0 60px rgba(0,0,0,.45)}
+nav{display:flex;align-items:center;gap:16px;padding:12px 0;border-bottom:2px dashed rgba(238,243,234,.25);flex-wrap:wrap}
+.logo{font-family:"Caveat";font-weight:700;font-size:28px;line-height:1}
+nav .sp{flex:1} nav span{font-size:14px;color:var(--mute)}
+nav .dl{color:var(--yel);font-weight:700;border-bottom:2px solid var(--yel)}
+.hero{display:flex;flex-wrap:wrap;gap:22px;padding:24px 0 6px;align-items:center}
+.txt{flex:1 1 280px;min-width:0}
+.hand{font-family:"Caveat";font-weight:700;color:var(--yel);font-size:24px;transform:rotate(-2deg);display:inline-block}
+h1{font-family:"Sofia Sans Condensed";font-weight:800;font-size:clamp(34px,6vw,54px);line-height:1;margin:6px 0 12px;text-transform:uppercase;letter-spacing:.01em}
+.sub{color:var(--mute);font-size:15.5px;line-height:1.55;margin:0 0 18px;max-width:440px}
+.b1{display:inline-block;background:var(--chalk);color:#13281f;font-weight:700;padding:11px 18px;border-radius:6px;transform:rotate(-1deg);box-shadow:3px 3px 0 rgba(0,0,0,.35)}
+.b2{display:inline-block;margin-left:14px;font-family:"Caveat";font-size:22px;color:var(--chalk)}
+.pitch{flex:1 1 330px;min-width:0}
+svg{width:100%;height:auto;display:block}
+.lbl{font-family:"Caveat";font-weight:700;font-size:20px;fill:var(--yel);stroke:none}
+.lbl2{font-family:"Caveat";font-weight:700;font-size:20px;fill:var(--red);stroke:none}
+.notes{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
+.n{flex:1 1 160px;background:#fdf3b0;color:#3a3016;padding:10px 12px;font-family:"Caveat";font-size:21px;line-height:1.1;box-shadow:3px 4px 0 rgba(0,0,0,.35)}
+.n:nth-child(1){transform:rotate(-2deg)}.n:nth-child(2){transform:rotate(1.5deg);background:#cdeefd}.n:nth-child(3){transform:rotate(-1deg);background:#fdd6cf}
+</style></head><body>
+<p class="cap"><b>E. Tactics board</b>: a chalkboard in the dressing room, with chalk arrows on a pitch, hand-written notes and sticky notes for the features.</p>
+<div class="m">
+  <nav><span class="logo">FM Companion</span><span class="sp"></span><span>Features</span><span>FAQ</span><span class="dl">Download</span></nav>
+  <div class="hero">
+    <div class="txt">
+      <span class="hand">today's team talk:</span>
+      <h1>Know your squad better than your assistant does.</h1>
+      <p class="sub">FM Companion reads your running save and shows you every player, your best XI, where you're thin and who could fix it. It never changes the game.</p>
+      <span class="b1">Download free beta</span><span class="b2">see features →</span>
+    </div>
+    <div class="pitch">
+      <svg viewBox="0 0 400 300" fill="none" stroke="#eef3ea" stroke-width="2.2" stroke-linecap="round" opacity=".95">
+        <rect x="10" y="10" width="380" height="280" rx="2" stroke-dasharray="1 0" opacity=".6"/>
+        <line x1="200" y1="10" x2="200" y2="290" opacity=".6"/><circle cx="200" cy="150" r="40" opacity=".6"/>
+        <rect x="10" y="90" width="60" height="120" opacity=".6"/><rect x="330" y="90" width="60" height="120" opacity=".6"/>
+        <g fill="#eef3ea" stroke="none"><circle cx="60" cy="80" r="9"/><circle cx="60" cy="220" r="9"/><circle cx="130" cy="150" r="9"/><circle cx="215" cy="95" r="9"/><circle cx="215" cy="205" r="9"/><circle cx="300" cy="150" r="9"/></g>
+        <g stroke="#ffd75e" stroke-width="2.6"><path d="M140 145 C 170 120, 190 110, 205 100"/><path d="M198 94 l9 4 l-6 8"/>
+        <path d="M225 100 C 260 105, 280 125, 292 142"/><path d="M286 136 l8 8 l-10 3"/></g>
+        <g stroke="#ff8a7a" stroke-width="2.6"><circle cx="215" cy="205" r="17" stroke-dasharray="4 4"/></g>
+        <text class="lbl" x="232" y="66">your best XI</text>
+        <text class="lbl2" x="238" y="248">thin here: 2 targets</text>
+      </svg>
+    </div>
+  </div>
+  <div class="notes">
+    <div class="n">Find: "pa 150- age -21"<br>→ done in a second</div>
+    <div class="n">Compare 5 strikers side by side</div>
+    <div class="n">Read-only. Offline. Free.</div>
+  </div>
+</div>
+</body></html>

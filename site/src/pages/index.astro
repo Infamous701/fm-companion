@@ -1,0 +1,45 @@
+---
+import { getCollection, render } from "astro:content";
+import Base from "../layouts/Base.astro";
+import DownloadButton from "../components/DownloadButton.astro";
+import SafetyStrip from "../components/SafetyStrip.astro";
+import FeatureSection from "../components/FeatureSection.astro";
+import ChalkPitch from "../components/ChalkPitch.astro";
+
+const highlights = (await getCollection("features", (f) => f.data.highlight)).sort((a, b) => a.data.order - b.data.order);
+const rendered = await Promise.all(highlights.map(async (f) => ({ f, Content: (await render(f)).Content })));
+---
+
+<Base title="FM Companion" description="Search, compare and plan your Football Manager save outside the game. A free, read-only companion app for Windows.">
+  <div class="wrap home">
+    <section class="hero board-frame">
+      <div class="hero-text">
+        <p class="hand">today's team talk:</p>
+        <h1>Know your squad better than your assistant does.</h1>
+        <p class="hero-sub">
+          FM Companion reads your running Football Manager save and shows you every player, your best XI, where you're
+          thin and who could fix it. Search, compare and plan outside the game. It never changes the game.
+        </p>
+        <DownloadButton />
+        <a class="link-hand" href="/features">see every feature →</a>
+      </div>
+      <div class="hero-pitch">
+        <ChalkPitch labels />
+      </div>
+    </section>
+
+    <SafetyStrip />
+
+    {rendered.map(({ f, Content }, i) => (
+      <FeatureSection id={f.id} title={f.data.title} summary={f.data.summary} image={f.data.image} imageAlt={f.data.imageAlt} diagram={f.data.diagram} flip={i % 2 === 1} limit={3} href={`/features#${f.id}`}>
+        <Content />
+      </FeatureSection>
+    ))}
+
+    <section class="closing">
+      <p class="hand">your move, gaffer.</p>
+      <h2>Try it on your save</h2>
+      <DownloadButton />
+    </section>
+  </div>
+</Base>

@@ -1,0 +1,27 @@
+/* Colour tokens for the "Tactics board" look: a dressing-room chalkboard in a wooden frame.
+   One look for everyone, no light mode. Every colour on the site comes from these properties
+   (tests/css.test.ts checks that, and that every text pair meets WCAG AA). */
+
+:root {
+  color-scheme: dark;
+  --board: #16302a;
+  --board-deep: #122822;
+  --chalk: #eef3ea;
+  --chalk-muted: #b5c8bd;
+  --chalk-yellow: #ffd75e;
+  --chalk-red: #ff8a7a;
+  --wood: #5b3d22;
+  --wood-dark: #3f2916;
+  --note-yellow: #fdf3b0;
+  --note-blue: #cdeefd;
+  --note-pink: #fdd6cf;
+  --ink: #2c2614;
+
+  /* Helpers: chalk lines, smudges and shadows. */
+  --chalk-line: rgba(238, 243, 234, 0.28);
+  --chalk-faint: rgba(238, 243, 234, 0.12);
+  --dust: rgba(238, 243, 234, 0.035);
+  --shade: rgba(0, 0, 0, 0.45);
+  --shadow: 3px 4px 0 rgba(0, 0, 0, 0.35);
+  --shadow-deep: 0 18px 40px rgba(0, 0, 0, 0.5);
+}

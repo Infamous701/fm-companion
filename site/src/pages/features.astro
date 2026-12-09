@@ -1,0 +1,27 @@
+---
+import { getCollection, render } from "astro:content";
+import Base from "../layouts/Base.astro";
+import FeatureSection from "../components/FeatureSection.astro";
+
+const features = (await getCollection("features")).sort((a, b) => a.data.order - b.data.order);
+const rendered = await Promise.all(features.map(async (f) => ({ f, Content: (await render(f)).Content })));
+---
+
+<Base title="Features" description="Everything FM Companion does: search, profiles, compare, shortlists, squad planning, clubs, staff and more.">
+  <div class="wrap">
+    <p class="hand">the full squad sheet:</p>
+    <h1>Features</h1>
+    <p class="lead">
+      FM Companion reads your running Football Manager save and gives you a fast, filterable view of every player,
+      staff member and club, with tools to plan your squad. Everything below works offline, on your own PC.
+    </p>
+    <nav class="toc" aria-label="Feature groups">
+      {features.map((f) => <a href={`#${f.id}`}>{f.data.title}</a>)}
+    </nav>
+    {rendered.map(({ f, Content }, i) => (
+      <FeatureSection id={f.id} title={f.data.title} summary={f.data.summary} image={f.data.image} imageAlt={f.data.imageAlt} diagram={f.data.diagram} flip={i % 2 === 1} more={f.data.more}>
+        <Content />
+      </FeatureSection>
+    ))}
+  </div>
+</Base>

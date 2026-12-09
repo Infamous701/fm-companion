@@ -1,0 +1,21 @@
+---
+/** The main download call: the newest release with a prepared installer, or "Coming soon" when none is ready. */
+import { downloadHref, downloadOffer, formatSize, loadDownloads, loadReleases } from "../lib/releases";
+
+const offer = downloadOffer(loadReleases(), loadDownloads());
+---
+
+<div class="download-cta">
+  {offer ? (
+    <a class="button primary" href={downloadHref(offer.exe.name)} download>
+      Download for Windows
+    </a>
+    <p class="download-meta">
+      Version {offer.release.version}
+      {offer.release.prerelease && <span class="tag">Beta</span>} · {formatSize(offer.exe.bytes)} · Windows 10/11 · {offer.release.fm}
+    </p>
+  ) : (
+    <span class="button primary is-disabled" aria-disabled="true">Coming soon</span>
+    <p class="download-meta">The first beta is on its way. Windows 10/11 · FM27.</p>
+  )}
+</div>

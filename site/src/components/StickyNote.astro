@@ -1,0 +1,13 @@
+---
+/** A paper note stuck on the board, in one of the three note colours. It tilts slightly on wide screens only. */
+interface Props {
+  colour: "yellow" | "blue" | "pink";
+  tilt?: number;
+}
+
+const { colour, tilt = 0 } = Astro.props;
+---
+
+<div class={`sticky sticky-${colour}`} style={`--tilt: ${tilt}deg`}>
+  <slot />
+</div>

@@ -1,0 +1,77 @@
+name: Website
+
+# Builds the public website (site/) and deploys it to Cloudflare Pages at https://fm-companion-4a8.pages.dev.
+# The installers are not in the repo: every deploy downloads the releases listed in site/src/data/releases.json
+# from this (private) repo's GitHub releases, because a Pages deploy replaces every file.
+# Publish a GitHub release before listing its version in releases.json: a draft cannot be downloaded, and the run fails.
+# Needs repository secrets CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages > Edit) and CLOUDFLARE_ACCOUNT_ID.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - ".github/workflows/site.yml"
+  pull_request:
+    paths:
+      - "site/**"
+      - ".github/workflows/site.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency:
+  group: site-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-deploy:
+    name: Build and deploy the website
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'release' && github.event.repository.default_branch || '' }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Download the installers of every listed release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p ../downloads-src
+          for version in $(jq -r '.[].version' src/data/releases.json); do
+            echo "Fetching v$version"
+            gh release download "v$version" --repo "$GITHUB_REPOSITORY" --dir ../downloads-src \
+              --pattern "*.exe" --pattern "*.msi" --clobber
+          done
+
+      - name: Prepare downloads (size check, checksums)
+        run: node scripts/prepare-downloads.mjs --from ../downloads-src
+
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        run: npm test
+
+      - name: Deploy to Cloudflare Pages
+        if: github.event_name != 'pull_request'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4.165.0 pages deploy dist --project-name fm-companion --branch main --commit-dirty=true
