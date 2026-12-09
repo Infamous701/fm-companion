@@ -2,6 +2,7 @@
 /** A feature group: chalk heading, summary, the Markdown body in the slot (its first `limit` bullets when set),
     an optional link, and a pinned screenshot or chalk diagram. `flip` puts the picture on the left on wide screens. */
 import type { ImageMetadata } from "astro";
+import { Image } from "astro:assets";
 import PinnedShot, { type Diagram } from "./PinnedShot.astro";
 
 interface Props {
@@ -15,9 +16,10 @@ interface Props {
   eager?: boolean;
   flip?: boolean;
   limit?: number;
+  more?: { image: ImageMetadata; alt: string; caption: string }[];
 }
 
-const { id, title, summary, image, imageAlt, diagram = "list", href, eager = false, flip = false, limit } = Astro.props;
+const { id, title, summary, image, imageAlt, diagram = "list", href, eager = false, flip = false, limit, more = [] } = Astro.props;
 
 let body = await Astro.slots.render("default");
 if (limit !== undefined) {
@@ -32,6 +34,18 @@ if (limit !== undefined) {
     <p class="feature-summary">{summary}</p>
     <Fragment set:html={body} />
     {href && <p><a class="link-hand" href={href}>more about {title.toLowerCase()} →</a></p>}
+    {more.length > 0 && (
+      <ul class="more-shots">
+        {more.map((m) => (
+          <li>
+            <a href={m.image.src} aria-label={`${m.caption} (full-size screenshot)`}>
+              <Image src={m.image} alt={m.alt} widths={[320, 640]} sizes="(min-width: 960px) 220px, 50vw" loading="lazy" />
+            </a>
+            <span class="hand">{m.caption}</span>
+          </li>
+        ))}
+      </ul>
+    )}
   </div>
   <PinnedShot image={image} alt={imageAlt ?? title} diagram={diagram} eager={eager} />
 </section>

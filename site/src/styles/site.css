@@ -184,6 +184,11 @@ main { padding: 40px 0 72px; }
   .feature.flip .feature-text { order: 2; }
 }
 .feature .chalk-h { margin-bottom: 0.6em; }
+.feature .more-shots { list-style: none; padding: 0; margin: 20px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
+.feature .more-shots li { margin: 0; display: grid; gap: 6px; }
+.more-shots a { display: block; border-radius: 3px; }
+.more-shots img { display: block; width: 100%; height: auto; border-radius: 3px; box-shadow: var(--shadow); }
+.more-shots .hand { font-size: 0.95rem; color: var(--chalk-muted); }
 
 /* A picture pinned to the board with a strip of tape; tilted on the home page, on wide screens only. */
 .pinned { position: relative; margin: 0; min-width: 0; }

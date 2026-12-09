@@ -3,6 +3,8 @@ title: "Shortlists and notes"
 order: 4
 highlight: false
 summary: "Keep as many named lists as you like, of players and staff together, with a note on each person."
+image: "../../assets/screens/shortlists.png"
+imageAlt: "The Shortlists screen: the lists on the left and six starred young players in a table with their club, position, ability, value and wage."
 ---
 
 - Star someone from any list or profile to put them on your default list; right-click the star for any other list.

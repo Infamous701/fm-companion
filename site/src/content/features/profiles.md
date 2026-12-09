@@ -4,6 +4,8 @@ order: 2
 highlight: true
 diagram: profile
 summary: "Every attribute, his best roles and positions, and what he could look like at his potential."
+image: "../../assets/screens/profile-pa.png"
+imageAlt: "A player profile in the PA view: CA 152 and PA 171, her five best roles with the gain each would make at her potential, and attributes with projected gains in green."
 ---
 
 - Attributes, personality and hidden attributes, traits, contract, value and international record on one page.

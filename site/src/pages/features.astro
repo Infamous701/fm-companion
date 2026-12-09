@@ -19,7 +19,7 @@ const rendered = await Promise.all(features.map(async (f) => ({ f, Content: (awa
       {features.map((f) => <a href={`#${f.id}`}>{f.data.title}</a>)}
     </nav>
     {rendered.map(({ f, Content }, i) => (
-      <FeatureSection id={f.id} title={f.data.title} summary={f.data.summary} image={f.data.image} imageAlt={f.data.imageAlt} diagram={f.data.diagram} flip={i % 2 === 1}>
+      <FeatureSection id={f.id} title={f.data.title} summary={f.data.summary} image={f.data.image} imageAlt={f.data.imageAlt} diagram={f.data.diagram} flip={i % 2 === 1} more={f.data.more}>
         <Content />
       </FeatureSection>
     ))}
