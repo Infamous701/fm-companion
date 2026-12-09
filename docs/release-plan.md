@@ -41,6 +41,11 @@ This checklist covers everything needed to take **FM Companion** from a working 
 
 ## Phase 2 — Automated releases & updates
 
+- **The code repo is public since 2026-12-09** (MIT, `LICENSE`), so GitHub's standard runners are free; before that a
+  Free private repo ran out of Actions minutes and every job was blocked. It was published as a new repository with
+  rewritten history (every commit's email set to the GitHub no-reply address, the author's real name and user path
+  removed from all versions of `CLAUDE.md` and `docs/design.md`); the old private repo, with its 83 PRs, is kept as
+  `Infamous701/fm-companion-archive`. Commit with the no-reply address (`git config user.email`).
 - [x] **GitHub Releases workflow (`.github/workflows/release.yml`)** (added 2026-12-07)
   - Triggers on version tags (`v*`) and manual `workflow_dispatch` (with `dry_run` option).
   - Builds the Windows NSIS installer via `tauri-apps/tauri-action@v1` and publishes it (with its updater `.sig`) + `SHA256SUMS.txt` to a draft GitHub Release.
@@ -63,8 +68,8 @@ This checklist covers everything needed to take **FM Companion** from a working 
     per-user copy on its first update. The app builds, the release workflow and the website offer only the `-setup.exe`;
     `prepare-downloads.mjs` ignores an `.msi` in a release.
   - The relaunched app does not keep the environment of the one that updated (`FM_DB` etc.); only matters for tests.
-  - The app asks `https://fmcompanion.pages.dev/updates/latest.json` (the code repo is private, so the site serves the
-    manifest and the installer, not GitHub). The site builds that file from `site/src/data/releases.json`: the newest
+  - The app asks `https://fmcompanion.pages.dev/updates/latest.json` (the site serves the manifest and the installer,
+    not GitHub; designed when the code repo was private, kept so the update address never changes). The site builds that file from `site/src/data/releases.json`: the newest
     release whose installer has a `.sig` (`updateManifest` in `site/src/lib/releases.ts`, `site/src/pages/updates/[file].ts`);
     no signed release, no file.
   - Release side: `release.yml` builds with `createUpdaterArtifacts` and signs with the repository secrets
@@ -112,8 +117,8 @@ replacing anything; recording the DLL's size or hash in a layout, since Steam an
   - To go live: a free Cloudflare account, a Pages project `fmcompanion` (Direct Upload; `fm-companion.pages.dev` belongs to someone else), an API token with
     *Account → Cloudflare Pages → Edit* only, and repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`;
     then run the Website workflow by hand.
-  - **Release flow with the site:** tag `vX.Y.Z` → `release.yml` builds a draft GitHub release (private, like the
-    repo) → publish the GitHub release (it stays private; the site redeploys unchanged) → then, on `main`, add the
+  - **Release flow with the site:** tag `vX.Y.Z` → `release.yml` builds a draft GitHub release → publish the
+    GitHub release (public, like the repo since 2026-12-09; the site redeploys unchanged) → then, on `main`, add the
     version to `site/src/data/releases.json` and a file in `site/src/content/changelog/` (`draft: false`) → that push
     runs the Website workflow, which downloads the listed installers, checks the 25 MiB Pages limit, hashes them and
     deploys. In this order: `gh release download` cannot see a draft, so listing a version before its release is

@@ -10,7 +10,7 @@ use ts_rs::TS;
 /// How many of the log's last lines go in the report.
 pub const LOG_LINES: usize = 60;
 
-/// The only address the app opens a browser at: the issues of the public feedback repo (the code repo is private).
+/// The only address the app opens a browser at: the issues of the public feedback repo (bug reports go there, not to the code repo).
 pub const ISSUES_URL: &str = "https://github.com/Infamous701/fm-companion-feedback/issues/";
 
 #[derive(Debug, Clone, Serialize, TS)]

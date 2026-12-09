@@ -149,7 +149,7 @@ Ranked. Pick from the top.
 | `fm-input`, "Open in FM" (milestone 5) | 2026-11-28 | The user's call ("do this later"). |
 | Out-of-possession roles | 2026-11-15 | A source for the weights, or several hundred more role lists. → `docs/roles-oop.md` |
 | Budgets on the Clubs screen | 2026-12-08 | The user's call ("park this for future"). Built on the local branch `claude/club-budget-columns` with a scan fix for junk budgets on ~39,000 clubs; what to ship (drop Transfer budget and Payroll, lead with Available) is undecided. → `docs/club-budgets.md` |
-| Enforcing the `test` check before merging | 2026-11-17 | The repo goes public, gets GitHub Pro, or gets other contributors (a Free private repo does not enforce rulesets). |
+| Enforcing the `test` check before merging | 2026-11-17 | The repo goes public, gets GitHub Pro, or gets other contributors (a Free private repo does not enforce rulesets). Public since 2026-12-09, so a ruleset would now be enforced; not set up yet. |
 
 ## 6. Decided against or skipped
 

@@ -1,4 +1,4 @@
-/** The public, issues-only repo. The code repo is private and never linked from the site. */
+/** The public, issues-only repo for bug reports and requests (the code repo, public since 2026-12-09, is not linked from the site). */
 export const FEEDBACK_REPO = "Infamous701/fm-companion-feedback";
 
 const TEMPLATES = { bug: "bug_report.yml", feature: "feature_request.yml" } as const;

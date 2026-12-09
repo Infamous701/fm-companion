@@ -1,4 +1,4 @@
-// "Report a bug": the address of the bug form in the public feedback repo (the code repo is private), with what the
+// "Report a bug": the address of the bug form in the public feedback repo (bug reports go there, not to the code repo), with what the
 // person would otherwise have to look up filled in. The diagnostics themselves are copied, not put in the address (it
 // would be too long, and the person should see what they post).
 
