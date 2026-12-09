@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use fm_layout::Layout;
 use fm_memory::ProcessMemory;
 use fm_scan::{
-    add_detail, read_comp_stats, read_stats_index, Candidates, ClassCount, Collected, CompSeason, CompStats,
+    add_detail, read_comp_stats, read_stats_index, Candidates, ClassCount, Collected, CompSeason, CompStats, MemoryCompStats,
     RecordFields, SeasonRecord, StatsFile,
 };
 use fm_store::SeasonStats;
@@ -83,13 +83,17 @@ pub fn read_season_stats(
                 let clock = SeasonClock { today, team_leagues: &team_leagues };
                 clock.date_lines(&mut by_uid);
                 dated = true;
+                let first = first_season_comps(&got, (today.1, today.2));
+                let mut comps = got.comps.clone();
+                comps.extend(first.iter().map(|&c| c.clone()));
                 let (mem_players, mem_lines) =
-                    merge_comp_stats(&mut by_uid, &got.comps, &clock, &player_uids, &team_clubs, &league_comps);
+                    merge_comp_stats(&mut by_uid, &comps, &clock, &player_uids, &team_clubs, &league_comps);
                 let mut m = format!(
-                    "memory: {mem_lines} lines for {mem_players} players from {} comps ({} objects, {} archived, {} with season dates)",
-                    got.comps.len(),
+                    "memory: {mem_lines} lines for {mem_players} players from {} comps ({} objects, {} archived, {} first-season, {} with season dates)",
+                    comps.len(),
                     got.objects,
                     got.archived,
+                    first.len(),
                     got.seasons.len()
                 );
                 if !got.problems.is_empty() {
@@ -274,6 +278,20 @@ impl SeasonClock<'_> {
         }
         by_uid.retain(|_, l| !l.is_empty());
     }
+}
+
+/// The archived competitions that are really the season in progress: in the first season of a new save every
+/// `GAME_COMP_STATS` object is flagged archived, since the season has no earlier one (seen 2026-12-09 on 27.1.1.0:
+/// 223 objects, none live, the Premier League's holding four rounds). One is taken when its competition has no live
+/// object and `today` (month, day) falls inside the competition's own season dates. Last season's object of a
+/// competition that has rolled over sits beside a live one; a finished tournament's is outside its dates; a competition
+/// without dates (youth, reserve and international ones) is left out, as its season cannot be told.
+pub fn first_season_comps(got: &MemoryCompStats, today: (u8, u8)) -> Vec<&CompStats> {
+    got.archived_comps
+        .iter()
+        .filter(|c| !got.live.contains(&c.comp_uid))
+        .filter(|c| got.seasons.get(&c.comp_uid).is_some_and(|s| s.contains(today)))
+        .collect()
 }
 
 /// Merges in-memory current-season competition records (`GAME_COMP_STATS`) into `by_uid`.
@@ -579,6 +597,27 @@ mod tests {
         let l = layout();
         let fields = RecordFields::from_layout(&l, 168).unwrap();
         assert!(read_records(Path::new("no/such/file.cmt"), &file(), &fields, vec![], 2029, &HashMap::new()).is_err());
+    }
+
+    #[test]
+    fn first_season_comps_takes_archived_competitions_in_their_season_without_a_live_object() {
+        use fm_scan::CompPlayerRecord;
+        let comp = |comp_uid: u32| CompStats { comp_uid, records: vec![CompPlayerRecord { player: 1, team: 2, apps: 1, ..Default::default() }] };
+        let english = CompSeason { start: (8, 21), end: (5, 30) };
+        let euro = CompSeason { start: (6, 11), end: (7, 12) };
+        let got = MemoryCompStats {
+            // 11 Premier League (first season), 14 League Two (rolled over: has a live object), 900 a finished
+            // tournament, 95041307 a youth league without dates
+            archived_comps: vec![comp(11), comp(14), comp(900), comp(95041307)],
+            live: HashSet::from([14]),
+            seasons: HashMap::from([(11, english), (14, english), (900, euro)]),
+            ..Default::default()
+        };
+        let uids = |v: Vec<&CompStats>| v.iter().map(|c| c.comp_uid).collect::<Vec<_>>();
+        assert_eq!(uids(first_season_comps(&got, (9, 13))), vec![11]);
+        assert_eq!(uids(first_season_comps(&got, (1, 2))), vec![11]);
+        assert_eq!(uids(first_season_comps(&got, (6, 20))), vec![900]);
+        assert!(first_season_comps(&got, (8, 1)).is_empty());
     }
 
     #[test]
