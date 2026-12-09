@@ -52,16 +52,24 @@ jobs:
       # Layouts are built into the exe (crates/fm-layout/build.rs) and bundling is
       # on in tauri.conf.json. Before the first public tag, finish the clean-machine
       # smoke test in docs/release-plan.md Phase 1.
+      # createUpdaterArtifacts signs each installer for the app's updater (a .sig file
+      # beside it), with the TAURI_SIGNING_PRIVATE_KEY secret; the website deploy turns
+      # it into /updates/latest.json. Only here, so local builds need no key.
       - name: Build Tauri Windows installers (dry run)
         if: github.event_name == 'workflow_dispatch' && inputs.dry_run
         working-directory: app
-        run: npx tauri build --bundles nsis,msi --config '{"bundle":{"active":true}}'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri build --bundles nsis,msi --config '{"bundle":{"active":true,"createUpdaterArtifacts":true}}'
 
       - name: Build and publish draft GitHub Release
         if: github.event_name == 'push' || !inputs.dry_run
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: app
           tagName: ${{ github.ref_name }}
@@ -72,7 +80,7 @@ jobs:
             > **Note (unsigned beta):** Windows SmartScreen may show a warning on first launch. Click **More info → Run anyway** to install.
           releaseDraft: true
           prerelease: ${{ contains(github.ref_name, '-') }}
-          args: --bundles nsis,msi --config '{"bundle":{"active":true}}'
+          args: --bundles nsis,msi --config '{"bundle":{"active":true,"createUpdaterArtifacts":true}}'
 
       - name: Generate SHA-256 checksums
         shell: pwsh

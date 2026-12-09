@@ -185,6 +185,11 @@ staff and clubs. Windows first, Mac later.
   uses a layouts folder only when `FM_LAYOUTS` names one or a `layouts` folder is in or above its working directory
   (a development run), so an installed app needs none. `npx tauri build --bundles nsis` (from `app/`) builds the
   per-user installer (`docs/release-plan.md` Phase 1).
+  The app updates itself (2026-12-09, `tauri-plugin-updater`): it reads `https://fmcompanion.pages.dev/updates/latest.json`,
+  which the site builds from the newest signed release in `site/src/data/releases.json`; a quiet check 5 s after start
+  (release builds only), a banner (`components/UpdateBanner.tsx`) and Settings > Help & About > Updates (`lib/updates.ts`,
+  `src-tauri/src/updater.rs`). Releases are signed with the key in `%USERPROFILE%\.tauri\fm-companion-updater.key` (never in
+  the repo; GitHub secrets `TAURI_SIGNING_PRIVATE_KEY` / `_PASSWORD`); details in `docs/release-plan.md` Phase 2.
   Env overrides: `FM_DB`, `FM_LAYOUTS`, `FM_GRAPHICS`, `FM_TEMP` (the game's Temporary folder, for the season statistics file). A UI can be driven and screenshotted without touching the mouse
   by launching the built exe with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333` and
   connecting over the DevTools protocol (use a copy of the database, since the shortlist stars and notes write).

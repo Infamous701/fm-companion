@@ -42,15 +42,29 @@ This checklist covers everything needed to take **FM Companion** from a working 
 - [x] **GitHub Releases workflow (`.github/workflows/release.yml`)** (added 2026-12-07)
   - Triggers on version tags (`v*`) and manual `workflow_dispatch` (with `dry_run` option).
   - Builds Windows NSIS/MSI installers via `tauri-apps/tauri-action@v0` and publishes installer artifacts + `SHA256SUMS.txt` to a draft GitHub Release.
-- [ ] **In-app auto-updater (`tauri-plugin-updater`)**
-  - Wire `tauri-plugin-updater` against GitHub Releases (`latest.json`) so users receive updates automatically without manual reinstalls.
+- [x] **In-app auto-updater (`tauri-plugin-updater`)** (built 2026-12-09; not yet tried end to end: it needs two published releases)
+  - The app asks `https://fmcompanion.pages.dev/updates/latest.json` (the code repo is private, so the site serves the
+    manifest and the installer, not GitHub). The site builds that file from `site/src/data/releases.json`: the newest
+    release whose installer has a `.sig` (`updateManifest` in `site/src/lib/releases.ts`, `site/src/pages/updates/[file].ts`);
+    no signed release, no file.
+  - Release side: `release.yml` builds with `createUpdaterArtifacts` and signs with the repository secrets
+    `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; `site.yml` downloads the `.exe.sig` with the
+    installer, and `prepare-downloads.mjs` puts the signature in the manifest. The public key is in `tauri.conf.json`
+    (`plugins.updater.pubkey`). The private key lives outside the repo (`%USERPROFILE%\.tauri\fm-companion-updater.key`,
+    no password); losing it means installed apps can never update again.
+  - App side: `app/src-tauri/src/updater.rs` (commands `update_check`, `update_install`, the `update-progress` event,
+    each logged to `app.log`); a quiet check 5 s after start in a release build (Settings > Help & About > Updates:
+    Check now, and "Check when the app starts", `updates.auto` in local storage); a banner under the top bar offers
+    the new version (Later hides it until the app restarts; Update now downloads, shows progress, installs passively
+    and restarts). Logic in `app/src/lib/updates.ts`, the shared store in `lib/appUpdates.ts`, `components/UpdateBanner.tsx`.
+  - Only versions built with the updater can update themselves: 0.1.0 and earlier need one manual install.
 - [ ] **Remote layout updates (recommended after beta)**
   - Fetch signed `layouts/*.json` updates from GitHub (as planned in `docs/design.md`) so FM game patches do not require shipping a full app rebuild.
 
 ### Getting a new layout to users after a game update (discussed 2026-11-18; both wanted, in this order)
 
-Moved here from `docs/backlog.md` on 2026-12-08. Today the app reads layouts only from a `layouts` folder in or above
-the folder it starts from, or from `FM_LAYOUTS`, so it works only from the repo. After a game patch with no exact
+Moved here from `docs/backlog.md` on 2026-12-08. Step 1 is built (2026-12-09): every layout is in the exe
+(`LayoutSet::builtin`) and the app updates itself (above); moving the database is still open. After a game patch with no exact
 layout the app still scans with the nearest one and warns (`layoutWarning` in `app/src/lib/scanBar.ts`).
 
 1. **A new version of the exe (first).** Build every layout into the exe (embedded at build time, like

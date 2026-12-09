@@ -10,6 +10,9 @@ import { CompareTraySheet } from "./components/CompareTray";
 import { CloseConfirm } from "./components/CloseConfirm";
 import { describeScan } from "./lib/scanBar";
 import { VersionBanner } from "./components/VersionBanner";
+import { UpdateBanner } from "./components/UpdateBanner";
+import { updates } from "./lib/appUpdates";
+import { loadAutoCheck, shouldCheckAtStart } from "./lib/updates";
 import type { OpenRequest, PlayersRequest, SearchAsk } from "./lib/search";
 import { applyTheme, loadTheme, saveTheme, watchSystemTheme, type ThemePrefs } from "./lib/theme";
 import { Players } from "./views/Players";
@@ -106,6 +109,14 @@ function Shell() {
     return theme.auto ? watchSystemTheme(() => applyTheme(theme)) : undefined;
   }, [theme]);
 
+  // Look for a newer version a few seconds after the app opens (built app only, unless turned off in Settings);
+  // a failure stays quiet. The banner (UpdateBanner) offers what it finds.
+  useEffect(() => {
+    if (!shouldCheckAtStart(import.meta.env.DEV, loadAutoCheck())) return;
+    const timer = window.setTimeout(() => void updates.check(true), 5000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   if (starting) {
     return (
       <div className="app">
@@ -117,6 +128,8 @@ function Shell() {
   return (
     <div className="app">
       <TopBar view={view} onView={onView} theme={theme} onTheme={setTheme} onRequest={onSearch} />
+
+      <UpdateBanner />
 
       {problem?.tone === "problem" && (
         <div className="banner" role="alert">

@@ -32,7 +32,10 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
+    "targets": [
+      "nsis",
+      "msi"
+    ],
     "publisher": "FM Companion",
     "category": "Utility",
     "shortDescription": "A desktop companion for Football Manager",
@@ -53,5 +56,16 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI1NUI3QzgyREI2NUM5NUQKUldSZHlXWGJnbnhiSlRJQzlYcStOb2JKYnJVVmpRNGIwbkFBWjNIaWcwZU1kdWF5L3A2dmpLdk4K",
+      "endpoints": [
+        "https://fmcompanion.pages.dev/updates/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

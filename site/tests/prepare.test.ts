@@ -56,6 +56,14 @@ describe("prepareDownloads", () => {
     );
   });
 
+  it("keeps the installer's updater signature when the release has one", async () => {
+    const paths = setup({ "FM Companion_0.9.0_x64-setup.exe": "exe", "FM Companion_0.9.0_x64-setup.exe.sig": "c2lnbmF0dXJl\n" });
+    const result = await prepareDownloads({ releases: [rel("0.9.0")], ...paths });
+    expect(result["0.9.0"].exe?.signature).toBe("c2lnbmF0dXJl");
+    const unsigned = setup({ "fm-companion-0.9.0-setup.exe": "exe" });
+    expect((await prepareDownloads({ releases: [rel("0.9.0")], ...unsigned }))["0.9.0"].exe?.signature).toBeUndefined();
+  });
+
   it("writes an empty list when nothing is released", async () => {
     const paths = setup({});
     expect(await prepareDownloads({ releases: [], ...paths })).toEqual({});
