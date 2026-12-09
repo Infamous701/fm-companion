@@ -27,6 +27,8 @@ import {
   Columns3,
   Copy,
   Database,
+  CircleHelp,
+  Palette,
   GripVertical,
   History,
   Info,
@@ -109,6 +111,10 @@ export const TrashIcon = icon(Trash2, 12);
 export const BackIcon = icon(ArrowLeft, 16);
 export const ArrowRightIcon = icon(ArrowRight, 14);
 export const SettingsIcon = icon(Settings, 18);
+// the Settings dialog's pages
+export const GeneralPageIcon = icon(SlidersHorizontal, 16);
+export const AppearancePageIcon = icon(Palette, 16);
+export const HelpPageIcon = icon(CircleHelp, 16);
 /** The compare tray's button beside the star: a pair of scales, for weighing people against each other. */
 export function CompareIcon({ size = 15 }: { size?: number }) {
   return <Scale size={size} strokeWidth={1.8} aria-hidden="true" />;

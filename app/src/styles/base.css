@@ -520,9 +520,13 @@ progress::-webkit-progress-value {
 
 /* Right-aligned compact theme picker in Settings -> Appearance: uses the dialog's standard .toggle-switch for
    unmistakable Off/On state, and right-aligns the Dark and Light swatch tracks alongside the other settings. */
-.tp-row {
+/* the name and hint take the room left, the picker keeps its size on the right: one row, never wrapped */
+.set-row.tp-row {
   align-items: flex-start;
-  flex-wrap: wrap;
+}
+
+.tp-row > .set-text {
+  flex: 1 1 auto;
 }
 
 .tp-title-row {
@@ -544,7 +548,7 @@ progress::-webkit-progress-value {
 }
 
 .tp-right {
-  flex: 0 1 auto;
+  flex: none;
   margin-left: auto;
   display: flex;
   flex-direction: column;
@@ -1036,12 +1040,13 @@ h2 {
   margin-top: 2px;
 }
 
-/* The Photos card in the Database view: a light and a line of words, then the buttons. */
+/* The Graphics folder setting: the field and its buttons, then a light and a line of words saying what was found. */
 .photos-line {
   display: flex;
   align-items: baseline;
   gap: 9px;
-  margin: 0 0 8px;
+  margin: 0;
+  font-size: var(--text-md);
 }
 
 .photos-dot {
@@ -1065,10 +1070,41 @@ h2 {
   background: var(--bad);
 }
 
-.photos-actions {
+/* the folder in a read-only field (selectable, its full path in the tooltip), the buttons beside it */
+.photos-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+
+.photos-folder-row {
   display: flex;
-  gap: 10px;
-  margin-top: 12px;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.photos-path {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--sunken);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+}
+
+.photos-path:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.photos-path::placeholder {
+  color: var(--faint);
 }
 
 /* The copy button after the name: quiet, a little smaller than the heading, with its tick for a moment. */

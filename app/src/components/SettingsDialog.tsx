@@ -1,22 +1,42 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { Diagnostics } from "../bindings";
 import { api } from "../lib/api";
 import { bugReportUrl, copiedText } from "../lib/bugReport";
 import { copyText } from "../lib/clipboard";
 import { useApp } from "../lib/context";
 import { GENDERS, GENDER_CODES } from "../lib/gender";
 import { CURRENCIES, CURRENCY_CODES, WAGE_PERIODS, WAGE_PERIOD_CODES } from "../lib/money";
+import {
+  SETTINGS_PAGES,
+  SETTINGS_PAGE_NAMES,
+  gameLine,
+  loadSettingsPage,
+  pageForKey,
+  saveSettingsPage,
+  versionLine,
+  type SettingsPage,
+} from "../lib/settingsPages";
 import { radioGroupKeyDown } from "../lib/tabs";
 import type { ThemePrefs } from "../lib/theme";
-import { CloseIcon, FemaleIcon, MaleIcon } from "./Icons";
+import { AppearancePageIcon, CloseIcon, FemaleIcon, GeneralPageIcon, HelpPageIcon, MaleIcon } from "./Icons";
 import { Modal } from "./Modal";
 import { PhotosCard } from "./PhotosCard";
 import { ThemePicker } from "./ThemePicker";
 
-/** One setting: its name and a line saying what it does on the left, the control on the right. */
-function Row({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+const PAGE_ICONS: Record<SettingsPage, () => ReactNode> = {
+  general: GeneralPageIcon,
+  appearance: AppearancePageIcon,
+  help: HelpPageIcon,
+};
+
+/**
+ * One setting: its name and a short line saying what it does on the left, the control on the right. `detail`, the
+ * longer explanation, is the text's tooltip.
+ */
+function Row({ title, hint, detail, children }: { title: string; hint: string; detail?: string; children: ReactNode }) {
   return (
     <div className="set-row">
-      <div className="set-text">
+      <div className="set-text" title={detail}>
         <div className="set-title">{title}</div>
         <div className="set-hint">{hint}</div>
       </div>
@@ -25,11 +45,150 @@ function Row({ title, hint, children }: { title: string; hint: string; children:
   );
 }
 
+/** A group of rows on a page: a small heading over a panel, a line between its rows and none at its edges. */
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="set-section" aria-label={title}>
+      <h3>{title}</h3>
+      <div className="set-group">{children}</div>
+    </section>
+  );
+}
+
+/** A plain fact in a group: its name on the left, its value on the right. */
+function Fact({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="set-row">
+      <div className="set-title">{title}</div>
+      <div className="set-fact">{children}</div>
+    </div>
+  );
+}
+
+/** An on/off switch for a row. */
+function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} className="toggle-switch" onClick={() => onChange(!on)}>
+      <span className="toggle-thumb" aria-hidden="true" />
+    </button>
+  );
+}
+
+/** General: whose records are shown, money, and the window. */
+function GeneralPage() {
+  const { money, setMoney, gender, setGender, confirmClose, setConfirmClose } = useApp();
+  return (
+    <>
+      <Group title="Lists and profiles">
+        <Row title="Gender" hint="Whose records lists and search show.">
+          <span className="seg set-seg" role="radiogroup" aria-label="Gender" onKeyDown={radioGroupKeyDown}>
+            {GENDER_CODES.map((g) => (
+              <button
+                key={g}
+                type="button"
+                role="radio"
+                aria-checked={gender === g}
+                tabIndex={gender === g ? 0 : -1}
+                className={gender === g ? "on" : undefined}
+                onClick={() => setGender(g)}
+              >
+                {g === "male" && <MaleIcon />}
+                {g === "female" && <FemaleIcon />}
+                {g === "both" && (
+                  <span className="seg-pair" aria-hidden="true">
+                    <MaleIcon />
+                    <FemaleIcon />
+                  </span>
+                )}
+                {GENDERS[g]}
+              </button>
+            ))}
+          </span>
+        </Row>
+        <Row title="Currency" hint="Converted from the game's pounds." detail="Values, wages and balances are converted from the game's pounds.">
+          <span className="seg set-seg" role="radiogroup" aria-label="Currency" onKeyDown={radioGroupKeyDown}>
+            {CURRENCY_CODES.map((c) => (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={money.currency === c}
+                tabIndex={money.currency === c ? 0 : -1}
+                className={money.currency === c ? "on" : undefined}
+                title={c === "GBP" ? "Game's native currency" : `Converted at £1 = ${CURRENCIES[c].symbol}${money.rates[c]}`}
+                onClick={() => setMoney({ ...money, currency: c })}
+              >
+                {CURRENCIES[c].symbol} {c}
+              </button>
+            ))}
+          </span>
+        </Row>
+        <Row title="Wages" hint="Per week, per month or per year.">
+          <span className="seg set-seg" role="radiogroup" aria-label="Wages" onKeyDown={radioGroupKeyDown}>
+            {WAGE_PERIOD_CODES.map((p) => (
+              <button
+                key={p}
+                type="button"
+                role="radio"
+                aria-checked={money.period === p}
+                tabIndex={money.period === p ? 0 : -1}
+                className={money.period === p ? "on" : undefined}
+                onClick={() => setMoney({ ...money, period: p })}
+              >
+                {WAGE_PERIODS[p].name}
+              </button>
+            ))}
+          </span>
+        </Row>
+      </Group>
+      <Group title="Window">
+        <Row
+          title="Ask before closing"
+          hint="So a stray click does not shut the app."
+          detail={'Ask "Close FM Companion?" when the window\'s X or Alt+F4 would close the app.'}
+        >
+          <Switch on={confirmClose} label="Ask before closing" onChange={setConfirmClose} />
+        </Row>
+      </Group>
+    </>
+  );
+}
+
+/** Appearance: the colour theme; the pictures beside names in the lists, and the graphics folder they come from. */
+function AppearancePage({ theme, onTheme }: { theme: ThemePrefs; onTheme: (t: ThemePrefs) => void }) {
+  const { listBadges, setListBadges, listPhotos, setListPhotos } = useApp();
+  return (
+    <>
+      <Group title="Theme">
+        <ThemePicker theme={theme} onChange={onTheme} />
+      </Group>
+      <Group title="Pictures">
+        <Row
+          title="Photos in lists"
+          hint="Player and staff photos in lists, squads and search."
+          detail="Small round photos of players and staff in the lists, squads and search, from the game's graphics folder."
+        >
+          <Switch on={listPhotos} label="Photos in lists" onChange={setListPhotos} />
+        </Row>
+        <Row
+          title="Badges in lists"
+          hint="Club badges, flags and league logos beside names."
+          detail="Club badges, flags and league logos beside the names in the lists and the search, from your logo packs."
+        >
+          <Switch on={listBadges} label="Badges in lists" onChange={setListBadges} />
+        </Row>
+        <PhotosCard />
+      </Group>
+    </>
+  );
+}
+
 /**
- * Help: report a bug on GitHub (the form opens with the versions filled in, and the diagnostics are copied to paste
- * into it), copy the diagnostics alone, open the log's folder, and see exactly what would be copied.
+ * Help & About: report a bug on GitHub (the form opens with the versions filled in, and the diagnostics are copied to
+ * paste into it), copy the diagnostics alone, open the log's folder, see exactly what would be copied; and the app's
+ * and the game's versions, and the credits.
  */
-function HelpSection() {
+function HelpPage({ diag }: { diag: Diagnostics | null }) {
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -49,61 +208,92 @@ function HelpSection() {
     return { d, copied: await copyText(d.text) };
   };
   return (
-    <section className="set-section" aria-label="Help">
-      <h3>Help</h3>
-      <Row title="Report a bug" hint="Opens the bug form on GitHub with the versions filled in, and copies the diagnostics for you to paste into it.">
-        <button
-          type="button"
-          className="btn"
-          disabled={busy}
-          onClick={() =>
-            run(async () => {
-              const { d, copied } = await copy();
-              await api.openIssues(bugReportUrl(d.app_version, d.game_version, d.layout_exact));
-              return copiedText(true, copied);
-            })
-          }
+    <>
+      <Group title="Report a problem">
+        <Row title="Report a bug" hint="Opens the bug form on GitHub and copies the diagnostics." detail="The form opens with the versions filled in; paste the diagnostics into it.">
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                const { d, copied } = await copy();
+                await api.openIssues(bugReportUrl(d.app_version, d.game_version, d.layout_exact));
+                return copiedText(true, copied);
+              })
+            }
+          >
+            Report a bug
+          </button>
+        </Row>
+        <Row
+          title="Diagnostics"
+          hint="Versions, the latest scan and recent log lines."
+          detail="The app's and the game's versions, the latest scan and the last lines of the app's log, without your user name, your folders or your save's name."
         >
-          Report a bug
-        </button>
-      </Row>
-      <Row title="Copy diagnostics" hint="The app's and the game's versions, the latest scan and the last lines of the app's log, without your user name, your folders or your save's name.">
-        <button type="button" className="btn" disabled={busy} onClick={() => run(async () => copiedText(false, (await copy()).copied))}>
-          Copy
-        </button>
-      </Row>
-      <Row title="Log folder" hint="Where the app keeps app.log, the record of its starts, scans and closes.">
-        <button type="button" className="btn" disabled={busy} onClick={() => run(async () => (await api.openLogFolder(), "The log folder is open."))}>
-          Open folder
-        </button>
-      </Row>
+          <span className="set-buttons">
+            <button type="button" className="btn" disabled={busy} onClick={() => run(async () => copiedText(false, (await copy()).copied))}>
+              Copy
+            </button>
+            <button type="button" className="btn" disabled={busy} onClick={() => run(async () => (await api.openLogFolder(), "The log folder is open."))}>
+              Open log folder
+            </button>
+          </span>
+        </Row>
+        <div className="set-row set-row-stack">
+          <details
+            className="set-diag"
+            onToggle={(e) => {
+              if ((e.currentTarget as HTMLDetailsElement).open && preview === null) {
+                api.diagnostics().then((d) => setPreview(d.text), (err) => setPreview(String(err)));
+              }
+            }}
+          >
+            <summary>What is copied</summary>
+            <pre className="set-diag-text">{preview ?? "Reading…"}</pre>
+          </details>
+        </div>
+      </Group>
       <p className={note?.bad ? "set-note bad" : "set-note"} role="status" aria-live="polite">
         {note?.text}
       </p>
-      <details
-        className="set-diag"
-        onToggle={(e) => {
-          if ((e.currentTarget as HTMLDetailsElement).open && preview === null) {
-            api.diagnostics().then((d) => setPreview(d.text), (err) => setPreview(String(err)));
-          }
-        }}
-      >
-        <summary>What is copied</summary>
-        <pre className="set-diag-text">{preview ?? "Reading…"}</pre>
-      </details>
-    </section>
+      <Group title="About">
+        <Fact title="FM Companion">{diag ? `Version ${diag.app_version}` : "…"}</Fact>
+        <Fact title="Game">{diag ? gameLine(diag.game_version, diag.layout_exact) : "…"}</Fact>
+        <Fact title="Credits">Game offsets from FMSuperScout (MIT) and tdg6661; role attributes after edgardavids8 on sortitoutsi.net.</Fact>
+      </Group>
+    </>
   );
 }
 
 /**
- * Every user setting in one place, over the page: the colour theme, how money and people are shown, and where
- * the pictures come from. Changes apply immediately.
+ * Every user setting, over the page, in three pages picked from a sidebar: General (gender, money, the window),
+ * Appearance (theme; photos and badges in lists and the graphics folder) and Help & About. The page last open is
+ * remembered. The sidebar is a vertical tab list: ↑ ↓ (or ← →), Home and End move between pages. Changes apply
+ * immediately; Escape closes.
  */
 export function SettingsDialog({ theme, onTheme, onClose }: { theme: ThemePrefs; onTheme: (t: ThemePrefs) => void; onClose: () => void }) {
-  const { money, setMoney, gender, setGender, listBadges, setListBadges, listPhotos, setListPhotos, confirmClose, setConfirmClose } = useApp();
+  const [page, setPage] = useState<SettingsPage>(loadSettingsPage);
+  const [diag, setDiag] = useState<Diagnostics | null>(null);
+  const tabs = useRef<Partial<Record<SettingsPage, HTMLButtonElement | null>>>({});
+  const body = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let live = true;
+    api.diagnostics().then((d) => live && setDiag(d), () => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const open = (p: SettingsPage) => {
+    setPage(p);
+    saveSettingsPage(p);
+    body.current?.scrollTo({ top: 0 });
+  };
 
   return (
-    <Modal onClose={onClose} ariaLabel="Settings">
+    <Modal onClose={onClose} ariaLabel="Settings" className="settings-modal">
       {(close) => (
         <>
           <div className="modal-bar">
@@ -113,122 +303,46 @@ export function SettingsDialog({ theme, onTheme, onClose }: { theme: ThemePrefs;
               <CloseIcon />
             </button>
           </div>
-          <div className="modal-body">
-          <section className="set-section" aria-label="Appearance">
-            <h3>Appearance</h3>
-            <ThemePicker theme={theme} onChange={onTheme} />
-          </section>
-
-          <section className="set-section" aria-label="Lists and profiles">
-            <h3>Lists and profiles</h3>
-            <Row title="Gender" hint="Whose records every list and search shows.">
-              <span className="seg set-seg" role="radiogroup" aria-label="Gender" onKeyDown={radioGroupKeyDown}>
-                {GENDER_CODES.map((g) => (
-                  <button
-                    key={g}
-                    type="button"
-                    role="radio"
-                    aria-checked={gender === g}
-                    tabIndex={gender === g ? 0 : -1}
-                    className={gender === g ? "on" : undefined}
-                    onClick={() => setGender(g)}
-                  >
-                    {g === "male" && <MaleIcon />}
-                    {g === "female" && <FemaleIcon />}
-                    {g === "both" && (
-                      <span className="seg-pair" aria-hidden="true">
-                        <MaleIcon />
-                        <FemaleIcon />
-                      </span>
-                    )}
-                    {GENDERS[g]}
-                  </button>
-                ))}
-              </span>
-            </Row>
-            <Row title="Currency" hint="Values, wages and balances are converted from the game's pounds.">
-              <span className="seg set-seg" role="radiogroup" aria-label="Currency" onKeyDown={radioGroupKeyDown}>
-                {CURRENCY_CODES.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    role="radio"
-                    aria-checked={money.currency === c}
-                    tabIndex={money.currency === c ? 0 : -1}
-                    className={money.currency === c ? "on" : undefined}
-                    title={c === "GBP" ? "Game's native currency" : `Converted at £1 = ${CURRENCIES[c].symbol}${money.rates[c]}`}
-                    onClick={() => setMoney({ ...money, currency: c })}
-                  >
-                    {CURRENCIES[c].symbol} {c}
-                  </button>
-                ))}
-              </span>
-            </Row>
-            <Row title="Wages" hint="Whether wages are shown per week, per month or per year.">
-              <span className="seg set-seg" role="radiogroup" aria-label="Wages" onKeyDown={radioGroupKeyDown}>
-                {WAGE_PERIOD_CODES.map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    role="radio"
-                    aria-checked={money.period === p}
-                    tabIndex={money.period === p ? 0 : -1}
-                    className={money.period === p ? "on" : undefined}
-                    onClick={() => setMoney({ ...money, period: p })}
-                  >
-                    {WAGE_PERIODS[p].name}
-                  </button>
-                ))}
-              </span>
-            </Row>
-          </section>
-
-          <section className="set-section" aria-label="Pictures">
-            <h3>Pictures</h3>
-            <Row title="Photos in lists" hint="Small round photos of players and staff in the lists, squads and search, from the game's graphics folder.">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={listPhotos}
-                aria-label="Photos in lists"
-                className="toggle-switch"
-                onClick={() => setListPhotos(!listPhotos)}
-              >
-                <span className="toggle-thumb" aria-hidden="true" />
-              </button>
-            </Row>
-            <Row title="Badges in lists" hint="Club badges, flags and league logos beside the names in the lists and the search, from your logo packs.">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={listBadges}
-                aria-label="Badges in lists"
-                className="toggle-switch"
-                onClick={() => setListBadges(!listBadges)}
-              >
-                <span className="toggle-thumb" aria-hidden="true" />
-              </button>
-            </Row>
-            <PhotosCard />
-          </section>
-
-          <section className="set-section" aria-label="Window">
-            <h3>Window</h3>
-            <Row title="Ask before closing" hint="Ask &quot;Close FM Companion?&quot; when the window's X or Alt+F4 would close the app, so a stray click does not shut it.">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={confirmClose}
-                aria-label="Ask before closing"
-                className="toggle-switch"
-                onClick={() => setConfirmClose(!confirmClose)}
-              >
-                <span className="toggle-thumb" aria-hidden="true" />
-              </button>
-            </Row>
-          </section>
-
-          <HelpSection />
+          <div className="set-layout">
+            <nav className="set-nav">
+              <div role="tablist" aria-orientation="vertical" aria-label="Settings pages" className="set-tabs">
+                {SETTINGS_PAGES.map((p) => {
+                  const Icon = PAGE_ICONS[p];
+                  return (
+                    <button
+                      key={p}
+                      ref={(el) => {
+                        tabs.current[p] = el;
+                      }}
+                      type="button"
+                      role="tab"
+                      id={`set-tab-${p}`}
+                      aria-selected={page === p}
+                      aria-controls="set-page"
+                      tabIndex={page === p ? 0 : -1}
+                      className={page === p ? "set-tab on" : "set-tab"}
+                      onClick={() => open(p)}
+                      onKeyDown={(e) => {
+                        const next = pageForKey(page, e.key);
+                        if (!next) return;
+                        e.preventDefault();
+                        open(next);
+                        tabs.current[next]?.focus();
+                      }}
+                    >
+                      <Icon />
+                      {SETTINGS_PAGE_NAMES[p]}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="set-nav-foot">{diag ? versionLine(diag.app_version, diag.game_version) : ""}</div>
+            </nav>
+            <div className="set-page" id="set-page" role="tabpanel" aria-labelledby={`set-tab-${page}`} ref={body} tabIndex={-1}>
+              {page === "general" && <GeneralPage />}
+              {page === "appearance" && <AppearancePage theme={theme} onTheme={onTheme} />}
+              {page === "help" && <HelpPage diag={diag} />}
+            </div>
           </div>
         </>
       )}

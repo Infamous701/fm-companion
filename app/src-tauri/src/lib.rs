@@ -200,14 +200,35 @@ fn open_log_folder(state: tauri::State<AppState>) -> Result<(), String> {
 }
 
 /// Hands an address or a folder to the system (Explorer on Windows, which opens a web address in the default browser).
+/// On Windows this is the shell's own "open" (`ShellExecuteW`): a web address goes to the default browser and a folder
+/// to Explorer. Handing a web address to `explorer.exe` is not reliable: with the bug form's address it opened the
+/// Documents folder instead.
 fn open_with_system(target: &str) -> Result<(), String> {
     #[cfg(windows)]
-    let program = "explorer";
-    #[cfg(target_os = "macos")]
-    let program = "open";
-    #[cfg(not(any(windows, target_os = "macos")))]
-    let program = "xdg-open";
-    std::process::Command::new(program).arg(target).spawn().map(|_| ()).map_err(|e| format!("cannot open {target}: {e}"))
+    {
+        use windows_sys::Win32::UI::Shell::ShellExecuteW;
+        use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
+        let (verb, file) = (wide("open"), wide(target));
+        // SAFETY: both strings are NUL-terminated UTF-16 that outlive the call; the other pointers may be null.
+        let code = unsafe {
+            ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), file.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL)
+        } as isize;
+        // ShellExecuteW returns a value above 32 on success, else an error code.
+        if code > 32 {
+            Ok(())
+        } else {
+            Err(format!("cannot open {target} (error {code})"))
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        #[cfg(target_os = "macos")]
+        let program = "open";
+        #[cfg(not(target_os = "macos"))]
+        let program = "xdg-open";
+        std::process::Command::new(program).arg(target).spawn().map(|_| ()).map_err(|e| format!("cannot open {target}: {e}"))
+    }
 }
 
 #[tauri::command]

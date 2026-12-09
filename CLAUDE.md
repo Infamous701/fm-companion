@@ -83,7 +83,11 @@ staff and clubs. Windows first, Mac later.
   matches in Players; an arrowed row opens the profile. Recent players and searches are kept per save in local
   storage (`lib/history.ts`). Currency, wage period (`/wk`, `/mo`, `/yr`; `lib/money.ts`) and Gender (both, male,
   female; `lib/gender.ts`, applied to the list query, never a chip) are global settings saved in the database, changed in the Settings dialog
-  (`components/SettingsDialog.tsx`: a gear at the right of the top bar, or Ctrl+,; it also holds the theme and the Photos folder).
+  (`components/SettingsDialog.tsx`: a gear at the right of the top bar, or Ctrl+,; since 2026-12-09 a fixed-size dialog with a
+  sidebar of three pages, General (gender, currency, wages, Ask before closing), Appearance (theme; Pictures: Photos and
+  Badges in lists and the Graphics folder) and Help & About (bug report, diagnostics, versions, credits); each group a panel
+  with a line between its rows (`set-group`); the open page a filled pill with its icon in the accent colour, the page last open remembered (`lib/settingsPages.ts`, `settings.page`
+  in local storage), tabs across the top on narrow windows).
   The filter panel's text boxes use their own suggestion list (`components/Suggest.tsx`, the `suggest` command:
   any word, closest first, then better known, up to 30 with an "and N more" line). Several text values mean
   "contains any of them" (`Op::Contains` takes a list); nations and positions stay exact. Icons are Lucide
@@ -148,7 +152,7 @@ staff and clubs. Windows first, Mac later.
   (`withoutEqualRows` exists and is tested but unused), side-by-side attribute groups, saved comparisons
   (`docs/backlog.md`).
 - Photos: the profile header shows the picture the game uses, read from the game's own graphics folder; nothing
-  is copied or stored. The folder is, in order: the one chosen in the Settings dialog's Pictures section (saved in the
+  is copied or stored. The folder is, in order: the Graphics folder chosen on the Settings dialog's Appearance page (saved in the
   `graphics_dir` setting; a folder above `graphics` steps into it), `FM_GRAPHICS`, then the newest
   `Documents\Sports Interactive\Football Manager NN\graphics` (OneDrive too).
   `app/src-tauri/src/photos.rs` builds an ID -> file lookup from every pack `config.xml`
@@ -168,14 +172,14 @@ staff and clubs. Windows first, Mac later.
   Configs are searched 8 levels deep (logo packs nest deeper than face packs). Real-folder check:
   `cargo test -p fm-app --release --lib photos::tests::real_graphics -- --ignored --nocapture`.
 - The app writes `app.log` (start, window close, exit, panics) to `%APPDATA%\dev.fmcompanion.app\`.
-  Settings > Help reports bugs (2026-12-09): Report a bug opens the bug form in the public feedback repo `Infamous701/fm-companion-feedback` (`bug_report.yml`;
+  Settings > Help & About reports bugs (2026-12-09): Report a bug opens the bug form in the public feedback repo `Infamous701/fm-companion-feedback` (`bug_report.yml`;
   versions and the banner question filled in by `lib/bugReport.ts`, the platform left to the person) and copies the diagnostics; Copy diagnostics; Open folder (the log's); a
   "What is copied" preview. The report (`diagnostics_report`, `app/src-tauri/src/diagnostics.rs`) has the app's and the
   game's versions, the layout match, the latest scan, the database and the last 60 log lines, with the Windows user name,
   the home folder and the save's name left out; `open_issues` opens only the feedback repo's issues address.
   It asks "Close FM Companion?" before the window closes (`components/CloseConfirm.tsx`, `app/src-tauri/src/close_guard.rs`:
   the window arms the guard once it is listening and the `confirm_close` setting is on; a close it does not answer
-  within 2 s goes ahead, so a hung page cannot hold the app open; "Don't ask again", or Settings > Window > Ask before
+  within 2 s goes ahead, so a hung page cannot hold the app open; "Don't ask again", or Settings > General > Ask before
   closing, turns it off).
   Every `layouts/*.json` is built into the binaries (`crates/fm-layout/build.rs`, `LayoutSet::builtin`); the app
   uses a layouts folder only when `FM_LAYOUTS` names one or a `layouts` folder is in or above its working directory

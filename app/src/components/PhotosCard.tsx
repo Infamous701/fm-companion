@@ -6,8 +6,8 @@ import { forgetPhotos } from "./PersonPhoto";
 import { InfoTip } from "./parts";
 
 /**
- * Where the pictures in profiles come from: the game's own graphics folder, found automatically or chosen
- * here. Shows what was found, and lets the user point the app at a different folder.
+ * The Graphics folder setting: where the pictures come from (the game's own graphics folder, found automatically or chosen
+ * here), in a read-only field with Choose folder beside it, and what was found under it.
  */
 export function PhotosCard() {
   const [status, setStatus] = useState<PhotosStatus | null>(null);
@@ -54,8 +54,9 @@ export function PhotosCard() {
 
   if (!status) {
     return error ? (
-      <section className="card problem" role="alert">
-        <p>{error}</p>
+      <div className="set-row set-row-stack" role="alert">
+        <div className="set-title">Graphics folder</div>
+        <p className="notice-warn">{error}</p>
         <button
           type="button"
           className="btn"
@@ -66,27 +67,32 @@ export function PhotosCard() {
         >
           Retry
         </button>
-      </section>
+      </div>
     ) : null;
   }
   const v = describePhotos(status);
 
   return (
-    <section className="card photos-card">
-      <p className={`photos-line ${v.tone}`} role={v.tone === "problem" ? "alert" : "status"}>
-        <span className="photos-dot" aria-hidden="true" />
-        <span>
-          <strong>{v.headline}</strong>
-          {v.detail ? <span className="muted"> · {v.detail}</span> : null}
-        </span>
-      </p>
-      {v.folder && (
-        <p className="muted">
-          Pictures are read from <code>{v.folder}</code>{" "}
-          <InfoTip text="This is the game's own graphics folder. The app only reads the pictures from it: it never copies, moves or changes them." />
-        </p>
-      )}
-      <div className="photos-actions">
+    <div className="set-row set-row-stack">
+      <div className="set-text">
+        <label className="set-title photos-label" htmlFor="photos-folder">
+          Graphics folder{" "}
+          <InfoTip text="The game's own graphics folder, where your face and logo packs are. The app only reads the pictures from it: it never copies, moves or changes them." />
+        </label>
+        <div className="set-hint">Your face and logo packs, for photos, badges and flags.</div>
+      </div>
+      <div className="photos-folder-row">
+        <input
+          id="photos-folder"
+          className="photos-path"
+          type="text"
+          readOnly
+          value={v.folder ?? ""}
+          placeholder="No graphics folder found"
+          title={v.folder ?? undefined}
+          spellCheck={false}
+          onFocus={(e) => e.currentTarget.select()}
+        />
         <button className="btn" disabled={busy} onClick={() => change(async () => (await api.photosPickFolder()) ?? undefined)}>
           Choose folder…
         </button>
@@ -96,11 +102,18 @@ export function PhotosCard() {
           </button>
         )}
       </div>
+      <p className={`photos-line ${v.tone}`} role={v.tone === "problem" ? "alert" : "status"}>
+        <span className="photos-dot" aria-hidden="true" />
+        <span>
+          <strong>{v.headline}</strong>
+          {v.detail ? <span className="muted"> · {v.detail}</span> : null}
+        </span>
+      </p>
       {error && (
         <p className="notice-warn" role="alert">
           {error}
         </p>
       )}
-    </section>
+    </div>
   );
 }
