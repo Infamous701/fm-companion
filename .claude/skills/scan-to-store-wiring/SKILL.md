@@ -11,6 +11,7 @@ Use this checklist after discovering and verifying a game field with `field-prob
 
 1. Add the field offset or rule to `layouts/fm27-*.json` (never hardcode offsets in Rust).
    - Keep it in `unverified_keys` until verified against multiple real in-game profiles.
+   - Regenerate `docs/fields.md` with `node scripts/fields-doc.mjs` (also after a migration adds the column; CI checks it).
 2. Update the typed layout struct in `crates/fm-layout` with sensible defaults/optionality so older layout files still parse cleanly.
 
 ## 2. Scanner & Fake-Memory Tests (`crates/fm-scan`)

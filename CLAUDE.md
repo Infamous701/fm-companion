@@ -13,6 +13,8 @@ staff and clubs. Windows first, Mac later.
   marked "Known" have offsets), is not published: the table is not ours to redistribute (the file was removed from the
   public repo and its history on 2026-12-10), so it is git-ignored. Never commit it. Contributors without it get the
   table from its author; the layouts and `docs/verification.md` hold everything the code needs.
+- `docs/fields.md` — every field read from the game: offset, type, checked or not, FM26 offset, SQLite column.
+  Generated from the layouts and `db/` by `node scripts/fields-doc.mjs`; rerun it after changing either (CI checks it).
 - `docs/verification.md` — what has been checked against the game, and what has not.
 - `docs/backlog.md` — everything deferred, open, unchecked, skipped or decided against, and what each needs.
 
