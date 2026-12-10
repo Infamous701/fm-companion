@@ -3,7 +3,7 @@
 What is open: wanted and not built, bugs, unchecked, parked, or decided against. Finished work is not kept here (see
 git history and `CLAUDE.md`). Detail lives in the linked docs; each entry here is a line or two.
 
-Last updated 2026-12-09 (cleaned up finished Section 3 items; Season stats in Players and Condition/sharpness moved to post-release).
+Last updated 2026-12-10 (added browsing any save without loading it in FM).
 
 **Format:** **Title** (size) — what is needed. → where the detail is. Sizes are rough: **S** an hour or two, **M** a
 day or so, **L** several days.
@@ -82,6 +82,12 @@ Ranked. Pick from the top.
   staff CA, before any CA history view is built.
 - **Merge a save after a rename** (M, deferred 2026-11-17) — a "this is the same career as…" action, probably in
   Settings: give the new identity to the old save, drop the empty new one. → `docs/superpowers/specs/2026-11-17-save-identity-design.md`
+- **Browse any save without loading it in FM** (L, asked 2026-12-10) — today the database holds one world: every scan
+  replaces players, staff, clubs and the rest (`write.rs`), and only each save's scans, history, shortlists and notes
+  stay. Wanted: keep each save's last world and pick the save in the app. Likely one database file per save's world
+  (user data and settings shared), a save picker in the top bar or Settings, and the scan writing into the file of
+  the save it read. Open: disk use (a few hundred MB per save; the history-heavy real database is 1.3 GB with 4
+  saves), what the Squad screen and startup scan do for a save that is not loaded, and deleting an old save's world.
 
 ### Start screen (deferred 2026-11-16; the app now skips it once data loads, so mainly first run)
 - **Quick-start buttons** (S) — My squad, Wonderkids, Free agents beside Get started, opening Players with that quick
