@@ -44,9 +44,11 @@ staff and clubs. Windows first, Mac later.
   A save where no single human manager has a club (the user between jobs, or several human managers) is
   `ChooseManager` (`fm-sync` `ManagerUnknown`, `pick_manager`): nothing is written, and an amber banner
   (`components/ManagerBanner.tsx`; on a first run, the welcome screen's buttons in place of Update) has one "I'm <name>"
-  button per manager (`ScanFinished.managers`); a click stores the name in the `scan.save` setting and scans again
-  (`scan_as_manager`). A stored name that is not in the loaded save is passed over for the only manager with a club,
-  with a warning. With no club the Squad screen says so (`NO_CLUB_TEXT`) and Players, Staff and Clubs work as usual.
+  button per manager (`ScanFinished.managers`); a click remembers the name for that save only (the `scan.managers` setting, a JSON
+  object keyed by `save_key`: the game's save name with Cloud or Local, kept in `ScanFinished.save_key`, not sent to
+  the window) and scans again (`scan_as_manager`), so a pick for one career never touches another; a save with no
+  pick is read as the only manager with a club, without a warning. A picked name no longer in its save (or a
+  `fm-cli scan --save` name not in the save) falls back to the only manager with a club, with a warning. With no club the Squad screen says so (`NO_CLUB_TEXT`) and Players, Staff and Clubs work as usual.
 - Verification status is in `docs/verification.md` and in the layout files (`verified`,
   `unverified_keys`, `_note`). Only the FM27 layout has been checked; FM26 has not.
 - Milestone 1 is closed: the user ended the spot-check at 5 people on 2026-11-10 (1 match, 4 explained

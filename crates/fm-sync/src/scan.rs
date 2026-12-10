@@ -3,7 +3,7 @@
 //! transaction.
 
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -48,8 +48,11 @@ pub struct ScanOptions {
     pub layouts: Option<PathBuf>,
     /// Database file to write (created if missing).
     pub db: PathBuf,
-    /// Name of your manager. Needed when the game holds more than one human manager with a job.
+    /// Name of your manager, for every save (`fm-cli scan --save`). Needed when the game holds more than one human
+    /// manager with a job, or none.
     pub save: Option<String>,
+    /// The manager picked for each save, by [`save_key`] (the app remembers the pick from its banner); `save` wins.
+    pub managers: BTreeMap<String, String>,
     /// Abort, writing nothing, if more than this percentage of people cannot be read.
     pub max_failed_percent: f64,
     /// When true (startup auto-scan), skip the full memory read & DB write if the Local `.fm`
@@ -65,6 +68,7 @@ impl ScanOptions {
             layouts,
             db: db.into(),
             save: None,
+            managers: BTreeMap::new(),
             max_failed_percent: DEFAULT_MAX_FAILED_PERCENT,
             skip_if_save_unchanged: false,
         }
@@ -184,6 +188,19 @@ impl std::error::Error for UnreadableVersion {}
 pub struct ManagerUnknown {
     pub managers: Vec<String>,
     pub employed: usize,
+    /// The save's [`save_key`], under which the app remembers the manager picked.
+    pub save_key: String,
+}
+
+/// What a manager picked for a save is remembered under: the game's save name with Cloud or Local (two saves of
+/// the same name in Cloud and Local are two careers), or "" when the name could not be read.
+pub fn save_key(name: Option<&str>, cloud: Option<bool>) -> String {
+    let Some(name) = name.map(str::trim).filter(|n| !n.is_empty()) else { return String::new() };
+    match cloud {
+        Some(true) => format!("{name} (Cloud)"),
+        Some(false) => format!("{name} (Local)"),
+        None => name.to_string(),
+    }
 }
 
 impl std::fmt::Display for ManagerUnknown {
@@ -418,7 +435,9 @@ fn scan(opts: &ScanOptions, progress: &mut dyn FnMut(Progress), warned: &RefCell
         );
     }
 
-    let (manager, my_club, warning) = choose_save(&c.staff, opts.save.as_deref())?;
+    let key = save_key(save.name.as_deref(), save.cloud);
+    let wanted = opts.save.as_deref().or_else(|| opts.managers.get(&key).map(String::as_str));
+    let (manager, my_club, warning) = choose_save(&c.staff, wanted, &key)?;
     if let Some(w) = warning {
         progress(Progress::Warning(w));
     }
@@ -564,19 +583,24 @@ pub fn db_mb(path: &Path) -> f64 {
 fn choose_save(
     staff: &[(StaffRecord, Option<ContractInfo>)],
     wanted: Option<&str>,
+    save_key: &str,
 ) -> Result<(String, Option<u32>, Option<ScanWarning>)> {
     let managers: Vec<(String, Option<u32>)> = staff
         .iter()
         .filter(|(s, _)| s.kind == "human_manager")
         .map(|(s, c)| (s.name.clone(), c.as_ref().and_then(|c| c.club_uid)))
         .collect();
-    pick_manager(&managers, wanted)
+    pick_manager(&managers, wanted, save_key)
 }
 
 /// The human manager whose save this is, from (name, club) pairs: `wanted` when it is one of them; otherwise the
 /// single one with a club (a remembered name from another career must not hide the right one), with a warning that
 /// `wanted` was not found. With neither, [`ManagerUnknown`], so the app can ask.
-fn pick_manager(managers: &[(String, Option<u32>)], wanted: Option<&str>) -> Result<(String, Option<u32>, Option<ScanWarning>)> {
+fn pick_manager(
+    managers: &[(String, Option<u32>)],
+    wanted: Option<&str>,
+    save_key: &str,
+) -> Result<(String, Option<u32>, Option<ScanWarning>)> {
     if let Some((name, club)) = wanted.and_then(|w| managers.iter().find(|(n, _)| n == w)) {
         return Ok((name.clone(), *club, None));
     }
@@ -586,7 +610,12 @@ fn pick_manager(managers: &[(String, Option<u32>)], wanted: Option<&str>) -> Res
             let warning = wanted.map(|w| warnings::manager_not_found(w, name));
             Ok((name.clone(), *club, warning))
         }
-        _ => Err(ManagerUnknown { managers: managers.iter().map(|(n, _)| n.clone()).collect(), employed: employed.len() }.into()),
+        _ => Err(ManagerUnknown {
+            managers: managers.iter().map(|(n, _)| n.clone()).collect(),
+            employed: employed.len(),
+            save_key: save_key.to_string(),
+        }
+        .into()),
     }
 }
 
@@ -848,27 +877,37 @@ mod tests {
 
     #[test]
     fn with_no_manager_at_a_club_the_scan_asks_which_one_is_the_user() {
-        let e = pick_manager(&managers(), None).unwrap_err();
+        let e = pick_manager(&managers(), None, "S (Local)").unwrap_err();
         let u = crate::manager_unknown(&e).expect("a ManagerUnknown");
         assert_eq!(u.managers, ["(Infamous5667)", "G Infamous"]);
         assert_eq!(u.employed, 0);
+        assert_eq!(u.save_key, "S (Local)", "the app remembers the pick for this save");
         // a remembered name from another career does not answer it
-        assert!(crate::manager_unknown(&pick_manager(&managers(), Some("Someone Else")).unwrap_err()).is_some());
+        assert!(crate::manager_unknown(&pick_manager(&managers(), Some("Someone Else"), "S (Local)").unwrap_err()).is_some());
+    }
+
+    #[test]
+    fn a_save_is_known_by_its_name_and_where_it_is_kept() {
+        assert_eq!(save_key(Some(" G Infamous - Unemployed "), Some(false)), "G Infamous - Unemployed (Local)");
+        assert_eq!(save_key(Some("G"), Some(true)), "G (Cloud)");
+        assert_eq!(save_key(Some("G"), None), "G");
+        assert_eq!(save_key(Some("  "), Some(true)), "");
+        assert_eq!(save_key(None, None), "");
     }
 
     #[test]
     fn a_chosen_manager_is_used_even_without_a_club() {
-        let (name, club, warning) = pick_manager(&managers(), Some("G Infamous")).unwrap();
+        let (name, club, warning) = pick_manager(&managers(), Some("G Infamous"), "S (Local)").unwrap();
         assert_eq!((name.as_str(), club, warning.is_none()), ("G Infamous", None, true));
     }
 
     #[test]
     fn a_chosen_name_not_in_this_save_falls_back_to_the_manager_with_a_club() {
         let m = vec![("Jo".to_string(), Some(676)), ("Ann".to_string(), None)];
-        let (name, club, warning) = pick_manager(&m, Some("G Infamous")).unwrap();
+        let (name, club, warning) = pick_manager(&m, Some("G Infamous"), "S (Local)").unwrap();
         assert_eq!((name.as_str(), club), ("Jo", Some(676)));
         assert!(warning.unwrap().text.contains("G Infamous"));
-        assert_eq!(pick_manager(&m, None).unwrap().0, "Jo");
+        assert_eq!(pick_manager(&m, None, "S (Local)").unwrap().0, "Jo");
     }
 
     #[test]

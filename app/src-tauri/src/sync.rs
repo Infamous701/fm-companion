@@ -2,6 +2,7 @@
 //! status kept in app state and pushed to the window as the `scan-status` event. The work itself
 //! is `fm_sync::run_scan`, the same code as `fm-cli scan`.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -11,9 +12,10 @@ use ts_rs::TS;
 
 /// The event the window listens to.
 pub const STATUS_EVENT: &str = "scan-status";
-/// The setting that names the save (the manager's name, picked from the banner when the scan cannot tell); empty
-/// means "the only manager with a job". A name not in the loaded save is passed over for that.
-pub const SAVE_SETTING: &str = "scan.save";
+/// The setting that remembers, per save, which human manager is the user: a JSON object from the save's
+/// [`fm_sync::scan::save_key`] to the manager's name, filled from the "Which manager are you?" banner. A save not in it
+/// is read as the only manager with a job, so a pick for one career never touches another.
+pub const MANAGERS_SETTING: &str = "scan.managers";
 /// Number of phases a scan reports, for a progress bar.
 const STEPS: u32 = 4;
 
@@ -59,6 +61,10 @@ pub struct ScanFinished {
     pub detail: Option<String>,
     /// The save's human managers, for the window to ask which one is the user (`ChooseManager`); empty otherwise.
     pub managers: Vec<String>,
+    /// The save the window is asked about (`ChooseManager`), the key its pick is remembered under; not sent.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub save_key: Option<String>,
 }
 
 /// What the window shows about scanning.
@@ -141,6 +147,7 @@ pub fn finished(result: Result<ScanOutcome, anyhow::Error>, warnings: Vec<String
             layout_exact: Some(o.layout_exact),
             detail: None,
             managers: Vec::new(),
+            save_key: None,
         },
         Err(e) => {
             if let Some(m) = manager_unknown(&e) {
@@ -157,6 +164,7 @@ pub fn finished(result: Result<ScanOutcome, anyhow::Error>, warnings: Vec<String
                     layout_exact: None,
                     detail: None,
                     managers: m.managers.clone(),
+                    save_key: Some(m.save_key.clone()),
                 };
             }
             if let Some(u) = unreadable_version(&e) {
@@ -176,6 +184,7 @@ pub fn finished(result: Result<ScanOutcome, anyhow::Error>, warnings: Vec<String
                     layout_exact: None,
                     detail: Some(format!("{e:#}")),
                     managers: Vec::new(),
+                    save_key: None,
                 };
             }
             let (kind, message) = match unavailable(&e) {
@@ -202,6 +211,7 @@ pub fn finished(result: Result<ScanOutcome, anyhow::Error>, warnings: Vec<String
                 layout_exact: None,
                 detail: None,
                 managers: Vec::new(),
+            save_key: None,
             }
         }
     }
@@ -228,10 +238,22 @@ fn short_version(v: &str) -> String {
 }
 
 /// The options for a scan from the app.
-pub fn options(layouts: Option<PathBuf>, db: PathBuf, save: Option<String>) -> ScanOptions {
+/// The options for a scan from the app; `managers` is the [`MANAGERS_SETTING`] value (unreadable means none).
+pub fn options(layouts: Option<PathBuf>, db: PathBuf, managers: Option<&str>) -> ScanOptions {
     let mut o = ScanOptions::new(layouts, db);
-    o.save = save.filter(|s| !s.trim().is_empty());
+    o.managers = picked_managers(managers);
     o
+}
+
+fn picked_managers(setting: Option<&str>) -> BTreeMap<String, String> {
+    setting.and_then(|s| serde_json::from_str(s).ok()).unwrap_or_default()
+}
+
+/// The [`MANAGERS_SETTING`] value with `manager` remembered for the save `save_key`.
+pub fn remember_manager(setting: Option<&str>, save_key: &str, manager: &str) -> String {
+    let mut m = picked_managers(setting);
+    m.insert(save_key.to_string(), manager.to_string());
+    serde_json::to_string(&m).unwrap_or_default()
 }
 
 /// Runs one scan on the calling thread, keeping `state` up to date and calling `changed` after each
@@ -305,10 +327,12 @@ mod tests {
         let e = anyhow::Error::new(fm_sync::scan::ManagerUnknown {
             managers: vec!["(Infamous5667)".into(), "G Infamous".into()],
             employed: 0,
+            save_key: "G Infamous - Unemployed (Local)".into(),
         });
         let f = finished(Err(e), Vec::new());
         assert_eq!(f.kind, FinishKind::ChooseManager);
         assert_eq!(f.managers, ["(Infamous5667)", "G Infamous"]);
+        assert_eq!(f.save_key.as_deref(), Some("G Infamous - Unemployed (Local)"));
         assert!(f.message.contains("can't tell which one is you"), "{}", f.message);
         assert!(!f.message.contains("G Infamous"), "the names stay out of the sentence (and app.log)");
         assert!(choose_manager_message(1, 0).contains("no club"));
@@ -359,12 +383,19 @@ mod tests {
     }
 
     #[test]
-    fn a_blank_save_name_means_automatic() {
-        let o = options(Some(PathBuf::from("layouts")), PathBuf::from("x.db"), Some("  ".into()));
-        assert_eq!(o.save, None);
-        let o = options(Some(PathBuf::from("layouts")), PathBuf::from("x.db"), Some("G Infamous".into()));
-        assert_eq!(o.save.as_deref(), Some("G Infamous"));
+    fn a_picked_manager_is_remembered_for_that_save_only() {
+        let s = remember_manager(None, "G Infamous - Unemployed (Local)", "G Infamous");
+        let s = remember_manager(Some(&s), "Test G - Liverpool (Cloud)", "Test G");
+        let s = remember_manager(Some(&s), "G Infamous - Unemployed (Local)", "(Infamous5667)");
+        let o = options(Some(PathBuf::from("layouts")), PathBuf::from("x.db"), Some(&s));
+        assert_eq!(o.save, None, "no name applies to every save");
+        assert_eq!(o.managers.len(), 2);
+        assert_eq!(o.managers["G Infamous - Unemployed (Local)"], "(Infamous5667)", "a new pick replaces the old");
+        assert_eq!(o.managers["Test G - Liverpool (Cloud)"], "Test G");
         assert_eq!((o.process.as_str(), o.module.as_str()), ("fm.exe", "game_plugin.dll"));
+        // an unreadable setting is no picks, never a failed scan
+        assert!(options(None, PathBuf::from("x.db"), Some("G Infamous")).managers.is_empty());
+        assert_eq!(remember_manager(Some("not json"), "k", "m"), r#"{"k":"m"}"#);
     }
 
     #[test]

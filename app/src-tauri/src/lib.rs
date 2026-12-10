@@ -637,8 +637,8 @@ pub fn start_scan(app: &tauri::AppHandle, is_startup: bool) -> bool {
         }
     };
     let layouts = state.layouts_dir.clone();
-    let save = state.store.lock().ok().and_then(|g| g.as_ref().ok().and_then(|s| s.setting_get(sync::SAVE_SETTING).ok().flatten()));
-    let mut opts = sync::options(layouts, state.db_path.clone(), save);
+    let managers = state.store.lock().ok().and_then(|g| g.as_ref().ok().and_then(|s| s.setting_get(sync::MANAGERS_SETTING).ok().flatten()));
+    let mut opts = sync::options(layouts, state.db_path.clone(), managers.as_deref());
     opts.skip_if_save_unchanged = is_startup;
     state.log.line(&format!("scan: starting (database {})", opts.db.display()));
     let handle = app.clone();
@@ -781,11 +781,15 @@ fn scan_start(app: tauri::AppHandle) -> bool {
     start_scan(&app, false)
 }
 
-/// Remembers `name` as the user's manager (when the scan could not tell whose save it is) and scans again;
-/// `false` if a scan is already running.
+/// Remembers `name` as the user's manager in the save the last scan asked about (it could not tell whose save it
+/// is) and scans again; `false` if a scan is already running.
 #[tauri::command]
 fn scan_as_manager(app: tauri::AppHandle, state: tauri::State<AppState>, name: String) -> Result<bool, String> {
-    with_store(&state, |s| db(s.setting_set(sync::SAVE_SETTING, &name)))?;
+    let key = state.scan.snapshot().last.and_then(|l| l.save_key).unwrap_or_default();
+    with_store(&state, |s| {
+        let setting = db(s.setting_get(sync::MANAGERS_SETTING))?;
+        db(s.setting_set(sync::MANAGERS_SETTING, &sync::remember_manager(setting.as_deref(), &key, &name)))
+    })?;
     Ok(start_scan(&app, false))
 }
 
