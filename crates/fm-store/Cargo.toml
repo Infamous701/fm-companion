@@ -14,5 +14,6 @@ ts = ["dep:ts-rs"]
 ts-rs = { version = "12", optional = true }
 rusqlite = { version = "0.43", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
-serde_json.workspace = true
+# float_roundtrip: model split points must parse exactly as written (a value equal to one goes left)
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 thiserror.workspace = true

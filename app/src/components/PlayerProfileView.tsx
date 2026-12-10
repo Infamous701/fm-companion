@@ -35,6 +35,7 @@ import { SeasonStatsView } from "./SeasonStatsView";
 import { VsLeagueView } from "./VsLeagueView";
 import { AttributeGroup, Fact, Money, UnverifiedBadge } from "./parts";
 import { useRefreshPulse } from "../lib/useRefreshPulse";
+import { valueKind, valueNote, valuePrefix, valueTitle } from "../lib/valueEstimate";
 
 /** Name, id, age, nation, height, club and contract: the top of any profile. */
 /** Current and potential ability as two tiles under the photo (players and staff). */
@@ -515,7 +516,18 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
         value={
             <Fact label="Value">
               {pr.person.contract?.not_for_sale ? (
-                <span className="badge warn">Not for sale</span>
+                <>
+                  <span className="badge warn">Not for sale</span>
+                  {pr.value != null && (
+                    // the game gives no value: the last one it gave him, or the app's estimate (~)
+                    <span title={valueTitle(valueKind(pr), pr.value_as_of)}>
+                      {" "}
+                      {valuePrefix(valueKind(pr))}
+                      <Money pounds={pr.value} original={false} />{" "}
+                      <span className="muted">{valueNote(valueKind(pr), pr.value_as_of)}</span>
+                    </span>
+                  )}
+                </>
               ) : pr.value != null ? (
                 <Money pounds={pr.value} original={false} />
               ) : (

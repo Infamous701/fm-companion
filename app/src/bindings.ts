@@ -241,9 +241,18 @@ export type PlayerRow = { uid: number, name: string,
  */
 kind: string, age: number | null, is_female: boolean, nation: string | null, nation_code: string | null, club: string | null, club_uid: number | null, division: string | null, team_type: number | null, best_position: string | null, ca: number, pa: number, 
 /**
- * Whole pounds; `None` when not set or not for sale.
+ * Whole pounds; `None` when not set. For a player who is not for sale, the app's figure (`value_estimate`).
  */
 value: number | null, not_for_sale: boolean, 
+/**
+ * `value` is not the game's current value (the game gives none to a player who is not for sale): the last one it
+ * gave him in this save, on `value_as_of`, or the app's estimate when `value_as_of` is `None` (`crate::value`).
+ */
+value_estimate: boolean, 
+/**
+ * The in-game date of the last value the game gave him, when `value` is that one.
+ */
+value_as_of: string | null, 
 /**
  * Whole pounds.
  */
@@ -442,9 +451,18 @@ detail: { [key in string]: number } | null, };
 
 export type PlayerProfile = { person: PersonView, ca: number, pa: number, home_reputation: number | null, current_reputation: number | null, world_reputation: number | null, height_cm: number | null, left_foot: number | null, right_foot: number | null, morale: number | null, 
 /**
- * Whole pounds.
+ * Whole pounds. For a player who is not for sale, the app's figure (`value_estimate`).
  */
-value: number | null, best_position: string | null, 
+value: number | null, 
+/**
+ * `value` is not the game's current value: the last one it gave him in this save, on `value_as_of`, or the app's
+ * estimate when `value_as_of` is `None` (`crate::value`).
+ */
+value_estimate: boolean, 
+/**
+ * The in-game date of the last value the game gave him, when `value` is that one.
+ */
+value_as_of: string | null, best_position: string | null, 
 /**
  * Highest rating first.
  */

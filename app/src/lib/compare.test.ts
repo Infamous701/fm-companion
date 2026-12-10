@@ -17,6 +17,8 @@ function player(over: {
   value?: number | null;
   wage?: number | null;
   notForSale?: boolean;
+  /** For a player not for sale: the app's figure, the last value the game gave (`asOf`) or an estimate. */
+  estimate?: { asOf: string | null };
   role?: { name: string; position: string; score: number };
 }): PlayerProfile {
   const kv = (o: Record<string, number> = {}) => Object.entries(o).map(([name, value]) => ({ name, value }));
@@ -37,6 +39,8 @@ function player(over: {
     left_foot: 8,
     right_foot: 18,
     value: over.value ?? null,
+    value_estimate: over.estimate != null,
+    value_as_of: over.estimate?.asOf ?? null,
     best_position: over.pos ?? "ST",
     positions: kv(over.positions),
     attributes: kv(over.attrs),
@@ -57,6 +61,15 @@ describe("who is best in a row", () => {
 
   it("holds two to five people", () => {
     expect([MIN_COMPARE, MAX_COMPARE]).toEqual([2, 5]);
+  });
+});
+
+describe("a value for a player not for sale", () => {
+  it("shows the last value the game gave, or the app's estimate with ~", () => {
+    const last = player({ uid: 3, name: "C", ca: 170, pa: 175, notForSale: true, value: 86_600_000, estimate: { asOf: "2030-07-10" } });
+    const est = player({ uid: 4, name: "D", ca: 170, pa: 175, notForSale: true, value: 49_000_000, estimate: { asOf: null } });
+    const s = playerSections([last, est], fmt);
+    expect(row(s, "value").text).toEqual(["Not for sale · £86600000", "Not for sale · ~£49000000"]);
   });
 });
 

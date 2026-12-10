@@ -25,6 +25,7 @@ mod profile;
 mod query;
 mod similar;
 mod user;
+pub mod value;
 mod vs_league;
 mod write;
 
@@ -73,7 +74,7 @@ pub use vs_league::{LadderEntry, LeagueMetric, LeagueOption, PlayerVsLeague, Rad
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");
 /// The schema version this build understands.
-pub const SCHEMA_VERSION: i64 = 36;
+pub const SCHEMA_VERSION: i64 = 37;
 
 /// Migrations in order: `(version it upgrades to, SQL)`. Each runs in its own transaction and
 /// sets `schema_version` itself. An existing database is upgraded in place on open.
@@ -113,6 +114,7 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (34, include_str!("../../../db/migrations/034_season_stats_detail.sql")),
     (35, include_str!("../../../db/migrations/035_season_stats_ago.sql")),
     (36, include_str!("../../../db/migrations/036_player_fitness.sql")),
+    (37, include_str!("../../../db/migrations/037_value_estimate.sql")),
 ];
 
 /// Runs one migration in its own transaction. With `check_foreign_keys`, any row that breaks a foreign key
