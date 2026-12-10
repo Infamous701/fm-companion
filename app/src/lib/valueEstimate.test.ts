@@ -18,12 +18,9 @@ describe("the figure", () => {
     expect(valueRange(160_000_000, 90)).toEqual([100_000_000, 256_000_000]);
     expect(valueText("estimate", 160_000_000, 90, money)).toBe("£100M – £256M");
   });
-  it("narrows the range for better players, whose estimate is closer", () => {
-    expect([rangeFactor(60), rangeFactor(99), rangeFactor(100), rangeFactor(174), rangeFactor(175), rangeFactor(195)]).toEqual(
-      [1.6, 1.6, 1.5, 1.5, 1.4, 1.4],
-    );
-    expect(valueText("estimate", 140_000_000, 190, money)).toBe("£100M – £196M");
-    expect(valueText("estimate", 150_000_000, 140, money)).toBe("£100M – £225M");
+  it("narrows the range from CA 100, where the estimate is closer", () => {
+    expect([rangeFactor(60), rangeFactor(99), rangeFactor(100), rangeFactor(195)]).toEqual([1.6, 1.6, 1.5, 1.5]);
+    expect(valueText("estimate", 150_000_000, 190, money)).toBe("£100M – £225M");
   });
   it("writes the range shorter for a list when both ends share the symbol and unit", () => {
     expect(valueText("estimate", 160_000_000, 90, money, true)).toBe("£100–256M");

@@ -1,17 +1,23 @@
 // Value estimate for players who are not for sale (docs/value.md).
 //
-//   node --experimental-sqlite --no-warnings --max-old-space-size=8192 fit.js <scan.db> [out-model.json] [out-golden.json]
+//   node --experimental-sqlite --no-warnings --max-old-space-size=12288 fit.js [--model out.json] [--golden out.json] <source>...
+//   node --experimental-sqlite --no-warnings fit.js --export <rows.json> <scan.db>
 //
-// Reads a scanned database read-only. Gradient-boosted regression trees on log(value), fitted on every player the game
-// gives a value (not those not for sale). Prints the error on players at held-out clubs (fitted on the other half) and
-// on not-for-sale players who had a value earlier in the save, then fits on everyone and writes the model and a few
-// golden rows for crates/fm-store/tests/value.rs.
+// A source is a scanned database (read-only; its latest scan) or a file of rows written by --export, which keeps a
+// save's rows for later fits once the database has moved on to another save. Fitting on several saves keeps the model
+// from learning one save's habits (docs/value.md, "More than one save"). Gradient-boosted regression trees on
+// log(value), fitted on every player the game gives a value (not those not for sale). Prints the error on players at
+// held-out clubs (fitted on the other half) and on not-for-sale players who had a value earlier in their save, then
+// fits on everyone and writes the model and a few golden rows for crates/fm-store/tests/value.rs.
 "use strict";
 const fs = require("fs");
 const { DatabaseSync } = require("node:sqlite");
 
-const [, , dbPath, outModel, outGolden] = process.argv;
-if (!dbPath) throw new Error("usage: fit.js <scan.db> [out-model.json] [out-golden.json]");
+const args = process.argv.slice(2);
+const flag = (name) => { const i = args.indexOf(name); return i < 0 ? undefined : args.splice(i, 2)[1]; };
+const outModel = flag("--model"), outGolden = flag("--golden"), exportTo = flag("--export");
+const sources = args;
+if (!sources.length) throw new Error("usage: fit.js [--model out.json] [--golden out.json] [--export rows.json] <scan.db | rows.json>...");
 
 // Must match FEATURE_SQL in crates/fm-store/src/value.rs (the same columns, in the same order).
 const FEATS = ["ca", "pa", "age", "wage", "wrep", "crep", "hrep", "trep", "lrep", "yrs", "ttype", "fem", "onloan", "listed",
@@ -117,10 +123,32 @@ function report(label, pairs) {
   console.log(`${label.padEnd(30)} n=${String(pairs.length).padStart(6)}  median x${q(0.5)}  p80 x${q(0.8)}  within 1.5x ${w(1.5)}%  within 2x ${w(2)}%`);
 }
 
-const db = new DatabaseSync(dbPath, { readOnly: true });
-const rows = db.prepare(SQL).all();
+// The rows of every source. A database gives its latest scan, each not-for-sale player carrying `past`, the last value
+// the game gave him earlier in that save (the honest check of the estimate); an exported file gives the rows as they
+// were. `src` tells the saves apart: clubs, the cap and the club correction are per save.
+function load(path, src) {
+  if (path.endsWith(".json")) return JSON.parse(fs.readFileSync(path, "utf8")).map((r) => ({ ...r, src }));
+  const db = new DatabaseSync(path, { readOnly: true });
+  const rows = db.prepare(SQL).all();
+  const save = db.prepare("SELECT save_id FROM scan WHERE status = 'complete' ORDER BY scan_id DESC LIMIT 1").get().save_id;
+  const past = new Map(db.prepare(`
+    SELECT ps.person_uid uid, ps.value v FROM person_snapshot ps JOIN scan s ON s.scan_id = ps.scan_id
+    WHERE s.save_id = ? AND ps.value > 0 AND s.scan_id = (
+      SELECT MAX(s2.scan_id) FROM person_snapshot p2 JOIN scan s2 ON s2.scan_id = p2.scan_id
+      WHERE p2.person_uid = ps.person_uid AND s2.save_id = ? AND p2.value > 0)`).all(save, save).map((r) => [r.uid, r.v]));
+  for (const r of rows) if (r.nfs && past.has(r.uid)) r.past = past.get(r.uid);
+  return rows.map((r) => ({ ...r, src }));
+}
+const rows = sources.flatMap((p, i) => load(p, i));
+if (exportTo) {
+  fs.writeFileSync(exportTo, JSON.stringify(rows.map(({ src, ...r }) => r)));
+  console.log(`wrote ${exportTo} (${rows.length} rows)`);
+  process.exit(0);
+}
 const valued = rows.filter((r) => r.value > 0 && !r.nfs);
-console.log(`${rows.length} players, ${valued.length} with a value, ${rows.filter((r) => r.nfs).length} not for sale`);
+for (const r of rows) r.ck = r.club == null ? null : `${r.src}:${r.club}`;
+sources.forEach((p, i) => console.log(`${p}: ${rows.filter((r) => r.src === i).length} players, ` +
+  `${valued.filter((r) => r.src === i).length} with a value, ${rows.filter((r) => r.src === i && r.nfs).length} not for sale`));
 
 // 1. Held out by club: fit on half the clubs, test on the other half.
 const held = (r) => (Math.imul((r.club ?? r.uid) | 0, 2654435761) >>> 16) % 2 === 1;
@@ -138,14 +166,15 @@ for (const r of valued) {
 }
 const top = { from: TOP_FROM, per_ca: +(num / den).toFixed(5) };
 console.log(`top correction: +${top.per_ca} per CA point above ${TOP_FROM} (men)`);
-// The cap (fill in value.rs): never above the most the game values anyone in the scan.
-const cap = valued.reduce((m, r) => Math.max(m, r.value), 0);
-const capped = (v) => Math.min(v, cap);
+// The cap (fill in value.rs): never above the most the game values anyone in the scan (per save).
+const caps = new Map();
+for (const r of valued) caps.set(r.src, Math.max(caps.get(r.src) || 0, r.value));
+const capped = (v, r) => Math.min(v, caps.get(r.src));
 for (const [a, b] of [[160, 170], [170, 180], [180, 201]])
   report(`  men CA ${a}-${b - 1}, trees only`, test.filter((r) => !r.fem && r.ca >= a && r.ca < b).map((r) => [predict(half, r), r.value]));
 half.top = top;
 for (const [a, b] of [[160, 170], [170, 180], [180, 201]])
-  report(`  men CA ${a}-${b - 1}, top-corrected`, test.filter((r) => !r.fem && r.ca >= a && r.ca < b).map((r) => [capped(predict(half, r)), r.value]));
+  report(`  men CA ${a}-${b - 1}, top-corrected`, test.filter((r) => !r.fem && r.ca >= a && r.ca < b).map((r) => [capped(predict(half, r), r), r.value]));
 report("held-out clubs", test.map((r) => [predict(half, r), r.value]));
 for (const [a, b] of [[0, 80], [80, 110], [110, 140], [140, 170], [170, 201]])
   report(`  CA ${a}-${b - 1}`, test.filter((r) => r.ca >= a && r.ca < b).map((r) => [predict(half, r), r.value]));
@@ -156,21 +185,21 @@ for (const [a, b] of [[0, 80], [80, 110], [110, 140], [140, 170], [170, 201]])
 const CLUB_SHRINK = 2;
 const median = (a) => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2; };
 function clubShift(mates, r) {
-  const o = mates.filter((x) => x !== r && x.club === r.club && x.ttype === 0);
+  const o = mates.filter((x) => x !== r && x.ttype === 0);
   return o.length ? median(o.map((x) => x.gap)) * o.length / (o.length + CLUB_SHRINK) : 0;
 }
-const byClub = (list) => { const m = new Map(); for (const r of list) if (r.club != null) (m.get(r.club) || m.set(r.club, []).get(r.club)).push(r); return m; };
+const byClub = (list) => { const m = new Map(); for (const r of list) if (r.ck != null) (m.get(r.ck) || m.set(r.ck, []).get(r.ck)).push(r); return m; };
 for (const r of test) r.gap = Math.log(r.value / predict(half, r));
 const testClubs = byClub(test);
-const corrected = (r) => capped(predict(half, r) * Math.exp(clubShift(testClubs.get(r.club) || [], r)));
+const corrected = (r) => capped(predict(half, r) * Math.exp(clubShift(testClubs.get(r.ck) || [], r)), r);
 report("held-out, club-corrected", test.map((r) => [corrected(r), r.value]));
+sources.forEach((p, i) => report(`  save ${i + 1}`, test.filter((r) => r.src === i).map((r) => [corrected(r), r.value])));
 const veterans = test.filter((r) => r.ttype === 0 && r.age >= 29 && !r.onloan);
 report("  first team 29+", veterans.map((r) => [predict(half, r), r.value]));
 report("  first team 29+, corrected", veterans.map((r) => [corrected(r), r.value]));
-// The range the app shows around an estimate (VALUE_RANGE in app/src/lib/valueEstimate.ts) should hold about two in
-// three: the share of corrected first-team 29+ players within it.
-for (const f of [1.5, 1.6, 1.7])
-  console.log(`  within x${f}: ${(100 * veterans.filter((r) => Math.abs(Math.log(corrected(r) / r.value)) <= Math.log(f)).length / veterans.length).toFixed(0)}%`);
+sources.forEach((p, i) => report(`    save ${i + 1}`, veterans.filter((r) => r.src === i).map((r) => [corrected(r), r.value])));
+const young = test.filter((r) => r.ttype === 0 && r.age < 22 && r.ca >= 150 && !r.fem);
+report("  men 21 and under, CA 150+", young.map((r) => [corrected(r), r.value]));
 // The range's width by ability (rangeFactor in app/src/lib/valueEstimate.ts): the factor that holds two in three of
 // the corrected first-team players (not on loan) in each band, with the median bias.
 console.log("range width by ability, first team, corrected: bias, x that holds 68%");
@@ -181,23 +210,17 @@ for (const [a, b] of [[0, 100], [100, 130], [130, 150], [150, 165], [165, 175], 
   console.log(`  CA ${String(a).padStart(3)}-${b - 1}  n=${String(s.length).padStart(6)}  bias x${Math.exp(median(g)).toFixed(2)}  68% within x${Math.exp(e[Math.floor(0.68 * e.length)]).toFixed(2)}`);
 }
 
-// 2. Not for sale now, with a value earlier in this save (the game's own figure, up to a few months old).
-const save = db.prepare("SELECT save_id FROM scan WHERE status = 'complete' ORDER BY scan_id DESC LIMIT 1").get().save_id;
-const past = new Map(db.prepare(`
-  SELECT ps.person_uid uid, ps.value v FROM person_snapshot ps JOIN scan s ON s.scan_id = ps.scan_id
-  WHERE s.save_id = ? AND ps.value > 0 AND s.scan_id = (
-    SELECT MAX(s2.scan_id) FROM person_snapshot p2 JOIN scan s2 ON s2.scan_id = p2.scan_id
-    WHERE p2.person_uid = ps.person_uid AND s2.save_id = ? AND p2.value > 0)`).all(save, save).map((r) => [r.uid, r.v]));
-const nfsPast = rows.filter((r) => r.nfs && past.has(r.uid));
+// 2. Not for sale now, with a value earlier in the same save (the game's own figure, up to a few months old).
+const nfsPast = rows.filter((r) => r.nfs && r.past > 0);
 
 // 3. The model: fitted on every player with a value.
 const model = train(valued);
 model.top = top;
-report("not for sale, past value", nfsPast.map((r) => [predict(model, r), past.get(r.uid)]));
+report("not for sale, past value", nfsPast.map((r) => [predict(model, r), r.past]));
 // as the app does it: the full model, corrected by the club's valued first-team players
 for (const r of valued) r.gap = Math.log(r.value / predict(model, r));
 const allClubs = byClub(valued);
-report("  club-corrected", nfsPast.map((r) => [capped(predict(model, r) * Math.exp(clubShift(allClubs.get(r.club) || [], r))), past.get(r.uid)]));
+report("  club-corrected", nfsPast.map((r) => [capped(predict(model, r) * Math.exp(clubShift(allClubs.get(r.ck) || [], r)), r), r.past]));
 
 if (outModel) {
   const out = {
@@ -212,7 +235,7 @@ if (outModel) {
 }
 if (outGolden) {
   // a spread of not-for-sale players, by ability
-  const nfs = rows.filter((r) => r.nfs).sort((a, b) => a.ca - b.ca);
+  const nfs = rows.filter((r) => r.nfs).sort((a, b) => a.ca - b.ca || a.uid - b.uid);
   const pick = Array.from({ length: 12 }, (_, i) => nfs[Math.floor((i * (nfs.length - 1)) / 11)]);
   const golden = pick.map((r) => ({ features: fx(r), estimate: Math.round(predict(model, r)) }));
   fs.writeFileSync(outGolden, JSON.stringify(golden, null, 1) + "\n");

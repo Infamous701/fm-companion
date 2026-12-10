@@ -17,13 +17,10 @@ export function valueKind(p: Valued): ValueKind {
 }
 
 /** An estimate is shown as a range, from the estimate divided by a factor to the estimate times it. The factor holds
- * about two in three first-team players at clubs the model never saw, and the estimate is closer for better players:
- * x1.57 below CA 100, x1.5 from 100 to 174, x1.4 from 175 (`research/value/fit.js`, "range width by ability";
- * docs/value.md). */
+ * about two in three first-team players at clubs the model never saw, in two saves; the estimate is a little closer
+ * from CA 100 up: x1.56 below, x1.4-1.5 above (`research/value/fit.js`, "range width by ability"; docs/value.md). */
 export function rangeFactor(ca: number): number {
-  if (ca >= 175) return 1.4;
-  if (ca >= 100) return 1.5;
-  return 1.6;
+  return ca >= 100 ? 1.5 : 1.6;
 }
 
 /** The range an estimate is shown as, low and high, in pounds, for a player of current ability `ca`. */
