@@ -8,13 +8,16 @@ in value filters, sorting and squad totals:
 1. **The last value the game gave him** earlier in the same save (the newest `person_snapshot` row with a value), if
    it is no more than a year old in game time. Its in-game date is stored in `player.value_as_of`. This is the game's
    own number, just older.
-2. **Otherwise the app's estimate** (`value_as_of` NULL), from `models/fm27-value.json`.
+2. **Otherwise the app's estimate** (`value_as_of` NULL), from `models/fm27-value.json`, corrected by his club (see
+   "The club correction").
 
 Either way `player.value_is_estimate` is 1. The history (`person_snapshot`) and the Squad screen's development
-figures keep only the game's own values. In the app: the Players list shows `NFS ~£49M` (the `~` marks an estimate),
-the profile "Not for sale ~£49M estimate" or "Not for sale £86.6M last, Jul 2030", Compare "Not for sale · ~£49M";
-the tooltip says which it is (`app/src/lib/valueEstimate.ts`). Code: `crates/fm-store/src/value.rs`, run by every
-scan after the club statistics (`write.rs`, phase "value estimates", about 0.2 s).
+figures keep only the game's own values. In the app an estimate is shown as a range, from the estimate divided by 1.6
+to the estimate times 1.6 (`VALUE_RANGE`), as FM shows its own values: the Players list `NFS €118–301M`, the profile
+"Not for sale €118M – €301M estimate", Compare "Not for sale · €118M – €301M"; the tooltip names the best guess (the
+middle, which the list sorts by). The last value the game gave stays one figure: "Not for sale £86.6M last, Jul 2030"
+(`app/src/lib/valueEstimate.ts`). Code: `crates/fm-store/src/value.rs`, run by every scan after the club statistics
+(`write.rs`, phase "value estimates", about 0.5 s).
 
 ## Not stored anywhere else (checked 2026-12-10)
 
@@ -26,6 +29,37 @@ figures, + 0x20 is the weekly wage), and none equals the value. For the 1,838 no
 ordinary wage-sized numbers. So the game most likely works the value out when needed and keeps only the marker while
 he is not for sale. An external tool showing a range for such a player (Bonmatí, `docs/verification.md`) must work it
 out itself.
+
+FMSuperScout (MIT, github.com/mavarobli/FMSuperScout) does: it reads the same field (+0x234) and, for the marker,
+shows its own estimate (`estValueCalc` in `app/app.js`, `docs/value-model.md` there): ln(value) = 10.96 + 0.997 x
+world reputation / 1000 (flattened above 7,500) - 0.069 x age - 0.041 x PA headroom (21 and under; half at 22-24) +
+0.507 x ln(contract months), x0.7 with four months or less left, shown with a +-35% band (+-50% at 20 and under), fitted
+on 43 players. It also reads + 0x238 as an asking price; a dump of every player on 2026-12-10 found it empty for all
+2,572 not-for-sale players and set for 1 of 116,700 valued ones. Its formula, applied to the Aveley save's valued
+players, is off by a median x5.4 (x3.4 for CA 140+, x26 for women, x9.6 for first-team players 31+; mostly too high),
+against x1.58 for this model before the club correction.
+
+## Who is not for sale (Aveley save, 2026-12-10)
+
+Almost all of them (2,553 of 2,556 at a club) are aged 31 or more, in their club's top ten by CA, in the first team,
+with at least a year left on their contract, at a club whose first team's reputation is above about 2,000. In that
+group 77% are not for sale; at 30 years old it is 0 of 1,921 (the line is the 31st birthday), from 11th best down
+about 2%, under a year left none. CA, wage, games and contract length do not separate the rest. Nothing about the
+club's chairperson, owner, directors or head coach does either (400 attributes and personality values, the strongest
+r = 0.13, and no pattern): 143 clubs make every such player not for sale and 18 none. The three under 30 (Lamine
+Yamal, Yan Diomandé, one other) look like the club's own call: FM shows Diomandé's squad status, Star Player, beside
+"Not for Sale". Squad status is not read by the app; it may explain the remaining 23%.
+
+## FM's value ranges (checked 2026-12-10)
+
+FM shows a range, not the value. For 28 players read in the game the same in-game day as a scan, the stored value
+lay inside the range every time, often at one end (Haaland EUR 264M-287M, value EUR 263.7M; Musiala EUR 126M-164M,
+value EUR 163.5M). Transfer-listed players show one figure, exactly the stored value (Beifus EUR 90K, Chema Andrés EUR
+7.6M), and players the club has not scouted show "Unknown". The width follows how well the user's club knows the
+player: 1.1-1.4 (top over bottom) for well-known players, about 10 where FM says "Scouting Required", 6-14 for the
+user's own Aveley players. How well the club knows him is not read, and where the value sits in the range looks
+arbitrary, so FM's range cannot be reproduced; the app shows the value itself. The readings (stored value at the
+game's rate 1.1641, and the range FM showed) are in `research/value/fm-ranges-2026-12-10.csv`.
 
 ## The model
 
@@ -45,6 +79,13 @@ value (116,699 in the Aveley save; not-for-sale players are left out). Inputs (a
 The strongest inputs (splits used): league reputation, age, the club's first-team average CA, club balance, PA,
 team reputation and wage. Performance (added after the first fit) helps most for the best players.
 
+## The club correction
+
+The model misses by club: the game values one club's players consistently above or below what the inputs suggest.
+So the estimate is moved by the club: the median, over the club's first-team players the game does value, of
+ln(game value) - ln(model), times n / (n + 2) for n such players (`CLUB_SHRINK`; 1, 2, 5 and 10 were tried, and
+all the club's teams, or only players of similar CA, did no better). Typical move x1.27; 1,984 of 2,040 estimates have one.
+
 ## How good it is
 
 FM's values are noisy: players alike in everything read can differ many times over (two DMs of CA 171-172 at 33:
@@ -56,10 +97,16 @@ FM's values are noisy: players alike in everything read can differ many times ov
 | ... CA 110-139 | 7,005 | ×1.48 | 52% | 76% |
 | ... CA 140-169 | 704 | ×1.35 | 61% | 82% |
 | ... CA 170-200 | 56 | ×1.43 | 55% | 79% |
+| ... club-corrected (each player left out of his own club's figure) | 58,201 | ×1.37 | 60% | 81% |
+| First-team players 29+ at held-out clubs (like the not-for-sale ones) | 8,503 | ×1.58 | 45% | 68% |
+| ... club-corrected | 8,503 | ×1.31 | 67% | 87% |
 | Not for sale now, against the last value the game gave earlier in the save | 532 | ×1.71 | 40% | 61% |
+| ... club-corrected, as the app does it | 532 | ×1.47 | 52% | 70% |
 
-The last row is the honest one for the players the estimate is for, and it is generous to the model only in that those
-values are up to two months old. Not-for-sale players as a group are worth about 25% less than the model says, but a
+The not-for-sale rows are the honest ones for the players the estimate is for, but those values are up to a year old
+and have moved since, so they overstate the error. The range the app shows (x1.6 either way) holds 73% of the
+club-corrected first-team players 29+ at held-out clubs (x1.5: 67%, x1.7: 78%) and about 57% of the not-for-sale
+players' older values: "about two in three", as the tooltip says. Not-for-sale players as a group are worth about 25% less than the model says, but a
 correction fitted on half of them did not help the other half (median ×1.78 before, ×1.79 after), so none is applied.
 Deeper or more trees (depth 7, 500 trees) reached ×1.54 on the held-out clubs at six times the file size; not used.
 
@@ -70,13 +117,15 @@ estimate follows (Bonmatí, CA 188: £1.5M).
 
 - `crates/fm-store/tests/value.rs`: the Rust trees give the research script's numbers for twelve players
   (`tests/data/value-golden.json`); a scan fills the estimate, prefers the last value the game gave (no older than a
-  year), leaves everyone else unmarked and the history clean; a version 36 database gains the column.
+  year), leaves everyone else unmarked and the history clean; one club-mate valued 64 times higher moves the estimate
+  4 times (64^(1/3)); a version 36 database gains the column. `value::tests::the_club_correction_is_the_shrunk_median_gap`
+  checks the correction itself.
 - `value::tests::split_points_parse_exactly`: serde_json's `float_roundtrip` is on in `fm-store`, so split points
   parse exactly as written. Without it 19 players whose contract length lay exactly on a split point took the other
   branch (a 2-4% difference).
-- End to end (2026-12-10): `fm-cli scan` of the running game into a copy, then the research script's model on the same
-  database: 2,572 not-for-sale players, 532 given their last value, 2,040 estimated, every estimate equal to the
-  script's to the pound, no other player marked.
+- End to end (2026-12-10): `fm-cli scan` of the running game into a copy, then the research script's model and club
+  correction on the same database: 2,572 not-for-sale players, 532 given their last value, 2,040 estimated (1,984
+  corrected by their club), every estimate equal to the script's to the pound, no other player marked.
 
 ## Refitting
 

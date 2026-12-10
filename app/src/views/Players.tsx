@@ -55,7 +55,7 @@ import { SelectAllBox, SelectionBar } from "../components/SelectionBar";
 import { CompareButton } from "../components/CompareButton";
 import { CompareTrayBar } from "../components/CompareTray";
 import { collectUids, pageState } from "../lib/selection";
-import { valueKind, valuePrefix, valueTitle } from "../lib/valueEstimate";
+import { valueKind, valueText, valueTitle } from "../lib/valueEstimate";
 
 const NO_FILTERS: Filter[] = [];
 
@@ -156,12 +156,11 @@ const COLUMNS: Column[] = [
     cell: (p, fmt) => {
       if (!p.not_for_sale) return p.value == null ? "" : fmt(p.value);
       if (p.value == null) return <span className="nfs">Not for sale</span>;
-      // the game gives no value: the last one it gave him, or the app's estimate (~)
+      // the game gives no value: the last one it gave him, or the app's estimate as a range
       const kind = valueKind(p);
       return (
-        <span title={valueTitle(kind, p.value_as_of)}>
-          <span className="nfs">NFS</span> {valuePrefix(kind)}
-          {fmt(p.value)}
+        <span title={valueTitle(kind, p.value_as_of, fmt(p.value))}>
+          <span className="nfs">NFS</span> {valueText(kind, p.value, fmt, true)}
         </span>
       );
     },

@@ -13,7 +13,7 @@ import { POSITION_ORDER } from "./panel";
 import { formatScore, rolesFor, topRoles } from "./roles";
 import { jobsFor, topJobs } from "./staffJobs";
 import { TRAIT_KEYS, traitLabel } from "./traits";
-import { valueKind, valuePrefix } from "./valueEstimate";
+import { valueKind, valueText } from "./valueEstimate";
 
 /** How many of each player's best roles the sheet lists. */
 const TOP_ROLES_COMPARED = 3;
@@ -213,8 +213,8 @@ export function playerSections(profiles: readonly PlayerProfile[], fmt: Formatte
       numeric("value", "Value", per((p) => p.value ?? null), { show: fmt.money }),
       per((p) => {
         if (p.value == null) return c(p)?.not_for_sale ? "Not for sale" : null;
-        // not for sale: the last value the game gave him, or the app's estimate (~)
-        if (c(p)?.not_for_sale) return `Not for sale · ${valuePrefix(valueKind(p))}${fmt.money(p.value)}`;
+        // not for sale: the last value the game gave him, or the app's estimate as a range
+        if (c(p)?.not_for_sale) return `Not for sale · ${valueText(valueKind(p), p.value, fmt.money)}`;
         return fmt.money(p.value);
       }),
     ),

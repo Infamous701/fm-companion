@@ -124,6 +124,28 @@ report("held-out clubs", test.map((r) => [predict(half, r), r.value]));
 for (const [a, b] of [[0, 80], [80, 110], [110, 140], [140, 170], [170, 201]])
   report(`  CA ${a}-${b - 1}`, test.filter((r) => r.ca >= a && r.ca < b).map((r) => [predict(half, r), r.value]));
 
+// The club correction (CLUB_SHRINK and club_corrections in crates/fm-store/src/value.rs): the median gap ln(game) -
+// ln(model) over the club's other valued first-team players, times n / (n + CLUB_SHRINK). Each test player is left
+// out of his own club's correction.
+const CLUB_SHRINK = 2;
+const median = (a) => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+function clubShift(mates, r) {
+  const o = mates.filter((x) => x !== r && x.club === r.club && x.ttype === 0);
+  return o.length ? median(o.map((x) => x.gap)) * o.length / (o.length + CLUB_SHRINK) : 0;
+}
+const byClub = (list) => { const m = new Map(); for (const r of list) if (r.club != null) (m.get(r.club) || m.set(r.club, []).get(r.club)).push(r); return m; };
+for (const r of test) r.gap = Math.log(r.value / predict(half, r));
+const testClubs = byClub(test);
+const corrected = (r) => predict(half, r) * Math.exp(clubShift(testClubs.get(r.club) || [], r));
+report("held-out, club-corrected", test.map((r) => [corrected(r), r.value]));
+const veterans = test.filter((r) => r.ttype === 0 && r.age >= 29 && !r.onloan);
+report("  first team 29+", veterans.map((r) => [predict(half, r), r.value]));
+report("  first team 29+, corrected", veterans.map((r) => [corrected(r), r.value]));
+// The range the app shows around an estimate (VALUE_RANGE in app/src/lib/valueEstimate.ts) should hold about two in
+// three: the share of corrected first-team 29+ players within it.
+for (const f of [1.5, 1.6, 1.7])
+  console.log(`  within x${f}: ${(100 * veterans.filter((r) => Math.abs(Math.log(corrected(r) / r.value)) <= Math.log(f)).length / veterans.length).toFixed(0)}%`);
+
 // 2. Not for sale now, with a value earlier in this save (the game's own figure, up to a few months old).
 const save = db.prepare("SELECT save_id FROM scan WHERE status = 'complete' ORDER BY scan_id DESC LIMIT 1").get().save_id;
 const past = new Map(db.prepare(`
@@ -136,6 +158,10 @@ const nfsPast = rows.filter((r) => r.nfs && past.has(r.uid));
 // 3. The model: fitted on every player with a value.
 const model = train(valued);
 report("not for sale, past value", nfsPast.map((r) => [predict(model, r), past.get(r.uid)]));
+// as the app does it: the full model, corrected by the club's valued first-team players
+for (const r of valued) r.gap = Math.log(r.value / predict(model, r));
+const allClubs = byClub(valued);
+report("  club-corrected", nfsPast.map((r) => [predict(model, r) * Math.exp(clubShift(allClubs.get(r.club) || [], r)), past.get(r.uid)]));
 
 if (outModel) {
   const out = {

@@ -67,6 +67,25 @@ fn a_player_not_for_sale_gets_an_estimate() {
     assert!(p.value_estimate && p.value_as_of.is_none() && p.value == row.value);
 }
 
+/// The estimate follows how the game values his club's other first-team players: one club-mate the game values 64
+/// times higher moves it 64^(1/3) = 4 times higher (shrunk by n / (n + 2) with n = 1).
+#[test]
+fn the_estimate_follows_the_club() {
+    let estimate_with_mate_at = |mate_value: u32| {
+        let mut data = sample();
+        not_for_sale(&mut data, "2030-09-01");
+        let mut mate = common::player(5, "Club Mate", Some(786), Some(0x1000), 150, 160);
+        mate.player.as_mut().unwrap().value = Some(mate_value);
+        data.people.push(mate);
+        let mut s = Store::open_in_memory().unwrap();
+        s.write_scan(&data).unwrap();
+        count(&s, "SELECT value FROM player WHERE person_uid = 1") as f64
+    };
+    let low = estimate_with_mate_at(1_000_000);
+    let high = estimate_with_mate_at(64_000_000);
+    assert!((high / low - 4.0).abs() < 0.01, "{low} -> {high}");
+}
+
 #[test]
 fn the_last_value_the_game_gave_comes_first() {
     let mut data = sample();

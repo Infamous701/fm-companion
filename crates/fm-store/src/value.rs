@@ -3,8 +3,10 @@
 //! 1. the last value the game gave him earlier in the same save, no more than a year ago in game time, dated in
 //!    `player.value_as_of`;
 //! 2. else an estimate from `models/fm27-value.json` (gradient-boosted trees on ln(value), fitted on every player who
-//!    has a value; `research/value/fit.js`, docs/value.md). Typically within about x1.6 of what the game would say, so
-//!    a rough guide, not a price.
+//!    has a value; `research/value/fit.js`, docs/value.md), corrected by his club: the median, over the club's
+//!    first-team players the game does value, of how far the game's value is from the model's (in ln), shrunk by
+//!    n / (n + `CLUB_SHRINK`). Typically within about x1.4-1.5 of what the game would say, so a rough guide, not a
+//!    price; the app shows it as a range.
 //!
 //! Either way `player.value_is_estimate` is 1. The history (`person_snapshot`) keeps only the game's own values.
 
@@ -27,6 +29,10 @@ const FEATURES: [&str; 33] = [
 
 /// How far back (in game days) a value the game gave earlier in the save is still used.
 const LAST_VALUE_DAYS: i64 = 365;
+
+/// The club correction's shrinkage: a club with n valued first-team players moves the estimate by n / (n + 2) of
+/// their median gap (research/value/fit.js tried 1, 2, 5 and 10; docs/value.md).
+const CLUB_SHRINK: f64 = 2.0;
 
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -61,14 +67,16 @@ fn eval(mut n: &Node, x: &[f64]) -> f64 {
     }
 }
 
-/// The estimated value in pounds from the model's inputs (in `FEATURES` order; a missing input is -1).
+/// The estimated value in pounds from the model's inputs (in `FEATURES` order; a missing input is -1), before the
+/// club correction.
 pub fn estimate(features: &[f64]) -> f64 {
     let m = model();
     (m.base + m.trees.iter().map(|t| eval(t, features)).sum::<f64>()).exp()
 }
 
-/// The inputs of every player who is not for sale and has no value, for `?1` = the in-game date. Must match the
-/// query in `research/value/fit.js` (column for column after `uid`).
+/// The inputs of the players `{who}` picks, for `?1` = the in-game date: the player's id, the model's inputs in
+/// `FEATURES` order, then his club and his value. Must match the query in `research/value/fit.js` (column for
+/// column after `uid`). `{who}` is a condition on `co` (contract), `pl` (player) and `t` (team).
 const FEATURE_SQL: &str = "
 WITH ss AS (
   SELECT person_uid,
@@ -80,7 +88,8 @@ WITH ss AS (
     SUM(CASE WHEN ago = 1 THEN player_of_match END) pom1,
     SUM(CASE WHEN ago = 1 THEN rating_sum END) * 1.0 / NULLIF(SUM(CASE WHEN ago = 1 THEN rated_apps END) * 10, 0) rat1
   FROM player_season_stats
-  WHERE person_uid IN (SELECT person_uid FROM contract WHERE not_for_sale = 1)
+  WHERE person_uid IN (SELECT co.person_uid FROM contract co JOIN player pl ON pl.person_uid = co.person_uid
+                       LEFT JOIN team t ON t.team_id = co.team_id WHERE {who})
   GROUP BY person_uid)
 SELECT pl.person_uid,
   pl.current_ability, pl.potential_ability,
@@ -92,7 +101,8 @@ SELECT pl.person_uid,
   t.team_type, pe.is_female, co.loan_from_club_uid IS NOT NULL, co.transfer_listed,
   cl.reputation_level, cl.first_team_avg_ca, cl.balance, cl.transfer_budget,
   cl.professional_status, pl.best_position, pe.intl_caps, pl.morale,
-  ss.apps0, ss.min0, ss.g0, ss.a0, ss.rat0, ss.apps1, ss.min1, ss.g1, ss.a1, ss.pom1, ss.rat1
+  ss.apps0, ss.min0, ss.g0, ss.a0, ss.rat0, ss.apps1, ss.min1, ss.g1, ss.a1, ss.pom1, ss.rat1,
+  co.club_uid, pl.value
 FROM contract co
 JOIN player pl ON pl.person_uid = co.person_uid
 JOIN person pe ON pe.person_uid = pl.person_uid
@@ -100,10 +110,71 @@ LEFT JOIN team t ON t.team_id = co.team_id
 LEFT JOIN competition comp ON comp.competition_uid = t.competition_uid
 LEFT JOIN club cl ON cl.club_uid = co.club_uid
 LEFT JOIN ss ON ss.person_uid = pl.person_uid
-WHERE co.not_for_sale = 1 AND pl.value IS NULL";
+WHERE {who}";
+
+/// The players to estimate: not for sale, and no value from step 1.
+const TARGETS: &str = "co.not_for_sale = 1 AND pl.value IS NULL";
+
+/// The club-mates the correction learns from: first-team players at the same clubs with a value from the game.
+const CLUB_MATES: &str = "co.not_for_sale = 0 AND pl.value > 0 AND pl.value_is_estimate = 0 AND t.team_type = 0
+  AND co.club_uid IN (SELECT co2.club_uid FROM contract co2 JOIN player p2 ON p2.person_uid = co2.person_uid
+                      WHERE co2.not_for_sale = 1 AND p2.value IS NULL)";
 
 /// Column of `best_position` in `FEATURE_SQL` (after `uid`), the one text input.
 const POS_COLUMN: usize = 19;
+
+/// One player's row of `FEATURE_SQL`.
+struct Row {
+    uid: u32,
+    x: Vec<f64>,
+    club: Option<u32>,
+    value: Option<f64>,
+}
+
+fn rows(tx: &Transaction, today: &str, who: &str) -> Result<Vec<Row>> {
+    let m = model();
+    let n = FEATURES.len();
+    let mut st = tx.prepare(&FEATURE_SQL.replace("{who}", who))?;
+    let rows = st.query_map(params![today], |r| {
+        let mut x = Vec::with_capacity(n);
+        for i in 0..n {
+            let v = if i == POS_COLUMN {
+                r.get::<_, Option<String>>(i + 1)?.and_then(|p| m.positions.get(&p).copied())
+            } else {
+                r.get::<_, Option<f64>>(i + 1)?
+            };
+            x.push(v.unwrap_or(-1.0));
+        }
+        Ok(Row { uid: r.get(0)?, x, club: r.get(n + 1)?, value: r.get(n + 2)? })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// The median of `v` (sorted in place); 0 when empty.
+fn median(v: &mut [f64]) -> f64 {
+    if v.is_empty() {
+        return 0.0;
+    }
+    v.sort_by(f64::total_cmp);
+    let n = v.len();
+    if n % 2 == 1 { v[n / 2] } else { (v[n / 2 - 1] + v[n / 2]) / 2.0 }
+}
+
+/// Each club's correction, in ln: the median of ln(game value) - ln(model) over `mates`, times n / (n + `CLUB_SHRINK`).
+fn club_corrections(mates: &[Row]) -> HashMap<u32, f64> {
+    let mut gaps: HashMap<u32, Vec<f64>> = HashMap::new();
+    for r in mates {
+        if let (Some(c), Some(v)) = (r.club, r.value) {
+            gaps.entry(c).or_default().push(v.ln() - estimate(&r.x).ln());
+        }
+    }
+    gaps.into_iter()
+        .map(|(c, mut g)| {
+            let n = g.len() as f64;
+            (c, median(&mut g) * n / (n + CLUB_SHRINK))
+        })
+        .collect()
+}
 
 /// How many players got a value: (the last one the game gave, an estimate).
 pub(crate) fn fill(tx: &Transaction, save_id: i64, today: &str) -> Result<(usize, usize)> {
@@ -123,30 +194,15 @@ pub(crate) fn fill(tx: &Transaction, save_id: i64, today: &str) -> Result<(usize
         params![save_id, today, LAST_VALUE_DAYS],
     )?;
 
-    // 2. an estimate for the rest
-    let m = model();
-    let rows: Vec<(u32, Vec<f64>)> = {
-        let mut st = tx.prepare(FEATURE_SQL)?;
-        let rows = st.query_map(params![today], |r| {
-            let uid: u32 = r.get(0)?;
-            let mut x = Vec::with_capacity(FEATURES.len());
-            for i in 0..FEATURES.len() {
-                let v = if i == POS_COLUMN {
-                    r.get::<_, Option<String>>(i + 1)?.and_then(|p| m.positions.get(&p).copied())
-                } else {
-                    r.get::<_, Option<f64>>(i + 1)?
-                };
-                x.push(v.unwrap_or(-1.0));
-            }
-            Ok((uid, x))
-        })?;
-        rows.collect::<rusqlite::Result<_>>()?
-    };
+    // 2. an estimate for the rest, corrected by the club
+    let targets = rows(tx, today, TARGETS)?;
+    let clubs = if targets.is_empty() { HashMap::new() } else { club_corrections(&rows(tx, today, CLUB_MATES)?) };
     let mut upd = tx.prepare("UPDATE player SET value = ?2, value_is_estimate = 1, value_as_of = NULL WHERE person_uid = ?1")?;
-    for (uid, x) in &rows {
-        upd.execute(params![uid, estimate(x).round() as i64])?;
+    for r in &targets {
+        let shift = r.club.and_then(|c| clubs.get(&c)).copied().unwrap_or(0.0);
+        upd.execute(params![r.uid, (estimate(&r.x) * shift.exp()).round() as i64])?;
     }
-    Ok((last, rows.len()))
+    Ok((last, targets.len()))
 }
 
 #[cfg(test)]
@@ -172,11 +228,25 @@ mod tests {
         let written: Vec<f64> = MODEL_JSON
             .split("\"t\":")
             .skip(1)
-            .map(|s| s.split(|c| c == ',' || c == '}').next().unwrap().parse().unwrap())
+            .map(|s| s.split([',', '}']).next().unwrap().parse().unwrap())
             .collect();
         assert_eq!(parsed.len(), written.len());
         for (p, w) in parsed.iter().zip(&written) {
             assert_eq!(p.to_bits(), w.to_bits(), "{p} vs {w}");
         }
+    }
+
+    #[test]
+    fn the_club_correction_is_the_shrunk_median_gap() {
+        let x = vec![-1.0; FEATURES.len()];
+        let base = estimate(&x);
+        let mate = |club, factor: f64| Row { uid: 0, x: x.clone(), club: Some(club), value: Some(base * factor) };
+        // club 1: three players the game values at 2x, 2x and 8x the model -> median ln 2, times 3 / 5
+        // club 2: none above the model -> no correction
+        let c = club_corrections(&[mate(1, 2.0), mate(1, 8.0), mate(1, 2.0), mate(2, 1.0)]);
+        assert!((c[&1] - 2f64.ln() * 3.0 / 5.0).abs() < 1e-9, "{}", c[&1]);
+        assert!(c[&2].abs() < 1e-9);
+        assert_eq!(median(&mut [3.0, 1.0, 2.0, 10.0]), 2.5);
+        assert_eq!(median(&mut []), 0.0);
     }
 }

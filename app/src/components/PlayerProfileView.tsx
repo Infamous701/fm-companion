@@ -35,7 +35,20 @@ import { SeasonStatsView } from "./SeasonStatsView";
 import { VsLeagueView } from "./VsLeagueView";
 import { AttributeGroup, Fact, Money, UnverifiedBadge } from "./parts";
 import { useRefreshPulse } from "../lib/useRefreshPulse";
-import { valueKind, valueNote, valuePrefix, valueTitle } from "../lib/valueEstimate";
+import { valueKind, valueNote, valueText, valueTitle, type ValueKind } from "../lib/valueEstimate";
+import { formatMoney } from "../lib/money";
+
+/** A not-for-sale player's figure: the last value the game gave him, or the app's estimate as a range
+ * ("€130M – €340M estimate"), with a tooltip saying which. */
+function NotForSaleValue({ pounds, kind, asOf }: { pounds: number; kind: ValueKind; asOf: string | null }) {
+  const { money } = useApp();
+  const fmt = (p: number) => formatMoney(p, money);
+  return (
+    <span title={valueTitle(kind, asOf, fmt(pounds))}>
+      {valueText(kind, pounds, fmt)} <span className="muted">{valueNote(kind, asOf)}</span>
+    </span>
+  );
+}
 
 /** Name, id, age, nation, height, club and contract: the top of any profile. */
 /** Current and potential ability as two tiles under the photo (players and staff). */
@@ -519,13 +532,11 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
                 <>
                   <span className="badge warn">Not for sale</span>
                   {pr.value != null && (
-                    // the game gives no value: the last one it gave him, or the app's estimate (~)
-                    <span title={valueTitle(valueKind(pr), pr.value_as_of)}>
+                    // the game gives no value: the last one it gave him, or the app's estimate as a range
+                    <>
                       {" "}
-                      {valuePrefix(valueKind(pr))}
-                      <Money pounds={pr.value} original={false} />{" "}
-                      <span className="muted">{valueNote(valueKind(pr), pr.value_as_of)}</span>
-                    </span>
+                      <NotForSaleValue pounds={pr.value} kind={valueKind(pr)} asOf={pr.value_as_of} />
+                    </>
                   )}
                 </>
               ) : pr.value != null ? (
