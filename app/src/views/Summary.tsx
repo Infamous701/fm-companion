@@ -48,7 +48,7 @@ export function Summary() {
 
 function SummaryCards({ data }: { data: AppSummary }) {
   const { scan: scanStatus, rescan } = useApp();
-  const scanView = describeScan(scanStatus);
+  const scanView = describeScan(scanStatus, { hasData: data.summary.latest_scan != null });
   const s = data.summary;
   const scan = s.latest_scan;
 

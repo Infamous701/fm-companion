@@ -56,9 +56,17 @@ describe("scan bar", () => {
 
   it("treats a game that is not running as information, and a failure as a problem", () => {
     const off = describeScan({ ...idle, last: finished({ kind: "game_not_running", message: "FM is not running." }) })!;
-    expect(off).toMatchObject({ tone: "info", short: "FM is not running", text: "FM is not running.", canUpdate: true });
+    expect(off).toMatchObject({ tone: "info", short: "FM is not running", text: "FM is not running.", detail: "Showing the last scan.", canUpdate: true });
     const bad = describeScan({ ...idle, last: finished({ kind: "failed", message: "boom" }) })!;
     expect(bad).toMatchObject({ tone: "problem", short: "Scan failed", text: "boom" });
+  });
+
+  it("says nothing about a last scan on a first run, when nothing has been read yet", () => {
+    for (const kind of ["game_not_running", "no_save_loaded"] as const) {
+      const v = describeScan({ ...idle, last: finished({ kind, message: "x" }) }, { hasData: false })!;
+      expect(v.detail).toBeUndefined();
+      expect(v.canUpdate).toBe(true);
+    }
   });
 
   it("warns, in a banner sentence, when the game was read with a layout made for another version", () => {

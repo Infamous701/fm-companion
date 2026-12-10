@@ -4,7 +4,7 @@ import icon from "../assets/fmc-icon.png";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { describeScan } from "../lib/scanBar";
-import { describeStartup, greeting } from "../lib/startup";
+import { describeStartup, GAME_FOUND_TEXT, GAME_WATCH_MS, greeting, welcomeGame } from "../lib/startup";
 import { loadJson, saveJson } from "../lib/persist";
 import { markSeen, tipOrder, TIPS } from "../lib/tips";
 import { useFocusTrap } from "../lib/useFocusTrap";
@@ -131,6 +131,25 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
 
   const scanView = describeScan(scan, { hasData: !welcome });
   const scanning = scan?.running === true;
+  // On the first-run welcome, while the game is not running, look for it every few seconds (the process list only).
+  const [gameUp, setGameUp] = useState<boolean | null>(null);
+  const game = welcomeGame({ lastKind: scan?.last?.kind, running: gameUp, scanning });
+  useEffect(() => {
+    if (!welcome || !game.watch) return;
+    let cancelled = false;
+    const look = () =>
+      api
+        .gameRunning()
+        .then((up) => !cancelled && setGameUp(up))
+        .catch(() => {});
+    const t = window.setInterval(look, GAME_WATCH_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(t);
+    };
+  }, [welcome, game.watch]);
+  // a new scan result starts the watch afresh
+  useEffect(() => setGameUp(null), [scan?.last]);
 
   return (
     <div
@@ -239,20 +258,25 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
               <p className="start-welcome-lead">To get started:</p>
               <ol>
                 <li>Start Football Manager and load a save.</li>
-                <li>Press Update below — reading a full save takes under a minute.</li>
+                <li>Press Update from the game below — reading a full save takes under a minute.</li>
               </ol>
-              {scanView && (
-                <p className={`start-status ${scanView.tone}`}>
-                  {scanView.text}
-                  {scanView.detail ? <span className="muted"> · {scanView.detail}</span> : null}
-                </p>
+              {game.found ? (
+                <p className="start-status ok">{GAME_FOUND_TEXT}</p>
+              ) : (
+                scanView && (
+                  <p className={`start-status ${scanView.tone}`}>
+                    {scanView.text}
+                    {scanView.detail ? <span className="muted"> · {scanView.detail}</span> : null}
+                  </p>
+                )
               )}
               {scanView?.progress !== undefined && <progress value={scanView.progress} max={1} aria-label="Scan progress" />}
               <div className="start-actions">
-                <button className="btn primary" onClick={rescan} disabled={scanning}>
+                {/* Update leads, except while the game is not running: then it could not read anything yet */}
+                <button className={game.lead === "update" ? "btn primary" : "btn quiet"} onClick={rescan} disabled={scanning}>
                   Update from the game
                 </button>
-                <button className="btn quiet" onClick={skip}>
+                <button className={game.lead === "continue" ? "btn primary" : "btn quiet"} onClick={skip}>
                   Continue without data
                 </button>
               </div>

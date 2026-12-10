@@ -157,11 +157,11 @@ pub fn finished(result: Result<ScanOutcome, anyhow::Error>, warnings: Vec<String
             let (kind, message) = match unavailable(&e) {
                 Some(Unavailable::GameNotRunning) => (
                     FinishKind::GameNotRunning,
-                    "Football Manager is not running. Showing the data from the last scan.".to_string(),
+                    "Football Manager is not running.".to_string(),
                 ),
                 Some(Unavailable::NoSaveLoaded) => (
                     FinishKind::NoSaveLoaded,
-                    "Football Manager is running but no save is loaded yet. Once your save is open, press Update. Showing the data from the last scan.".to_string(),
+                    "Football Manager is running but no save is loaded yet. Once your save is open, press Update from the game.".to_string(),
                 ),
                 None => (FinishKind::Failed, format!("The scan failed and nothing was changed: {e:#}")),
             };
@@ -252,7 +252,8 @@ mod tests {
     fn a_game_that_is_not_running_is_not_an_error() {
         let f = finished(Err(anyhow::Error::new(MemError::ProcessNotFound("fm.exe".into()))), vec![]);
         assert_eq!(f.kind, FinishKind::GameNotRunning);
-        assert!(f.message.contains("not running") && f.message.contains("last scan"));
+        // The message says only what happened; the window adds "Showing the last scan." when there is one.
+        assert_eq!(f.message, "Football Manager is not running.");
     }
 
     #[test]

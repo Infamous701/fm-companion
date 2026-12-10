@@ -1,7 +1,7 @@
 // What the start screen shows while the app opens: which steps are done, whether the app is ready, and whether
 // there is no game data yet (a first run, so the screen turns into a welcome). Pure, so it is unit-tested.
 
-import type { AppSummary, ScanStatus } from "../bindings";
+import type { AppSummary, ScanFinished, ScanStatus } from "../bindings";
 import { formatDate } from "./format";
 import { describeScan } from "./scanBar";
 
@@ -52,4 +52,26 @@ export function describeStartup(input: {
     empty: summary !== null && summary.summary.people === 0,
     scanLine: describeScan(scan)?.short ?? (scan?.running ? "Scanning the game" : null),
   };
+}
+
+/** How often the first-run welcome looks for the game while it is not running. */
+export const GAME_WATCH_MS = 3000;
+
+/** The line the welcome shows once the game has started, before anything has been read. */
+export const GAME_FOUND_TEXT = "Football Manager is running. Load your save, then press Update from the game.";
+
+/**
+ * The first-run welcome and the game: while the last check found Football Manager not running, the welcome watches
+ * for it (`watch`) and leads with "Continue without data", since Update can't read anything yet; once the game is
+ * seen (`found`) it says to load a save and leads with Update again. Any other state leads with Update.
+ */
+export function welcomeGame(input: {
+  lastKind: ScanFinished["kind"] | undefined;
+  /** What the last look at the process list said; null before the first look. */
+  running: boolean | null;
+  scanning: boolean;
+}): { watch: boolean; found: boolean; lead: "update" | "continue" } {
+  const notRunning = !input.scanning && input.lastKind === "game_not_running";
+  const found = notRunning && input.running === true;
+  return { watch: notRunning && !found, found, lead: notRunning && !found ? "continue" : "update" };
 }

@@ -217,6 +217,13 @@ async fn update_install(app: tauri::AppHandle) -> Result<bool, String> {
 
 /// The licences of the open-source software built into the app (`THIRD-PARTY-NOTICES.txt`, written by
 /// `scripts/third-party-notices.mjs`), for Settings > Help & About.
+/// Whether Football Manager is running, from the list of running programs only: the game is not opened or read.
+/// The first-run welcome asks every few seconds, so it can say "load your save" once the game starts.
+#[tauri::command]
+fn game_running() -> bool {
+    fm_sync::game_running(fm_sync::scan::DEFAULT_PROCESS)
+}
+
 #[tauri::command]
 fn third_party_notices() -> &'static str {
     include_str!("../THIRD-PARTY-NOTICES.txt")
@@ -867,6 +874,7 @@ pub fn run() {
             open_issues,
             open_log_folder,
             third_party_notices,
+            game_running,
             update_check,
             update_install,
             layout_status_cmd,
