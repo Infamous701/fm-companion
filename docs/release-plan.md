@@ -19,7 +19,9 @@ app carries the third-party licences (Settings > Help & About > Open-source lice
 4. Pick the first version (e.g. `0.9.0-beta.1`), set it in `tauri.conf.json`, tag it, publish the draft release,
    then list it in `site/src/data/releases.json` with a changelog entry (Phase 3's release flow). That first run
    also creates `/updates/latest.json`; the updater with `installMode: currentUser` is proven by the second release.
-5. Rewrite `README.md` for players (Phase 3), and keep the website's copy and FAQ true of the release.
+5. Done 2026-12-10: `README.md` rewritten for players (pitch, features, safety, getting started, feedback, then
+   developers, credits, licence). When the first beta ships, replace its "The first beta is on its way" line, and keep
+   it, the website's copy and the FAQ true of the release.
 6. Optional: scan the real `fm-companion.db` with 27.2.
 
 Kept, the user's choice (2026-12-09): the website screenshots show real player photos and club, league and nation
@@ -154,7 +156,7 @@ replacing anything; recording the DLL's size or hash in a layout, since Steam an
     accepted licences in `licenses/about.toml`, all permissive plus MPL-2.0 for five Tauri crates used unmodified;
     the app's npm production packages, including the OFL fonts; FMSuperScout's MIT notice), shown in the app and
     rebuilt by `release.yml`. The website's footer credits its OFL fonts and links the source.
-  - Rewrite `README.md` for end users: feature overview, screenshots, download link, quick-start guide, FAQ (read-only memory safety, SmartScreen, save locations, game updates), and preserve credits for FMSuperScout, tdg6661, and edgardavids8.
+  - Done 2026-12-10: rewrite `README.md` for end users: feature overview, screenshots, download link, quick-start guide, FAQ (read-only memory safety, SmartScreen, save locations, game updates), and preserve credits for FMSuperScout, tdg6661, and edgardavids8.
 - [ ] **Supportability & issue triage**
   - [x] Add a **"Copy diagnostics"** / **"Open log folder"** action in the UI (app version, layout ID, game version, recent log lines — no personal data) for bug reports. Built 2026-12-09: Settings > Help & About (Report a bug opens the bug form with the versions filled in and copies the diagnostics; Copy; Open folder; a "What is copied" preview). `app/src-tauri/src/diagnostics.rs` leaves out the Windows user name, the home folder and the save's name.
   - [x] Add GitHub Issue templates (Bug report, New FM patch / layout request, Feature request) and PR template (added 2026-12-07 in `.github/ISSUE_TEMPLATE/` and `.github/pull_request_template.md`; replaced 2026-12-09 by the feedback repo's newer forms, which the app's Report a bug fills in by field id).
