@@ -3,3 +3,4 @@ dist/
 .astro/
 src/data/downloads.generated.json
 public/download/
+.wrangler/
