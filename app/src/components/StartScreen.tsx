@@ -239,7 +239,7 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
               <p className="start-welcome-lead">To get started:</p>
               <ol>
                 <li>Start Football Manager and load a save.</li>
-                <li>Press Update below — reading a full save takes under a minute.</li>
+                <li>Press Update from the game below — reading a full save takes under a minute.</li>
               </ol>
               {scanView && (
                 <p className={`start-status ${scanView.tone}`}>
