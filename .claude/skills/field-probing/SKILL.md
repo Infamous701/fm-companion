@@ -39,3 +39,4 @@ cargo run --release -p fm-cli -- raw-attributes ...
 2. Keep the new key in `unverified_keys` until it has been checked against multiple real in-game profiles (including edge cases like free agents, youth/B-team, women's teams, or national teams as applicable).
 3. Add a unit test in `crates/fm-scan` using fake memory (`fm-memory::fake`) to lock in the decoding logic.
 4. Document what was checked, how it was checked, and any remaining caveats in `docs/verification.md`.
+5. Regenerate the fields list: `node scripts/fields-doc.mjs` (CI fails when `docs/fields.md` is stale).

@@ -45,4 +45,5 @@ Compare counts and sample records between `fm-companion.db` and `$copy` using `f
 
 1. Add or update the exact-match layout file in `layouts/` (e.g., `layouts/fm27-<ver>.json`) with a clear `source` note describing how it was checked.
 2. Record what was verified (and anything left unverified) in `docs/verification.md`.
-3. Only after verification passes, run a normal scan into `fm-companion.db`.
+3. Regenerate the fields list: `node scripts/fields-doc.mjs` (CI fails when `docs/fields.md` is stale).
+4. Only after verification passes, run a normal scan into `fm-companion.db`.

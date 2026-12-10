@@ -17,7 +17,8 @@ The memory offsets in `layouts/` come from:
 - **tdg6661**, whose Cheat Engine tables FMSuperScout's offsets credit.
 
 The FM27 offsets used have been checked against a running game; what was checked, and how, is in
-`docs/verification.md`. The scanner code here is new Rust code; no encoded Cheat Engine script was
+`docs/verification.md`; every field read, with its offset and whether it is checked, is listed in
+`docs/fields.md` (generated from the layouts). The scanner code here is new Rust code; no encoded Cheat Engine script was
 decoded or decompiled.
 
 The base list of each role's key and preferable attributes (`roles/fm27.json`) comes from:

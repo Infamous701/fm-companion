@@ -48,6 +48,8 @@ jobs:
               - 'layouts/**'
               - 'models/**'
               - 'roles/**'
+              - 'scripts/fields-doc.mjs'
+              - 'docs/fields.md'
               - '.github/workflows/ci.yml'
 
   frontend:
@@ -97,6 +99,10 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: 0
     steps:
       - uses: actions/checkout@v7
+
+      # docs/fields.md is generated from layouts/ and db/; fail fast when it was not regenerated.
+      - name: Fields doc is up to date
+        run: node scripts/fields-doc.mjs --check
 
       # Tauri's build script expects app/dist to exist; reuse the frontend build artifact.
       - name: Download built frontend
