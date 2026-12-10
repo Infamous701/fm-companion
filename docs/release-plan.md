@@ -15,13 +15,16 @@ app carries the third-party licences (Settings > Help & About > Open-source lice
    publish) is git-ignored and gone from the history; the repo was recreated under the same name, since GitHub keeps
    every pull request's commits (PRs #1 to #10 went with it). The private archive still has it.
 2. Done 2026-12-10: `Infamous701/fm-companion-feedback` is archived; its README points here.
-3. Clean-machine smoke test (Phase 1), including the Start Menu, taskbar and Add/Remove Programs icons.
-4. Pick the first version (e.g. `0.9.0-beta.1`), set it in `tauri.conf.json`, tag it, publish the draft release,
-   then list it in `site/src/data/releases.json` with a changelog entry (Phase 3's release flow). That first run
-   also creates `/updates/latest.json`; the updater with `installMode: currentUser` is proven by the second release.
+3. Clean-machine smoke test (Phase 1), including the Start Menu, taskbar and Add/Remove Programs icons. In progress:
+   a tester without FM27 installed a dry-run build on 2026-12-10 (install and first open worked; the welcome's wording
+   was fixed in #7); still to do with FM27: reading a save, Squad, photos, reopen.
+4. Done 2026-12-10: `0.9.0-beta.1` set (#8), tagged, published as a prerelease and listed in
+   `site/src/data/releases.json` with its changelog entry; that created `/updates/latest.json`. Still to prove: the
+   in-app update from the website with `installMode: currentUser`, when `0.9.0-beta.2` is released (a tester keeps
+   beta.1 installed from the Download page and confirms it offers and installs beta.2 without an admin prompt).
 5. Done 2026-12-10: `README.md` rewritten for players (pitch, features, safety, getting started, feedback, then
-   developers, credits, licence). When the first beta ships, replace its "The first beta is on its way" line, and keep
-   it, the website's copy and the FAQ true of the release.
+   developers, credits, licence). Its status line names the current beta; keep it, the website's copy and
+   the FAQ true of each release.
 6. Optional: scan the real `fm-companion.db` with 27.2.
 
 Kept, the user's choice (2026-12-09): the website screenshots show real player photos and club, league and nation
