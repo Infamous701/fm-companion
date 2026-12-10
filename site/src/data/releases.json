@@ -1,3 +1,4 @@
 [
+  { "version": "0.9.0-beta.2", "date": "2026-12-10", "prerelease": true, "fm": "FM27 27.0–27.2" },
   { "version": "0.9.0-beta.1", "date": "2026-12-10", "prerelease": true, "fm": "FM27 27.0–27.2" }
 ]
