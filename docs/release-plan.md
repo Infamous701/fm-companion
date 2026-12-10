@@ -54,6 +54,9 @@ logos from the user's installed graphics packs.
   - Left: the icons in the Start Menu, taskbar and Add/Remove Programs after installing; bump the version from `0.1.0`
     when cutting the first beta.
 - [ ] **Clean-machine smoke test**
+  - Get a test installer without tagging: Actions → Release → Run workflow with "dry run" ticked (the default). The run
+    keeps the signed `-setup.exe` and `SHA256SUMS.txt` as a download on its page for 14 days (artifact
+    `fm-companion-installer-<commit>`; downloading needs a GitHub sign-in, so pass the file on to testers).
   - Install and run the packaged `.exe` on a clean Windows environment (or Windows Sandbox / VM) with no Rust, Node, or repo files present:
     - First launch with FM closed → clean empty state, no errors.
     - Launch with FM27 running → scan completes, DB created in app data dir, restart loads previous scan cleanly.

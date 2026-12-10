@@ -102,6 +102,19 @@ jobs:
             Get-Content "SHA256SUMS.txt"
           }
 
+      # A dry run keeps its installer as a download on the run's page (signed-in GitHub users only),
+      # for testing a build before anything is tagged or published, e.g. the clean-machine smoke test.
+      - name: Keep the dry-run installer
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run
+        uses: actions/upload-artifact@v7
+        with:
+          name: fm-companion-installer-${{ github.sha }}
+          path: |
+            target/release/bundle/nsis/*-setup.exe
+            SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload checksums to draft release
         if: github.event_name == 'push' || !inputs.dry_run
         shell: pwsh
