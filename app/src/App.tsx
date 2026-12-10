@@ -10,6 +10,7 @@ import { CompareTraySheet } from "./components/CompareTray";
 import { CloseConfirm } from "./components/CloseConfirm";
 import { describeScan } from "./lib/scanBar";
 import { VersionBanner } from "./components/VersionBanner";
+import { ManagerBanner } from "./components/ManagerBanner";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { updates } from "./lib/appUpdates";
 import { loadAutoCheck, shouldCheckAtStart } from "./lib/updates";
@@ -141,6 +142,8 @@ function Shell() {
           </button>
         </div>
       )}
+
+      {problem?.managers && <ManagerBanner text={problem.text} managers={problem.managers} onRetry={rescan} />}
 
       {problem?.technical !== undefined && <VersionBanner text={problem.text} technical={problem.technical} onRetry={rescan} />}
 

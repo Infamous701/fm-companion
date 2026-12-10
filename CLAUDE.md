@@ -41,6 +41,12 @@ staff and clubs. Windows first, Mac later.
   loading), whatever the version; one that cannot read the game (players but no clubs, or any read failure with a
   nearest-match layout) is `UnreadableVersion`: an amber "New game version" banner in plain words, with Details and Copy
   for the technical reason (`components/VersionBanner.tsx`, `ScanFinished.detail`); nothing is written.
+  A save where no single human manager has a club (the user between jobs, or several human managers) is
+  `ChooseManager` (`fm-sync` `ManagerUnknown`, `pick_manager`): nothing is written, and an amber banner
+  (`components/ManagerBanner.tsx`; on a first run, the welcome screen's buttons in place of Update) has one "I'm <name>"
+  button per manager (`ScanFinished.managers`); a click stores the name in the `scan.save` setting and scans again
+  (`scan_as_manager`). A stored name that is not in the loaded save is passed over for the only manager with a club,
+  with a warning. With no club the Squad screen says so (`NO_CLUB_TEXT`) and Players, Staff and Clubs work as usual.
 - Verification status is in `docs/verification.md` and in the layout files (`verified`,
   `unverified_keys`, `_note`). Only the FM27 layout has been checked; FM26 has not.
 - Milestone 1 is closed: the user ended the spot-check at 5 people on 2026-11-10 (1 match, 4 explained

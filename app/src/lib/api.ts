@@ -203,6 +203,8 @@ export const api = {
   /** Closes the app directly from the borderless startup / welcome window. */
   closeSplash: () => call<void>("close_splash"),
   scanStart: () => call<boolean>("scan_start"),
+  /** Remembers `name` as the user's manager (the scan could not tell whose save it is) and scans again. */
+  scanAsManager: (name: string) => call<boolean>("scan_as_manager", { name }),
   /** Ask before the window closes (on), or stop asking. */
   closeGuardSet: (on: boolean) => call<void>("close_guard_set", { on }),
   /** The "Close FM Companion?" question is on screen, so the close waits for the user. */

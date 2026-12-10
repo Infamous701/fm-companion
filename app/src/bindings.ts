@@ -102,9 +102,13 @@ layout_exact: boolean | null,
 /**
  * The technical reason behind a plain message, for a bug report (an unreadable game version).
  */
-detail: string | null, };
+detail: string | null, 
+/**
+ * The save's human managers, for the window to ask which one is the user (`ChooseManager`); empty otherwise.
+ */
+managers: Array<string>, };
 
-export type FinishKind = "done" | "game_not_running" | "no_save_loaded" | "unreadable_version" | "failed";
+export type FinishKind = "done" | "game_not_running" | "no_save_loaded" | "unreadable_version" | "choose_manager" | "failed";
 
 export type PhotosSource = "chosen" | "environment" | "automatic" | "none";
 

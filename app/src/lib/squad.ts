@@ -9,8 +9,9 @@ import { addMonths } from "./quick";
 import { formatDate } from "./format";
 import { teamTypeName } from "./teamType";
 
-/** Where the screen says the club is not known (the same sentence as the My team quick filter). */
-export const NO_CLUB_TEXT = "Your club is not known: the latest scan found no club for your manager";
+/** Where the screen says the manager has no club (the My team quick filter says the first part). */
+export const NO_CLUB_TEXT =
+  "Your manager has no club in this save, so there is no squad to show. Players, Staff and Clubs work as usual; this screen fills in once you take a job and scan again";
 
 /** The scan could not tell the tactic and gave no reason (the store always gives one; this is the fallback). */
 export const NO_TACTIC_TEXT = "Your tactic has not been read yet: with your save loaded in FM, press Update.";

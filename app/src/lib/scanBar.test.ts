@@ -15,6 +15,7 @@ const finished = (over: Partial<ScanFinished>): ScanFinished => ({
   layout_id: "fm27-27.1",
   layout_exact: true,
   detail: null,
+  managers: [],
   ...over,
 });
 
@@ -59,6 +60,16 @@ describe("scan bar", () => {
     expect(off).toMatchObject({ tone: "info", short: "FM is not running", text: "FM is not running.", detail: "Showing the last scan.", canUpdate: true });
     const bad = describeScan({ ...idle, last: finished({ kind: "failed", message: "boom" }) })!;
     expect(bad).toMatchObject({ tone: "problem", short: "Scan failed", text: "boom" });
+  });
+
+  it("asks which manager is the user when the scan cannot tell whose save it is", () => {
+    const managers = ["(Infamous5667)", "G Infamous"];
+    const v = describeScan({ ...idle, last: finished({ kind: "choose_manager", message: "None has a club.", managers }) })!;
+    expect(v).toMatchObject({ tone: "warn", short: "Which manager are you?", text: "None has a club.", managers, canUpdate: true });
+    expect(v.technical).toBeUndefined();
+    expect(v.warning).toBeUndefined();
+    // no other outcome offers managers
+    expect(describeScan({ ...idle, last: finished({ kind: "failed", message: "boom" }) })!.managers).toBeUndefined();
   });
 
   it("says nothing about a last scan on a first run, when nothing has been read yet", () => {

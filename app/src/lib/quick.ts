@@ -83,14 +83,14 @@ export const QUICK_FILTERS: QuickFilter[] = [
     id: "mine",
     label: "My team",
     hint: "Players under contract at your club, in all its teams",
-    unavailable: "Your club is not known: the latest scan found no club for your manager",
+    unavailable: "Your manager has no club in this save",
     filters: (c) => (c.myClubUid === null ? null : [{ field: "club_uid", op: "eq", value: c.myClubUid }]),
   },
   {
     id: "exclude-my-team",
     label: "Exclude my team",
     hint: "Players not under contract at your club (including free agents)",
-    unavailable: "Your club is not known: the latest scan found no club for your manager",
+    unavailable: "Your manager has no club in this save",
     filters: (c) => (c.myClubUid === null ? null : [{ field: "club_uid", op: "ne", value: c.myClubUid }]),
   },
   {

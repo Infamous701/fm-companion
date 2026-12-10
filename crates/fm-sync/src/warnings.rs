@@ -46,10 +46,10 @@ pub fn save_name(problems: &[String]) -> ScanWarning {
 }
 
 /// The manager chosen in the settings is not in this save (`found`: the human managers that are).
-pub fn manager_not_found(name: &str, found: &str) -> ScanWarning {
+pub fn manager_not_found(name: &str, used: &str) -> ScanWarning {
     ScanWarning::new(
-        format!("No manager called \"{name}\" is in this save, so the scan was saved without your club. Check the manager name in Settings."),
-        format!("human managers found: {found}"),
+        format!("No manager called \"{name}\" is in this save, so it was read as {used}'s, the only human manager with a club."),
+        format!("chosen manager {name:?} not found; used {used:?}"),
     )
 }
 
@@ -84,7 +84,7 @@ mod tests {
         vec![
             game_date(false, &["clock.current: cannot read X + 0x10".into()]).unwrap(),
             save_name(&["save.name: cannot read the string at X + 0x28".into()]),
-            manager_not_found("Jo", "\"Ann\""),
+            manager_not_found("Jo", "Ann"),
             save_adopted("Ann", "My career"),
             season_stats("cannot read C:\\x.cmt: not found"),
             tactic_not_stored("database is locked"),

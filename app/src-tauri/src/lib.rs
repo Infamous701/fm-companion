@@ -781,6 +781,14 @@ fn scan_start(app: tauri::AppHandle) -> bool {
     start_scan(&app, false)
 }
 
+/// Remembers `name` as the user's manager (when the scan could not tell whose save it is) and scans again;
+/// `false` if a scan is already running.
+#[tauri::command]
+fn scan_as_manager(app: tauri::AppHandle, state: tauri::State<AppState>, name: String) -> Result<bool, String> {
+    with_store(&state, |s| db(s.setting_set(sync::SAVE_SETTING, &name)))?;
+    Ok(start_scan(&app, false))
+}
+
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -928,6 +936,7 @@ pub fn run() {
             setting_set,
             scan_status,
             scan_start,
+            scan_as_manager,
             close_guard_set,
             close_guard_answered,
             close_confirmed,

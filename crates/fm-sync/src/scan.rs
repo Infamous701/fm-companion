@@ -177,6 +177,29 @@ impl std::fmt::Display for UnreadableVersion {
 
 impl std::error::Error for UnreadableVersion {}
 
+/// The scan's error when it cannot tell whose save this is: no single human manager has a club (an unemployed
+/// manager, or several human managers), and no manager was chosen. `managers` are the human managers' names, so the
+/// app can ask which one is the user; `employed` is how many of them have a club. Nothing is written.
+#[derive(Debug)]
+pub struct ManagerUnknown {
+    pub managers: Vec<String>,
+    pub employed: usize,
+}
+
+impl std::fmt::Display for ManagerUnknown {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let names = self.managers.iter().map(|n| format!("\"{n}\"")).collect::<Vec<_>>().join(", ");
+        write!(
+            f,
+            "cannot tell which save this is: the human managers are {} and {} of them have a club. Choose your manager (--save \"<name>\" on the command line)",
+            if names.is_empty() { "none".to_string() } else { names },
+            self.employed
+        )
+    }
+}
+
+impl std::error::Error for ManagerUnknown {}
+
 /// The short IDs (`person + 0x8`) of the players under contract at the user's club.
 fn my_players(data: &fm_store::ScanData, my_club: Option<u32>) -> HashSet<u32> {
     let Some(club) = my_club else {
@@ -538,30 +561,32 @@ pub fn db_mb(path: &Path) -> f64 {
 }
 
 /// The save's manager name and their club, and a warning if `wanted` is not among the managers.
-/// With `wanted`, that name; otherwise the single human manager who has a job.
 fn choose_save(
     staff: &[(StaffRecord, Option<ContractInfo>)],
     wanted: Option<&str>,
 ) -> Result<(String, Option<u32>, Option<ScanWarning>)> {
-    let managers: Vec<&(StaffRecord, Option<ContractInfo>)> =
-        staff.iter().filter(|(s, _)| s.kind == "human_manager").collect();
-    let club = |m: &(StaffRecord, Option<ContractInfo>)| m.1.as_ref().and_then(|c| c.club_uid);
-    let names = || managers.iter().map(|(s, _)| format!("\"{}\"", s.name)).collect::<Vec<_>>().join(", ");
+    let managers: Vec<(String, Option<u32>)> = staff
+        .iter()
+        .filter(|(s, _)| s.kind == "human_manager")
+        .map(|(s, c)| (s.name.clone(), c.as_ref().and_then(|c| c.club_uid)))
+        .collect();
+    pick_manager(&managers, wanted)
+}
 
-    if let Some(name) = wanted {
-        let found = managers.iter().find(|(s, _)| s.name == name);
-        let warning = found.is_none().then(|| warnings::manager_not_found(name, &names()));
-        return Ok((name.to_string(), found.and_then(|m| club(m)), warning));
+/// The human manager whose save this is, from (name, club) pairs: `wanted` when it is one of them; otherwise the
+/// single one with a club (a remembered name from another career must not hide the right one), with a warning that
+/// `wanted` was not found. With neither, [`ManagerUnknown`], so the app can ask.
+fn pick_manager(managers: &[(String, Option<u32>)], wanted: Option<&str>) -> Result<(String, Option<u32>, Option<ScanWarning>)> {
+    if let Some((name, club)) = wanted.and_then(|w| managers.iter().find(|(n, _)| n == w)) {
+        return Ok((name.clone(), *club, None));
     }
-    let employed: Vec<&&(StaffRecord, Option<ContractInfo>)> =
-        managers.iter().filter(|m| club(m).is_some()).collect();
+    let employed: Vec<&(String, Option<u32>)> = managers.iter().filter(|(_, c)| c.is_some()).collect();
     match employed.as_slice() {
-        [one] => Ok((one.0.name.clone(), club(one), None)),
-        _ => bail!(
-            "cannot tell which save this is: the human managers are {} and {} of them have a club. Choose the save by your manager's name (--save \"<name>\" on the command line, or in the app's settings)",
-            if managers.is_empty() { "none".to_string() } else { names() },
-            employed.len()
-        ),
+        [(name, club)] => {
+            let warning = wanted.map(|w| warnings::manager_not_found(w, name));
+            Ok((name.clone(), *club, warning))
+        }
+        _ => Err(ManagerUnknown { managers: managers.iter().map(|(n, _)| n.clone()).collect(), employed: employed.len() }.into()),
     }
 }
 
@@ -816,6 +841,35 @@ fn to_scan_data(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn managers() -> Vec<(String, Option<u32>)> {
+        vec![("(Infamous5667)".into(), None), ("G Infamous".into(), None)]
+    }
+
+    #[test]
+    fn with_no_manager_at_a_club_the_scan_asks_which_one_is_the_user() {
+        let e = pick_manager(&managers(), None).unwrap_err();
+        let u = crate::manager_unknown(&e).expect("a ManagerUnknown");
+        assert_eq!(u.managers, ["(Infamous5667)", "G Infamous"]);
+        assert_eq!(u.employed, 0);
+        // a remembered name from another career does not answer it
+        assert!(crate::manager_unknown(&pick_manager(&managers(), Some("Someone Else")).unwrap_err()).is_some());
+    }
+
+    #[test]
+    fn a_chosen_manager_is_used_even_without_a_club() {
+        let (name, club, warning) = pick_manager(&managers(), Some("G Infamous")).unwrap();
+        assert_eq!((name.as_str(), club, warning.is_none()), ("G Infamous", None, true));
+    }
+
+    #[test]
+    fn a_chosen_name_not_in_this_save_falls_back_to_the_manager_with_a_club() {
+        let m = vec![("Jo".to_string(), Some(676)), ("Ann".to_string(), None)];
+        let (name, club, warning) = pick_manager(&m, Some("G Infamous")).unwrap();
+        assert_eq!((name.as_str(), club), ("Jo", Some(676)));
+        assert!(warning.unwrap().text.contains("G Infamous"));
+        assert_eq!(pick_manager(&m, None).unwrap().0, "Jo");
+    }
 
     #[test]
     fn the_adoption_warning_names_both_careers_and_what_moved() {
