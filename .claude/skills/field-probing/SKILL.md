@@ -9,7 +9,7 @@ All memory inspection is strictly read-only. Never write to game memory, never i
 
 ## 1. Check Existing References First
 
-- `docs/field-map.xlsx` — known vs. unmapped game fields (local only, git-ignored; never commit it).
+- `docs/field-map.xlsx`, if present: a local extraction of tdg6661's FMCET Cheat Engine table (known vs. unmapped game fields). Not published and git-ignored; never commit it. Without it, start from the layouts and `docs/verification.md`.
 - `layouts/fm27-*.json` — existing offsets, `class_names` (MSVC RTTI), `abi`, `verified`, and `unverified_keys`.
 - `docs/verification.md` — what has already been verified against the game.
 - Published clean-room reference: FMSuperScout (`core/Fields.cs`, MIT).

@@ -239,7 +239,7 @@
       "offset": "0x10",
       "type": "u8_block_x5",
       "verified": false,
-      "_note": "Staff attributes the field map types as 'FM Attribute' (stored on a 0-100 scale like player attributes). Key offsets are relative to 0x10; the absolute offsets are in docs/field-map.xlsx. Matched by label, not yet checked against a running game.",
+      "_note": "Staff attributes the field map types as 'FM Attribute' (stored on a 0-100 scale like player attributes). Key offsets are relative to 0x10 (the FMCET table lists them as absolute offsets). Matched by label, not yet checked against a running game.",
       "keys": {
         "determination": "0xD",
         "gk_shot_stopping": "0x1B",

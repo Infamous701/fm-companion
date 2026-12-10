@@ -14,7 +14,9 @@ The design rests on five decisions:
 - **Offsets are data, not code.** Each game version has a layout file. A game patch means a new file, not a new build.
 - **Read-only.** The scanner never writes to the game. "Open in FM" sends keystrokes to the game window and is the only feature that acts on the game.
 
-The field names in this doc follow `FM_memory_field_map.xlsx`. Only fields marked Known there are in milestone 1.
+The field names in this doc follow tdg6661's FMCET Cheat Engine table (a local extraction of it was used while
+building milestone 1; it is not published, since the table is not ours to redistribute). Only fields with known
+offsets there are in milestone 1.
 
 ## Architecture
 
@@ -56,7 +58,6 @@ fm-companion/
     schema.sql               Version 1 schema
     migrations/
   docs/
-    field-map.xlsx           Reference extracted from the Cheat Engine table (local only, git-ignored)
     repin-guide.md           How to verify offsets after a game patch
   .github/workflows/         ci.yml runs the tests on Windows (built, #25); build and release for Windows and Mac not yet
 ```
