@@ -20,9 +20,8 @@ app carries the third-party licences (Settings > Help & About > Open-source lice
    was fixed in #7); still to do with FM27: reading a save, Squad, photos, reopen.
 4. Done 2026-12-10: `0.9.0-beta.1` set (#8), tagged, published as a prerelease and listed in
    `site/src/data/releases.json` with its changelog entry; that created `/updates/latest.json`. `0.9.0-beta.2` (the new
-   icon) released and listed the same way on 2026-12-10 (#11). Still to prove: the in-app update from the website with
-   `installMode: currentUser` (a tester keeps beta.1 installed from the Download page and confirms it offers and
-   installs beta.2 without an admin prompt).
+   icon) released and listed the same way on 2026-12-10 (#11, #12). The in-app update from the website is proven: on
+   2026-12-10 a tester with beta.1 installed from the Download page was offered beta.2 and updated to it in the app.
 5. Done 2026-12-10: `README.md` rewritten for players (pitch, features, safety, getting started, feedback, then
    developers, credits, licence). Its status line names the current beta; keep it, the website's copy and
    the FAQ true of each release.
@@ -78,8 +77,8 @@ logos from the user's installed graphics packs.
 - [x] **GitHub Releases workflow (`.github/workflows/release.yml`)** (added 2026-12-07)
   - Triggers on version tags (`v*`) and manual `workflow_dispatch` (with `dry_run` option).
   - Builds the Windows NSIS installer via `tauri-apps/tauri-action@v1` and publishes it (with its updater `.sig`) + `SHA256SUMS.txt` to a draft GitHub Release.
-- [x] **In-app auto-updater (`tauri-plugin-updater`)** (built 2026-12-09; rehearsed end to end locally 2026-12-09, not yet
-  through the website)
+- [x] **In-app auto-updater (`tauri-plugin-updater`)** (built 2026-12-09; rehearsed end to end locally 2026-12-09; proven
+  through the website 2026-12-10, a tester updating 0.9.0-beta.1 to beta.2)
   - Local rehearsal (2026-12-09, FM 27.2 out that day): signed test builds 0.1.1 (no 27.2 layout) -> 0.1.2 (`fm27-27.2`)
     -> 0.1.3 (fixes below), each built with `--config` setting `version` and pointing `plugins.updater.endpoints` at a
     Node server on `http://127.0.0.1:8765` (`dangerousInsecureTransportProtocol`, test builds only) that served a
@@ -91,7 +90,7 @@ logos from the user's installed graphics packs.
     only when the last scan used the same game version and layout, `same_reader` in `fm-sync`).
   - The rehearsal builds used `nsis.installMode: both`, whose installer asks for the highest rights, so an admin user
     got a UAC prompt on every update. Switched to `currentUser` on 2026-12-09 (the user's choice), so updates need no
-    prompt; not yet rehearsed with it.
+    prompt; the first `currentUser` update was a tester going from beta.1 to beta.2 on 2026-12-10, and it worked.
   - No `.msi` (dropped 2026-12-09, the user's choice): WiX installs for all users in Program Files, but the updater
     always runs the NSIS `.exe` (the manifest has only its signature), so an MSI install would have gained a second,
     per-user copy on its first update. The app builds, the release workflow and the website offer only the `-setup.exe`;
