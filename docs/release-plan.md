@@ -17,7 +17,10 @@ app carries the third-party licences (Settings > Help & About > Open-source lice
 2. Done 2026-12-10: `Infamous701/fm-companion-feedback` is archived; its README points here.
 3. Clean-machine smoke test (Phase 1), including the Start Menu, taskbar and Add/Remove Programs icons. In progress:
    a tester without FM27 installed a dry-run build on 2026-12-10 (install and first open worked; the welcome's wording
-   was fixed in #7); still to do with FM27: reading a save, Squad, photos, reopen.
+   was fixed in #7). With FM27 on 2026-12-10 (beta.2): the app read the save while the game was running, reopened
+   cleanly, some screens were tried, and Report a bug opened the issue form (nothing was filed). The tester had no
+   photo pack, so players showed the silhouette, as designed. Still open: photos with a pack, the Squad screen, the
+   icons, and the edge cases listed in Phase 1.
 4. Done 2026-12-10: `0.9.0-beta.1` set (#8), tagged, published as a prerelease and listed in
    `site/src/data/releases.json` with its changelog entry; that created `/updates/latest.json`. `0.9.0-beta.2` (the new
    icon) released and listed the same way on 2026-12-10 (#11, #12). The in-app update from the website is proven: on
@@ -63,6 +66,8 @@ logos from the user's installed graphics packs.
   - Install and run the packaged `.exe` on a clean Windows environment (or Windows Sandbox / VM) with no Rust, Node, or repo files present:
     - First launch with FM closed → clean empty state, no errors.
     - Launch with FM27 running → scan completes, DB created in app data dir, restart loads previous scan cleanly.
+    - Done 2026-12-10 by a tester (beta.2): first launch with FM closed, a scan with FM27 running, reopening, Report a
+      bug, and a missing photo pack (silhouettes). Photos from a pack, the Squad screen and the icons are not checked.
     - Verify edge cases: OneDrive-redirected `Documents` folder, FM running as administrator, Steam vs. Epic vs. Xbox/Game Pass saves, missing photo pack.
 
 ---
