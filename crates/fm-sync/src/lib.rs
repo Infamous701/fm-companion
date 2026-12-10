@@ -35,6 +35,21 @@ pub fn unavailable(err: &anyhow::Error) -> Option<Unavailable> {
     })
 }
 
+/// Whether a process named `process` (the game, [`scan::DEFAULT_PROCESS`]) is running, from the list of running
+/// programs only: nothing is opened or read. Always `false` off Windows.
+pub fn game_running(process: &str) -> bool {
+    #[cfg(windows)]
+    {
+        use fm_memory::MemError;
+        matches!(fm_memory::find_pid(process), Ok(_) | Err(MemError::MultipleProcesses { .. }))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = process;
+        false
+    }
+}
+
 /// `Some` if `err` (from [`run_scan`]) means this app cannot read the running game's version.
 pub fn unreadable_version(err: &anyhow::Error) -> Option<&scan::UnreadableVersion> {
     err.chain().find_map(|cause| cause.downcast_ref::<scan::UnreadableVersion>())
@@ -43,6 +58,11 @@ pub fn unreadable_version(err: &anyhow::Error) -> Option<&scan::UnreadableVersio
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_program_that_is_not_running_is_not_found() {
+        assert!(!game_running("fm-companion-no-such-program.exe"));
+    }
     use anyhow::Context;
     use fm_memory::MemError;
 
