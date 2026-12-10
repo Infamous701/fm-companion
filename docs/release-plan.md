@@ -19,9 +19,10 @@ app carries the third-party licences (Settings > Help & About > Open-source lice
    a tester without FM27 installed a dry-run build on 2026-12-10 (install and first open worked; the welcome's wording
    was fixed in #7); still to do with FM27: reading a save, Squad, photos, reopen.
 4. Done 2026-12-10: `0.9.0-beta.1` set (#8), tagged, published as a prerelease and listed in
-   `site/src/data/releases.json` with its changelog entry; that created `/updates/latest.json`. Still to prove: the
-   in-app update from the website with `installMode: currentUser`, when `0.9.0-beta.2` is released (a tester keeps
-   beta.1 installed from the Download page and confirms it offers and installs beta.2 without an admin prompt).
+   `site/src/data/releases.json` with its changelog entry; that created `/updates/latest.json`. `0.9.0-beta.2` (the new
+   icon) released and listed the same way on 2026-12-10 (#11). Still to prove: the in-app update from the website with
+   `installMode: currentUser` (a tester keeps beta.1 installed from the Download page and confirms it offers and
+   installs beta.2 without an admin prompt).
 5. Done 2026-12-10: `README.md` rewritten for players (pitch, features, safety, getting started, feedback, then
    developers, credits, licence). Its status line names the current beta; keep it, the website's copy and
    the FAQ true of each release.
