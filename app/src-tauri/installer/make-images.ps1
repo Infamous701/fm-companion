@@ -1,11 +1,12 @@
-# Draws the NSIS installer's header (150x57) and sidebar (164x314) images from the app icon.
+# Draws the NSIS installer's header (150x57) and sidebar (164x314) images from the small app icon
+# (the FMC mark without the "FM COMPANION" subtitle, which the images print beside or under it).
 # Run from anywhere: powershell -NoProfile -File app/src-tauri/installer/make-images.ps1
-# Redraw after changing app/src-tauri/icons/128x128@2x.png. Colours follow the app's window
+# Redraw after changing app/src/assets/fmc-icon.png. Colours follow the app's window
 # background (#0a0f0c) and the pitch (--grass-base #1d5a2e, --shirt-stroke #7fc48f).
 
 Add-Type -AssemblyName System.Drawing
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$icon = [System.Drawing.Image]::FromFile((Join-Path $here "..\icons\128x128@2x.png"))
+$icon = [System.Drawing.Image]::FromFile((Join-Path $here "..\..\src\assets\fmc-icon.png"))
 
 function New-Canvas([int]$w, [int]$h) {
     $bmp = New-Object System.Drawing.Bitmap $w, $h, ([System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
