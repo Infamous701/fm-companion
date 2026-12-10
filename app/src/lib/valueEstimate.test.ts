@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { VALUE_RANGE, valueKind, valueNote, valueRange, valueText, valueTitle } from "./valueEstimate";
+import { rangeFactor, valueKind, valueNote, valueRange, valueText, valueTitle } from "./valueEstimate";
 
 const p = (value: number | null, value_estimate = false, value_as_of: string | null = null) => ({ value, value_estimate, value_as_of });
 const money = (pounds: number) => `£${Math.round(pounds / 1e6)}M`;
@@ -15,17 +15,24 @@ describe("valueKind", () => {
 
 describe("the figure", () => {
   it("shows the app's estimate as a range around it", () => {
-    expect(valueRange(160_000_000)).toEqual([100_000_000, 160_000_000 * VALUE_RANGE]);
-    expect(valueText("estimate", 160_000_000, money)).toBe("£100M – £256M");
+    expect(valueRange(160_000_000, 90)).toEqual([100_000_000, 256_000_000]);
+    expect(valueText("estimate", 160_000_000, 90, money)).toBe("£100M – £256M");
+  });
+  it("narrows the range for better players, whose estimate is closer", () => {
+    expect([rangeFactor(60), rangeFactor(99), rangeFactor(100), rangeFactor(174), rangeFactor(175), rangeFactor(195)]).toEqual(
+      [1.6, 1.6, 1.5, 1.5, 1.4, 1.4],
+    );
+    expect(valueText("estimate", 140_000_000, 190, money)).toBe("£100M – £196M");
+    expect(valueText("estimate", 150_000_000, 140, money)).toBe("£100M – £225M");
   });
   it("writes the range shorter for a list when both ends share the symbol and unit", () => {
-    expect(valueText("estimate", 160_000_000, money, true)).toBe("£100–256M");
+    expect(valueText("estimate", 160_000_000, 90, money, true)).toBe("£100–256M");
     const mixed = (pounds: number) => (pounds < 1e6 ? `£${Math.round(pounds / 1e3)}K` : `£${(pounds / 1e6).toFixed(1)}M`);
-    expect(valueText("estimate", 1_000_000, mixed, true)).toBe("£625K–£1.6M");
+    expect(valueText("estimate", 1_000_000, 90, mixed, true)).toBe("£625K–£1.6M");
   });
   it("shows the game's value, and the last one it gave, as one figure", () => {
-    expect(valueText("last", 86_600_000, money)).toBe("£87M");
-    expect(valueText("game", 1_000_000, money)).toBe("£1M");
+    expect(valueText("last", 86_600_000, 190, money)).toBe("£87M");
+    expect(valueText("game", 1_000_000, 190, money)).toBe("£1M");
   });
 });
 

@@ -5,8 +5,8 @@
 //! 2. else an estimate from `models/fm27-value.json` (gradient-boosted trees on ln(value), fitted on every player who
 //!    has a value; `research/value/fit.js`, docs/value.md), corrected by his club: the median, over the club's
 //!    first-team players the game does value, of how far the game's value is from the model's (in ln), shrunk by
-//!    n / (n + `CLUB_SHRINK`). Typically within about x1.4-1.5 of what the game would say, so a rough guide, not a
-//!    price; the app shows it as a range.
+//!    n / (n + `CLUB_SHRINK`), and never above the most the game values anyone in the scan. Typically within about
+//!    x1.4-1.5 of what the game would say, so a rough guide, not a price; the app shows it as a range.
 //!
 //! Either way `player.value_is_estimate` is 1. The history (`person_snapshot`) keeps only the game's own values.
 
@@ -41,13 +41,27 @@ enum Node {
     Leaf { v: f64 },
 }
 
+/// The top correction: trees cannot follow the game's value up the last few dozen points of ability, where there are
+/// only a handful of men to learn from, so a man above `from` CA adds `per_ca` per point to ln(value) (fitted in
+/// research/value/fit.js; women do not show the gap).
+#[derive(Deserialize)]
+struct Top {
+    from: f64,
+    per_ca: f64,
+}
+
 #[derive(Deserialize)]
 struct Model {
     features: Vec<String>,
     positions: HashMap<String, f64>,
     base: f64,
+    top: Top,
     trees: Vec<Node>,
 }
+
+/// Columns of current ability and of `is_female` in `FEATURES`.
+const CA: usize = 0;
+const FEMALE: usize = 11;
 
 fn model() -> &'static Model {
     static MODEL: OnceLock<Model> = OnceLock::new();
@@ -68,10 +82,11 @@ fn eval(mut n: &Node, x: &[f64]) -> f64 {
 }
 
 /// The estimated value in pounds from the model's inputs (in `FEATURES` order; a missing input is -1), before the
-/// club correction.
+/// club correction and the cap.
 pub fn estimate(features: &[f64]) -> f64 {
     let m = model();
-    (m.base + m.trees.iter().map(|t| eval(t, features)).sum::<f64>()).exp()
+    let top = if features[FEMALE] > 0.0 { 0.0 } else { m.top.per_ca * (features[CA] - m.top.from).max(0.0) };
+    (m.base + m.trees.iter().map(|t| eval(t, features)).sum::<f64>() + top).exp()
 }
 
 /// The inputs of the players `{who}` picks, for `?1` = the in-game date: the player's id, the model's inputs in
@@ -194,13 +209,16 @@ pub(crate) fn fill(tx: &Transaction, save_id: i64, today: &str) -> Result<(usize
         params![save_id, today, LAST_VALUE_DAYS],
     )?;
 
-    // 2. an estimate for the rest, corrected by the club
+    // 2. an estimate for the rest, corrected by the club, never above the most the game values anyone
     let targets = rows(tx, today, TARGETS)?;
     let clubs = if targets.is_empty() { HashMap::new() } else { club_corrections(&rows(tx, today, CLUB_MATES)?) };
+    let cap: Option<f64> =
+        tx.query_row("SELECT MAX(value) FROM player WHERE value > 0 AND value_is_estimate = 0", [], |r| r.get(0))?;
+    let cap = cap.unwrap_or(f64::INFINITY);
     let mut upd = tx.prepare("UPDATE player SET value = ?2, value_is_estimate = 1, value_as_of = NULL WHERE person_uid = ?1")?;
     for r in &targets {
         let shift = r.club.and_then(|c| clubs.get(&c)).copied().unwrap_or(0.0);
-        upd.execute(params![r.uid, (estimate(&r.x) * shift.exp()).round() as i64])?;
+        upd.execute(params![r.uid, (estimate(&r.x) * shift.exp()).min(cap).round() as i64])?;
     }
     Ok((last, targets.len()))
 }
@@ -248,5 +266,22 @@ mod tests {
         assert!(c[&2].abs() < 1e-9);
         assert_eq!(median(&mut [3.0, 1.0, 2.0, 10.0]), 2.5);
         assert_eq!(median(&mut []), 0.0);
+    }
+
+    /// Above `top.from` CA a man's estimate climbs by `per_ca` per point on top of the trees; a woman's does not.
+    #[test]
+    fn the_top_correction_lifts_only_the_best_men() {
+        let m = model();
+        let at = |ca: f64, female: f64| {
+            let mut x = vec![-1.0; FEATURES.len()];
+            x[CA] = ca;
+            x[FEMALE] = female;
+            let trees = (m.base + m.trees.iter().map(|t| eval(t, &x)).sum::<f64>()).exp();
+            estimate(&x) / trees
+        };
+        assert!((at(m.top.from, 0.0) - 1.0).abs() < 1e-12);
+        assert!((at(m.top.from + 20.0, 0.0) - (20.0 * m.top.per_ca).exp()).abs() < 1e-9);
+        assert!((at(m.top.from + 20.0, 1.0) - 1.0).abs() < 1e-12);
+        assert!(m.top.per_ca > 0.0);
     }
 }

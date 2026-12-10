@@ -86,6 +86,22 @@ fn the_estimate_follows_the_club() {
     assert!((high / low - 4.0).abs() < 0.01, "{low} -> {high}");
 }
 
+/// An estimate is never above the most the game values anyone in the scan.
+#[test]
+fn the_estimate_is_capped_at_the_games_top_value() {
+    let mut data = sample();
+    not_for_sale(&mut data, "2030-09-01");
+    for p in data.people.iter_mut().filter(|p| p.uid != 1) {
+        if let Some(pl) = p.player.as_mut() {
+            pl.value = pl.value.map(|_| 1_000);
+        }
+    }
+    let mut s = Store::open_in_memory().unwrap();
+    s.write_scan(&data).unwrap();
+    assert!(count(&s, "SELECT COUNT(*) FROM player WHERE value_is_estimate = 0 AND value = 1000") > 0);
+    assert_eq!(count(&s, "SELECT value FROM player WHERE person_uid = 1"), 1_000);
+}
+
 #[test]
 fn the_last_value_the_game_gave_comes_first() {
     let mut data = sample();

@@ -69,7 +69,7 @@ describe("a value for a player not for sale", () => {
     const last = player({ uid: 3, name: "C", ca: 170, pa: 175, notForSale: true, value: 86_600_000, estimate: { asOf: "2030-07-10" } });
     const est = player({ uid: 4, name: "D", ca: 170, pa: 175, notForSale: true, value: 49_000_000, estimate: { asOf: null } });
     const s = playerSections([last, est], fmt);
-    expect(row(s, "value").text).toEqual(["Not for sale · £86600000", "Not for sale · £30625000 – £78400000"]);
+    expect(row(s, "value").text).toEqual(["Not for sale · £86600000", "Not for sale · £32666666.666666668 – £73500000"]);
   });
 });
 

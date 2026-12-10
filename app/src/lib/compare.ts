@@ -214,7 +214,7 @@ export function playerSections(profiles: readonly PlayerProfile[], fmt: Formatte
       per((p) => {
         if (p.value == null) return c(p)?.not_for_sale ? "Not for sale" : null;
         // not for sale: the last value the game gave him, or the app's estimate as a range
-        if (c(p)?.not_for_sale) return `Not for sale · ${valueText(valueKind(p), p.value, fmt.money)}`;
+        if (c(p)?.not_for_sale) return `Not for sale · ${valueText(valueKind(p), p.value, p.ca, fmt.money)}`;
         return fmt.money(p.value);
       }),
     ),

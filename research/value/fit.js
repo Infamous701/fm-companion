@@ -55,7 +55,9 @@ const fx = (r) => FEATS.map((k) => {
   return v == null ? -1 : Number(v);
 });
 
-const DEPTH = 5, TREES = 300, LR = 0.1, MIN_LEAF = 40, BINS = 64;
+// 256 bins: with 64, the top bin of ability and of reputation held everyone from about CA 150 up, so the trees could
+// not tell a CA 155 player from a CA 195 one (docs/value.md, "The very best players").
+const DEPTH = 5, TREES = 300, LR = 0.1, MIN_LEAF = 40, BINS = 256;
 
 function train(data) {
   const X = data.map(fx), y = data.map((r) => Math.log(r.value));
@@ -101,7 +103,11 @@ function train(data) {
   return { base: +base.toFixed(5), trees };
 }
 function evalTree(n, x) { while (n.f !== undefined) n = x[n.f] <= n.t ? n.l : n.r; return n.v; }
-const predict = (m, r) => { const x = fx(r); let s = m.base; for (const t of m.trees) s += evalTree(t, x); return Math.exp(s); };
+// The top correction (top in value.rs): trees cannot follow the game's value up the last few dozen points of
+// ability, where there are only a handful of men to learn from, so a man above top.from CA adds top.per_ca per point
+// to ln(value). Women do not show the gap.
+const topShift = (m, r) => (m.top && !r.fem ? m.top.per_ca * Math.max(0, r.ca - m.top.from) : 0);
+const predict = (m, r) => { const x = fx(r); let s = m.base; for (const t of m.trees) s += evalTree(t, x); return Math.exp(s + topShift(m, r)); };
 
 function report(label, pairs) {
   if (!pairs.length) return;
@@ -120,6 +126,26 @@ console.log(`${rows.length} players, ${valued.length} with a value, ${rows.filte
 const held = (r) => (Math.imul((r.club ?? r.uid) | 0, 2654435761) >>> 16) % 2 === 1;
 const half = train(valued.filter((r) => !held(r)));
 const test = valued.filter(held);
+// The top correction's slope, fitted on cross-fitted predictions (each half of the clubs predicted by the trees of the
+// other half), men above TOP_FROM only: least squares of the gap ln(game) - ln(trees) on (CA - TOP_FROM).
+const TOP_FROM = 165;
+const other = train(test);
+let num = 0, den = 0;
+for (const r of valued) {
+  if (r.fem || r.ca <= TOP_FROM) continue;
+  const d = r.ca - TOP_FROM;
+  num += Math.log(r.value / predict(held(r) ? half : other, r)) * d; den += d * d;
+}
+const top = { from: TOP_FROM, per_ca: +(num / den).toFixed(5) };
+console.log(`top correction: +${top.per_ca} per CA point above ${TOP_FROM} (men)`);
+// The cap (fill in value.rs): never above the most the game values anyone in the scan.
+const cap = valued.reduce((m, r) => Math.max(m, r.value), 0);
+const capped = (v) => Math.min(v, cap);
+for (const [a, b] of [[160, 170], [170, 180], [180, 201]])
+  report(`  men CA ${a}-${b - 1}, trees only`, test.filter((r) => !r.fem && r.ca >= a && r.ca < b).map((r) => [predict(half, r), r.value]));
+half.top = top;
+for (const [a, b] of [[160, 170], [170, 180], [180, 201]])
+  report(`  men CA ${a}-${b - 1}, top-corrected`, test.filter((r) => !r.fem && r.ca >= a && r.ca < b).map((r) => [capped(predict(half, r)), r.value]));
 report("held-out clubs", test.map((r) => [predict(half, r), r.value]));
 for (const [a, b] of [[0, 80], [80, 110], [110, 140], [140, 170], [170, 201]])
   report(`  CA ${a}-${b - 1}`, test.filter((r) => r.ca >= a && r.ca < b).map((r) => [predict(half, r), r.value]));
@@ -136,7 +162,7 @@ function clubShift(mates, r) {
 const byClub = (list) => { const m = new Map(); for (const r of list) if (r.club != null) (m.get(r.club) || m.set(r.club, []).get(r.club)).push(r); return m; };
 for (const r of test) r.gap = Math.log(r.value / predict(half, r));
 const testClubs = byClub(test);
-const corrected = (r) => predict(half, r) * Math.exp(clubShift(testClubs.get(r.club) || [], r));
+const corrected = (r) => capped(predict(half, r) * Math.exp(clubShift(testClubs.get(r.club) || [], r)));
 report("held-out, club-corrected", test.map((r) => [corrected(r), r.value]));
 const veterans = test.filter((r) => r.ttype === 0 && r.age >= 29 && !r.onloan);
 report("  first team 29+", veterans.map((r) => [predict(half, r), r.value]));
@@ -145,6 +171,15 @@ report("  first team 29+, corrected", veterans.map((r) => [corrected(r), r.value
 // three: the share of corrected first-team 29+ players within it.
 for (const f of [1.5, 1.6, 1.7])
   console.log(`  within x${f}: ${(100 * veterans.filter((r) => Math.abs(Math.log(corrected(r) / r.value)) <= Math.log(f)).length / veterans.length).toFixed(0)}%`);
+// The range's width by ability (rangeFactor in app/src/lib/valueEstimate.ts): the factor that holds two in three of
+// the corrected first-team players (not on loan) in each band, with the median bias.
+console.log("range width by ability, first team, corrected: bias, x that holds 68%");
+const ftTest = test.filter((r) => r.ttype === 0 && !r.onloan);
+for (const [a, b] of [[0, 100], [100, 130], [130, 150], [150, 165], [165, 175], [175, 201]]) {
+  const s = ftTest.filter((r) => r.ca >= a && r.ca < b), g = s.map((r) => Math.log(r.value / corrected(r)));
+  const e = g.map(Math.abs).sort((x, y) => x - y);
+  console.log(`  CA ${String(a).padStart(3)}-${b - 1}  n=${String(s.length).padStart(6)}  bias x${Math.exp(median(g)).toFixed(2)}  68% within x${Math.exp(e[Math.floor(0.68 * e.length)]).toFixed(2)}`);
+}
 
 // 2. Not for sale now, with a value earlier in this save (the game's own figure, up to a few months old).
 const save = db.prepare("SELECT save_id FROM scan WHERE status = 'complete' ORDER BY scan_id DESC LIMIT 1").get().save_id;
@@ -157,18 +192,20 @@ const nfsPast = rows.filter((r) => r.nfs && past.has(r.uid));
 
 // 3. The model: fitted on every player with a value.
 const model = train(valued);
+model.top = top;
 report("not for sale, past value", nfsPast.map((r) => [predict(model, r), past.get(r.uid)]));
 // as the app does it: the full model, corrected by the club's valued first-team players
 for (const r of valued) r.gap = Math.log(r.value / predict(model, r));
 const allClubs = byClub(valued);
-report("  club-corrected", nfsPast.map((r) => [predict(model, r) * Math.exp(clubShift(allClubs.get(r.club) || [], r)), past.get(r.uid)]));
+report("  club-corrected", nfsPast.map((r) => [capped(predict(model, r) * Math.exp(clubShift(allClubs.get(r.club) || [], r))), past.get(r.uid)]));
 
 if (outModel) {
   const out = {
     _note: "Value estimate for players who are not for sale: gradient-boosted regression trees on ln(value in pounds). " +
       "Written by research/value/fit.js; method and accuracy in docs/value.md. A missing input is -1. Tree nodes are " +
-      "{f, t, l, r} (feature index, go left when value <= t) or {v} (a leaf, added to the sum).",
-    features: FEATS, positions: POS, base: model.base, trees: model.trees,
+      "{f, t, l, r} (feature index, go left when value <= t) or {v} (a leaf, added to the sum). top: a man above top.from " +
+      "CA adds top.per_ca per point to the sum.",
+    features: FEATS, positions: POS, base: model.base, top, trees: model.trees,
   };
   fs.writeFileSync(outModel, JSON.stringify(out));
   console.log(`wrote ${outModel} (${(fs.statSync(outModel).size / 1024).toFixed(0)} KB)`);

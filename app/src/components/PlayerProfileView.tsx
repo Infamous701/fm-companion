@@ -40,12 +40,12 @@ import { formatMoney } from "../lib/money";
 
 /** A not-for-sale player's figure: the last value the game gave him, or the app's estimate as a range
  * ("€130M – €340M estimate"), with a tooltip saying which. */
-function NotForSaleValue({ pounds, kind, asOf }: { pounds: number; kind: ValueKind; asOf: string | null }) {
+function NotForSaleValue({ pounds, ca, kind, asOf }: { pounds: number; ca: number; kind: ValueKind; asOf: string | null }) {
   const { money } = useApp();
   const fmt = (p: number) => formatMoney(p, money);
   return (
     <span title={valueTitle(kind, asOf, fmt(pounds))}>
-      {valueText(kind, pounds, fmt)} <span className="muted">{valueNote(kind, asOf)}</span>
+      {valueText(kind, pounds, ca, fmt)} <span className="muted">{valueNote(kind, asOf)}</span>
     </span>
   );
 }
@@ -535,7 +535,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
                     // the game gives no value: the last one it gave him, or the app's estimate as a range
                     <>
                       {" "}
-                      <NotForSaleValue pounds={pr.value} kind={valueKind(pr)} asOf={pr.value_as_of} />
+                      <NotForSaleValue pounds={pr.value} ca={pr.ca} kind={valueKind(pr)} asOf={pr.value_as_of} />
                     </>
                   )}
                 </>

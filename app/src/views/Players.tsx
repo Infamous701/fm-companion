@@ -160,7 +160,7 @@ const COLUMNS: Column[] = [
       const kind = valueKind(p);
       return (
         <span title={valueTitle(kind, p.value_as_of, fmt(p.value))}>
-          <span className="nfs">NFS</span> {valueText(kind, p.value, fmt, true)}
+          <span className="nfs">NFS</span> {valueText(kind, p.value, p.ca, fmt, true)}
         </span>
       );
     },

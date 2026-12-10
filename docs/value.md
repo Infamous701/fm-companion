@@ -12,9 +12,11 @@ in value filters, sorting and squad totals:
    "The club correction").
 
 Either way `player.value_is_estimate` is 1. The history (`person_snapshot`) and the Squad screen's development
-figures keep only the game's own values. In the app an estimate is shown as a range, from the estimate divided by 1.6
-to the estimate times 1.6 (`VALUE_RANGE`), as FM shows its own values: the Players list `NFS €118–301M`, the profile
-"Not for sale €118M – €301M estimate", Compare "Not for sale · €118M – €301M"; the tooltip names the best guess (the
+figures keep only the game's own values. In the app an estimate is shown as a range, from the estimate divided by a
+factor to the estimate times it, as FM shows its own values. The factor follows ability, since the estimate is closer
+for better players (`rangeFactor`; "How good it is"): x1.6 below CA 100, x1.5 from 100 to 174, x1.4 from 175. Lamine
+Yamal (Man Utd save, September 2026, CA 180) shows as `NFS €167–327M` in the Players list, "Not for sale €167M – €327M
+estimate" in the profile and "Not for sale · €167M – €327M" in Compare; the tooltip names the best guess, €234M (the
 middle, which the list sorts by). The last value the game gave stays one figure: "Not for sale £86.6M last, Jul 2030"
 (`app/src/lib/valueEstimate.ts`). Code: `crates/fm-store/src/value.rs`, run by every scan after the club statistics
 (`write.rs`, phase "value estimates", about 0.5 s).
@@ -64,7 +66,8 @@ game's rate 1.1641, and the range FM showed) are in `research/value/fm-ranges-20
 ## The model
 
 Gradient-boosted regression trees on ln(value in pounds): 300 trees of depth 5, learning rate 0.1, at least 40
-players a leaf, split points from 64 quantile bins. Fitted by `research/value/fit.js` on every player the game gives a
+players a leaf, split points from 256 quantile bins (with 64, the top bin of CA and of reputation held everyone from
+about CA 150 up, so the trees could not tell a CA 155 player from a CA 195 one). Fitted by `research/value/fit.js` on every player the game gives a
 value (116,699 in the Aveley save; not-for-sale players are left out). Inputs (a missing one is -1):
 
 - ability: CA, PA;
@@ -78,6 +81,21 @@ value (116,699 in the Aveley save; not-for-sale players are left out). Inputs (a
 
 The strongest inputs (splits used): league reputation, age, the club's first-team average CA, club balance, PA,
 team reputation and wage. Performance (added after the first fit) helps most for the best players.
+
+## The very best players
+
+Even with finer bins the trees fall short at the very top, where there are only a handful of men to learn from:
+predicted for clubs left out of the fit, men of CA 170-179 came out x1.16 below the game, 180-189 x1.48 and 190+
+x1.81 (a CA 195 Lamine Yamal at 23 was estimated at €188M while the game valued CA 185-194 players at €230-310M). So a
+man above CA 165 adds 0.0227 per point to ln(value) (`top` in the model file: x1.57 at CA 185, x1.98 at 195),
+fitted by least squares on those cross-fitted gaps (each half of the clubs predicted by trees fitted on the other half;
+the one slope is fitted on all of them, so the held-out figures below are very slightly flattering for men at 165+).
+Women show no such gap (the same term put women of CA 170+ x1.3 too high), so it is men only. Held out: men of CA 180+
+from a median miss of x1.54 to x1.17, 170-179 from x1.18 (all too low) to x1.26 (centred).
+
+An estimate is also never above the most the game values anyone in the scan (£267M in the Aveley save): beyond that the
+model would be guessing. In the Aveley save that caps Lamine Yamal (CA 195, 23) at £267M, about €311M; without the cap
+he would be about €367M.
 
 ## The club correction
 
@@ -93,20 +111,33 @@ FM's values are noisy: players alike in everything read can differ many times ov
 
 | Check | Players | Median error | Within ×1.5 | Within ×2 |
 | --- | --- | --- | --- | --- |
-| Players at clubs left out of the fit (fit on half the clubs) | 58,201 | ×1.58 | 45% | 67% |
-| ... CA 110-139 | 7,005 | ×1.48 | 52% | 76% |
-| ... CA 140-169 | 704 | ×1.35 | 61% | 82% |
-| ... CA 170-200 | 56 | ×1.43 | 55% | 79% |
-| ... club-corrected (each player left out of his own club's figure) | 58,201 | ×1.37 | 60% | 81% |
-| First-team players 29+ at held-out clubs (like the not-for-sale ones) | 8,503 | ×1.58 | 45% | 68% |
-| ... club-corrected | 8,503 | ×1.31 | 67% | 87% |
-| Not for sale now, against the last value the game gave earlier in the save | 532 | ×1.71 | 40% | 61% |
-| ... club-corrected, as the app does it | 532 | ×1.47 | 52% | 70% |
+| Players at clubs left out of the fit (fit on half the clubs) | 58,201 | ×1.55 | 47% | 69% |
+| ... CA 110-139 | 7,005 | ×1.42 | 56% | 79% |
+| ... CA 140-169 | 704 | ×1.31 | 68% | 86% |
+| ... CA 170-200 | 56 | ×1.23 | 80% | 96% |
+| ... club-corrected (each player left out of his own club's figure) | 58,201 | ×1.36 | 61% | 82% |
+| First-team players 29+ at held-out clubs (like the not-for-sale ones) | 8,503 | ×1.52 | 49% | 72% |
+| ... club-corrected | 8,503 | ×1.28 | 70% | 89% |
+| Not for sale now, against the last value the game gave earlier in the save | 532 | ×1.66 | 43% | 64% |
+| ... club-corrected, as the app does it | 532 | ×1.48 | 52% | 71% |
+
+(Before the finer bins and the top correction: ×1.58, ×1.48, ×1.35, ×1.43, ×1.37, ×1.58, ×1.31, ×1.71, ×1.47.)
 
 The not-for-sale rows are the honest ones for the players the estimate is for, but those values are up to a year old
-and have moved since, so they overstate the error. The range the app shows (x1.6 either way) holds 73% of the
-club-corrected first-team players 29+ at held-out clubs (x1.5: 67%, x1.7: 78%) and about 57% of the not-for-sale
-players' older values: "about two in three", as the tooltip says. Not-for-sale players as a group are worth about 25% less than the model says, but a
+and have moved since, so they overstate the error. The range the app shows is the factor that holds two in three
+club-corrected first-team players at held-out clubs, by ability (`fit.js`, "range width by ability"):
+
+| CA | Players | Median bias | Two in three within |
+| --- | --- | --- | --- |
+| 0-99 | 29,729 | ×1.00 | ×1.57 |
+| 100-129 | 10,862 | ×1.00 | ×1.50 |
+| 130-149 | 1,344 | ×0.99 | ×1.53 |
+| 150-164 | 245 | ×0.96 | ×1.47 |
+| 165-174 | 52 | ×1.01 | ×1.52 |
+| 175-200 | 33 | ×1.01 | ×1.40 |
+
+So x1.6 below CA 100, x1.5 to 174 and x1.4 from 175 ("about two in three", as the tooltip says). The first version
+used x1.6 for everyone, which made the best players' ranges wider than their estimates need. Not-for-sale players as a group are worth about 25% less than the model says, but a
 correction fitted on half of them did not help the other half (median ×1.78 before, ×1.79 after), so none is applied.
 Deeper or more trees (depth 7, 500 trees) reached ×1.54 on the held-out clubs at six times the file size; not used.
 
@@ -118,14 +149,17 @@ estimate follows (Bonmatí, CA 188: £1.5M).
 - `crates/fm-store/tests/value.rs`: the Rust trees give the research script's numbers for twelve players
   (`tests/data/value-golden.json`); a scan fills the estimate, prefers the last value the game gave (no older than a
   year), leaves everyone else unmarked and the history clean; one club-mate valued 64 times higher moves the estimate
-  4 times (64^(1/3)); a version 36 database gains the column. `value::tests::the_club_correction_is_the_shrunk_median_gap`
-  checks the correction itself.
+  4 times (64^(1/3)); an estimate is never above the game's top value in the scan; a version 36 database gains the
+  column. `value::tests::the_club_correction_is_the_shrunk_median_gap` checks the club correction itself and
+  `value::tests::the_top_correction_lifts_only_the_best_men` the top correction.
 - `value::tests::split_points_parse_exactly`: serde_json's `float_roundtrip` is on in `fm-store`, so split points
   parse exactly as written. Without it 19 players whose contract length lay exactly on a split point took the other
   branch (a 2-4% difference).
 - End to end (2026-12-10): `fm-cli scan` of the running game into a copy, then the research script's model and club
   correction on the same database: 2,572 not-for-sale players, 532 given their last value, 2,040 estimated (1,984
-  corrected by their club), every estimate equal to the script's to the pound, no other player marked.
+  corrected by their club), every estimate equal to the script's to the pound, no other player marked. After the top
+  correction (2026-12-10, the Man Utd save at 2026-09-13): 1,207 not-for-sale players, every one with a figure, the
+  highest estimate £200.8M (under the game's top value).
 
 ## Refitting
 
