@@ -637,16 +637,19 @@ impl Store {
             // the peers' scores in the same mode as the player's (today, the 3-year forecast or at PA), each falling
             // back to today's score where there is no projection, as the Players list does
             let score_sql = mode_score_sql(&active_mode);
-            let mut role_st = self.conn.prepare(&format!(
-                "SELECT pr.person_uid, {score_sql}
-                 FROM player_role pr
-                 WHERE pr.role = ?1 AND pr.position = ?2"
+            // peer by peer through the primary key, not every player's score in the role (47,000 rows on a big save)
+            let mut role_st = self.conn.prepare_cached(&format!(
+                "SELECT {score_sql} FROM player_role pr
+                 WHERE pr.person_uid = ?1 AND pr.position = ?2 AND pr.role = ?3"
             ))?;
-            let peer_scores: Vec<(u32, f64)> = role_st
-                .query_map(params![r_name, r_pos], |r| Ok((r.get::<_, u32>(0)?, r.get::<_, f64>(1)?)))?
-                .filter_map(|r| r.ok())
-                .filter(|(puid, _)| peer_uids.contains(puid))
-                .collect();
+            let mut peer_scores: Vec<(u32, f64)> = Vec::new();
+            for &puid in &peer_uids {
+                if let Some(s) = role_st.query_row(params![puid, r_pos, r_name], |r| r.get::<_, f64>(0)).optional()? {
+                    peer_scores.push((puid, s));
+                }
+            }
+            // the order the role index gave before (score, then id), so ties on the ladder fall the same way
+            peer_scores.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal).then(a.0.cmp(&b.0)));
             let peer_roles: Vec<f64> = peer_scores.iter().map(|&(_, s)| s).collect();
             // the player's own stored score in the same mode, so the row and the ranking agree with the Players list
             // (the list sorts by these); the score worked out from his attributes only where none is stored
@@ -710,40 +713,7 @@ impl Store {
             wanted_set.insert(k);
         }
 
-        let mut peer_attr_vals: HashMap<String, Vec<f64>> = HashMap::new();
-        {
-            let (attr_sql, filter_id) = if selected.is_my_squad {
-                (
-                    "SELECT pa.person_uid, a.name, pa.value
-                     FROM team t
-                     JOIN contract co ON co.team_id = t.team_id
-                     JOIN player_attribute pa ON pa.person_uid = co.person_uid
-                     JOIN attribute a ON a.attribute_id = pa.attribute_id
-                     WHERE t.club_uid = ?1 AND t.team_type = 0",
-                    selected.club_uid.unwrap_or(0),
-                )
-            } else {
-                (
-                    "SELECT pa.person_uid, a.name, pa.value
-                     FROM team t
-                     JOIN contract co ON co.team_id = t.team_id
-                     JOIN player_attribute pa ON pa.person_uid = co.person_uid
-                     JOIN attribute a ON a.attribute_id = pa.attribute_id
-                     WHERE t.competition_uid = ?1 AND t.team_type = 0",
-                    selected.competition_uid,
-                )
-            };
-            let mut st = self.conn.prepare(attr_sql)?;
-            let rows = st.query_map(params![filter_id], |r| {
-                Ok((r.get::<_, u32>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)? as f64))
-            })?;
-            for row in rows {
-                let (puid, name, val) = row?;
-                if peer_uids.contains(&puid) && wanted_set.contains(name.as_str()) {
-                    peer_attr_vals.entry(name).or_default().push(val);
-                }
-            }
-        }
+        let peer_attr_vals = self.attribute_values(&peer_uids, &wanted_set)?;
 
         let mut attributes = Vec::new();
         for (attr_key, emphasis) in &wanted_attrs {
@@ -914,25 +884,7 @@ impl Store {
                 if other_uids.is_empty() {
                     None
                 } else {
-                    let mut map: HashMap<String, Vec<f64>> = HashMap::new();
-                    let mut st = self.conn.prepare(
-                        "SELECT pa.person_uid, a.name, pa.value
-                         FROM team t
-                         JOIN contract co ON co.team_id = t.team_id
-                         JOIN player_attribute pa ON pa.person_uid = co.person_uid
-                         JOIN attribute a ON a.attribute_id = pa.attribute_id
-                         WHERE t.competition_uid = ?1 AND t.team_type = 0",
-                    )?;
-                    let rows = st.query_map(params![other_cid], |r| {
-                        Ok((r.get::<_, u32>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)? as f64))
-                    })?;
-                    for row in rows {
-                        let (puid, name, val) = row?;
-                        if other_uids.contains(&puid) && wanted_set.contains(name.as_str()) {
-                            map.entry(name).or_default().push(val);
-                        }
-                    }
-                    Some(map)
+                    Some(self.attribute_values(&other_uids, &wanted_set)?)
                 }
             }
             None => None,
@@ -996,6 +948,28 @@ impl Store {
             radar,
             ladder,
         }))
+    }
+
+    /// The wanted attributes of the given players, by attribute name. Read player by player through the
+    /// primary key: a join from the league's teams let SQLite start from the attribute table and read every
+    /// player's attributes in the database (about 7 s on a 213,000-player save).
+    fn attribute_values(&self, uids: &HashSet<u32>, wanted: &HashSet<&str>) -> Result<HashMap<String, Vec<f64>>> {
+        let mut st = self.conn.prepare_cached(
+            "SELECT a.name, pa.value FROM player_attribute pa
+             JOIN attribute a ON a.attribute_id = pa.attribute_id
+             WHERE pa.person_uid = ?1",
+        )?;
+        let mut map: HashMap<String, Vec<f64>> = HashMap::new();
+        for &uid in uids {
+            let rows = st.query_map(params![uid], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)? as f64)))?;
+            for row in rows {
+                let (name, val) = row?;
+                if wanted.contains(name.as_str()) {
+                    map.entry(name).or_default().push(val);
+                }
+            }
+        }
+        Ok(map)
     }
 
     /// The ladder rows for one role: the peers' scores with the player's own (in the active mode) in place

@@ -326,3 +326,22 @@ fn squad_overview_speed() {
     println!("squad_overview {overview:.1} ms, squad_analysis {analysis:.1} ms");
     assert!(overview < 100.0, "squad_overview took {overview:.1} ms");
 }
+
+#[test]
+#[ignore = "needs the development database"]
+fn vs_league_speed() {
+    let store = Store::open(&path()).unwrap();
+    // the user's best-paid player, against his league, the user's squad and in the PA view
+    let squad = store.squad_overview().unwrap().expect("a club");
+    let uid = squad.top_wages.first().map(|p| p.uid).expect("a first-team player");
+    let mut worst: f64 = 0.0;
+    for (label, my_squad, mode) in [("league", false, None), ("my squad", true, None), ("at PA", false, Some("pa"))] {
+        let ms = time(&format!("player_vs_league ({label})"), || {
+            let v = store.player_vs_league(uid, None, my_squad, None, mode).unwrap();
+            v.map_or("none".to_string(), |v| format!("{} peers", v.sample_size))
+        });
+        worst = worst.max(ms);
+    }
+    // was about 7 s on a 213,000-player save before the peers' attributes were read by player
+    assert!(worst < 200.0, "player_vs_league took {worst:.1} ms");
+}
