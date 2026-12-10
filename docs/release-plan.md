@@ -21,7 +21,7 @@ app carries the third-party licences (Settings > Help & About > Open-source lice
 4. Done 2026-12-10: `0.9.0-beta.1` set (#8), tagged, published as a prerelease and listed in
    `site/src/data/releases.json` with its changelog entry; that created `/updates/latest.json`. `0.9.0-beta.2` (the new
    icon) released and listed the same way on 2026-12-10 (#11, #12). The in-app update from the website is proven: on
-   2026-12-10 a tester with beta.1 installed from the Download page was offered beta.2 and updated to it in the app.
+   2026-12-10 a tester with beta.1 installed from the Download page was offered beta.2 and updated to it in the app, with no admin prompt.
 5. Done 2026-12-10: `README.md` rewritten for players (pitch, features, safety, getting started, feedback, then
    developers, credits, licence). Its status line names the current beta; keep it, the website's copy and
    the FAQ true of each release.
@@ -90,7 +90,7 @@ logos from the user's installed graphics packs.
     only when the last scan used the same game version and layout, `same_reader` in `fm-sync`).
   - The rehearsal builds used `nsis.installMode: both`, whose installer asks for the highest rights, so an admin user
     got a UAC prompt on every update. Switched to `currentUser` on 2026-12-09 (the user's choice), so updates need no
-    prompt; the first `currentUser` update was a tester going from beta.1 to beta.2 on 2026-12-10, and it worked.
+    prompt; the first `currentUser` update was a tester going from beta.1 to beta.2 on 2026-12-10, and it worked with no admin prompt.
   - No `.msi` (dropped 2026-12-09, the user's choice): WiX installs for all users in Program Files, but the updater
     always runs the NSIS `.exe` (the manifest has only its signature), so an MSI install would have gained a second,
     per-user copy on its first update. The app builds, the release workflow and the website offer only the `-setup.exe`;
@@ -113,9 +113,10 @@ logos from the user's installed graphics packs.
   - Only versions built with the updater can update themselves: 0.1.0 and earlier need one manual install.
 - [ ] **Keep in-app updates working** (added 2026-12-10). Each of these would leave every installed copy unable to
   update, so users would have to download and run the installer again by hand:
-  - [ ] **Back up the signing key offline.** Keep a copy of `%USERPROFILE%\.tauri\fm-companion-updater.key` (and its
-    `.pub`) off this PC, for example on an encrypted USB stick or in a password manager. The GitHub secret cannot be read
-    back, so losing the file loses the key. A new key means a new `pubkey` in `tauri.conf.json`, which only reaches
+  - [x] **Back up the signing key off this PC.** Done 2026-12-10: a copy of
+    `%USERPROFILE%\.tauri\fm-companion-updater.key` is in the owner's Google Drive. Keep it private (never shared): the
+    key has no password, so anyone holding it can sign updates every install would accept. The GitHub secret cannot be
+    read back, so losing every copy loses the key. A new key means a new `pubkey` in `tauri.conf.json`, which only reaches
     users through a manual install.
   - **Never let the update address die.** Installed copies always ask
     `https://fmcompanion.pages.dev/updates/latest.json`. If the site moves to another domain, keep that address serving
