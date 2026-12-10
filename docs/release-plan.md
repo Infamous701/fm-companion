@@ -111,6 +111,22 @@ logos from the user's installed graphics packs.
     the new version (Later hides it until the app restarts; Update now downloads, shows progress, installs passively
     and restarts). Logic in `app/src/lib/updates.ts`, the shared store in `lib/appUpdates.ts`, `components/UpdateBanner.tsx`.
   - Only versions built with the updater can update themselves: 0.1.0 and earlier need one manual install.
+- [ ] **Keep in-app updates working** (added 2026-12-10). Each of these would leave every installed copy unable to
+  update, so users would have to download and run the installer again by hand:
+  - [ ] **Back up the signing key offline.** Keep a copy of `%USERPROFILE%\.tauri\fm-companion-updater.key` (and its
+    `.pub`) off this PC, for example on an encrypted USB stick or in a password manager. The GitHub secret cannot be read
+    back, so losing the file loses the key. A new key means a new `pubkey` in `tauri.conf.json`, which only reaches
+    users through a manual install.
+  - **Never let the update address die.** Installed copies always ask
+    `https://fmcompanion.pages.dev/updates/latest.json`. If the site moves to another domain, keep that address serving
+    the manifest, or redirecting to the new one, for as long as old versions are in use.
+  - **Test every change to the updater with two releases.** Install version N, then update it to N+1, before a release
+    depends on it (as beta.1 -> beta.2 does). A version whose update check or install is broken strands its users.
+  - **Keep the app's identity.** Do not change the identifier (`dev.fmcompanion.app`), the product name or
+    `nsis.installMode` (`currentUser`), and do not switch the installer type (MSI, Microsoft Store). Any of these
+    installs a second copy beside the old one instead of updating it.
+  - Updates only go forward. To undo a bad release, publish a fixed, higher version; never take a release down to
+    "roll back".
 - [ ] **Remote layout updates (recommended after beta)**
   - Fetch signed `layouts/*.json` updates from GitHub (as planned in `docs/design.md`) so FM game patches do not require shipping a full app rebuild.
 
