@@ -149,7 +149,8 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, expandabl
           )}
           <span className="drawer-slot" ref={setSlot} />
           <span className="spacer" />
-          {!wide && <CompareTrayBar />}
+          {/* a side drawer leaves the screen's own tray in view; the full-page profile covers it, so it shows one */}
+          {!wide && isFull && <CompareTrayBar />}
           <span className="spacer" />
           {expandable && (
             <button

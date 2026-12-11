@@ -3,7 +3,7 @@ import { useCompareTray } from "../lib/compareTray";
 import { CloseIcon } from "./Icons";
 
 /**
- * The compare tray, shown in list count rows and inside profile drawer headers while people are picked for a
+ * The compare tray, shown in list count rows and in the full-page profile's top bar while people are picked for a
  * comparison: their names (a cross takes one out), Compare once there are two, and Clear. Draws nothing while empty.
  */
 export function CompareTrayBar() {
