@@ -1,12 +1,14 @@
 // Money. The database stores whole pounds exactly as the game does; what the user sees is a chosen
-// currency at a rate they can edit (the game's own exchange rate is not read).
+// currency at the game's own exchange rate (fixed here: the scan does not read it).
 
 export type Currency = "GBP" | "EUR" | "USD";
 
 export const CURRENCIES: Record<Currency, { symbol: string; name: string; defaultRate: number }> = {
   GBP: { symbol: "£", name: "Pound", defaultRate: 1 },
-  EUR: { symbol: "€", name: "Euro", defaultRate: 1.1641 }, // FM27's own rate (2026-12-05: £5,636,397 shows as €6,561,336)
-  USD: { symbol: "$", name: "US dollar", defaultRate: 1.32 },
+  // FM27's own rates, read from memory on 2026-12-11 (nation + 0x100 -> currency + 0x38, a float per pound, 2036 save):
+  // European Euro 1.164101, United States Dollar 1.347619. The euro matches FM's screens (£5,636,397 shows as €6,561,336).
+  EUR: { symbol: "€", name: "Euro", defaultRate: 1.1641 },
+  USD: { symbol: "$", name: "US dollar", defaultRate: 1.3476 },
 };
 
 export const CURRENCY_CODES = Object.keys(CURRENCIES) as Currency[];
@@ -28,7 +30,7 @@ export function isWagePeriod(s: string | null | undefined): s is WagePeriod {
 
 export interface MoneySetting {
   currency: Currency;
-  /** Units of each currency per pound. GBP is always 1. */
+  /** Units of each currency per pound (the game's rates). GBP is always 1. */
   rates: Record<Currency, number>;
   /** How wages are shown and typed. Values are always stored per week. */
   period: WagePeriod;
@@ -40,23 +42,17 @@ export const DEFAULT_MONEY: MoneySetting = {
   period: "week",
 };
 
-/** A rate typed by the user: a positive, finite number; anything else is rejected. */
-export function parseRate(text: string): number | null {
-  const n = Number(text.trim().replace(",", "."));
-  return Number.isFinite(n) && n > 0 && n < 1000 ? n : null;
-}
-
 export function isCurrency(s: string | null | undefined): s is Currency {
   return s === "GBP" || s === "EUR" || s === "USD";
 }
 
-/** Reads the settings the app stores (`currency`, `rate.EUR`, `rate.USD`), falling back to defaults. */
+/** Reads the settings the app stores (`currency`, `wage_period`), falling back to defaults. Rates are always the
+ * game's: older versions saved `rate.EUR` / `rate.USD`, which are ignored so a corrected rate reaches everyone. */
 export function moneyFromSettings(get: (key: string) => string | null | undefined): MoneySetting {
   const currency = get("currency");
-  const rate = (c: Currency) => parseRate(get(`rate.${c}`) ?? "") ?? CURRENCIES[c].defaultRate;
   return {
     currency: isCurrency(currency) ? currency : DEFAULT_MONEY.currency,
-    rates: { GBP: 1, EUR: rate("EUR"), USD: rate("USD") },
+    rates: DEFAULT_MONEY.rates,
     period: isWagePeriod(get("wage_period")) ? (get("wage_period") as WagePeriod) : DEFAULT_MONEY.period,
   };
 }
@@ -74,14 +70,13 @@ function trim(n: number): string {
   return n.toFixed(1).replace(/\.0$/, "");
 }
 
-/** The way FM abbreviates: 950, 1.7K, 12K, 350K, 1.6M, 169M. */
+/** The way FM abbreviates, with one decimal on millions so close values differ: 950, 1.7K, 12K, 350K, 1.6M, 169.4M. */
 export function abbreviate(n: number): string {
   const a = Math.abs(n);
   if (a < 999.5) return String(Math.round(n));
   if (a < 10_000) return `${trim(n / 1_000)}K`;
   if (a < 999_500) return `${Math.round(n / 1_000)}K`;
-  if (a < 10_000_000) return `${trim(n / 1_000_000)}M`;
-  if (a < 999_500_000) return `${Math.round(n / 1_000_000)}M`;
+  if (a < 999_950_000) return `${trim(n / 1_000_000)}M`;
   return `${trim(n / 1_000_000_000)}B`;
 }
 
