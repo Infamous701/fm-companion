@@ -588,6 +588,20 @@
   animation: pulse 1.1s ease-in-out infinite;
 }
 
+/* the refresh button is round like the pill; while a scan runs its arrows turn (still with reduced motion: none) */
+.scan-pill .btn.icon {
+  border-radius: var(--radius-pill);
+}
+
+.scan-pill.busy .btn.icon:disabled {
+  opacity: 1;
+  color: var(--accent);
+}
+
+.scan-pill.busy .btn.icon svg {
+  animation: spin 1s linear infinite;
+}
+
 .scan-pill progress {
   position: absolute;
   left: 14px;

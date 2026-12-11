@@ -150,7 +150,14 @@ function ScanPill() {
     >
       <span className="scan-dot" aria-hidden="true" />
       <span className="scan-pill-text">{v.short}</span>
-      <button type="button" className="btn icon quiet" onClick={rescan} disabled={!v.canUpdate} aria-label="Update from the game" title="Update from the game">
+      <button
+        type="button"
+        className="btn icon quiet"
+        onClick={rescan}
+        disabled={!v.canUpdate}
+        aria-label={v.tone === "busy" ? "Updating from the game" : "Update from the game"}
+        title={v.tone === "busy" ? "Updating from the game…" : "Update from the game"}
+      >
         <RefreshIcon />
       </button>
       {v.progress !== undefined && <progress value={v.progress} max={1} aria-label="Scan progress" />}
