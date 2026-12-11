@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FieldDef, Filter, PersonHit, PlaceHit } from "../bindings";
-import { suggestFields, tokenize, traitCompletion, withTraitCompleted } from "../lib/command";
+import { completionStart, suggestForLine, tokenize, traitCompletion, withTraitCompleted } from "../lib/command";
 import { traitLabel } from "../lib/traits";
 import { useApp } from "../lib/context";
 import { api } from "../lib/api";
@@ -161,7 +161,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
   const fieldPart = /^[a-z_]+$/i.test(lastWord) ? lastWord : "";
   // after "trait": the traits whose names start like the word being typed (players only); otherwise fields
   const traitDone = defs.some((d) => d.key === "traits") ? traitCompletion(text) : null;
-  const fieldSuggestions = !traitDone && fieldPart.length >= 2 ? suggestFields(fieldPart, defs, 6) : [];
+  const fieldSuggestions = !traitDone && fieldPart.length >= 2 ? suggestForLine(text, fieldPart, defs, 6) : [];
   const suggestions: { key: string; label: string; sub: string; pick: () => void }[] = traitDone
     ? traitDone.keys.map((k) => ({ key: k, label: traitLabel(k), sub: "trait", pick: () => completeText(withTraitCompleted(text, traitDone.from, k)) }))
     : fieldSuggestions.map((d) => ({ key: d.key, label: fieldLabel(d.label), sub: d.key.replace(/^(attr|pos|personality)\./, "").toLowerCase(), pick: () => complete(d) }));
@@ -297,7 +297,7 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
   };
   const complete = (d: FieldDef) => {
     const key = d.key.replace(/^(attr|pos|personality)\./, "");
-    completeText(text.slice(0, text.length - fieldPart.length) + key.toLowerCase() + " ");
+    completeText(text.slice(0, completionStart(text, d)) + key.toLowerCase() + " ");
   };
 
   const showDropdown = open && text.trim() !== "";

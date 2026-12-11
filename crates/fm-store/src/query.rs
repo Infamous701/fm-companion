@@ -929,18 +929,26 @@ fn condition(field: &str, expr: &str, kind: FieldKind, f: &Filter, params: &mut 
             Ok(if kind == Text { format!("{expr} COLLATE NOCASE IN ({marks})") } else { format!("{expr} IN ({marks})") })
         }
         (Text, Op::Contains) => {
-            // one piece of text, or a list of them: any of the pieces may appear in the value
+            // one piece of text, or a list of them: any of the pieces may appear in the value; a piece of several words
+            // matches when each word appears, in any order ("Osman Fred" finds Fred Osman)
             let terms: Vec<&Value> = match &f.value {
                 Value::List(_) => list_of(&f.value, &what)?.iter().collect(),
                 v => vec![v],
             };
-            let mut likes = Vec::new();
+            let mut pieces = Vec::new();
             for t in terms {
                 let Value::Text(s) = t else { return invalid(format!("{what}: contains needs text")) };
-                params.push(Sql::Text(format!("%{}%", escape_like(s))));
-                likes.push(format!("{expr} LIKE ? ESCAPE '\\'"));
+                let words: Vec<&str> = s.split_whitespace().collect();
+                // blank text matches as before: anything
+                let words = if words.is_empty() { vec![s.as_str()] } else { words };
+                let mut likes = Vec::new();
+                for w in words {
+                    params.push(Sql::Text(format!("%{}%", escape_like(w))));
+                    likes.push(format!("{expr} LIKE ? ESCAPE '\\'"));
+                }
+                pieces.push(if likes.len() == 1 { likes.remove(0) } else { format!("({})", likes.join(" AND ")) });
             }
-            Ok(if likes.len() == 1 { likes.remove(0) } else { format!("({})", likes.join(" OR ")) })
+            Ok(if pieces.len() == 1 { pieces.remove(0) } else { format!("({})", pieces.join(" OR ")) })
         }
         (k, op) => invalid(format!("{what}: {op:?} is not supported for {k:?} fields")),
     }
@@ -2254,10 +2262,9 @@ impl Store {
         Ok(out)
     }
 
-    /// Distinct values of a text field with a word starting with `prefix` (case-insensitive), for
-    /// pickers. Best first: the whole value, then one that starts with the text, then one with a later
-    /// word that does; within each, the better known (clubs by reputation, people by world
-    /// reputation), then A to Z. Read from the small table that holds the values (clubs, nations,
+    /// Distinct values of a text field in which every word of `prefix` starts a word, in any order
+    /// (case-insensitive), for pickers. Best first: the whole value, then the better known (clubs by
+    /// reputation, people by world reputation), then one that starts with the text, then A to Z. Read from the small table that holds the values (clubs, nations,
     /// competitions) rather than through the whole list query; only the fields below are allowed.
     pub fn suggest(&self, subject: Subject, field: &str, prefix: &str, limit: u32) -> Result<Vec<String>> {
         Ok(self.suggest_page(subject, field, prefix, limit)?.values)
@@ -2286,29 +2293,39 @@ impl Store {
             (Subject::Player, "name") => " AND EXISTS (SELECT 1 FROM player WHERE player.person_uid = person.person_uid) AND COALESCE(person.birth_date, '') <> '1900-01-01'",
             _ => "",
         };
+        // ?1 the whole text, ?2 the whole text as a start; then for each word typed, it as the start of the value
+        // or of a later word
+        let mut params = vec![Sql::Text(prefix.to_string()), Sql::Text(format!("{}%", escape_like(prefix.trim())))];
+        let mut matches = Vec::new();
+        for w in prefix.split_whitespace() {
+            let w = escape_like(w);
+            params.push(Sql::Text(format!("{w}%")));
+            params.push(Sql::Text(format!("% {w}%")));
+            let (a, b) = (params.len() - 1, params.len());
+            matches.push(format!("({column} LIKE ?{a} ESCAPE '\\' OR {column} LIKE ?{b} ESCAPE '\\')"));
+        }
+        // SQLite numbers parameters up to the highest used, so the count below binds all of them, or none with no words
+        let word_params = if matches.is_empty() { &params[..0] } else { &params[..] };
+        let matches = if matches.is_empty() { "1".to_string() } else { matches.join(" AND ") };
         let sql = format!(
             "SELECT {column} AS v FROM {table}
-             WHERE ({column} LIKE ?1 ESCAPE '\\' OR {column} LIKE ?2 ESCAPE '\\'){scope}
+             WHERE {matches}{scope}
              GROUP BY {column}
-             ORDER BY (lower({column}) = lower(?3)) DESC, ({column} LIKE ?1 ESCAPE '\\') DESC,
-                      MAX({fame}) DESC, {column} COLLATE NOCASE
+             ORDER BY (lower({column}) = lower(?1)) DESC, MAX({fame}) DESC, ({column} LIKE ?2 ESCAPE '\\') DESC,
+                      {column} COLLATE NOCASE
              LIMIT {n}",
             n = limit.clamp(1, 100)
         );
-        let escaped = escape_like(prefix);
         let mut st = self.conn.prepare(&sql)?;
         let values = st
-            .query_map(rusqlite::params![format!("{escaped}%"), format!("% {escaped}%"), prefix], |r| r.get::<_, String>(0))?
+            .query_map(rusqlite::params_from_iter(params.iter()), |r| r.get::<_, String>(0))?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         // how many values match in all (a short list needs no second query)
         let total = if (values.len() as u32) < limit.clamp(1, 100) {
             values.len() as u32
         } else {
-            let count = format!(
-                "SELECT COUNT(DISTINCT {column}) FROM {table}
-                 WHERE ({column} LIKE ?1 ESCAPE '\\' OR {column} LIKE ?2 ESCAPE '\\'){scope}"
-            );
-            self.conn.query_row(&count, rusqlite::params![format!("{escaped}%"), format!("% {escaped}%")], |r| r.get::<_, u32>(0))?
+            let count = format!("SELECT COUNT(DISTINCT {column}) FROM {table} WHERE {matches}{scope}");
+            self.conn.query_row(&count, rusqlite::params_from_iter(word_params.iter()), |r| r.get::<_, u32>(0))?
         };
         Ok(Suggested { values, total })
     }

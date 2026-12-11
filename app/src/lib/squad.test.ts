@@ -1,4 +1,5 @@
 import type { DepthEntry, OtherPosition, SlotPick } from "../bindings";
+import { noClubScanButton } from "./squad";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MONEY, type MoneySetting } from "./money";
 import { POSITION_SPOTS } from "./pitch";
@@ -611,5 +612,16 @@ describe("loanedInText", () => {
     expect(loanedInText({ loaned_from: "" })).toBe("On loan");
     expect(loanedInText({ loaned_from: null })).toBeNull();
     expect(loanedInTitle({ loan_until: "2027-06-30" })).toBe("Loan until 30 Jun 2027");
+  });
+});
+
+describe("noClubScanButton", () => {
+  it("offers a scan when the game can be read", () => {
+    expect(noClubScanButton({ running: false }, true)).toEqual({ label: "Scan again", disabled: false });
+    expect(noClubScanButton(null, true)).toEqual({ label: "Scan again", disabled: false });
+  });
+  it("is disabled while a scan runs, or when the game cannot be read", () => {
+    expect(noClubScanButton({ running: true }, true)).toEqual({ label: "Scanning…", disabled: true });
+    expect(noClubScanButton({ running: false }, false)).toEqual({ label: "Scan again", disabled: true });
   });
 });

@@ -1511,3 +1511,41 @@ button.squad-club-name {
   background: var(--sunken);
   border: 1px solid var(--border);
 }
+
+/* the screen when the manager has no club: icon, heading, one line, actions; a quarter of the way down */
+.no-club {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 40em;
+  margin: 14vh auto 0;
+  padding: 0 16px;
+  text-align: center;
+}
+
+.no-club-icon {
+  display: inline-flex;
+  margin-bottom: 4px;
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+.no-club h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+}
+
+.no-club p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.no-club-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}

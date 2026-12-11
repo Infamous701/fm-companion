@@ -469,7 +469,8 @@ impl Store {
 
     /// Finds people by their id (the number FM shows on a profile) or by part of their name,
     /// players and staff alike. An id match comes first, then the closest name (the whole name; a
-    /// name with any word that starts with the text, so a surname counts as much as a first name;
+    /// name with any word that starts with the text, so a surname counts as much as a first name, or
+    /// in which every word typed starts a word, in any order, so "osman fred" finds Fred Osman;
     /// then the text anywhere), then world reputation (the best known first), then potential
     /// ability. A name needs at least two characters.
     pub fn search_people(&self, text: &str, limit: u32) -> Result<Vec<PersonHit>> {
@@ -546,36 +547,57 @@ impl Store {
             return Ok(Vec::new());
         }
         let (today, _) = self.reference_date()?;
-        let sql = expand(
-            "SELECT pe.person_uid, pe.display_name, pe.kind, {age}, pe.is_female, cl.name,
+        // several words: each starts a word of the name, in any order (parameters from ?8 on)
+        let words: Vec<String> = text.split_whitespace().map(|w| w.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")).collect();
+        let mut word_params = Vec::new();
+        let mut each = Vec::new();
+        if words.len() > 1 {
+            for w in &words {
+                word_params.push(format!("{w}%"));
+                word_params.push(format!("% {w}%"));
+                let n = 7 + word_params.len();
+                each.push(format!("(pe.display_name LIKE ?{} ESCAPE '\\' OR pe.display_name LIKE ?{n} ESCAPE '\\')", n - 1));
+            }
+        }
+        let every_word = if each.is_empty() { "0".to_string() } else { each.join(" AND ") };
+        let template = "SELECT pe.person_uid, pe.display_name, pe.kind, {age}, pe.is_female, cl.name,
                     COALESCE(pl.current_ability, st.current_ability, 0), co.job_type, co.club_uid
              FROM person pe
              LEFT JOIN player pl ON pl.person_uid = pe.person_uid
              LEFT JOIN staff st ON st.person_uid = pe.person_uid
              LEFT JOIN contract co ON co.person_uid = pe.person_uid
              LEFT JOIN club cl ON cl.club_uid = co.club_uid
-             WHERE (pe.person_uid = ?1 OR pe.display_name LIKE ?2 ESCAPE '\\')
+             WHERE (pe.person_uid = ?1 OR pe.display_name LIKE ?2 ESCAPE '\\' OR {every_word})
                AND (?7 <> 1 OR pl.person_uid IS NOT NULL)
                AND (?7 <> 2 OR st.person_uid IS NOT NULL)
                AND COALESCE(pe.birth_date, '') <> '1900-01-01'
              ORDER BY (pe.person_uid = ?1) DESC,
                       CASE WHEN lower(pe.display_name) = lower(?4) THEN 0
                            WHEN pe.display_name LIKE ?5 ESCAPE '\\'
-                             OR pe.display_name LIKE ?6 ESCAPE '\\' THEN 1
+                             OR pe.display_name LIKE ?6 ESCAPE '\\' OR {every_word} THEN 1
                            ELSE 2 END,
                       COALESCE(pl.world_reputation, st.world_reputation, 0) DESC,
                       COALESCE(pl.potential_ability, st.potential_ability, 0) DESC,
                       pe.person_uid
-             LIMIT ?3",
-            &today,
-        );
+             LIMIT ?3";
+        let sql = expand(&template.replace("{every_word}", &every_word), &today);
         let escaped = text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
         let pattern = format!("%{escaped}%");
         let starts = format!("{escaped}%");
         let word_starts = format!("% {escaped}%");
         let mut st = self.conn.prepare(&sql)?;
+        let mut all: Vec<rusqlite::types::Value> = vec![
+            uid.into(),
+            pattern.into(),
+            i64::from(limit.clamp(1, MAX_HITS)).into(),
+            text.to_string().into(),
+            starts.into(),
+            word_starts.into(),
+            (who as i64).into(),
+        ];
+        all.extend(word_params.into_iter().map(rusqlite::types::Value::from));
         let rows = st
-            .query_map(params![uid, pattern, limit.clamp(1, MAX_HITS), text, starts, word_starts, who as i64], |r| {
+            .query_map(rusqlite::params_from_iter(all), |r| {
                 Ok(PersonHit {
                     uid: r.get(0)?,
                     name: r.get(1)?,

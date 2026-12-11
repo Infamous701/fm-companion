@@ -661,7 +661,7 @@ fn suggestions_for_pickers() {
     assert_eq!(s.suggest(Subject::Player, "club", "man", 10).unwrap(), vec!["Manchester City"]);
     assert_eq!(s.suggest(Subject::Player, "nation", "", 10).unwrap(), vec!["France", "Norway"]);
     assert_eq!(s.suggest(Subject::Player, "nation", "n", 10).unwrap(), vec!["Norway"]);
-    // a later word counts too, and a name that starts with the text comes before one that only has a word that does
+    // a later word counts too
     assert_eq!(s.suggest(Subject::Player, "club", "city", 10).unwrap(), vec!["Manchester City"]);
     assert_eq!(s.suggest(Subject::Player, "name", "smith", 10).unwrap().len(), 3);
     assert_eq!(s.suggest(Subject::Player, "name", "ha", 10).unwrap(), vec!["Erling Haaland"], "a later word starts with ha");
@@ -680,6 +680,40 @@ fn suggestions_for_pickers() {
     assert_eq!(s.suggest(Subject::Player, "club", "%", 10).unwrap(), Vec::<String>::new(), "% is literal");
     assert!(invalid(s.suggest(Subject::Player, "ca", "1", 10)).contains("not a text field"));
     assert!(invalid(s.suggest(Subject::Player, "name; DROP TABLE person", "", 10)).contains("not a text field"));
+}
+
+/// Names match word by word, in any order, and the better known come first whichever word matched.
+#[test]
+fn names_match_every_word_in_any_order() {
+    let mut d = data();
+    let mut osmar = player(30, "Osmar", Some(769), None, 100, 110);
+    osmar.player.as_mut().unwrap().world_reputation = Some(2000);
+    let mut fred = player(31, "Fred Osman", Some(769), None, 190, 190);
+    fred.player.as_mut().unwrap().world_reputation = Some(9700);
+    d.people.extend([osmar, fred]);
+    let mut s = Store::open_in_memory().unwrap();
+    s.write_scan(&d).unwrap();
+    // suggestions: every word typed starts a word of the name; the better known first
+    assert_eq!(s.suggest(Subject::Player, "name", "osma", 10).unwrap(), vec!["Fred Osman", "Osmar"]);
+    assert_eq!(s.suggest(Subject::Player, "name", "osman fred", 10).unwrap(), vec!["Fred Osman"]);
+    assert_eq!(s.suggest(Subject::Player, "name", "os fr", 10).unwrap(), vec!["Fred Osman"]);
+    assert!(s.suggest(Subject::Player, "name", "osman olivia", 10).unwrap().is_empty());
+    // the whole name typed still comes first
+    assert_eq!(s.suggest(Subject::Player, "name", "osmar", 10).unwrap(), vec!["Osmar"]);
+    // the filter: every word appears, in any order
+    let found = |text: &str| {
+        let p = s.list_players(&q(vec![f("name", Op::Contains, txt(text))])).unwrap();
+        p.rows.iter().map(|r| r.name.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(found("Osman Fred"), vec!["Fred Osman"]);
+    assert_eq!(found("  fred   osm "), vec!["Fred Osman"]);
+    assert_eq!(found("Osman Olivia"), Vec::<String>::new());
+    // the search box: the same words in any order
+    let hits = |text: &str| s.search_players(text, 50).unwrap().into_iter().map(|h| h.name).collect::<Vec<_>>();
+    assert_eq!(hits("osman fred"), vec!["Fred Osman"]);
+    assert_eq!(hits("osm fr"), vec!["Fred Osman"]);
+    assert!(hits("osman olivia").is_empty());
+    assert_eq!(hits("fred osman"), vec!["Fred Osman"]);
 }
 
 // ---- reference date
