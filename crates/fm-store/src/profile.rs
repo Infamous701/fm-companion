@@ -156,11 +156,8 @@ pub struct PlayerProfile {
     pub morale: Option<i64>,
     /// Whole pounds. For a player who is not for sale, the app's figure (`value_estimate`).
     pub value: Option<i64>,
-    /// `value` is not the game's current value: the last one it gave him in this save, on `value_as_of`, or the app's
-    /// estimate when `value_as_of` is `None` (`crate::value`).
+    /// `value` is the app's estimate, not the game's: he is not for sale, so the game gives none (`crate::value`).
     pub value_estimate: bool,
-    /// The in-game date of the last value the game gave him, when `value` is that one.
-    pub value_as_of: Option<String>,
     pub best_position: Option<String>,
     /// Highest rating first.
     pub positions: Vec<NamedValue>,
@@ -717,7 +714,7 @@ impl Store {
             .query_row(
                 "SELECT current_ability, potential_ability, home_reputation, current_reputation,
                         world_reputation, height_cm, left_foot, right_foot, morale, value, best_position,
-                        value_is_estimate, value_as_of
+                        value_is_estimate
                  FROM player WHERE person_uid = ?1",
                 params![uid],
                 |r| {
@@ -734,12 +731,11 @@ impl Store {
                         r.get::<_, Option<i64>>(9)?,
                         r.get::<_, Option<String>>(10)?,
                         r.get::<_, Option<bool>>(11)?.unwrap_or(false),
-                        r.get::<_, Option<String>>(12)?,
                     ))
                 },
             )
             .optional()?;
-        let Some((ca, pa, home, current_rep, world, height, left, right, morale, value, best, value_estimate, value_as_of)) = row
+        let Some((ca, pa, home, current_rep, world, height, left, right, morale, value, best, value_estimate)) = row
         else {
             return Ok(None); // a person, but not a player
         };
@@ -794,7 +790,6 @@ impl Store {
             morale,
             value,
             value_estimate,
-            value_as_of,
             best_position: best,
             positions,
             attributes,

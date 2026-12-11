@@ -3,21 +3,23 @@
 The game gives no value to a player whose club has made him not for sale: its value field (`player.guide_value`,
 player + 0x234) holds the "Not For Sale" marker, 300,000,000, and FM shows "Not For Sale" instead of a range. Since
 schema version 37 (2026-12-10) every scan gives these players a figure in `player.value`, so they show one and count
-in value filters, sorting and squad totals:
+in value filters, sorting and squad totals: the app's estimate, from `models/fm27-value.json`, corrected by his club
+(see "The club correction"). `player.value_is_estimate` is then 1.
 
-1. **The last value the game gave him** earlier in the same save (the newest `person_snapshot` row with a value), if
-   it is no more than a year old in game time. Its in-game date is stored in `player.value_as_of`. This is the game's
-   own number, just older.
-2. **Otherwise the app's estimate** (`value_as_of` NULL), from `models/fm27-value.json`, corrected by his club (see
-   "The club correction").
+Until 2026-12-11 a scan first used the last value the game gave him earlier in the save (no more than a year old,
+dated in `player.value_as_of`) and estimated only the rest. That was dropped at the user's request: a not-for-sale
+player always gets the estimate, and `value_as_of` (kept in the schema) is only ever cleared.
 
-Either way `player.value_is_estimate` is 1. The history (`person_snapshot`) and the Squad screen's development
-figures keep only the game's own values. In the app an estimate is shown as a range, from the estimate divided by a
-factor to the estimate times it, as FM shows its own values: x1.6 below CA 100, x1.5 from 100, where the estimate is a
-little closer (`rangeFactor`; "How good it is"). Lamine Yamal (Man Utd save, September 2026, CA 180, 19) shows as
-`NFS ~€256M` in the Players list (its tooltip "Likely worth €171M – €384M (estimate). FM shows no value because he's not for sale."), "Not for sale €171M – €384M estimate" in the profile and "Not for sale · €171M –
-€384M" in Compare; the profile's tooltip names the best guess, €256M (the middle, which the list shows and sorts by). The last value the game gave stays one figure: "Not for sale £86.6M last, Jul 2030"
-(`app/src/lib/valueEstimate.ts`). Code: `crates/fm-store/src/value.rs`, run by every scan after the club statistics
+The history (`person_snapshot`) and the Squad screen's development figures keep only the game's own values. The app
+shows the same figure on every screen (`components/PlayerValue.tsx`, `app/src/lib/valueEstimate.ts`): "NFS" and the
+estimate after a "~", the figure in italics with a dotted underline, e.g. Lamine Yamal (Man Utd save, December 2026, CA 180, 19) `NFS ~€254.6M` in the Players list,
+Squad Depth, transfer targets, Similar players and the Versus ladder, `NFS ~€254.6M estimate` in the profile and
+`NFS ~€254.6M` in Compare. Its tooltip gives the range, from the estimate divided by a factor to the estimate times it,
+as FM shows its own values: x1.6 below CA 100, x1.5 from 100, where the estimate is a little closer (`rangeFactor`;
+"How good it is"): "Not for sale: FM shows no value for him. This is the app's estimate: likely €169.7M – €381.9M."
+The lists that do not read `value_is_estimate` with their rows (Squad Depth, transfer targets, Similar players, the
+Versus ladder) take it from one lookup of the not-for-sale players (`value::ValueMarks`). The profile no longer marks Value "unverified" (2026-12-11): FM shows only
+ranges, and the figure's tooltip already says what it is. Code: `crates/fm-store/src/value.rs`, run by every scan after the club statistics
 (`write.rs`, phase "value estimates", about 0.5 s).
 
 ## Not stored anywhere else (checked 2026-12-10)
@@ -207,8 +209,8 @@ estimate follows (Bonmatí, CA 188: £1.5M).
 ## Checks in the code
 
 - `crates/fm-store/tests/value.rs`: the Rust trees give the research script's numbers for twelve players
-  (`tests/data/value-golden.json`); a scan fills the estimate, prefers the last value the game gave (no older than a
-  year), leaves everyone else unmarked and the history clean; one club-mate valued 64 times higher moves the estimate
+  (`tests/data/value-golden.json`); a scan fills the estimate, ignores a value the game gave earlier in the save,
+  leaves everyone else unmarked and the history clean; one club-mate valued 64 times higher moves the estimate
   4 times (64^(1/3)); an estimate can pass the game's top value in the scan; a version 36 database gains the column.
   `value::tests::the_club_correction_is_the_shrunk_median_gap` checks the club correction itself,
   `value::tests::the_top_correction_lifts_only_the_best_men` the top correction and

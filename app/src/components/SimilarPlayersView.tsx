@@ -3,7 +3,7 @@ import type { SimilarPlayer } from "../bindings";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { attributeLabel } from "../lib/groups";
-import { formatMoney, formatWage } from "../lib/money";
+import { formatWage } from "../lib/money";
 import { useNav } from "../lib/nav";
 import { abilityBand } from "../lib/ratings";
 import { titleCase } from "../lib/titleCase";
@@ -11,6 +11,7 @@ import { Badge, ListPhoto } from "./Badge";
 import { CompareButton } from "./CompareButton";
 import { Star } from "./Star";
 import { useRefreshPulse } from "../lib/useRefreshPulse";
+import { PlayerValue } from "./PlayerValue";
 
 /**
  * Player "Similar" tab: finds players with matching position and attribute profile
@@ -159,10 +160,8 @@ export function SimilarPlayersView({ uid, playerName }: { uid: number; playerNam
                         <span className={`v ${abilityBand(p.pa)}`}>{p.pa}</span>
                       </td>
                       <td className="num">
-                        {p.not_for_sale ? (
-                          <span className="badge warn">Not for sale</span>
-                        ) : p.value != null ? (
-                          formatMoney(p.value, money)
+                        {p.value != null || p.not_for_sale ? (
+                          <PlayerValue value={p.value} estimate={p.value_estimate} ca={p.ca} notForSale={p.not_for_sale} />
                         ) : (
                           <span className="muted">—</span>
                         )}

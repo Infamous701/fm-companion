@@ -174,11 +174,8 @@ pub struct PlayerRow {
     /// Whole pounds; `None` when not set. For a player who is not for sale, the app's figure (`value_estimate`).
     pub value: Option<i64>,
     pub not_for_sale: bool,
-    /// `value` is not the game's current value (the game gives none to a player who is not for sale): the last one it
-    /// gave him in this save, on `value_as_of`, or the app's estimate when `value_as_of` is `None` (`crate::value`).
+    /// `value` is the app's estimate, not the game's: he is not for sale, so the game gives none (`crate::value`).
     pub value_estimate: bool,
-    /// The in-game date of the last value the game gave him, when `value` is that one.
-    pub value_as_of: Option<String>,
     /// Whole pounds.
     pub wage: Option<i64>,
     pub expires: Option<String>,
@@ -707,7 +704,7 @@ const PLAYER_SPEC: Spec = Spec {
         injury_fit!(),
         ", ",
         injury_out!(),
-        ", pl.value_is_estimate, pl.value_as_of"
+        ", pl.value_is_estimate"
     ),
     attributes: Some(("player_attribute", "player")),
     positions: true,
@@ -2072,7 +2069,6 @@ impl Store {
                 injury_fit: r.get(23)?,
                 injury_days: r.get(24)?,
                 value_estimate: r.get::<_, Option<bool>>(25)?.unwrap_or(false),
-                value_as_of: r.get(26)?,
                 extra: BTreeMap::new(),
             })
         })

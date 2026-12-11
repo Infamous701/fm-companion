@@ -113,8 +113,11 @@ pub struct LadderEntry {
     pub score: f64,
     /// Whole years on the game date; None without a birth date.
     pub age: Option<i64>,
-    /// The game's value in pounds (as the profile, unverified); None where the game stores none.
+    /// The value in pounds (as the profile, unverified); None where none is stored.
     pub value: Option<i64>,
+    /// `value` is the app's estimate, not the game's: he is not for sale, so the game gives none (`crate::value`).
+    pub value_estimate: bool,
+
     pub ca: Option<i64>,
     /// The 3-year forecast CA, CA where there is none (as the Players list).
     pub forecast_ca: Option<i64>,
@@ -998,6 +1001,7 @@ impl Store {
              WHERE pe.person_uid = ?1",
         );
         let mut st = self.conn.prepare(&crate::query::expand(&sql, today))?;
+        let marks = crate::value::ValueMarks::load(&self.conn)?;
         let mut out = Vec::new();
         for i in ladder_rows(all.len(), player_idx) {
             let (p, score) = all[i];
@@ -1010,6 +1014,7 @@ impl Store {
                         club_name: r.get(2)?,
                         age: r.get(3)?,
                         value: r.get(4)?,
+                        value_estimate: marks.estimate(p),
                         ca: r.get(5)?,
                         forecast_ca: r.get(6)?,
                         pa: r.get(7)?,
@@ -1028,6 +1033,7 @@ impl Store {
                 club_name: None,
                 age: None,
                 value: None,
+                value_estimate: false,
                 ca: None,
                 forecast_ca: None,
                 pa: None,

@@ -62,9 +62,9 @@ fn a_player_not_for_sale_gets_an_estimate() {
         .find(|r| r.uid == 1)
         .unwrap()
         .clone();
-    assert!(row.not_for_sale && row.value_estimate && row.value_as_of.is_none() && row.value.is_some());
+    assert!(row.not_for_sale && row.value_estimate && row.value.is_some());
     let p = s.player_profile(1).unwrap().unwrap();
-    assert!(p.value_estimate && p.value_as_of.is_none() && p.value == row.value);
+    assert!(p.value_estimate && p.value == row.value);
 }
 
 /// The estimate follows how the game values his club's other first-team players: one club-mate the game values 64
@@ -104,8 +104,9 @@ fn the_estimate_can_pass_the_games_top_value() {
     assert!(v > 1_000, "{v}: above everyone the game values");
 }
 
+/// A value the game gave him earlier in the save is not used once he is not for sale: always the estimate.
 #[test]
-fn the_last_value_the_game_gave_comes_first() {
+fn an_earlier_game_value_is_not_used() {
     let mut data = sample();
     data.game_date = Some("2030-07-10".into());
     data.people.iter_mut().find(|p| p.uid == 1).unwrap().player.as_mut().unwrap().value = Some(86_600_000);
@@ -113,24 +114,8 @@ fn the_last_value_the_game_gave_comes_first() {
     s.write_scan(&data).unwrap();
     not_for_sale(&mut data, "2030-09-01");
     s.write_scan(&data).unwrap();
-    assert_eq!(count(&s, "SELECT value FROM player WHERE person_uid = 1"), 86_600_000);
-    assert_eq!(count(&s, "SELECT value_is_estimate FROM player WHERE person_uid = 1"), 1);
-    let as_of: String = s.connection().query_row("SELECT value_as_of FROM player WHERE person_uid = 1", [], |r| r.get(0)).unwrap();
-    assert_eq!(as_of, "2030-07-10");
-    let p = s.player_profile(1).unwrap().unwrap();
-    assert_eq!((p.value, p.value_as_of.as_deref()), (Some(86_600_000), Some("2030-07-10")));
-}
-
-#[test]
-fn a_value_more_than_a_year_old_is_not_used() {
-    let mut data = sample();
-    data.game_date = Some("2029-07-10".into());
-    data.people.iter_mut().find(|p| p.uid == 1).unwrap().player.as_mut().unwrap().value = Some(86_600_000);
-    let mut s = Store::open_in_memory().unwrap();
-    s.write_scan(&data).unwrap();
-    not_for_sale(&mut data, "2030-09-01");
-    s.write_scan(&data).unwrap();
     assert_ne!(count(&s, "SELECT value FROM player WHERE person_uid = 1"), 86_600_000, "an estimate instead");
+    assert_eq!(count(&s, "SELECT value_is_estimate FROM player WHERE person_uid = 1"), 1);
     assert_eq!(count(&s, "SELECT value_as_of IS NULL FROM player WHERE person_uid = 1"), 1);
 }
 

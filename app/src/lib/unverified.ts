@@ -35,11 +35,6 @@ export class Unverified {
     return this.has(`person.personality.${key}`) || this.has("person.personality");
   }
 
-  /** Whether the player's value (stored as `guide_value`) has been checked. */
-  get playerValue(): boolean {
-    return this.has("player.guide_value");
-  }
-
   get playerMorale(): boolean {
     return this.has("player.morale");
   }

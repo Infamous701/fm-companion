@@ -24,6 +24,7 @@ const entry = (place: number, rank = place): LadderEntry => ({
   score: 20 - place / 10,
   age: 25,
   value: null,
+  value_estimate: false,
   ca: 150,
   forecast_ca: 155,
   pa: 160,

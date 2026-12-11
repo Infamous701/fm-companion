@@ -35,6 +35,8 @@ pub struct SimilarPlayer {
     pub ca: i64,
     pub pa: i64,
     pub value: Option<i64>,
+    /// `value` is the app's estimate, not the game's: he is not for sale, so the game gives none (`crate::value`).
+    pub value_estimate: bool,
     pub not_for_sale: bool,
     pub weekly_wage: Option<i64>,
     /// 0..=99 similarity match percentage combining profile shape and attribute closeness.
@@ -301,6 +303,7 @@ impl Store {
         }
 
         // Score every candidate: weighted cosine (shape) + weighted L1 closeness (level)
+        let marks = crate::value::ValueMarks::load(&self.conn)?;
         let mut scored: Vec<(f64, SimilarPlayer)> = Vec::with_capacity(candidates.len());
         for cand in candidates {
             let Some(cattrs) = attr_map.get(&cand.uid) else { continue };
@@ -349,6 +352,7 @@ impl Store {
                     ca: cand.ca,
                     pa: cand.pa,
                     value: cand.value,
+                    value_estimate: marks.estimate(cand.uid),
                     not_for_sale: cand.not_for_sale,
                     weekly_wage: cand.weekly_wage,
                     similarity: pct,

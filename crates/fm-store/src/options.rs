@@ -121,6 +121,8 @@ pub struct OptionRow {
     pub role: String,
     /// Pounds.
     pub value: Option<i64>,
+    /// `value` is the app's estimate, not the game's: he is not for sale, so the game gives none (`crate::value`).
+    pub value_estimate: bool,
     /// Pounds a week.
     pub wage: Option<i64>,
     pub contract_expires: Option<String>,
@@ -341,6 +343,7 @@ impl Store {
             bind_params.push(SqlValue::Text((*r).to_string()));
         }
         let mut st = self.conn.prepare(&sql)?;
+        let marks = crate::value::ValueMarks::load(&self.conn)?;
         let rows = st.query_map(
             params_from_iter(bind_params.iter()),
             |r| {
@@ -349,8 +352,9 @@ impl Store {
                 let inj_name: Option<String> = r.get(15)?;
                 let inj_return: Option<String> = r.get(16)?;
                 let inj_fit: Option<String> = r.get(17)?;
+                let uid: u32 = r.get(0)?;
                 Ok(OptionRow {
-                    uid: r.get(0)?,
+                    uid,
                     name: r.get(1)?,
                     age: r.get(2)?,
                     nation_uid: r.get(3)?,
@@ -362,6 +366,7 @@ impl Store {
                     ability: if q.at_pa { pa_val } else { ca_val },
                     role: r.get(12)?,
                     value: r.get(9)?,
+                    value_estimate: marks.estimate(uid),
                     wage: r.get(10)?,
                     contract_expires: r.get(11)?,
                     injury: injury_status(&inj_return, &today),

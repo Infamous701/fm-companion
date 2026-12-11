@@ -23,7 +23,6 @@ describe("unverified fields", () => {
     expect(fm27.staffAttribute("coaching_attacking")).toBe(false);
     expect(fm27.personality("ambition")).toBe(true);
     expect(fm27.personality("adaptability")).toBe(false);
-    expect(fm27.playerValue).toBe(true);
     expect(fm27.playerMorale).toBe(true);
     expect(fm27.jobPreferences).toBe(false);
     expect(fm27.playerAttribute("pace")).toBe(false);
@@ -33,12 +32,11 @@ describe("unverified fields", () => {
     expect(fm26.staffAttribute("coaching_attacking")).toBe(true);
     expect(fm26.staffAttribute("anything")).toBe(true);
     expect(fm26.jobPreferences).toBe(true);
-    expect(fm26.playerValue).toBe(false);
   });
 
   it("starts empty", () => {
     const none = new Unverified([]);
     expect(none.size).toBe(0);
-    expect(none.staffAttribute("x") || none.playerValue || none.personality("x")).toBe(false);
+    expect(none.staffAttribute("x") || none.personality("x")).toBe(false);
   });
 });
