@@ -193,6 +193,10 @@ game_date: string | null, scanned_at: string, duration_ms: number | null, my_clu
  */
 my_club_uid: number | null, 
 /**
+ * The league of that club's first team, e.g. "Premier League"; `None` without a club or a league.
+ */
+my_club_league: string | null, 
+/**
  * What the scan could not read, as plain sentences for the user; empty when it read everything.
  */
 warnings: Array<string>, };

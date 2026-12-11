@@ -6,6 +6,7 @@ import { beginLoad, endLoad } from "./loading";
 import { withTraitColumns } from "./traits";
 import type {
   AppSummary,
+  ScanInfo,
   Diagnostics,
   UpdateInfo,
   AtPa,
@@ -80,6 +81,7 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 
 export const api = {
   summary: () => call<AppSummary>("summary"),
+  latestScan: () => call<ScanInfo | null>("latest_scan"),
   layoutStatus: () => call<LayoutStatus>("layout_status_cmd"),
 
   searchPeople: (text: string) => call<PersonHit[]>("search_people", { text }),

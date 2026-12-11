@@ -889,6 +889,9 @@ fn the_summary() {
     assert_eq!((scan.game_date.as_deref(), scan.my_club.as_deref(), scan.layout_verified), (Some("2030-06-21"), Some("Manchester City"), true));
     assert_eq!((m.reference_date.as_str(), m.age_is_approximate), ("2030-06-21", false));
     assert_eq!(scan.my_club_uid, Some(100));
+    // the club's first-team league, for the top bar's club chip, and the same scan without the counts
+    assert!(scan.my_club_league.is_some(), "Manchester City's first team plays in a league");
+    assert_eq!(s.latest_scan().unwrap(), Some(scan.clone()));
 
     // the "My team" filter: everyone under contract at the manager’s club, every team of it (john smith is in the reserves)
     let mine = s.list_players(&q(vec![f("club_uid", Op::Eq, num(i64::from(scan.my_club_uid.unwrap())))])).unwrap();
@@ -896,6 +899,7 @@ fn the_summary() {
 
     let empty = Store::open_in_memory().unwrap().summary().unwrap();
     assert_eq!((empty.latest_scan, empty.players, empty.scans), (None, 0, 0));
+    assert_eq!(Store::open_in_memory().unwrap().latest_scan().unwrap(), None);
 }
 
 // ---- user data

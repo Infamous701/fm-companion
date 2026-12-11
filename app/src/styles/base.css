@@ -764,6 +764,12 @@ h2 {
   }
 }
 
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @keyframes pop-in {
   from {
     opacity: 0;

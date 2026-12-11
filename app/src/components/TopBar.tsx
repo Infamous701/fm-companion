@@ -7,13 +7,14 @@ import { describeScan } from "../lib/scanBar";
 import type { SearchAsk } from "../lib/search";
 import { SearchBar } from "./SearchBar";
 import icon from "../assets/fmc-icon.png";
+import { ClubChip } from "./ClubChip";
 import { ClubsIcon, DatabaseIcon, PlayersIcon, RefreshIcon, SettingsIcon, SquadIcon, StaffIcon, StarIcon } from "./Icons";
 import { SettingsDialog } from "./SettingsDialog";
 
 export type View = "players" | "staff" | "clubs" | "squad" | "shortlists" | "summary";
 
-/** The screens, in the order of their Alt+number keys; the Database screen is not one of the links (it is the button
- * beside the game status, at the right end), but keeps the last key. */
+/** The screens, in the order of their Alt+number keys; the Database screen is not one of the links (the club chip
+ * at the right end opens it, or the Database button before the first scan), but keeps the last key. */
 const LINKS: { view: View; label: string; icon: ReactNode }[] = [
   { view: "players", label: "Players", icon: <PlayersIcon /> },
   { view: "staff", label: "Staff", icon: <StaffIcon /> },
@@ -23,10 +24,9 @@ const LINKS: { view: View; label: string; icon: ReactNode }[] = [
   { view: "summary", label: "Database", icon: <DatabaseIcon /> },
 ];
 
-const DATABASE = LINKS.findIndex((l) => l.view === "summary");
 
-/** The brand, the links to every screen, the search, the connection to the game with the Database screen beside it
- * (Alt+6), and the settings (a gear, or Ctrl+,). */
+/** The brand, the links to every screen, the search, the club chip (your club and the in-game date; its card leads to
+ * the Database screen, Alt+6), the connection to the game, and the settings (a gear, or Ctrl+,). */
 export function TopBar({ view, onView, theme, onTheme, onRequest }: {
   view: View;
   onView: (v: View) => void;
@@ -125,17 +125,8 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
       </div>
       <SearchBar onRequest={onRequest} view={view} />
       <div className="top-right">
+        <ClubChip view={view} onView={onView} />
         <ScanPill />
-        <button
-          type="button"
-          className="btn icon quiet top-db"
-          aria-current={view === "summary" ? "page" : undefined}
-          onClick={() => onView("summary")}
-          aria-label="Database"
-          title={`Database: what was read from the game, and when (Alt+${DATABASE + 1})`}
-        >
-          <DatabaseIcon />
-        </button>
         <button type="button" className="btn icon quiet" onClick={() => setSettingsOpen(true)} aria-label="Settings" title="Settings (Ctrl+,)">
           <SettingsIcon />
         </button>
@@ -159,7 +150,14 @@ function ScanPill() {
     >
       <span className="scan-dot" aria-hidden="true" />
       <span className="scan-pill-text">{v.short}</span>
-      <button type="button" className="btn icon quiet" onClick={rescan} disabled={!v.canUpdate} aria-label="Update from the game" title="Update from the game">
+      <button
+        type="button"
+        className="btn icon quiet"
+        onClick={rescan}
+        disabled={!v.canUpdate}
+        aria-label={v.tone === "busy" ? "Updating from the game" : "Update from the game"}
+        title={v.tone === "busy" ? "Updating from the game…" : "Update from the game"}
+      >
         <RefreshIcon />
       </button>
       {v.progress !== undefined && <progress value={v.progress} max={1} aria-label="Scan progress" />}

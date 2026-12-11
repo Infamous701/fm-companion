@@ -426,6 +426,120 @@
   flex: 1;
 }
 
+/* the club chip: which career the app shows (components/ClubChip.tsx) */
+
+.club-chip-anchor {
+  position: relative;
+}
+
+.club-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 340px;
+  height: 32px;
+  padding: 0 12px 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-md);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.club-chip:hover,
+.club-chip.on {
+  border-color: var(--accent);
+}
+
+.club-chip-badge {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  object-fit: contain;
+}
+
+.club-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.club-chip-detail {
+  color: var(--muted);
+}
+
+.club-chip-detail::before {
+  content: "· ";
+}
+
+.club-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.club-card-badge {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  object-fit: contain;
+}
+
+.club-card-title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.club-card-sub {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.club-card-facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.club-card-row {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 10px;
+}
+
+.club-card-row dt {
+  color: var(--muted);
+}
+
+.club-card-row dd {
+  margin: 0;
+}
+
+.club-card-note {
+  color: var(--muted);
+}
+
+.club-card-note.ok {
+  color: var(--ok);
+}
+
+.club-card-note.warn {
+  color: var(--warn);
+}
+
+.club-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
 /* the connection to the game */
 
 .scan-pill {
@@ -472,6 +586,20 @@
 .scan-pill.busy .scan-dot {
   background: var(--accent);
   animation: pulse 1.1s ease-in-out infinite;
+}
+
+/* the refresh button is round like the pill; while a scan runs its arrows turn (still with reduced motion: none) */
+.scan-pill .btn.icon {
+  border-radius: var(--radius-pill);
+}
+
+.scan-pill.busy .btn.icon:disabled {
+  opacity: 1;
+  color: var(--accent);
+}
+
+.scan-pill.busy .btn.icon svg {
+  animation: spin 1s linear infinite;
 }
 
 .scan-pill progress {
@@ -1216,8 +1344,12 @@
   }
   .top-link svg,
   .topnav .dd-label,
-  .scan-pill-text {
+  .scan-pill-text,
+  .club-chip-detail {
     display: none;
+  }
+  .club-chip {
+    max-width: 180px;
   }
   .scan-pill {
     padding-left: 10px;

@@ -85,7 +85,7 @@ staff and clubs. Windows first, Mac later.
   that repeat the attributes, the sweeper rating, which is 1 for every player in FM27, and `female`, since gender
   is a global setting). The UI design pass is done: ten
   colour themes plus "System", dark by default (`lib/theme.ts` lists them; each is one token block in `styles.css`;
-  `lib/themeCss.test.ts` checks every theme is complete, readable and that no colour sits outside the tokens), a top bar with the links and the scan status pill, fonts
+  `lib/themeCss.test.ts` checks every theme is complete, readable and that no colour sits outside the tokens), a top bar with the links, the club chip (your club's badge and name, or the manager between jobs, and the in-game date; a click opens a card with the manager, the save, the game, the last scan and buttons to Squad, Update and the Database screen; `components/ClubChip.tsx`, `lib/clubChip.ts`, the `latest_scan` command; before the first scan a Database button stands in for it) and the scan status pill, fonts
   bundled from `@fontsource-variable` (Hanken Grotesk for text, Sofia Sans Condensed for headings and figures) so
   the app works offline, design tokens at the
   top of `app/src/styles.css`. Per-viewer choices (theme, filters, columns) are kept in local storage. Step 5 of the plan (staff and club lists, club profile) is
