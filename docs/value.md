@@ -15,7 +15,7 @@ Either way `player.value_is_estimate` is 1. The history (`person_snapshot`) and 
 figures keep only the game's own values. In the app an estimate is shown as a range, from the estimate divided by a
 factor to the estimate times it, as FM shows its own values: x1.6 below CA 100, x1.5 from 100, where the estimate is a
 little closer (`rangeFactor`; "How good it is"). Lamine Yamal (Man Utd save, September 2026, CA 180, 19) shows as
-`NFS ~€256M` in the Players list (the range in its tooltip), "Not for sale €171M – €384M estimate" in the profile and "Not for sale · €171M –
+`NFS ~€256M` in the Players list (its tooltip "Likely worth €171M – €384M (estimate). FM shows no value because he's not for sale."), "Not for sale €171M – €384M estimate" in the profile and "Not for sale · €171M –
 €384M" in Compare; the profile's tooltip names the best guess, €256M (the middle, which the list shows and sorts by). The last value the game gave stays one figure: "Not for sale £86.6M last, Jul 2030"
 (`app/src/lib/valueEstimate.ts`). Code: `crates/fm-store/src/value.rs`, run by every scan after the club statistics
 (`write.rs`, phase "value estimates", about 0.5 s).
@@ -196,7 +196,7 @@ club-corrected first-team players at held-out clubs, by ability (`fit.js`, "rang
 | 165-174 | 145 | ×1.03 | ×1.38 |
 | 175-200 | 83 | ×1.06 | ×1.46 |
 
-So x1.6 below CA 100 and x1.5 from 100 ("about two in three", as the tooltip says). The first version used x1.6 for
+So x1.6 below CA 100 and x1.5 from 100 (about two in three; the Players tooltip calls it "Likely worth"). The first version used x1.6 for
 everyone. Not-for-sale players as a group are worth about 25% less than the model says, but a
 correction fitted on half of them did not help the other half (median ×1.78 before, ×1.79 after), so none is applied.
 Deeper or more trees (depth 7, 500 trees) reached ×1.54 on the held-out clubs at six times the file size; not used.

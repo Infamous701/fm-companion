@@ -58,12 +58,11 @@ export function valueNote(kind: ValueKind, asOf: string | null): string | null {
 export function valueTitle(kind: ValueKind, asOf: string | null, middle?: string, range?: string): string | undefined {
   const lead = "Not for sale: the game shows no value for him.";
   if (kind === "last") return `${lead} This is the last value it gave him${asOf ? `, on ${formatDate(asOf)}` : ""}.`;
-  if (kind === "estimate")
-    return (
-      `${lead} This is FM Companion's estimate, from players with similar ability, age, wage, contract and recent ` +
-      "games, and from how the game values his club's other players. About two in three such estimates land " +
-      (range ? `within ${range}.` : `in this range${middle ? `; the best guess is ${middle}` : ""}.`)
-    );
+  if (kind === "estimate") {
+    // the list shows the estimate, so its tooltip gives the range; the profile shows the range, so the best guess
+    const what = range ? `Likely worth ${range}` : middle ? `Best guess ${middle}` : "Estimated value";
+    return `${what} (estimate). FM shows no value because he's not for sale.`;
+  }
   if (kind === "none") return `${lead}`;
   return undefined;
 }

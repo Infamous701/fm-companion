@@ -42,11 +42,11 @@ describe("the words", () => {
     expect(valueTitle("last", "2030-07-10")).toBe(
       "Not for sale: the game shows no value for him. This is the last value it gave him, on 10 Jul 2030.",
     );
-    expect(valueTitle("estimate", null, "£160M")).toMatch(
-      /^Not for sale: the game shows no value for him\. This is FM Companion's estimate, .* club's other players\. .* two in three .* range; the best guess is £160M\.$/,
+    expect(valueTitle("estimate", null, "£160M", "£100M – £256M")).toBe(
+      "Likely worth £100M – £256M (estimate). FM shows no value because he's not for sale.",
     );
-    expect(valueTitle("estimate", null, "£160M", "£100M – £256M")).toMatch(
-      /club's other players\. About two in three such estimates land within £100M – £256M\.$/,
+    expect(valueTitle("estimate", null, "£160M")).toBe(
+      "Best guess £160M (estimate). FM shows no value because he's not for sale.",
     );
     expect(valueTitle("game", null)).toBeUndefined();
   });
