@@ -251,6 +251,11 @@ staff and clubs. Windows first, Mac later.
   (<https://fmcompanion.pages.dev>); bug reports go to this repo's issues (the footer also links the source code and credits the OFL fonts).
   `cd site && npm run build && npm test`. Design: `docs/superpowers/specs/2026-12-08-website-design.md`; the release
   flow is in `docs/release-plan.md` Phase 3. Keep the site's feature copy and FAQ true of the app as built.
+  Private analytics (2026-12-10, not shown on the site; `docs/site-analytics.md`): Pages Functions on `/download/*` and
+  `/updates/*` (`site/functions/`, logic `site/src/lib/count.ts`) count website downloads, updater downloads and update
+  checks as daily totals in D1 (binding `DB`, set in the Cloudflare dashboard; without it they only serve the file), no
+  IP or user agent kept; page visits come from Cloudflare Web Analytics, switched on in the dashboard. The site needs
+  Node 22.23.4+ (`nvm` has 22.23.5).
 - Parked: `fm-input` (milestone 5, "Open in FM", parked 2026-11-28) and Mac support (milestone 3, no Mac; see `docs/macos.md`). Public Windows release checklist: `docs/release-plan.md`.
 
 ## Stack

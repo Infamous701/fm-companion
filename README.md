@@ -40,7 +40,8 @@ See them all, with screenshots, on the [features page](https://fmcompanion.pages
   writes to the game's memory, never injects anything into the game, and never changes your save or any game file.
   If a read fails halfway, it throws that read away and keeps your last one.
 - **Offline.** No account, no sign-in, no tracking. Nothing about you or your save is sent anywhere. The only time
-  it goes online is to check the website for a new version of itself.
+  it goes online is to check the website for a new version of itself. The website counts those checks and its
+  downloads as daily totals, keeping nothing about you (no IP address, no cookie).
 - **Single-player.** It is meant for Football Manager's career mode.
 - **Open source.** All the code is here, under the MIT licence.
 
