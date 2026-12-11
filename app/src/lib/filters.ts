@@ -57,7 +57,7 @@ export function parseAmount(text: string, allowNegative = false): number | null 
     sign = -1;
     t = t.slice(1);
   }
-  t = t.replace(/^[£€$]/, "");
+  t = t.replace(/^(mx\$|a\$|r\$|chf|sar|[£€$¥₺])/, "");
   if (t.startsWith("-")) {
     if (!allowNegative || sign === -1) return null;
     sign = -1;

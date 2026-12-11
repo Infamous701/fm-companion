@@ -1,17 +1,48 @@
 // Money. The database stores whole pounds exactly as the game does; what the user sees is a chosen
 // currency at the game's own exchange rate (fixed here: the scan does not read it).
 
-export type Currency = "GBP" | "EUR" | "USD";
+export type Currency = "GBP" | "EUR" | "USD" | "AUD" | "BRL" | "JPY" | "MXN" | "SAR" | "CHF" | "TRY";
 
-export const CURRENCIES: Record<Currency, { symbol: string; name: string; defaultRate: number }> = {
-  GBP: { symbol: "£", name: "Pound", defaultRate: 1 },
-  // FM27's own rates, read from memory on 2026-12-11 (nation + 0x100 -> currency + 0x38, a float per pound, 2036 save):
-  // European Euro 1.164101, United States Dollar 1.347619. The euro matches FM's screens (£5,636,397 shows as €6,561,336).
-  EUR: { symbol: "€", name: "Euro", defaultRate: 1.1641 },
-  USD: { symbol: "$", name: "US dollar", defaultRate: 1.3476 },
+/** Ten of the 51 currencies FM's Preferences offer (all listed in `docs/currencies.md`), in the app's order: the three
+ * most used first, then the rest A–Z by name. `plural` reads in sentences ("in euros"); a symbol that ends in a letter
+ * gets a space before the figure ("CHF 1.7M"). */
+export const CURRENCIES: Record<Currency, { symbol: string; name: string; plural: string; defaultRate: number }> = {
+  // FM27's own rates, units per pound, read from memory on 2026-12-11 (nation + 0x100 -> currency + 0x38, a float per
+  // pound): the same in a new save (2026) and one ten seasons in (2036), so fixed for the game. The euro matches FM's
+  // screens (£5,636,397 shows as €6,561,336).
+  EUR: { symbol: "€", name: "Euro", plural: "euros", defaultRate: 1.1641 },
+  GBP: { symbol: "£", name: "Pound sterling", plural: "pounds", defaultRate: 1 },
+  USD: { symbol: "$", name: "US dollar", plural: "US dollars", defaultRate: 1.3476 },
+  AUD: { symbol: "A$", name: "Australian dollar", plural: "Australian dollars", defaultRate: 1.8865 },
+  BRL: { symbol: "R$", name: "Brazilian real", plural: "Brazilian reais", defaultRate: 6.951 },
+  JPY: { symbol: "¥", name: "Japanese yen", plural: "Japanese yen", defaultRate: 215.2353 },
+  MXN: { symbol: "MX$", name: "Mexican peso", plural: "Mexican pesos", defaultRate: 22.9244 },
+  SAR: { symbol: "SAR", name: "Saudi riyal", plural: "Saudi riyals", defaultRate: 5.0537 },
+  CHF: { symbol: "CHF", name: "Swiss franc", plural: "Swiss francs", defaultRate: 1.0982 },
+  TRY: { symbol: "₺", name: "Turkish lira", plural: "Turkish lira", defaultRate: 65.0793 },
 };
 
 export const CURRENCY_CODES = Object.keys(CURRENCIES) as Currency[];
+
+/** The Settings dropdown's options, in `CURRENCIES` order: "€  Euro", "CHF  Swiss franc". */
+export const CURRENCY_OPTIONS: { value: Currency; label: string }[] = CURRENCY_CODES.map((c) => ({
+  value: c,
+  label: `${CURRENCIES[c].symbol}  ${CURRENCIES[c].name}`,
+}));
+
+/** The line under Currency in Settings: the game's rate for the chosen currency, "£1 = €1.1641 in the game". */
+export function currencyHint(c: Currency): string {
+  if (c === "GBP") return "The game's own currency.";
+  const rate = CURRENCIES[c].defaultRate;
+  const shown = rate >= 100 ? rate.toFixed(2) : String(rate);
+  return `£1 = ${currencyPrefix(c)}${shown} in the game.`;
+}
+
+/** A currency's symbol as it goes before a figure: "€", "R$", "CHF " (a space after one that ends in a letter). */
+export function currencyPrefix(c: Currency): string {
+  const s = CURRENCIES[c].symbol;
+  return /[A-Za-z]$/.test(s) ? `${s} ` : s;
+}
 
 /** The game stores wages per week; like the game, the app can show them per week, month or year. */
 export type WagePeriod = "week" | "month" | "year";
@@ -30,20 +61,20 @@ export function isWagePeriod(s: string | null | undefined): s is WagePeriod {
 
 export interface MoneySetting {
   currency: Currency;
-  /** Units of each currency per pound (the game's rates). GBP is always 1. */
-  rates: Record<Currency, number>;
+  /** Units of each currency per pound (the game's rates). GBP is always 1; a missing one uses `CURRENCIES`. */
+  rates: Partial<Record<Currency, number>>;
   /** How wages are shown and typed. Values are always stored per week. */
   period: WagePeriod;
 }
 
 export const DEFAULT_MONEY: MoneySetting = {
   currency: "EUR",
-  rates: { GBP: 1, EUR: CURRENCIES.EUR.defaultRate, USD: CURRENCIES.USD.defaultRate },
+  rates: Object.fromEntries(CURRENCY_CODES.map((c) => [c, CURRENCIES[c].defaultRate])) as Record<Currency, number>,
   period: "week",
 };
 
 export function isCurrency(s: string | null | undefined): s is Currency {
-  return s === "GBP" || s === "EUR" || s === "USD";
+  return s != null && Object.prototype.hasOwnProperty.call(CURRENCIES, s);
 }
 
 /** Reads the settings the app stores (`currency`, `wage_period`), falling back to defaults. Rates are always the
@@ -58,7 +89,7 @@ export function moneyFromSettings(get: (key: string) => string | null | undefine
 }
 
 export function convert(pounds: number, m: MoneySetting): number {
-  return pounds * m.rates[m.currency];
+  return pounds * (m.rates[m.currency] ?? CURRENCIES[m.currency].defaultRate);
 }
 
 /** Units of the chosen currency per stored pound for a field: wages also follow the chosen period. */
@@ -84,14 +115,14 @@ export function abbreviate(n: number): string {
 export function formatMoney(pounds: number, m: MoneySetting): string {
   const v = convert(pounds, m);
   const sign = v < 0 ? "-" : "";
-  return `${sign}${CURRENCIES[m.currency].symbol}${abbreviate(Math.abs(v))}`;
+  return `${sign}${currencyPrefix(m.currency)}${abbreviate(Math.abs(v))}`;
 }
 
 /** A stored weekly wage in the chosen currency and period, abbreviated: "€7.4K". */
 export function formatWage(weeklyPounds: number, m: MoneySetting): string {
   const v = weeklyPounds * unitsPerPound("wage", m);
   const sign = v < 0 ? "-" : "";
-  return `${sign}${CURRENCIES[m.currency].symbol}${abbreviate(Math.abs(v))}`;
+  return `${sign}${currencyPrefix(m.currency)}${abbreviate(Math.abs(v))}`;
 }
 
 /** The stored amount exactly, in pounds: "£1,500", "-£1,500". */

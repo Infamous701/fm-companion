@@ -44,6 +44,10 @@ Ranked. Pick from the top.
   against the game 2026-12-08. Left: Players filters/columns, the profile and Squad Depth (FM shows words: Severely
   lacking / Lacking / Match fit). Jadedness (`+0x25A`) is in `docs/verification.md`.
 
+### Settings
+- **More currencies** (S) — the app offers 10 of the 51 currencies FM's Preferences list (2026-12-11); the other 41
+  are in `docs/currencies.md` with how to read their rates. A searchable dropdown would suit the full list.
+
 ### Players list
 - **Per-attribute "at PA" columns and filters** (M) — e.g. finishing at PA 17+; needs projected attributes stored per
   player at scan time.

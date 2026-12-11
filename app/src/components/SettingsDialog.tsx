@@ -5,7 +5,7 @@ import { bugReportUrl, copiedText } from "../lib/bugReport";
 import { copyText } from "../lib/clipboard";
 import { useApp } from "../lib/context";
 import { GENDERS, GENDER_CODES } from "../lib/gender";
-import { CURRENCIES, CURRENCY_CODES, WAGE_PERIODS, WAGE_PERIOD_CODES } from "../lib/money";
+import { CURRENCY_OPTIONS, WAGE_PERIODS, WAGE_PERIOD_CODES, currencyHint } from "../lib/money";
 import {
   SETTINGS_PAGES,
   SETTINGS_PAGE_NAMES,
@@ -21,6 +21,7 @@ import { updates } from "../lib/appUpdates";
 import { loadAutoCheck, saveAutoCheck, statusText, useUpdateState } from "../lib/updates";
 import type { ThemePrefs } from "../lib/theme";
 import { AppearancePageIcon, CloseIcon, FemaleIcon, GeneralPageIcon, HelpPageIcon, MaleIcon } from "./Icons";
+import { Dropdown } from "./Dropdown";
 import { Modal } from "./Modal";
 import { PhotosCard } from "./PhotosCard";
 import { ThemePicker } from "./ThemePicker";
@@ -107,23 +108,19 @@ function GeneralPage() {
             ))}
           </span>
         </Row>
-        <Row title="Currency" hint="Converted from the game's pounds." detail="Values, wages and balances are converted from the game's pounds.">
-          <span className="seg set-seg" role="radiogroup" aria-label="Currency" onKeyDown={radioGroupKeyDown}>
-            {CURRENCY_CODES.map((c) => (
-              <button
-                key={c}
-                type="button"
-                role="radio"
-                aria-checked={money.currency === c}
-                tabIndex={money.currency === c ? 0 : -1}
-                className={money.currency === c ? "on" : undefined}
-                title={c === "GBP" ? "Game's native currency" : `Converted at £1 = ${CURRENCIES[c].symbol}${money.rates[c]}`}
-                onClick={() => setMoney({ ...money, currency: c })}
-              >
-                {CURRENCIES[c].symbol} {c}
-              </button>
-            ))}
-          </span>
+        <Row
+          title="Currency"
+          hint={currencyHint(money.currency)}
+          detail="Values, wages and balances are converted from the game's pounds at the game's own exchange rates."
+        >
+          <Dropdown
+            label="Currency"
+            showLabel={false}
+            width="15rem"
+            value={money.currency}
+            options={CURRENCY_OPTIONS}
+            onChange={(c) => setMoney({ ...money, currency: c })}
+          />
         </Row>
         <Row title="Wages" hint="Per week, per month or per year.">
           <span className="seg set-seg" role="radiogroup" aria-label="Wages" onKeyDown={radioGroupKeyDown}>

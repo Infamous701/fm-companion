@@ -7,6 +7,10 @@ import {
   unitsPerPound,
   formatPounds,
   moneyFromSettings,
+  CURRENCY_CODES,
+  CURRENCY_OPTIONS,
+  currencyHint,
+  isCurrency,
   type MoneySetting,
 } from "./money";
 
@@ -59,8 +63,36 @@ describe("money", () => {
     const s = moneyFromSettings((k) => ({ currency: "USD", "rate.USD": "1.4", "rate.EUR": "nope" })[k]);
     expect(s.currency).toBe("USD");
     // rates saved by older versions are ignored
-    expect(s.rates).toEqual({ GBP: 1, EUR: 1.1641, USD: 1.3476 });
+    expect(s.rates).toMatchObject({ GBP: 1, EUR: 1.1641, USD: 1.3476 });
     expect(moneyFromSettings((k) => (k === "currency" ? "YEN" : null)).currency).toBe(DEFAULT_MONEY.currency);
+    expect(moneyFromSettings((k) => (k === "currency" ? "BRL" : null)).currency).toBe("BRL");
+  });
+});
+
+describe("more currencies", () => {
+  it("offers ten, the three most used first", () => {
+    expect(CURRENCY_CODES).toHaveLength(10);
+    expect(CURRENCY_CODES.slice(0, 3)).toEqual(["EUR", "GBP", "USD"]);
+    expect(CURRENCY_OPTIONS.find((o) => o.value === "CHF")?.label).toBe("CHF  Swiss franc");
+    expect(isCurrency("JPY")).toBe(true);
+    expect(isCurrency("toString")).toBe(false);
+  });
+
+  it("converts at the game's rate, with a space after a lettered symbol", () => {
+    const m = (currency: MoneySetting["currency"]): MoneySetting => ({ ...DEFAULT_MONEY, currency });
+    expect(formatMoney(1_000_000, m("BRL"))).toBe("R$7M");
+    expect(formatMoney(1_000_000, m("CHF"))).toBe("CHF 1.1M");
+    expect(formatMoney(1_000_000, m("JPY"))).toBe("¥215.2M");
+    expect(formatMoney(-1_000_000, m("SAR"))).toBe("-SAR 5.1M");
+    // a fixture without the rate falls back to the game's
+    expect(formatMoney(1_000_000, { ...eur, currency: "TRY" })).toBe("₺65.1M");
+  });
+
+  it("says the game's rate under the setting", () => {
+    expect(currencyHint("GBP")).toBe("The game's own currency.");
+    expect(currencyHint("EUR")).toBe("£1 = €1.1641 in the game.");
+    expect(currencyHint("JPY")).toBe("£1 = ¥215.24 in the game.");
+    expect(currencyHint("CHF")).toBe("£1 = CHF 1.0982 in the game.");
   });
 });
 
