@@ -40,6 +40,10 @@ impl Candidates {
 /// Reads `chunk_bytes` at a time (a non-zero multiple of 8, so slots never straddle chunks).
 /// An unreadable chunk is counted in `chunks_failed` and skipped: the game's memory changes
 /// while we scan.
+///
+/// The chunks are shared out to several threads (reading the game's memory one chunk at a time on one
+/// thread took 10-20 s for the 3.5 GB FM holds even at its main menu); every target's slots come back
+/// in address order, as a single pass would give them.
 pub fn collect_candidates(
     mem: &dyn ProcessMemory,
     regions: &[Region],
@@ -47,33 +51,76 @@ pub fn collect_candidates(
     chunk_bytes: usize,
 ) -> Candidates {
     assert!(chunk_bytes > 0 && chunk_bytes % 8 == 0);
-    let mut out = Candidates::default();
-    let mut buf = vec![0u8; chunk_bytes];
+    let chunks = chunk_list(regions, chunk_bytes);
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, MAX_THREADS).min(chunks.len().max(1));
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let parts: Vec<Candidates> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                let (chunks, next, module) = (&chunks, &next, module.clone());
+                scope.spawn(move || {
+                    let mut out = Candidates::default();
+                    let mut buf = vec![0u8; chunk_bytes];
+                    loop {
+                        let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let Some(&(addr, len)) = chunks.get(i) else { break };
+                        scan_chunk(mem, addr, &mut buf[..len], &module, &mut out);
+                    }
+                    out
+                })
+            })
+            .collect();
+        workers.into_iter().map(|w| w.join().expect("a memory sweep thread panicked")).collect()
+    });
 
+    let mut out = Candidates::default();
+    for part in parts {
+        out.chunks_read += part.chunks_read;
+        out.chunks_failed += part.chunks_failed;
+        out.bytes_read += part.bytes_read;
+        for (target, mut slots) in part.by_target {
+            out.by_target.entry(target).or_default().append(&mut slots);
+        }
+    }
+    for slots in out.by_target.values_mut() {
+        slots.sort_unstable();
+    }
+    out
+}
+
+/// At most this many threads read the game's memory at once.
+const MAX_THREADS: usize = 8;
+
+/// Every region cut into `(address, length)` pieces of at most `chunk_bytes`, 8-byte aligned.
+fn chunk_list(regions: &[Region], chunk_bytes: usize) -> Vec<(u64, usize)> {
+    let mut chunks = Vec::new();
     for region in regions {
         let start = region.base.saturating_add(7) & !7;
         let end = region.end() & !7;
         let mut addr = start;
         while addr < end {
             let len = ((end - addr) as usize).min(chunk_bytes);
-            let chunk = &mut buf[..len];
-            match mem.read(addr, chunk) {
-                Ok(()) => {
-                    out.chunks_read += 1;
-                    out.bytes_read += len as u64;
-                    for (i, slot) in chunk.chunks_exact(8).enumerate() {
-                        let v = u64::from_le_bytes(slot.try_into().unwrap());
-                        if module.contains(&v) {
-                            out.by_target.entry(v).or_default().push(addr + (i as u64) * 8);
-                        }
-                    }
-                }
-                Err(_) => out.chunks_failed += 1,
-            }
+            chunks.push((addr, len));
             addr += len as u64;
         }
     }
-    out
+    chunks
+}
+
+fn scan_chunk(mem: &dyn ProcessMemory, addr: u64, chunk: &mut [u8], module: &Range<u64>, out: &mut Candidates) {
+    match mem.read(addr, chunk) {
+        Ok(()) => {
+            out.chunks_read += 1;
+            out.bytes_read += chunk.len() as u64;
+            for (i, slot) in chunk.chunks_exact(8).enumerate() {
+                let v = u64::from_le_bytes(slot.try_into().unwrap());
+                if module.contains(&v) {
+                    out.by_target.entry(v).or_default().push(addr + (i as u64) * 8);
+                }
+            }
+        }
+        Err(_) => out.chunks_failed += 1,
+    }
 }
 
 #[cfg(test)]
@@ -144,6 +191,24 @@ mod tests {
         assert_eq!(small.distinct(), 4);
         assert_eq!(small.chunks_read, 6);
         assert_eq!(small.bytes_read, 128);
+    }
+
+    #[test]
+    fn many_chunks_on_several_threads_come_back_in_address_order() {
+        let mut mem = FakeMemory::new();
+        for r in 0..40u64 {
+            let mut b = vec![0u8; 256];
+            for i in 0..32 {
+                put(&mut b, i * 8, 0x7000_0000 + ((r + i as u64) % 3) * 8);
+            }
+            mem = mem.with_region(0x10_000 + r * 0x1000, b);
+        }
+        let c = run_on(&mem, 64);
+        assert_eq!(c.total(), 40 * 32);
+        assert_eq!((c.chunks_read, c.chunks_failed, c.bytes_read), (160, 0, 40 * 256));
+        for slots in c.by_target.values() {
+            assert!(slots.windows(2).all(|w| w[0] < w[1]), "slots in address order");
+        }
     }
 
     #[test]
