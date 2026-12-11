@@ -228,7 +228,8 @@ impl Store {
                         pl.best_position, t.team_type,
                         COALESCE(co.loan_from_club_uid = ?2, 0) AS on_loan,
                         CASE WHEN co.loan_from_club_uid = ?2 THEN cl.name ELSE NULL END AS loan_club,
-                        pl.current_ability, pl.potential_ability, pl.forecast_ca, pl.value
+                        pl.current_ability, pl.potential_ability, pl.forecast_ca,
+                        CASE WHEN pl.value_is_estimate = 1 THEN NULL ELSE pl.value END  -- the game's own values only
                  FROM contract co
                  JOIN player pl ON pl.person_uid = co.person_uid
                  JOIN person pe ON pe.person_uid = co.person_uid

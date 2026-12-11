@@ -116,6 +116,9 @@ Ranked. Pick from the top.
 ## 4. Open research and unchecked
 
 ### Open questions (game data)
+- **Exchange rates** — the app uses FM's euro and dollar rates as fixed numbers (read from memory 2026-12-11,
+  `docs/verification.md`). If a later save shows a rate moving during a career, read nation + 0x100 -> currency + 0x38
+  in the scan (a layout entry, a stored rate) instead.
 - **Injury severity** — FM's Major/Slight cut-off on `injury_type.severity` 1..=5; whether other clubs' uncertain
   return estimates come from the injury type's two floats and the record's flag byte.
 - **Club finances** — the budget record's other words (+0x0, +0x8, +0x10, +0x14) are unexplained; the budget

@@ -55,6 +55,7 @@ import { SelectAllBox, SelectionBar } from "../components/SelectionBar";
 import { CompareButton } from "../components/CompareButton";
 import { CompareTrayBar } from "../components/CompareTray";
 import { collectUids, pageState } from "../lib/selection";
+import { valueKind, valueText, valueTitle } from "../lib/valueEstimate";
 
 const NO_FILTERS: Filter[] = [];
 
@@ -152,7 +153,18 @@ const COLUMNS: Column[] = [
     key: "value",
     label: "Value",
     numeric: true,
-    cell: (p, fmt) => (p.not_for_sale ? <span className="nfs">Not for sale</span> : p.value == null ? "" : fmt(p.value)),
+    cell: (p, fmt) => {
+      if (!p.not_for_sale) return p.value == null ? "" : fmt(p.value);
+      if (p.value == null) return <span className="nfs">Not for sale</span>;
+      // the game gives no value: the last one it gave him, or the app's estimate ("~€210M"; its range in the tooltip)
+      const kind = valueKind(p);
+      const range = kind === "estimate" ? valueText(kind, p.value, p.ca, fmt) : undefined;
+      return (
+        <span title={valueTitle(kind, p.value_as_of, fmt(p.value), range)}>
+          <span className="nfs">NFS</span> {valueText(kind, p.value, p.ca, fmt, true)}
+        </span>
+      );
+    },
   },
   { key: "wage", label: "Wage", numeric: true, cell: (p, _fmt, fmtWage) => (p.wage == null ? "" : fmtWage(p.wage)) },
   { key: "expires", label: "Expires", cell: (p) => (p.expires ? formatDate(p.expires) : "") },

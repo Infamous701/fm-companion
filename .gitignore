@@ -8,3 +8,6 @@ docs/field-map.xlsx
 *.db-shm
 *.db.bak*
 research/growth/*.csv
+
+# Rows exported by research/value/fit.js --export (large; kept locally to refit on several saves)
+research/value/rows/

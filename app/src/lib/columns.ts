@@ -21,7 +21,8 @@ export const DEFAULT_WIDTHS: Record<string, number> = {
   best_position: 150,
   ca: 120,
   pa: 120,
-  value: 120,
+  // room for a not-for-sale estimate's range, "NFS €118–301M"
+  value: 150,
   wage: 130,
   expires: 120,
 };

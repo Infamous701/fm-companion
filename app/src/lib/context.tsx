@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { listen } from "@tauri-apps/api/event";
 import type { LayoutStatus, ScanStatus } from "../bindings";
 import { api } from "./api";
-import { CURRENCY_CODES, DEFAULT_MONEY, moneyFromSettings, type MoneySetting } from "./money";
+import { DEFAULT_MONEY, moneyFromSettings, type MoneySetting } from "./money";
 import { DEFAULT_GENDER, isGender, type Gender } from "./gender";
 import { Unverified } from "./unverified";
 import { CONFIRM_CLOSE_KEY, confirmCloseFromSetting } from "./closeConfirm";
@@ -74,7 +74,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const keys = ["currency", "wage_period", ...CURRENCY_CODES.filter((c) => c !== "GBP").map((c) => `rate.${c}`)];
+        const keys = ["currency", "wage_period"];
         const values = new Map<string, string | null>();
         for (const k of keys) values.set(k, await api.settingGet(k));
         if (!cancelled) setMoneyState(moneyFromSettings((k) => values.get(k)));
@@ -134,7 +134,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         await api.settingSet("currency", m.currency);
         await api.settingSet("wage_period", m.period);
-        for (const c of CURRENCY_CODES) if (c !== "GBP") await api.settingSet(`rate.${c}`, String(m.rates[c]));
       } catch {
         /* not saved: it applies for this session */
       }

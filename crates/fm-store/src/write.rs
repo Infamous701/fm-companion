@@ -1160,6 +1160,16 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
     // contract indexes rebuilt above).
     tx.execute_batch(crate::CLUB_FIRST_TEAM_SQL)?;
     ph.end("club stats");
+    // A value for players who are not for sale: the last one the game gave, else an estimate (it reads the club
+    // stats just computed). After the history rows, so the history keeps only the game's own values.
+    {
+        let today: String = match data.game_date.as_deref().filter(|d| is_iso_date(d) && *d >= "1990-01-01") {
+            Some(d) => d.to_string(),
+            None => tx.query_row("SELECT date(scanned_at) FROM scan WHERE scan_id = ?1", params![scan_id], |r| r.get(0))?,
+        };
+        crate::value::fill(tx, save_id, &today)?;
+    }
+    ph.end("value estimates");
     // Fresh statistics, so queries pick the index that fits the filter (sampled: a full ANALYZE
     // of 20 million attribute rows would take far longer than it saves).
     tx.execute_batch("PRAGMA analysis_limit = 1000; ANALYZE;")?;
