@@ -272,10 +272,19 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
               )}
               {scanView?.progress !== undefined && <progress value={scanView.progress} max={1} aria-label="Scan progress" />}
               <div className="start-actions">
-                {/* Update leads, except while the game is not running: then it could not read anything yet */}
-                <button className={game.lead === "update" ? "btn primary" : "btn quiet"} onClick={rescan} disabled={scanning}>
-                  Update from the game
-                </button>
+                {/* the scan could not tell whose save it is: one button per manager in place of Update */}
+                {!scanning && scanView?.managers && scanView.managers.length > 0 ? (
+                  scanView.managers.map((name) => (
+                    <button key={name} className="btn primary" onClick={() => void api.scanAsManager(name)}>
+                      I'm {name}
+                    </button>
+                  ))
+                ) : (
+                  /* Update leads, except while the game is not running: then it could not read anything yet */
+                  <button className={game.lead === "update" ? "btn primary" : "btn quiet"} onClick={rescan} disabled={scanning}>
+                    Update from the game
+                  </button>
+                )}
                 <button className={game.lead === "continue" ? "btn primary" : "btn quiet"} onClick={skip}>
                   Continue without data
                 </button>

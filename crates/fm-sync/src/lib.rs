@@ -55,6 +55,11 @@ pub fn unreadable_version(err: &anyhow::Error) -> Option<&scan::UnreadableVersio
     err.chain().find_map(|cause| cause.downcast_ref::<scan::UnreadableVersion>())
 }
 
+/// The human managers to choose from, when the scan could not tell whose save this is.
+pub fn manager_unknown(err: &anyhow::Error) -> Option<&scan::ManagerUnknown> {
+    err.chain().find_map(|cause| cause.downcast_ref::<scan::ManagerUnknown>())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

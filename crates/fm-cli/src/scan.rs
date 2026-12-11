@@ -40,6 +40,7 @@ pub fn run(args: &Args) -> Result<()> {
         layouts: Some(args.layouts.clone()),
         db: args.db.clone(),
         save: args.save.clone(),
+        managers: Default::default(),
         max_failed_percent: args.max_failed_percent,
         skip_if_save_unchanged: false,
     };

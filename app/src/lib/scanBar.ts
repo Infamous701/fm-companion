@@ -21,6 +21,8 @@ export interface ScanBarView {
   warning?: string;
   /** The technical reason behind a plain message, behind Details and for Copy (the app cannot read this game version). */
   technical?: string;
+  /** The save's human managers, one button each, when the scan cannot tell which one is the user. */
+  managers?: string[];
 }
 
 /** "27.1.0.0" -> "27.1": trailing zero parts dropped, at least two parts kept. */
@@ -93,6 +95,15 @@ export function describeScan(s: ScanStatus | null, opts?: { hasData?: boolean })
       return { tone: "info", short: "No save loaded", text: last.message, detail: hasData ? "Showing the last scan." : undefined, canUpdate: true };
     case "unreadable_version":
       return { tone: "warn", short: "New game version", text: last.message, detail: "Nothing was changed.", canUpdate: true, technical: last.detail ?? "" };
+    case "choose_manager":
+      return {
+        tone: "warn",
+        short: "Which manager are you?",
+        text: last.message,
+        detail: hasData ? "Showing the last scan until you pick." : undefined,
+        canUpdate: true,
+        managers: last.managers,
+      };
     case "failed":
       return { tone: "problem", short: "Scan failed", text: last.message, detail: "Nothing was changed.", canUpdate: true };
   }
