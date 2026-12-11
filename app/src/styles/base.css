@@ -1236,6 +1236,42 @@ h2 {
   min-width: 0;
 }
 
+/* Full Profile popup: club/contract/note on the left, national team / reputation / peak forecast beside it. */
+.profile-facts-split {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: 12px 24px;
+  align-items: start;
+}
+
+.profile-facts-left {
+  max-width: 480px;
+  min-width: 0;
+}
+
+.profile-facts-left .note-box {
+  margin-top: 10px;
+}
+
+.profile-facts-right {
+  padding-left: 20px;
+  border-left: 1px solid var(--border);
+  min-width: 0;
+}
+
+@media (max-width: 960px) {
+  .profile-facts-split {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-facts-right {
+    padding-left: 0;
+    padding-top: 10px;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
 .person-photo {
   flex: none;
   display: grid;

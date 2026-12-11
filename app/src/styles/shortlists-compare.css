@@ -163,10 +163,10 @@ table.list td .star:focus-visible {
 .note-add,
 .note-preview {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   align-items: baseline;
   width: 100%;
-  padding: 2px 0;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--muted);
@@ -174,6 +174,11 @@ table.list td .star:focus-visible {
   font-size: var(--text-md);
   text-align: left;
   cursor: pointer;
+}
+
+.note-status {
+  display: inline-block;
+  margin-top: 3px;
 }
 
 .note-add {

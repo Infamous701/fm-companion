@@ -77,10 +77,12 @@ describe("topRoles", () => {
 
 describe("picking", () => {
   const top = topRoles(roles);
-  it("finds the picked pair, and ignores a pick that is not shown", () => {
-    expect(pickedRole(top, "AMC|Free Role")?.role.score).toBe(17.7);
-    expect(pickedRole(top, "MR|Playmaking Winger")).toBeUndefined();
+  it("defaults to the top role, clears on null, and falls back to top if a picked id is not shown", () => {
+    expect(pickedRole(top, undefined)?.id).toBe("AMC|Free Role");
+    expect(pickedRole(top, "AMC|Attacking Midfielder")?.role.score).toBe(17.4);
+    expect(pickedRole(top, "MR|Playmaking Winger")?.id).toBe("AMC|Free Role");
     expect(pickedRole(top, null)).toBeUndefined();
+    expect(pickedRole([], undefined)).toBeUndefined();
   });
 });
 

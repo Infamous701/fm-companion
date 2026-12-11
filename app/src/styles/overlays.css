@@ -925,6 +925,10 @@
   animation: slide var(--dur-slow) var(--ease-out) both;
 }
 
+.drawer:focus {
+  outline: none;
+}
+
 .drawer.closing {
   animation: slide-out 150ms var(--ease-in) both;
   pointer-events: none;
@@ -932,8 +936,12 @@
 
 /* The profile drawer is denser than the other views. */
 .drawer .card {
-  margin-top: 10px;
-  padding: 12px 12px;
+  margin-top: 8px;
+  padding: 10px 12px;
+}
+
+.drawer-body > div > .card:first-child {
+  margin-top: 0;
 }
 
 .drawer .card h2 {
@@ -967,11 +975,11 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px 14px 24px;
+  padding: 8px 10px 14px;
 }
 
 .drawer-body.full {
-  padding: 12px 24px 32px;
+  padding: 8px 12px 14px;
 }
 
 /* the close button sits close to the corner, with no extra room around it */
@@ -980,25 +988,32 @@
 }
 
 .drawer.full {
-  left: 0;
-  width: 100vw;
-  border-left: 0;
+  top: 50%;
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  width: min(1380px, 92vw);
+  height: min(92vh, 1160px);
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
   padding: 0;
-  animation: fade 160ms var(--ease-out) both;
+  animation: modal-in var(--dur-med) var(--ease-out) both;
 }
 
 .drawer.full.closing {
-  animation: fade-out 150ms var(--ease-in) both;
+  animation: modal-out 120ms var(--ease-in) both;
 }
 
 .drawer.full .drawer-bar {
   margin: 0;
-  padding: 8px 24px;
+  padding: 8px 14px 8px 18px;
   gap: 8px;
 }
 
 .drawer-inner {
-  max-width: 1480px;
+  max-width: 100%;
   margin: 0 auto;
 }
 

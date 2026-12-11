@@ -122,11 +122,7 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, expandabl
         tabIndex={-1}
       >
         <div className="drawer-bar">
-          {isFull ? (
-            <button className="btn quiet drawer-back-btn" onClick={requestClose} aria-label={closeLabel} title="Esc to close">
-              ← Back
-            </button>
-          ) : (
+          {!isFull && (
             <button className="btn quiet icon drawer-close" onClick={requestClose} aria-label={closeLabel} title="Esc to close">
               <CloseIcon />
             </button>
@@ -149,7 +145,7 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, expandabl
           )}
           <span className="drawer-slot" ref={setSlot} />
           <span className="spacer" />
-          {/* a side drawer leaves the screen's own tray in view; the full-page profile covers it, so it shows one */}
+          {/* a side drawer leaves the screen's own tray in view; the popup covers most of it, so it shows one */}
           {!wide && isFull && <CompareTrayBar />}
           <span className="spacer" />
           {expandable && (
@@ -158,9 +154,14 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, expandabl
               className="btn quiet drawer-expand-btn"
               onClick={toggleFull}
               aria-pressed={isFull}
-              title={isFull ? "Switch to compact side drawer" : "Expand to full-page profile"}
+              title={isFull ? "Switch to compact side drawer" : "Expand to popup profile"}
             >
               {isFull ? "⤡ Drawer" : "⤢ Full Profile"}
+            </button>
+          )}
+          {isFull && (
+            <button className="btn quiet icon drawer-close" onClick={requestClose} aria-label={closeLabel} title="Esc to close">
+              <CloseIcon />
             </button>
           )}
         </div>

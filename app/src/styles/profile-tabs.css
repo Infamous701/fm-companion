@@ -34,7 +34,7 @@
 .prof-tabs {
   display: inline-flex;
   gap: 2px;
-  margin-top: 10px;
+  margin-top: 8px;
   padding: 3px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
@@ -91,7 +91,7 @@
 .prof-overview-full {
   display: grid;
   grid-template-columns: minmax(380px, 460px) 1fr;
-  gap: 14px;
+  gap: 8px;
   align-items: start;
 }
 
@@ -100,7 +100,7 @@
 }
 
 .prof-overview-full {
-  margin-top: 10px;
+  margin-top: 8px;
   animation: fade-lift var(--dur-med) var(--ease-out) both;
 }
 
@@ -318,8 +318,8 @@
 .prog-view {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-top: 10px;
+  gap: 8px;
+  margin-top: 8px;
   animation: fade-lift var(--dur-med) var(--ease-out) both;
 }
 
@@ -531,8 +531,8 @@
   --vsl-low: color-mix(in srgb, var(--warn) 30%, var(--bad));
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-top: 10px;
+  gap: 8px;
+  margin-top: 8px;
   animation: fade-lift var(--dur-med) var(--ease-out) both;
 }
 
@@ -793,8 +793,8 @@
 .sim-view {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-top: 10px;
+  gap: 8px;
+  margin-top: 8px;
   animation: fade-lift var(--dur-med) var(--ease-out) both;
 }
 
