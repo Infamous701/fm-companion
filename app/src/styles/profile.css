@@ -149,14 +149,15 @@
 
 /* beside the pitch the rows share one grid (subgrid), so each column is as wide as its widest entry: the score and its
    At PA change take only what they need, the name gets the room it needs before the bar, and when space runs out the
-   name gives way first (ellipsis, full name in the tooltip) */
+   name gives way first (ellipsis, full name in the tooltip). The score and change columns fit their content: a fixed
+   2.6em was narrower than "19.67" plus the row padding, so a selected row's border cut through the score */
 .roles-card .role-list {
-  grid-template-columns: minmax(0, 1.5fr) 3.8em minmax(2.5em, 0.7fr) 2.6em;
+  grid-template-columns: minmax(0, 1.5fr) 3.8em minmax(2.5em, 0.7fr) max-content;
   column-gap: 8px;
 }
 
 .roles-card .role-list.with-change {
-  grid-template-columns: minmax(0, 1.4fr) 3.8em minmax(2.5em, 0.65fr) 2.6em 2.6em;
+  grid-template-columns: minmax(0, 1.4fr) 3.8em minmax(2.5em, 0.65fr) max-content max-content;
 }
 
 .roles-card .role-list > li,
