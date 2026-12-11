@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FieldDef } from "../bindings";
-import { mergeFilters, parseCommand, resolveField, suggestFields, tokenize, traitCompletion, withTraitCompleted } from "./command";
+import { completionStart, mergeFilters, suggestForLine, parseCommand, resolveField, suggestFields, tokenize, traitCompletion, withTraitCompleted } from "./command";
 import { DEFAULT_MONEY, type MoneySetting } from "./money";
 
 // Field definitions shaped like the backend's catalogue for players.
@@ -520,5 +520,29 @@ describe("injury words", () => {
 
   it("leaves the words alone where nobody has injuries (staff)", () => {
     expect(parseCommand("injured", DEFS, gbp).filters).toEqual([]);
+  });
+});
+
+describe("Tab completion", () => {
+  const nfs: FieldDef = { key: "not_for_sale", label: "Not for sale", group: "Contract", kind: "bool" };
+  const fin: FieldDef = { key: "attr.finishing", label: "Finishing", group: "Attributes", kind: "number" };
+  const at = (text: string, d: FieldDef) => text.slice(0, completionStart(text, d));
+  it("replaces every word that spells a several-word field, not only the last", () => {
+    expect(at("not for sale", nfs)).toBe("");
+    expect(at("not for sa", nfs)).toBe("");
+    expect(at("pa 150- not for sa", nfs)).toBe("pa 150- ");
+    expect(at("for sale", nfs)).toBe("");
+    expect(at("Not  For sale", nfs)).toBe("");
+  });
+  it("offers only the fields the earlier words spell, when some do", () => {
+    const defs = [nfs, fin, { key: "season_apps", label: "Apps this season", group: "Season", kind: "number" as const }];
+    expect(suggestForLine("not for sa", "sa", defs).map((d) => d.key)).toEqual(["not_for_sale"]);
+    expect(suggestForLine("pa 150- sa", "sa", defs).map((d) => d.key).sort()).toEqual(["not_for_sale", "season_apps"]);
+  });
+  it("keeps words that are not part of the field's name", () => {
+    expect(at("pa 150- sale", nfs)).toBe("pa 150- ");
+    expect(at("sale not for sa", nfs)).toBe("sale ");
+    expect(at("age 20 fin", fin)).toBe("age 20 ");
+    expect(at("fin", fin)).toBe("");
   });
 });

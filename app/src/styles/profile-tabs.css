@@ -1231,7 +1231,7 @@
 }
 
 .cmd-errors li::before {
-  content: "Â· ";
+  content: "· ";
 }
 
 .cmd-errors.shown {

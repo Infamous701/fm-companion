@@ -61,11 +61,16 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 /** "attr.off_the_ball" -> "off_the_ball"; "pos.ST" -> "ST". */
 const bareKey = (key: string) => key.replace(/^(attr|pos|personality)\./, "");
 
-/** The words a field is known by: its key, its label, and the initials of each. */
-function names(def: FieldDef): { full: string[]; initials: string[] } {
-  const words = [bareKey(def.key).replace(/_/g, " "), def.label.replace(/\(.*?\)/g, " ")].map((t) =>
+/** A field's two spellings, its key and its label, each as lower-case words. */
+function nameWords(def: FieldDef): string[][] {
+  return [bareKey(def.key).replace(/_/g, " "), def.label.replace(/\(.*?\)/g, " ")].map((t) =>
     t.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean),
   );
+}
+
+/** The words a field is known by: its key, its label, and the initials of each. */
+function names(def: FieldDef): { full: string[]; initials: string[] } {
+  const words = nameWords(def);
   return {
     full: words.map((w) => w.join("")),
     initials: words.filter((w) => w.length > 1).map((w) => w.map((x) => x[0]).join("")),
@@ -211,6 +216,37 @@ export function suggestFields(word: string, defs: FieldDef[], limit = 8): FieldD
     .sort((a, b) => a[1] - b[1])
     .slice(0, limit)
     .map(([d]) => d);
+}
+
+/** Where Tab's completion to field `def` starts in `text`: at the word being typed, or earlier when the words before it
+ * spell part of a several-word name with it ("not for sa" -> all three words become `not_for_sale`). */
+export function completionStart(text: string, def: FieldDef): number {
+  const typed = [...text.matchAll(/\S+/g)];
+  if (typed.length === 0) return text.length;
+  const last = typed.length - 1;
+  const word = (i: number) => norm(typed[i][0]);
+  let from = last;
+  for (const name of nameWords(def)) {
+    // the longest run of whole words of the name ending in the word being typed (a start of the next one)
+    for (let k = Math.min(typed.length, name.length); k > last - from + 1; k--) {
+      const fits = (i: number) =>
+        name.slice(i, i + k - 1).every((w, j) => word(last - k + 1 + j) === w) && name[i + k - 1].startsWith(word(last));
+      if (Array.from({ length: name.length - k + 1 }, (_, i) => i).some(fits)) {
+        from = last - k + 1;
+        break;
+      }
+    }
+  }
+  return typed[from].index ?? text.length;
+}
+
+/** The fields Tab offers for the word being typed at the end of `text`: as `suggestFields`, but when the words before it
+ * spell part of some fields' names with it ("not for sa"), only those. */
+export function suggestForLine(text: string, word: string, defs: FieldDef[], limit = 8): FieldDef[] {
+  const all = suggestFields(word, defs, Number.MAX_SAFE_INTEGER);
+  const lastAt = text.length - word.length;
+  const phrase = all.filter((d) => completionStart(text, d) < lastAt);
+  return (phrase.length > 0 ? phrase : all).slice(0, limit);
 }
 
 /** Splits a line into words; quoted text (with its spaces) stays part of its word, quotes removed.
