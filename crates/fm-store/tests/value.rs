@@ -86,9 +86,10 @@ fn the_estimate_follows_the_club() {
     assert!((high / low - 4.0).abs() < 0.01, "{low} -> {high}");
 }
 
-/// An estimate is eased toward the most the game values anyone in the scan and never passes it.
+/// An estimate is not held below the most the game values anyone in the scan: a player the model rates above
+/// everyone the game values is shown above them.
 #[test]
-fn the_estimate_is_capped_at_the_games_top_value() {
+fn the_estimate_can_pass_the_games_top_value() {
     let mut data = sample();
     not_for_sale(&mut data, "2030-09-01");
     for p in data.people.iter_mut().filter(|p| p.uid != 1) {
@@ -100,7 +101,7 @@ fn the_estimate_is_capped_at_the_games_top_value() {
     s.write_scan(&data).unwrap();
     assert!(count(&s, "SELECT COUNT(*) FROM player WHERE value_is_estimate = 0 AND value = 1000") > 0);
     let v = count(&s, "SELECT value FROM player WHERE person_uid = 1");
-    assert!((750..=1_000).contains(&v), "{v}: eased into the top quarter below the game's top value");
+    assert!(v > 1_000, "{v}: above everyone the game values");
 }
 
 #[test]

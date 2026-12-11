@@ -5,8 +5,8 @@
 //! 2. else an estimate from `models/fm27-value.json` (gradient-boosted trees on ln(value), fitted on every player who
 //!    has a value; `research/value/fit.js`, docs/value.md), corrected by his club: the median, over the club's
 //!    first-team players the game does value, of how far the game's value is from the model's (in ln), shrunk by
-//!    n / (n + `CLUB_SHRINK`), and eased toward the most the game values anyone in the scan, never past it
-//!    ([`soft_cap`]). Typically within about
+//!    n / (n + `CLUB_SHRINK`). Not capped at the most the game values anyone in the scan: a not-for-sale player
+//!    the model rates above everyone the game values is shown above them (docs/value.md). Typically within about
 //!    x1.4-1.5 of what the game would say, so a rough guide, not a price; the app shows it as a range.
 //!
 //! Either way `player.value_is_estimate` is 1. The history (`person_snapshot`) keeps only the game's own values.
@@ -34,22 +34,6 @@ const LAST_VALUE_DAYS: i64 = 365;
 /// The club correction's shrinkage: a club with n valued first-team players moves the estimate by n / (n + 2) of
 /// their median gap (research/value/fit.js tried 1, 2, 5 and 10; docs/value.md).
 const CLUB_SHRINK: f64 = 2.0;
-
-/// Where the soft cap starts, as a share of the game's top value in the scan (docs/value.md, "The very best players").
-const CAP_KNEE: f64 = 0.75;
-
-/// An estimate eased toward `cap`, the most the game values anyone in the scan: unchanged up to `CAP_KNEE` of it;
-/// above, the part beyond the knee is squeezed into the room left below the cap (`knee + room (1 - e^(-excess /
-/// room))`), so it never reaches the cap and a higher estimate always stays higher. The game's values level off at
-/// the top (about €310-325M in every save read), where the model, stretched by the top correction, would go on.
-fn soft_cap(v: f64, cap: f64) -> f64 {
-    let knee = CAP_KNEE * cap;
-    let room = cap - knee;
-    if v <= knee || room <= 0.0 {
-        return v;
-    }
-    knee + room * (1.0 - (-(v - knee) / room).exp())
-}
 
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -99,7 +83,7 @@ fn eval(mut n: &Node, x: &[f64]) -> f64 {
 }
 
 /// The estimated value in pounds from the model's inputs (in `FEATURES` order; a missing input is -1), before the
-/// club correction and the cap.
+/// club correction.
 pub fn estimate(features: &[f64]) -> f64 {
     let m = model();
     let top = if features[FEMALE] > 0.0 { 0.0 } else { m.top.per_ca * (features[CA] - m.top.from).max(0.0) };
@@ -226,16 +210,13 @@ pub(crate) fn fill(tx: &Transaction, save_id: i64, today: &str) -> Result<(usize
         params![save_id, today, LAST_VALUE_DAYS],
     )?;
 
-    // 2. an estimate for the rest, corrected by the club, eased toward the most the game values anyone
+    // 2. an estimate for the rest, corrected by the club
     let targets = rows(tx, today, TARGETS)?;
     let clubs = if targets.is_empty() { HashMap::new() } else { club_corrections(&rows(tx, today, CLUB_MATES)?) };
-    let cap: Option<f64> =
-        tx.query_row("SELECT MAX(value) FROM player WHERE value > 0 AND value_is_estimate = 0", [], |r| r.get(0))?;
-    let cap = cap.unwrap_or(f64::INFINITY);
     let mut upd = tx.prepare("UPDATE player SET value = ?2, value_is_estimate = 1, value_as_of = NULL WHERE person_uid = ?1")?;
     for r in &targets {
         let shift = r.club.and_then(|c| clubs.get(&c)).copied().unwrap_or(0.0);
-        upd.execute(params![r.uid, soft_cap(estimate(&r.x) * shift.exp(), cap).round() as i64])?;
+        upd.execute(params![r.uid, (estimate(&r.x) * shift.exp()).round() as i64])?;
     }
     Ok((last, targets.len()))
 }
@@ -283,24 +264,6 @@ mod tests {
         assert!(c[&2].abs() < 1e-9);
         assert_eq!(median(&mut [3.0, 1.0, 2.0, 10.0]), 2.5);
         assert_eq!(median(&mut []), 0.0);
-    }
-
-    /// Below the knee an estimate is untouched; above it, it is eased toward the cap, keeps its order and never
-    /// reaches it. The 2036 save's figures (cap €324M): €431M -> €316M, €368M -> €307M, €233M unchanged.
-    #[test]
-    fn the_soft_cap_eases_the_top_toward_the_games_top_value() {
-        let cap = 324.0;
-        assert_eq!(soft_cap(233.0, cap), 233.0);
-        assert_eq!(soft_cap(243.0, cap), 243.0);
-        assert_eq!((soft_cap(431.0, cap).round(), soft_cap(368.0, cap).round()), (316.0, 307.0));
-        let mut last = 0.0;
-        for v in (0..2000).map(|i| i as f64) {
-            let s = soft_cap(v, cap);
-            assert!(s < cap && s >= last && s <= v, "{v} -> {s}");
-            last = s;
-        }
-        // no game value in the scan: nothing to ease toward
-        assert_eq!(soft_cap(500.0, f64::INFINITY), 500.0);
     }
 
     /// Above `top.from` CA a man's estimate climbs by `per_ca` per point on top of the trees; a woman's does not.
