@@ -33,6 +33,8 @@ pub struct ScanInfo {
     pub my_club: Option<String>,
     /// The club the save’s manager works for, as found by the scan (for the "My team" filter).
     pub my_club_uid: Option<u32>,
+    /// The league of that club's first team, e.g. "Premier League"; `None` without a club or a league.
+    pub my_club_league: Option<String>,
     /// What the scan could not read, as plain sentences for the user; empty when it read everything.
     pub warnings: Vec<String>,
 }
@@ -413,14 +415,17 @@ impl Store {
         Ok(())
     }
 
-    pub fn summary(&self) -> Result<DbSummary> {
-        let c = &self.conn;
-        let count = |sql: &str| -> Result<i64> { Ok(c.query_row(sql, [], |r| r.get(0))?) };
-        let latest_scan = c
+    /// The latest complete scan: the save, the manager, the club and its league, the in-game date. One row, so cheap
+    /// enough for the top bar's club chip, unlike `summary`, which also counts every table.
+    pub fn latest_scan(&self) -> Result<Option<ScanInfo>> {
+        Ok(self
+            .conn
             .query_row(
                 "SELECT s.scan_id, s.save_id, v.manager_name, s.game, s.game_version, s.layout_id,
                         s.layout_verified, s.game_date, s.scanned_at, s.duration_ms,
-                        (SELECT name FROM club WHERE club_uid = s.my_club_uid), s.my_club_uid, v.save_name, v.cloud, s.warnings
+                        (SELECT name FROM club WHERE club_uid = s.my_club_uid), s.my_club_uid, v.save_name, v.cloud, s.warnings,
+                        (SELECT comp.name FROM team t JOIN competition comp ON comp.competition_uid = t.competition_uid
+                         WHERE t.club_uid = s.my_club_uid AND t.team_type = 0 ORDER BY t.team_id LIMIT 1)
                  FROM scan s JOIN save v ON v.save_id = s.save_id
                  WHERE s.status = 'complete' ORDER BY s.scan_id DESC LIMIT 1",
                 [],
@@ -444,10 +449,17 @@ impl Store {
                             .get::<_, Option<String>>(14)?
                             .map(|w| w.lines().filter(|l| !l.is_empty()).map(String::from).collect())
                             .unwrap_or_default(),
+                        my_club_league: r.get(15)?,
                     })
                 },
             )
-            .optional()?;
+            .optional()?)
+    }
+
+    pub fn summary(&self) -> Result<DbSummary> {
+        let c = &self.conn;
+        let count = |sql: &str| -> Result<i64> { Ok(c.query_row(sql, [], |r| r.get(0))?) };
+        let latest_scan = self.latest_scan()?;
         let (reference_date, age_is_approximate) = self.reference_date()?;
         Ok(DbSummary {
             schema_version: SCHEMA_VERSION,
