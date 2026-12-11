@@ -16,6 +16,9 @@ describe("amounts", () => {
   it("reads K, M and B suffixes, separators and currency signs", () => {
     expect(parseAmount("5m")).toBe(5_000_000);
     expect(parseAmount("350K")).toBe(350_000);
+    expect(parseAmount("R$5m")).toBe(5_000_000);
+    expect(parseAmount("CHF 2m")).toBe(2_000_000);
+    expect(parseAmount("¥500m")).toBe(500_000_000);
     expect(parseAmount("1.5m")).toBe(1_500_000);
     expect(parseAmount("€1,200")).toBe(1200);
     expect(parseAmount("2b")).toBe(2_000_000_000);

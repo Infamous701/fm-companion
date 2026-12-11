@@ -431,7 +431,7 @@ function tip(d: FieldDef, money: MoneySetting): string {
   if (!isMoneyField(d.key)) return d.label;
   const unverified = /\(unverified\)/.test(d.label) ? " (unverified)" : "";
   const period = d.key === "wage" ? ` ${WAGE_PERIODS[money.period].name.toLowerCase()}` : "";
-  return `${fieldLabel(d.label.split(",")[0].replace(/^Weekly /, ""))}${period}, in ${CURRENCIES[money.currency].name.toLowerCase()}s, e.g. 500K or 5M${unverified}`;
+  return `${fieldLabel(d.label.split(",")[0].replace(/^Weekly /, ""))}${period}, in ${CURRENCIES[money.currency].plural}, e.g. 500K or 5M${unverified}`;
 }
 
 /** The name shown in the sheet: FM's attribute names, otherwise the catalogue's label. */

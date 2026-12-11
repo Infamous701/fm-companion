@@ -100,7 +100,7 @@ staff and clubs. Windows first, Mac later.
   them to Players; anything else is a name (or `#id`) looked up with `search_players` (closest name first, then
   world reputation, then PA), plus club and nation shortcuts (`search_places`). Enter with nothing picked lists all
   matches in Players; an arrowed row opens the profile. Recent players and searches are kept per save in local
-  storage (`lib/history.ts`). Currency, wage period (`/wk`, `/mo`, `/yr`; `lib/money.ts`) and Gender (both, male,
+  storage (`lib/history.ts`). Currency (ten of the 51 FM offers, a dropdown, at the game's fixed rates; `docs/currencies.md`), wage period (`/wk`, `/mo`, `/yr`; `lib/money.ts`) and Gender (both, male,
   female; `lib/gender.ts`, applied to the list query, never a chip) are global settings saved in the database, changed in the Settings dialog
   (`components/SettingsDialog.tsx`: a gear at the right of the top bar, or Ctrl+,; since 2026-12-09 a fixed-size dialog with a
   sidebar of three pages, General (gender, currency, wages, Ask before closing), Appearance (theme; Pictures: Photos and
