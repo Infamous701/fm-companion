@@ -13,7 +13,7 @@ import { POSITION_ORDER } from "./panel";
 import { formatScore, rolesFor, topRoles } from "./roles";
 import { jobsFor, topJobs } from "./staffJobs";
 import { TRAIT_KEYS, traitLabel } from "./traits";
-import { valueKind, valueText } from "./valueEstimate";
+import { valueKind, valueLabel } from "./valueEstimate";
 
 /** How many of each player's best roles the sheet lists. */
 const TOP_ROLES_COMPARED = 3;
@@ -211,12 +211,8 @@ export function playerSections(profiles: readonly PlayerProfile[], fmt: Formatte
     numeric("pa", "Potential ability", per((p) => p.pa), { judge: true, scale: "ability" }),
     withText(
       numeric("value", "Value", per((p) => p.value ?? null), { show: fmt.money }),
-      per((p) => {
-        if (p.value == null) return c(p)?.not_for_sale ? "Not for sale" : null;
-        // not for sale: the last value the game gave him, or the app's estimate as a range
-        if (c(p)?.not_for_sale) return `Not for sale · ${valueText(valueKind(p), p.value, p.ca, fmt.money)}`;
-        return fmt.money(p.value);
-      }),
+      // the same figure as every list: "NFS ~€210M" for a not-for-sale player
+      per((p) => valueLabel(valueKind(p), p.value ?? null, fmt.money, c(p)?.not_for_sale ?? false)),
     ),
     numeric("wage", "Wage", per((p) => (c(p)?.wage ?? null) as number | null), { show: fmt.wage }),
     words("expires", "Contract ends", per((p) => monthYear(c(p)?.expires))),

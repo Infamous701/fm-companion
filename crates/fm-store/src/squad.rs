@@ -68,6 +68,8 @@ pub struct DepthEntry {
     pub contract_expires: Option<String>,
     /// Guide value in whole pounds, if known.
     pub value: Option<i64>,
+    /// `value` is the app's estimate, not the game's: he is not for sale, so the game gives none (`crate::value`).
+    pub value_estimate: bool,
     /// Weekly wage in whole pounds, if known.
     pub wage: Option<i64>,
     /// Ability for the active view (`CA` in Now, 3-year forecast CA in Forecast, `PA` in PA).
@@ -409,6 +411,7 @@ impl Store {
             None => HashMap::new(),
         };
         let (today, _) = self.reference_date()?;
+        let marks = crate::value::ValueMarks::load(&self.conn)?;
         let mut st = self.conn.prepare(&format!(
             "SELECT r.person_uid, pe.display_name, COALESCE(NULLIF(pe.common_name, ''), NULLIF(pe.last_name, ''), pe.display_name),
                     {age}, c.expires_on, r.score, r.score_at_pa, pe.nation_uid, COALESCE(t.team_type, -1),
@@ -437,6 +440,7 @@ impl Store {
                 age: r.get(3)?,
                 contract_expires: r.get(4)?,
                 value: r.get(9)?,
+                value_estimate: marks.estimate(uid),
                 wage: r.get(10)?,
                 ability: if at_pa { pa_val } else { ca_val },
                 role: role.to_string(),
@@ -637,6 +641,7 @@ impl Store {
         // No role scores anywhere means a database upgraded without a new scan. (A club whose players are all rated
         // below 15 is not that: it just has an empty XI.) With no usable tactic there is no XI either.
         let (today, _) = self.reference_date()?;
+        let marks = crate::value::ValueMarks::load(&self.conn)?;
         let club_top_wage: Option<i64> =
             self.conn.query_row("SELECT MAX(c.weekly_wage) FROM contract c JOIN player p ON p.person_uid = c.person_uid WHERE c.club_uid = ?1", params![club_uid], |r| r.get(0))?;
         let needs_rescan = !self.conn.query_row("SELECT EXISTS (SELECT 1 FROM player_role)", [], |r| r.get::<_, bool>(0))?;
@@ -873,6 +878,7 @@ impl Store {
                         age: b.age,
                         contract_expires: b.contract_expires.clone(),
                         value: b.value,
+                        value_estimate: marks.estimate(*u),
                         wage: b.wage,
                         ability: b.ability,
                         role: b.role.clone(),
@@ -947,6 +953,7 @@ impl Store {
                             age: b.age,
                             contract_expires: b.contract_expires.clone(),
                             value: b.value,
+                            value_estimate: marks.estimate(*u),
                             wage: b.wage,
                             ability: b.ability,
                             role: b.role.clone(),

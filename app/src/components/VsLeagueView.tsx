@@ -6,7 +6,7 @@ import { useApp } from "../lib/context";
 import { useNav } from "../lib/nav";
 import { ageDelta, ageYears, fullRankingAsk, ladderRows, rowMode, summaryColumns, type VsMode } from "../lib/vsLeague";
 import { attributeLabel } from "../lib/groups";
-import { formatMoney, formatWage } from "../lib/money";
+import { formatWage } from "../lib/money";
 import { formatMonthYear } from "../lib/format";
 import { abilityBand } from "../lib/ratings";
 import { radioGroupKeyDown } from "../lib/tabs";
@@ -18,6 +18,7 @@ import { Dropdown } from "./Dropdown";
 import { ArrowRightIcon } from "./Icons";
 import { Star } from "./Star";
 import { useRefreshPulse, type RefreshPhase } from "../lib/useRefreshPulse";
+import { PlayerValue } from "./PlayerValue";
 
 function fmtMetricVal(m: LeagueMetric, wageFmt: (p: number) => string): string {
   if (m.kind === "wage") return wageFmt(m.value);
@@ -164,7 +165,6 @@ function Ladder({
   refresh?: RefreshPhase;
 }) {
   const nav = useNav();
-  const { money } = useApp();
   const ability = (n: number | null) =>
     n == null ? <span className="vsl-ladder-num">–</span> : <span className={`vsl-ladder-num rated ${abilityBand(n)}`}>{n}</span>;
   const head = (label: string, m: VsMode) => (
@@ -224,7 +224,7 @@ function Ladder({
               {ability(row.entry.forecast_ca)}
               {ability(row.entry.pa)}
               <span className="vsl-ladder-num">{row.entry.age ?? "–"}</span>
-              <span className="vsl-ladder-num">{row.entry.value != null ? formatMoney(row.entry.value, money) : "–"}</span>
+              <span className="vsl-ladder-num">{row.entry.value != null ? <PlayerValue value={row.entry.value} estimate={row.entry.value_estimate} ca={row.entry.ca} /> : "–"}</span>
               <span className="vsl-ladder-num">{row.entry.contract_end ? formatMonthYear(row.entry.contract_end) : "–"}</span>
               <strong className="vsl-ladder-score">{row.entry.score.toFixed(1)}</strong>
             </li>

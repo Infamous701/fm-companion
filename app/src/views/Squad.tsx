@@ -21,7 +21,7 @@ import { api } from "../lib/api";
 import { segmentKeyDown } from "../lib/tabs";
 import { useApp } from "../lib/context";
 import { formatMonthYear } from "../lib/format";
-import { formatMoney, formatWage } from "../lib/money";
+import { formatWage } from "../lib/money";
 import {
   bestXiScope,
   BEST_XI_INJURED_KEY,
@@ -73,6 +73,7 @@ import {
   type StaffCategoryTab,
 } from "../lib/staffSquad";
 import { useRefreshPulse } from "../lib/useRefreshPulse";
+import { PlayerValue } from "../components/PlayerValue";
 
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: SquadView | null };
 type AnalysisLoad = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: SquadAnalysisView | null };
@@ -965,7 +966,7 @@ function RankPanel({
                   </div>
                 </td>
                 <td className="num squad-age">{e.age ?? ""}</td>
-                <td className="num squad-age">{e.value == null ? "" : formatMoney(e.value, money)}</td>
+                <td className="num squad-age"><PlayerValue value={e.value} estimate={e.value_estimate} ca={e.ability} /></td>
                 <td className="num squad-age">{e.wage == null ? "" : formatWage(e.wage, money)}</td>
                 <td className="squad-contract">{e.contract_expires ? formatMonthYear(e.contract_expires) : ""}</td>
                 <td className={`num rated ${abilityBand(e.ability)}`}>{e.ability}</td>
@@ -1269,7 +1270,7 @@ function DepthPanel({
                   </div>
                 </td>
                 <td className="num squad-age">{e.age ?? ""}</td>
-                <td className="num squad-age">{e.value == null ? "" : formatMoney(e.value, money)}</td>
+                <td className="num squad-age"><PlayerValue value={e.value} estimate={e.value_estimate} ca={e.ability} /></td>
                 <td className="num squad-age">{e.wage == null ? "" : formatWage(e.wage, money)}</td>
                 <td className="squad-contract">{e.contract_expires ? formatMonthYear(e.contract_expires) : ""}</td>
                 <td className={`num rated ${abilityBand(e.ability)}`}>{e.ability}</td>

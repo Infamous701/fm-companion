@@ -1,19 +1,15 @@
-import { formatDate, formatMonthYear } from "./format";
-
-/** What a player's stored value is. The game gives none to a player who is not for sale, so for him the scan stores
- * the last value the game gave him in the save (`last`) or the app's estimate (`estimate`); `docs/value.md`. */
-export type ValueKind = "game" | "last" | "estimate" | "none";
+/** What a player's stored value is: the game's, or, for a player who is not for sale (the game gives none), the app's
+ * estimate (docs/value.md). */
+export type ValueKind = "game" | "estimate" | "none";
 
 type Valued = {
   value: number | null;
   value_estimate: boolean;
-  value_as_of: string | null;
 };
 
 export function valueKind(p: Valued): ValueKind {
   if (p.value == null) return "none";
-  if (!p.value_estimate) return "game";
-  return p.value_as_of ? "last" : "estimate";
+  return p.value_estimate ? "estimate" : "game";
 }
 
 /** An estimate is shown as a range, from the estimate divided by a factor to the estimate times it. The factor holds
@@ -29,40 +25,31 @@ export function valueRange(pounds: number, ca: number): [number, number] {
   return [pounds / f, pounds * f];
 }
 
-/** The figure to show for a value, in the given money format: a range for the app's estimate ("€130M – €340M"), or
- * in a list (`compact`) the estimate itself after a "~" ("~€210M"), else the one figure. `ca` is the player's
- * current ability, which sets the range's width. */
-export function valueText(
-  kind: ValueKind,
-  pounds: number,
-  ca: number,
-  money: (pounds: number) => string,
-  compact = false,
-): string {
-  if (kind !== "estimate") return money(pounds);
-  // a list shows one figure, the range is in its tooltip (`valueTitle`)
-  if (compact) return `~${money(pounds)}`;
-  const [lo, hi] = valueRange(pounds, ca).map(money);
-  return `${lo} – ${hi}`;
+/** The one figure shown for a value, the same on every screen: the game's value as it is, the app's estimate after a
+ * "~" ("~€210M"). The estimate's range is in its tooltip (`valueTooltip`). */
+export function valueFigure(kind: ValueKind, pounds: number, money: (pounds: number) => string): string {
+  return kind === "estimate" ? `~${money(pounds)}` : money(pounds);
 }
 
-/** The short note after the money in a profile: "estimate" or "last, Jul 2030". */
-export function valueNote(kind: ValueKind, asOf: string | null): string | null {
-  if (kind === "estimate") return "estimate";
-  if (kind === "last" && asOf) return `last, ${formatMonthYear(asOf)}`;
-  return null;
+/** The value as plain words, for places without a tooltip (Compare): "NFS ~€210M", "€1.2M". */
+export function valueLabel(kind: ValueKind, pounds: number | null, money: (pounds: number) => string, notForSale = false): string | null {
+  if (pounds == null) return notForSale ? "Not for sale" : null;
+  return kind === "game" ? money(pounds) : `NFS ${valueFigure(kind, pounds, money)}`;
 }
 
-/** The tooltip that says where a not-for-sale player's figure comes from; `middle` is the estimate itself, formatted,
- * and `range` (in a list, which shows only the estimate) the range it is shown as elsewhere. */
-export function valueTitle(kind: ValueKind, asOf: string | null, middle?: string, range?: string): string | undefined {
-  const lead = "Not for sale: the game shows no value for him.";
-  if (kind === "last") return `${lead} This is the last value it gave him${asOf ? `, on ${formatDate(asOf)}` : ""}.`;
-  if (kind === "estimate") {
-    // the list shows the estimate, so its tooltip gives the range; the profile shows the range, so the best guess
-    const what = range ? `Likely worth ${range}` : middle ? `Best guess ${middle}` : "Estimated value";
-    return `${what} (estimate). FM shows no value because he's not for sale.`;
+/** The short note after the figure in a profile: "estimate". */
+export function valueNote(kind: ValueKind): string | null {
+  return kind === "estimate" ? "estimate" : null;
+}
+
+/** The tooltip on a not-for-sale player's figure: why there is no game value, and the app's estimate's range, which
+ * `ca` sets (docs/value.md). None for the game's own value. */
+export function valueTooltip(kind: ValueKind, pounds: number | null, ca: number | null, money: (pounds: number) => string): string | undefined {
+  const lead = "Not for sale: FM shows no value for him.";
+  if (kind === "estimate" && pounds != null) {
+    const [lo, hi] = valueRange(pounds, ca ?? 100).map(money);
+    return `${lead} This is the app's estimate: likely ${lo} – ${hi}.`;
   }
-  if (kind === "none") return `${lead}`;
+  if (kind === "none") return lead;
   return undefined;
 }

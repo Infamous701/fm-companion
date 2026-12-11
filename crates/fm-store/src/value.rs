@@ -1,8 +1,5 @@
 //! A value for players who are not for sale. The game gives them none (its value field holds the "Not For Sale"
-//! marker), so each scan fills `player.value` for them with, in order:
-//! 1. the last value the game gave him earlier in the same save, no more than a year ago in game time, dated in
-//!    `player.value_as_of`;
-//! 2. else an estimate from `models/fm27-value.json` (gradient-boosted trees on ln(value), fitted on every player who
+//! marker), so each scan fills `player.value` for them with an estimate from `models/fm27-value.json` (gradient-boosted trees on ln(value), fitted on every player who
 //!    has a value; `research/value/fit.js`, docs/value.md), corrected by his club: the median, over the club's
 //!    first-team players the game does value, of how far the game's value is from the model's (in ln), shrunk by
 //!    n / (n + `CLUB_SHRINK`), and trimmed near the top ([`top_trim`]): above half the game's top value in the
@@ -10,7 +7,9 @@
 //!    everyone the game values is still shown above them (docs/value.md). Typically within about
 //!    x1.4-1.5 of what the game would say, so a rough guide, not a price; the app shows it as a range.
 //!
-//! Either way `player.value_is_estimate` is 1. The history (`person_snapshot`) keeps only the game's own values.
+//! `player.value_is_estimate` is then 1. The history (`person_snapshot`) keeps only the game's own values.
+//! `player.value_as_of` (schema version 37) once dated the last value the game gave him, used ahead of the estimate;
+//! that was dropped (the user's choice, 2026-12-11), so the column is only ever cleared.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -20,6 +19,24 @@ use serde::Deserialize;
 
 use crate::Result;
 
+/// Every player whose value is the app's estimate (he is not for sale): about 1,500 to 2,000 in a full save, read
+/// once for lists whose rows do not select `value_is_estimate` themselves (Squad Depth, transfer targets, Similar
+/// players, the Versus ladder).
+pub(crate) struct ValueMarks(std::collections::HashSet<u32>);
+
+impl ValueMarks {
+    pub(crate) fn load(conn: &rusqlite::Connection) -> Result<Self> {
+        let mut st = conn.prepare("SELECT person_uid FROM player WHERE value_is_estimate = 1")?;
+        let set = st.query_map([], |r| r.get::<_, u32>(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok(Self(set))
+    }
+
+    /// Whether his value is the app's estimate.
+    pub(crate) fn estimate(&self, uid: u32) -> bool {
+        self.0.contains(&uid)
+    }
+}
+
 const MODEL_JSON: &str = include_str!("../../../models/fm27-value.json");
 
 /// The model's inputs, in its order. `FEATURE_SQL` selects them in the same order after the player's id.
@@ -28,9 +45,6 @@ const FEATURES: [&str; 33] = [
     "clevel", "cavg", "cbal", "ctb", "cpro", "pos", "caps", "morale", "apps0", "min0", "g0", "a0", "rat0", "apps1",
     "min1", "g1", "a1", "pom1", "rat1",
 ];
-
-/// How far back (in game days) a value the game gave earlier in the save is still used.
-const LAST_VALUE_DAYS: i64 = 365;
 
 /// The club correction's shrinkage: a club with n valued first-team players moves the estimate by n / (n + 2) of
 /// their median gap (research/value/fit.js tried 1, 2, 5 and 10; docs/value.md).
@@ -210,25 +224,9 @@ fn club_corrections(mates: &[Row]) -> HashMap<u32, f64> {
         .collect()
 }
 
-/// How many players got a value: (the last one the game gave, an estimate).
-pub(crate) fn fill(tx: &Transaction, save_id: i64, today: &str) -> Result<(usize, usize)> {
-    // 1. the last value the game gave him in this save, if recent enough
-    let last = tx.execute(
-        "UPDATE player SET value = lv.value, value_is_estimate = 1, value_as_of = lv.game_date
-         FROM (
-           SELECT ps.person_uid, ps.value, s.game_date,
-                  ROW_NUMBER() OVER (PARTITION BY ps.person_uid ORDER BY s.scan_id DESC) n
-           FROM person_snapshot ps JOIN scan s ON s.scan_id = ps.scan_id
-           WHERE s.save_id = ?1 AND ps.value > 0 AND s.game_date IS NOT NULL
-             AND julianday(?2) - julianday(s.game_date) <= ?3
-             AND ps.person_uid IN (SELECT person_uid FROM contract WHERE not_for_sale = 1)
-         ) lv
-         WHERE lv.n = 1 AND player.person_uid = lv.person_uid AND player.value IS NULL
-           AND player.person_uid IN (SELECT person_uid FROM contract WHERE not_for_sale = 1)",
-        params![save_id, today, LAST_VALUE_DAYS],
-    )?;
-
-    // 2. an estimate for the rest, corrected by the club, trimmed near the top
+/// Gives every not-for-sale player the app's estimate; returns how many.
+pub(crate) fn fill(tx: &Transaction, today: &str) -> Result<usize> {
+    // corrected by the club, trimmed near the top
     let targets = rows(tx, today, TARGETS)?;
     let clubs = if targets.is_empty() { HashMap::new() } else { club_corrections(&rows(tx, today, CLUB_MATES)?) };
     let top: Option<f64> =
@@ -239,7 +237,7 @@ pub(crate) fn fill(tx: &Transaction, save_id: i64, today: &str) -> Result<(usize
         let shift = r.club.and_then(|c| clubs.get(&c)).copied().unwrap_or(0.0);
         upd.execute(params![r.uid, top_trim(estimate(&r.x) * shift.exp(), top).round() as i64])?;
     }
-    Ok((last, targets.len()))
+    Ok(targets.len())
 }
 
 #[cfg(test)]

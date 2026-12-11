@@ -986,6 +986,19 @@ table.list td.ctr {
   text-transform: uppercase;
 }
 
+/* a not-for-sale player's value (components/PlayerValue.tsx): the same figure on every screen, "NFS" and the app's
+   estimate in italics with a dotted underline, its tooltip giving the range */
+.pv-nfs {
+  white-space: nowrap;
+  cursor: help;
+}
+
+.pv-nfs .pv-fig {
+  font-style: italic;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
 .pager {
   display: flex;
   align-items: center;

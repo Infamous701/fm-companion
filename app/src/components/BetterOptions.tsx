@@ -4,7 +4,7 @@ import { ArrowRightIcon } from "./Icons";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { formatMonthYear } from "../lib/format";
-import { CURRENCIES, formatMoney, formatWage } from "../lib/money";
+import { CURRENCIES, formatWage } from "../lib/money";
 import { useNav } from "../lib/nav";
 import { loadJson, saveJson } from "../lib/persist";
 import { segmentKeyDown } from "../lib/tabs";
@@ -40,6 +40,7 @@ import { CompareButton } from "./CompareButton";
 import { InjuryTag } from "./InjuryTag";
 import { Star } from "./Star";
 import { useRefreshPulse } from "../lib/useRefreshPulse";
+import { PlayerValue } from "./PlayerValue";
 
 const MODE_KEY = "squad.options";
 const ORDER_KEY = "squad.options.order";
@@ -521,7 +522,7 @@ export function BetterOptions({
                 </td>
                 {showRoleCol && <td className="squad-role">{r.role}</td>}
                 <td className="num squad-age">{r.age ?? ""}</td>
-                <td className="num squad-age">{r.value === null ? "" : formatMoney(r.value, money)}</td>
+                <td className="num squad-age"><PlayerValue value={r.value} estimate={r.value_estimate} ca={r.ability} /></td>
                 <td className="num squad-age">{r.wage === null ? "" : formatWage(r.wage, money)}</td>
                 <td className="squad-contract">{r.contract_expires ? formatMonthYear(r.contract_expires) : ""}</td>
                 <td className={`num rated ${abilityBand(r.ability)}`}>{r.ability}</td>

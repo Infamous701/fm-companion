@@ -249,14 +249,9 @@ kind: string, age: number | null, is_female: boolean, nation: string | null, nat
  */
 value: number | null, not_for_sale: boolean, 
 /**
- * `value` is not the game's current value (the game gives none to a player who is not for sale): the last one it
- * gave him in this save, on `value_as_of`, or the app's estimate when `value_as_of` is `None` (`crate::value`).
+ * `value` is the app's estimate, not the game's: he is not for sale, so the game gives none (`crate::value`).
  */
 value_estimate: boolean, 
-/**
- * The in-game date of the last value the game gave him, when `value` is that one.
- */
-value_as_of: string | null, 
 /**
  * Whole pounds.
  */
@@ -459,14 +454,9 @@ export type PlayerProfile = { person: PersonView, ca: number, pa: number, home_r
  */
 value: number | null, 
 /**
- * `value` is not the game's current value: the last one it gave him in this save, on `value_as_of`, or the app's
- * estimate when `value_as_of` is `None` (`crate::value`).
+ * `value` is the app's estimate, not the game's: he is not for sale, so the game gives none (`crate::value`).
  */
-value_estimate: boolean, 
-/**
- * The in-game date of the last value the game gave him, when `value` is that one.
- */
-value_as_of: string | null, best_position: string | null, 
+value_estimate: boolean, best_position: string | null, 
 /**
  * Highest rating first.
  */
@@ -564,9 +554,13 @@ export type LadderEntry = { person_uid: number, name: string, club_uid: number |
  */
 age: number | null, 
 /**
- * The game's value in pounds (as the profile, unverified); None where the game stores none.
+ * The value in pounds (as the profile, unverified); None where none is stored.
  */
-value: number | null, ca: number | null, 
+value: number | null, 
+/**
+ * `value` is the app's estimate, not the game's: he is not for sale, so the game gives none (`crate::value`).
+ */
+value_estimate: boolean, ca: number | null, 
 /**
  * The 3-year forecast CA, CA where there is none (as the Players list).
  */
@@ -625,7 +619,11 @@ ladder: Array<LadderEntry>, };
 
 export type SimilarPlayersQuery = { younger: boolean, cheaper: boolean, exclude_my_club: boolean, limit: number | null, };
 
-export type SimilarPlayer = { uid: number, name: string, age: number | null, nation: string | null, nation_uid: number | null, club: string | null, club_uid: number | null, position: string | null, ca: number, pa: number, value: number | null, not_for_sale: boolean, weekly_wage: number | null, 
+export type SimilarPlayer = { uid: number, name: string, age: number | null, nation: string | null, nation_uid: number | null, club: string | null, club_uid: number | null, position: string | null, ca: number, pa: number, value: number | null, 
+/**
+ * `value` is the app's estimate, not the game's: he is not for sale, so the game gives none (`crate::value`).
+ */
+value_estimate: boolean, not_for_sale: boolean, weekly_wage: number | null, 
 /**
  * 0..=99 similarity match percentage combining profile shape and attribute closeness.
  */
@@ -764,6 +762,10 @@ contract_expires: string | null,
  * Guide value in whole pounds, if known.
  */
 value: number | null, 
+/**
+ * `value` is the app's estimate, not the game's: he is not for sale, so the game gives none (`crate::value`).
+ */
+value_estimate: boolean, 
 /**
  * Weekly wage in whole pounds, if known.
  */
@@ -1250,6 +1252,10 @@ role: string,
  * Pounds.
  */
 value: number | null, 
+/**
+ * `value` is the app's estimate, not the game's: he is not for sale, so the game gives none (`crate::value`).
+ */
+value_estimate: boolean, 
 /**
  * Pounds a week.
  */

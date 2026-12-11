@@ -35,20 +35,7 @@ import { SeasonStatsView } from "./SeasonStatsView";
 import { VsLeagueView } from "./VsLeagueView";
 import { AttributeGroup, Fact, Money, UnverifiedBadge } from "./parts";
 import { useRefreshPulse } from "../lib/useRefreshPulse";
-import { valueKind, valueNote, valueText, valueTitle, type ValueKind } from "../lib/valueEstimate";
-import { formatMoney } from "../lib/money";
-
-/** A not-for-sale player's figure: the last value the game gave him, or the app's estimate as a range
- * ("€130M – €340M estimate"), with a tooltip saying which. */
-function NotForSaleValue({ pounds, ca, kind, asOf }: { pounds: number; ca: number; kind: ValueKind; asOf: string | null }) {
-  const { money } = useApp();
-  const fmt = (p: number) => formatMoney(p, money);
-  return (
-    <span title={valueTitle(kind, asOf, fmt(pounds))}>
-      {valueText(kind, pounds, ca, fmt)} <span className="muted">{valueNote(kind, asOf)}</span>
-    </span>
-  );
-}
+import { PlayerValue } from "./PlayerValue";
 
 /** Name, id, age, nation, height, club and contract: the top of any profile. */
 /** Current and potential ability as two tiles under the photo (players and staff). */
@@ -529,23 +516,12 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
         value={
             <Fact label="Value">
               {pr.person.contract?.not_for_sale ? (
-                <>
-                  <span className="badge warn">Not for sale</span>
-                  {pr.value != null && (
-                    // the game gives no value: the last one it gave him, or the app's estimate as a range
-                    <>
-                      {" "}
-                      <NotForSaleValue pounds={pr.value} ca={pr.ca} kind={valueKind(pr)} asOf={pr.value_as_of} />
-                    </>
-                  )}
-                </>
+                // the game gives no value: the same figure as every list, with "estimate" after it
+                <PlayerValue value={pr.value} estimate={pr.value_estimate} ca={pr.ca} notForSale note />
               ) : pr.value != null ? (
                 <Money pounds={pr.value} original={false} />
               ) : (
                 "not set"
-              )}{" "}
-              {unverified.playerValue && !pr.person.contract?.not_for_sale && pr.value != null && (
-                <UnverifiedBadge title="FM shows only a value range, so this cannot be compared exactly" />
               )}
             </Fact>
         }
