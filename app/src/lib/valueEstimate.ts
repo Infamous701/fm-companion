@@ -29,8 +29,9 @@ export function valueRange(pounds: number, ca: number): [number, number] {
   return [pounds / f, pounds * f];
 }
 
-/** The figure to show for a value, in the given money format: a range for the app's estimate ("€130M – €340M"),
- * else the one figure. `ca` is the player's current ability, which sets the range's width. */
+/** The figure to show for a value, in the given money format: a range for the app's estimate ("€130M – €340M"), or
+ * in a list (`compact`) the estimate itself after a "~" ("~€210M"), else the one figure. `ca` is the player's
+ * current ability, which sets the range's width. */
 export function valueText(
   kind: ValueKind,
   pounds: number,
@@ -39,14 +40,9 @@ export function valueText(
   compact = false,
 ): string {
   if (kind !== "estimate") return money(pounds);
+  // a list shows one figure, the range is in its tooltip (`valueTitle`)
+  if (compact) return `~${money(pounds)}`;
   const [lo, hi] = valueRange(pounds, ca).map(money);
-  if (compact) {
-    // "€118M" and "€301M" share the symbol and the unit: "€118–301M", to fit a list column
-    const a = /^(\D*)([\d.,]+)(\D*)$/.exec(lo);
-    const b = /^(\D*)([\d.,]+)(\D*)$/.exec(hi);
-    if (a && b && a[1] === b[1] && a[3] === b[3]) return `${a[1]}${a[2]}–${b[2]}${a[3]}`;
-    return `${lo}–${hi}`;
-  }
   return `${lo} – ${hi}`;
 }
 
@@ -57,15 +53,16 @@ export function valueNote(kind: ValueKind, asOf: string | null): string | null {
   return null;
 }
 
-/** The tooltip that says where a not-for-sale player's figure comes from; `middle` is the estimate itself, formatted. */
-export function valueTitle(kind: ValueKind, asOf: string | null, middle?: string): string | undefined {
+/** The tooltip that says where a not-for-sale player's figure comes from; `middle` is the estimate itself, formatted,
+ * and `range` (in a list, which shows only the estimate) the range it is shown as elsewhere. */
+export function valueTitle(kind: ValueKind, asOf: string | null, middle?: string, range?: string): string | undefined {
   const lead = "Not for sale: the game shows no value for him.";
   if (kind === "last") return `${lead} This is the last value it gave him${asOf ? `, on ${formatDate(asOf)}` : ""}.`;
   if (kind === "estimate")
     return (
       `${lead} This is FM Companion's estimate, from players with similar ability, age, wage, contract and recent ` +
-      "games, and from how the game values his club's other players. About two in three such estimates land in " +
-      `this range${middle ? `; the best guess is ${middle}` : ""}.`
+      "games, and from how the game values his club's other players. About two in three such estimates land " +
+      (range ? `within ${range}.` : `in this range${middle ? `; the best guess is ${middle}` : ""}.`)
     );
   if (kind === "none") return `${lead}`;
   return undefined;

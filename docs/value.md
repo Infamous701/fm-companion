@@ -15,8 +15,8 @@ Either way `player.value_is_estimate` is 1. The history (`person_snapshot`) and 
 figures keep only the game's own values. In the app an estimate is shown as a range, from the estimate divided by a
 factor to the estimate times it, as FM shows its own values: x1.6 below CA 100, x1.5 from 100, where the estimate is a
 little closer (`rangeFactor`; "How good it is"). Lamine Yamal (Man Utd save, September 2026, CA 180, 19) shows as
-`NFS €171–384M` in the Players list, "Not for sale €171M – €384M estimate" in the profile and "Not for sale · €171M –
-€384M" in Compare; the tooltip names the best guess, €256M (the middle, which the list sorts by). The last value the game gave stays one figure: "Not for sale £86.6M last, Jul 2030"
+`NFS ~€256M` in the Players list (the range in its tooltip), "Not for sale €171M – €384M estimate" in the profile and "Not for sale · €171M –
+€384M" in Compare; the profile's tooltip names the best guess, €256M (the middle, which the list shows and sorts by). The last value the game gave stays one figure: "Not for sale £86.6M last, Jul 2030"
 (`app/src/lib/valueEstimate.ts`). Code: `crates/fm-store/src/value.rs`, run by every scan after the club statistics
 (`write.rs`, phase "value estimates", about 0.5 s).
 

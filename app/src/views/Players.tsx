@@ -156,10 +156,11 @@ const COLUMNS: Column[] = [
     cell: (p, fmt) => {
       if (!p.not_for_sale) return p.value == null ? "" : fmt(p.value);
       if (p.value == null) return <span className="nfs">Not for sale</span>;
-      // the game gives no value: the last one it gave him, or the app's estimate as a range
+      // the game gives no value: the last one it gave him, or the app's estimate ("~€210M"; its range in the tooltip)
       const kind = valueKind(p);
+      const range = kind === "estimate" ? valueText(kind, p.value, p.ca, fmt) : undefined;
       return (
-        <span title={valueTitle(kind, p.value_as_of, fmt(p.value))}>
+        <span title={valueTitle(kind, p.value_as_of, fmt(p.value), range)}>
           <span className="nfs">NFS</span> {valueText(kind, p.value, p.ca, fmt, true)}
         </span>
       );

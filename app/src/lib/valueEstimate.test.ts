@@ -22,10 +22,9 @@ describe("the figure", () => {
     expect([rangeFactor(60), rangeFactor(99), rangeFactor(100), rangeFactor(195)]).toEqual([1.6, 1.6, 1.5, 1.5]);
     expect(valueText("estimate", 150_000_000, 190, money)).toBe("£100M – £225M");
   });
-  it("writes the range shorter for a list when both ends share the symbol and unit", () => {
-    expect(valueText("estimate", 160_000_000, 90, money, true)).toBe("£100–256M");
-    const mixed = (pounds: number) => (pounds < 1e6 ? `£${Math.round(pounds / 1e3)}K` : `£${(pounds / 1e6).toFixed(1)}M`);
-    expect(valueText("estimate", 1_000_000, 90, mixed, true)).toBe("£625K–£1.6M");
+  it("shows a list one figure, the estimate after a ~", () => {
+    expect(valueText("estimate", 160_000_000, 90, money, true)).toBe("~£160M");
+    expect(valueText("last", 86_600_000, 190, money, true)).toBe("£87M");
   });
   it("shows the game's value, and the last one it gave, as one figure", () => {
     expect(valueText("last", 86_600_000, 190, money)).toBe("£87M");
@@ -45,6 +44,9 @@ describe("the words", () => {
     );
     expect(valueTitle("estimate", null, "£160M")).toMatch(
       /^Not for sale: the game shows no value for him\. This is FM Companion's estimate, .* club's other players\. .* two in three .* range; the best guess is £160M\.$/,
+    );
+    expect(valueTitle("estimate", null, "£160M", "£100M – £256M")).toMatch(
+      /club's other players\. About two in three such estimates land within £100M – £256M\.$/,
     );
     expect(valueTitle("game", null)).toBeUndefined();
   });
