@@ -182,7 +182,7 @@ function Shell() {
         )}
         {squadMounted && (
           <div hidden={view !== "squad"}>
-            <Squad active={view === "squad"} />
+            <Squad active={view === "squad"} onBrowseClubs={() => onView("clubs")} />
           </div>
         )}
         {view === "shortlists" && <Shortlists />}

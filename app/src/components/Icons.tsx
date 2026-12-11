@@ -59,6 +59,14 @@ export const PlayersIcon = icon(Users, 18);
 export const StaffIcon = icon(Briefcase, 18);
 export const ClubsIcon = icon(Shield, 18);
 export const SquadIcon = icon(Shirt, 18);
+/** The Squad screen's no-club panel: the Squad tab's shirt, large, with a slash through it. */
+export function NoClubIcon({ size = 56 }: { size?: number }) {
+  return (
+    <Shirt size={size} strokeWidth={1.4} aria-hidden="true">
+      <line x1="2" y1="2" x2="22" y2="22" />
+    </Shirt>
+  );
+}
 /** The neutral silhouette shown where a person has no photo. */
 export const SilhouetteIcon = icon(UserRound, 56);
 /** The same silhouette, small: a pitch token's placeholder when a player has no photo. */

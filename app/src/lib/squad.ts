@@ -9,9 +9,15 @@ import { addMonths } from "./quick";
 import { formatDate } from "./format";
 import { teamTypeName } from "./teamType";
 
-/** Where the screen says the manager has no club (the My team quick filter says the first part). */
-export const NO_CLUB_TEXT =
-  "Your manager has no club in this save, so there is no squad to show. Players, Staff and Clubs work as usual; this screen fills in once you take a job and scan again";
+/** The Squad screen when the manager has no club (the My team quick filter says the same in its own words). */
+export const NO_CLUB_TITLE = "No club in this save";
+export const NO_CLUB_TEXT = "Take a job in FM, then scan again. Players, Staff and Clubs work as usual.";
+
+/** The no-club panel's scan button: "Scanning…" and disabled while a scan runs, else whether the game can be read. */
+export function noClubScanButton(scan: { running: boolean } | null, canUpdate: boolean): { label: string; disabled: boolean } {
+  if (scan?.running) return { label: "Scanning…", disabled: true };
+  return { label: "Scan again", disabled: !canUpdate };
+}
 
 /** The scan could not tell the tactic and gave no reason (the store always gives one; this is the fallback). */
 export const NO_TACTIC_TEXT = "Your tactic has not been read yet: with your save loaded in FM, press Update.";

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { BackLineFilter, ClubRow, DepthEntry, DevelopmentRange, OtherPosition, PinnedPlayer, SlotPick, SquadAnalysisView, SquadDevelopmentView, SquadMode, SquadOverview as SquadOverviewData, SquadView, StaffSquadView } from "../bindings";
 import { ListBadge, ListPhoto } from "../components/Badge";
+import { NoClubState } from "../components/NoClubState";
 import { BetterOptions } from "../components/BetterOptions";
 import { CompareButton } from "../components/CompareButton";
 import { CompareTrayBar } from "../components/CompareTray";
@@ -51,7 +52,6 @@ import {
   isAway,
   isDepthOrder,
   NEEDS_RESCAN_TEXT,
-  NO_CLUB_TEXT,
   NO_DEPTH_STATUS,
   NO_TACTIC_TEXT,
   NO_XI_TEXT,
@@ -133,7 +133,7 @@ const isPicked = (v: unknown): v is Picked => {
  * tactic (read live from the game's memory); a card of club facts; and the depth of the slot picked, with cover and future
  * cover. Without a tactic there is no XI: the card and the reason are shown instead.
  */
-export function Squad({ active = true }: { active?: boolean } = {}) {
+export function Squad({ active = true, onBrowseClubs }: { active?: boolean; onBrowseClubs?: () => void } = {}) {
   const { dataVersion } = useApp();
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [squadUpdating, setSquadUpdating] = useState(false);
@@ -458,7 +458,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
     );
   }
   const view = load.value;
-  if (view === null) return <p className="empty">{NO_CLUB_TEXT}.</p>;
+  if (view === null) return <NoClubState onBrowseClubs={onBrowseClubs} />;
   if (view.needs_rescan) return <p className="empty">{NEEDS_RESCAN_TEXT}</p>;
 
   const pick = resolvePick(view, selected);
@@ -556,7 +556,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
               </button>
             </section>
           ) : analysisLoad.value === null ? (
-            <p className="empty">{NO_CLUB_TEXT}.</p>
+            <NoClubState onBrowseClubs={onBrowseClubs} />
           ) : (
             <SquadAnalysis
               view={analysisLoad.value}
@@ -599,7 +599,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
               </button>
             </section>
           ) : staffLoad.value === null ? (
-            <p className="empty">{NO_CLUB_TEXT}.</p>
+            <NoClubState onBrowseClubs={onBrowseClubs} />
           ) : (
             <StaffSquad
               key={staffLoad.value.club_uid}
