@@ -73,8 +73,10 @@ export function AttributeGroup({ group, values, isUnverified, projected, project
     .filter((k) => values.has(k))
     .map((k) => ({ key: k, value: values.get(k) as number, unverified: isUnverified(k) }));
   if (rows.length === 0) return null;
+  // with a role picked, the rows it does not use fade back (styles/profile.css)
+  const marking = marks != null && marks.size > 0;
   return (
-    <div className={`attr-group${group.hiddenInGame ? " hidden-group" : ""}`}>
+    <div className={`attr-group${group.hiddenInGame ? " hidden-group" : ""}${marking ? " marking" : ""}`}>
       <h3>{group.title}</h3>
       <ul>
         {rows.map((r) => {
