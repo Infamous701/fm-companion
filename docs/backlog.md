@@ -116,9 +116,6 @@ Ranked. Pick from the top.
 ## 4. Open research and unchecked
 
 ### Open questions (game data)
-- **Exchange rates** — the app uses FM's euro and dollar rates as fixed numbers (read from memory 2026-12-11,
-  `docs/verification.md`). If a later save shows a rate moving during a career, read nation + 0x100 -> currency + 0x38
-  in the scan (a layout entry, a stored rate) instead.
 - **Injury severity** — FM's Major/Slight cut-off on `injury_type.severity` 1..=5; whether other clubs' uncertain
   return estimates come from the injury type's two floats and the record's flag byte.
 - **Club finances** — the budget record's other words (+0x0, +0x8, +0x10, +0x14) are unexplained; the budget
@@ -164,6 +161,7 @@ Ranked. Pick from the top.
 
 | What | Why |
 |---|---|
+| **Reading exchange rates every scan** | 2026-12-11: FM's rates do not move during a career. A new save at its first date and a save ten seasons in have the same euro, dollar and dinar rates (`docs/verification.md`), so the fixed rates in `app/src/lib/money.ts` are right. If a game update changes them, update those numbers. |
 | **Browse for a save file** | 2026-12-06: tactics are read from game memory; `crates/fm-save` and the `.fm` reader were removed. |
 | **Save-file tactic minors** (Xbox Connected Storage, UTF-8 tactic names, re-decompression, saves-folder setting) | Obsolete with the save-file reader removed; Cloud saves are read from memory. |
 | **"Differences only" in Compare** | 2026-12-07: most attributes differ anyway; replaced by the `vs. Baseline` toggle. |
