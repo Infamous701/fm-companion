@@ -167,6 +167,12 @@ fn summary(state: tauri::State<AppState>) -> Result<AppSummary, String> {
     with_store(&state, |store| app_summary(store, &state.db_path, state.log.path()))
 }
 
+/// The latest complete scan, for the top bar's club chip (cheap: one row, no counts).
+#[tauri::command]
+fn latest_scan(state: tauri::State<AppState>) -> Result<Option<fm_store::ScanInfo>, String> {
+    with_store(&state, |store| db(store.latest_scan()))
+}
+
 /// A report for a bug report: versions, the latest scan, the database and the last lines of `app.log`, with the
 /// person's user name, home folder and save name left out (`diagnostics`).
 #[tauri::command]
@@ -882,6 +888,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             summary,
+            latest_scan,
             diagnostics_report,
             open_issues,
             open_log_folder,
