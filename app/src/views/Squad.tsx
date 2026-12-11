@@ -458,8 +458,8 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
     );
   }
   const view = load.value;
-  if (view === null) return <p className="muted">{NO_CLUB_TEXT}.</p>;
-  if (view.needs_rescan) return <p className="muted">{NEEDS_RESCAN_TEXT}</p>;
+  if (view === null) return <p className="empty">{NO_CLUB_TEXT}.</p>;
+  if (view.needs_rescan) return <p className="empty">{NEEDS_RESCAN_TEXT}</p>;
 
   const pick = resolvePick(view, selected);
   const slot = pick.kind === "slot" ? (view.slots[pick.index] ?? null) : null;
@@ -556,7 +556,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
               </button>
             </section>
           ) : analysisLoad.value === null ? (
-            <p className="muted">{NO_CLUB_TEXT}.</p>
+            <p className="empty">{NO_CLUB_TEXT}.</p>
           ) : (
             <SquadAnalysis
               view={analysisLoad.value}
@@ -599,7 +599,7 @@ export function Squad({ active = true }: { active?: boolean } = {}) {
               </button>
             </section>
           ) : staffLoad.value === null ? (
-            <p className="muted">{NO_CLUB_TEXT}.</p>
+            <p className="empty">{NO_CLUB_TEXT}.</p>
           ) : (
             <StaffSquad
               key={staffLoad.value.club_uid}
