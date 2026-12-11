@@ -86,7 +86,7 @@ fn the_estimate_follows_the_club() {
     assert!((high / low - 4.0).abs() < 0.01, "{low} -> {high}");
 }
 
-/// An estimate is never above the most the game values anyone in the scan.
+/// An estimate is eased toward the most the game values anyone in the scan and never passes it.
 #[test]
 fn the_estimate_is_capped_at_the_games_top_value() {
     let mut data = sample();
@@ -99,7 +99,8 @@ fn the_estimate_is_capped_at_the_games_top_value() {
     let mut s = Store::open_in_memory().unwrap();
     s.write_scan(&data).unwrap();
     assert!(count(&s, "SELECT COUNT(*) FROM player WHERE value_is_estimate = 0 AND value = 1000") > 0);
-    assert_eq!(count(&s, "SELECT value FROM player WHERE person_uid = 1"), 1_000);
+    let v = count(&s, "SELECT value FROM player WHERE person_uid = 1");
+    assert!((750..=1_000).contains(&v), "{v}: eased into the top quarter below the game's top value");
 }
 
 #[test]

@@ -15,8 +15,8 @@ Either way `player.value_is_estimate` is 1. The history (`person_snapshot`) and 
 figures keep only the game's own values. In the app an estimate is shown as a range, from the estimate divided by a
 factor to the estimate times it, as FM shows its own values: x1.6 below CA 100, x1.5 from 100, where the estimate is a
 little closer (`rangeFactor`; "How good it is"). Lamine Yamal (Man Utd save, September 2026, CA 180, 19) shows as
-`NFS €199–447M` in the Players list, "Not for sale €199M – €447M estimate" in the profile and "Not for sale · €199M –
-€447M" in Compare; the tooltip names the best guess, €298M (the middle, which the list sorts by). The last value the game gave stays one figure: "Not for sale £86.6M last, Jul 2030"
+`NFS €186–419M` in the Players list, "Not for sale €186M – €419M estimate" in the profile and "Not for sale · €186M –
+€419M" in Compare; the tooltip names the best guess, €279M (the middle, which the list sorts by). The last value the game gave stays one figure: "Not for sale £86.6M last, Jul 2030"
 (`app/src/lib/valueEstimate.ts`). Code: `crates/fm-store/src/value.rs`, run by every scan after the club statistics
 (`write.rs`, phase "value estimates", about 0.5 s).
 
@@ -96,9 +96,22 @@ the one slope is fitted on all of them, so the held-out figures below are very s
 Women show no such gap (the same term put women of CA 170+ x1.3 too high), so it is men only. Held out, three saves:
 men of CA 180+ from a median miss of x1.55 to x1.21.
 
-An estimate is also never above the most the game values anyone in the scan (£267M in the Aveley save, £270.6M in the
-Man Utd save, Pau Cubarsí; £278.6M in the 2036 save): beyond that the model would be guessing. In the Man Utd save no
-estimate reaches it (the highest is £256M); in the 2036 save two do (Bryan Peiffer, CA 200, and Max Dowman, CA 195).
+An estimate is also eased toward the most the game values anyone in the scan, and never passes it (`soft_cap`):
+£267M (€311M) in the Aveley save, £270.6M (€315M) in the Man Utd save, Pau Cubarsí, £278.6M (€324M) in the 2036
+save, where two players sit at it (Yamal, CA 195, and Fred Osman, CA 192). The game's values level off there in every
+save, whatever the CA: the most valuable player is not the best (CA 192-196 men of 28-30 are valued at €218-264M), and
+nobody goes past about €325M. The top correction, a straight line in CA, would carry on: Bryan Peiffer (CA 200, 23,
+not for sale) came out at €431M and Max Dowman (CA 195) at €368M. A hard cap at the top value made both €324M, a tie.
+So from 75% of the top value (`CAP_KNEE`) up, the part of an estimate above that knee is squeezed into the room left
+below the top value: shown = knee + room x (1 - e^(-excess / room)). Below the knee nothing changes; above, a higher
+estimate stays higher and none reaches the top value. In the 2036 save (knee €243M, room €81M): Peiffer €316M, Dowman
+€307M, Diomandé €292M -> €280M; in the Man Utd save Yamal €298M -> €279M.
+
+Tested on the game-valued men at held-out clubs (each save's cap without the player himself), no cap, a hard cap and
+soft caps with the knee at 50-90% of the top value score the same (median x1.26 for the 88 men estimated above half
+the cap, x1.20 for the 21 above 70%): only one of some 200,000 valued players is estimated above the cap (Yamal in the
+2036 save, €347M, the game €324M). The cap matters for not-for-sale stars, which no game value can check; the soft cap
+was chosen to keep the order the model gives them without passing where the game levels off.
 
 ## More than one save
 
@@ -183,9 +196,10 @@ estimate follows (Bonmatí, CA 188: £1.5M).
 - `crates/fm-store/tests/value.rs`: the Rust trees give the research script's numbers for twelve players
   (`tests/data/value-golden.json`); a scan fills the estimate, prefers the last value the game gave (no older than a
   year), leaves everyone else unmarked and the history clean; one club-mate valued 64 times higher moves the estimate
-  4 times (64^(1/3)); an estimate is never above the game's top value in the scan; a version 36 database gains the
-  column. `value::tests::the_club_correction_is_the_shrunk_median_gap` checks the club correction itself and
-  `value::tests::the_top_correction_lifts_only_the_best_men` the top correction.
+  4 times (64^(1/3)); an estimate stays below the game's top value in the scan, in its top quarter when far above it; a
+  version 36 database gains the column. `value::tests::the_club_correction_is_the_shrunk_median_gap` checks the club
+  correction itself, `value::tests::the_top_correction_lifts_only_the_best_men` the top correction and
+  `value::tests::the_soft_cap_eases_the_top_toward_the_games_top_value` the soft cap.
 - `value::tests::split_points_parse_exactly`: serde_json's `float_roundtrip` is on in `fm-store`, so split points
   parse exactly as written. Without it 19 players whose contract length lay exactly on a split point took the other
   branch (a 2-4% difference).
@@ -194,7 +208,8 @@ estimate follows (Bonmatí, CA 188: £1.5M).
   corrected by their club), every estimate equal to the script's to the pound, no other player marked. After the top
   correction (2026-12-10, the Man Utd save at 2026-09-13): 1,207 not-for-sale players, every one with a figure, the
   highest estimate £200.8M (under the game's top value). Fitted on both saves (same day, same save): Yamal £236M, the
-highest estimate, the cap not reached. Fitted on three saves (research script, same rows): Yamal £256M.
+highest estimate, the cap not reached. Fitted on three saves (research script, same rows): Yamal £256M, £240M (€279M)
+after the soft cap.
 
 ## Refitting
 

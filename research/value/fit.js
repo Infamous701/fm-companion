@@ -166,10 +166,15 @@ for (const r of valued) {
 }
 const top = { from: TOP_FROM, per_ca: +(num / den).toFixed(5) };
 console.log(`top correction: +${top.per_ca} per CA point above ${TOP_FROM} (men)`);
-// The cap (fill in value.rs): never above the most the game values anyone in the scan (per save).
+// The soft cap (soft_cap in value.rs): eased toward the most the game values anyone in the scan (per save), from
+// CAP_KNEE of it up, never past it.
+const CAP_KNEE = 0.75;
 const caps = new Map();
 for (const r of valued) caps.set(r.src, Math.max(caps.get(r.src) || 0, r.value));
-const capped = (v, r) => Math.min(v, caps.get(r.src));
+const capped = (v, r) => {
+  const cap = caps.get(r.src), knee = CAP_KNEE * cap, room = cap - knee;
+  return v <= knee ? v : knee + room * (1 - Math.exp(-(v - knee) / room));
+};
 for (const [a, b] of [[160, 170], [170, 180], [180, 201]])
   report(`  men CA ${a}-${b - 1}, trees only`, test.filter((r) => !r.fem && r.ca >= a && r.ca < b).map((r) => [predict(half, r), r.value]));
 half.top = top;
