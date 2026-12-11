@@ -86,8 +86,8 @@ fn the_estimate_follows_the_club() {
     assert!((high / low - 4.0).abs() < 0.01, "{low} -> {high}");
 }
 
-/// An estimate is not held below the most the game values anyone in the scan: a player the model rates above
-/// everyone the game values is shown above them.
+/// An estimate is trimmed near the most the game values anyone in the scan but not capped: a player the model
+/// rates far above everyone the game values is shown above them.
 #[test]
 fn the_estimate_can_pass_the_games_top_value() {
     let mut data = sample();

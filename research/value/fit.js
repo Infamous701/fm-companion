@@ -125,7 +125,7 @@ function report(label, pairs) {
 
 // The rows of every source. A database gives its latest scan, each not-for-sale player carrying `past`, the last value
 // the game gave him earlier in that save (the honest check of the estimate); an exported file gives the rows as they
-// were. `src` tells the saves apart: clubs and the club correction are per save.
+// were. `src` tells the saves apart: clubs, the club correction and the top trim are per save.
 function load(path, src) {
   if (path.endsWith(".json")) return JSON.parse(fs.readFileSync(path, "utf8")).map((r) => ({ ...r, src }));
   const db = new DatabaseSync(path, { readOnly: true });
@@ -166,9 +166,12 @@ for (const r of valued) {
 }
 const top = { from: TOP_FROM, per_ca: +(num / den).toFixed(5) };
 console.log(`top correction: +${top.per_ca} per CA point above ${TOP_FROM} (men)`);
-// No cap at the game's top value in the scan (docs/value.md, "The very best players": a hard cap, soft caps and none
-// score the same on the players the game values; none is the user's choice, 2026-12-11). Kept as a hook to try one.
-const capped = (v) => v;
+// The top trim (top_trim in value.rs): from TRIM_KNEE of the game's top value in the scan (per save), the excess
+// grows at TRIM_SLOPE; no cap (docs/value.md, "The very best players").
+const TRIM_KNEE = 0.5, TRIM_SLOPE = 0.7;
+const tops = new Map();
+for (const r of valued) tops.set(r.src, Math.max(tops.get(r.src) || 0, r.value));
+const capped = (v, r) => { const knee = TRIM_KNEE * tops.get(r.src); return v <= knee ? v : knee + (v - knee) * TRIM_SLOPE; };
 for (const [a, b] of [[160, 170], [170, 180], [180, 201]])
   report(`  men CA ${a}-${b - 1}, trees only`, test.filter((r) => !r.fem && r.ca >= a && r.ca < b).map((r) => [predict(half, r), r.value]));
 half.top = top;

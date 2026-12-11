@@ -5,8 +5,9 @@
 //! 2. else an estimate from `models/fm27-value.json` (gradient-boosted trees on ln(value), fitted on every player who
 //!    has a value; `research/value/fit.js`, docs/value.md), corrected by his club: the median, over the club's
 //!    first-team players the game does value, of how far the game's value is from the model's (in ln), shrunk by
-//!    n / (n + `CLUB_SHRINK`). Not capped at the most the game values anyone in the scan: a not-for-sale player
-//!    the model rates above everyone the game values is shown above them (docs/value.md). Typically within about
+//!    n / (n + `CLUB_SHRINK`), and trimmed near the top ([`top_trim`]): above half the game's top value in the
+//!    scan it grows at 70% of the model's rate, with no cap, so a not-for-sale player the model rates far above
+//!    everyone the game values is still shown above them (docs/value.md). Typically within about
 //!    x1.4-1.5 of what the game would say, so a rough guide, not a price; the app shows it as a range.
 //!
 //! Either way `player.value_is_estimate` is 1. The history (`person_snapshot`) keeps only the game's own values.
@@ -34,6 +35,23 @@ const LAST_VALUE_DAYS: i64 = 365;
 /// The club correction's shrinkage: a club with n valued first-team players moves the estimate by n / (n + 2) of
 /// their median gap (research/value/fit.js tried 1, 2, 5 and 10; docs/value.md).
 const CLUB_SHRINK: f64 = 2.0;
+
+/// The top trim: from `TRIM_KNEE` of the game's top value in the scan, the part of an estimate above that knee grows
+/// at `TRIM_SLOPE`. Fitted on game-valued men at held-out clubs estimated above half the top value, the ones at the
+/// game's ceiling left out (docs/value.md, "The very best players"): the model runs
+/// about 5% high there and up to 20% very near the top; this removes that bias. No cap: the order is kept and a
+/// player rated above everyone the game values stays above them.
+const TRIM_KNEE: f64 = 0.5;
+const TRIM_SLOPE: f64 = 0.7;
+
+/// An estimate with the top trim, `top` being the most the game values anyone in the scan.
+fn top_trim(v: f64, top: f64) -> f64 {
+    let knee = TRIM_KNEE * top;
+    if v <= knee {
+        return v;
+    }
+    knee + (v - knee) * TRIM_SLOPE
+}
 
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -210,13 +228,16 @@ pub(crate) fn fill(tx: &Transaction, save_id: i64, today: &str) -> Result<(usize
         params![save_id, today, LAST_VALUE_DAYS],
     )?;
 
-    // 2. an estimate for the rest, corrected by the club
+    // 2. an estimate for the rest, corrected by the club, trimmed near the top
     let targets = rows(tx, today, TARGETS)?;
     let clubs = if targets.is_empty() { HashMap::new() } else { club_corrections(&rows(tx, today, CLUB_MATES)?) };
+    let top: Option<f64> =
+        tx.query_row("SELECT MAX(value) FROM player WHERE value > 0 AND value_is_estimate = 0", [], |r| r.get(0))?;
+    let top = top.unwrap_or(f64::INFINITY);
     let mut upd = tx.prepare("UPDATE player SET value = ?2, value_is_estimate = 1, value_as_of = NULL WHERE person_uid = ?1")?;
     for r in &targets {
         let shift = r.club.and_then(|c| clubs.get(&c)).copied().unwrap_or(0.0);
-        upd.execute(params![r.uid, (estimate(&r.x) * shift.exp()).round() as i64])?;
+        upd.execute(params![r.uid, top_trim(estimate(&r.x) * shift.exp(), top).round() as i64])?;
     }
     Ok((last, targets.len()))
 }
@@ -250,6 +271,25 @@ mod tests {
         for (p, w) in parsed.iter().zip(&written) {
             assert_eq!(p.to_bits(), w.to_bits(), "{p} vs {w}");
         }
+    }
+
+    /// Up to half the game's top value nothing changes; above, the excess grows at 70%, with no cap and the order
+    /// kept. The 2036 save's figures (top €324M): €431M -> €350M, €368M -> €306M, €100M unchanged.
+    #[test]
+    fn the_top_trim_slows_the_top_without_a_cap() {
+        let top = 324.0;
+        assert_eq!(top_trim(100.0, top), 100.0);
+        assert_eq!(top_trim(162.0, top), 162.0);
+        assert_eq!((top_trim(431.0, top).round(), top_trim(368.0, top).round()), (350.0, 306.0));
+        assert!(top_trim(1000.0, top) > top, "no cap");
+        let mut last = 0.0;
+        for v in (0..2000).map(|i| i as f64) {
+            let t = top_trim(v, top);
+            assert!(t >= last && t <= v, "{v} -> {t}");
+            last = t;
+        }
+        // no game value in the scan: nothing to trim against
+        assert_eq!(top_trim(500.0, f64::INFINITY), 500.0);
     }
 
     #[test]
