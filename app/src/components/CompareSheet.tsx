@@ -22,7 +22,7 @@ import {
 } from "../lib/compare";
 import { useApp } from "../lib/context";
 import { WAGE_PERIODS, formatMoney, formatWage } from "../lib/money";
-import { abilityBand, isTopRating, ratingBand } from "../lib/ratings";
+import { abilityBand, isTopRating, positionGroup, ratingBand } from "../lib/ratings";
 import { formatScore } from "../lib/roles";
 import { radioGroupKeyDown } from "../lib/tabs";
 import { staffJobLabel } from "../lib/jobs";
@@ -300,7 +300,11 @@ export function CompareSheet({
                 <Badge kind="club" uid={c?.club_uid} name={c?.club} className="pic-inline" />
                 <span className="cmp-club-name">{c?.club ?? "No club"}</span>
               </span>
-              <span className="muted small cmp-role">{role ?? "—"}</span>
+              {kind === "player" && role ? (
+                <span className={`pos ${positionGroup(role)}`}>{role}</span>
+              ) : (
+                <span className="muted small cmp-role">{role ?? "—"}</span>
+              )}
             </div>
           );
         })}
@@ -400,6 +404,8 @@ function Row({ row, vsBaseline, dir, onSort }: { row: CompareRow; vsBaseline: bo
   const worst = new Set(row.judge ? worstIndexes(row.values) : []);
   const isRoleOrJob =
     row.key === "best_role" || row.key.startsWith("role_") || row.key === "best_job" || row.key.startsWith("job_");
+  const isPosRow = row.key.startsWith("pos.");
+  const labelNode = isPosRow ? <span className={`pos ${positionGroup(row.label)}`}>{row.label}</span> : row.label;
   const showDiff = vsBaseline && (row.judge || isRoleOrJob);
   const baseVal = row.values[0] ?? null;
   return (
@@ -411,11 +417,11 @@ function Row({ row, vsBaseline, dir, onSort }: { row: CompareRow; vsBaseline: bo
           aria-label={`Order by ${row.label}${dir ? (dir === "desc" ? ", highest first" : ", lowest first") : ""}`}
           title={dir === "desc" ? "Highest first: click for lowest first" : dir === "asc" ? "Lowest first: click for the original order" : "Order the people by this row"}
         >
-          {row.label}
+          {labelNode}
           {dir && <span className="cmp-sort" aria-hidden="true">{dir === "desc" ? "↓" : "↑"}</span>}
         </button>
       ) : (
-        <div className="cmp-label">{row.label}</div>
+        <div className="cmp-label">{labelNode}</div>
       )}
       {row.text.map((t, i) => {
         const v = row.values[i];
@@ -438,6 +444,8 @@ function Row({ row, vsBaseline, dir, onSort }: { row: CompareRow; vsBaseline: bo
             <span className="cmp-role-name">{roleLabel}</span>
             <span className={`cmp-role-score rated ${ratingBand(v)}`}>{formatScore(v)}</span>
           </span>
+        ) : row.key === "position" ? (
+          <span className={`pos ${positionGroup(t)}`}>{t}</span>
         ) : band ? (
           <span className={`rated ${band}${row.scale === "rating" && v !== null && isTopRating(v) ? " top" : ""}`}>{t}</span>
         ) : (
