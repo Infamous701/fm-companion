@@ -12,6 +12,7 @@ const { title, description } = Astro.props;
 const path = Astro.url.pathname.replace(/\/$/, "") || "/";
 const nav = [
   { href: "/features", label: "Features" },
+  { href: "/demo", label: "Demo" },
   { href: "/download", label: "Download" },
   { href: "/changelog", label: "What's new" },
   { href: "/faq", label: "FAQ" },
@@ -66,6 +67,7 @@ const pageTitle = title === "FM Companion" ? title : `${title} · FM Companion`;
         <div class="footer-links">
           <a href={feedbackUrl("bug")}>Report a bug</a>
           <a href={feedbackUrl("feature")}>Request a feature</a>
+          <a href="/demo">Interactive demo</a>
           <a href="/changelog">What's new</a>
           <a href="/faq">FAQ</a>
           <a href={SOURCE_URL}>Source code</a>

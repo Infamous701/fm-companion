@@ -1,0 +1,675 @@
+---
+import Base from "../layouts/Base.astro";
+import DownloadButton from "../components/DownloadButton.astro";
+import "../styles/demo.css";
+---
+
+<Base
+  title="Interactive Demo"
+  description="Try FM Companion's player search, CA / 3Y Forecast / PA projections, profile drawer and side-by-side comparison right in your browser."
+>
+  <div class="wrap demo-page">
+    <section class="demo-intro">
+      <div>
+        <p class="hand">try before you download:</p>
+        <h1>Interactive Demo</h1>
+        <p class="demo-intro-sub">
+          Explore a sample scouting database of fictional players using FM Companion's real filter syntax,
+          CA / 3Y Forecast / PA projections, profile drawer, and side-by-side compare sheet.
+        </p>
+      </div>
+      <DownloadButton />
+    </section>
+
+    <div class="demo-prompts" aria-label="Example searches">
+      <span>Try a search:</span>
+      <button type="button" class="demo-prompt-chip" data-prompt="pa 175- age -20 pos st">pa 175- age -20 pos st</button>
+      <button type="button" class="demo-prompt-chip" data-prompt="wonderkids">wonderkids</button>
+      <button type="button" class="demo-prompt-chip" data-prompt="free">free</button>
+      <button type="button" class="demo-prompt-chip" data-prompt="expiring ca 150-">expiring ca 150-</button>
+    </div>
+
+    <section class="demo-app" id="demo-app" data-demo-theme="void" aria-label="FM Companion interactive demo">
+      <div class="demo-topbar">
+        <div class="demo-app-brand">
+          <img src="/favicon.png" alt="" width="22" height="22" />
+          <span>FM Companion</span>
+          <span class="demo-save-pill">Sample Save · 15 Sep 2026</span>
+        </div>
+
+        <div class="demo-search-wrap">
+          <input
+            id="demo-search"
+            class="demo-search"
+            type="text"
+            placeholder="Search name, club, or filters (e.g. pa 175- age -21 pos st)…"
+            aria-label="Search sample players or type filters"
+            autocomplete="off"
+          />
+          <button type="button" id="demo-search-clear" class="demo-search-clear" aria-label="Clear search" hidden>×</button>
+        </div>
+
+        <div class="demo-topbar-right">
+          <div class="demo-seg" role="group" aria-label="App theme">
+            <button type="button" data-theme="void" aria-pressed="true">Void</button>
+            <button type="button" data-theme="slate" aria-pressed="false">Slate</button>
+            <button type="button" data-theme="pitch" aria-pressed="false">Pitch</button>
+            <button type="button" data-theme="board" aria-pressed="false">Board</button>
+          </div>
+          <button type="button" id="demo-compare-open" class="demo-compare-btn" disabled>
+            Compare (0)
+          </button>
+        </div>
+      </div>
+
+      <div class="demo-toolbar">
+        <div class="demo-pill-group" role="group" aria-label="Quick filters">
+          <button type="button" class="demo-pill" data-quick="wonderkids" aria-pressed="false">Wonderkids</button>
+          <button type="button" class="demo-pill" data-quick="highgrowth" aria-pressed="false">High Growth (+20)</button>
+          <button type="button" class="demo-pill" data-quick="free" aria-pressed="false">Free Agents</button>
+          <button type="button" class="demo-pill" data-quick="expiring" aria-pressed="false">Expiring</button>
+          <button type="button" class="demo-pill" data-quick="elite" aria-pressed="false">Elite (160+ CA)</button>
+        </div>
+
+        <div class="demo-pill-group" role="group" aria-label="Position group">
+          <button type="button" class="demo-pill" data-group="all" aria-pressed="true">All</button>
+          <button type="button" class="demo-pill" data-group="GK" aria-pressed="false">GK</button>
+          <button type="button" class="demo-pill" data-group="DEF" aria-pressed="false">DEF</button>
+          <button type="button" class="demo-pill" data-group="MID" aria-pressed="false">MID</button>
+          <button type="button" class="demo-pill" data-group="ATT" aria-pressed="false">ATT</button>
+        </div>
+
+        <div class="demo-judge">
+          <span>Judge by</span>
+          <div class="demo-seg" role="group" aria-label="Ability projection mode">
+            <button type="button" data-mode="now" aria-pressed="true">CA</button>
+            <button type="button" data-mode="forecast" aria-pressed="false">3Y Forecast</button>
+            <button type="button" data-mode="pa" aria-pressed="false">PA</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="demo-meta-bar">
+        <span id="demo-count">20 players match · click any row for profile, or ⚖ to compare up to 4</span>
+        <button type="button" id="demo-reset" class="demo-reset-btn" hidden>Reset filters</button>
+      </div>
+
+      <div class="demo-table-wrap">
+        <table class="demo-table" aria-label="Sample players">
+          <thead>
+            <tr>
+              <th><button type="button" class="demo-sort-btn" data-sort="name">Name</button></th>
+              <th>Pos</th>
+              <th class="num"><button type="button" class="demo-sort-btn" data-sort="age">Age</button></th>
+              <th>Club</th>
+              <th>Best Role</th>
+              <th class="num"><button type="button" class="demo-sort-btn" data-sort="roleScore">Score</button></th>
+              <th class="num"><button type="button" class="demo-sort-btn" data-sort="ca">CA</button></th>
+              <th class="num"><button type="button" class="demo-sort-btn" data-sort="forecastCa">3Y</button></th>
+              <th class="num"><button type="button" class="demo-sort-btn" data-sort="pa" data-active="true">PA ↓</button></th>
+              <th class="num"><button type="button" class="demo-sort-btn" data-sort="valueM">Value</button></th>
+              <th class="num"><button type="button" class="demo-sort-btn" data-sort="wageK">Wage</button></th>
+            </tr>
+          </thead>
+          <tbody id="demo-tbody"></tbody>
+        </table>
+        <div id="demo-empty" class="demo-empty" hidden>
+          No sample players match these filters. Try clearing a filter or clicking Reset.
+        </div>
+      </div>
+    </section>
+
+    <p class="demo-footnote">
+      All players and clubs in this demo are fictional. The real Windows desktop app reads your running Football Manager
+      save directly (read-only) — 200,000+ players, staff, clubs, squad depth, tactic analysis, and local shortlists.
+    </p>
+  </div>
+
+  <!-- Player Profile Drawer -->
+  <div id="demo-drawer-backdrop" class="demo-backdrop" hidden>
+    <aside class="demo-drawer" id="demo-drawer" role="dialog" aria-modal="true" aria-label="Player profile"></aside>
+  </div>
+
+  <!-- Side-by-Side Compare Modal -->
+  <div id="demo-compare-backdrop" class="demo-modal-wrap" hidden>
+    <section class="demo-modal" id="demo-compare-modal" role="dialog" aria-modal="true" aria-label="Compare players"></section>
+  </div>
+
+  <script>
+    import { DEMO_PLAYERS, type DemoAttributes, type DemoPlayer, type PosGroup } from "../data/demoPlayers";
+    import {
+      abilityBand,
+      abilityFor,
+      attrBand,
+      filterAndSortDemo,
+      formatMoneyM,
+      formatWageK,
+      projectedAttrs,
+      roleScoreFor,
+      type DemoMode,
+      type DemoQuery,
+      type DemoQuick,
+      type DemoSortKey,
+    } from "../lib/demoEngine";
+
+    const ATTR_GROUPS: Array<{ title: string; keys: Array<[keyof DemoAttributes, string]> }> = [
+      {
+        title: "Technical",
+        keys: [
+          ["finishing", "Finishing"],
+          ["passing", "Passing"],
+          ["dribbling", "Dribbling"],
+          ["firstTouch", "First Touch"],
+          ["tackling", "Tackling"],
+          ["marking", "Marking"],
+        ],
+      },
+      {
+        title: "Mental",
+        keys: [
+          ["decisions", "Decisions"],
+          ["vision", "Vision"],
+          ["anticipation", "Anticipation"],
+          ["composure", "Composure"],
+          ["workRate", "Work Rate"],
+          ["offTheBall", "Off the Ball"],
+        ],
+      },
+      {
+        title: "Physical",
+        keys: [
+          ["pace", "Pace"],
+          ["acceleration", "Acceleration"],
+          ["stamina", "Stamina"],
+          ["strength", "Strength"],
+        ],
+      },
+    ];
+
+    const state: DemoQuery & {
+      openId: number | null;
+      compareIds: number[];
+      baselineId: number | null;
+      compareOpen: boolean;
+    } = {
+      text: "",
+      group: "all",
+      quicks: [],
+      sortBy: "pa",
+      sortDesc: true,
+      mode: "now",
+      openId: null,
+      compareIds: [],
+      baselineId: null,
+      compareOpen: false,
+    };
+
+    const appEl = document.getElementById("demo-app")!;
+    const searchEl = document.getElementById("demo-search") as HTMLInputElement;
+    const clearEl = document.getElementById("demo-search-clear") as HTMLButtonElement;
+    const resetEl = document.getElementById("demo-reset") as HTMLButtonElement;
+    const countEl = document.getElementById("demo-count")!;
+    const tbodyEl = document.getElementById("demo-tbody")!;
+    const emptyEl = document.getElementById("demo-empty")!;
+    const compareBtn = document.getElementById("demo-compare-open") as HTMLButtonElement;
+    const drawerBackdrop = document.getElementById("demo-drawer-backdrop")!;
+    const drawerEl = document.getElementById("demo-drawer")!;
+    const compareBackdrop = document.getElementById("demo-compare-backdrop")!;
+    const compareModalEl = document.getElementById("demo-compare-modal")!;
+
+    const esc = (s: string) =>
+      s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+    const byId = (id: number) => DEMO_PLAYERS.find((p) => p.id === id);
+
+    function toggleCompare(id: number) {
+      const idx = state.compareIds.indexOf(id);
+      if (idx >= 0) {
+        state.compareIds.splice(idx, 1);
+        if (state.baselineId === id) state.baselineId = state.compareIds[0] ?? null;
+      } else if (state.compareIds.length < 4) {
+        state.compareIds.push(id);
+      }
+      render();
+    }
+
+    function renderTable() {
+      const rows = filterAndSortDemo(DEMO_PLAYERS, state);
+      clearEl.hidden = state.text.length === 0;
+      const hasFilters = state.text.trim().length > 0 || state.group !== "all" || state.quicks.length > 0;
+      resetEl.hidden = !hasFilters;
+
+      countEl.textContent = `${rows.length} of ${DEMO_PLAYERS.length} sample players · click a row for profile, or ⚖ to compare up to 4`;
+      emptyEl.hidden = rows.length > 0;
+
+      compareBtn.textContent = `Compare (${state.compareIds.length})`;
+      compareBtn.disabled = state.compareIds.length < 2;
+      compareBtn.dataset.ready = state.compareIds.length >= 2 ? "true" : "false";
+
+      document.querySelectorAll<HTMLButtonElement>("[data-quick]").forEach((b) => {
+        b.setAttribute("aria-pressed", String(state.quicks.includes(b.dataset.quick as DemoQuick)));
+      });
+      document.querySelectorAll<HTMLButtonElement>("[data-group]").forEach((b) => {
+        b.setAttribute("aria-pressed", String(state.group === b.dataset.group));
+      });
+      document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((b) => {
+        b.setAttribute("aria-pressed", String(state.mode === b.dataset.mode));
+      });
+      document.querySelectorAll<HTMLButtonElement>("[data-sort]").forEach((b) => {
+        const key = b.dataset.sort as DemoSortKey;
+        const active = state.sortBy === key;
+        b.dataset.active = String(active);
+        const label = b.textContent!.replace(/\s*[↑↓]$/, "");
+        b.textContent = active ? `${label} ${state.sortDesc ? "↓" : "↑"}` : label;
+      });
+
+      tbodyEl.innerHTML = rows
+        .map((p) => {
+          const inCompare = state.compareIds.includes(p.id);
+          const score = roleScoreFor(p, state.mode);
+          const posHtml = p.positions.map((pos) => `<span class="demo-pos-chip">${esc(pos)}</span>`).join("");
+          const clubHtml = p.club
+            ? `<span class="demo-muted">${esc(p.club)}</span>`
+            : `<span class="demo-club-free">Free agent</span>`;
+          return `
+            <tr data-player="${p.id}" data-selected="${state.openId === p.id}">
+              <td>
+                <div class="demo-who">
+                  <button
+                    type="button"
+                    class="demo-scale-btn"
+                    data-compare="${p.id}"
+                    aria-pressed="${inCompare}"
+                    title="${inCompare ? "Remove from compare" : "Add to compare"}"
+                  >⚖</button>
+                  <span class="demo-nation">${esc(p.nationCode)}</span>
+                  <span class="demo-name">${esc(p.name)}</span>
+                </div>
+              </td>
+              <td>${posHtml}</td>
+              <td class="num">${p.age}</td>
+              <td>${clubHtml}</td>
+              <td class="demo-muted">${esc(p.bestRole)}</td>
+              <td class="num demo-band-${attrBand(Math.round(score))}">${score.toFixed(1)}</td>
+              <td class="num demo-band-${abilityBand(p.ca)}">${p.ca}</td>
+              <td class="num demo-band-${abilityBand(p.forecastCa)}">${p.forecastCa}</td>
+              <td class="num demo-band-${abilityBand(p.pa)}">${p.pa}</td>
+              <td class="num">${esc(formatMoneyM(p.valueM))}</td>
+              <td class="num demo-muted">${esc(formatWageK(p.wageK))}</td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    function renderDrawer() {
+      const p = state.openId != null ? byId(state.openId) : undefined;
+      drawerBackdrop.hidden = !p;
+      if (!p) return;
+
+      const proj = projectedAttrs(p, state.mode);
+      const inCompare = state.compareIds.includes(p.id);
+      const roleVal = (r: DemoPlayer["topRoles"][number]) =>
+        state.mode === "pa" ? r.pa : state.mode === "forecast" ? r.forecast : r.now;
+
+      drawerEl.innerHTML = `
+        <div class="demo-drawer-head">
+          <div>
+            <h2>${esc(p.name)}</h2>
+            <div class="demo-muted">
+              ${esc(p.nation)} · Age ${p.age} · ${p.club ? esc(p.club) : '<span class="demo-club-free">Free agent</span>'}
+              · ${esc(formatMoneyM(p.valueM))} · ${esc(formatWageK(p.wageK))}/wk
+              ${p.contractExpires ? `· Exp ${esc(p.contractExpires.slice(0, 7))}` : ""}
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button type="button" class="demo-compare-btn" data-drawer-compare="${p.id}" data-ready="${inCompare}">
+              ${inCompare ? "In Compare ✓" : "+ Compare"}
+            </button>
+            <button type="button" class="demo-close-btn" id="demo-drawer-close" aria-label="Close profile">✕</button>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <div>${p.positions.map((pos) => `<span class="demo-pos-chip">${esc(pos)}</span>`).join("")}</div>
+          <div class="demo-seg" role="group" aria-label="Profile ability view">
+            <button type="button" data-drawer-mode="now" aria-pressed="${state.mode === "now"}">CA</button>
+            <button type="button" data-drawer-mode="forecast" aria-pressed="${state.mode === "forecast"}">3Y Forecast</button>
+            <button type="button" data-drawer-mode="pa" aria-pressed="${state.mode === "pa"}">PA</button>
+          </div>
+        </div>
+
+        <div class="demo-tiles">
+          <div class="demo-tile">
+            <span class="demo-tile-lbl">Current Ability</span>
+            <span class="demo-tile-val demo-band-${abilityBand(p.ca)}">${p.ca}</span>
+          </div>
+          <div class="demo-tile">
+            <span class="demo-tile-lbl">3Y Forecast</span>
+            <span class="demo-tile-val demo-band-${abilityBand(p.forecastCa)}">${p.forecastCa}</span>
+          </div>
+          <div class="demo-tile">
+            <span class="demo-tile-lbl">Potential Ability</span>
+            <span class="demo-tile-val demo-band-${abilityBand(p.pa)}">${p.pa}</span>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="demo-section-title">Top Roles (${state.mode === "pa" ? "at PA" : state.mode === "forecast" ? "3Y Forecast" : "Current"})</h3>
+          <div class="demo-role-list">
+            ${p.topRoles
+              .map((r) => {
+                const v = roleVal(r);
+                const diff = v - r.now;
+                const diffHtml =
+                  state.mode !== "now" && Math.abs(diff) >= 0.1
+                    ? `<span class="${diff > 0 ? "demo-delta-pos" : "demo-delta-neg"}">${diff > 0 ? "+" : ""}${diff.toFixed(1)}</span>`
+                    : "";
+                return `
+                  <div class="demo-role-item">
+                    <span><strong>${esc(r.role)}</strong> <span class="demo-muted">· ${esc(r.position)}</span></span>
+                    <span class="demo-band-${attrBand(Math.round(v))}">${v.toFixed(1)}${diffHtml}</span>
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        </div>
+
+        <div>
+          <h3 class="demo-section-title">Key Attributes</h3>
+          <div class="demo-attr-cols">
+            ${ATTR_GROUPS.map(
+              (g) => `
+              <div class="demo-attr-group">
+                <div class="demo-section-title">${esc(g.title)}</div>
+                ${g.keys
+                  .map(([k, label]) => {
+                    const v = proj[k];
+                    const d = v - p.attrs[k];
+                    const dHtml =
+                      state.mode !== "now" && d !== 0
+                        ? `<span class="${d > 0 ? "demo-delta-pos" : "demo-delta-neg"}">${d > 0 ? "+" : ""}${d}</span>`
+                        : "";
+                    return `<div class="demo-attr-row"><span>${esc(label)}</span><span class="demo-band-${attrBand(v)}">${v}${dHtml}</span></div>`;
+                  })
+                  .join("")}
+              </div>
+            `,
+            ).join("")}
+          </div>
+        </div>
+
+        ${
+          p.traits.length > 0
+            ? `<div><h3 class="demo-section-title">Player Traits</h3><div class="demo-pill-group">${p.traits.map((t) => `<span class="demo-pos-chip">${esc(t)}</span>`).join("")}</div></div>`
+            : ""
+        }
+      `;
+    }
+
+    function renderCompare() {
+      const players = state.compareIds.map(byId).filter((p): p is DemoPlayer => Boolean(p));
+      if (!state.compareOpen || players.length < 2) {
+        compareBackdrop.hidden = true;
+        return;
+      }
+      compareBackdrop.hidden = false;
+      const base = state.baselineId != null ? players.find((p) => p.id === state.baselineId) ?? null : null;
+
+      const deltaCell = (val: number, baseVal: number | null, fixed = 0) => {
+        const text = fixed > 0 ? val.toFixed(fixed) : String(val);
+        if (baseVal === null) return text;
+        const diff = val - baseVal;
+        if (Math.abs(diff) < (fixed > 0 ? 0.05 : 1)) return text;
+        const cls = diff > 0 ? "demo-delta-pos" : "demo-delta-neg";
+        const sign = diff > 0 ? "+" : "";
+        return `${text}<span class="${cls}">${sign}${fixed > 0 ? diff.toFixed(fixed) : diff}</span>`;
+      };
+
+      const rows: Array<{ label: string; values: number[]; fixed?: number }> = [
+        { label: state.mode === "pa" ? "Ability (PA)" : state.mode === "forecast" ? "Ability (3Y)" : "Ability (CA)", values: players.map((p) => abilityFor(p, state.mode)) },
+        { label: "Best Role Score", values: players.map((p) => roleScoreFor(p, state.mode)), fixed: 1 },
+        ...ATTR_GROUPS.flatMap((g) =>
+          g.keys.map(([k, label]) => ({
+            label,
+            values: players.map((p) => projectedAttrs(p, state.mode)[k]),
+          })),
+        ),
+      ];
+
+      compareModalEl.innerHTML = `
+        <div class="demo-drawer-head">
+          <div>
+            <h2>Compare Players</h2>
+            <div class="demo-muted">Pin any player as Baseline to see +/− differences across attributes.</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <div class="demo-seg" role="group" aria-label="Compare ability mode">
+              <button type="button" data-compare-mode="now" aria-pressed="${state.mode === "now"}">CA</button>
+              <button type="button" data-compare-mode="forecast" aria-pressed="${state.mode === "forecast"}">3Y</button>
+              <button type="button" data-compare-mode="pa" aria-pressed="${state.mode === "pa"}">PA</button>
+            </div>
+            <button type="button" class="demo-close-btn" id="demo-compare-close" aria-label="Close compare">✕</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="demo-compare-table">
+            <thead>
+              <tr>
+                <th>Metric</th>
+                ${players
+                  .map(
+                    (p) => `
+                  <th>
+                    <div>${esc(p.name)}</div>
+                    <div class="demo-muted" style="font-weight:400;font-size:0.74rem;">${esc(p.positions.join("/"))} · Age ${p.age}</div>
+                    <button type="button" class="demo-pin-btn" data-pin="${p.id}" aria-pressed="${base?.id === p.id}">
+                      ${base?.id === p.id ? "Baseline ✓" : "Set baseline"}
+                    </button>
+                  </th>
+                `,
+                  )
+                  .join("")}
+              </tr>
+            </thead>
+            <tbody>
+              ${rows
+                .map((r) => {
+                  const baseIdx = base ? players.findIndex((p) => p.id === base.id) : -1;
+                  const baseVal = baseIdx >= 0 ? r.values[baseIdx] : null;
+                  const max = Math.max(...r.values);
+                  return `
+                    <tr>
+                      <td>${esc(r.label)}</td>
+                      ${r.values
+                        .map((v, i) => {
+                          const isTop = v === max;
+                          const cell = deltaCell(v, baseIdx === i ? null : baseVal, r.fixed ?? 0);
+                          return `<td class="${isTop ? "demo-band-high" : ""}">${cell}</td>`;
+                        })
+                        .join("")}
+                    </tr>
+                  `;
+                })
+                .join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function render() {
+      renderTable();
+      renderDrawer();
+      renderCompare();
+    }
+
+    // Event bindings
+    searchEl.addEventListener("input", () => {
+      state.text = searchEl.value;
+      renderTable();
+    });
+    clearEl.addEventListener("click", () => {
+      state.text = "";
+      searchEl.value = "";
+      searchEl.focus();
+      renderTable();
+    });
+    resetEl.addEventListener("click", () => {
+      state.text = "";
+      state.group = "all";
+      state.quicks = [];
+      searchEl.value = "";
+      renderTable();
+    });
+
+    document.querySelectorAll<HTMLButtonElement>("[data-prompt]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.text = btn.dataset.prompt ?? "";
+        state.group = "all";
+        state.quicks = [];
+        searchEl.value = state.text;
+        renderTable();
+      });
+    });
+
+    document.querySelectorAll<HTMLButtonElement>("[data-theme]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const theme = btn.dataset.theme ?? "void";
+        appEl.dataset.demoTheme = theme;
+        document.querySelectorAll<HTMLButtonElement>("[data-theme]").forEach((b) => {
+          b.setAttribute("aria-pressed", String(b.dataset.theme === theme));
+        });
+      });
+    });
+
+    document.querySelectorAll<HTMLButtonElement>("[data-quick]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const q = btn.dataset.quick as DemoQuick;
+        state.quicks = state.quicks.includes(q) ? state.quicks.filter((x) => x !== q) : [...state.quicks, q];
+        renderTable();
+      });
+    });
+
+    document.querySelectorAll<HTMLButtonElement>("[data-group]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.group = (btn.dataset.group as PosGroup | "all") ?? "all";
+        renderTable();
+      });
+    });
+
+    document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.mode = (btn.dataset.mode as DemoMode) ?? "now";
+        render();
+      });
+    });
+
+    document.querySelectorAll<HTMLButtonElement>("[data-sort]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.sort as DemoSortKey;
+        if (state.sortBy === key) {
+          state.sortDesc = !state.sortDesc;
+        } else {
+          state.sortBy = key;
+          state.sortDesc = key !== "name" && key !== "age";
+        }
+        renderTable();
+      });
+    });
+
+    tbodyEl.addEventListener("click", (e) => {
+      const target = e.target as HTMLElement;
+      const cmp = target.closest<HTMLButtonElement>("[data-compare]");
+      if (cmp) {
+        e.stopPropagation();
+        toggleCompare(Number(cmp.dataset.compare));
+        return;
+      }
+      const tr = target.closest<HTMLTableRowElement>("tr[data-player]");
+      if (tr) {
+        state.openId = Number(tr.dataset.player);
+        render();
+      }
+    });
+
+    drawerEl.addEventListener("click", (e) => {
+      const target = e.target as HTMLElement;
+      if (target.closest("#demo-drawer-close")) {
+        state.openId = null;
+        render();
+        return;
+      }
+      const modeBtn = target.closest<HTMLButtonElement>("[data-drawer-mode]");
+      if (modeBtn) {
+        state.mode = modeBtn.dataset.drawerMode as DemoMode;
+        render();
+        return;
+      }
+      const cmpBtn = target.closest<HTMLButtonElement>("[data-drawer-compare]");
+      if (cmpBtn) {
+        toggleCompare(Number(cmpBtn.dataset.drawerCompare));
+      }
+    });
+
+    drawerBackdrop.addEventListener("click", (e) => {
+      if (e.target === drawerBackdrop) {
+        state.openId = null;
+        render();
+      }
+    });
+
+    compareBtn.addEventListener("click", () => {
+      if (state.compareIds.length >= 2) {
+        state.compareOpen = true;
+        renderCompare();
+      }
+    });
+
+    compareModalEl.addEventListener("click", (e) => {
+      const target = e.target as HTMLElement;
+      if (target.closest("#demo-compare-close")) {
+        state.compareOpen = false;
+        renderCompare();
+        return;
+      }
+      const modeBtn = target.closest<HTMLButtonElement>("[data-compare-mode]");
+      if (modeBtn) {
+        state.mode = modeBtn.dataset.compareMode as DemoMode;
+        render();
+        return;
+      }
+      const pinBtn = target.closest<HTMLButtonElement>("[data-pin]");
+      if (pinBtn) {
+        const id = Number(pinBtn.dataset.pin);
+        state.baselineId = state.baselineId === id ? null : id;
+        renderCompare();
+      }
+    });
+
+    compareBackdrop.addEventListener("click", (e) => {
+      if (e.target === compareBackdrop) {
+        state.compareOpen = false;
+        renderCompare();
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (state.compareOpen) {
+          state.compareOpen = false;
+          renderCompare();
+        } else if (state.openId !== null) {
+          state.openId = null;
+          render();
+        }
+      } else if (e.key === "/" && document.activeElement !== searchEl && !state.compareOpen && state.openId === null) {
+        e.preventDefault();
+        searchEl.focus();
+      }
+    });
+
+    render();
+  </script>
+</Base>
