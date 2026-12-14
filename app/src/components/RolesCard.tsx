@@ -57,7 +57,7 @@ export function PositionsRolesCard({
         {top.length > 0 && (
           <>
             <span className="badge role-phase">In possession</span>
-            <InfoTip text="Click a role to highlight its attributes, and its position on the pitch." />
+            <InfoTip text="Click a role to highlight its attributes and position on the pitch, or click the active role to clear." />
           </>
         )}
         {viewSwitch && <span className="roles-switch">{viewSwitch}</span>}
@@ -79,7 +79,7 @@ export function PositionsRolesCard({
                     className="role-row"
                     aria-pressed={on}
                     onClick={() => onSelect(on ? null : t.id)}
-                    title={`${t.role.name} as ${positionName(t.position)}: ${t.role.key.length} key and ${t.role.preferable.length} preferable attributes. Click to highlight them.`}
+                    title={`${t.role.name} as ${positionName(t.position)}: ${t.role.key.length} key and ${t.role.preferable.length} preferable attributes. ${on ? "Click to clear highlight." : "Click to highlight them."}`}
                   >
                     <span className="role-name">{t.role.name}</span>
                     <span className="role-pos" title={`${positionName(t.position)}, rated ${t.rating}`}>

@@ -3,7 +3,7 @@
 What is open: wanted and not built, bugs, unchecked, parked, or decided against. Finished work is not kept here (see
 git history and `CLAUDE.md`). Detail lives in the linked docs; each entry here is a line or two.
 
-Last updated 2026-12-10 (added browsing any save without loading it in FM).
+Last updated 2026-12-14 (added Similar Players role ratings to post-release backlog).
 
 **Format:** **Title** (size) — what is needed. → where the detail is. Sizes are rough: **S** an hour or two, **M** a
 day or so, **L** several days.
@@ -43,6 +43,13 @@ Ranked. Pick from the top.
   `player.match_sharpness`, 0-10000; 2026-12-08), not shown anywhere yet (the user's choice); sharpness verified
   against the game 2026-12-08. Left: Players filters/columns, the profile and Squad Depth (FM shows words: Severely
   lacking / Lacking / Match fit). Jadedness (`+0x25A`) is in `docs/verification.md`.
+- **Similar Players: role picker and role ratings** (S, deferred post-release 2026-12-14) — enhance the player
+  profile's Similar tab (`crates/fm-store/src/similar.rs`, `app/src/components/SimilarPlayersView.tsx`) without
+  adding a hard default role-rating filter (which would hide younger/cheaper stylistic matches): (1) a role picker
+  defaulting to the target's best role that re-weights Key/Preferable attributes and adjusts compatible positions,
+  (2) a Role Rating column showing each candidate's rating in the selected role (computed in memory on the already-fetched
+  450 candidates via `roles::rate`), and (3) an optional `Role fit` toggle (e.g. within 1.5 of target) or `Sort by:
+  Match % | Role Rating | PA` switch.
 
 ### Settings
 - **More currencies** (S) — the app offers 10 of the 51 currencies FM's Preferences list (2026-12-11); the other 41
@@ -58,6 +65,9 @@ Ranked. Pick from the top.
   keeping `yyyy-mm-dd` typing.
 
 ### Profiles
+- **Player profile Progress tab** (M, hidden by the user 2026-12-11) — hidden from `PlayerProfileView` for now to do
+  more research before re-enabling; `ProgressView.tsx`, `lib/progress.ts`, `AbilityTiles`'s CA delta pill, and the
+  `person_snapshot` / attribute history queries remain in place.
 - **Full player and staff profiles** (L) — richer drawers or a full-view layout: career, contract, international,
   personality and history detail.
 - **Multi-season career history** (M) — store all seasons from `player_stats_hist_dt.cmt` (today only the last one;

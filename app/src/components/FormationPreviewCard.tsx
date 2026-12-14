@@ -116,7 +116,7 @@ export function FormationPreviewCard({
               >
                 <span className="token-ring">
                   {slot.uid !== null ? (
-                    <TokenPhoto uid={slot.uid} />
+                    <TokenPhoto uid={slot.uid} name={slot.name} />
                   ) : (
                     <span className="token-photo token-none">{slot.position}</span>
                   )}

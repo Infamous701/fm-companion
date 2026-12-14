@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { LadderEntry, LeagueMetric } from "../bindings";
-import { ageDelta, ageYears, fullRankingAsk, ladderRows, rowMode, summaryColumns } from "./vsLeague";
+import {
+  ageDelta,
+  ageYears,
+  attributeColumns,
+  divergingScale,
+  fullRankingAsk,
+  ladderRows,
+  personalityColumns,
+  rowMode,
+  summaryColumns,
+} from "./vsLeague";
 
 const metric = (key: string): LeagueMetric => ({
   key,
@@ -127,5 +137,50 @@ describe("fullRankingAsk", () => {
 
   it("is null without a role", () => {
     expect(fullRankingAsk({ ...base, role_name: null }, "now")).toBeNull();
+  });
+});
+
+describe("attributeColumns & personalityColumns", () => {
+  const attr = (key: string, emphasis: string, delta = 0): LeagueMetric => ({
+    ...metric(key),
+    kind: "attr",
+    emphasis,
+    delta,
+  });
+
+  it("splits key and preferable attributes into named columns", () => {
+    const cols = attributeColumns([
+      attr("acc", "key", 5.2),
+      attr("pac", "key", 5.1),
+      attr("fin", "preferable", 5.7),
+      attr("wor", "preferable", -1.0),
+    ]);
+    expect(cols.map((c) => [c.title, c.items.map((m) => m.key)])).toEqual([
+      ["Key", ["acc", "pac"]],
+      ["Preferable", ["fin", "wor"]],
+    ]);
+  });
+
+  it("balances unlabelled attributes across two columns", () => {
+    const cols = attributeColumns([attr("a", ""), attr("b", ""), attr("c", "")]);
+    expect(cols.map((c) => c.items.map((m) => m.key))).toEqual([["a", "b"], ["c"]]);
+  });
+
+  it("splits personality and hidden traits into separate columns", () => {
+    const cols = personalityColumns([
+      attr("amb", "personality", 6.6),
+      attr("con", "hidden", 1.6),
+      attr("pro", "personality", 2.0),
+      attr("inj", "hidden", -2.8),
+    ]);
+    expect(cols.map((c) => [c.title, c.items.map((m) => m.key)])).toEqual([
+      ["Personality", ["amb", "pro"]],
+      ["Hidden", ["con", "inj"]],
+    ]);
+  });
+
+  it("uses at least 6 for divergingScale and expands for larger deltas", () => {
+    expect(divergingScale([attr("a", "key", 2.5), attr("b", "key", -4.0)])).toBe(6);
+    expect(divergingScale([attr("a", "key", 7.4), attr("b", "key", -3.0)])).toBe(7.4);
   });
 });

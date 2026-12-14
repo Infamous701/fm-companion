@@ -1,7 +1,7 @@
 /* The player profile's Stats tab (components/SeasonStatsView.tsx). */
 
 .ss-view {
-  margin-top: 10px;
+  margin-top: 8px;
   animation: fade-lift var(--dur-med) var(--ease-out) both;
 }
 

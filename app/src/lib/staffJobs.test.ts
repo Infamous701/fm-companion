@@ -38,11 +38,16 @@ describe("staffJobs", () => {
     expect(topJobs(list, 3).map((j) => j.id)).toEqual(["j0", "j1", "j2"]);
   });
 
-  it("ignores a picked id that is not in the shown list", () => {
-    const list = [job("youth_dev", "Head of Youth Development", 15.2)];
-    expect(pickedJob(list, "youth_dev")?.id).toBe("youth_dev");
-    expect(pickedJob(list, "physio")).toBeUndefined();
+  it("defaults to the top job, clears on null, and falls back to top if a picked id is not shown", () => {
+    const list = [
+      job("youth_dev", "Head of Youth Development", 15.2),
+      job("scouting", "Scout", 14.1),
+    ];
+    expect(pickedJob(list, undefined)?.id).toBe("youth_dev");
+    expect(pickedJob(list, "scouting")?.id).toBe("scouting");
+    expect(pickedJob(list, "physio")?.id).toBe("youth_dev");
     expect(pickedJob(list, null)).toBeUndefined();
+    expect(pickedJob([], undefined)).toBeUndefined();
   });
 
   it("looks up today's score by job id", () => {

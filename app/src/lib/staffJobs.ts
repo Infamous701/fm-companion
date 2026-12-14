@@ -67,9 +67,16 @@ export function topJobs(jobs: readonly StaffJobRating[], n: number = TOP_JOBS): 
   return jobs.slice(0, n);
 }
 
-/** The picked job, if it is in the list shown (a pick from another profile, or from the other view, is ignored). */
-export function pickedJob(list: readonly StaffJobRating[], id: string | null): StaffJobRating | undefined {
-  return list.find((j) => j.id === id);
+/**
+ * The active job in the list shown:
+ * - `undefined` (default, nothing explicitly picked yet): the top job (`list[0]`).
+ * - `null` (user clicked the active job to clear the highlight): none (`undefined`).
+ * - `string`: that job if it is in the list shown, otherwise falls back to the top job (`list[0]`).
+ */
+export function pickedJob(list: readonly StaffJobRating[], id: string | null | undefined): StaffJobRating | undefined {
+  if (id === null) return undefined;
+  if (id === undefined) return list[0];
+  return list.find((j) => j.id === id) ?? list[0];
 }
 
 /** Today's score of a job by id, for the change shown at PA. */

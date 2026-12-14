@@ -35,9 +35,16 @@ export function topRoles(roles: PlayerRoles | null, n: number = TOP_ROLES): TopR
   return all.sort((a, b) => b.role.score - a.role.score).slice(0, n);
 }
 
-/** The picked pair, if it is in the list shown (a pick from another player, or from the other view, is ignored). */
-export function pickedRole(list: TopRole[], id: string | null): TopRole | undefined {
-  return list.find((t) => t.id === id);
+/**
+ * The active role in the list shown:
+ * - `undefined` (default, nothing explicitly picked yet): the top role (`list[0]`).
+ * - `null` (user clicked the active role to clear the highlight): none (`undefined`).
+ * - `string`: that role if it is in the list shown, otherwise falls back to the top role (`list[0]`).
+ */
+export function pickedRole(list: TopRole[], id: string | null | undefined): TopRole | undefined {
+  if (id === null) return undefined;
+  if (id === undefined) return list[0];
+  return list.find((t) => t.id === id) ?? list[0];
 }
 
 /** Colour band of a role score: it is a weighted average of 1-20 attributes, so it reads like one. */

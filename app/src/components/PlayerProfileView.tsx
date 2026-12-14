@@ -15,7 +15,6 @@ import { abilityBand, isTopRating, ratingBand } from "../lib/ratings";
 import { SHIRT_PATH, SHIRT_VIEWBOX } from "../lib/shirt";
 import { radioGroupKeyDown } from "../lib/tabs";
 import { jobsByTeam, nationalTeamName, placeText } from "../lib/nationalTeams";
-import { summarizeProgress } from "../lib/progress";
 import { hasYouthCaps, inTraitOrder, intlText, traitGroupOf, traitLabel } from "../lib/traits";
 import { injuryDetail, injuryLine, viewFacts } from "../lib/injury";
 import { Badge } from "./Badge";
@@ -28,7 +27,6 @@ import { Star } from "./Star";
 import { CompareButton } from "./CompareButton";
 import { PersonPhoto } from "./PersonPhoto";
 import { attributeDeltaMap } from "../lib/progress";
-import { ProgressView } from "./ProgressView";
 import { ReputationBars } from "./ReputationBars";
 import { PositionsRolesCard } from "./RolesCard";
 import { SeasonStatsView } from "./SeasonStatsView";
@@ -121,6 +119,91 @@ export function ProfileHeader({
 }) {
   const c = p.contract;
   const nav = useNav();
+  const isFull = useContext(DrawerFull);
+  const clubFacts = c ? (
+    <>
+      <Fact label="Club">
+        {nav.openClub && c.club_uid != null && c.club ? (
+          <button
+            className="link-button"
+            title={`Open ${c.club}'s profile`}
+            onClick={() => nav.openClub?.(c.club_uid as number)}
+          >
+            <Badge kind="club" uid={c.club_uid} name={c.club} className="pic-inline" />
+            {c.club}
+          </button>
+        ) : (
+          <>
+            <Badge kind="club" uid={c.club_uid} name={c.club} className="pic-inline" />
+            {c.club ?? "(no club)"}
+          </>
+        )}
+        {c.division ? (
+          <span className="muted">
+            {" · "}
+            <Badge kind="competition" uid={c.competition_uid} name={c.division} className="pic-inline" />
+            {c.division}
+          </span>
+        ) : null}
+      </Fact>
+      {c.loan_from && (
+        <Fact label="On loan">
+          <span className="muted">from </span>
+          {nav.openClub && c.loan_from_uid != null ? (
+            <button
+              className="link-button"
+              title={`Open ${c.loan_from}'s profile`}
+              onClick={() => nav.openClub?.(c.loan_from_uid as number)}
+            >
+              <Badge kind="club" uid={c.loan_from_uid} name={c.loan_from} className="pic-inline" />
+              {c.loan_from}
+            </button>
+          ) : (
+            c.loan_from
+          )}
+          {c.loan_until && (
+            <>
+              <span className="muted"> · until </span>
+              {formatDate(c.loan_until)}
+            </>
+          )}
+        </Fact>
+      )}
+      {value}
+      {showContractJob(p.kind, c.job_type) && <Fact label="Job">{contractJobName(c.job_type) ?? `Job type ${c.job_type}`}</Fact>}
+      <Fact label="Contract">
+        {c.wage != null ? <Money pounds={c.wage} wage original={false} /> : "wage unknown"}
+        <span className="muted"> · until </span>
+        {formatDate(c.expires)}
+      </Fact>
+      {(() => {
+        const statuses = [
+          c.transfer_listed && { label: "Transfer listed", tone: "warn" },
+          c.listed_for_loan && { label: "Listed for loan", tone: "info" },
+          c.listed_by_request && { label: "Listed at own request", tone: "warn" },
+          c.not_for_sale && !value && { label: "Not for sale", tone: "warn" },
+          c.release_clause_set && { label: "Release clause", tone: "neutral" },
+        ].filter((x): x is { label: string; tone: string } => Boolean(x));
+        return (
+          statuses.length > 0 && (
+            <Fact label="Status">
+              <span className="status-badges">
+                {statuses.map((s) => (
+                  <span key={s.label} className={`badge ${s.tone}`}>
+                    {s.label}
+                  </span>
+                ))}
+              </span>
+            </Fact>
+          )
+        );
+      })()}
+    </>
+  ) : (
+    value
+  );
+  const hasLeft = Boolean(c || value || !nationalJob);
+  const splitFacts = isFull && hasLeft && Boolean(national || person);
   return (
     <section className="card profile-card">
       <div className="profile-side">
@@ -165,107 +248,47 @@ export function ProfileHeader({
         {p.kind === "player_staff" && <span>Player and staff</span>}
         {!p.name_is_unique && <span className="badge warn">another person has this name</span>}
       </p>
-      {/* the facts in three groups in one list (one label column, so the values line up): the club (and its job and
-          contract), the national teams, then the person, a thin line between them */}
-      {/* with a national team job and no club contract the national team line says enough: no "No contract" line */}
-      {!c && !nationalJob && <p className="muted">No contract.</p>}
-      <dl className="facts">
-      {c ? (
+      {splitFacts ? (
+        <div className="profile-facts-split">
+          <div className="profile-facts-left">
+            {!c && !nationalJob && <p className="muted">No contract.</p>}
+            <dl className="facts">
+              {clubFacts}
+              <NoteBox uid={p.uid} name={p.name} />
+            </dl>
+          </div>
+          <div className="profile-facts-right">
+            <dl className="facts">
+              {national}
+              {person}
+            </dl>
+          </div>
+        </div>
+      ) : (
         <>
-          <Fact label="Club">
-            {nav.openClub && c.club_uid != null && c.club ? (
-              <button
-                className="link-button"
-                title={`Open ${c.club}'s profile`}
-                onClick={() => nav.openClub?.(c.club_uid as number)}
-              >
-                <Badge kind="club" uid={c.club_uid} name={c.club} className="pic-inline" />
-                {c.club}
-              </button>
-            ) : (
+          {/* the facts in three groups in one list (one label column, so the values line up): the club (and its job and
+              contract), the national teams, then the person, a thin line between them */}
+          {/* with a national team job and no club contract the national team line says enough: no "No contract" line */}
+          {!c && !nationalJob && <p className="muted">No contract.</p>}
+          <dl className="facts">
+            {clubFacts}
+            {national && (
               <>
-                <Badge kind="club" uid={c.club_uid} name={c.club} className="pic-inline" />
-                {c.club ?? "(no club)"}
+                {(c || value) && <div className="facts-divider" aria-hidden="true" />}
+                {national}
               </>
             )}
-            {c.division ? (
-              <span className="muted">
-                {" · "}
-                <Badge kind="competition" uid={c.competition_uid} name={c.division} className="pic-inline" />
-                {c.division}
-              </span>
-            ) : null}
-          </Fact>
-          {c.loan_from && (
-            <Fact label="On loan">
-              <span className="muted">from </span>
-              {nav.openClub && c.loan_from_uid != null ? (
-                <button
-                  className="link-button"
-                  title={`Open ${c.loan_from}'s profile`}
-                  onClick={() => nav.openClub?.(c.loan_from_uid as number)}
-                >
-                  <Badge kind="club" uid={c.loan_from_uid} name={c.loan_from} className="pic-inline" />
-                  {c.loan_from}
-                </button>
-              ) : (
-                c.loan_from
-              )}
-              {c.loan_until && (
-                <>
-                  <span className="muted"> · until </span>
-                  {formatDate(c.loan_until)}
-                </>
-              )}
-            </Fact>
-          )}
-          {value}
-          {showContractJob(p.kind, c.job_type) &&<Fact label="Job">{contractJobName(c.job_type) ?? `Job type ${c.job_type}`}</Fact>}
-          <Fact label="Contract">
-            {c.wage != null ? <Money pounds={c.wage} wage original={false} /> : "wage unknown"}
-            <span className="muted"> · until </span>
-            {formatDate(c.expires)}
-          </Fact>
-          {(() => {
-            const statuses = [
-              c.transfer_listed && { label: "Transfer listed", tone: "warn" },
-              c.listed_for_loan && { label: "Listed for loan", tone: "info" },
-              c.listed_by_request && { label: "Listed at own request", tone: "warn" },
-              c.not_for_sale && !value && { label: "Not for sale", tone: "warn" },
-              c.release_clause_set && { label: "Release clause", tone: "neutral" },
-            ].filter((x): x is { label: string; tone: string } => Boolean(x));
-            return (
-              statuses.length > 0 && (
-                <Fact label="Status">
-                  <span className="status-badges">
-                    {statuses.map((s) => (
-                      <span key={s.label} className={`badge ${s.tone}`}>
-                        {s.label}
-                      </span>
-                    ))}
-                  </span>
-                </Fact>
-              )
-            );
-          })()}
-        </>
-      ) : (
-        value
-      )}
-      {national && (
-        <>
-          {(c || value) && <div className="facts-divider" aria-hidden="true" />}
-          {national}
+            {person && (
+              <>
+                {(c || value || national) && <div className="facts-divider" aria-hidden="true" />}
+                {person}
+              </>
+            )}
+            <div className="facts-divider" aria-hidden="true" />
+            <NoteBox uid={p.uid} name={p.name} />
+          </dl>
         </>
       )}
-      {person && (
-        <>
-          {(c || value || national) && <div className="facts-divider" aria-hidden="true" />}
-          {person}
-        </>
-      )}
-      </dl>
-      <NoteBox uid={p.uid} name={p.name} />
       </div>
     </section>
   );
@@ -389,11 +412,10 @@ function profileGroups(goalkeeper: boolean): { shown: Group[]; gkSetPieces: Grou
 export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
   const { unverified, dataVersion } = useApp();
   const isFull = useContext(DrawerFull);
-  const [tab, setTab] = useState<"overview" | "stats" | "progress" | "league">("overview");
+  // ProgressView (./ProgressView) is hidden for now pending further research (see docs/backlog.md).
+  const [tab, setTab] = useState<"overview" | "stats" | "league">("overview");
   // the element beside the tabs where the Versus tab puts its switches (state, so the tab re-renders once it exists)
   const [tabTools, setTabTools] = useState<HTMLDivElement | null>(null);
-  const progressSummary = summarizeProgress(pr.history);
-  const caDelta = progressSummary?.caDelta ?? 0;
   const values = new Map(pr.attributes.map((a) => [a.name, a.value]));
   const shownPositions = pr.positions.filter((x) => x.value >= 10);
   const positionRatings = new Map(pr.positions.map((x) => [x.name, x.value]));
@@ -411,9 +433,11 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
   const showPa = paState !== "none" && view === "pa";
   const showProj = showForecast || showPa;
   const baseProj = showForecast ? pr.at_forecast : showPa ? pr.at_pa : null;
-  // The roles card follows the same switch. The picked role belongs to one list: a pick that is not shown (another
-  // profile was opened, or the At PA list differs) means no highlight.
-  const [picked, setPicked] = useState<string | null>(null);
+  // The roles card follows the same switch. The top role is selected by default per player; clicking the active role
+  // stores `null` to clear highlighting, and navigating to another player resets back to their top role.
+  const [pickedByUid, setPickedByUid] = useState<{ uid: number; id: string | null } | null>(null);
+  const picked: string | null | undefined = pickedByUid?.uid === pr.person.uid ? pickedByUid.id : undefined;
+  const setPicked = (id: string | null) => setPickedByUid({ uid: pr.person.uid, id });
   const [roleFocus, setRoleFocus] = useState(false);
   const [focusedAtPa, setFocusedAtPa] = useState<AtPa | null>(null);
   const [focusStatus, setFocusStatus] = useState<"idle" | "loading" | "error">("idle");
@@ -506,12 +530,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
         heightCm={pr.height_cm}
         foot={preferredFoot(pr.left_foot, pr.right_foot)}
         under={
-          <AbilityTiles
-            ca={pr.ca}
-            pa={pr.pa}
-            caDelta={caDelta}
-            onOpenProgress={() => setTab("progress")}
-          />
+          <AbilityTiles ca={pr.ca} pa={pr.pa} />
         }
         value={
             <Fact label="Value">
@@ -570,21 +589,6 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
         <button
           type="button"
           role="tab"
-          aria-selected={tab === "progress"}
-          tabIndex={tab === "progress" ? 0 : -1}
-          className={tab === "progress" ? "prof-tab on" : "prof-tab"}
-          onClick={() => setTab("progress")}
-        >
-          Progress
-          {caDelta !== 0 && (
-            <span className={caDelta > 0 ? "prof-tab-tag up" : "prof-tab-tag down"}>
-              {caDelta > 0 ? `+${caDelta}` : `−${Math.abs(caDelta)}`}
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          role="tab"
           aria-selected={tab === "league"}
           tabIndex={tab === "league" ? 0 : -1}
           className={tab === "league" ? "prof-tab on" : "prof-tab"}
@@ -601,14 +605,6 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
         <div className="ss-view">
           <SeasonStatsView lines={pr.season_stats} bestPosition={pr.best_position} />
         </div>
-      ) : tab === "progress" ? (
-        <ProgressView
-          history={pr.history}
-          attributeHistory={pr.attribute_history}
-          currentCa={pr.ca}
-          currentPa={pr.pa}
-          currentClub={pr.person.contract?.club ?? null}
-        />
       ) : tab === "league" ? (
         <VsLeagueView uid={pr.person.uid} playerName={pr.person.name} toolsSlot={tabTools} />
       ) : (
@@ -685,7 +681,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
                       : `Targeted growth for ${focusTarget.role.name} (${focusTarget.position}). Pick any role above to switch.`
                   }
                   onClick={() => {
-                    if (!picked) setPicked(focusTarget.id);
+                    if (picked == null) setPicked(focusTarget.id);
                     setRoleFocus(true);
                   }}
                 >
@@ -734,7 +730,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
           <div className="attr-groups attr-groups-hidden">
             <PersonalityGroup p={pr.person} />
             {groups.hidden.map((g) => (
-              <AttributeGroup key={g.title} group={g} values={values} isUnverified={(k) => unverified.playerAttribute(k)} marks={marks} />
+              <AttributeGroup key={g.title} group={g} values={values} isUnverified={(k) => unverified.playerAttribute(k)} />
             ))}
             <TraitsGroup traits={pr.traits} />
           </div>

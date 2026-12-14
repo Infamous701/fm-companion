@@ -120,7 +120,7 @@ export function SimilarPlayersView({ uid, playerName }: { uid: number; playerNam
                       </td>
                       <td>
                         <div className="sim-name-cell">
-                          <ListPhoto uid={p.uid} name={p.name} always />
+                          <ListPhoto uid={p.uid} name={p.name} />
                           {nav.openPlayer ? (
                             <button
                               type="button"

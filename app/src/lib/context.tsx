@@ -15,10 +15,10 @@ interface AppContextValue {
   /** Whose records every list shows. */
   gender: Gender;
   setGender: (g: Gender) => void;
-  /** Club badges, flags and league logos on list rows and in the search (Settings; on unless turned off). */
+  /** Club badges, flags and league logos across the app (Settings; on unless turned off). */
   listBadges: boolean;
   setListBadges: (on: boolean) => void;
-  /** Small round photos on list rows, in squad tables and in the search (Settings; on unless turned off). */
+  /** Player and staff photos across profiles, lists, squads and search (Settings; on unless turned off). */
   listPhotos: boolean;
   setListPhotos: (on: boolean) => void;
   /** Ask "Close FM Companion?" before the window closes (Settings; on unless turned off). */

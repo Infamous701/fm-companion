@@ -17,6 +17,51 @@ export function summaryColumns(metrics: readonly LeagueMetric[]): [LeagueMetric[
   return [left, right];
 }
 
+export interface MetricColumn {
+  title: string;
+  tag?: "key" | "pref" | "hidden";
+  items: LeagueMetric[];
+}
+
+/** Splits role attributes into Key (left) and Preferable (right) columns; falls back to two balanced columns when unlabelled. */
+export function attributeColumns(metrics: readonly LeagueMetric[]): MetricColumn[] {
+  const key = metrics.filter((m) => m.emphasis === "key");
+  const pref = metrics.filter((m) => m.emphasis === "preferable");
+  const other = metrics.filter((m) => m.emphasis !== "key" && m.emphasis !== "preferable");
+  if (key.length > 0 && pref.length > 0) {
+    return [
+      { title: "Key", tag: "key", items: key },
+      { title: "Preferable", tag: "pref", items: [...pref, ...other] },
+    ];
+  }
+  const mid = Math.ceil(metrics.length / 2);
+  const cols: MetricColumn[] = [
+    { title: key.length > 0 ? "Key" : "", tag: key.length > 0 ? "key" : undefined, items: metrics.slice(0, mid) },
+  ];
+  if (metrics.length > mid) cols.push({ title: "", items: metrics.slice(mid) });
+  return cols;
+}
+
+/** Splits Personality & Hidden metrics into Personality (left) and Hidden (right) columns. */
+export function personalityColumns(metrics: readonly LeagueMetric[]): MetricColumn[] {
+  const personality = metrics.filter((m) => m.emphasis !== "hidden");
+  const hidden = metrics.filter((m) => m.emphasis === "hidden");
+  const cols: MetricColumn[] = [];
+  if (personality.length > 0) cols.push({ title: "Personality", items: personality });
+  if (hidden.length > 0) cols.push({ title: "Hidden", tag: "hidden", items: hidden });
+  return cols;
+}
+
+/** Half-width scale (in attribute points) for diverging delta bars in a card: at least 6 so small deltas aren't exaggerated. */
+export function divergingScale(metrics: readonly LeagueMetric[]): number {
+  let maxAbs = 6;
+  for (const m of metrics) {
+    const a = Math.abs(m.delta);
+    if (a > maxAbs) maxAbs = a;
+  }
+  return maxAbs;
+}
+
 export type VsMode = "now" | "forecast" | "pa";
 
 /** The mode an ability row picks when clicked (CA: now, 3Y Forecast CA: forecast, PA: PA), or null when the row

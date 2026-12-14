@@ -92,96 +92,100 @@ export function NoteBox({ uid, name }: { uid: number; name: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, dataVersion]);
 
-  // collapsed unless being edited: an empty note is one slim line, a filled one a short preview
+  // collapsed unless being edited: renders as a <dt>/<dd> row inside the profile's <dl class="facts"> so the value aligns
   if (!open) {
     const has = (text ?? "").trim() !== "";
     return (
-      <div className="note-box">
-        {text === null && !loadError ? (
-          <span className="note-add muted" aria-busy="true">
-            Loading note…
-          </span>
-        ) : (
-          <button
-            type="button"
-            className={has ? "note-preview" : "note-add"}
-            disabled={text === null}
-            title={loadError ? "Could not load note" : has ? "Edit note" : `Add a note on ${name}, for this save`}
-            onClick={() => setOpen(true)}
-          >
-            {has ? (
-              <>
-                <span className="note-tag">Note</span>
+      <>
+        <dt>Note</dt>
+        <dd className="note-dd">
+          {text === null && !loadError ? (
+            <span className="note-add muted" aria-busy="true">
+              Loading note…
+            </span>
+          ) : (
+            <button
+              type="button"
+              className={has ? "note-preview" : "note-add"}
+              disabled={text === null}
+              title={loadError ? "Could not load note" : has ? "Edit note" : `Add a note on ${name}, for this save`}
+              onClick={() => setOpen(true)}
+            >
+              {has ? (
                 <span className="note-text">{text}</span>
-              </>
-            ) : (
-              <>
-                <PlusIcon /> Add note
-              </>
-            )}
-          </button>
-        )}
-        {loadError && (
-          <p className="note-problem" role="alert">
-            Could not load note: {loadError}
-          </p>
+              ) : (
+                <>
+                  <PlusIcon /> Add note
+                </>
+              )}
+            </button>
+          )}
+          {loadError && (
+            <p className="note-problem" role="alert">
+              Could not load note: {loadError}
+            </p>
+          )}
+          {problem && (
+            <p className="note-problem" role="alert">
+              The note was not saved: {problem}
+            </p>
+          )}
+        </dd>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <dt>
+        <label htmlFor={`note-${uid}`}>Note</label>
+      </dt>
+      <dd className="note-dd">
+        <textarea
+          id={`note-${uid}`}
+          className="note-input"
+          rows={2}
+          autoFocus
+          maxLength={MAX_NOTE}
+          placeholder={text === null ? "" : `Your notes on ${name}, for this save`}
+          disabled={text === null}
+          value={text ?? ""}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              e.stopPropagation();
+              if (timer.current !== null) window.clearTimeout(timer.current);
+              timer.current = null;
+              pending.current = null;
+              setText(stored.current);
+              setStatus("idle");
+              setProblem(null);
+              setOpen(false);
+            }
+          }}
+          onChange={(e) => {
+            setText(e.target.value);
+            setStatus("idle");
+            pending.current = e.target.value;
+            if (timer.current !== null) window.clearTimeout(timer.current);
+            timer.current = window.setTimeout(() => flush(uid), SAVE_AFTER_MS);
+          }}
+          onBlur={() => {
+            flush(uid);
+            setOpen(false);
+          }}
+        />
+        {status !== "idle" && (
+          <span className="muted small note-status" aria-live="polite">
+            {status === "saving" ? "Saving…" : status === "saved" ? "Saved" : ""}
+          </span>
         )}
         {problem && (
           <p className="note-problem" role="alert">
             The note was not saved: {problem}
           </p>
         )}
-      </div>
-    );
-  }
-
-  return (
-    <div className="note-box">
-      <label className="note-label" htmlFor={`note-${uid}`}>
-        Note
-        <span className="muted small" aria-live="polite">
-          {status === "saving" ? "Saving…" : status === "saved" ? "Saved" : ""}
-        </span>
-      </label>
-      <textarea
-        id={`note-${uid}`}
-        className="note-input"
-        rows={2}
-        autoFocus
-        maxLength={MAX_NOTE}
-        placeholder={text === null ? "" : `Your notes on ${name}, for this save`}
-        disabled={text === null}
-        value={text ?? ""}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.preventDefault();
-            e.stopPropagation();
-            if (timer.current !== null) window.clearTimeout(timer.current);
-            timer.current = null;
-            pending.current = null;
-            setText(stored.current);
-            setStatus("idle");
-            setProblem(null);
-            setOpen(false);
-          }
-        }}
-        onChange={(e) => {
-          setText(e.target.value);
-          setStatus("idle");
-          pending.current = e.target.value;
-          if (timer.current !== null) window.clearTimeout(timer.current);
-          timer.current = window.setTimeout(() => flush(uid), SAVE_AFTER_MS);
-        }}
-        onBlur={() => {
-          flush(uid);
-          setOpen(false);
-        }}
-      />
-      {problem && (
-        <p className="note-problem" role="alert">
-          The note was not saved: {problem}
-        </p>
-      )}
-    </div>
+      </dd>
+    </>
   );
 }

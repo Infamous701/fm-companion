@@ -4,7 +4,19 @@ import type { LadderEntry, LeagueMetric, PlayerVsLeague } from "../bindings";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { useNav } from "../lib/nav";
-import { ageDelta, ageYears, fullRankingAsk, ladderRows, rowMode, summaryColumns, type VsMode } from "../lib/vsLeague";
+import {
+  ageDelta,
+  ageYears,
+  attributeColumns,
+  divergingScale,
+  fullRankingAsk,
+  ladderRows,
+  personalityColumns,
+  rowMode,
+  summaryColumns,
+  type MetricColumn,
+  type VsMode,
+} from "../lib/vsLeague";
 import { attributeLabel } from "../lib/groups";
 import { formatWage } from "../lib/money";
 import { formatMonthYear } from "../lib/format";
@@ -89,7 +101,8 @@ function MetricRow({
   const body = (
     <>
       <span className="vsl-label">
-        {label}
+        {pick && <span className="vsl-radio-dot" aria-hidden="true" />}
+        <span className="vsl-label-text">{label}</span>
         {m.emphasis === "key" && <span className="vsl-tag key">key</span>}
         {m.emphasis === "preferable" && <span className="vsl-tag pref">pref</span>}
         {m.emphasis === "hidden" && <span className="vsl-tag">hidden</span>}
@@ -124,6 +137,99 @@ function MetricRow({
     >
       {body}
     </button>
+  );
+}
+
+/** Diverging delta row for role attributes and personality/hidden traits: centered on peer avg, growing right (good) or left (below). */
+function DivergingMetricRow({
+  m,
+  scale,
+  wageFmt,
+  isSquad = false,
+}: {
+  m: LeagueMetric;
+  scale: number;
+  wageFmt: (p: number) => string;
+  isSquad?: boolean;
+}) {
+  const label = titleCase(attributeLabel(m.label));
+  const effective = m.kind === "attr_low" ? -m.delta : m.delta;
+  const widthPct = Math.min(50, (Math.abs(effective) / scale) * 50);
+  const barClass =
+    effective >= 0.5 ? "vsl-div-bar pos" : effective <= -0.5 ? "vsl-div-bar neg" : "vsl-div-bar neu";
+  const rankText = `#${m.rank} of ${m.total}`;
+  const inlineRank = isSquad || m.total <= 10 ? `#${m.rank}/${m.total}` : `Top ${m.top_pct}%`;
+  const tip =
+    `${label}: ${fmtMetricVal(m, wageFmt)} vs ${isSquad ? "squad" : "league"} avg ${fmtMetricAvg(m, wageFmt)} ` +
+    `(${rankText} · ${inlineRank})${m.kind === "attr_low" ? " · lower is better" : ""}`;
+
+  const markClass =
+    m.emphasis === "key" ? " mark-key" : m.emphasis === "preferable" ? " mark-preferable" : "";
+
+  return (
+    <div className={`vsl-div-row${markClass}`} title={tip}>
+      <span className="vsl-div-label">
+        <span className="vsl-div-name">{label}</span>
+        {m.kind === "attr_low" && (
+          <span className="vsl-low-mark" aria-label="Lower is better">
+            ↓
+          </span>
+        )}
+      </span>
+      <strong className="vsl-val">{fmtMetricVal(m, wageFmt)}</strong>
+      <div className="vsl-div-track" aria-hidden="true">
+        <span className="vsl-div-center" />
+        <span className={barClass} style={{ width: `${Math.max(widthPct, 2)}%` }} />
+      </div>
+      <span className={`vsl-delta ${deltaClass(m)}`}>{fmtDelta(m, wageFmt)}</span>
+    </div>
+  );
+}
+
+function DivergingSplitColumns({
+  columns,
+  scale,
+  wageFmt,
+  isSquad,
+}: {
+  columns: MetricColumn[];
+  scale: number;
+  wageFmt: (p: number) => string;
+  isSquad: boolean;
+}) {
+  return (
+    <div className="vsl-div-cols data-updating-target">
+      {columns.map((col, idx) => (
+        <div key={col.title || idx} className="vsl-div-col">
+          {col.title && (
+            <div className="vsl-div-col-head">
+              <span className="vsl-div-col-title">
+                <span
+                  className={
+                    col.tag === "key"
+                      ? "mark-key"
+                      : col.tag === "pref"
+                        ? "mark-preferable"
+                        : undefined
+                  }
+                >
+                  {col.title}
+                </span>
+                <span className="vsl-div-count">{col.items.length}</span>
+              </span>
+              <span className="vsl-div-axis" aria-hidden="true">
+                − ← avg → +
+              </span>
+            </div>
+          )}
+          <div className="vsl-div-list">
+            {col.items.map((m) => (
+              <DivergingMetricRow key={m.key} m={m} scale={scale} wageFmt={wageFmt} isSquad={isSquad} />
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -562,13 +668,16 @@ export function VsLeagueView({
               {data.role_label ? `${data.role_label} Attributes` : "Key Attributes"}
               <ModeTag mode={activeMode} what="These attributes" />
             </h2>
-            <span className="muted small">Sorted by key role attributes first, highest delta</span>
+            <span className="muted small">
+              Delta vs {data.is_my_squad ? "squad" : "league"} avg · hover any row for rank
+            </span>
           </div>
-          <div className="vsl-list vsl-attr-grid data-updating-target">
-            {data.attributes.map((m) => (
-              <MetricRow key={m.key} m={m} wageFmt={wageFmt} isSquad={data.is_my_squad} />
-            ))}
-          </div>
+          <DivergingSplitColumns
+            columns={attributeColumns(data.attributes)}
+            scale={divergingScale(data.attributes)}
+            wageFmt={wageFmt}
+            isSquad={data.is_my_squad}
+          />
         </section>
       )}
 
@@ -576,13 +685,14 @@ export function VsLeagueView({
         <section className="card" data-card-refresh={dataRefresh}>
           <div className="card-title">
             <h2>Personality &amp; Hidden</h2>
-            <span className="muted small">Lower is better for Controversy, Dirtiness &amp; Injury Proneness</span>
+            <span className="muted small">↓ Lower is better · bars flip green when below avg</span>
           </div>
-          <div className="vsl-list vsl-attr-grid data-updating-target">
-            {data.personality_hidden.map((m) => (
-              <MetricRow key={m.key} m={m} wageFmt={wageFmt} isSquad={data.is_my_squad} />
-            ))}
-          </div>
+          <DivergingSplitColumns
+            columns={personalityColumns(data.personality_hidden)}
+            scale={divergingScale(data.personality_hidden)}
+            wageFmt={wageFmt}
+            isSquad={data.is_my_squad}
+          />
         </section>
       )}
     </div>

@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import type { AppSummary } from "../bindings";
-import { CompareTrayBar } from "../components/CompareTray";
 import { CopyButton } from "../components/CopyButton";
 import { RefreshIcon } from "../components/Icons";
 import { api } from "../lib/api";
@@ -30,7 +29,6 @@ export function Summary() {
 
   return (
     <>
-      <CompareTrayBar />
       {summary.state === "loading" && <p className="muted">Opening the database…</p>}
       {summary.state === "error" && (
         <section className="card problem" role="alert">

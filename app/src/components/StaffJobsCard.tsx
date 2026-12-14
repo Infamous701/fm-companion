@@ -99,8 +99,8 @@ export function StaffJobsCard({
         <InfoTip
           text={
             hasPrefs
-              ? "Click a job to highlight its key and preferable attributes. The ring shows FM's job willing rating (1–20); hover for the exact value."
-              : "Click a job to highlight its key and preferable attributes. Re-scan to load FM job willing ratings."
+              ? "Click a job to highlight its key and preferable attributes (click again to clear). The ring shows FM's job willing rating (1–20); hover for the exact value."
+              : "Click a job to highlight its key and preferable attributes (click again to clear). Re-scan to load FM job willing ratings."
           }
         />
         {hasPrefs && (
@@ -146,7 +146,7 @@ export function StaffJobsCard({
                 className="role-row staff-job-row"
                 aria-pressed={on}
                 onClick={() => onSelect(on ? null : j.id)}
-                title={`${j.name} (${j.department})${will !== undefined ? ` · FM willing ${will}/20` : ""}: ${j.key.length} key and ${j.preferable.length} preferable attributes. Click to highlight them.`}
+                title={`${j.name} (${j.department})${will !== undefined ? ` · FM willing ${will}/20` : ""}: ${j.key.length} key and ${j.preferable.length} preferable attributes. ${on ? "Click to clear highlight." : "Click to highlight them."}`}
               >
                 <span className="role-name staff-job-name">
                   <span className="staff-job-title">{j.name}</span>
