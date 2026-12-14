@@ -111,6 +111,32 @@
   --shadow: 0 24px 60px rgba(0, 0, 0, 0.62);
 }
 
+/* Tactics Board: deep dressing-room chalkboard green, chalk ink, chalk-yellow accent, and warm wood trim. */
+[data-theme="board"] {
+  color-scheme: dark;
+  --bg: #0a1714;
+  --sunken: #0d1d19;
+  --surface: #11241f;
+  --raised: #17302a;
+  --border: #213e36;
+  --border-strong: #345c51;
+  --text: #eef3ea;
+  --muted: #abc0b4;
+  --faint: #7d998c;
+  --accent: #ffd75e;
+  --accent-ink: #0d1d19;
+  --accent-soft: rgba(255, 215, 94, 0.14);
+  --ok: #56d496;
+  --ok-bg: rgba(86, 212, 150, 0.14);
+  --warn: #ffd75e;
+  --warn-bg: rgba(255, 215, 94, 0.14);
+  --bad: #ff8a7a;
+  --bad-bg: rgba(255, 138, 122, 0.15);
+  --info: #84caff;
+  --info-bg: rgba(132, 202, 255, 0.14);
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+
 /* Chalk: pure black and white, the highest contrast in the app. Borders are solid, accents are yellow. */
 [data-theme="chalk"] {
   color-scheme: dark;
@@ -241,6 +267,32 @@
   --shadow: 0 24px 60px rgba(25, 35, 25, 0.16);
 }
 
+/* Sage Board (light pair for Tactics Board): pale chalkboard-sage canvas, deep board-green ink, and wood trim. */
+[data-theme="sheet"] {
+  color-scheme: light;
+  --bg: #e7f0eb;
+  --sunken: #dfebe4;
+  --surface: #f3f8f5;
+  --raised: #ffffff;
+  --border: #c0d4c8;
+  --border-strong: #94b3a2;
+  --text: #10241e;
+  --muted: #3b584d;
+  --faint: #506b60;
+  --accent: #145342;
+  --accent-ink: #f4faf6;
+  --accent-soft: rgba(20, 83, 66, 0.11);
+  --ok: #146c3e;
+  --ok-bg: rgba(20, 108, 62, 0.12);
+  --warn: #805300;
+  --warn-bg: rgba(128, 83, 0, 0.12);
+  --bad: #ad3128;
+  --bad-bg: rgba(173, 49, 40, 0.11);
+  --info: #165996;
+  --info-bg: rgba(22, 89, 150, 0.11);
+  --shadow: 0 24px 60px rgba(16, 36, 30, 0.16);
+}
+
 /* Paper: pure white and black, the highest-contrast light theme. Borders are solid black, accents are deep blue. */
 [data-theme="paper"] {
   color-scheme: light;
@@ -310,6 +362,14 @@
   --shirt-stroke: #7fc48f;
   --shirt-ink: #d8f0dc;
   --shirt-ink-hover: #ffffff;
+  /* Tactics Board & Tactics Sheet accents: wooden frame trim and faint canvas wash. */
+  --board-wood: #5b3d22;
+  --board-wood-dark: #3f2916;
+  --board-dust: rgba(238, 243, 234, 0.032);
+  --board-shade: rgba(0, 0, 0, 0.35);
+  --sheet-wood: #6e4a2b;
+  --sheet-dust: rgba(16, 36, 30, 0.025);
+  --sheet-shade: rgba(16, 36, 30, 0.14);
   font-family: var(--font-body);
   font-size: 15px;
   line-height: 1.5;
@@ -322,6 +382,7 @@
 [data-theme="slate"],
 [data-theme="frost"],
 [data-theme="pitch"],
+[data-theme="board"],
 [data-theme="chalk"] {
   --v1: #ff5c7a;
   --v2: #f08a3e;
@@ -335,6 +396,7 @@
 [data-theme="mist"],
 [data-theme="sand"],
 [data-theme="turf"],
+[data-theme="sheet"],
 [data-theme="paper"] {
   --v1: #c4123b;
   --v2: #a84408;
@@ -369,4 +431,56 @@ body {
 ::selection {
   background: var(--accent);
   color: var(--accent-ink);
+}
+
+/* Tactics Board & Tactics Sheet scoped touches: subtle canvas wash, wooden topbar ledge, dashed accents.
+   Scoped to html[data-theme=...] so they never leak into ThemePicker swatch previews. */
+html[data-theme="board"] body {
+  background:
+    radial-gradient(circle at 18% 12%, var(--board-dust) 0 18%, transparent 40%),
+    radial-gradient(circle at 82% 64%, var(--board-dust) 0 14%, transparent 36%),
+    radial-gradient(120% 90% at 30% 10%, var(--surface), var(--bg));
+}
+
+html[data-theme="sheet"] body {
+  background:
+    radial-gradient(circle at 18% 12%, var(--sheet-dust) 0 18%, transparent 40%),
+    radial-gradient(circle at 82% 64%, var(--sheet-dust) 0 14%, transparent 36%),
+    radial-gradient(120% 90% at 30% 10%, var(--surface), var(--bg));
+}
+
+html[data-theme="board"] .topnav {
+  border-bottom: 1px dashed var(--border-strong);
+  box-shadow:
+    0 3px 0 0 var(--board-wood),
+    0 4px 0 0 var(--board-wood-dark),
+    0 6px 10px var(--board-shade);
+}
+
+html[data-theme="sheet"] .topnav {
+  border-bottom: 1px dashed var(--border-strong);
+  box-shadow:
+    0 3px 0 0 var(--sheet-wood),
+    0 4px 0 0 var(--board-wood),
+    0 6px 10px var(--sheet-shade);
+}
+
+html[data-theme="board"] .card,
+html[data-theme="sheet"] .card {
+  border-style: dashed;
+}
+
+html[data-theme="board"] .start {
+  border: 4px solid var(--board-wood);
+  box-shadow: inset 0 0 48px var(--board-shade);
+}
+
+html[data-theme="sheet"] .start {
+  border: 4px solid var(--sheet-wood);
+  box-shadow: inset 0 0 40px var(--sheet-shade);
+}
+
+html[data-theme="board"] :focus-visible,
+html[data-theme="sheet"] :focus-visible {
+  outline-style: dashed;
 }
