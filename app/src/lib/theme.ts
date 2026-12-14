@@ -9,6 +9,7 @@ export const DARK_THEMES = [
   { id: "slate", label: "Slate", hint: "Lifted cool slate", group: "dark" },
   { id: "frost", label: "Frost", hint: "Charcoal & ice blue", group: "dark" },
   { id: "pitch", label: "Pitch", hint: "Subtle turf", group: "dark" },
+  { id: "board", label: "Tactics Board", hint: "Chalkboard & wood", group: "dark" },
   { id: "chalk", label: "Chalk", hint: "High contrast", group: "dark" },
 ] as const;
 
@@ -17,6 +18,7 @@ export const LIGHT_THEMES = [
   { id: "mist", label: "Mist", hint: "Cool slate-blue", group: "light" },
   { id: "sand", label: "Warm Paper", hint: "Editorial cream", group: "light" },
   { id: "turf", label: "Daylight Pitch", hint: "Chalk & turf", group: "light" },
+  { id: "whiteboard", label: "Whiteboard Gold", hint: "Dry-erase & wood", group: "light" },
   { id: "paper", label: "Paper", hint: "High contrast", group: "light" },
 ] as const;
 
