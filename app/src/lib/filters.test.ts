@@ -175,6 +175,9 @@ describe("chips", () => {
     expect(describeFilter(f("expires", "lte", "2031-06-30"), defs.get("expires")!, gbp)).toBe("Contract expires ≤ 30 Jun 2031");
     expect(describeFilter(f("female", "eq", true), defs.get("female")!, gbp)).toBe("Gender: Female");
     expect(describeFilter(f("female", "eq", false), defs.get("female")!, gbp)).toBe("Gender: Male");
+    const hasHc = def("has_head_coach", "bool", "Has head coach");
+    expect(describeFilter(f("has_head_coach", "eq", true), hasHc, gbp)).toBe("Has head coach");
+    expect(describeFilter(f("has_head_coach", "eq", false), hasHc, gbp)).toBe("No head coach");
   });
 
   it("show money in the chosen currency, whatever it was entered in", () => {

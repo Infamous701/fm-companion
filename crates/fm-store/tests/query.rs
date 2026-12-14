@@ -199,11 +199,16 @@ fn a_scan_computes_the_first_teams_average_pa_and_age_and_its_head_coach() {
     let both = |a: Filter, b: Filter| s.list_clubs(&q(vec![a, b])).unwrap().total;
     assert_eq!(both(f("first_team_avg_pa", Op::Gte, num(160)), f("first_team_avg_pa", Op::Lte, num(170))), 1, "City 162.5, not Madrid 197");
     assert_eq!(one(f("head_coach", Op::Contains, txt("sharman"))), 1);
+    let total_clubs = s.list_clubs(&Query::default()).unwrap().total;
+    assert_eq!(one(f("has_head_coach", Op::Eq, Value::Bool(true))), 2);
+    assert_eq!(one(f("has_head_coach", Op::Eq, Value::Bool(false))), total_clubs - 2);
     // no head coach: nothing, not a scout
     let mut s2 = Store::open(&TempDb::new("club-stats-2").0).unwrap();
     s2.write_scan(&data()).unwrap();
     let city = s2.list_clubs(&Query::default()).unwrap().rows.into_iter().find(|c| c.uid == 100).unwrap();
     assert_eq!((city.head_coach_uid, city.head_coach), (None, None));
+    assert_eq!(s2.list_clubs(&q(vec![f("has_head_coach", Op::Eq, Value::Bool(true))])).unwrap().total, 1);
+    assert_eq!(s2.list_clubs(&q(vec![f("has_head_coach", Op::Eq, Value::Bool(false))])).unwrap().total, total_clubs - 1);
 }
 
 #[test]

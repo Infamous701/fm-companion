@@ -44,7 +44,7 @@ const STAFF_LAYOUT: { title: string; keys: string[] }[] = [
 
 /** And for clubs: the club itself, its reputation, and its first team. No attributes or positions. */
 const CLUB_LAYOUT: { title: string; keys: string[] }[] = [
-  { title: "Club", keys: ["name", "nation", "division", "reputation", "reputation_level", "professional_status", "head_coach", "captain"] },
+  { title: "Club", keys: ["name", "nation", "division", "reputation", "reputation_level", "professional_status", "head_coach", "has_head_coach", "captain"] },
   { title: "Squad", keys: ["first_team_players", "first_team_avg_ca", "first_team_avg_pa", "first_team_avg_age"] },
   { title: "Facilities", keys: ["training_facilities", "youth_facilities", "academy_coaching", "youth_recruitment"] },
   { title: "Finances", keys: ["balance"] },
