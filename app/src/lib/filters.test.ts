@@ -178,6 +178,9 @@ describe("chips", () => {
     const hasHc = def("has_head_coach", "bool", "Has head coach");
     expect(describeFilter(f("has_head_coach", "eq", true), hasHc, gbp)).toBe("Has head coach");
     expect(describeFilter(f("has_head_coach", "eq", false), hasHc, gbp)).toBe("No head coach");
+    const balance = def("balance", "number", "Balance");
+    expect(describeFilter(f("balance", "lte", -1), balance, eur)).toBe("Balance < €0");
+    expect(describeFilter(f("balance", "lte", -1), balance, gbp)).toBe("Balance < £0");
   });
 
   it("show money in the chosen currency, whatever it was entered in", () => {

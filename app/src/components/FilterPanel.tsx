@@ -143,7 +143,7 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
     [defs],
   );
   const active = (key: string) => filters.some((f) => f.field === key);
-  const quick = { today, myClubUid };
+  const quick = { today, myClubUid, money };
   // each quick filter decides its own availability (e.g. Contract ending requires `today`; My team requires `myClubUid`)
   const quickList = subject === "staff" ? STAFF_QUICK_FILTERS : subject === "club" ? CLUB_QUICK_FILTERS : QUICK_FILTERS;
   const quickOn = quickList.filter((q) => isAvailable(q, quick) && isActive(q, quick, filters)).length;

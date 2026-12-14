@@ -3,6 +3,7 @@
 
 import type { Filter } from "../bindings";
 import { filterToToggles, LISTING_FIELD, togglesToFilter, type Toggle } from "./listing";
+import { convert, DEFAULT_MONEY, type MoneySetting } from "./money";
 
 /** What a quick filter may depend on. */
 export interface QuickContext {
@@ -10,6 +11,33 @@ export interface QuickContext {
   today: string;
   /** The club the save’s manager works for, from the latest scan; null when it is not known. */
   myClubUid: number | null;
+  /** Display currency for money-based quick filters; defaults to app default when omitted. */
+  money?: MoneySetting;
+}
+
+/**
+ * Converts a GBP anchor amount into the user's display currency, snaps it to a clean 1–2–5 round
+ * figure (e.g. €50M, £50M, $50M, ¥10B), and returns the equivalent whole pounds so the filter chip
+ * reads cleanly without odd exchange-rate decimals.
+ */
+export function niceMoneyPounds(gbp: number, money: MoneySetting = DEFAULT_MONEY): number {
+  if (gbp === 0) return 0;
+  const rate = convert(1, money);
+  if (rate === 1) return Math.round(gbp);
+  const raw = Math.abs(gbp * rate);
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const candidates = [1, 2, 5, 10].map((k) => k * mag);
+  let best = candidates[0];
+  let bestDist = Math.abs(Math.log(raw / best));
+  for (const c of candidates.slice(1)) {
+    const d = Math.abs(Math.log(raw / c));
+    if (d < bestDist) {
+      best = c;
+      bestDist = d;
+    }
+  }
+  const signed = gbp < 0 ? -best : best;
+  return Math.round(signed / rate);
 }
 
 export interface QuickFilter {
@@ -227,14 +255,14 @@ export const CLUB_QUICK_FILTERS: QuickFilter[] = [
   {
     id: "club-debt",
     label: "In debt",
-    hint: "Clubs with a balance of -£1M or worse (more likely to sell players cheaply)",
-    filters: () => [{ field: "balance", op: "lte", value: -1_000_000 }],
+    hint: "Clubs with a negative balance (more likely to sell players cheaply)",
+    filters: () => [{ field: "balance", op: "lte", value: -1 }],
   },
   {
     id: "club-rich",
     label: "Cash rich",
-    hint: "Clubs with a balance of £50M or more",
-    filters: () => [{ field: "balance", op: "gte", value: 50_000_000 }],
+    hint: "Clubs with a large positive balance (e.g. £50M / €50M or more)",
+    filters: (c) => [{ field: "balance", op: "gte", value: niceMoneyPounds(50_000_000, c.money) }],
   },
 ];
 

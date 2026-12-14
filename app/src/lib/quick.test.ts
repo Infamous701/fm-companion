@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Filter } from "../bindings";
+import { DEFAULT_MONEY, formatMoney, type MoneySetting } from "./money";
 import {
   activeContractWindow,
   activeGrowthThreshold,
@@ -8,6 +9,7 @@ import {
   CLUB_QUICK_FILTERS,
   isActive,
   isAvailable,
+  niceMoneyPounds,
   QUICK_FILTERS,
   setContractEndingWindow,
   setGrowthThreshold,
@@ -198,8 +200,14 @@ describe("quick filters", () => {
       { field: "training_facilities", op: "gte", value: 16 },
       { field: "professional_status", op: "eq", value: 1 },
     ]);
-    expect(cq("club-debt").filters(TODAY)).toEqual([{ field: "balance", op: "lte", value: -1_000_000 }]);
-    expect(cq("club-rich").filters(TODAY)).toEqual([{ field: "balance", op: "gte", value: 50_000_000 }]);
+    expect(cq("club-debt").filters(TODAY)).toEqual([{ field: "balance", op: "lte", value: -1 }]);
+    const eurRich = cq("club-rich").filters({ ...TODAY, money: DEFAULT_MONEY })!;
+    expect(eurRich).toEqual([{ field: "balance", op: "gte", value: niceMoneyPounds(50_000_000, DEFAULT_MONEY) }]);
+    expect(formatMoney(eurRich[0].value as number, DEFAULT_MONEY)).toBe("€50M");
+    const gbp: MoneySetting = { ...DEFAULT_MONEY, currency: "GBP" };
+    expect(cq("club-rich").filters({ ...TODAY, money: gbp })).toEqual([{ field: "balance", op: "gte", value: 50_000_000 }]);
+    const jpy: MoneySetting = { ...DEFAULT_MONEY, currency: "JPY" };
+    expect(formatMoney(niceMoneyPounds(50_000_000, jpy), jpy)).toBe("¥10B");
   });
 });
 
