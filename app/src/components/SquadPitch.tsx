@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { OtherPosition, SlotPick } from "../bindings";
 import { useApp } from "../lib/context";
+import { initials } from "../lib/initials";
 import { pictureUrl } from "../lib/pictures";
 import { POSITION_SPOTS } from "../lib/pitch";
 import { formatScore } from "../lib/roles";
@@ -11,19 +12,25 @@ import { injuryText, injuryTitle } from "../lib/injury";
 import { PitchLines } from "./PitchLines";
 
 /**
- * A player's round photo on the pitch, from the game's graphics folder, when "Photos in lists" is on in Settings. A
- * neutral silhouette holds the place until it loads, and stays when he has no photo, no pack has one, or photos are off.
+ * A player's round photo on the pitch, from the game's graphics folder, when "Player & staff photos" is on in Settings.
+ * Their initials hold the place until it loads, and stay when he has no photo, no pack has one, or photos are off
+ * (falling back to a silhouette only when no initials can be derived).
  */
-export function TokenPhoto({ uid }: { uid: number }) {
+export function TokenPhoto({ uid, name }: { uid: number; name?: string | null }) {
   const { listPhotos } = useApp();
   const src = listPhotos ? pictureUrl("person", uid) : null;
   const [loaded, setLoaded] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const letters = name ? initials(name) : "";
   return (
     <span className="token-photo" aria-hidden="true">
-      <span className="token-silhouette">
-        <TokenSilhouetteIcon />
-      </span>
+      {letters ? (
+        <span className="token-initials">{letters}</span>
+      ) : (
+        <span className="token-silhouette">
+          <TokenSilhouetteIcon />
+        </span>
+      )}
       {src && failed !== src && (
         <img
           className={loaded === src ? "loaded" : undefined}
@@ -104,7 +111,7 @@ export function SquadPitch({
               aria-label={label}
             >
               <span className="token-ring">
-                {who ? <TokenPhoto uid={who.uid} /> : <span className="token-photo token-none">{slot.position}</span>}
+                {who ? <TokenPhoto uid={who.uid} name={who.name} /> : <span className="token-photo token-none">{slot.position}</span>}
                 {who && <span className="token-score">{formatScore(who.score)}</span>}
                 {who && listBadges && <Badge kind="nation" uid={who.nation_uid} className="token-flag" />}
                 {slot.future_cover && <span className="token-future" />}

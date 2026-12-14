@@ -33,7 +33,7 @@ export const TIPS: Tip[] = [
     text: "On the Staff screen, filters typed in the search box go to the Staff list, like ca 140- or col world_reputation.",
   },
   { id: "staff-my-team", added: "2026-11-16", text: "The My Team quick filter on the Staff screen lists everyone employed at your club, in all its teams." },
-  { id: "pictures-off", added: "2026-11-16", text: "Club badges, flags and photos in the lists can be turned off in Settings (Ctrl+,), under Appearance." },
+  { id: "pictures-off", added: "2026-11-16", text: "Player photos, club badges, logos and flags can be turned off across the app in Settings (Ctrl+,), under Appearance." },
   {
     id: "pictures-folder",
     added: "2026-11-16",

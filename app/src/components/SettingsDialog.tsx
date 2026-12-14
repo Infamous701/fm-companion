@@ -163,18 +163,18 @@ function AppearancePage({ theme, onTheme }: { theme: ThemePrefs; onTheme: (t: Th
       </Group>
       <Group title="Pictures">
         <Row
-          title="Photos in lists"
-          hint="Player and staff photos in lists, squads and search."
-          detail="Small round photos of players and staff in the lists, squads and search, from the game's graphics folder."
+          title="Player & staff photos"
+          hint="Show player and staff photos across profiles, lists, squads and search."
+          detail="Show player and staff photos from your facepacks across the app. When off, initials are shown instead."
         >
-          <Switch on={listPhotos} label="Photos in lists" onChange={setListPhotos} />
+          <Switch on={listPhotos} label="Player & staff photos" onChange={setListPhotos} />
         </Row>
         <Row
-          title="Badges in lists"
-          hint="Club badges, flags and league logos beside names."
-          detail="Club badges, flags and league logos beside the names in the lists and the search, from your logo packs."
+          title="Badges, logos & flags"
+          hint="Show club badges, competition logos and nation flags across the app."
+          detail="Show club badges, competition logos and nation flags from your logo packs across profiles, lists, squads and search."
         >
-          <Switch on={listBadges} label="Badges in lists" onChange={setListBadges} />
+          <Switch on={listBadges} label="Badges, logos & flags" onChange={setListBadges} />
         </Row>
         <PhotosCard />
       </Group>

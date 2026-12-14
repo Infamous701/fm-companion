@@ -861,6 +861,10 @@ table.list td .row-check:focus-visible,
   margin: 0;
 }
 
+.cmp-person .row-initials {
+  font-size: 18px;
+}
+
 /* the name and the gender symbol on one line, the name giving way first */
 .cmp-namerow {
   display: inline-flex;

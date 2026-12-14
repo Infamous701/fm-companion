@@ -267,7 +267,7 @@ export function CompareSheet({
                 <CloseIcon />
               </button>
               {/* a row each: photo, name, club with its badge, role */}
-              <ListPhoto uid={p.person.uid} name={p.person.name} always />
+              <ListPhoto uid={p.person.uid} name={p.person.name} />
               <span className="cmp-namerow">
                 {idx === 0 && vsBaseline ? (
                   <button
