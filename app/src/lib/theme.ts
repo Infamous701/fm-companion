@@ -18,7 +18,7 @@ export const LIGHT_THEMES = [
   { id: "mist", label: "Mist", hint: "Cool slate-blue", group: "light" },
   { id: "sand", label: "Warm Paper", hint: "Editorial cream", group: "light" },
   { id: "turf", label: "Daylight Pitch", hint: "Chalk & turf", group: "light" },
-  { id: "sheet", label: "Sage Board", hint: "Chalkboard light", group: "light" },
+  { id: "whiteboard", label: "Whiteboard Gold", hint: "Dry-erase & wood", group: "light" },
   { id: "paper", label: "Paper", hint: "High contrast", group: "light" },
 ] as const;
 
