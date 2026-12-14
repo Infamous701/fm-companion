@@ -15,6 +15,7 @@ import {
   activeContractWindow,
   activeGrowthThreshold,
   activeRisingStaffGap,
+  CLUB_QUICK_FILTERS,
   CONTRACT_ENDING_WINDOWS,
   GROWTH_THRESHOLDS,
   isActive,
@@ -144,7 +145,7 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
   const active = (key: string) => filters.some((f) => f.field === key);
   const quick = { today, myClubUid };
   // each quick filter decides its own availability (e.g. Contract ending requires `today`; My team requires `myClubUid`)
-  const quickList = subject === "staff" ? STAFF_QUICK_FILTERS : QUICK_FILTERS;
+  const quickList = subject === "staff" ? STAFF_QUICK_FILTERS : subject === "club" ? CLUB_QUICK_FILTERS : QUICK_FILTERS;
   const quickOn = quickList.filter((q) => isAvailable(q, quick) && isActive(q, quick, filters)).length;
 
   // In overlay mode (<= 1100px), Escape dismisses the filter drawer if nothing else handled it
@@ -201,7 +202,7 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
         }}
       />
 
-      {!searching && (subject === "player" || subject === "staff") && (
+      {!searching && quickList.length > 0 && (
         <Section title={QUICK_SECTION} open={isOpen(remembered, QUICK_SECTION)} count={quickOn} onToggle={(o) => setOpen(QUICK_SECTION, o)}>
           <div className="fp-quick" role="group" aria-label="Quick filters">
             {quickList.map((q) => {

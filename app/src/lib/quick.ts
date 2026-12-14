@@ -194,6 +194,50 @@ export const STAFF_QUICK_FILTERS: QuickFilter[] = [
   },
 ];
 
+/** The clubs list's quick filters: Vacant manager, Youth factories, Loan destinations, In debt, and Cash rich. */
+export const CLUB_QUICK_FILTERS: QuickFilter[] = [
+  {
+    id: "club-vacant",
+    label: "Vacant manager",
+    hint: "Clubs with at least 15 first-team players and no head coach",
+    filters: () => [
+      { field: "has_head_coach", op: "eq", value: false },
+      { field: "first_team_players", op: "gte", value: 15 },
+    ],
+  },
+  {
+    id: "club-youth",
+    label: "Youth factories",
+    hint: "Clubs with Good+ youth recruitment and academy coaching, and Great+ youth facilities",
+    filters: () => [
+      { field: "youth_recruitment", op: "gte", value: 15 },
+      { field: "academy_coaching", op: "gte", value: 14 },
+      { field: "youth_facilities", op: "gte", value: 14 },
+    ],
+  },
+  {
+    id: "club-loan",
+    label: "Loan destinations",
+    hint: "Professional clubs with Excellent or better training facilities",
+    filters: () => [
+      { field: "training_facilities", op: "gte", value: 16 },
+      { field: "professional_status", op: "eq", value: 1 },
+    ],
+  },
+  {
+    id: "club-debt",
+    label: "In debt",
+    hint: "Clubs with a balance of -£1M or worse (more likely to sell players cheaply)",
+    filters: () => [{ field: "balance", op: "lte", value: -1_000_000 }],
+  },
+  {
+    id: "club-rich",
+    label: "Cash rich",
+    hint: "Clubs with a balance of £50M or more",
+    filters: () => [{ field: "balance", op: "gte", value: 50_000_000 }],
+  },
+];
+
 const same = (a: Filter, b: Filter) =>
   a.field === b.field && a.op === b.op && JSON.stringify(a.value) === JSON.stringify(b.value);
 

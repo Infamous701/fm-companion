@@ -5,6 +5,7 @@ import {
   activeGrowthThreshold,
   activeRisingStaffGap,
   addMonths,
+  CLUB_QUICK_FILTERS,
   isActive,
   isAvailable,
   QUICK_FILTERS,
@@ -170,6 +171,35 @@ describe("quick filters", () => {
       { field: "attr.judging_player_ability", op: "gte", value: 15 },
       { field: "attr.judging_player_potential", op: "gte", value: 15 },
     ]);
+  });
+
+  it("offers club quick filters for vacant managers, youth factories, loan destinations, debt, and cash rich", () => {
+    expect(CLUB_QUICK_FILTERS.map((x) => x.label)).toEqual([
+      "Vacant manager",
+      "Youth factories",
+      "Loan destinations",
+      "In debt",
+      "Cash rich",
+    ]);
+    const cq = (id: string) => CLUB_QUICK_FILTERS.find((x) => x.id === id)!;
+    const vacant = toggleQuick(cq("club-vacant"), TODAY, []);
+    expect(vacant).toEqual([
+      { field: "has_head_coach", op: "eq", value: false },
+      { field: "first_team_players", op: "gte", value: 15 },
+    ]);
+    expect(isActive(cq("club-vacant"), TODAY, vacant)).toBe(true);
+    expect(toggleQuick(cq("club-vacant"), TODAY, vacant)).toEqual([]);
+    expect(cq("club-youth").filters(TODAY)).toEqual([
+      { field: "youth_recruitment", op: "gte", value: 15 },
+      { field: "academy_coaching", op: "gte", value: 14 },
+      { field: "youth_facilities", op: "gte", value: 14 },
+    ]);
+    expect(cq("club-loan").filters(TODAY)).toEqual([
+      { field: "training_facilities", op: "gte", value: 16 },
+      { field: "professional_status", op: "eq", value: 1 },
+    ]);
+    expect(cq("club-debt").filters(TODAY)).toEqual([{ field: "balance", op: "lte", value: -1_000_000 }]);
+    expect(cq("club-rich").filters(TODAY)).toEqual([{ field: "balance", op: "gte", value: 50_000_000 }]);
   });
 });
 
