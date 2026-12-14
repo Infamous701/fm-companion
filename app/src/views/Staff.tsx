@@ -203,8 +203,10 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
   useEffect(() => {
     if (!open) return;
     setOpenUid(open.uid);
-    if (open.filters.length > 0) updateFilters((list) => mergeFilters(list, open.filters));
+    if (open.replace) setFilters(open.filters);
+    else if (open.filters.length > 0) updateFilters((list) => mergeFilters(list, open.filters));
     if (open.columns && open.columns.length > 0) setPendingColumns((p) => [...p, ...(open.columns ?? [])]);
+    if (open.sort) setSorts([open.sort]);
     onOpened?.();
     // onOpened is a new function on every render; the request is told apart by its nonce
     // eslint-disable-next-line react-hooks/exhaustive-deps

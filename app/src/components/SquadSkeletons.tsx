@@ -203,22 +203,21 @@ export function SquadAnalysisSkeleton() {
   );
 }
 
-/** Exact layout skeleton for Squad -> Staff (`.staff-minimal` with department bar + `.staff-split-cards`). */
+/** Exact layout skeleton for Squad -> Staff (`.staff-dashboard` with 4-card `.staff-dash-grid` + `.staff-split-cards`). */
 export function StaffSquadSkeleton() {
   return (
-    <div className="staff-minimal" aria-busy="true" aria-label="Loading backroom staff…">
-      <section className="card sq-skel-card">
-        <div className="sq-skel-pills">
-          <span className="skeleton" style={{ width: "92px", height: "1.7rem" }} />
-          <span className="skeleton" style={{ width: "108px", height: "1.7rem" }} />
-          <span className="skeleton" style={{ width: "84px", height: "1.7rem" }} />
-        </div>
-        <div className="sq-skel-pills sq-skel-pills-div">
-          {[96, 118, 88, 104, 112, 92].map((w, i) => (
-            <span key={i} className="skeleton" style={{ width: `${w}px`, height: "1.6rem", borderRadius: "99px" }} />
-          ))}
-        </div>
-      </section>
+    <div className="staff-dashboard" aria-busy="true" aria-label="Loading backroom staff…">
+      <div className="staff-dash-grid">
+        {[0, 1, 2, 3].map((col) => (
+          <section key={col} className="card sq-skel-card">
+            <div className="sq-skel-bar">
+              <span className="skeleton" style={{ width: "96px", height: "1rem" }} />
+              <span className="skeleton" style={{ width: "44px", height: "0.85rem" }} />
+            </div>
+            <SkeletonLines rows={5} cols={2} avatar={false} />
+          </section>
+        ))}
+      </div>
       <div className="staff-split-cards">
         <section className="card sq-skel-card">
           <span className="skeleton" style={{ width: "140px", height: "1rem" }} />

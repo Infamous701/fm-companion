@@ -1,6 +1,6 @@
 // Pure helpers for the Squad -> Staff 3-category minimal view. Unit-tested.
 
-import type { Filter, NamedValue, StaffAreaSummary, StaffSquadView } from "../bindings";
+import type { ClubStaffOverviewRow, Filter, NamedValue, Sort, StaffAreaSummary, StaffSquadView } from "../bindings";
 
 export const STAFF_CATEGORIES = ["Coaching", "Recruitment", "Medical"] as const;
 export type StaffDepartment = (typeof STAFF_CATEGORIES)[number];
@@ -119,6 +119,59 @@ export function roleCoverageCounts(
   return { covered, total: top.length };
 }
 
+const ATTENTION_PRIORITY: Record<EffectiveRoleStatus, number> = {
+  missing: 0,
+  over: 1,
+  thin: 2,
+  covered: 3,
+};
+
+/** Top-level roles across all departments that need attention (missing, over cap, or thin), ordered by severity. */
+export function attentionRoles(
+  view: StaffSquadView,
+  caps: Record<string, number>,
+): Array<{ area: StaffAreaSummary; status: EffectiveRoleStatus }> {
+  const items: Array<{ area: StaffAreaSummary; status: EffectiveRoleStatus }> = [];
+  for (const area of view.areas) {
+    if (area.parent_id !== null) continue;
+    const status = effectiveRoleStatus(area, childAreas(view.areas, area.id), caps[area.id]);
+    if (status !== "covered") {
+      items.push({ area, status });
+    }
+  }
+  return items.sort((a, b) => {
+    const priDiff = ATTENTION_PRIORITY[a.status] - ATTENTION_PRIORITY[b.status];
+    if (priDiff !== 0) return priDiff;
+    // Keep head_coach after other backroom roles of the same severity
+    const aHead = a.area.id === "head_coach" ? 1 : 0;
+    const bHead = b.area.id === "head_coach" ? 1 : 0;
+    return aHead - bHead;
+  });
+}
+
+/** Backroom staff whose contract expires within `months` (default 12) of `view.game_date`, soonest first. */
+export function expiringStaff(view: StaffSquadView, months = 12): ClubStaffOverviewRow[] {
+  if (!view.game_date) return [];
+  return view.all_staff
+    .filter((s) => isExpiringSoon(s.contract_expires, view.game_date, months))
+    .sort((a, b) => {
+      const aDate = a.contract_expires?.slice(0, 10) ?? "";
+      const bDate = b.contract_expires?.slice(0, 10) ?? "";
+      if (aDate !== bDate) return aDate.localeCompare(bDate);
+      return b.score - a.score;
+    });
+}
+
+/** Initial role to select on the Staff dashboard: first non-head-coach issue, else first issue, else first role. */
+export function defaultSelectedRoleId(view: StaffSquadView, caps: Record<string, number>): string | null {
+  const issues = attentionRoles(view, caps);
+  const nonHead = issues.find((i) => i.area.id !== "head_coach");
+  if (nonHead) return nonHead.area.id;
+  if (issues.length > 0) return issues[0].area.id;
+  const firstTop = view.areas.find((a) => a.parent_id === null);
+  return firstTop?.id ?? null;
+}
+
 const AREA_TO_JOB_ID: Record<string, string> = {
   head_coach: "head_coach",
   youth_dev: "youth_dev",
@@ -141,7 +194,7 @@ const AREA_TO_JOB_ID: Record<string, string> = {
   sports_science: "sports_science",
 };
 
-/** Builds Staff-list filters and extra columns matching the Squad -> Staff "Better targets" query. */
+/** Builds Staff-list filters, extra columns, and sort matching the Squad -> Staff "Better targets" query. */
 export function staffTargetsAsk(
   area: Pick<StaffAreaSummary, "id" | "best_score" | "key_attributes">,
   atPa: boolean,
@@ -149,18 +202,24 @@ export function staffTargetsAsk(
   realistic: boolean,
   maxWage: number | null,
   clubUid?: number,
-): { filters: Filter[]; columns?: string[] } {
+  prefOnly = false,
+): { filters: Filter[]; columns?: string[]; sort?: Sort } {
   const filters: Filter[] = [];
   if (clubUid != null) {
     filters.push({ field: "club_uid", op: "ne", value: clubUid });
   }
   const jobId = AREA_TO_JOB_ID[area.id];
   const columns: string[] = [];
+  let sort: Sort | undefined;
   if (jobId) {
     const scoreField = `${atPa ? "job_pa" : "job"}.${jobId}`;
     columns.push(scoreField);
+    sort = { field: scoreField, desc: true };
     if (area.best_score !== null) {
       filters.push({ field: scoreField, op: "gte", value: Math.floor(area.best_score * 10) / 10 });
+    }
+    if (area.best_score === null || prefOnly) {
+      filters.push({ field: `will.${jobId}`, op: "gte", value: 15 });
     }
   } else {
     for (const k of area.key_attributes.slice(0, 3)) {
@@ -173,5 +232,5 @@ export function staffTargetsAsk(
   if (realistic && maxWage !== null) {
     filters.push({ field: "wage", op: "lte", value: maxWage });
   }
-  return { filters, columns: columns.length > 0 ? columns : undefined };
+  return { filters, columns: columns.length > 0 ? columns : undefined, sort };
 }

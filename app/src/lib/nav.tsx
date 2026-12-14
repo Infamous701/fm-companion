@@ -14,8 +14,8 @@ export interface Nav {
   openNation?: (uid: number) => void;
   /** Opens the Players screen with these filters, optional extra columns and an optional sort. */
   openPlayers?: (filters: Filter[], columns?: string[], sort?: Sort) => void;
-  /** Opens the Staff screen with these filters and optional extra columns. */
-  openStaff?: (filters: Filter[], columns?: string[]) => void;
+  /** Opens the Staff screen with these filters, optional extra columns and an optional sort. */
+  openStaff?: (filters: Filter[], columns?: string[], sort?: Sort) => void;
 }
 
 const NavContext = createContext<Nav>({});
