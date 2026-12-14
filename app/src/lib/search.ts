@@ -20,7 +20,7 @@ export type SearchAsk =
   | { kind: "staff"; uid: number }
   /** Add these filters to the Staff list ("Staff at this club", "See all staff", or a typed line), and show these
    *  fields as columns (keys; none when the line had no `col` term). */
-  | { kind: "staffFilters"; filters: Filter[]; columns?: string[] }
+  | { kind: "staffFilters"; filters: Filter[]; columns?: string[]; replace?: boolean; sort?: Sort }
   | { kind: "club"; uid: number }
   /** A nation's national teams, in a drawer over the screen on show. */
   | { kind: "nation"; uid: number }
@@ -30,7 +30,7 @@ export type SearchAsk =
 
 /** What the Staff or Clubs screen is asked for: a profile to open, or filters to add. `nonce` makes the same one
  *  twice still count. */
-export type OpenRequest = { uid: number | null; filters: Filter[]; columns?: string[]; nonce: number };
+export type OpenRequest = { uid: number | null; filters: Filter[]; columns?: string[]; replace?: boolean; sort?: Sort; nonce: number };
 
 export type Intent =
   | { mode: "empty" }

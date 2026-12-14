@@ -68,9 +68,6 @@ import {
   type Picked,
   type SquadViewChoice,
 } from "../lib/squad";
-import {
-  type StaffCategoryTab,
-} from "../lib/staffSquad";
 import { useRefreshPulse } from "../lib/useRefreshPulse";
 import { PlayerValue } from "../components/PlayerValue";
 
@@ -87,7 +84,6 @@ const VIEW_KEY = "squad.view";
 const TAB_KEY = "squad.tab";
 const SELECTED_KEY = "squad.selected";
 const PANEL_KEY = "squad.panel";
-const STAFF_CATEGORY_KEY = "squad.staff.category";
 const ANALYSIS_BACKLINE_KEY = "squad.analysis.backLine";
 const ANALYSIS_ASYMMETRIC_KEY = "squad.analysis.asymmetric";
 const DEPTH_STATUS_KEY = "squad.depth.status";
@@ -110,8 +106,6 @@ const isDepthStatus = (v: unknown): v is DepthStatusFilters => {
     typeof o.on_loan === "boolean"
   );
 };
-const isStaffCategory = (v: unknown): v is StaffCategoryTab =>
-  v === "Coaching" || v === "Recruitment" || v === "Medical";
 const isCapsMap = (v: unknown): v is Record<string, number> =>
   typeof v === "object" &&
   v !== null &&
@@ -174,9 +168,6 @@ export function Squad({ active = true, onBrowseClubs }: { active?: boolean; onBr
   const [openClub, setOpenClub] = useState<number | null>(null);
   // the panel under the club card: who covers the slot, or who could replace the starter
   const [panel, setPanel] = useState<"depth" | "options">(() => loadJson(PANEL_KEY, "depth", isPanel));
-  const [staffCategory, setStaffCategory] = useState<StaffCategoryTab>(() =>
-    loadJson(STAFF_CATEGORY_KEY, "Coaching", isStaffCategory),
-  );
   const [staffCaps, setStaffCaps] = useState<Record<string, number>>({});
   const [overviewError, setOverviewError] = useState<string | null>(null);
   const [overviewAttempt, setOverviewAttempt] = useState(0);
@@ -209,10 +200,6 @@ export function Squad({ active = true, onBrowseClubs }: { active?: boolean; onBr
   const choosePanel = (next: "depth" | "options") => {
     saveJson(PANEL_KEY, next);
     setPanel(next);
-  };
-  const chooseStaffCategory = (next: StaffCategoryTab) => {
-    saveJson(STAFF_CATEGORY_KEY, next);
-    setStaffCategory(next);
   };
   const chooseBackLine = (next: BackLineFilter) => {
     saveJson(ANALYSIS_BACKLINE_KEY, next);
@@ -602,8 +589,6 @@ export function Squad({ active = true, onBrowseClubs }: { active?: boolean; onBr
               key={staffLoad.value.club_uid}
               view={staffLoad.value}
               club={thisClub}
-              category={staffCategory}
-              onCategory={chooseStaffCategory}
               caps={staffCaps}
               onCapsChange={updateStaffCaps}
               onOpen={(uid) => setOpenPerson({ kind: "staff", uid })}

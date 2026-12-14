@@ -90,7 +90,11 @@ function Shell() {
     }
     setNationUid(null);
     if (r.kind === "staff" || r.kind === "staffFilters") {
-      setStaffOpen(r.kind === "staff" ? { uid: r.uid, filters: [], nonce: nonce.current } : { uid: null, filters: r.filters, columns: r.columns, nonce: nonce.current });
+      setStaffOpen(
+        r.kind === "staff"
+          ? { uid: r.uid, filters: [], nonce: nonce.current }
+          : { uid: null, filters: r.filters, columns: r.columns, replace: r.replace, sort: r.sort, nonce: nonce.current },
+      );
       setView("staff");
     } else if (r.kind === "club" || r.kind === "clubFilters") {
       setClubOpen(r.kind === "club" ? { uid: r.uid, filters: [], nonce: nonce.current } : { uid: null, filters: r.filters, columns: r.columns, nonce: nonce.current });
@@ -163,7 +167,7 @@ function Shell() {
         openClub: (uid) => onSearch({ kind: "club", uid }),
         openNation,
         openPlayers: (filters, columns, sort) => onSearch({ kind: "filters", filters, columns, replace: true, sort }),
-        openStaff: (filters, columns) => onSearch({ kind: "staffFilters", filters, columns }),
+        openStaff: (filters, columns, sort) => onSearch({ kind: "staffFilters", filters, columns, replace: true, sort }),
       }}>
       <main className={view === "players" || view === "staff" || view === "clubs" || view === "shortlists" ? "page wide" : "page"}>
         {/* kept mounted, so the filters and the page survive a visit to another screen */}

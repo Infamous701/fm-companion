@@ -1247,6 +1247,27 @@ function StaffJobSuitability({ defs, filters, update }: { defs: FieldDef[]; filt
     filters.some((f) => f.field.startsWith("job_pa.")) && !filters.some((f) => f.field.startsWith("job.")) ? "pa" : "now",
   );
 
+  // If a job/will filter arrives externally (e.g. from Squad -> Staff), sync the dropdown to that job.
+  const externalJobFilter = useMemo(() => {
+    const f = filters.find(
+      (x) => x.field.startsWith("job.") || x.field.startsWith("job_pa.") || x.field.startsWith("will."),
+    );
+    if (!f) return null;
+    if (f.field.startsWith("job_pa.")) return { id: f.field.slice(7), mode: "pa" as const };
+    if (f.field.startsWith("job.")) return { id: f.field.slice(4), mode: "now" as const };
+    return { id: f.field.slice(5), mode: null };
+  }, [filters]);
+  useEffect(() => {
+    if (!externalJobFilter) return;
+    const currentHasFilter = filters.some(
+      (f) => f.field === `job.${pickedId}` || f.field === `job_pa.${pickedId}` || f.field === `will.${pickedId}`,
+    );
+    if (!currentHasFilter && jobOptions.some((d) => d.key === `job.${externalJobFilter.id}`)) {
+      setPickedId(externalJobFilter.id);
+      if (externalJobFilter.mode) setRatingMode(externalJobFilter.mode);
+    }
+  }, [externalJobFilter, filters, pickedId, jobOptions]);
+
   const activeId = jobOptions.some((d) => d.key.slice(4) === pickedId) ? pickedId : jobOptions[0]?.key.slice(4) ?? "";
   const ratingKey = `${ratingMode === "pa" ? "job_pa." : "job."}${activeId}`;
   const willKey = `will.${activeId}`;
