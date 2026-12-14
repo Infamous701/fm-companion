@@ -589,6 +589,7 @@ const CLUB_COLS: &[Col] = &[
     col("first_team_avg_pa", "First-team average PA", "Squad", Number, "c.first_team_avg_pa"),
     col("first_team_avg_age", "First-team average age", "Squad", Number, "c.first_team_avg_age"),
     col("head_coach", "Head coach", "Club", Text, "hc.display_name COLLATE NOCASE"),
+    coln("has_head_coach", "Has head coach", "Club", Bool, "(c.head_coach_uid IS NOT NULL)"),
     col("nation", "Nation", "Club", Text, "cn.name"),
     col("captain", "Captain", "Club", Text, "cap.display_name COLLATE NOCASE"),
     col("professional_status", "Professional status", "Club", Number, "c.professional_status"),

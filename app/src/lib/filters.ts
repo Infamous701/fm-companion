@@ -279,6 +279,8 @@ export function describeFilter(f: Filter, def: FieldDef, money: MoneySetting, my
   const u = def.key === "wage" ? WAGE_PERIODS[money.period].suffix : unit ? ` ${unit}` : "";
   const v = f.value;
   if (def.key === "female" && f.op === "eq" && typeof v === "boolean") return v ? "Gender: Female" : "Gender: Male";
+  if (def.key === "has_head_coach" && f.op === "eq" && typeof v === "boolean") return v ? "Has head coach" : "No head coach";
+  if (def.key === "balance" && f.op === "lte" && v === -1) return `Balance < ${formatMoney(0, money)}`;
   if (isJobField(def.key) && (f.op === "eq" || f.op === "in")) {
     const job = jobOfFilter(def.key, v);
     if (job) return `${def.key === "job_type" ? "Job" : "Preferred job"}: ${job.name}`;

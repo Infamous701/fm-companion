@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Filter } from "../bindings";
+import { DEFAULT_MONEY, formatMoney, type MoneySetting } from "./money";
 import {
   activeContractWindow,
   activeGrowthThreshold,
   activeRisingStaffGap,
   addMonths,
+  CLUB_QUICK_FILTERS,
   isActive,
   isAvailable,
+  niceMoneyPounds,
   QUICK_FILTERS,
   setContractEndingWindow,
   setGrowthThreshold,
@@ -170,6 +173,60 @@ describe("quick filters", () => {
       { field: "attr.judging_player_ability", op: "gte", value: 15 },
       { field: "attr.judging_player_potential", op: "gte", value: 15 },
     ]);
+  });
+
+  it("offers club quick filters for vacant managers, youth factories, loan destinations, debt, and cash rich", () => {
+    expect(CLUB_QUICK_FILTERS.map((x) => x.label)).toEqual([
+      "Vacant manager",
+      "Youth factories",
+      "Loan destinations",
+      "In debt",
+      "Cash rich",
+    ]);
+    const cq = (id: string) => CLUB_QUICK_FILTERS.find((x) => x.id === id)!;
+    const vacant = toggleQuick(cq("club-vacant"), TODAY, []);
+    expect(vacant).toEqual([
+      { field: "has_head_coach", op: "eq", value: false },
+      { field: "first_team_players", op: "gte", value: 15 },
+    ]);
+    expect(isActive(cq("club-vacant"), TODAY, vacant)).toBe(true);
+    expect(toggleQuick(cq("club-vacant"), TODAY, vacant)).toEqual([]);
+    expect(cq("club-youth").filters(TODAY)).toEqual([
+      { field: "youth_recruitment", op: "gte", value: 15 },
+      { field: "academy_coaching", op: "gte", value: 14 },
+      { field: "youth_facilities", op: "gte", value: 14 },
+    ]);
+    expect(cq("club-loan").filters(TODAY)).toEqual([
+      { field: "training_facilities", op: "gte", value: 16 },
+      { field: "professional_status", op: "eq", value: 1 },
+    ]);
+    expect(cq("club-debt").filters(TODAY)).toEqual([{ field: "balance", op: "lte", value: -1 }]);
+    const eurRich = cq("club-rich").filters({ ...TODAY, money: DEFAULT_MONEY })!;
+    expect(eurRich).toEqual([{ field: "balance", op: "gte", value: niceMoneyPounds(50_000_000, DEFAULT_MONEY) }]);
+    expect(formatMoney(eurRich[0].value as number, DEFAULT_MONEY)).toBe("€50M");
+    const gbp: MoneySetting = { ...DEFAULT_MONEY, currency: "GBP" };
+    expect(cq("club-rich").filters({ ...TODAY, money: gbp })).toEqual([{ field: "balance", op: "gte", value: 50_000_000 }]);
+    const jpy: MoneySetting = { ...DEFAULT_MONEY, currency: "JPY" };
+    expect(formatMoney(niceMoneyPounds(50_000_000, jpy), jpy)).toBe("¥10B");
+
+    // In debt and Cash rich are mutually exclusive
+    const debt = toggleQuick(cq("club-debt"), TODAY, []);
+    const switchedToRich = toggleQuick(cq("club-rich"), TODAY, debt);
+    expect(switchedToRich).toEqual(eurRich);
+    expect(isActive(cq("club-debt"), TODAY, switchedToRich)).toBe(false);
+    expect(isActive(cq("club-rich"), TODAY, switchedToRich)).toBe(true);
+    const switchedToDebt = toggleQuick(cq("club-debt"), TODAY, switchedToRich);
+    expect(switchedToDebt).toEqual([{ field: "balance", op: "lte", value: -1 }]);
+  });
+
+  it("makes My team and Exclude my team mutually exclusive", () => {
+    const mine = toggleQuick(q("mine"), TODAY, []);
+    const excluded = toggleQuick(q("exclude-my-team"), TODAY, mine);
+    expect(excluded).toEqual([{ field: "club_uid", op: "ne", value: 100 }]);
+    expect(isActive(q("mine"), TODAY, excluded)).toBe(false);
+    expect(isActive(q("exclude-my-team"), TODAY, excluded)).toBe(true);
+    const backToMine = toggleQuick(q("mine"), TODAY, excluded);
+    expect(backToMine).toEqual([{ field: "club_uid", op: "eq", value: 100 }]);
   });
 });
 

@@ -3,6 +3,7 @@
 
 import type { Filter } from "../bindings";
 import { filterToToggles, LISTING_FIELD, togglesToFilter, type Toggle } from "./listing";
+import { convert, DEFAULT_MONEY, type MoneySetting } from "./money";
 
 /** What a quick filter may depend on. */
 export interface QuickContext {
@@ -10,6 +11,33 @@ export interface QuickContext {
   today: string;
   /** The club the save’s manager works for, from the latest scan; null when it is not known. */
   myClubUid: number | null;
+  /** Display currency for money-based quick filters; defaults to app default when omitted. */
+  money?: MoneySetting;
+}
+
+/**
+ * Converts a GBP anchor amount into the user's display currency, snaps it to a clean 1–2–5 round
+ * figure (e.g. €50M, £50M, $50M, ¥10B), and returns the equivalent whole pounds so the filter chip
+ * reads cleanly without odd exchange-rate decimals.
+ */
+export function niceMoneyPounds(gbp: number, money: MoneySetting = DEFAULT_MONEY): number {
+  if (gbp === 0) return 0;
+  const rate = convert(1, money);
+  if (rate === 1) return Math.round(gbp);
+  const raw = Math.abs(gbp * rate);
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const candidates = [1, 2, 5, 10].map((k) => k * mag);
+  let best = candidates[0];
+  let bestDist = Math.abs(Math.log(raw / best));
+  for (const c of candidates.slice(1)) {
+    const d = Math.abs(Math.log(raw / c));
+    if (d < bestDist) {
+      best = c;
+      bestDist = d;
+    }
+  }
+  const signed = gbp < 0 ? -best : best;
+  return Math.round(signed / rate);
 }
 
 export interface QuickFilter {
@@ -194,6 +222,50 @@ export const STAFF_QUICK_FILTERS: QuickFilter[] = [
   },
 ];
 
+/** The clubs list's quick filters: Vacant manager, Youth factories, Loan destinations, In debt, and Cash rich. */
+export const CLUB_QUICK_FILTERS: QuickFilter[] = [
+  {
+    id: "club-vacant",
+    label: "Vacant manager",
+    hint: "Clubs with at least 15 first-team players and no head coach",
+    filters: () => [
+      { field: "has_head_coach", op: "eq", value: false },
+      { field: "first_team_players", op: "gte", value: 15 },
+    ],
+  },
+  {
+    id: "club-youth",
+    label: "Youth factories",
+    hint: "Clubs with Good+ youth recruitment and academy coaching, and Great+ youth facilities",
+    filters: () => [
+      { field: "youth_recruitment", op: "gte", value: 15 },
+      { field: "academy_coaching", op: "gte", value: 14 },
+      { field: "youth_facilities", op: "gte", value: 14 },
+    ],
+  },
+  {
+    id: "club-loan",
+    label: "Loan destinations",
+    hint: "Professional clubs with Excellent or better training facilities",
+    filters: () => [
+      { field: "training_facilities", op: "gte", value: 16 },
+      { field: "professional_status", op: "eq", value: 1 },
+    ],
+  },
+  {
+    id: "club-debt",
+    label: "In debt",
+    hint: "Clubs with a negative balance (more likely to sell players cheaply)",
+    filters: () => [{ field: "balance", op: "lte", value: -1 }],
+  },
+  {
+    id: "club-rich",
+    label: "Cash rich",
+    hint: "Clubs with a large positive balance (e.g. £50M / €50M or more)",
+    filters: (c) => [{ field: "balance", op: "gte", value: niceMoneyPounds(50_000_000, c.money) }],
+  },
+];
+
 const same = (a: Filter, b: Filter) =>
   a.field === b.field && a.op === b.op && JSON.stringify(a.value) === JSON.stringify(b.value);
 
@@ -254,6 +326,22 @@ const LISTING_QUICK: Record<string, Toggle> = {
   listed: "transfer",
   loan: "loan",
 };
+
+/** Quick filters that contradict each other: turning one on turns its opposite off. */
+const OPPOSITE_QUICK: Record<string, string> = {
+  mine: "exclude-my-team",
+  "exclude-my-team": "mine",
+  "club-debt": "club-rich",
+  "club-rich": "club-debt",
+};
+
+function findQuick(id: string): QuickFilter | undefined {
+  return (
+    QUICK_FILTERS.find((q) => q.id === id) ??
+    STAFF_QUICK_FILTERS.find((q) => q.id === id) ??
+    CLUB_QUICK_FILTERS.find((q) => q.id === id)
+  );
+}
 
 /** Whether a quick filter can be used now. */
 export const isAvailable = (q: QuickFilter, ctx: QuickContext): boolean => q.filters(ctx) !== null;
@@ -320,6 +408,10 @@ export function toggleQuick(
   const wanted = q.filters(ctx);
   if (wanted === null) return current;
   if (isActive(q, ctx, current)) return current.filter((c) => !wanted.some((f) => same(c, f)));
-  const kept = current.filter((c) => !wanted.some((f) => f.field === c.field && f.op === c.op));
+  const oppId = OPPOSITE_QUICK[q.id];
+  const oppWanted = oppId ? (findQuick(oppId)?.filters(ctx) ?? []) : [];
+  const kept = current.filter(
+    (c) => !wanted.some((f) => f.field === c.field && f.op === c.op) && !oppWanted.some((f) => same(c, f)),
+  );
   return [...kept, ...wanted];
 }
