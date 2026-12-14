@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from "react";
 import type { ClubRow, LeagueBenchmark, SquadView, StaffSquadView } from "../bindings";
 import { Badge } from "./Badge";
+import { CompareTrayBar } from "./CompareTray";
 import { LEVEL_KIND, levelWord, reputationLevelWord } from "../lib/clubLevels";
 import { useApp } from "../lib/context";
 import { formatWage } from "../lib/money";
@@ -176,6 +177,9 @@ export function SquadHeader({
               </button>
             ))}
           </div>
+          <span className="list-spacer">
+            <CompareTrayBar />
+          </span>
           <div className="squad-judge">
             <span>Judge by</span>
             <div

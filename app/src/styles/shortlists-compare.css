@@ -568,14 +568,16 @@ table.list td .star:focus-visible {
   column-gap: 16px;
 }
 
-.list-meta.scoped .list-spacer:empty {
+.list-meta.scoped .list-spacer:empty,
+.sl-head .list-spacer:empty {
   display: none;
 }
 
-.list-meta.scoped .list-spacer {
+.list-meta.scoped .list-spacer,
+.sl-head .list-spacer {
   grid-column: 1 / -1;
   grid-row: 2;
-  justify-self: start;
+  justify-self: center;
   margin-top: 6px;
 }
 
@@ -1094,6 +1096,7 @@ table.list td .row-check:focus-visible,
   display: flex;
   align-items: center;
   gap: 8px;
+  width: fit-content;
   min-width: 0;
   max-width: 100%;
   padding: 3px 5px 3px 14px;
@@ -1123,9 +1126,17 @@ table.list td .row-check:focus-visible,
 
 .cmp-tray-count {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-family: var(--font-display);
   font-size: var(--text-lg);
   letter-spacing: 0.04em;
+  color: var(--text);
+}
+
+.cmp-tray-count svg {
+  color: var(--accent);
 }
 
 .cmp-tray-list {
@@ -1143,12 +1154,30 @@ table.list td .row-check:focus-visible,
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 1px 2px 1px 10px;
+  gap: 4px;
+  padding: 2px 3px 2px 3px;
   border-radius: var(--radius-pill);
   background: var(--accent-soft);
   font-size: var(--text-base);
   animation: chip-in 140ms var(--ease-out) both;
+}
+
+.cmp-tray-item .row-photo {
+  width: 20px;
+  height: 20px;
+  margin-right: 0;
+}
+
+.cmp-tray-item .row-initials {
+  font-size: 9.5px;
+}
+
+.cmp-tray-clear {
+  color: var(--muted);
+}
+
+.cmp-tray-clear:hover {
+  color: var(--bad);
 }
 
 .cmp-tray-name {

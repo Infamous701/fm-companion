@@ -4,7 +4,6 @@ import { ListBadge, ListPhoto } from "../components/Badge";
 import { NoClubState } from "../components/NoClubState";
 import { BetterOptions } from "../components/BetterOptions";
 import { CompareButton } from "../components/CompareButton";
-import { CompareTrayBar } from "../components/CompareTray";
 import { Dropdown } from "../components/Dropdown";
 import { Drawer } from "../components/Drawer";
 import { InjuryTag } from "../components/InjuryTag";
@@ -529,9 +528,6 @@ export function Squad({ active = true, onBrowseClubs }: { active?: boolean; onBr
           />
         </div>
       )}
-      <div className="squad-tray-wrap">
-        <CompareTrayBar />
-      </div>
       {analysisVisited && (
         <div
           id="squad-panel-analysis"

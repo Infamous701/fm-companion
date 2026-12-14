@@ -160,8 +160,12 @@ export function Shortlists() {
       <div className="sl-main">
         {nobody ? (
           <>
-            <div className="sl-head">{lead}</div>
-            <CompareTrayBar />
+            <div className="sl-head">
+              {lead}
+              <span className="list-spacer">
+                <CompareTrayBar />
+              </span>
+            </div>
             <div className="sl-empty" data-refresh={emptyRefresh}>
               {list ? (
                 <>

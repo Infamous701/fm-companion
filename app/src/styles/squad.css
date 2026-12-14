@@ -252,28 +252,6 @@
 .squad-metric-value {
   font-size: var(--text-base);
 }
-.squad-tray-wrap {
-  position: fixed;
-  left: 50%;
-  bottom: 18px;
-  transform: translateX(-50%);
-  z-index: var(--z-tray);
-  max-width: calc(100vw - 32px);
-  pointer-events: none;
-}
-.squad-tray-wrap > * {
-  pointer-events: auto;
-}
-.squad-tray-wrap:empty {
-  display: none;
-}
-.squad-tray-wrap .cmp-tray {
-  padding: 5px 8px 5px 16px;
-  border-radius: var(--radius-pill);
-  background: var(--raised);
-  border-color: var(--accent);
-  animation: tray-up var(--dur-med) var(--ease-out) both;
-}
 .squad-table tbody tr {
   transition: background-color 90ms var(--ease-out);
 }
