@@ -208,6 +208,25 @@ describe("quick filters", () => {
     expect(cq("club-rich").filters({ ...TODAY, money: gbp })).toEqual([{ field: "balance", op: "gte", value: 50_000_000 }]);
     const jpy: MoneySetting = { ...DEFAULT_MONEY, currency: "JPY" };
     expect(formatMoney(niceMoneyPounds(50_000_000, jpy), jpy)).toBe("¥10B");
+
+    // In debt and Cash rich are mutually exclusive
+    const debt = toggleQuick(cq("club-debt"), TODAY, []);
+    const switchedToRich = toggleQuick(cq("club-rich"), TODAY, debt);
+    expect(switchedToRich).toEqual(eurRich);
+    expect(isActive(cq("club-debt"), TODAY, switchedToRich)).toBe(false);
+    expect(isActive(cq("club-rich"), TODAY, switchedToRich)).toBe(true);
+    const switchedToDebt = toggleQuick(cq("club-debt"), TODAY, switchedToRich);
+    expect(switchedToDebt).toEqual([{ field: "balance", op: "lte", value: -1 }]);
+  });
+
+  it("makes My team and Exclude my team mutually exclusive", () => {
+    const mine = toggleQuick(q("mine"), TODAY, []);
+    const excluded = toggleQuick(q("exclude-my-team"), TODAY, mine);
+    expect(excluded).toEqual([{ field: "club_uid", op: "ne", value: 100 }]);
+    expect(isActive(q("mine"), TODAY, excluded)).toBe(false);
+    expect(isActive(q("exclude-my-team"), TODAY, excluded)).toBe(true);
+    const backToMine = toggleQuick(q("mine"), TODAY, excluded);
+    expect(backToMine).toEqual([{ field: "club_uid", op: "eq", value: 100 }]);
   });
 });
 

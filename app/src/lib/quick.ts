@@ -327,6 +327,22 @@ const LISTING_QUICK: Record<string, Toggle> = {
   loan: "loan",
 };
 
+/** Quick filters that contradict each other: turning one on turns its opposite off. */
+const OPPOSITE_QUICK: Record<string, string> = {
+  mine: "exclude-my-team",
+  "exclude-my-team": "mine",
+  "club-debt": "club-rich",
+  "club-rich": "club-debt",
+};
+
+function findQuick(id: string): QuickFilter | undefined {
+  return (
+    QUICK_FILTERS.find((q) => q.id === id) ??
+    STAFF_QUICK_FILTERS.find((q) => q.id === id) ??
+    CLUB_QUICK_FILTERS.find((q) => q.id === id)
+  );
+}
+
 /** Whether a quick filter can be used now. */
 export const isAvailable = (q: QuickFilter, ctx: QuickContext): boolean => q.filters(ctx) !== null;
 
@@ -392,6 +408,10 @@ export function toggleQuick(
   const wanted = q.filters(ctx);
   if (wanted === null) return current;
   if (isActive(q, ctx, current)) return current.filter((c) => !wanted.some((f) => same(c, f)));
-  const kept = current.filter((c) => !wanted.some((f) => f.field === c.field && f.op === c.op));
+  const oppId = OPPOSITE_QUICK[q.id];
+  const oppWanted = oppId ? (findQuick(oppId)?.filters(ctx) ?? []) : [];
+  const kept = current.filter(
+    (c) => !wanted.some((f) => f.field === c.field && f.op === c.op) && !oppWanted.some((f) => same(c, f)),
+  );
   return [...kept, ...wanted];
 }
