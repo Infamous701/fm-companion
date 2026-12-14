@@ -1172,12 +1172,16 @@ table.list td .row-check:focus-visible,
   font-size: 9.5px;
 }
 
-.cmp-tray-clear {
-  color: var(--muted);
+.cmp-tray .btn.cmp-tray-clear {
+  color: var(--bad);
+  background: var(--bad-bg);
+  border-color: color-mix(in srgb, var(--bad) 35%, transparent);
 }
 
-.cmp-tray-clear:hover {
+.cmp-tray .btn.cmp-tray-clear:hover:not(:disabled) {
   color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 22%, transparent);
+  border-color: var(--bad);
 }
 
 .cmp-tray-name {
