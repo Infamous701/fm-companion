@@ -9,6 +9,6 @@ imageAlt: "Four young wingers compared side by side: an attribute shape chart, a
 ---
 
 - Tick people in any list, or add them to the compare tray from their profile.
-- Summary, best roles, every attribute group, traits and positions, with the best in each row highlighted and the weakest in red.
+- Summary, best roles, colour-coded positions, every attribute group and traits, with the best in each row highlighted and the weakest in red.
 - Click a row's label to order everyone by it.
 - Switch to PA to compare what young players could become.

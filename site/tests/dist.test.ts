@@ -153,7 +153,7 @@ describe.skipIf(!built)("home page and FAQ", () => {
     for (const q of FAQ_QUESTIONS) expect(headings).toContain(q);
   });
 
-  it("says the app reads save and game files but never changes them (it does read the .fm save and stats file)", () => {
+  it("says the app reads game files but never changes them (it does read the stats file)", () => {
     const safe = (html("faq/index.html").split('id="safe"')[1]?.split("</section>")[0] ?? "").replace(/\s+/g, " ");
     expect(safe).not.toMatch(/never touches/);
     expect(safe).toMatch(/never changes your save files or any game file/);
