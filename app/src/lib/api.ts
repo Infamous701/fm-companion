@@ -171,6 +171,8 @@ export const api = {
   gameRunning: () => call<boolean>("game_running"),
   /** Opens the project's issues (only those) in the browser. */
   openIssues: (url: string) => call<void>("open_issues", { url }),
+  /** Opens the project's Ko-fi support page in the browser. */
+  openSupport: () => call<void>("open_support"),
   /** The newer version the website offers, or null when this is the newest. */
   updateCheck: () => call<UpdateInfo | null>("update_check"),
   /** Downloads, checks and installs the newer version; the app then closes and the new one starts. False when nothing was newer. */

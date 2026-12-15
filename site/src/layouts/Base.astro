@@ -1,7 +1,7 @@
 ---
 /** Every page's frame: head, header with the main links, footer with feedback links, credits and the disclaimer. */
 import "../styles/site.css";
-import { SOURCE_URL, feedbackUrl } from "../lib/links";
+import { SOURCE_URL, SUPPORT_URL, feedbackUrl } from "../lib/links";
 
 interface Props {
   title: string;
@@ -69,6 +69,7 @@ const pageTitle = title === "FM Companion" ? title : `${title} · FM Companion`;
           <a href="/changelog">What's new</a>
           <a href="/faq">FAQ</a>
           <a href={SOURCE_URL}>Source code</a>
+          <a href={SUPPORT_URL}>Support on Ko-fi</a>
         </div>
         <h2>Credits</h2>
         <ul>

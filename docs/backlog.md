@@ -3,7 +3,7 @@
 What is open: wanted and not built, bugs, unchecked, parked, or decided against. Finished work is not kept here (see
 git history and `CLAUDE.md`). Detail lives in the linked docs; each entry here is a line or two.
 
-Last updated 2026-12-14 (added Similar Players role ratings to post-release backlog).
+Last updated 2026-12-15 (added Ko-fi support link across app, website, and repo).
 
 **Format:** **Title** (size) — what is needed. → where the detail is. Sizes are rough: **S** an hour or two, **M** a
 day or so, **L** several days.
@@ -115,7 +115,6 @@ Ranked. Pick from the top.
   needs two signed releases on the site. Not built: release notes in the banner beyond the changelog link.
 - **New layouts after a game patch** (M then L) — first every layout embedded in the exe with the updater; then
   signed layout downloads from within the app. → `docs/release-plan.md`, "Getting a new layout to users"
-- **Ko-fi support link** (S) — in Settings / About or the start screen.
 
 ## 3. Bugs and minors
 

@@ -5,6 +5,7 @@ import StickyNote from "../components/StickyNote.astro";
 import { Image } from "astro:assets";
 import icon from "../assets/fmc-icon.png";
 import { downloadHref, downloadOffer, formatSize, loadDownloads, loadReleases, olderReleases } from "../lib/releases";
+import { SUPPORT_URL } from "../lib/links";
 
 const releases = loadReleases();
 const downloads = loadDownloads();
@@ -64,6 +65,14 @@ const older = olderReleases(releases, latest).filter((r) => downloads[r.version]
         <li>Windows 10 or 11.</li>
         <li>Football Manager 27 with a save loaded{latest ? ` (this version reads ${latest.fm})` : ""}.</li>
       </ul>
+    </section>
+
+    <section>
+      <h2>Support</h2>
+      <p>
+        FM Companion is free and open source, and every feature stays free. If it has helped your save — or you'd like
+        to help cover Windows code signing and ongoing FM updates — you can <a href={SUPPORT_URL}>support it on Ko-fi</a>.
+      </p>
     </section>
 
     {older.length > 0 && (

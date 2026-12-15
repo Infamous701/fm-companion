@@ -4,6 +4,9 @@ export const REPO = "Infamous701/fm-companion";
 /** The code repo's home page on GitHub. */
 export const SOURCE_URL = `https://github.com/${REPO}`;
 
+/** The project's Ko-fi support page. */
+export const SUPPORT_URL = "https://ko-fi.com/manosankardev";
+
 const TEMPLATES = { bug: "bug_report.yml", feature: "feature_request.yml" } as const;
 
 /** The GitHub issue form for a bug report or a feature request. */
