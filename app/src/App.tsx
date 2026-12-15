@@ -11,6 +11,7 @@ import { CloseConfirm } from "./components/CloseConfirm";
 import { describeScan } from "./lib/scanBar";
 import { VersionBanner } from "./components/VersionBanner";
 import { ManagerBanner } from "./components/ManagerBanner";
+import { SaveRenameBanner } from "./components/SaveRenameBanner";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { updates } from "./lib/appUpdates";
 import { loadAutoCheck, shouldCheckAtStart } from "./lib/updates";
@@ -135,6 +136,8 @@ function Shell() {
       <TopBar view={view} onView={onView} theme={theme} onTheme={setTheme} onRequest={onSearch} />
 
       <UpdateBanner />
+
+      <SaveRenameBanner />
 
       {problem?.tone === "problem" && (
         <div className="banner" role="alert">

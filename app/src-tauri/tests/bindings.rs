@@ -31,6 +31,8 @@ fn generate() -> String {
         PlaceHit::decl(&cfg),
         DbSummary::decl(&cfg),
         ScanInfo::decl(&cfg),
+        SaveRenameMatch::decl(&cfg),
+        SaveOverview::decl(&cfg),
         // queries and lists
         Subject::decl(&cfg),
         Suggested::decl(&cfg),
