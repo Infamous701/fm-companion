@@ -24,4 +24,24 @@
   --shade: rgba(0, 0, 0, 0.45);
   --shadow: 3px 4px 0 rgba(0, 0, 0, 0.35);
   --shadow-deep: 0 18px 40px rgba(0, 0, 0, 0.5);
+
+  /* App theme swatch preview colours (used by ThemeShowcase). */
+  --sw-board-bg: #0a1714;
+  --sw-board-surface: #11241f;
+  --sw-board-accent: #ffd75e;
+  --sw-void-bg: #08090b;
+  --sw-void-surface: #121418;
+  --sw-void-accent: #cbd5e1;
+  --sw-frost-bg: #090b0f;
+  --sw-frost-surface: #12161e;
+  --sw-frost-accent: #7aa8f8;
+  --sw-whiteboard-bg: #f4f6f5;
+  --sw-whiteboard-surface: #ffffff;
+  --sw-whiteboard-accent: #945d00;
+  --sw-sand-bg: #f6f2ea;
+  --sw-sand-surface: #fcfaf6;
+  --sw-sand-accent: #3d342b;
+  --sw-turf-bg: #f6f7f5;
+  --sw-turf-surface: #ffffff;
+  --sw-turf-accent: #1b6e3a;
 }

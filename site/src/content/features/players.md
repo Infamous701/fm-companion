@@ -16,4 +16,4 @@ more:
 - A filter panel beside the list, with sections for every attribute, position (on a pitch), contract, value, wage, reputation, traits, injuries, internationals and season stats.
 - Filter by how well a player fits a role, now, in three years or at his potential.
 - Choose, move and resize columns, sort by anything, and save the views you use.
-- Money in your currency, wages per week, month or year.
+- Money in ten currencies, wages per week, month or year, plus estimated values for Not For Sale players.

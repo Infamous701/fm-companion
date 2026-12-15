@@ -153,7 +153,7 @@ describe.skipIf(!built)("home page and FAQ", () => {
     for (const q of FAQ_QUESTIONS) expect(headings).toContain(q);
   });
 
-  it("says the app reads save and game files but never changes them (it does read the .fm save and stats file)", () => {
+  it("says the app reads game files but never changes them (it does read the stats file)", () => {
     const safe = (html("faq/index.html").split('id="safe"')[1]?.split("</section>")[0] ?? "").replace(/\s+/g, " ");
     expect(safe).not.toMatch(/never touches/);
     expect(safe).toMatch(/never changes your save files or any game file/);
@@ -262,5 +262,17 @@ describe.skipIf(!built)("icons", () => {
 
   it("shows the full icon on the download page", () => {
     expect(html("download/index.html")).toMatch(/<img[^>]*alt="FM Companion icon"/);
+  });
+
+  it("shows the interactive theme showcase on the home and features pages", () => {
+    for (const page of ["index.html", "features/index.html"]) {
+      const text = html(page);
+      expect(text, page).toContain("data-theme-showcase");
+      for (const label of ["Tactics Board", "Void", "Frost", "Whiteboard Gold", "Warm Paper", "Daylight Pitch"]) {
+        expect(text, `${page}: ${label}`).toContain(label);
+      }
+      expect(text.match(/role="tab"/g)?.length).toBe(6);
+      expect(text.match(/role="tabpanel"/g)?.length).toBe(6);
+    }
   });
 });

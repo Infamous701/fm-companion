@@ -5,6 +5,7 @@ import DownloadButton from "../components/DownloadButton.astro";
 import SafetyStrip from "../components/SafetyStrip.astro";
 import FeatureSection from "../components/FeatureSection.astro";
 import ChalkPitch from "../components/ChalkPitch.astro";
+import ThemeShowcase from "../components/ThemeShowcase.astro";
 
 const highlights = (await getCollection("features", (f) => f.data.highlight)).sort((a, b) => a.data.order - b.data.order);
 const rendered = await Promise.all(highlights.map(async (f) => ({ f, Content: (await render(f)).Content })));
@@ -35,6 +36,8 @@ const rendered = await Promise.all(highlights.map(async (f) => ({ f, Content: (a
         <Content />
       </FeatureSection>
     ))}
+
+    <ThemeShowcase id="themes" />
 
     <section class="closing">
       <p class="hand">your move, gaffer.</p>

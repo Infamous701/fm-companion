@@ -1,0 +1,220 @@
+---
+/** Interactive theme swatch switcher: one taped Squad Overview screenshot that swaps cleanly between
+    six curated dark and light themes from the app. Zero external libraries; tiny inline script. */
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+import boardImg from "../assets/screens/squad-overview.png";
+import voidImg from "../assets/screens/theme-void.png";
+import frostImg from "../assets/screens/theme-frost.png";
+import whiteboardImg from "../assets/screens/light-squad-overview.png";
+import sandImg from "../assets/screens/theme-sand.png";
+import turfImg from "../assets/screens/theme-turf.png";
+
+interface Props {
+  id?: string;
+}
+
+const { id = "themes" } = Astro.props;
+
+interface ThemeItem {
+  id: string;
+  label: string;
+  hint: string;
+  group: "dark" | "light";
+  image: ImageMetadata;
+  alt: string;
+}
+
+const THEMES: ThemeItem[] = [
+  {
+    id: "board",
+    label: "Tactics Board",
+    hint: "Chalkboard & wood",
+    group: "dark",
+    image: boardImg,
+    alt: "FM Companion Squad Overview in the Tactics Board dark theme: chalkboard green surfaces with chalk-gold accents.",
+  },
+  {
+    id: "void",
+    label: "Void",
+    hint: "Default stealth",
+    group: "dark",
+    image: voidImg,
+    alt: "FM Companion Squad Overview in the Void dark theme: near-black charcoal surfaces with a quiet silver accent.",
+  },
+  {
+    id: "frost",
+    label: "Frost",
+    hint: "Charcoal & ice blue",
+    group: "dark",
+    image: frostImg,
+    alt: "FM Companion Squad Overview in the Frost dark theme: cool slate-charcoal panels with a steel-blue accent.",
+  },
+  {
+    id: "whiteboard",
+    label: "Whiteboard Gold",
+    hint: "Dry-erase & wood",
+    group: "light",
+    image: whiteboardImg,
+    alt: "FM Companion Squad Overview in the Whiteboard Gold light theme: crisp dry-erase white with ochre-gold accents.",
+  },
+  {
+    id: "sand",
+    label: "Warm Paper",
+    hint: "Editorial cream",
+    group: "light",
+    image: sandImg,
+    alt: "FM Companion Squad Overview in the Warm Paper light theme: soft newsprint cream with espresso ink.",
+  },
+  {
+    id: "turf",
+    label: "Daylight Pitch",
+    hint: "Chalk & turf",
+    group: "light",
+    image: turfImg,
+    alt: "FM Companion Squad Overview in the Daylight Pitch light theme: crisp off-white surfaces with a turf-green accent.",
+  },
+];
+
+const DARK = THEMES.filter((t) => t.group === "dark");
+const LIGHT = THEMES.filter((t) => t.group === "light");
+---
+
+<section class="theme-showcase" id={id} data-theme-showcase>
+  <div class="theme-showcase-head">
+    <p class="hand">pick your board:</p>
+    <h2 class="chalk-h">Twelve themes, dark and light</h2>
+    <p class="theme-showcase-sub">
+      Click any swatch below to preview how the app switches look — six dark, six light, or pair one of each with
+      <strong>System (Auto)</strong>.
+    </p>
+  </div>
+
+  <div class="theme-controls" role="tablist" aria-label="Preview app themes">
+    <div class="theme-group">
+      <span class="theme-group-label" aria-hidden="true">Dark</span>
+      <div class="theme-swatches">
+        {DARK.map((t, i) => (
+          <button
+            type="button"
+            role="tab"
+            id={`${id}-tab-${t.id}`}
+            aria-controls={`${id}-panel-${t.id}`}
+            aria-selected={i === 0 ? "true" : "false"}
+            tabindex={i === 0 ? 0 : -1}
+            class:list={["theme-pill", { active: i === 0 }]}
+            data-theme-pick={t.id}
+            data-theme-label={t.label}
+            data-theme-hint={t.hint}
+          >
+            <span class={`swatch-chip sw-${t.id}`} aria-hidden="true">
+              <span class="swatch-bar"></span>
+            </span>
+            <span class="theme-pill-name">{t.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+    <div class="theme-group">
+      <span class="theme-group-label" aria-hidden="true">Light</span>
+      <div class="theme-swatches">
+        {LIGHT.map((t) => (
+          <button
+            type="button"
+            role="tab"
+            id={`${id}-tab-${t.id}`}
+            aria-controls={`${id}-panel-${t.id}`}
+            aria-selected="false"
+            tabindex={-1}
+            class="theme-pill"
+            data-theme-pick={t.id}
+            data-theme-label={t.label}
+            data-theme-hint={t.hint}
+          >
+            <span class={`swatch-chip sw-${t.id}`} aria-hidden="true">
+              <span class="swatch-bar"></span>
+            </span>
+            <span class="theme-pill-name">{t.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  </div>
+
+  <figure class="pinned pinned-shot theme-frame">
+    <span class="tape" aria-hidden="true"></span>
+    <div class="theme-stage">
+      {THEMES.map((t, i) => (
+        <div
+          id={`${id}-panel-${t.id}`}
+          role="tabpanel"
+          aria-labelledby={`${id}-tab-${t.id}`}
+          class:list={["theme-slide", { active: i === 0 }]}
+          data-theme-panel={t.id}
+          hidden={i !== 0}
+        >
+          <Image
+            src={t.image}
+            alt={t.alt}
+            widths={[640, 1200, 1800]}
+            sizes="(min-width: 1120px) 1040px, 95vw"
+            loading={i === 0 ? "eager" : "lazy"}
+          />
+        </div>
+      ))}
+    </div>
+    <figcaption class="theme-caption">
+      <span class="theme-caption-name" data-theme-caption-name>{THEMES[0].label}</span>
+      <span class="theme-caption-dot" aria-hidden="true">·</span>
+      <span class="theme-caption-hint" data-theme-caption-hint>{THEMES[0].hint}</span>
+    </figcaption>
+  </figure>
+</section>
+
+<script is:inline>
+  (() => {
+    for (const root of document.querySelectorAll("[data-theme-showcase]")) {
+      if (root.dataset.wired) continue;
+      root.dataset.wired = "1";
+      const tabs = [...root.querySelectorAll("[data-theme-pick]")];
+      const panels = [...root.querySelectorAll("[data-theme-panel]")];
+      const capName = root.querySelector("[data-theme-caption-name]");
+      const capHint = root.querySelector("[data-theme-caption-hint]");
+
+      const select = (id, focus) => {
+        for (const tab of tabs) {
+          const on = tab.dataset.themePick === id;
+          tab.classList.toggle("active", on);
+          tab.setAttribute("aria-selected", on ? "true" : "false");
+          tab.tabIndex = on ? 0 : -1;
+          if (on) {
+            if (capName) capName.textContent = tab.dataset.themeLabel || "";
+            if (capHint) capHint.textContent = tab.dataset.themeHint || "";
+            if (focus) tab.focus();
+          }
+        }
+        for (const panel of panels) {
+          const on = panel.dataset.themePanel === id;
+          panel.classList.toggle("active", on);
+          panel.hidden = !on;
+        }
+      };
+
+      for (const tab of tabs) {
+        tab.addEventListener("click", () => select(tab.dataset.themePick, false));
+        tab.addEventListener("keydown", (e) => {
+          const i = tabs.indexOf(tab);
+          let next = -1;
+          if (e.key === "ArrowRight") next = (i + 1) % tabs.length;
+          else if (e.key === "ArrowLeft") next = (i - 1 + tabs.length) % tabs.length;
+          else if (e.key === "Home") next = 0;
+          else if (e.key === "End") next = tabs.length - 1;
+          if (next >= 0) {
+            e.preventDefault();
+            select(tabs[next].dataset.themePick, true);
+          }
+        });
+      }
+    }
+  })();
+</script>
