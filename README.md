@@ -11,7 +11,7 @@ game. It never changes the game.
 [Request a feature](https://github.com/Infamous701/fm-companion/issues/new?template=feature_request.yml) ·
 [Support on Ko-fi](https://ko-fi.com/manosankardev)
 
-Free and open source. Windows 10/11, Football Manager 27. In public beta: 0.9.0-beta.2 reads FM27 27.0 to 27.2.
+Free and open source. Windows 10/11, Football Manager 27. In public beta: 0.9.0-beta.3 reads FM27 27.0 to 27.2.
 
 ![The Players list filtered to PA 150 or more, age 21 or under and best position ST or AML, with photos, badges and flags, and the filter panel open beside it.](site/src/assets/screens/showcase-photos.png)
 
