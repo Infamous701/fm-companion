@@ -96,7 +96,7 @@ cd app && npm install && npm run tauri dev
 - `CLAUDE.md`: the detailed current state and the commands.
 - `site/`: the website, an Astro static site.
 
-Supported now: FM27 27.0 to 27.2 on Windows (database schema v36). Mac support and "Open in FM" are parked.
+Supported now: FM27 27.0 to 27.2 on Windows (database schema v39). Mac support and "Open in FM" are parked.
 
 ## Credits
 
