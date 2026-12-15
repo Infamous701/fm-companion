@@ -20,7 +20,7 @@ import { radioGroupKeyDown } from "../lib/tabs";
 import { updates } from "../lib/appUpdates";
 import { loadAutoCheck, saveAutoCheck, statusText, useUpdateState } from "../lib/updates";
 import type { ThemePrefs } from "../lib/theme";
-import { AppearancePageIcon, CloseIcon, FemaleIcon, GeneralPageIcon, HelpPageIcon, MaleIcon } from "./Icons";
+import { AppearancePageIcon, CloseIcon, FemaleIcon, GeneralPageIcon, HelpPageIcon, MaleIcon, SupportIcon } from "./Icons";
 import { Dropdown } from "./Dropdown";
 import { Modal } from "./Modal";
 import { PhotosCard } from "./PhotosCard";
@@ -225,6 +225,7 @@ function UpdatesGroup() {
  */
 function HelpPage({ diag }: { diag: Diagnostics | null }) {
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
+  const [supportErr, setSupportErr] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [notices, setNotices] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -299,6 +300,27 @@ function HelpPage({ diag }: { diag: Diagnostics | null }) {
         <Fact title="Game">{diag ? gameLine(diag.game_version, diag.layout_exact) : "…"}</Fact>
         <Fact title="Credits">Game offsets from FMSuperScout (MIT) and tdg6661; role attributes after edgardavids8 on sortitoutsi.net.</Fact>
         <Fact title="Licence">Free and open source under the MIT licence. Not affiliated with Sports Interactive or SEGA.</Fact>
+        <Row
+          title="Support FM Companion"
+          hint="Free and open source. Buy me a coffee on Ko-fi if it's helped your save."
+          detail="Opens ko-fi.com/manosankardev in your browser. Every feature stays free and open source."
+        >
+          <button
+            type="button"
+            className="btn"
+            onClick={async () => {
+              setSupportErr(null);
+              try {
+                await api.openSupport();
+              } catch (e) {
+                setSupportErr(e instanceof Error ? e.message : String(e));
+              }
+            }}
+          >
+            <SupportIcon />
+            Support on Ko-fi
+          </button>
+        </Row>
         <div className="set-row set-row-stack">
           <details
             className="set-diag"
@@ -313,6 +335,9 @@ function HelpPage({ diag }: { diag: Diagnostics | null }) {
           </details>
         </div>
       </Group>
+      <p className="set-note bad" role="status" aria-live="polite">
+        {supportErr}
+      </p>
     </>
   );
 }
@@ -350,9 +375,21 @@ export function SettingsDialog({ theme, onTheme, onClose }: { theme: ThemePrefs;
           <div className="modal-bar">
             <h2>Settings</h2>
             <span className="spacer" />
-            <button className="btn quiet icon" onClick={close} aria-label="Close the settings" title="Esc to close">
-              <CloseIcon />
-            </button>
+            <div className="set-bar-actions">
+              <button
+                type="button"
+                className="btn quiet set-bar-support"
+                onClick={() => void api.openSupport().catch(() => {})}
+                title="Support FM Companion on Ko-fi (ko-fi.com/manosankardev)"
+              >
+                <SupportIcon />
+                Support on Ko-fi
+              </button>
+              <span className="set-bar-sep" aria-hidden="true" />
+              <button className="btn quiet icon" onClick={close} aria-label="Close the settings" title="Esc to close">
+                <CloseIcon />
+              </button>
+            </div>
           </div>
           <div className="set-layout">
             <nav className="set-nav">

@@ -10,8 +10,11 @@ use ts_rs::TS;
 /// How many of the log's last lines go in the report.
 pub const LOG_LINES: usize = 60;
 
-/// The only address the app opens a browser at: the issues of the public code repo, where bug reports go.
+/// The issues page of the public code repo, where bug reports go (`open_issues` allows only this prefix).
 pub const ISSUES_URL: &str = "https://github.com/Infamous701/fm-companion/issues/";
+
+/// The project's Ko-fi support page (`open_support` opens this fixed address).
+pub const SUPPORT_URL: &str = "https://ko-fi.com/manosankardev";
 
 #[derive(Debug, Clone, Serialize, TS)]
 pub struct Diagnostics {
@@ -287,5 +290,7 @@ mod tests {
         assert!(!may_open("https://example.com/"));
         assert!(!may_open("https://github.com/Infamous701/fm-companion/issues/new\" & calc"));
         assert!(!may_open("http://github.com/Infamous701/fm-companion/issues/"));
+        assert!(!may_open(SUPPORT_URL));
+        assert!(SUPPORT_URL.starts_with("https://ko-fi.com/"));
     }
 }

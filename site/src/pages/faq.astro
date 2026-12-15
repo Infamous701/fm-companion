@@ -1,6 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
-import { feedbackUrl } from "../lib/links";
+import { SUPPORT_URL, feedbackUrl } from "../lib/links";
 ---
 
 <Base title="FAQ" description="Is FM Companion safe, why Windows warns on install, what happens after a game update, and more.">
@@ -74,6 +74,15 @@ import { feedbackUrl } from "../lib/links";
         Use the <a href={feedbackUrl("bug")}>bug report form</a> on GitHub (a free GitHub account is needed). Say which
         version of the app and of FM you use, and what happened. Reports are public, so don't paste personal details.
         You can also <a href={feedbackUrl("feature")}>request a feature</a>.
+      </p>
+    </section>
+
+    <section id="free">
+      <h2 class="chalk-h">Is it free? How can I support it?</h2>
+      <p>
+        Yes — FM Companion is free and open source under the MIT licence, with no accounts or paywalled features. If it
+        has been useful in your save and you'd like to help cover costs like Windows code signing, you can
+        <a href={SUPPORT_URL}>buy me a coffee on Ko-fi</a>.
       </p>
     </section>
   </div>

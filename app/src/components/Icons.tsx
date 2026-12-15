@@ -25,6 +25,7 @@ import {
   RotateCcw,
   Scale,
   Columns3,
+  Coffee,
   Copy,
   Database,
   CircleHelp,
@@ -123,6 +124,7 @@ export const SettingsIcon = icon(Settings, 18);
 export const GeneralPageIcon = icon(SlidersHorizontal, 16);
 export const AppearancePageIcon = icon(Palette, 16);
 export const HelpPageIcon = icon(CircleHelp, 16);
+export const SupportIcon = icon(Coffee, 16);
 /** The compare tray's button beside the star: a pair of scales, for weighing people against each other. */
 export function CompareIcon({ size = 15 }: { size?: number }) {
   return <Scale size={size} strokeWidth={1.8} aria-hidden="true" />;

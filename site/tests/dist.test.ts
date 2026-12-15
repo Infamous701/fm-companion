@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { feedbackUrl } from "../src/lib/links";
+import { SUPPORT_URL, feedbackUrl } from "../src/lib/links";
 import { downloadOffer, loadDownloads, loadReleases } from "../src/lib/releases";
 
 export const DIST = join(__dirname, "..", "dist");
@@ -31,6 +31,7 @@ describe.skipIf(!built)("built site (run `npm run build` first)", () => {
       "edgardavids8",
       "not affiliated with Sports Interactive or SEGA",
       feedbackUrl("bug").replace(/&/g, "&amp;"),
+      SUPPORT_URL,
       '<meta name="viewport"',
     ]) {
       expect(text, needle).toContain(needle);
