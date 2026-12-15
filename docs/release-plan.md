@@ -1,6 +1,6 @@
 # Public Release Plan
 
-Last updated: 2026-12-09  
+Last updated: 2026-12-15  
 Target: Public Windows release (macOS tracked separately in `docs/macos.md`).
 
 This checklist covers everything needed to take **FM Companion** from a working developer build to a public Windows release.
@@ -25,6 +25,7 @@ app carries the third-party licences (Settings > Help & About > Open-source lice
    `site/src/data/releases.json` with its changelog entry; that created `/updates/latest.json`. `0.9.0-beta.2` (the new
    icon) released and listed the same way on 2026-12-10 (#11, #12). The in-app update from the website is proven: on
    2026-12-10 a tester with beta.1 installed from the Download page was offered beta.2 and updated to it in the app, with no admin prompt.
+   `0.9.0-beta.3` released and listed on 2026-12-15 (#37, #38), alongside the refreshed Tactics Board site screenshots and interactive theme showcase (#36).
 5. Done 2026-12-10: `README.md` rewritten for players (pitch, features, safety, getting started, feedback, then
    developers, credits, licence). Its status line names the current beta; keep it, the website's copy and
    the FAQ true of each release.
@@ -190,4 +191,7 @@ replacing anything; recording the DLL's size or hash in a layout, since Steam an
   - [x] Add a **"Copy diagnostics"** / **"Open log folder"** action in the UI (app version, layout ID, game version, recent log lines — no personal data) for bug reports. Built 2026-12-09: Settings > Help & About (Report a bug opens the bug form with the versions filled in and copies the diagnostics; Copy; Open folder; a "What is copied" preview). `app/src-tauri/src/diagnostics.rs` leaves out the Windows user name, the home folder and the save's name.
   - [x] Add GitHub Issue templates (Bug report, New FM patch / layout request, Feature request) and PR template (added 2026-12-07 in `.github/ISSUE_TEMPLATE/` and `.github/pull_request_template.md`; replaced 2026-12-09 by the feedback repo's newer forms, which the app's Report a bug fills in by field id).
 - [ ] **Soft launch → v1.0**
-  - Release `v0.9.0-beta` to a small group of testers (e.g., FM Discord, Sortitoutsi, `r/footballmanagergames`) to shake out Steam/Epic/Xbox Game Pass differences before tagging `v1.0.0`.
+  - Release `v0.9.0-beta` to a small group of testers (e.g., Sortitoutsi, FM-Arena, FM Discord, `r/footballmanagergames`) to shake out Steam/Epic/Xbox Game Pass differences before tagging `v1.0.0`.
+  - Soft-launch posts live for `v0.9.0-beta.3` (2026-12-15; Reddit and Discord held for later):
+    - Sortitoutsi: <https://sortitoutsi.net/content/82069/fm27-fm-companion-public-beta-free-open-source-read-only-scouting-squad-planner-windows>
+    - FM-Arena: <https://fm-arena.com/threads/fm-companion-public-beta-free-open-source-read-only-scouting-squad-planner-for-fm27.1031/>
