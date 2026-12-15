@@ -263,4 +263,16 @@ describe.skipIf(!built)("icons", () => {
   it("shows the full icon on the download page", () => {
     expect(html("download/index.html")).toMatch(/<img[^>]*alt="FM Companion icon"/);
   });
+
+  it("shows the interactive theme showcase on the home and features pages", () => {
+    for (const page of ["index.html", "features/index.html"]) {
+      const text = html(page);
+      expect(text, page).toContain("data-theme-showcase");
+      for (const label of ["Tactics Board", "Void", "Frost", "Whiteboard Gold", "Warm Paper", "Daylight Pitch"]) {
+        expect(text, `${page}: ${label}`).toContain(label);
+      }
+      expect(text.match(/role="tab"/g)?.length).toBe(6);
+      expect(text.match(/role="tabpanel"/g)?.length).toBe(6);
+    }
+  });
 });
