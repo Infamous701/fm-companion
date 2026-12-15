@@ -3,7 +3,7 @@
 What is open: wanted and not built, bugs, unchecked, parked, or decided against. Finished work is not kept here (see
 git history and `CLAUDE.md`). Detail lives in the linked docs; each entry here is a line or two.
 
-Last updated 2026-12-15 (added Ko-fi support link across app, website, and repo).
+Last updated 2026-12-15 (preparing 0.9.0-beta.3; save rename merge shipped in #34, site refreshed in #36).
 
 **Format:** **Title** (size) — what is needed. → where the detail is. Sizes are rough: **S** an hour or two, **M** a
 day or so, **L** several days.
@@ -12,8 +12,9 @@ day or so, **L** several days.
 
 Ranked. Pick from the top.
 
-1. **Public Windows release** (L) — layouts are built into the exe and the NSIS installer builds (2026-12-09); left:
-   the clean-machine smoke test, the updater, signing, `LICENSE`, README for users. → `docs/release-plan.md`
+1. **Public Windows release (v1.0)** (L) — public beta (`0.9.0-beta.x`), MIT `LICENSE`, user README, website and
+   in-app updater are live; left before v1.0: Steam/Epic & photo-pack clean-machine checks, and Windows code signing.
+   → `docs/release-plan.md`
 
 ## 2. Features (deferred)
 
@@ -94,8 +95,6 @@ Ranked. Pick from the top.
 - **Player-coaches in the Staff list** (M) — store the staff block of `player_staff` people (today read as players only).
 - **Player-to-staff break in history** (S) — mark or split a `person_snapshot` series that jumps from playing CA to
   staff CA, before any CA history view is built.
-- **Merge a save after a rename** (M, deferred 2026-11-17) — a "this is the same career as…" action, probably in
-  Settings: give the new identity to the old save, drop the empty new one. → `docs/superpowers/specs/2026-11-17-save-identity-design.md`
 - **Browse any save without loading it in FM** (L, asked 2026-12-10) — today the database holds one world: every scan
   replaces players, staff, clubs and the rest (`write.rs`), and only each save's scans, history, shortlists and notes
   stay. Wanted: keep each save's last world and pick the save in the app. Likely one database file per save's world
