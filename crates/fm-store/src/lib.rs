@@ -23,6 +23,7 @@ pub mod staff_potential;
 pub mod staff_squad;
 mod profile;
 mod query;
+mod save_identity;
 mod similar;
 mod user;
 pub mod value;
@@ -69,12 +70,13 @@ pub use user::{
     PersonLists, Preset, PresetDef, Shortlist, ShortlistEntry, MAX_BULK, MAX_LIST_NAME, MAX_NOTE,
 };
 pub use similar::{SimilarPlayer, SimilarPlayersQuery};
+pub use save_identity::{SaveOverview, SaveRenameMatch};
 pub use vs_league::{LadderEntry, LeagueMetric, LeagueOption, PlayerVsLeague, RadarAxis, VsLeagueRoleOption};
 
 /// Version 1 of the schema. A new database is created from it, then migrated.
 pub const SCHEMA_SQL: &str = include_str!("../../../db/schema.sql");
 /// The schema version this build understands.
-pub const SCHEMA_VERSION: i64 = 37;
+pub const SCHEMA_VERSION: i64 = 39;
 
 /// Migrations in order: `(version it upgrades to, SQL)`. Each runs in its own transaction and
 /// sets `schema_version` itself. An existing database is upgraded in place on open.
@@ -115,6 +117,8 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (35, include_str!("../../../db/migrations/035_season_stats_ago.sql")),
     (36, include_str!("../../../db/migrations/036_player_fitness.sql")),
     (37, include_str!("../../../db/migrations/037_value_estimate.sql")),
+    (38, include_str!("../../../db/migrations/038_save_fingerprint.sql")),
+    (39, include_str!("../../../db/migrations/039_clear_backfilled_fingerprints.sql")),
 ];
 
 /// Runs one migration in its own transaction. With `check_foreign_keys`, any row that breaks a foreign key
@@ -404,6 +408,27 @@ impl Store {
                     .is_some()
             {
                 run_migration(&conn, *to, "UPDATE schema_version SET version = 25;", false)
+            } else if *to == 38
+                && conn
+                    .query_row(
+                        "SELECT 1 FROM pragma_table_info('save') WHERE name = 'fingerprint'",
+                        [],
+                        |_| Ok(true),
+                    )
+                    .optional()?
+                    .is_some()
+            {
+                run_migration(
+                    &conn,
+                    *to,
+                    "CREATE TABLE IF NOT EXISTS save_dismissed_match (
+                         save_id       INTEGER NOT NULL REFERENCES save(save_id) ON DELETE CASCADE,
+                         other_save_id INTEGER NOT NULL REFERENCES save(save_id) ON DELETE CASCADE,
+                         PRIMARY KEY (save_id, other_save_id)
+                     ) WITHOUT ROWID;
+                     UPDATE schema_version SET version = 38;",
+                    false,
+                )
             } else {
                 run_migration(&conn, *to, sql, rebuilds_save)
             };
@@ -444,6 +469,9 @@ impl Store {
         }
         if staff_job_scores && has_data {
             store.backfill_staff_job_scores()?;
+        }
+        if has_data {
+            save_identity::backfill_latest_fingerprint(&mut store.conn)?;
         }
         Ok(store)
     }
@@ -546,5 +574,30 @@ impl Store {
         }
         tx.commit()?;
         Ok(())
+    }
+
+    /// Detects if the latest scanned save matches an older save's PA world fingerprint (e.g. after a save rename).
+    pub fn save_rename_match(&self) -> Result<Option<SaveRenameMatch>> {
+        save_identity::detect_rename_match(&self.conn)
+    }
+
+    /// Lists all career saves stored in the database, newest scanned first.
+    pub fn list_saves(&self) -> Result<Vec<SaveOverview>> {
+        save_identity::list_saves(&self.conn)
+    }
+
+    /// Dismisses a rename suggestion between two saves so it won't be shown again.
+    pub fn dismiss_save_match(&self, save_id: i64, other_save_id: i64) -> Result<()> {
+        save_identity::dismiss_save_match(&self.conn, save_id, other_save_id)
+    }
+
+    /// Transactionally merges `from_save_id` into `into_save_id`, adopting `from_save_id`'s name/cloud identity.
+    pub fn merge_saves(&mut self, from_save_id: i64, into_save_id: i64) -> Result<()> {
+        save_identity::merge_saves(&mut self.conn, from_save_id, into_save_id)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn conn_mut(&mut self) -> &mut Connection {
+        &mut self.conn
     }
 }

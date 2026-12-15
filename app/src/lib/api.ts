@@ -7,6 +7,8 @@ import { withTraitColumns } from "./traits";
 import type {
   AppSummary,
   ScanInfo,
+  SaveOverview,
+  SaveRenameMatch,
   Diagnostics,
   UpdateInfo,
   AtPa,
@@ -65,6 +67,7 @@ const QUIET_COMMANDS = new Set([
   "person_photo",
   "update_check",
   "update_install",
+  "save_rename_match",
 ]);
 
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
@@ -82,6 +85,12 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 export const api = {
   summary: () => call<AppSummary>("summary"),
   latestScan: () => call<ScanInfo | null>("latest_scan"),
+  saveRenameMatch: () => call<SaveRenameMatch | null>("save_rename_match"),
+  listSaves: () => call<SaveOverview[]>("list_saves"),
+  dismissSaveMatch: (saveId: number, otherSaveId: number) =>
+    call<void>("dismiss_save_match", { saveId, otherSaveId }),
+  mergeSaves: (fromSaveId: number, intoSaveId: number) =>
+    call<void>("merge_saves", { fromSaveId, intoSaveId }),
   layoutStatus: () => call<LayoutStatus>("layout_status_cmd"),
 
   searchPeople: (text: string) => call<PersonHit[]>("search_people", { text }),

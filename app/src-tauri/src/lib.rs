@@ -158,6 +158,18 @@ fn with_store<T>(state: &tauri::State<AppState>, f: impl FnOnce(&Store) -> Resul
     }
 }
 
+/// Runs `f` mutably on the open store (for transactional writes like merging saves).
+fn with_store_mut<T>(
+    state: &tauri::State<AppState>,
+    f: impl FnOnce(&mut Store) -> Result<T, String>,
+) -> Result<T, String> {
+    let mut guard = state.store.lock().map_err(|_| "the database lock was poisoned".to_string())?;
+    match &mut *guard {
+        Ok(store) => f(store),
+        Err(why) => Err(why.clone()),
+    }
+}
+
 fn db<T>(r: fm_store::Result<T>) -> Result<T, String> {
     r.map_err(|e| e.to_string())
 }
@@ -171,6 +183,30 @@ fn summary(state: tauri::State<AppState>) -> Result<AppSummary, String> {
 #[tauri::command]
 fn latest_scan(state: tauri::State<AppState>) -> Result<Option<fm_store::ScanInfo>, String> {
     with_store(&state, |store| db(store.latest_scan()))
+}
+
+/// Checks whether the latest scanned save matches an older save's PA world fingerprint (e.g. after a save rename).
+#[tauri::command]
+fn save_rename_match(state: tauri::State<AppState>) -> Result<Option<fm_store::SaveRenameMatch>, String> {
+    with_store(&state, |store| db(store.save_rename_match()))
+}
+
+/// Lists all career saves stored in the database, newest scanned first.
+#[tauri::command]
+fn list_saves(state: tauri::State<AppState>) -> Result<Vec<fm_store::SaveOverview>, String> {
+    with_store(&state, |store| db(store.list_saves()))
+}
+
+/// Dismisses a rename suggestion between two saves so the banner won't reappear for them.
+#[tauri::command]
+fn dismiss_save_match(state: tauri::State<AppState>, save_id: i64, other_save_id: i64) -> Result<(), String> {
+    with_store(&state, |store| db(store.dismiss_save_match(save_id, other_save_id)))
+}
+
+/// Transactionally merges `from_save_id` into `into_save_id`, adopting `from_save_id`'s name/cloud identity.
+#[tauri::command]
+fn merge_saves(state: tauri::State<AppState>, from_save_id: i64, into_save_id: i64) -> Result<(), String> {
+    with_store_mut(&state, |store| db(store.merge_saves(from_save_id, into_save_id)))
 }
 
 /// A report for a bug report: versions, the latest scan, the database and the last lines of `app.log`, with the
@@ -889,6 +925,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             summary,
             latest_scan,
+            save_rename_match,
+            list_saves,
+            dismiss_save_match,
+            merge_saves,
             diagnostics_report,
             open_issues,
             open_log_folder,

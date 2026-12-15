@@ -1184,6 +1184,9 @@ fn write_in(tx: &Transaction, data: &ScanData) -> Result<ScanSummary> {
     )?;
     ph.end("unique names");
 
+    crate::save_identity::refresh_save_fingerprint(tx, save_id, data.game_date.as_deref())?;
+    ph.end("save fingerprint");
+
     Ok(ScanSummary {
         scan_id,
         save_id,

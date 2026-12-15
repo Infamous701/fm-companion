@@ -105,6 +105,7 @@ export const TIPS: Tip[] = [
   { id: "compare-baseline", added: "2026-12-07", text: "In a comparison, turn on vs. Baseline (or click the pin on any player) to move them to the first column and see +/− differences against them." },
   { id: "nfs-value", added: "2026-12-10", text: "Players who are not for sale show FM Companion's estimate, marked NFS ~: hover it to see the likely range." },
   { id: "club-chip", added: "2026-12-11", text: "Click your club at the top right to see the save, the in-game date and the last scan, and to open the Database screen." },
+  { id: "save-rename-merge", added: "2026-12-14", text: "Renamed a save or moved it between Cloud and Local? Click Continue in the rename banner, or merge saves on the Database screen, to keep your shortlists, notes and history." },
 ];
 
 /**

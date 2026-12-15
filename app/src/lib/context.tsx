@@ -32,6 +32,8 @@ interface AppContextValue {
   rescan: () => void;
   /** Goes up whenever a scan has stored new data, so screens read it again. */
   dataVersion: number;
+  /** Bumps `dataVersion` after an in-app database change (like merging saves) so every screen reloads. */
+  refreshData: () => void;
   /** The saved settings have been read (or could not be, and the defaults apply): the start screen waits for it. */
   settingsLoaded: boolean;
 }
@@ -52,6 +54,7 @@ const AppContext = createContext<AppContextValue>({
   scan: null,
   rescan: () => {},
   dataVersion: 0,
+  refreshData: () => {},
   settingsLoaded: false,
 });
 
@@ -127,6 +130,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const rescan = useCallback(() => {
     api.scanStart().catch(() => {});
   }, []);
+  const refreshData = useCallback(() => {
+    setDataVersion((v) => v + 1);
+  }, []);
 
   const setMoney = useCallback((m: MoneySetting) => {
     setMoneyState(m);
@@ -170,8 +176,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const unverified = useMemo(() => new Unverified(layout?.unverified ?? []), [layout]);
   const value = useMemo(
-    () => ({ money, setMoney, gender, setGender, listBadges, setListBadges, listPhotos, setListPhotos, confirmClose, setConfirmClose, unverified, layout, scan, rescan, dataVersion, settingsLoaded }),
-    [money, setMoney, gender, setGender, listBadges, setListBadges, listPhotos, setListPhotos, confirmClose, setConfirmClose, unverified, layout, scan, rescan, dataVersion, settingsLoaded],
+    () => ({ money, setMoney, gender, setGender, listBadges, setListBadges, listPhotos, setListPhotos, confirmClose, setConfirmClose, unverified, layout, scan, rescan, dataVersion, refreshData, settingsLoaded }),
+    [money, setMoney, gender, setGender, listBadges, setListBadges, listPhotos, setListPhotos, confirmClose, setConfirmClose, unverified, layout, scan, rescan, dataVersion, refreshData, settingsLoaded],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

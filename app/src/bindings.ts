@@ -201,6 +201,10 @@ my_club_league: string | null,
  */
 warnings: Array<string>, };
 
+export type SaveRenameMatch = { current_save_id: number, current_name: string | null, current_cloud: boolean | null, matched_save_id: number, matched_name: string | null, matched_cloud: boolean | null, matched_manager: string, matched_last_date: string | null, matched_scans: number, matched_shortlists: number, matched_notes: number, overlap: number, exact: number, };
+
+export type SaveOverview = { save_id: number, save_name: string | null, cloud: boolean | null, manager_name: string, scan_count: number, last_game_date: string | null, last_scanned_at: string | null, shortlist_entries: number, notes_count: number, is_current: boolean, };
+
 export type Subject = "player" | "staff" | "club";
 
 export type Suggested = { values: Array<string>, 
