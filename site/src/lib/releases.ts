@@ -10,6 +10,8 @@ export type Release = {
   prerelease: boolean;
   /** Game versions it reads, e.g. "FM27 27.0–27.1". */
   fm: string;
+  /** Short highlights shown in the in-app update banner (optional). */
+  notes?: string[];
 };
 
 export type FileInfo = {
@@ -87,9 +89,14 @@ export function updateManifest(releases: Release[], downloads: Downloads, site: 
   const release = latestRelease(releases.filter((r) => downloads[r.version]?.exe?.signature));
   if (!release) return null;
   const exe = downloads[release.version]!.exe!;
+  const changelog = `What's new: ${new URL("/changelog/", site).href}`;
+  const notes =
+    release.notes && release.notes.length > 0
+      ? `${release.notes.map((line) => `- ${line}`).join("\n")}\n${changelog}`
+      : changelog;
   return {
     version: release.version,
-    notes: `What's new: ${new URL("/changelog/", site).href}`,
+    notes,
     pub_date: `${release.date}T00:00:00Z`,
     platforms: { "windows-x86_64": { signature: exe.signature!, url: new URL(downloadHref(exe.name), site).href } },
   };

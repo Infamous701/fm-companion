@@ -1,5 +1,16 @@
 [
-  { "version": "0.9.0-beta.3", "date": "2026-12-15", "prerelease": true, "fm": "FM27 27.0–27.2" },
+  {
+    "version": "0.9.0-beta.3",
+    "date": "2026-12-15",
+    "prerelease": true,
+    "fm": "FM27 27.0–27.2",
+    "notes": [
+      "Detect renamed saves via world fingerprint and merge careers",
+      "Redesigned Squad Staff tab as a 4-card overview dashboard",
+      "Tactics Board and Whiteboard Gold colour themes",
+      "Has head coach filter and Quick Filters on Clubs"
+    ]
+  },
   { "version": "0.9.0-beta.2", "date": "2026-12-10", "prerelease": true, "fm": "FM27 27.0–27.2" },
   { "version": "0.9.0-beta.1", "date": "2026-12-10", "prerelease": true, "fm": "FM27 27.0–27.2" }
 ]

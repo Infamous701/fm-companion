@@ -71,6 +71,24 @@ export function bannerShows(s: UpdateState, dismissed: string | null): boolean {
   return s.kind === "installing" || (s.kind === "error" && s.info !== undefined);
 }
 
+const URL_ONLY_LINE = /^(?:what['’]s new:\s*)?https?:\/\/\S+$/i;
+
+/**
+ * Extracts readable highlight lines from an updater manifest's `notes` string, dropping blank lines and
+ * standalone changelog URL lines (e.g. `"What's new: https://..."`). Leading bullet markers (`-`, `*`, `•`) are stripped.
+ */
+export function parseReleaseNotes(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  const out: string[] = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || URL_ONLY_LINE.test(trimmed)) continue;
+    const cleaned = trimmed.replace(/^[-*•]\s+/, "").trim();
+    if (cleaned && !URL_ONLY_LINE.test(cleaned)) out.push(cleaned);
+  }
+  return out;
+}
+
 /** The shared update state, with the actions that change it. */
 export function createUpdateStore(backend: UpdateBackend) {
   let state: UpdateState = { kind: "idle" };

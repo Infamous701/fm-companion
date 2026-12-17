@@ -16,6 +16,9 @@ pub const ISSUES_URL: &str = "https://github.com/Infamous701/fm-companion/issues
 /// The project's Ko-fi support page (`open_support` opens this fixed address).
 pub const SUPPORT_URL: &str = "https://ko-fi.com/manosankardev";
 
+/// The project's public changelog page (`open_changelog` opens this fixed address).
+pub const CHANGELOG_URL: &str = "https://fmcompanion.pages.dev/changelog/";
+
 #[derive(Debug, Clone, Serialize, TS)]
 pub struct Diagnostics {
     /// The report, ready to paste.

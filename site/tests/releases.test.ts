@@ -106,6 +106,12 @@ describe("updateManifest", () => {
     });
   });
 
+  it("includes bulleted release notes above the changelog link when provided", () => {
+    const withNotes = { ...r("0.9.2", false), notes: ["Five languages", "Release notes in banner"] };
+    const m = updateManifest([withNotes], { "0.9.2": file("0.9.2", "sig") }, site);
+    expect(m?.notes).toBe("- Five languages\n- Release notes in banner\nWhat's new: https://fmcompanion.pages.dev/changelog/");
+  });
+
   it("skips releases without a signature, and is null when none has one", () => {
     expect(updateManifest([r("0.9.0", false), r("0.9.1", false)], { "0.9.0": file("0.9.0", "old"), "0.9.1": file("0.9.1") }, site)?.version).toBe("0.9.0");
     expect(updateManifest([r("0.9.0", false)], { "0.9.0": file("0.9.0") }, site)).toBeNull();

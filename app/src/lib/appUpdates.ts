@@ -5,6 +5,9 @@ import type { UpdateProgress } from "../bindings";
 import { api } from "./api";
 import { createUpdateStore } from "./updates";
 
-export const updates = createUpdateStore({ check: api.updateCheck, install: api.updateInstall });
+export const updates = createUpdateStore({
+  check: () => api.updateCheck(),
+  install: () => api.updateInstall(),
+});
 
 void listen<UpdateProgress>("update-progress", (e) => updates.progress(e.payload));
