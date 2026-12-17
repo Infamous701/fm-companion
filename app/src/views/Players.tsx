@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { FieldDef, Filter, Page, PlayerProfile, PlayerRow, Sort } from "../bindings";
+import { useTranslation } from "../i18n";
 import { CheckIcon, DensityIcon, SlidersIcon } from "../components/Icons";
 import { ViewsButton } from "../components/ViewsMenu";
 import { ColumnsMenu } from "../components/ColumnsMenu";
@@ -172,6 +173,7 @@ type Load = { state: "loading" } | { state: "error"; message: string } | { state
 
 /** Players of the save: quick filters, filter chips, a sortable table, and a profile in a side panel. */
 export function Players({ request, active = true, scope }: { request: PlayersRequest | null; active?: boolean; scope?: ListScope }) {
+  const { t } = useTranslation("screens");
   const { money, gender, setGender, dataVersion, listPhotos, listBadges } = useApp();
   // on the Shortlists screen: own saved layout, a list that always applies, and the note column on by default
   const store = scope?.store ?? "players";
@@ -585,9 +587,9 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
     <>
       <div className={panelShown ? "list-layout" : "list-layout no-panel"} style={{ "--panel-w": `${widthPx}px` } as CSSProperties}>
         {!panelShown && (
-          <button className="panel-rail" onClick={() => showPanel(true)} aria-label="Show the filters" title="Show the filters">
+          <button className="panel-rail" onClick={() => showPanel(true)} aria-label={t("lists.showFilters")} title={t("lists.showFilters")}>
             <SlidersIcon />
-            <span className="rail-text">Filters</span>
+            <span className="rail-text">{t("lists.filters")}</span>
             {usable.length > 0 && (
               <span className="fp-badge" aria-label={`${usable.length} active`}>
                 {usable.length}
@@ -681,10 +683,14 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
         {!scope?.hideCount && (
           <>
             <span className="count" aria-live="polite">
-              {fetching || !page ? "Searching…" : formatNumber(total)}
+              {fetching || !page ? t("lists.searching") : formatNumber(total)}
             </span>
             <span className="muted">
-              {!fetching && page ? `player${total === 1 ? "" : "s"}${usable.length > 0 ? (total === 1 ? " matches" : " match") : ""}` : ""}
+              {!fetching && page
+                ? usable.length > 0
+                  ? t("lists.playerMatch", { count: total })
+                  : t("lists.playerCount", { count: total })
+                : ""}
             </span>
           </>
         )}
@@ -726,7 +732,7 @@ export function Players({ request, active = true, scope }: { request: PlayersReq
             }}
             title={density === "comfortable" ? "Switch to compact rows" : "Switch to comfortable rows"}
           >
-            <DensityIcon /> {density === "comfortable" ? "Comfortable" : "Compact"}
+            <DensityIcon /> {density === "comfortable" ? t("lists.comfortable") : t("lists.compact")}
           </button>
           <ViewsButton views={views} />
           <ColumnsMenu

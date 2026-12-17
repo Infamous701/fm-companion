@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState } from "react";
+import { useTranslation } from "../i18n";
 import { aimAt, changesOrder, dropBefore, PINNED, type Hit, type Spot } from "../lib/columns";
+import { sectionTitle } from "../lib/panel";
 import { searchFields, shownIn, type MenuField, type MenuGroup } from "../lib/columnMenu";
 import { setState, type ColumnSet } from "../lib/columnSets";
 import { startPointerDrag } from "../lib/pointerDrag";
@@ -26,7 +28,7 @@ export function ColumnsMenu({
   onClickSet,
   onMove,
   onReset,
-  setsTitle = "Attribute Sets",
+  setsTitle,
 }: {
   shown: string[];
   /** Every column in table order (shown or not). */
@@ -45,6 +47,8 @@ export function ColumnsMenu({
   /** The heading over the sets (the clubs table's are not attributes). */
   setsTitle?: string;
 }) {
+  const { t } = useTranslation("screens");
+  const resolvedSetsTitle = setsTitle ?? t("columnsMenu.setsDefaultTitle");
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   // the row being dragged and where it would land
@@ -106,18 +110,18 @@ export function ColumnsMenu({
   return (
     <span className="anchor">
       <button className="btn quiet" onClick={() => (open ? close() : setOpen(true))} aria-expanded={open}>
-        <ColumnsIcon /> Columns
+        <ColumnsIcon /> {t("columnsMenu.title")}
       </button>
       {open && (
-        <Popover align="right" label="Columns" onClose={close}>
+        <Popover align="right" label={t("columnsMenu.title")} onClose={close}>
           <h3>
-            Columns <span className="col-count">{shownRows.length + 1} shown</span>
+            {t("columnsMenu.title")} <span className="col-count">{t("columnsMenu.shownCount", { count: shownRows.length + 1 })}</span>
           </h3>
           <input
             className="col-search"
             type="search"
-            placeholder="Search fields…"
-            aria-label="Search fields"
+            placeholder={t("columnsMenu.searchPlaceholder")}
+            aria-label={t("columnsMenu.searchAria")}
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -133,13 +137,13 @@ export function ColumnsMenu({
                     <span className="col-group">{f.group}</span>
                   </label>
                 ))}
-                {found.length === 0 && <p className="col-none">No field matches “{query.trim()}”.</p>}
+                {found.length === 0 && <p className="col-none">{t("columnsMenu.noMatch", { query: query.trim() })}</p>}
               </div>
             ) : (
               <>
                 {sets.length > 0 && (
                   <>
-                    <h4 className="col-section">{setsTitle}</h4>
+                    <h4 className="col-section">{resolvedSetsTitle}</h4>
                     <div className="col-sets">
                       {sets.map((s) => {
                         const state = setState(shown, s);
@@ -149,10 +153,14 @@ export function ColumnsMenu({
                             key={s.id}
                             className={`chip-btn${state === "all" ? " on" : ""}`}
                             aria-pressed={state === "all"}
-                            title={state === "all" ? `Remove the ${s.keys.length} ${s.label} columns` : `Show all ${s.keys.length} ${s.label} columns`}
+                            title={
+                              state === "all"
+                                ? t("columnsMenu.removeSetTitle", { count: s.keys.length, label: sectionTitle(s.label) })
+                                : t("columnsMenu.showSetTitle", { count: s.keys.length, label: sectionTitle(s.label) })
+                            }
                             onClick={() => onClickSet(s)}
                           >
-                            {s.label}
+                            {sectionTitle(s.label)}
                             <span className="col-group">
                               {n}/{s.keys.length}
                             </span>
@@ -162,16 +170,16 @@ export function ColumnsMenu({
                     </div>
                   </>
                 )}
-                <h4 className="col-section">Shown</h4>
+                <h4 className="col-section">{t("columnsMenu.shownSection")}</h4>
                 <div className="col-list" ref={listRef}>
                   {/* Name is always the first column of the table: shown here the same way, but it cannot be moved or hidden */}
-                  <div className="col-row pinned" title="Name always stays first, and cannot be hidden">
+                  <div className="col-row pinned" title={t("columnsMenu.pinnedTitle")}>
                     <span className="col-grip" aria-hidden="true">
                       <PinItemIcon />
                     </span>
                     <label>
                       <input type="checkbox" checked disabled />
-                      {labelOf(PINNED)?.label ?? "Name"}
+                      {labelOf(PINNED)?.label ?? t("columnsMenu.nameFallback")}
                     </label>
                   </div>
                   {shownRows.map((k) => {
@@ -183,8 +191,8 @@ export function ColumnsMenu({
                         {/* drag the row to move it; with the keyboard, focus the grip and use the up and down arrows */}
                         <button
                           className="col-grip"
-                          aria-label={`Move ${c.label}: use the up and down arrow keys`}
-                          title="Drag the row to move it"
+                          aria-label={t("columnsMenu.moveAria", { label: c.label })}
+                          title={t("columnsMenu.dragTitle")}
                           onKeyDown={(e) => {
                             if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
                             e.preventDefault();
@@ -202,13 +210,13 @@ export function ColumnsMenu({
                     );
                   })}
                 </div>
-                <h4 className="col-section">Add or remove</h4>
+                <h4 className="col-section">{t("columnsMenu.addOrRemove")}</h4>
                 {groups.map((g) => (
                   <details className="col-group-box" key={g.group}>
                     <summary>
-                      {g.group}
+                      {sectionTitle(g.group)}
                       <span className="col-group">
-                        {shownIn(g, shown)} of {g.fields.length}
+                        {t("columnsMenu.groupShown", { shown: shownIn(g, shown), total: g.fields.length })}
                       </span>
                     </summary>
                     <div className="col-list">
@@ -225,8 +233,8 @@ export function ColumnsMenu({
               </>
             )}
           </div>
-          <button className="btn quiet col-reset" onClick={onReset} title="The default columns, in the default order and widths">
-            Reset to default
+          <button className="btn quiet col-reset" onClick={onReset} title={t("headerMenu.resetTitle")}>
+            {t("columnsMenu.resetDefault")}
           </button>
         </Popover>
       )}

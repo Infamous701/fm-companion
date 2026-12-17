@@ -7,13 +7,14 @@
 // known.
 
 import type { NationalJob, NationalPlace, NationalTeamView } from "../bindings";
+import { t } from "../i18n";
 import type { Gender } from "./gender";
 
 const LEVELS: Record<number, string> = { 0: "", 9: "U23", 10: "U21", 18: "U20", 11: "U19", 12: "U18" };
 
 /** The age level of a national team: "" for the senior team, "U21", or "Team 33" for a code not known. */
 export function levelName(teamType: number): string {
-  return LEVELS[teamType] ?? `Team ${teamType}`;
+  return LEVELS[teamType] ?? t("fm:nationalTeams.unknownTeam", { code: teamType });
 }
 
 /** Oldest first: senior, U23, U21, U20, U19, U18, then codes not known in number order. */
@@ -24,18 +25,18 @@ export function levelRank(teamType: number): number {
 }
 
 /** A team's short label for its button: "Senior", "U21", and with both genders shown "Women", "Women U21". */
-export function teamButtonLabel(t: Pick<NationalTeamView, "team_type" | "is_women">, bothGenders: boolean): string {
-  const level = levelName(t.team_type);
+export function teamButtonLabel(team: Pick<NationalTeamView, "team_type" | "is_women">, bothGenders: boolean): string {
+  const level = levelName(team.team_type);
   if (bothGenders) {
-    const who = t.is_women ? "Women" : "Men";
+    const who = team.is_women ? t("fm:nationalTeams.women") : t("fm:nationalTeams.men");
     return level ? `${who} ${level}` : who;
   }
-  return level || "Senior";
+  return level || t("fm:nationalTeams.senior");
 }
 
 /** A national team's full name, as the game would say it: "England", "England U21", "England Women U19". */
-export function nationalTeamName(nation: string, t: Pick<NationalTeamView, "team_type" | "is_women">): string {
-  return [nation, t.is_women ? "Women" : "", levelName(t.team_type)].filter(Boolean).join(" ");
+export function nationalTeamName(nation: string, team: Pick<NationalTeamView, "team_type" | "is_women">): string {
+  return [nation, team.is_women ? t("fm:nationalTeams.women") : "", levelName(team.team_type)].filter(Boolean).join(" ");
 }
 
 /** Whether the Gender setting shows a team (unknown gender counts as men's, as for clubs). */
@@ -73,7 +74,7 @@ export function initialNationalTeam<T extends Pick<NationalTeamView, "team_type"
 
 /** What a player profile says about his national teams: "England (captain)", "England U21". */
 export function placeText(p: NationalPlace): string {
-  return nationalTeamName(p.nation, p) + (p.captain ? " (captain)" : "");
+  return nationalTeamName(p.nation, p) + (p.captain ? ` ${t("fm:nationalTeams.captain")}` : "");
 }
 
 // ---- staff

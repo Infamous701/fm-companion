@@ -8,7 +8,8 @@ import { filterToToggles, LISTING_FIELD, TOGGLE_LABEL, togglesToFilter, type Tog
 import { filterStages, fitsUnit, inUnit, OUT_FIELD, outBounds, UNIT_LABEL, UNIT_TITLE, switchUnit, unitFor, withUnit, type DurationUnit, INJURY_FIELD, STAGE_LABEL, STAGES, stagesFilter, type InjuryStage } from "../lib/injury";
 import { attributeLabel } from "../lib/groups";
 import { FIELD_HINTS } from "../lib/fieldColumns";
-import { activeCount, buildSections, clearSection, isOpen, isOpenMap, POSITION_ORDER, QUICK_SECTION, sectionOfField, STAFF_JOB_FIELD } from "../lib/panel";
+import { useTranslation } from "../i18n";
+import { activeCount, buildSections, clearSection, isOpen, isOpenMap, POSITION_ORDER, QUICK_SECTION, sectionOfField, sectionTitle, STAFF_JOB_FIELD } from "../lib/panel";
 import { loadJson, saveJson, subscribeJson } from "../lib/persist";
 import { useAnimatedUnmount } from "../lib/useAnimatedUnmount";
 import {
@@ -85,6 +86,7 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
   focus: { field: string } | null;
   onHide: () => void;
 }) {
+  const { t } = useTranslation(["screens", "common"]);
   const { money } = useApp();
   const [find, setFind] = useState("");
   const [clearSeq, setClearSeq] = useState(0);
@@ -163,10 +165,10 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
   return (
     <ClearSeqContext.Provider value={clearSeq}>
     <div className="fp-scrim" aria-hidden="true" onClick={onHide} />
-    <aside className="filter-panel" ref={root} aria-label="Filters">
+    <aside className="filter-panel" ref={root} aria-label={t("screens:lists.filters")}>
       <div className="fp-top">
         <h2>
-          <SlidersIcon /> Filters
+          <SlidersIcon /> {t("screens:lists.filters")}
         </h2>
         {filters.length > 0 && (
           <button
@@ -177,18 +179,18 @@ export function FilterPanel({ subject, defs, filters, update, today, myClubUid, 
             }}
           >
             <ClearIcon />
-            Clear all
+            {t("screens:filterChips.clearAll")}
           </button>
         )}
-        <button className="btn quiet icon" onClick={onHide} aria-label="Hide the filters" title="Hide the filters">
+        <button className="btn quiet icon" onClick={onHide} aria-label={t("screens:lists.filters")} title={t("common:common.close")}>
           <CollapseIcon />
         </button>
       </div>
       <input
         type="search"
         className="fp-find"
-        placeholder="Jump to a field…"
-        aria-label="Jump to a field"
+        placeholder={t("screens:columnsMenu.searchPlaceholder")}
+        aria-label={t("screens:columnsMenu.searchAria")}
         value={find}
         onChange={(e) => setFind(e.target.value)}
         onKeyDown={(e) => {
@@ -398,19 +400,21 @@ function Section({ title, open, count, onToggle, onClear, children }: {
   onClear?: () => void;
   children: ReactNode;
 }) {
+  const { t } = useTranslation("common");
   const { mounted, closing } = useAnimatedUnmount(open, 180);
+  const shownTitle = sectionTitle(title);
   return (
     <section className={open ? "fp-section open" : "fp-section"}>
       <div className="fp-head">
         <button className="fp-toggle" aria-expanded={open} onClick={() => onToggle(!open)}>
           <ChevronIcon />
-          <span className="fp-title">{titleCase(title)}</span>
+          <span className="fp-title">{shownTitle === title ? titleCase(title) : shownTitle}</span>
           {count > 0 && <span className="fp-badge" aria-label={`${count} active`}>{count}</span>}
         </button>
         {onClear && (
-          <button className="fp-clear clear-btn" onClick={onClear} aria-label={`Clear the ${title} filters`}>
+          <button className="fp-clear clear-btn" onClick={onClear} aria-label={`Clear ${shownTitle}`}>
             <ClearIcon />
-            clear
+            {t("common.clear").toLowerCase()}
           </button>
         )}
       </div>

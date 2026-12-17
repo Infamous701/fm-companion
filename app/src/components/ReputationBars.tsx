@@ -1,3 +1,5 @@
+import { useTranslation } from "../i18n";
+import { formatNumber } from "../lib/format";
 import { REPUTATION_MAX, reputationBand, reputationFill } from "../lib/reputation";
 
 type Rep = number | null | undefined;
@@ -7,21 +9,22 @@ type Rep = number | null | undefined;
  * at the end. The bars use a square-root scale (most people are far below the top), which the tooltip says.
  */
 export function ReputationBars({ home, current, world }: { home: Rep; current: Rep; world: Rep }) {
-  const rows: [string, Rep][] = [
-    ["Home", home],
-    ["Current", current],
-    ["World", world],
+  const { t } = useTranslation("screens");
+  const rows: [string, string, Rep][] = [
+    ["home", t("profile.repHome"), home],
+    ["current", t("profile.repCurrent"), current],
+    ["world", t("profile.repWorld"), world],
   ];
   return (
     <div className="rep-bars">
-      {rows.map(([label, value]) => {
+      {rows.map(([key, label, value]) => {
         const known = value != null;
         const band = known ? reputationBand(value) : null;
         return (
           <div
-            key={label}
+            key={key}
             className="rep-row"
-            title={known ? `${label} reputation ${value} of ${REPUTATION_MAX.toLocaleString("en-GB")} (the bar uses a square-root scale)` : `${label} reputation: unknown`}
+            title={known ? `${label}: ${formatNumber(value)} / ${formatNumber(REPUTATION_MAX)}` : `${label}: ?`}
           >
             <span className="rep-label">{label}</span>
             <span className="rep-track" aria-hidden="true">

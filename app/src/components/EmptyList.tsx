@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "../i18n";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { emptyListText } from "../lib/emptyList";
-import { formatNumber } from "../lib/format";
 import { GENDERS, type Gender } from "../lib/gender";
 
 /**
@@ -26,6 +26,7 @@ export function EmptyList({
   countAll: () => Promise<number>;
   onShowBoth: () => void;
 }) {
+  const { t } = useTranslation(["screens", "common"]);
   const { scan, rescan, dataVersion } = useApp();
   const [hidden, setHidden] = useState<number | null>(null);
   // whether anything has been read from the game (null until known); asked again after each scan
@@ -60,15 +61,18 @@ export function EmptyList({
       {scanned === false && (
         <p className="empty-hint">
           <button className="btn" onClick={rescan} disabled={scan?.running === true}>
-            Update from the game
+            {t("common:nav.updateFromGame")}
           </button>
         </p>
       )}
       {hidden != null && hidden > 0 && (
         <p className="empty-hint">
-          {formatNumber(hidden)} {hidden === 1 ? "matches" : "match"} with Gender set to Both (it is set to {GENDERS[gender]}).{" "}
+          {t("screens:emptyList.genderHidden", {
+            count: hidden,
+            current: t(`common:gender.${gender}`, { defaultValue: GENDERS[gender] }),
+          })}{" "}
           <button className="btn quiet" onClick={onShowBoth}>
-            Show both
+            {t("screens:emptyList.showBoth")}
           </button>
         </p>
       )}

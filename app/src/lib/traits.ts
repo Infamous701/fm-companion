@@ -2,6 +2,7 @@
 // Trait keys come from the layout (`person.traits` bits); the names here are the game's wording.
 
 import type { FieldDef, Filter } from "../bindings";
+import { t } from "../i18n";
 
 const TRAIT_LABELS: Record<string, string> = {
   runs_with_ball_through_centre: "Runs With Ball Through Centre",
@@ -18,13 +19,18 @@ const TRAIT_LABELS: Record<string, string> = {
 /** A trait's name as the game shows it (every word capitalised), from its layout key:
  *  `cuts_inside_from_right_wing` -> "Cuts Inside From Right Wing". */
 export function traitLabel(key: string): string {
-  const known = TRAIT_LABELS[key];
-  if (known) return known;
-  return key
-    .split("_")
-    .filter((w) => w.length > 0)
-    .map((w) => w[0].toUpperCase() + w.slice(1))
-    .join(" ");
+  const fallback =
+    TRAIT_LABELS[key] ??
+    key
+      .split("_")
+      .filter((w) => w.length > 0)
+      .map((w) => w[0].toUpperCase() + w.slice(1))
+      .join(" ");
+  return t(`fm:traits.${key}`, { defaultValue: fallback });
+}
+
+export function traitGroupTitle(title: string): string {
+  return t(`fm:traitGroups.${title}`, { defaultValue: title });
 }
 
 /** The game's traits by what they are about, every layout key once (`traits.test.ts` checks them against the layout). */

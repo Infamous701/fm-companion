@@ -1,5 +1,10 @@
 // The words the game shows for a club's stored levels, and filtering by them. Pure; unit-tested.
 import type { Filter } from "../bindings";
+import { t } from "../i18n";
+
+export function clubLevelLabel(word: string): string {
+  return t(`fm:clubLevels.${word}`, { defaultValue: word });
+}
 //
 // Read off FM27's Facilities page (27.0.1.0, 2026-11-15) for about 30 clubs against the stored byte
 // (layouts/fm27-27.0.json, club_info). A value never seen on a game screen has no word here: it shows as its number.
@@ -49,9 +54,9 @@ const SCALES: Record<LevelKind, [number, string][]> = { facilities: FACILITIES, 
  *  1-20 by the scale's bands; a value outside what was seen in the game shows as its number. */
 export function levelWord(kind: LevelKind, level: number | null | undefined): string {
   if (level == null) return "";
-  if (level === 0) return "None";
+  if (level === 0) return clubLevelLabel("None");
   const band = SCALES[kind].find(([upTo]) => level <= upTo);
-  return band && level >= 1 ? band[1] : String(level);
+  return band && level >= 1 ? clubLevelLabel(band[1]) : String(level);
 }
 
 /** Which column or profile field uses which scale. */
@@ -64,12 +69,14 @@ export const LEVEL_KIND: Record<string, LevelKind> = {
 
 /** The reputation level the game shows (computed per scan: fixed at the top, relative to the league's country below). */
 const REPUTATION_LEVELS = ["Obscure", "Local", "Regional", "National", "Continental", "Worldwide"];
-export const reputationLevelWord = (l: number | null | undefined): string => (l == null ? "" : (REPUTATION_LEVELS[l] ?? ""));
+export const reputationLevelWord = (l: number | null | undefined): string =>
+  l == null ? "" : REPUTATION_LEVELS[l] ? clubLevelLabel(REPUTATION_LEVELS[l]) : "";
 
 const STATUS: Record<number, string> = { 1: "Professional", 2: "Semi-Professional", 3: "Amateur" };
 
 /** The game's words for professional status (1-3); anything else is empty. */
-export const statusWord = (s: number | null | undefined): string => (s == null ? "" : (STATUS[s] ?? ""));
+export const statusWord = (s: number | null | undefined): string =>
+  s == null ? "" : STATUS[s] ? clubLevelLabel(STATUS[s]) : "";
 
 // ---------------------------------------------------------------------------------------------
 // Filtering by the words: each word stands for the stored numbers it covers, so a filter on words matches exactly

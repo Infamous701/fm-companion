@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n";
 import { useApp } from "../lib/context";
 import { describeScan } from "../lib/scanBar";
 import { NO_CLUB_TEXT, NO_CLUB_TITLE, noClubScanButton } from "../lib/squad";
@@ -8,6 +9,7 @@ import { ClubsIcon, NoClubIcon, RefreshIcon } from "./Icons";
  * scan pill's Update) and, when the screen can switch views, Browse clubs.
  */
 export function NoClubState({ onBrowseClubs }: { onBrowseClubs?: () => void }) {
+  const { t } = useTranslation("screens");
   const { scan, rescan } = useApp();
   const button = noClubScanButton(scan, describeScan(scan)?.canUpdate ?? true);
   return (
@@ -25,7 +27,7 @@ export function NoClubState({ onBrowseClubs }: { onBrowseClubs?: () => void }) {
         {onBrowseClubs && (
           <button type="button" className="btn" onClick={onBrowseClubs}>
             <ClubsIcon />
-            Browse clubs
+            {t("noClub.browseClubs")}
           </button>
         )}
       </div>

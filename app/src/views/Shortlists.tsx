@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { Filter } from "../bindings";
+import { useTranslation } from "../i18n";
 import { CompareTrayBar } from "../components/CompareTray";
 import { CopiedIcon, CopyIcon, DefaultListIcon, DefaultMarkIcon, NewListIcon, RenameIcon, RowTrashIcon, StarIcon } from "../components/Icons";
 import { api } from "../lib/api";
@@ -31,6 +32,7 @@ const EXTRA_COLUMNS = [ADDED, NOTE];
  * filters, sort and columns, and the note as a column.
  */
 export function Shortlists() {
+  const { t } = useTranslation("screens");
   const sl = useShortlists();
   const [pickedList, setPickedList] = useState<number | null>(() => loadJson("shortlists.selected", null, isIdOrNull));
   const [tab, setTabState] = useState<Tab>(() => loadJson("shortlists.tab", "players", isTab));
@@ -105,23 +107,23 @@ export function Shortlists() {
   const lead = (
     <>
       <div className="sl-left">
-        <div className="card-tabs sl-tabs" role="tablist" aria-label="Who to show">
-          {TABS.map((t) => {
-            const on = t === tab;
-            const n = count(t);
+        <div className="card-tabs sl-tabs" role="tablist" aria-label={t("lists.whoToShow")}>
+          {TABS.map((item) => {
+            const on = item === tab;
+            const n = count(item);
             return (
               <button
-                key={t}
+                key={item}
                 ref={(el) => {
-                  tabRefs.current[t] = el;
+                  tabRefs.current[item] = el;
                 }}
                 role="tab"
                 aria-selected={on}
                 tabIndex={on ? 0 : -1}
                 className={on ? "on" : undefined}
-                onClick={() => setTab(t)}
+                onClick={() => setTab(item)}
                 onKeyDown={(e) => {
-                  const next = tabForKey(TABS, t, e.key);
+                  const next = tabForKey(TABS, item, e.key);
                   if (next) {
                     e.preventDefault();
                     setTab(next);
@@ -129,7 +131,7 @@ export function Shortlists() {
                   }
                 }}
               >
-                {t === "players" ? "Players" : "Staff"}
+                {item === "players" ? t("shortlists.playersTab") : t("shortlists.staffTab")}
                 {n !== null && <span className="tab-count">{formatNumber(n)}</span>}
               </button>
             );
@@ -137,7 +139,7 @@ export function Shortlists() {
         </div>
         {list && list.gone > 0 && (
           <span className="muted small" title="They are not in the latest scan, so they are not listed here. They stay on the list.">
-            {list.gone} left the game
+            {t("shortlists.leftGame", { count: list.gone })}
           </span>
         )}
       </div>

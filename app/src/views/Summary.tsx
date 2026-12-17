@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { AppSummary, SaveOverview } from "../bindings";
+import { useTranslation } from "../i18n";
 import { CopyButton } from "../components/CopyButton";
 import { RefreshIcon } from "../components/Icons";
 import { Modal } from "../components/Modal";
@@ -8,10 +9,12 @@ import { useApp } from "../lib/context";
 import { formatDate, formatDuration, formatNumber, formatScanTime, formatSize } from "../lib/format";
 import { saveLabel, saveStorage } from "../lib/saveLabel";
 import { describeScan } from "../lib/scanBar";
+import { translateWarning } from "../lib/warnings";
 
 type Load<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; value: T };
 
 export function Summary() {
+  const { t } = useTranslation("screens");
   const [summary, setSummary] = useState<Load<AppSummary>>({ state: "loading" });
   const [retrySeq, setRetrySeq] = useState(0);
   const { dataVersion } = useApp();
@@ -30,13 +33,13 @@ export function Summary() {
 
   return (
     <>
-      {summary.state === "loading" && <p className="muted">Opening the database…</p>}
+      {summary.state === "loading" && <p className="muted">{t("summary.openingDb")}</p>}
       {summary.state === "error" && (
         <section className="card problem" role="alert">
-          <h2>The database could not be opened</h2>
+          <h2>{t("summary.openErrorTitle")}</h2>
           <p>{summary.message}</p>
           <button type="button" className="btn" onClick={() => setRetrySeq((n) => n + 1)}>
-            Retry
+            {t("summary.retry")}
           </button>
         </section>
       )}
@@ -46,6 +49,7 @@ export function Summary() {
 }
 
 function SummaryCards({ data }: { data: AppSummary }) {
+  const { t } = useTranslation(["screens", "common"]);
   const { scan: scanStatus, rescan } = useApp();
   const scanView = describeScan(scanStatus, { hasData: data.summary.latest_scan != null });
   const s = data.summary;
@@ -53,34 +57,31 @@ function SummaryCards({ data }: { data: AppSummary }) {
 
   const updateDisabledTitle = !scanView?.canUpdate
     ? scanStatus?.running
-      ? "A scan is already running"
-      : "Waiting for scan status"
+      ? t("screens:summary.scanAlreadyRunning")
+      : t("screens:summary.waitingScanStatus")
     : undefined;
 
   if (!scan) {
     return (
       <section className="card">
         <div className="card-title">
-          <h2>No scan yet</h2>
+          <h2>{t("screens:summary.noScanYet")}</h2>
           <button className="btn primary" onClick={rescan} disabled={!scanView?.canUpdate} title={updateDisabledTitle}>
-            <RefreshIcon /> Update from the game
+            <RefreshIcon /> {t("common:nav.updateFromGame")}
           </button>
         </div>
-        <p>
-          The database is empty. Start Football Manager and load a save: the app reads it when it opens, or press Update
-          from the game.
+        <p>{t("screens:summary.emptyDbBody")}</p>
+        <p className="muted summary-path">
+          <span>
+            {t("screens:summary.databaseLabel")} <code>{data.db_path}</code>
+          </span>
+          <CopyButton text={data.db_path} label={t("screens:summary.copyDbPath")} />
         </p>
         <p className="muted summary-path">
           <span>
-            Database: <code>{data.db_path}</code>
+            {t("screens:summary.appLogLabel")} <code>{data.log_path}</code>
           </span>
-          <CopyButton text={data.db_path} label="Copy database path" />
-        </p>
-        <p className="muted summary-path">
-          <span>
-            App log: <code>{data.log_path}</code>
-          </span>
-          <CopyButton text={data.log_path} label="Copy app log path" />
+          <CopyButton text={data.log_path} label={t("screens:summary.copyLogPath")} />
         </p>
       </section>
     );
@@ -96,36 +97,37 @@ function SummaryCards({ data }: { data: AppSummary }) {
             {scan.my_club ? <span className="muted"> · {scan.my_club}</span> : null}
           </h2>
           <button className="btn" onClick={rescan} disabled={!scanView?.canUpdate} title={updateDisabledTitle}>
-            <RefreshIcon /> {scanStatus?.running ? "Updating…" : "Update from the game"}
+            <RefreshIcon /> {scanStatus?.running ? t("screens:summary.updating") : t("common:nav.updateFromGame")}
           </button>
         </div>
         <dl className="facts">
-          <dt>Game</dt>
+          <dt>{t("screens:summary.game")}</dt>
           <dd>
             {scan.game} {scan.game_version}
           </dd>
-          <dt>In-game date</dt>
+          <dt>{t("screens:summary.inGameDate")}</dt>
           <dd>{formatDate(scan.game_date)}</dd>
-          <dt>Scanned</dt>
+          <dt>{t("screens:summary.scanned")}</dt>
           <dd>
-            {formatScanTime(scan.scanned_at)} <span className="muted">(took {formatDuration(scan.duration_ms)})</span>
+            {formatScanTime(scan.scanned_at)}{" "}
+            <span className="muted">{t("screens:summary.took", { duration: formatDuration(scan.duration_ms) })}</span>
           </dd>
-          <dt>Layout</dt>
+          <dt>{t("screens:summary.layout")}</dt>
           <dd>
             {scan.layout_id}{" "}
             {scan.layout_verified ? (
-              <span className="badge ok">exact match</span>
+              <span className="badge ok">{t("screens:summary.exactMatch")}</span>
             ) : (
-              <span className="badge warn">no exact match: data may be wrong</span>
+              <span className="badge warn">{t("screens:summary.noExactMatch")}</span>
             )}
           </dd>
         </dl>
         {scan.warnings.length > 0 && (
           <div className="notice-warn scan-warnings" role="status">
-            <p>This scan could not read everything:</p>
+            <p>{t("screens:summary.warningsLead")}</p>
             <ul>
               {scan.warnings.map((w) => (
-                <li key={w}>{w}</li>
+                <li key={w}>{translateWarning(w)}</li>
               ))}
             </ul>
           </div>
@@ -133,30 +135,31 @@ function SummaryCards({ data }: { data: AppSummary }) {
       </section>
 
       <section className="card">
-        <h2>In the database</h2>
+        <h2>{t("screens:summary.inDatabase")}</h2>
         <div className="stats">
-          <Stat label="Players" value={s.players} />
-          <Stat label="Staff" value={s.staff} />
-          <Stat label="Clubs" value={s.clubs} />
-          <Stat label="Teams" value={s.teams} />
-          <Stat label="Scans" value={s.scans} />
-          <Stat label="Scan snapshots" value={s.history_rows} title="Player and staff snapshots saved across scans" />
+          <Stat label={t("screens:summary.players")} value={s.players} />
+          <Stat label={t("screens:summary.staff")} value={s.staff} />
+          <Stat label={t("screens:summary.clubs")} value={s.clubs} />
+          <Stat label={t("screens:summary.teams")} value={s.teams} />
+          <Stat label={t("screens:summary.scans")} value={s.scans} />
+          <Stat label={t("screens:summary.scanSnapshots")} value={s.history_rows} title={t("screens:summary.scanSnapshotsTitle")} />
         </div>
         <p className="muted summary-path">
           <span>
-            Database: <code>{data.db_path}</code> · {formatSize(data.db_size_mb)} · schema version {s.schema_version}
+            {t("screens:summary.databaseLabel")} <code>{data.db_path}</code> · {formatSize(data.db_size_mb)} ·{" "}
+            {t("screens:summary.schemaVersion", { version: s.schema_version })}
           </span>
-          <CopyButton text={data.db_path} label="Copy database path" />
+          <CopyButton text={data.db_path} label={t("screens:summary.copyDbPath")} />
         </p>
         <p className="muted summary-path">
           <span>
-            App log: <code>{data.log_path}</code>
+            {t("screens:summary.appLogLabel")} <code>{data.log_path}</code>
           </span>
-          <CopyButton text={data.log_path} label="Copy app log path" />
+          <CopyButton text={data.log_path} label={t("screens:summary.copyLogPath")} />
         </p>
         {s.age_is_approximate && (
           <p className="notice-warn">
-            The in-game date was not read, so ages are approximate (counted from {formatDate(s.reference_date)}).
+            {t("screens:summary.ageApproximate", { date: formatDate(s.reference_date) })}
           </p>
         )}
       </section>
@@ -167,6 +170,7 @@ function SummaryCards({ data }: { data: AppSummary }) {
 }
 
 function SavesCard() {
+  const { t } = useTranslation(["screens", "common"]);
   const { dataVersion, refreshData } = useApp();
   const [saves, setSaves] = useState<SaveOverview[] | null>(null);
   const [confirmTarget, setConfirmTarget] = useState<SaveOverview | null>(null);
@@ -188,7 +192,8 @@ function SavesCard() {
 
   const current = saves.find((sv) => sv.is_current) ?? null;
   const saveTitle = (sv: SaveOverview) => sv.save_name?.trim() || sv.manager_name;
-  const saveStorageWord = (sv: SaveOverview) => (sv.cloud === true ? "Cloud" : sv.cloud === false ? "Local" : null);
+  const saveStorageWord = (sv: SaveOverview) =>
+    sv.cloud === true ? t("common:common.cloud") : sv.cloud === false ? t("common:common.local") : null;
 
   const onConfirmMerge = async () => {
     if (!current || !confirmTarget) return;
@@ -206,26 +211,25 @@ function SavesCard() {
   };
 
   return (
-    <section className="card" aria-label="Saves in this database">
+    <section className="card" aria-label={t("screens:summary.savesTitle")}>
       <div className="card-title">
-        <h2>Saves in this database</h2>
+        <h2>{t("screens:summary.savesTitle")}</h2>
       </div>
       <p className="muted" style={{ marginTop: 0 }}>
-        Shortlists, notes and scan history are kept separately per save. If you renamed a save or moved it between
-        Cloud and Local, you can continue the earlier save here.
+        {t("screens:summary.savesHint")}
       </p>
       <div className="staff-table-wrap">
         <table className="squad-table">
           <thead>
             <tr>
-              <th>Save</th>
-              <th>Storage</th>
-              <th>Manager</th>
-              <th>Last in-game date</th>
-              <th className="num">Scans</th>
-              <th className="num">Shortlisted</th>
-              <th className="num">Notes</th>
-              {current && saves.length > 1 && <th className="num">Action</th>}
+              <th>{t("screens:summary.colSave")}</th>
+              <th>{t("screens:summary.colStorage")}</th>
+              <th>{t("screens:summary.colManager")}</th>
+              <th>{t("screens:summary.colLastDate")}</th>
+              <th className="num">{t("screens:summary.colScans")}</th>
+              <th className="num">{t("screens:summary.colShortlisted")}</th>
+              <th className="num">{t("screens:summary.colNotes")}</th>
+              {current && saves.length > 1 && <th className="num">{t("screens:summary.colAction")}</th>}
             </tr>
           </thead>
           <tbody>
@@ -236,7 +240,7 @@ function SavesCard() {
                 <tr key={sv.save_id}>
                   <td>
                     <strong>{title}</strong>{" "}
-                    {sv.is_current && <span className="badge ok">Current</span>}
+                    {sv.is_current && <span className="badge ok">{t("screens:summary.currentBadge")}</span>}
                   </td>
                   <td className="muted">{storage}</td>
                   <td className="muted">{sv.manager_name}</td>
@@ -252,13 +256,13 @@ function SavesCard() {
                         <button
                           type="button"
                           className="btn"
-                          title="Move the current save's scans onto this career and adopt its new file name"
+                          title={t("screens:summary.continueSaveTitle")}
                           onClick={() => {
                             setError(null);
                             setConfirmTarget(sv);
                           }}
                         >
-                          Continue this save
+                          {t("screens:summary.continueSave")}
                         </button>
                       )}
                     </td>
@@ -283,33 +287,33 @@ function SavesCard() {
             const curStorage = saveStorageWord(current);
             const tgtName = saveTitle(confirmTarget);
             const tgtStorage = saveStorageWord(confirmTarget);
+            const curFull = curStorage ? `${curName} (${curStorage})` : curName;
+            const tgtFull = tgtStorage ? `${tgtName} (${tgtStorage})` : tgtName;
             return (
               <>
-                <h2 id="merge-save-title">Merge saves?</h2>
+                <h2 id="merge-save-title">{t("screens:summary.mergeTitle")}</h2>
                 <p id="merge-save-detail" className="muted">
-                  Merge <strong>{curName}</strong>
-                  {curStorage ? ` (${curStorage})` : ""} into <strong>{tgtName}</strong>
-                  {tgtStorage ? ` (${tgtStorage})` : ""}?
+                  {t("screens:summary.mergeConfirm", { current: curFull, target: tgtFull })}
                 </p>
                 <ul className="muted" style={{ margin: "0 0 10px", paddingLeft: "18px", fontSize: "var(--text-sm)", display: "flex", flexDirection: "column", gap: "4px" }}>
                   <li>
-                    Moves <strong>{formatNumber(current.scan_count)}</strong>{" "}
-                    {current.scan_count === 1 ? "scan" : "scans"} (plus any new shortlists and notes) from{" "}
-                    <strong>{curName}</strong> onto <strong>{tgtName}</strong>.
+                    {t("screens:summary.mergeBulletScans", {
+                      count: current.scan_count,
+                      current: curName,
+                      target: tgtName,
+                    })}
                   </li>
                   <li>
-                    Keeps all <strong>{formatNumber(confirmTarget.shortlist_entries)}</strong> shortlisted and{" "}
-                    <strong>{formatNumber(confirmTarget.notes_count)}</strong>{" "}
-                    {confirmTarget.notes_count === 1 ? "note" : "notes"} from <strong>{tgtName}</strong>.
+                    {t("screens:summary.mergeBulletKeep", {
+                      shortlisted: formatNumber(confirmTarget.shortlist_entries),
+                      notes: t("common:banners.saveRename.note", { count: confirmTarget.notes_count }),
+                      target: tgtName,
+                    })}
                   </li>
-                  <li>
-                    Updates the career name to <strong>{curName}</strong>
-                    {curStorage ? ` (${curStorage})` : ""} so future scans stay linked to it, and removes the duplicate
-                    entry.
-                  </li>
+                  <li>{t("screens:summary.mergeBulletRename", { current: curFull })}</li>
                 </ul>
                 <p className="notice-warn" style={{ margin: "0 0 12px" }}>
-                  This cannot be undone. Only merge saves that belong to the same Football Manager career.
+                  {t("screens:summary.mergeWarning")}
                 </p>
                 {error && (
                   <p className="field-error" role="alert">
@@ -318,10 +322,10 @@ function SavesCard() {
                 )}
                 <div className="close-confirm-actions">
                   <button type="button" className="btn" disabled={merging} onClick={close}>
-                    Cancel
+                    {t("common:common.cancel")}
                   </button>
                   <button type="button" className="btn primary" disabled={merging} onClick={onConfirmMerge}>
-                    {merging ? "Merging…" : "Merge saves"}
+                    {merging ? t("common:banners.saveRename.merging") : t("screens:summary.mergeButton")}
                   </button>
                 </div>
               </>

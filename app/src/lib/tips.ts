@@ -4,11 +4,18 @@
 // added. The start screen shows tips the user has not seen yet first, newest first, so a new feature's tip comes up on
 // the next start instead of by chance; once every tip has been seen they come round in a shuffled order.
 
+import { t } from "../i18n";
+
 export interface Tip {
   id: string;
   text: string;
   /** yyyy-mm-dd; on the same date, a tip further down the list counts as newer. */
   added: string;
+}
+
+/** Localized tip text for display, falling back to `tip.text`. */
+export function tipText(tip: Tip): string {
+  return t(`tips.${tip.id}`, { defaultValue: tip.text });
 }
 
 export const TIPS: Tip[] = [
@@ -106,6 +113,7 @@ export const TIPS: Tip[] = [
   { id: "nfs-value", added: "2026-12-10", text: "Players who are not for sale show FM Companion's estimate, marked NFS ~: hover it to see the likely range." },
   { id: "club-chip", added: "2026-12-11", text: "Click your club at the top right to see the save, the in-game date and the last scan, and to open the Database screen." },
   { id: "save-rename-merge", added: "2026-12-14", text: "Renamed a save or moved it between Cloud and Local? Click Continue in the rename banner, or merge saves on the Database screen, to keep your shortlists, notes and history." },
+  { id: "language-setting", added: "2026-12-17", text: "Switch the app's language (English, Español, Português, Français, Deutsch) in Settings (Ctrl+,) under General." },
 ];
 
 /**

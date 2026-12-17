@@ -1,7 +1,13 @@
 // The profile's Best roles card: his top roles over all positions, how to read their scores, and which attributes to
 // highlight. Pure; unit-tested. The scores themselves come from fm-store (`roles/fm27.json`, `docs/research.md`).
 import type { AtPa, PlayerProfile, PlayerRoles, RoleRating } from "../bindings";
+import { t } from "../i18n";
 import { ratingBand, type Band } from "./ratings";
+
+/** Localized display name of an FM tactical role (falls back to the English role name). */
+export function roleName(name: string): string {
+  return t(`fm:roles.${name}`, { defaultValue: name });
+}
 
 /** How many roles the card lists. */
 export const TOP_ROLES = 5;
@@ -88,5 +94,5 @@ export function marksFor(role: RoleRating | undefined): Map<string, Mark> {
 
 /** What the At PA projection was based on, short: "AMC (Free Role)", or "AMC" when no role chose the position. */
 export function basisShort(atPa: Pick<AtPa, "position" | "based_on">): string {
-  return `${atPa.position}${atPa.based_on ? ` (${atPa.based_on.name})` : ""}`;
+  return `${atPa.position}${atPa.based_on ? ` (${roleName(atPa.based_on.name)})` : ""}`;
 }

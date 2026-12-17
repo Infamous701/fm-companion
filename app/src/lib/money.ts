@@ -1,6 +1,8 @@
 // Money. The database stores whole pounds exactly as the game does; what the user sees is a chosen
 // currency at the game's own exchange rate (fixed here: the scan does not read it).
 
+import { t } from "../i18n";
+
 export type Currency = "GBP" | "EUR" | "USD" | "AUD" | "BRL" | "JPY" | "MXN" | "SAR" | "CHF" | "TRY";
 
 /** Ten of the 51 currencies FM's Preferences offer (all listed in `docs/currencies.md`), in the app's order: the three
@@ -30,12 +32,24 @@ export const CURRENCY_OPTIONS: { value: Currency; label: string }[] = CURRENCY_C
   label: `${CURRENCIES[c].symbol}  ${CURRENCIES[c].name}`,
 }));
 
+/** Localized Settings dropdown options in `CURRENCIES` order. */
+export function currencyOptions(): { value: Currency; label: string }[] {
+  return CURRENCY_CODES.map((c) => ({
+    value: c,
+    label: `${CURRENCIES[c].symbol}  ${t(`money.currencies.${c}.name`)}`,
+  }));
+}
+
+export function currencyPlural(c: Currency): string {
+  return t(`money.currencies.${c}.plural`);
+}
+
 /** The line under Currency in Settings: the game's rate for the chosen currency, "£1 = €1.1641 in the game". */
 export function currencyHint(c: Currency): string {
-  if (c === "GBP") return "The game's own currency.";
+  if (c === "GBP") return t("money.currencyHintGbp");
   const rate = CURRENCIES[c].defaultRate;
   const shown = rate >= 100 ? rate.toFixed(2) : String(rate);
-  return `£1 = ${currencyPrefix(c)}${shown} in the game.`;
+  return t("money.currencyHintRate", { prefix: currencyPrefix(c), rate: shown });
 }
 
 /** A currency's symbol as it goes before a figure: "€", "R$", "CHF " (a space after one that ends in a letter). */
@@ -54,6 +68,14 @@ export const WAGE_PERIODS: Record<WagePeriod, { name: string; suffix: string; pe
 };
 
 export const WAGE_PERIOD_CODES = Object.keys(WAGE_PERIODS) as WagePeriod[];
+
+export function wagePeriodName(p: WagePeriod): string {
+  return t(`money.wagePeriods.${p}.name`);
+}
+
+export function wagePeriodSuffix(p: WagePeriod): string {
+  return t(`money.wagePeriods.${p}.suffix`);
+}
 
 export function isWagePeriod(s: string | null | undefined): s is WagePeriod {
   return s === "week" || s === "month" || s === "year";

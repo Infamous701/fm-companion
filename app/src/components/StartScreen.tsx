@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { AppSummary } from "../bindings";
 import icon from "../assets/fmc-icon.png";
+import { useTranslation } from "../i18n";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { describeScan } from "../lib/scanBar";
 import { describeStartup, GAME_FOUND_TEXT, GAME_WATCH_MS, greeting, welcomeGame } from "../lib/startup";
 import { loadJson, saveJson } from "../lib/persist";
-import { markSeen, tipOrder, TIPS } from "../lib/tips";
+import { markSeen, tipOrder, TIPS, tipText } from "../lib/tips";
 import { useFocusTrap } from "../lib/useFocusTrap";
 import { Badge } from "./Badge";
 import { CheckIcon, CloseIcon, PageNextIcon, PagePrevIcon } from "./Icons";
@@ -25,6 +26,7 @@ const STUCK_MS = 12000;
  * with no game data yet, it turns into a welcome that says what to do, and waits for a scan or for "Continue".
  */
 export function StartScreen({ onFinished }: { onFinished: () => void }) {
+  const { t } = useTranslation();
   const { settingsLoaded, scan, dataVersion, rescan } = useApp();
   const [summary, setSummary] = useState<AppSummary | null>(null);
   const [failed, setFailed] = useState(false);
@@ -158,7 +160,7 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
       role={welcome ? "dialog" : "status"}
       aria-modal={welcome || undefined}
       aria-live={welcome ? undefined : "polite"}
-      aria-label={welcome ? "Welcome to FM Companion" : "FM Companion is starting"}
+      aria-label={welcome ? t("startScreen.welcomeAria") : t("startScreen.startingAria")}
     >
       <PitchArt />
       {clubUid !== null && (
@@ -170,8 +172,8 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
         type="button"
         className="btn quiet icon start-close"
         onClick={() => void api.closeSplash().catch(() => {})}
-        aria-label="Close FM Companion"
-        title="Close"
+        aria-label={t("startScreen.closeAria")}
+        title={t("common.close")}
       >
         <CloseIcon />
       </button>
@@ -199,13 +201,13 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
               </div>
             ) : (
               <p className="start-tag" data-tauri-drag-region>
-                A local scouting &amp; squad companion for Football Manager
+                {t("startScreen.tagline")}
               </p>
             )
           ) : (
             <div className="start-hello" data-tauri-drag-region>
-              <p className="start-greeting">Welcome</p>
-              <p className="start-detail">No game data scanned yet</p>
+              <p className="start-greeting">{t("startScreen.welcome")}</p>
+              <p className="start-detail">{t("startScreen.noDataYet")}</p>
             </div>
           )}
         </div>
@@ -236,29 +238,29 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
                   <span className="start-go-label">
                     {view.ready ? (
                       <>
-                        Kickoff <span className="kbd">↵</span>
+                        {t("startScreen.kickoff")} <span className="kbd">↵</span>
                       </>
                     ) : (
-                      "Loading…"
+                      t("common.loading")
                     )}
                   </span>
                 </button>
               </div>
               {!view.ready && stuck && (
                 <div className="start-stuck">
-                  <p className="muted">This is taking longer than it should.</p>
+                  <p className="muted">{t("startScreen.stuck")}</p>
                   <button className="btn" onClick={() => setForced(true)}>
-                    Continue anyway
+                    {t("startScreen.continueAnyway")}
                   </button>
                 </div>
               )}
             </>
           ) : (
             <div className="start-welcome">
-              <p className="start-welcome-lead">To get started:</p>
+              <p className="start-welcome-lead">{t("startScreen.toGetStarted")}</p>
               <ol>
-                <li>Start Football Manager and load a save.</li>
-                <li>Press Update from the game below — reading a full save takes under a minute.</li>
+                <li>{t("startScreen.step1")}</li>
+                <li>{t("startScreen.step2")}</li>
               </ol>
               {game.found ? (
                 <p className="start-status ok">{GAME_FOUND_TEXT}</p>
@@ -270,23 +272,23 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
                   </p>
                 )
               )}
-              {scanView?.progress !== undefined && <progress value={scanView.progress} max={1} aria-label="Scan progress" />}
+              {scanView?.progress !== undefined && <progress value={scanView.progress} max={1} aria-label={t("nav.scanProgress")} />}
               <div className="start-actions">
                 {/* the scan could not tell whose save it is: one button per manager in place of Update */}
                 {!scanning && scanView?.managers && scanView.managers.length > 0 ? (
                   scanView.managers.map((name) => (
                     <button key={name} className="btn primary" onClick={() => void api.scanAsManager(name)}>
-                      I'm {name}
+                      {t("banners.manager.imManager", { name })}
                     </button>
                   ))
                 ) : (
                   /* Update leads, except while the game is not running: then it could not read anything yet */
                   <button className={game.lead === "update" ? "btn primary" : "btn quiet"} onClick={rescan} disabled={scanning}>
-                    Update from the game
+                    {t("nav.updateFromGame")}
                   </button>
                 )}
                 <button className={game.lead === "continue" ? "btn primary" : "btn quiet"} onClick={skip}>
-                  Continue without data
+                  {t("startScreen.continueWithoutData")}
                 </button>
               </div>
             </div>
@@ -297,16 +299,26 @@ export function StartScreen({ onFinished }: { onFinished: () => void }) {
       {/* Bottom broadcast-style tip bar */}
       {tip && (
         <div className="start-foot">
-          <button className="btn quiet icon start-tip-step" onClick={() => stepTip(-1)} aria-label="Previous tip" title="Previous tip (←)">
+          <button
+            className="btn quiet icon start-tip-step"
+            onClick={() => stepTip(-1)}
+            aria-label={t("startScreen.prevTipAria")}
+            title={t("startScreen.prevTipTitle")}
+          >
             <PagePrevIcon />
           </button>
           <p className="start-tip" aria-live="polite">
-            <span>Tip</span> {tip.text}
+            <span>{t("startScreen.tipLabel")}</span> {tipText(tip)}
           </p>
           <span className="start-tip-count muted">
             {tipAt + 1}/{tips.length}
           </span>
-          <button className="btn quiet icon start-tip-step" onClick={() => stepTip(1)} aria-label="Next tip" title="Next tip (→)">
+          <button
+            className="btn quiet icon start-tip-step"
+            onClick={() => stepTip(1)}
+            aria-label={t("startScreen.nextTipAria")}
+            title={t("startScreen.nextTipTitle")}
+          >
             <PageNextIcon />
           </button>
         </div>

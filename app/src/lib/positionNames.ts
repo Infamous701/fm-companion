@@ -1,5 +1,7 @@
 // The full names of the position codes, the way FM writes them. Pure; unit-tested.
 
+import { t } from "../i18n";
+
 export const POSITION_NAMES: Record<string, string> = {
   GK: "Goalkeeper",
   DL: "Defender (Left)",
@@ -19,4 +21,7 @@ export const POSITION_NAMES: Record<string, string> = {
 };
 
 /** The full name of a position, or the code itself if it is not one we know. */
-export const positionName = (code: string): string => POSITION_NAMES[code] ?? code;
+export const positionName = (code: string): string => {
+  const fallback = POSITION_NAMES[code];
+  return fallback ? t(`fm:positions.${code}`, { defaultValue: fallback }) : code;
+};

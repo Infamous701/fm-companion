@@ -2,7 +2,13 @@
 // sections start open. Pure, so it is unit-tested; the panel only draws what this returns.
 
 import type { FieldDef, Filter, Subject } from "../bindings";
+import { t } from "../i18n";
 import { PLAYER_GROUPS, STAFF_GROUPS } from "./groups";
+
+/** Localized display title for a filter panel or column-set section. */
+export function sectionTitle(title: string): string {
+  return t(`screens:sections.${title}`, { defaultValue: title });
+}
 import { attributeSections, selectableFields } from "./sheet";
 import { listIdOf, NOTE, SHORTLISTED } from "./shortlist";
 

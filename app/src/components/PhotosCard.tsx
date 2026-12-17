@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { PhotosStatus } from "../bindings";
+import { useTranslation } from "../i18n";
 import { api } from "../lib/api";
 import { describePhotos } from "../lib/photosStatus";
 import { forgetPhotos } from "./PersonPhoto";
@@ -10,6 +11,7 @@ import { InfoTip } from "./parts";
  * here), in a read-only field with Choose folder beside it, and what was found under it.
  */
 export function PhotosCard() {
+  const { t } = useTranslation(["screens", "common"]);
   const [status, setStatus] = useState<PhotosStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +57,7 @@ export function PhotosCard() {
   if (!status) {
     return error ? (
       <div className="set-row set-row-stack" role="alert">
-        <div className="set-title">Graphics folder</div>
+        <div className="set-title">{t("screens:photos.title")}</div>
         <p className="notice-warn">{error}</p>
         <button
           type="button"
@@ -65,7 +67,7 @@ export function PhotosCard() {
             setReload((r) => r + 1);
           }}
         >
-          Retry
+          {t("screens:summary.retry")}
         </button>
       </div>
     ) : null;
@@ -76,10 +78,9 @@ export function PhotosCard() {
     <div className="set-row set-row-stack">
       <div className="set-text">
         <label className="set-title photos-label" htmlFor="photos-folder">
-          Graphics folder{" "}
-          <InfoTip text="The game's own graphics folder, where your face and logo packs are. The app only reads the pictures from it: it never copies, moves or changes them." />
+          {t("screens:photos.title")} <InfoTip text={t("screens:photos.infoTip")} />
         </label>
-        <div className="set-hint">Your face and logo packs, for photos, badges and flags.</div>
+        <div className="set-hint">{t("screens:photos.hint")}</div>
       </div>
       <div className="photos-folder-row">
         <input
@@ -88,17 +89,17 @@ export function PhotosCard() {
           type="text"
           readOnly
           value={v.folder ?? ""}
-          placeholder="No graphics folder found"
+          placeholder={t("screens:photos.placeholder")}
           title={v.folder ?? undefined}
           spellCheck={false}
           onFocus={(e) => e.currentTarget.select()}
         />
         <button className="btn" disabled={busy} onClick={() => change(async () => (await api.photosPickFolder()) ?? undefined)}>
-          Choose folder…
+          {t("screens:photos.chooseFolder")}
         </button>
         {v.canUseAutomatic && (
           <button className="btn quiet" disabled={busy} onClick={() => change(async () => null)}>
-            Use automatic
+            {t("screens:photos.useAutomatic")}
           </button>
         )}
       </div>

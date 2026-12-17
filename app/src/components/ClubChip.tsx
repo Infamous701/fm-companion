@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ScanInfo } from "../bindings";
+import { useTranslation } from "../i18n";
 import { api } from "../lib/api";
 import { cardRows, chipText, chipTitle } from "../lib/clubChip";
 import { useApp } from "../lib/context";
@@ -16,6 +17,7 @@ import type { View } from "./TopBar";
  * first scan the plain Database button stands in for it.
  */
 export function ClubChip({ view, onView }: { view: View; onView: (v: View) => void }) {
+  const { t } = useTranslation();
   const { dataVersion, scan: status, rescan } = useApp();
   const [scan, setScan] = useState<ScanInfo | null | undefined>(undefined);
   const [open, setOpen] = useState(false);
@@ -41,8 +43,8 @@ export function ClubChip({ view, onView }: { view: View; onView: (v: View) => vo
         className="btn icon quiet top-db"
         aria-current={view === "summary" ? "page" : undefined}
         onClick={() => onView("summary")}
-        aria-label="Database"
-        title="Database: what was read from the game, and when (Alt+6)"
+        aria-label={t("nav.database")}
+        title={t("clubChip.databaseTitle")}
       >
         <DatabaseIcon />
       </button>
@@ -70,14 +72,14 @@ export function ClubChip({ view, onView }: { view: View; onView: (v: View) => vo
         {text.detail && <span className="club-chip-detail">{text.detail}</span>}
       </button>
       {open && (
-        <Popover onClose={close} align="right" label="Your save">
+        <Popover onClose={close} align="right" label={t("clubChip.yourSave")}>
           <div className="club-card">
             <div className="club-card-head">
               {text.hasClub && <Badge kind="club" uid={scan.my_club_uid} name={text.title} className="club-card-badge" />}
               <div>
-                <div className="club-card-title">{text.hasClub ? text.title : "No club"}</div>
+                <div className="club-card-title">{text.hasClub ? text.title : t("clubChip.noClub")}</div>
                 {text.hasClub && scan.my_club_league && <div className="club-card-sub">{scan.my_club_league}</div>}
-                {!text.hasClub && <div className="club-card-sub">Between jobs, or not the only manager in the save</div>}
+                {!text.hasClub && <div className="club-card-sub">{t("clubChip.noClubSub")}</div>}
               </div>
             </div>
             <dl className="club-card-facts">
@@ -94,7 +96,7 @@ export function ClubChip({ view, onView }: { view: View; onView: (v: View) => vo
             <div className="club-card-actions">
               {text.hasClub && (
                 <button type="button" className="btn primary" onClick={() => go("squad")}>
-                  <SquadIcon /> Open Squad
+                  <SquadIcon /> {t("clubChip.openSquad")}
                 </button>
               )}
               <button
@@ -106,10 +108,10 @@ export function ClubChip({ view, onView }: { view: View; onView: (v: View) => vo
                   rescan();
                 }}
               >
-                <RefreshIcon /> Update now
+                <RefreshIcon /> {t("clubChip.updateNow")}
               </button>
               <button type="button" className="btn" onClick={() => go("summary")}>
-                <DatabaseIcon /> Database details
+                <DatabaseIcon /> {t("clubChip.databaseDetails")}
               </button>
             </div>
           </div>

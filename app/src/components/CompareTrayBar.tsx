@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n";
 import { MAX_COMPARE, MIN_COMPARE } from "../lib/compare";
 import { useCompareTray } from "../lib/compareTray";
 import { ListPhoto } from "./Badge";
@@ -9,13 +10,14 @@ import { CloseIcon, CompareIcon, TrashIcon } from "./Icons";
  * a Clear icon button. Draws nothing while empty.
  */
 export function CompareTrayBar() {
+  const { t } = useTranslation("screens");
   const tray = useCompareTray();
   const n = tray.items.length;
   if (n === 0) return null;
-  const noun = tray.items[0]?.kind === "staff" ? "staff" : "players";
+  const noun = tray.items[0]?.kind === "staff" ? t("compareTray.staffNoun") : t("compareTray.playersNoun");
   return (
-    <div className="cmp-tray" role="region" aria-label={`Compare ${noun}`}>
-      <strong className="cmp-tray-count" title={`Compare ${noun} (${n} of ${MAX_COMPARE})`}>
+    <div className="cmp-tray" role="region" aria-label={t("compareTray.aria", { noun })}>
+      <strong className="cmp-tray-count" title={t("compareTray.countTitle", { noun, n, max: MAX_COMPARE })}>
         <CompareIcon size={15} />
         <span>
           {n}/{MAX_COMPARE}
@@ -32,8 +34,8 @@ export function CompareTrayBar() {
               type="button"
               className="btn quiet icon"
               onClick={() => tray.remove(i.uid)}
-              aria-label={`Take ${i.name} out of the compare tray`}
-              title="Take out"
+              aria-label={t("compareTray.removeAria", { name: i.name })}
+              title={t("compareTray.takeOut")}
             >
               <CloseIcon />
             </button>
@@ -45,16 +47,16 @@ export function CompareTrayBar() {
         className="btn primary"
         disabled={n < MIN_COMPARE}
         onClick={() => tray.setOpen(true)}
-        title={n < MIN_COMPARE ? "Add one more person to compare" : "Compare them side by side"}
+        title={n < MIN_COMPARE ? t("compareTray.needMoreTitle") : t("compareTray.compareTitle")}
       >
-        Compare
+        {t("compareTray.compare")}
       </button>
       <button
         type="button"
         className="btn quiet icon cmp-tray-clear"
         onClick={tray.clear}
-        aria-label="Clear compare tray"
-        title="Clear compare tray"
+        aria-label={t("compareTray.clearAria")}
+        title={t("compareTray.clearAria")}
       >
         <TrashIcon />
       </button>

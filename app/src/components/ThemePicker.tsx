@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useTranslation } from "../i18n";
 import { stepIndex } from "../lib/listNav";
 import {
   DARK_THEMES,
@@ -52,6 +53,7 @@ function PairWindow({ dark, light }: { dark: DarkPalette; light: LightPalette })
  *   2) Compact Dark and Light swatch tracks aligned to the right edge.
  */
 export function ThemePicker({ theme, onChange }: { theme: ThemePrefs; onChange: (t: ThemePrefs) => void }) {
+  const { t } = useTranslation("screens");
   const [hovered, setHovered] = useState<Palette | null>(null);
   const darkBtns = useRef<(HTMLButtonElement | null)[]>([]);
   const lightBtns = useRef<(HTMLButtonElement | null)[]>([]);
@@ -62,7 +64,7 @@ export function ThemePicker({ theme, onChange }: { theme: ThemePrefs; onChange: 
       return `${h.label} · ${h.hint}`;
     }
     if (theme.auto) {
-      return `Auto · ${paletteInfo(theme.dark).label} / ${paletteInfo(theme.light).label}`;
+      return `${t("themePicker.autoPrefix")} · ${paletteInfo(theme.dark).label} / ${paletteInfo(theme.light).label}`;
     }
     const cur = paletteInfo(theme.active);
     return `${cur.label} · ${cur.hint}`;
@@ -90,15 +92,13 @@ export function ThemePicker({ theme, onChange }: { theme: ThemePrefs; onChange: 
     <div className="set-row tp-row">
       <div className="set-text">
         <div className="set-title tp-title-row">
-          <span>Theme</span>
+          <span>{t("themePicker.title")}</span>
           <span className="tp-badge">
             {badgeText}
           </span>
         </div>
         <div className="set-hint">
-          {theme.auto
-            ? "Switching automatically between your chosen Dark and Light pair."
-            : "Pick any swatch, or turn on System (Auto) to pair Dark and Light."}
+          {theme.auto ? t("themePicker.hintAuto") : t("themePicker.hintManual")}
         </div>
       </div>
 
@@ -106,16 +106,16 @@ export function ThemePicker({ theme, onChange }: { theme: ThemePrefs; onChange: 
         <div className="tp-auto-row">
           <PairWindow dark={theme.dark} light={theme.light} />
           <span className={theme.auto ? "tp-auto-label on" : "tp-auto-label"}>
-            System (Auto)
+            {t("themePicker.systemAuto")}
           </span>
           <button
             type="button"
             role="switch"
             aria-checked={theme.auto}
-            aria-label="System (Auto)"
+            aria-label={t("themePicker.systemAuto")}
             className="toggle-switch tp-auto-switch"
             onClick={() => onChange(toggleAutoTheme(theme, systemPrefersLight()))}
-            title="Automatically switch between your chosen Dark and Light themes"
+            title={t("themePicker.systemAutoTitle")}
           >
             <span className="toggle-thumb" aria-hidden="true" />
           </button>
@@ -123,7 +123,7 @@ export function ThemePicker({ theme, onChange }: { theme: ThemePrefs; onChange: 
 
         <div className="tp-shelf">
           <span className="tp-track-label" id="tp-dark-lbl">
-            Dark
+            {t("themePicker.dark")}
           </span>
           <div
             className="tp-swatches"
@@ -159,7 +159,7 @@ export function ThemePicker({ theme, onChange }: { theme: ThemePrefs; onChange: 
           </div>
 
           <span className="tp-track-label" id="tp-light-lbl">
-            Light
+            {t("themePicker.light")}
           </span>
           <div
             className="tp-swatches"

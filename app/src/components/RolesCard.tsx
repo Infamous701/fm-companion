@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "../i18n";
 import { positionName } from "../lib/positionNames";
 import { InfoTip } from "./parts";
 import { PositionList } from "./PositionList";
@@ -6,6 +7,7 @@ import { PositionRatings } from "./PositionRatings";
 import {
   barPercent,
   formatScore,
+  roleName,
   scoreBand,
   scoreChange,
   scoreNow,
@@ -49,14 +51,15 @@ export function PositionsRolesCard({
   refresh?: RefreshPhase;
   updating?: boolean;
 }) {
-  const picked = top.find((t) => t.id === selected)?.position;
+  const { t } = useTranslation("screens");
+  const picked = top.find((item) => item.id === selected)?.position;
   return (
     <section className="card roles-card" data-card-refresh={refresh}>
       <div className="card-title roles-title">
-        <h2>{top.length > 0 ? "Positions and roles" : "Positions"}</h2>
+        <h2>{top.length > 0 ? t("profile.bestRoles") : t("profile.positions")}</h2>
         {top.length > 0 && (
           <>
-            <span className="badge role-phase">In possession</span>
+            <span className="badge role-phase">{t("profile.inPossession")}</span>
             <InfoTip text="Click a role to highlight its attributes and position on the pitch, or click the active role to clear." />
           </>
         )}
@@ -79,9 +82,9 @@ export function PositionsRolesCard({
                     className="role-row"
                     aria-pressed={on}
                     onClick={() => onSelect(on ? null : t.id)}
-                    title={`${t.role.name} as ${positionName(t.position)}: ${t.role.key.length} key and ${t.role.preferable.length} preferable attributes. ${on ? "Click to clear highlight." : "Click to highlight them."}`}
+                    title={`${roleName(t.role.name)} as ${positionName(t.position)}: ${t.role.key.length} key and ${t.role.preferable.length} preferable attributes. ${on ? "Click to clear highlight." : "Click to highlight them."}`}
                   >
-                    <span className="role-name">{t.role.name}</span>
+                    <span className="role-name">{roleName(t.role.name)}</span>
                     <span className="role-pos" title={`${positionName(t.position)}, rated ${t.rating}`}>
                       {t.position} <span className="role-rating">{t.rating}</span>
                     </span>

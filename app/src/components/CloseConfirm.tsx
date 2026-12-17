@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api } from "../lib/api";
-import { CLOSE_TITLE, closeDetail } from "../lib/closeConfirm";
+import { closeDetail, closeTitle } from "../lib/closeConfirm";
 import { useApp } from "../lib/context";
+import { useTranslation } from "../i18n";
 import { Modal } from "./Modal";
 
 /**
@@ -65,6 +66,7 @@ function CloseDialog({
   onClose: () => void;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation();
   const closeButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -81,20 +83,20 @@ function CloseDialog({
     >
       {(close) => (
         <>
-          <h2 id="close-confirm-title">{CLOSE_TITLE}</h2>
+          <h2 id="close-confirm-title">{closeTitle()}</h2>
           <p id="close-confirm-detail" className="muted">
             {closeDetail(running)}
           </p>
           <label className="close-confirm-check">
             <input type="checkbox" checked={dontAsk} onChange={(e) => onDontAsk(e.target.checked)} />
-            Don't ask again
+            {t("closeConfirm.dontAskAgain")}
           </label>
           <div className="close-confirm-actions">
             <button type="button" className="btn" onClick={close}>
-              Cancel
+              {t("common.cancel")}
             </button>
             <button type="button" className="btn primary" ref={closeButton} onClick={onClose}>
-              Close
+              {t("common.close")}
             </button>
           </div>
         </>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "./i18n";
 import { StartScreen } from "./components/StartScreen";
 import { api } from "./lib/api";
 import { NavProvider } from "./lib/nav";
@@ -39,6 +40,7 @@ export function App() {
 }
 
 function Shell() {
+  const { t } = useTranslation(["screens", "common"]);
   const [view, setView] = useState<View>("players");
   // Mount Staff, Clubs and Squad lazily on first visit, then keep them mounted (like Players) so switching back is instant.
   const [staffMounted, setStaffMounted] = useState(false);
@@ -142,10 +144,10 @@ function Shell() {
       {problem?.tone === "problem" && (
         <div className="banner" role="alert">
           <span>
-            <strong>The scan failed.</strong> {problem.text}
+            <strong>{t("screens:shell.scanFailedHeading")}</strong> {problem.text}
           </span>
           <button className="btn" onClick={rescan}>
-            Try again
+            {t("common:common.retry")}
           </button>
         </div>
       )}
@@ -157,10 +159,10 @@ function Shell() {
       {problem?.warning && dismissedWarning !== problem.warning && (
         <div className="banner warn" role="alert">
           <span>
-            <strong>New game version.</strong> {problem.warning}
+            <strong>{t("common:banners.version.heading")}</strong> {problem.warning}
           </span>
           <button className="btn" onClick={() => setDismissedWarning(problem.warning ?? null)}>
-            Dismiss
+            {t("common:common.dismiss")}
           </button>
         </div>
       )}
@@ -201,7 +203,7 @@ function Shell() {
       <CloseConfirm />
 
       {nationUid !== null && (
-        <Drawer title="National teams" onClose={() => setNationUid(null)}>
+        <Drawer title={t("screens:shell.nationalTeamsDrawer")} onClose={() => setNationUid(null)}>
           <OpenNation uid={nationUid} />
         </Drawer>
       )}

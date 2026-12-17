@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n";
 import { updates } from "../lib/appUpdates";
 import { bannerShows, percent, useUpdateState } from "../lib/updates";
 
@@ -7,6 +8,7 @@ import { bannerShows, percent, useUpdateState } from "../lib/updates";
  * & About still offers it). While installing it shows the download's progress; a failed install says why.
  */
 export function UpdateBanner() {
+  const { t } = useTranslation();
   const { state, dismissed } = useUpdateState(updates);
   if (!bannerShows(state, dismissed)) return null;
 
@@ -15,8 +17,9 @@ export function UpdateBanner() {
     return (
       <div className="banner info" role="status" aria-live="polite">
         <span>
-          <strong>Updating to version {state.info.version}.</strong>{" "}
-          {pct === null ? "Downloading…" : `Downloading… ${pct}%`} The app will close and start again when it is installed.
+          <strong>{t("banners.update.updatingHeading", { version: state.info.version })}</strong>{" "}
+          {pct === null ? t("banners.update.downloading") : t("banners.update.downloadingPct", { pct })}{" "}
+          {t("banners.update.restartNote")}
         </span>
         {pct !== null && (
           <span className="update-meter" aria-hidden="true">
@@ -31,14 +34,14 @@ export function UpdateBanner() {
     return (
       <div className="banner warn" role="alert">
         <span>
-          <strong>The update could not be installed.</strong> Try again, or download it from the website.
+          <strong>{t("banners.update.errorHeading")}</strong> {t("banners.update.errorBody")}
         </span>
         <span className="banner-actions">
           <button type="button" className="btn quiet" onClick={() => updates.dismiss()}>
-            Later
+            {t("common.later")}
           </button>
           <button type="button" className="btn" onClick={() => void updates.install()}>
-            Try again
+            {t("common.retry")}
           </button>
         </span>
       </div>
@@ -49,15 +52,15 @@ export function UpdateBanner() {
   return (
     <div className="banner info" role="status">
       <span>
-        <strong>Version {state.info.version} is available.</strong> You have {state.info.current_version}. Updating takes a minute and
-        keeps your data.
+        <strong>{t("banners.update.availableHeading", { version: state.info.version })}</strong>{" "}
+        {t("banners.update.availableBody", { current: state.info.current_version })}
       </span>
       <span className="banner-actions">
         <button type="button" className="btn quiet" onClick={() => updates.dismiss()}>
-          Later
+          {t("common.later")}
         </button>
         <button type="button" className="btn" onClick={() => void updates.install()}>
-          Update now
+          {t("banners.update.updateNow")}
         </button>
       </span>
     </div>

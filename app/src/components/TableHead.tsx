@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Sort } from "../bindings";
+import { useTranslation } from "../i18n";
 import { PINNED, widthOf } from "../lib/columns";
 import { sortLevel } from "../lib/sorting";
 import type { ColumnDrag } from "../lib/useColumnDrag";
@@ -50,6 +51,16 @@ export function TableHead({
   /** Room for the star (and photo) before the name heading, so it lines up with people's names; off for clubs. */
   nameLead?: boolean;
 }) {
+  const { t } = useTranslation("fm");
+  const localizedHeading = (c: HeadColumn) => {
+    const raw = headingOf(c);
+    if (c.key === "wage") {
+      // preserve period suffix like "Wage /wk" while translating "Wage"
+      const translatedWage = t("fields.wage", { defaultValue: "Wage" });
+      return raw.startsWith("Wage") ? translatedWage + raw.slice(4) : raw;
+    }
+    return t(`fields.${c.key}`, { defaultValue: raw });
+  };
   return (
     <>
       <colgroup>
@@ -88,7 +99,7 @@ export function TableHead({
                 {pinned && nameLead && <NameLead />}
                 {/* the whole header sorts; the button is there for the keyboard (its click reaches the header) */}
                 <button type="button" className="th-button" aria-label={c.short ? c.label : undefined}>
-                  <span className="th-text">{c.short ?? headingOf(c)}</span>
+                  <span className="th-text">{c.short ?? localizedHeading(c)}</span>
                   <span className="sort-mark" aria-hidden="true">
                     {mine ? mine.desc ? <SortDownIcon /> : <SortUpIcon /> : null}
                     {mine && sorts.length > 1 && <span className="sort-level">{level}</span>}
@@ -101,7 +112,7 @@ export function TableHead({
                   aria-valuemin={50}
                   aria-valuemax={600}
                   aria-valuenow={Math.round(widthOf(widths, c.key))}
-                  aria-label={`Resize ${headingOf(c)}`}
+                  aria-label={`Resize ${localizedHeading(c)}`}
                   title="Drag to resize, double-click to fit"
                   tabIndex={0}
                   onPointerDown={(e) => drag.startResize(e, c.key)}

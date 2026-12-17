@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { FieldDef, Filter } from "../bindings";
+import { useTranslation } from "../i18n";
 import { useApp } from "../lib/context";
 import { offeredFields } from "../lib/columnMenu";
 import { chipsFor, type MyClub } from "../lib/filters";
@@ -25,6 +26,7 @@ export function FilterChips({ defs, filters, onChange, onEdit, offerColumn, onAd
   /** The row's "+ Columns" was clicked: show all of these fields as columns. */
   onAddColumns?: (fields: string[]) => void;
 }) {
+  const { t } = useTranslation("screens");
   const { money } = useApp();
   const byKey = useMemo(() => new Map(defs.map((d) => [d.key, d])), [defs]);
   const chips = chipsFor(filters, byKey, money, myClub);
@@ -33,27 +35,32 @@ export function FilterChips({ defs, filters, onChange, onEdit, offerColumn, onAd
   // (a ruled-out trait's column would be empty in every row, so it is not offered)
   const offered = offerColumn ? offeredFields(chips.filter((c) => !c.out).map((c) => c.field), offerColumn) : [];
   return (
-    <div className="fchips" aria-label="Active filters">
+    <div className="fchips" aria-label={t("filterChips.activeAria")}>
       {chips.map((c) => {
         const offer = onAddColumn && !c.out ? offerColumn?.(c.field) ?? null : null;
         const editable = !NON_PANEL_FIELDS.has(c.field);
         return (
         <span className={c.out ? "fchip out" : "fchip"} key={c.key}>
           {editable ? (
-            <button className="fchip-label" title="Change this in Filters" onClick={() => onEdit(c.field)}>
+            <button className="fchip-label" title={t("filterChips.editTitle")} onClick={() => onEdit(c.field)}>
               {c.text}
             </button>
           ) : (
             <span className="fchip-label">{c.text}</span>
           )}
           {offer && (
-            <button className="fchip-add" title={`Show ${offer} as a column`} aria-label={`Show ${offer} as a column`} onClick={() => onAddColumn?.(c.field)}>
+            <button
+              className="fchip-add"
+              title={t("filterChips.showColumnTitle", { label: offer })}
+              aria-label={t("filterChips.showColumnTitle", { label: offer })}
+              onClick={() => onAddColumn?.(c.field)}
+            >
               <PlusIcon />
             </button>
           )}
           <button
             className="fchip-x"
-            aria-label={`Remove: ${c.text}`}
+            aria-label={t("filterChips.removeAria", { text: c.text })}
             onClick={() =>
               onChange(
                 c.without === undefined
@@ -70,18 +77,18 @@ export function FilterChips({ defs, filters, onChange, onEdit, offerColumn, onAd
       {onAddColumns && offered.length >= 2 && (
         <button
           className="btn quiet add-cols-btn"
-          title={`Show these ${offered.length} filtered fields as columns`}
+          title={t("filterChips.showAllColumnsTitle", { count: offered.length })}
           onClick={() => onAddColumns(offered)}
         >
           <PlusIcon />
-          {offered.length} columns
+          {t("filterChips.columnsCount", { count: offered.length })}
         </button>
       )}
       {/* with one chip, its own × does the same */}
       {chips.length > 1 && (
         <button className="btn quiet clear-btn" onClick={() => onChange([])}>
           <ClearIcon />
-          Clear all
+          {t("filterChips.clearAll")}
         </button>
       )}
     </div>

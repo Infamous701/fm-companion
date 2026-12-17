@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FieldDef, Filter, PersonHit, PlaceHit } from "../bindings";
+import { useTranslation } from "../i18n";
 import { completionStart, suggestForLine, tokenize, traitCompletion, withTraitCompleted } from "../lib/command";
 import { traitLabel } from "../lib/traits";
 import { useApp } from "../lib/context";
@@ -26,6 +27,7 @@ import { closeOpenPopovers } from "./Popover";
  * to that list). `/` or Ctrl+K focuses it.
  */
 export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: (r: SearchAsk) => void; view?: string }) {
+  const { t } = useTranslation("screens");
   const { money, gender, setGender, dataVersion } = useApp();
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
@@ -340,16 +342,16 @@ export function SearchBar({ onRequest, view: screen = "players" }: { onRequest: 
           type="text"
           role="combobox"
           aria-autocomplete="list"
-          aria-label="Search players, staff and clubs, or type filters"
+          aria-label={t("searchBar.aria")}
           aria-expanded={showDropdown || showRecent}
           aria-controls="gsearch-list"
           aria-activedescendant={active >= 0 ? `gsearch-opt-${active}` : undefined}
           placeholder={
             target === "staff"
-              ? "Search players, staff, clubs, or type staff filters…"
+              ? t("searchBar.placeholderStaff")
               : target === "club"
-                ? "Search players, staff, clubs, or type club filters…"
-                : "Search players, staff, clubs, or type filters…"
+                ? t("searchBar.placeholderClubs")
+                : t("searchBar.placeholderPlayers")
           }
           value={text}
           spellCheck={false}

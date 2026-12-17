@@ -1,5 +1,6 @@
 // The Settings dialog's pages: their order, names, and the page last open (kept per viewer in local storage).
 
+import { t } from "../i18n";
 import { loadJson, saveJson } from "./persist";
 
 export const SETTINGS_PAGES = ["general", "appearance", "help"] as const;
@@ -11,6 +12,10 @@ export const SETTINGS_PAGE_NAMES: Record<SettingsPage, string> = {
   appearance: "Appearance",
   help: "Help & About",
 };
+
+export function settingsPageName(p: SettingsPage): string {
+  return t(`settings.pages.${p}`);
+}
 
 const KEY = "settings.page";
 
@@ -58,7 +63,7 @@ export function versionLine(appVersion: string | null, gameVersion: string | nul
 
 /** The About block's game line: the version and how well the layout matched it. */
 export function gameLine(gameVersion: string | null, layoutExact: boolean | null): string {
-  if (!gameVersion) return "No scan yet";
+  if (!gameVersion) return t("settings.noScanYet");
   if (layoutExact === null) return gameVersion;
-  return `${gameVersion} · ${layoutExact ? "checked with this version" : "not yet checked with this version"}`;
+  return `${gameVersion} · ${layoutExact ? t("settings.versionChecked") : t("settings.versionUnchecked")}`;
 }
