@@ -696,14 +696,15 @@ function YouthCard({
   body: (render: (o: SquadOverviewData) => React.ReactNode) => React.ReactNode;
   onOpen: (uid: number) => void;
 }) {
+  const { t } = useTranslation("screens");
   const { openPlayers } = useNav();
   const ythRefresh = useRefreshPulse([mode], data !== null);
   // the column Judge by points at is in bold
   const judged = (m: SquadViewChoice) => (m === mode ? "true" : undefined);
   return (
-    <section className="card ov-card ov-yth" aria-label="Best youth" data-card-refresh={ythRefresh}>
+    <section className="card ov-card ov-yth" aria-label={t("squadViews.overviewYoungsters")} data-card-refresh={ythRefresh}>
       <div className="ov-head">
-        <h3>Best Youth</h3>
+        <h3>{t("squadViews.overviewYoungsters")}</h3>
         <span className="ov-sub">21 and under</span>
         {data && openPlayers && (
           <button
@@ -793,12 +794,13 @@ function PerformersCard({
   body: (render: (o: SquadOverviewData) => React.ReactNode) => React.ReactNode;
   onOpen: (uid: number) => void;
 }) {
+  const { t } = useTranslation("screens");
   const { openPlayers } = useNav();
   const top = data?.top_performers ?? null;
   return (
-    <section className="card ov-card ov-top" aria-label="Top performers">
+    <section className="card ov-card ov-top" aria-label={t("squadViews.overviewTopPerformers")}>
       <div className="ov-head">
-        <h3>Top Performers</h3>
+        <h3>{t("squadViews.overviewTopPerformers")}</h3>
         {top && <span className="ov-sub">{performersSeason(top)}</span>}
         {data && top && openPlayers && (
           <button

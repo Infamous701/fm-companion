@@ -370,6 +370,19 @@
     "per90": "Par 90",
     "total": "Total",
     "similarTitle": "Joueurs similaires",
-    "versusTitle": "Repères du championnat"
+    "versusTitle": "Repères du championnat",
+    "analysisProfile": "Profil de l'effectif",
+    "analysisStrongest": "Points forts",
+    "analysisWeakest": "Points faibles",
+    "personalityHidden": "Personnalité et cachés",
+    "backroomStaff": "Membres du staff",
+    "roleCoverage": "Couverture des postes",
+    "avgStaffCaPa": "CA / PA moy.",
+    "staffWage": "Salaires du staff",
+    "avgCaPa": "CA / PA moy.",
+    "leagueRank": "Rang en championnat",
+    "youthShort": "Jeunes",
+    "academyShort": "Formation",
+    "recruitmentShort": "Recrutement"
   }
 }

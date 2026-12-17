@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { DevelopmentRange, SquadDevelopmentView, SquadMoverRow } from "../bindings";
+import { t } from "../i18n";
 import { ListPhoto } from "./Badge";
 import { CompareButton } from "./CompareButton";
 import { SquadDevelopmentSkeleton } from "./SquadSkeletons";
@@ -142,7 +143,7 @@ export function SquadDevelopment({
       <div className="card dev-overview-card" data-card-refresh={cardRefresh}>
         <div className="dev-head">
           <div className="dev-head-left">
-            <h3>Squad Development</h3>
+            <h3>{t("screens:squadViews.devTitle")}</h3>
             {data && data.scan_count >= 2 && (
               <div className="dev-inline-stats data-updating-target" data-refresh={moversRefresh} data-updating={updating ? "true" : undefined}>
                 <span>

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { LadderEntry, LeagueMetric, PlayerVsLeague } from "../bindings";
+import { t } from "../i18n";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { useNav } from "../lib/nav";
@@ -423,7 +424,7 @@ export function VsLeagueView({
   if (!data) {
     return (
       <section className="card vsl-empty">
-        <h2>Versus</h2>
+        <h2>{t("screens:profile.versus")}</h2>
         <p className="muted">No division peer data available for this player (free agent with no manager club league).</p>
       </section>
     );
@@ -684,7 +685,7 @@ export function VsLeagueView({
       {data.personality_hidden.length > 0 && (
         <section className="card" data-card-refresh={dataRefresh}>
           <div className="card-title">
-            <h2>Personality &amp; Hidden</h2>
+            <h2>{t("screens:squadViews.personalityHidden")}</h2>
             <span className="muted small">↓ Lower is better · bars flip green when below avg</span>
           </div>
           <DivergingSplitColumns
