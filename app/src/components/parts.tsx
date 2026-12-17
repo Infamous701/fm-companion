@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { ProjectedValue } from "../bindings";
 import { gainText, projectedTitle } from "../lib/atPa";
 import type { Mark } from "../lib/roles";
-import { attributeLabel, type Group } from "../lib/groups";
+import { attributeLabel, groupTitle, type Group } from "../lib/groups";
 import { useApp } from "../lib/context";
 import { InfoIcon } from "./Icons";
 import { WAGE_PERIODS, formatMoney, formatPounds, formatWage } from "../lib/money";
@@ -77,7 +77,7 @@ export function AttributeGroup({ group, values, isUnverified, projected, project
   const marking = marks != null && marks.size > 0;
   return (
     <div className={`attr-group${group.hiddenInGame ? " hidden-group" : ""}${marking ? " marking" : ""}`}>
-      <h3>{group.title}</h3>
+      <h3>{groupTitle(group.title)}</h3>
       <ul>
         {rows.map((r) => {
           const p = projected?.get(r.key);

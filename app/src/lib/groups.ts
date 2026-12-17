@@ -2,6 +2,8 @@
 // side. The keys are the layout's names; a test checks that every key of the layout is placed in
 // exactly one group, so a new attribute cannot silently disappear from the screen.
 
+import { t } from "../i18n";
+
 export interface Group {
   title: string;
   keys: string[];
@@ -94,7 +96,13 @@ const LABELS: Record<string, string> = {
 
 /** "free_kicks" -> "Free Kick Taking"; anything not listed is its key in Title Case. */
 export function attributeLabel(key: string): string {
-  return LABELS[key] ?? key.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  const fallback = LABELS[key] ?? key.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  return t(`fm:attributes.${key}`, { defaultValue: fallback });
+}
+
+/** Localized attribute group heading ("Technical", "Mental", etc.). */
+export function groupTitle(title: string): string {
+  return t(`fm:groups.${title}`, { defaultValue: title });
 }
 
 /** Every key of a list of groups. */

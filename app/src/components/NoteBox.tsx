@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "../i18n";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { useShortlists } from "../lib/shortlists";
@@ -15,6 +16,7 @@ type Status = "idle" | "saving" | "saved" | "error";
  * stops, when the box loses focus, and when the profile closes; an empty box removes the note.
  */
 export function NoteBox({ uid, name }: { uid: number; name: string }) {
+  const { t } = useTranslation("screens");
   const { dataVersion } = useApp();
   const { touch } = useShortlists();
   const [text, setText] = useState<string | null>(null);
@@ -97,25 +99,25 @@ export function NoteBox({ uid, name }: { uid: number; name: string }) {
     const has = (text ?? "").trim() !== "";
     return (
       <>
-        <dt>Note</dt>
+        <dt>{t("profile.note")}</dt>
         <dd className="note-dd">
           {text === null && !loadError ? (
             <span className="note-add muted" aria-busy="true">
-              Loading note…
+              {t("profile.loadingNote")}
             </span>
           ) : (
             <button
               type="button"
               className={has ? "note-preview" : "note-add"}
               disabled={text === null}
-              title={loadError ? "Could not load note" : has ? "Edit note" : `Add a note on ${name}, for this save`}
+              title={loadError ? "Could not load note" : has ? t("profile.editNote") : t("profile.notePlaceholder", { name })}
               onClick={() => setOpen(true)}
             >
               {has ? (
                 <span className="note-text">{text}</span>
               ) : (
                 <>
-                  <PlusIcon /> Add note
+                  <PlusIcon /> {t("profile.addNote")}
                 </>
               )}
             </button>
@@ -138,7 +140,7 @@ export function NoteBox({ uid, name }: { uid: number; name: string }) {
   return (
     <>
       <dt>
-        <label htmlFor={`note-${uid}`}>Note</label>
+        <label htmlFor={`note-${uid}`}>{t("profile.note")}</label>
       </dt>
       <dd className="note-dd">
         <textarea
@@ -147,7 +149,7 @@ export function NoteBox({ uid, name }: { uid: number; name: string }) {
           rows={2}
           autoFocus
           maxLength={MAX_NOTE}
-          placeholder={text === null ? "" : `Your notes on ${name}, for this save`}
+          placeholder={text === null ? "" : t("profile.notePlaceholder", { name })}
           disabled={text === null}
           value={text ?? ""}
           onKeyDown={(e) => {

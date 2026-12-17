@@ -1,6 +1,8 @@
 // Job names matched to FM's screens by the user (2026-11-14: one person per preferred index, checked in FM).
 // Preferred job: the index (0-14) of the highest entry of the staff member's job table. Index 8 covers the
 // board roles; FM shows Chairperson (Khaldoon Al Mubarak) and President (Florentino Pérez) under it.
+import { t } from "../i18n";
+
 const PREFERRED_JOB: Record<number, string> = {
   0: "Head Coach",
   1: "Assistant Manager",
@@ -52,10 +54,25 @@ const CONTRACT_JOB: Record<number, string> = {
   34: "Goalkeeper Coach",
 };
 
-export const preferredJobName = (i: number | null | undefined): string | undefined =>
-  i == null ? undefined : PREFERRED_JOB[i];
-export const contractJobName = (c: number | null | undefined): string | undefined =>
-  c == null ? undefined : CONTRACT_JOB[c];
+/** Localized display name of an FM staff job (falls back to the English job name). */
+export function jobName(name: string): string {
+  return t(`fm:jobs.${name}`, { defaultValue: name });
+}
+
+export function jobGroupName(group: JobGroup): string {
+  return t(`fm:jobGroups.${group}`, { defaultValue: group });
+}
+
+export const preferredJobName = (i: number | null | undefined): string | undefined => {
+  if (i == null) return undefined;
+  const raw = PREFERRED_JOB[i];
+  return raw ? jobName(raw) : undefined;
+};
+export const contractJobName = (c: number | null | undefined): string | undefined => {
+  if (c == null) return undefined;
+  const raw = CONTRACT_JOB[c];
+  return raw ? jobName(raw) : undefined;
+};
 
 /** Every player's contract has job type 1 (all 198,090 in a full scan), which says nothing, so a profile only
  *  shows the field for staff, and for a player-and-staff person only when it is something other than 1. */
@@ -66,7 +83,7 @@ export const showContractJob = (kind: string, c: number | null | undefined): boo
  *  The preferred job is a different thing (Willy Caballero is a Coach at Manchester City but prefers Assistant Manager). */
 export function staffJobLabel(contract: number | null | undefined): string {
   if (contract == null) return "";
-  return contractJobName(contract) ?? `Job type ${contract}`;
+  return contractJobName(contract) ?? t("fm:jobs.unknownType", { code: contract });
 }
 
 /** A job a filter dropdown offers: its name and every code that has it (a name can cover several codes). */

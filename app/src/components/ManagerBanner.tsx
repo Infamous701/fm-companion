@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "../i18n";
 import { api } from "../lib/api";
 
 /**
@@ -6,6 +7,7 @@ import { api } from "../lib/api";
  * the save has several human managers). One button per manager; a click remembers that manager and scans again.
  */
 export function ManagerBanner({ text, managers, onRetry }: { text: string; managers: string[]; onRetry: () => void }) {
+  const { t } = useTranslation();
   const [picking, setPicking] = useState<string | null>(null);
   const pick = (name: string) => {
     setPicking(name);
@@ -15,19 +17,19 @@ export function ManagerBanner({ text, managers, onRetry }: { text: string; manag
     <div className="banner warn" role="alert">
       <span className="banner-body">
         <span>
-          <strong>Which manager are you?</strong> {text}
-          {managers.length > 0 && " Pick yours to read this save; the app remembers it."}
+          <strong>{t("banners.manager.heading")}</strong> {text}
+          {managers.length > 0 && ` ${t("banners.manager.pickHint")}`}
         </span>
       </span>
       <span className="banner-actions">
         {managers.map((name) => (
           <button key={name} type="button" className="btn" disabled={picking !== null} onClick={() => pick(name)}>
-            {picking === name ? "Reading…" : `I'm ${name}`}
+            {picking === name ? t("common.reading") : t("banners.manager.imManager", { name })}
           </button>
         ))}
         {managers.length === 0 && (
           <button type="button" className="btn" onClick={onRetry}>
-            Try again
+            {t("common.retry")}
           </button>
         )}
       </span>

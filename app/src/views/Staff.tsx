@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { FieldDef, Filter, Page, Sort, StaffProfile, StaffRow } from "../bindings";
+import { useTranslation } from "../i18n";
 import { ColumnsMenu } from "../components/ColumnsMenu";
 import { Drawer } from "../components/Drawer";
 import { EmptyList } from "../components/EmptyList";
@@ -144,6 +145,7 @@ type Load = { state: "loading" } | { state: "error"; message: string } | { state
  * the + on a filter chip), columns move and resize, and filters, sort and columns can be saved as a view.
  */
 export function Staff({ open, onOpened, scope, active = true }: { open?: OpenRequest | null; onOpened?: () => void; scope?: ListScope; active?: boolean } = {}) {
+  const { t } = useTranslation("screens");
   const { gender, setGender, dataVersion, money, listPhotos, listBadges } = useApp();
   // on the Shortlists screen: own saved layout, a list that always applies, and the note column on by default
   const store = scope?.store ?? "staff";
@@ -498,9 +500,9 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
     <>
       <div className={panelShown ? "list-layout" : "list-layout no-panel"} style={{ "--panel-w": `${widthPx}px` } as CSSProperties}>
         {!panelShown && (
-          <button className="panel-rail" onClick={() => showPanel(true)} aria-label="Show the filters" title="Show the filters">
+          <button className="panel-rail" onClick={() => showPanel(true)} aria-label={t("lists.showFilters")} title={t("lists.showFilters")}>
             <SlidersIcon />
-            <span className="rail-text">Filters</span>
+            <span className="rail-text">{t("lists.filters")}</span>
             {usable.length > 0 && (
               <span className="fp-badge" aria-label={`${usable.length} active`}>
                 {usable.length}
@@ -564,9 +566,11 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
             {!scope?.hideCount && (
               <>
                 <span className="count" aria-live="polite">
-                  {fetching || !page ? "Searching…" : formatNumber(total)}
+                  {fetching || !page ? t("lists.searching") : formatNumber(total)}
                 </span>
-                <span className="muted">{!fetching && page ? `staff${usable.length > 0 ? " match" : ""}` : ""}</span>
+                <span className="muted">
+                  {!fetching && page ? (usable.length > 0 ? t("lists.staffMatch") : t("lists.staffCount")) : ""}
+                </span>
               </>
             )}
             <span className="list-spacer">
@@ -607,7 +611,7 @@ export function Staff({ open, onOpened, scope, active = true }: { open?: OpenReq
                 }}
                 title={density === "comfortable" ? "Switch to compact rows" : "Switch to comfortable rows"}
               >
-                <DensityIcon /> {density === "comfortable" ? "Comfortable" : "Compact"}
+                <DensityIcon /> {density === "comfortable" ? t("lists.comfortable") : t("lists.compact")}
               </button>
               <ViewsButton views={views} />
               <ColumnsMenu

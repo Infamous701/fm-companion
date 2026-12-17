@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "../i18n";
 import { loadJson, saveJson, subscribeJson } from "../lib/persist";
 import { DRAWER_CLOSE_MS, useCloseTransition } from "../lib/useAnimatedUnmount";
 import { isTopModalLayer, useFocusTrap } from "../lib/useFocusTrap";
@@ -55,6 +56,7 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, expandabl
   closeLabel?: string;
   children: ReactNode;
 }) {
+  const { t } = useTranslation(["screens", "common"]);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [stepLocked, setStepLocked] = useState(false);
   const [fullPref, setFullPref] = useState<boolean>(() => loadJson("profile.fullView", false, isBool));
@@ -131,15 +133,15 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, expandabl
             isFull ? (
               <span className="drawer-step-btns">
                 <button type="button" className="btn quiet" disabled={!effectivePrev} onClick={effectivePrev} title="Previous (↑)">
-                  ‹ Prev
+                  ‹ {t("screens:profile.prevBtn")}
                 </button>
                 <button type="button" className="btn quiet" disabled={!effectiveNext} onClick={effectiveNext} title="Next (↓)">
-                  Next ›
+                  {t("screens:profile.nextBtn")} ›
                 </button>
               </span>
             ) : (
               <span className="muted small">
-                <span className="kbd">↑</span> <span className="kbd">↓</span> previous / next
+                <span className="kbd">↑</span> <span className="kbd">↓</span> {t("screens:profile.prevNextHint")}
               </span>
             )
           )}
@@ -154,9 +156,9 @@ export function Drawer({ title, onClose, onPrev, onNext, wide = false, expandabl
               className="btn quiet drawer-expand-btn"
               onClick={toggleFull}
               aria-pressed={isFull}
-              title={isFull ? "Switch to compact side drawer" : "Expand to popup profile"}
+              title={isFull ? t("screens:profile.drawerView") : t("screens:profile.fullProfile")}
             >
-              {isFull ? "⤡ Drawer" : "⤢ Full Profile"}
+              {isFull ? `⤡ ${t("screens:profile.drawerView")}` : `⤢ ${t("screens:profile.fullProfile")}`}
             </button>
           )}
           {isFull && (

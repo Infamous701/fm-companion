@@ -1,7 +1,9 @@
 // What the scan status says, worked out from the scan status. Pure, so it is unit-tested.
 
 import type { ScanStatus } from "../bindings";
+import { t } from "../i18n";
 import { formatDate, formatNumber } from "./format";
+import { translateScanMessage, translateScanStage, translateWarning } from "./warnings";
 
 export type Tone = "busy" | "ok" | "info" | "warn" | "problem";
 
@@ -41,7 +43,7 @@ export function layoutVersion(id: string): string {
 /** The banner sentence for a scan read with a layout made for another game version (no layout jargon: the
  * pill's tooltip names the layout). */
 export function layoutWarning(gameVersion: string): string {
-  return `This app hasn't been checked with FM ${shortVersion(gameVersion)} yet, so some figures may be wrong. An app update will fix this.`;
+  return t("scan.bar.layoutWarning", { version: shortVersion(gameVersion) });
 }
 
 export function describeScan(s: ScanStatus | null, opts?: { hasData?: boolean }): ScanBarView | null {
@@ -49,13 +51,15 @@ export function describeScan(s: ScanStatus | null, opts?: { hasData?: boolean })
   if (s.running) {
     const steps = s.steps || 4;
     const step = Math.max(1, s.step);
-    const stage = s.stage ?? "Scanning the game";
+    const stage = s.stage ? translateScanStage(step, s.stage) : t("scan.stage.scanning");
     const hasData = opts?.hasData ?? true;
     return {
       tone: "busy",
       short: stage,
       text: `${stage}…`,
-      detail: hasData ? `Step ${step} of ${steps}. The data stays usable meanwhile.` : `Step ${step} of ${steps}.`,
+      detail: hasData
+        ? t("scan.bar.stepWithData", { step, steps })
+        : t("scan.bar.stepNoData", { step, steps }),
       progress: Math.min(0.95, (step - 0.5) / steps),
       canUpdate: false,
     };
@@ -66,45 +70,76 @@ export function describeScan(s: ScanStatus | null, opts?: { hasData?: boolean })
   switch (last.kind) {
     case "done": {
       const bits = [
-        last.game_date ? `In-game ${formatDate(last.game_date)}` : "In-game date unknown",
-        last.people != null ? `${formatNumber(last.people)} people` : null,
+        last.game_date
+          ? t("scan.bar.inGameDate", { date: formatDate(last.game_date) })
+          : t("scan.bar.inGameDateUnknown"),
+        last.people != null ? t("scan.bar.peopleCount", { count: formatNumber(last.people) }) : null,
       ].filter(Boolean);
       if (last.layout_exact === false) {
         const warning = layoutWarning(last.game_version ?? "?");
         return {
           tone: "warn",
-          short: "New game version",
+          short: t("scan.bar.newGameVersion"),
           text: warning,
-          detail: bits.join(" · ") + ` · read with the layout for ${layoutVersion(last.layout_id ?? "?")}`,
+          detail:
+            bits.join(" · ") +
+            ` · ${t("scan.bar.readWithLayout", { version: layoutVersion(last.layout_id ?? "?") })}`,
           canUpdate: true,
           warning,
         };
       }
       return {
         tone: last.warnings.length > 0 ? "info" : "ok",
-        short: "Up to date",
-        text: `Up to date with the game${last.save ? `: ${last.save}` : ""}`,
-        detail: [bits.join(" · "), ...last.warnings].join(". "),
+        short: t("scan.bar.upToDate"),
+        text: last.save
+          ? t("scan.bar.upToDateWithSave", { save: last.save })
+          : t("scan.bar.upToDateWithGame"),
+        detail: [bits.join(" · "), ...last.warnings.map(translateWarning)].join(". "),
         canUpdate: true,
       };
     }
     // With nothing read yet (a first run) there is no last scan to fall back on, so say nothing about one.
     case "game_not_running":
-      return { tone: "info", short: "FM is not running", text: last.message, detail: hasData ? "Showing the last scan." : undefined, canUpdate: true };
+      return {
+        tone: "info",
+        short: t("scan.bar.gameNotRunning"),
+        text: translateScanMessage(last),
+        detail: hasData ? t("scan.bar.showingLastScan") : undefined,
+        canUpdate: true,
+      };
     case "no_save_loaded":
-      return { tone: "info", short: "No save loaded", text: last.message, detail: hasData ? "Showing the last scan." : undefined, canUpdate: true };
+      return {
+        tone: "info",
+        short: t("scan.bar.noSaveLoaded"),
+        text: translateScanMessage(last),
+        detail: hasData ? t("scan.bar.showingLastScan") : undefined,
+        canUpdate: true,
+      };
     case "unreadable_version":
-      return { tone: "warn", short: "New game version", text: last.message, detail: "Nothing was changed.", canUpdate: true, technical: last.detail ?? "" };
+      return {
+        tone: "warn",
+        short: t("scan.bar.newGameVersion"),
+        text: translateScanMessage(last),
+        detail: t("scan.bar.nothingChanged"),
+        canUpdate: true,
+        technical: last.detail ?? "",
+      };
     case "choose_manager":
       return {
         tone: "warn",
-        short: "Which manager are you?",
-        text: last.message,
-        detail: hasData ? "Showing the last scan until you pick." : undefined,
+        short: t("scan.bar.whichManager"),
+        text: translateScanMessage(last),
+        detail: hasData ? t("scan.bar.showingLastScanUntilPick") : undefined,
         canUpdate: true,
         managers: last.managers,
       };
     case "failed":
-      return { tone: "problem", short: "Scan failed", text: last.message, detail: "Nothing was changed.", canUpdate: true };
+      return {
+        tone: "problem",
+        short: t("scan.bar.scanFailed"),
+        text: translateScanMessage(last),
+        detail: t("scan.bar.nothingChanged"),
+        canUpdate: true,
+      };
   }
 }

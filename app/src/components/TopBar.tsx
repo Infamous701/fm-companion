@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useTranslation } from "../i18n";
 import type { ThemePrefs } from "../lib/theme";
 import { useApp } from "../lib/context";
 import { useGlobalLoading } from "../lib/loading";
@@ -15,13 +16,13 @@ export type View = "players" | "staff" | "clubs" | "squad" | "shortlists" | "sum
 
 /** The screens, in the order of their Alt+number keys; the Database screen is not one of the links (the club chip
  * at the right end opens it, or the Database button before the first scan), but keeps the last key. */
-const LINKS: { view: View; label: string; icon: ReactNode }[] = [
-  { view: "players", label: "Players", icon: <PlayersIcon /> },
-  { view: "staff", label: "Staff", icon: <StaffIcon /> },
-  { view: "clubs", label: "Clubs", icon: <ClubsIcon /> },
-  { view: "squad", label: "Squad", icon: <SquadIcon /> },
-  { view: "shortlists", label: "Shortlists", icon: <StarIcon size={18} /> },
-  { view: "summary", label: "Database", icon: <DatabaseIcon /> },
+const LINKS: { view: View; labelKey: string; icon: ReactNode }[] = [
+  { view: "players", labelKey: "nav.players", icon: <PlayersIcon /> },
+  { view: "staff", labelKey: "nav.staff", icon: <StaffIcon /> },
+  { view: "clubs", labelKey: "nav.clubs", icon: <ClubsIcon /> },
+  { view: "squad", labelKey: "nav.squad", icon: <SquadIcon /> },
+  { view: "shortlists", labelKey: "nav.shortlists", icon: <StarIcon size={18} /> },
+  { view: "summary", labelKey: "nav.database", icon: <DatabaseIcon /> },
 ];
 
 
@@ -34,6 +35,7 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
   onTheme: (t: ThemePrefs) => void;
   onRequest: (r: SearchAsk) => void;
 }) {
+  const { t } = useTranslation();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const loading = useGlobalLoading();
   const navRef = useRef<HTMLElement>(null);
@@ -101,19 +103,23 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
             <span>Companion</span>
           </div>
         </div>
-        <nav className="top-links" aria-label="Main" ref={navRef}>
-          {LINKS.map((l, i) => l.view === "summary" ? null : (
-            <button
-              key={l.view}
-              className={view === l.view ? "top-link active" : "top-link"}
-              aria-current={view === l.view ? "page" : undefined}
-              title={`${l.label} (Alt+${i + 1})`}
-              onClick={() => onView(l.view)}
-            >
-              {l.icon}
-              <span className="top-link-label">{l.label}</span>
-            </button>
-          ))}
+        <nav className="top-links" aria-label={t("nav.main")} ref={navRef}>
+          {LINKS.map((l, i) => {
+            if (l.view === "summary") return null;
+            const label = t(l.labelKey);
+            return (
+              <button
+                key={l.view}
+                className={view === l.view ? "top-link active" : "top-link"}
+                aria-current={view === l.view ? "page" : undefined}
+                title={`${label} (Alt+${i + 1})`}
+                onClick={() => onView(l.view)}
+              >
+                {l.icon}
+                <span className="top-link-label">{label}</span>
+              </button>
+            );
+          })}
           {indicator.width > 0 && (
             <span
               className={indicator.ready ? "top-indicator ready" : "top-indicator"}
@@ -127,18 +133,19 @@ export function TopBar({ view, onView, theme, onTheme, onRequest }: {
       <div className="top-right">
         <ClubChip view={view} onView={onView} />
         <ScanPill />
-        <button type="button" className="btn icon quiet" onClick={() => setSettingsOpen(true)} aria-label="Settings" title="Settings (Ctrl+,)">
+        <button type="button" className="btn icon quiet" onClick={() => setSettingsOpen(true)} aria-label={t("nav.settings")} title={t("nav.settingsShortcut")}>
           <SettingsIcon />
         </button>
       </div>
       {settingsOpen && <SettingsDialog theme={theme} onTheme={onTheme} onClose={() => setSettingsOpen(false)} />}
-      {loading && <div className="topnav-loader" role="progressbar" aria-label="Loading" />}
+      {loading && <div className="topnav-loader" role="progressbar" aria-label={t("nav.loading")} />}
     </header>
   );
 }
 
 /** The connection to the game, small: a light, a few words, and a button to refresh. */
 function ScanPill() {
+  const { t } = useTranslation();
   const { scan, rescan } = useApp();
   const v = describeScan(scan);
   if (!v) return null;
@@ -155,12 +162,12 @@ function ScanPill() {
         className="btn icon quiet"
         onClick={rescan}
         disabled={!v.canUpdate}
-        aria-label={v.tone === "busy" ? "Updating from the game" : "Update from the game"}
-        title={v.tone === "busy" ? "Updating from the game…" : "Update from the game"}
+        aria-label={v.tone === "busy" ? t("nav.updatingFromGame") : t("nav.updateFromGame")}
+        title={v.tone === "busy" ? t("nav.updatingFromGameEllipsis") : t("nav.updateFromGame")}
       >
         <RefreshIcon />
       </button>
-      {v.progress !== undefined && <progress value={v.progress} max={1} aria-label="Scan progress" />}
+      {v.progress !== undefined && <progress value={v.progress} max={1} aria-label={t("nav.scanProgress")} />}
     </div>
   );
 }

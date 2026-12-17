@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { FieldDef, Filter, Page, Sort, ClubRow } from "../bindings";
+import { useTranslation } from "../i18n";
 import { OpenClub, OpenPlace, WithPlaceProfile } from "../components/ClubProfileView";
 import { PlaceLink, RowLink, rowArrowKeys } from "../components/RowLink";
 import { RowNavProvider, type Place } from "../lib/rowNav";
@@ -133,6 +134,7 @@ type Load = { state: "loading" } | { state: "error"; message: string } | { state
  * filters, sort and columns can be saved as a view.
  */
 export function Clubs({ open, onOpened, active = true }: { open?: OpenRequest | null; onOpened?: () => void; active?: boolean } = {}) {
+  const { t } = useTranslation("screens");
   const { gender, setGender, dataVersion, money, listBadges } = useApp();
   const [defs, setDefs] = useState<FieldDef[] | null>(null);
   const [filters, setFiltersState] = useState<Filter[]>(() => loadJson(`${STORE}.filters`, [], isFilterList));
@@ -421,9 +423,9 @@ export function Clubs({ open, onOpened, active = true }: { open?: OpenRequest | 
     <>
       <div className={panelShown ? "list-layout" : "list-layout no-panel"} style={{ "--panel-w": `${widthPx}px` } as CSSProperties}>
         {!panelShown && (
-          <button className="panel-rail" onClick={() => showPanel(true)} aria-label="Show the filters" title="Show the filters">
+          <button className="panel-rail" onClick={() => showPanel(true)} aria-label={t("lists.showFilters")} title={t("lists.showFilters")}>
             <SlidersIcon />
-            <span className="rail-text">Filters</span>
+            <span className="rail-text">{t("lists.filters")}</span>
             {usable.length > 0 && (
               <span className="fp-badge" aria-label={`${usable.length} active`}>
                 {usable.length}
@@ -478,10 +480,14 @@ export function Clubs({ open, onOpened, active = true }: { open?: OpenRequest | 
 
           <div className="list-meta">
             <span className="count" aria-live="polite">
-              {fetching || !page ? "Searching…" : formatNumber(total)}
+              {fetching || !page ? t("lists.searching") : formatNumber(total)}
             </span>
             <span className="muted">
-              {!fetching && page ? `club${total === 1 ? "" : "s"}${usable.length > 0 ? (total === 1 ? " matches" : " match") : ""}` : ""}
+              {!fetching && page
+                ? usable.length > 0
+                  ? t("lists.clubMatch", { count: total })
+                  : t("lists.clubCount", { count: total })
+                : ""}
             </span>
             <span className="list-spacer">
               <CompareTrayBar />
@@ -497,7 +503,7 @@ export function Clubs({ open, onOpened, active = true }: { open?: OpenRequest | 
                 }}
                 title={density === "comfortable" ? "Switch to compact rows" : "Switch to comfortable rows"}
               >
-                <DensityIcon /> {density === "comfortable" ? "Comfortable" : "Compact"}
+                <DensityIcon /> {density === "comfortable" ? t("lists.comfortable") : t("lists.compact")}
               </button>
               <ViewsButton views={views} />
               <ColumnsMenu

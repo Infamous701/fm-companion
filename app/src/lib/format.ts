@@ -1,8 +1,17 @@
 // Display formatting. Pure functions, so they are unit-tested without a window.
 
-/** 1234567 -> "1,234,567". */
+import { currentIntlLocale, t } from "../i18n";
+
+const FALLBACK_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function shortMonths(): string[] {
+  const arr = t("format.monthsShort", { returnObjects: true });
+  return Array.isArray(arr) && arr.length === 12 ? (arr as string[]) : FALLBACK_MONTHS;
+}
+
+/** 1234567 -> "1,234,567" (locale-grouped). */
 export function formatNumber(n: number): string {
-  return Math.round(n).toLocaleString("en-GB");
+  return Math.round(n).toLocaleString(currentIntlLocale());
 }
 
 /** True when `iso` is a real Gregorian calendar date in `yyyy-mm-dd` form (year >= 1, leap-year aware). */
@@ -20,34 +29,40 @@ export function isValidIsoDate(iso: string): boolean {
 
 /** `yyyy-mm-dd` -> "21 Jun 2030". Anything that is not such a date is returned unchanged. */
 export function formatDate(iso: string | null | undefined): string {
-  if (!iso) return "unknown";
+  if (!iso) return t("common.unknown");
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!m || !isValidIsoDate(m[0])) return iso;
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  return `${Number(m[3])} ${months[Number(m[2]) - 1]} ${m[1]}`;
+  const months = shortMonths();
+  return t("format.date", { day: Number(m[3]), month: months[Number(m[2]) - 1], year: m[1] });
 }
 
 /** `yyyy-mm-dd` -> "Jun 2030", for tight tables. Anything that is not such a date is returned unchanged. */
 export function formatMonthYear(iso: string | null | undefined): string {
-  const full = formatDate(iso);
-  const m = /^\d+ (\w{3} \d{4})$/.exec(full);
-  return m ? m[1] : full;
+  if (!iso) return t("common.unknown");
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!m || !isValidIsoDate(m[0])) return iso;
+  const months = shortMonths();
+  return t("format.monthYear", { month: months[Number(m[2]) - 1], year: m[1] });
 }
 
 /** SQLite's `datetime('now')` is UTC without a zone: "2026-11-10 08:01:33" -> "10 Nov 2026, 08:01 UTC". */
 export function formatScanTime(utc: string): string {
   const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})/.exec(utc);
-  return m ? `${formatDate(m[1])}, ${m[2]} UTC` : utc;
+  return m ? t("format.scanTime", { date: formatDate(m[1]), time: m[2] }) : utc;
 }
 
 /** Milliseconds -> "52 s" / "1 min 4 s". */
 export function formatDuration(ms: number | null | undefined): string {
-  if (ms == null) return "unknown";
+  if (ms == null) return t("common.unknown");
   const s = Math.round(ms / 1000);
-  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
+  return s < 60
+    ? t("format.durationSeconds", { s })
+    : t("format.durationMinutesSeconds", { m: Math.floor(s / 60), s: s % 60 });
 }
 
 /** 666.4 -> "666 MB"; 1536 -> "1.5 GB". */
 export function formatSize(mb: number): string {
-  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`;
+  return mb >= 1024
+    ? t("format.sizeGb", { gb: (mb / 1024).toFixed(1) })
+    : t("format.sizeMb", { mb: Math.round(mb) });
 }

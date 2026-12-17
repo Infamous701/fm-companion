@@ -1,12 +1,9 @@
 import { useEffect, useState } from "react";
 import type { SaveRenameMatch } from "../bindings";
+import { useTranslation } from "../i18n";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { formatDate } from "../lib/format";
-
-function storageWord(cloud: boolean | null): string | null {
-  return cloud === true ? "Cloud" : cloud === false ? "Local" : null;
-}
 
 /**
  * Shown when the latest scanned save has a new name or Cloud/Local flag but matches an older save's PA world
@@ -14,6 +11,7 @@ function storageWord(cloud: boolean | null): string | null {
  * and scan history); "Keep separate" remembers the choice so intentional Save As forks are never nagged again.
  */
 export function SaveRenameBanner() {
+  const { t } = useTranslation();
   const { dataVersion, refreshData } = useApp();
   const [match, setMatch] = useState<SaveRenameMatch | null>(null);
   const [busy, setBusy] = useState<"merge" | "dismiss" | null>(null);
@@ -34,15 +32,15 @@ export function SaveRenameBanner() {
   if (!match) return null;
 
   const oldName = match.matched_name?.trim() || match.matched_manager;
-  const oldStorage = storageWord(match.matched_cloud);
+  const oldStorage = match.matched_cloud === true ? t("common.cloud") : match.matched_cloud === false ? t("common.local") : null;
   const details: string[] = [];
   if (oldStorage) details.push(oldStorage);
-  if (match.matched_last_date) details.push(`last scanned ${formatDate(match.matched_last_date)}`);
+  if (match.matched_last_date) details.push(t("banners.saveRename.lastScanned", { date: formatDate(match.matched_last_date) }));
   if (match.matched_shortlists > 0) {
-    details.push(`${match.matched_shortlists} shortlisted`);
+    details.push(t("banners.saveRename.shortlisted", { count: match.matched_shortlists }));
   }
   if (match.matched_notes > 0) {
-    details.push(`${match.matched_notes} ${match.matched_notes === 1 ? "note" : "notes"}`);
+    details.push(t("banners.saveRename.note", { count: match.matched_notes }));
   }
 
   const onMerge = async () => {
@@ -76,17 +74,17 @@ export function SaveRenameBanner() {
     <div className="banner warn" role="status">
       <span className="banner-body">
         <span>
-          <strong>Renamed save?</strong> This looks like the same career as <strong>{oldName}</strong>
-          {details.length > 0 ? ` (${details.join(" · ")})` : ""}. Bring your shortlists, notes and history over?
+          <strong>{t("banners.saveRename.heading")}</strong> {t("banners.saveRename.bodyPrefix")} <strong>{oldName}</strong>
+          {details.length > 0 ? ` (${details.join(" · ")})` : ""}. {t("banners.saveRename.bodySuffix")}
           {error ? <span className="field-error"> {error}</span> : null}
         </span>
       </span>
       <span className="banner-actions">
         <button type="button" className="btn primary" disabled={busy !== null} onClick={onMerge}>
-          {busy === "merge" ? "Merging…" : `Continue ${oldName}`}
+          {busy === "merge" ? t("banners.saveRename.merging") : t("banners.saveRename.continueSave", { name: oldName })}
         </button>
         <button type="button" className="btn" disabled={busy !== null} onClick={onDismiss}>
-          {busy === "dismiss" ? "Saving…" : "Keep separate"}
+          {busy === "dismiss" ? t("common.saving") : t("banners.saveRename.keepSeparate")}
         </button>
       </span>
     </div>

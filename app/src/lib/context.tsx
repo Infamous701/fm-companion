@@ -8,8 +8,18 @@ import { DEFAULT_MONEY, moneyFromSettings, type MoneySetting } from "./money";
 import { DEFAULT_GENDER, isGender, type Gender } from "./gender";
 import { Unverified } from "./unverified";
 import { CONFIRM_CLOSE_KEY, confirmCloseFromSetting } from "./closeConfirm";
+import {
+  DEFAULT_LOCALE,
+  LANGUAGE_SETTING_KEY,
+  currentLocale,
+  isAvailableLocale,
+  setLocale,
+  type Locale,
+} from "../i18n";
 
 interface AppContextValue {
+  language: Locale;
+  setLanguage: (l: Locale) => void;
   money: MoneySetting;
   setMoney: (m: MoneySetting) => void;
   /** Whose records every list shows. */
@@ -39,6 +49,8 @@ interface AppContextValue {
 }
 
 const AppContext = createContext<AppContextValue>({
+  language: DEFAULT_LOCALE,
+  setLanguage: () => {},
   money: DEFAULT_MONEY,
   setMoney: () => {},
   gender: DEFAULT_GENDER,
@@ -63,6 +75,7 @@ export function useApp(): AppContextValue {
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  const [language, setLanguageState] = useState<Locale>(() => currentLocale());
   const [money, setMoneyState] = useState<MoneySetting>(DEFAULT_MONEY);
   const [gender, setGenderState] = useState<Gender>(DEFAULT_GENDER);
   const [listBadges, setListBadgesState] = useState(true);
@@ -89,6 +102,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!cancelled && ph === "off") setListPhotosState(false);
         const cc = await api.settingGet(CONFIRM_CLOSE_KEY);
         if (!cancelled) setConfirmCloseState(confirmCloseFromSetting(cc));
+        const lang = await api.settingGet(LANGUAGE_SETTING_KEY);
+        if (!cancelled && isAvailableLocale(lang)) {
+          setLocale(lang);
+          setLanguageState(lang);
+        }
       } catch {
         /* settings are a convenience: the defaults are fine if they cannot be read */
       }
@@ -174,10 +192,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const setLanguage = useCallback((l: Locale) => {
+    setLocale(l);
+    setLanguageState(l);
+    api.settingSet(LANGUAGE_SETTING_KEY, l).catch(() => {
+      /* not saved: it applies for this session */
+    });
+  }, []);
+
   const unverified = useMemo(() => new Unverified(layout?.unverified ?? []), [layout]);
   const value = useMemo(
-    () => ({ money, setMoney, gender, setGender, listBadges, setListBadges, listPhotos, setListPhotos, confirmClose, setConfirmClose, unverified, layout, scan, rescan, dataVersion, refreshData, settingsLoaded }),
-    [money, setMoney, gender, setGender, listBadges, setListBadges, listPhotos, setListPhotos, confirmClose, setConfirmClose, unverified, layout, scan, rescan, dataVersion, refreshData, settingsLoaded],
+    () => ({ language, setLanguage, money, setMoney, gender, setGender, listBadges, setListBadges, listPhotos, setListPhotos, confirmClose, setConfirmClose, unverified, layout, scan, rescan, dataVersion, refreshData, settingsLoaded }),
+    [language, setLanguage, money, setMoney, gender, setGender, listBadges, setListBadges, listPhotos, setListPhotos, confirmClose, setConfirmClose, unverified, layout, scan, rescan, dataVersion, refreshData, settingsLoaded],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

@@ -5,6 +5,8 @@
 // Revelação (Portugal's under-23); 10 Premier League 2 and "U21" leagues; 18 "U20" leagues and Primavera;
 // 11 and 36 "U19" leagues; 12 "U18" leagues. The rest (13-17, 21, 37) play in lower amateur divisions.
 
+import { t } from "../i18n";
+
 const NAMES: Record<number, string> = {
   0: "First team",
   1: "Reserves",
@@ -23,7 +25,8 @@ const NAMES: Record<number, string> = {
 };
 
 export function teamTypeName(type: number): string {
-  return NAMES[type] ?? "Other team";
+  const raw = NAMES[type] ?? "Other team";
+  return t(`fm:teamTypes.${raw}`, { defaultValue: raw });
 }
 
 /** A label per team, in order: the type's name, numbered when a club has more than one of it ("U19", "U19 2"). */

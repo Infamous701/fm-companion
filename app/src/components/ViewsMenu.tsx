@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Preset } from "../bindings";
+import { useTranslation } from "../i18n";
 import type { useSavedViews } from "../lib/useSavedViews";
 import { CheckIcon, TrashIcon, ViewsIcon } from "./Icons";
 import { Popover } from "./Popover";
@@ -17,6 +18,7 @@ export function ViewsMenu({ views, activeId, error, onApply, onSave, onDelete }:
   onSave: (name: string) => Promise<void>;
   onDelete: (id: number) => void;
 }) {
+  const { t } = useTranslation(["screens", "common"]);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const [confirm, setConfirm] = useState<number | null>(null);
@@ -36,34 +38,34 @@ export function ViewsMenu({ views, activeId, error, onApply, onSave, onDelete }:
 
   return (
     <>
-      <h3>Views</h3>
+      <h3>{t("screens:viewsMenu.title")}</h3>
       {views.length === 0 ? (
-        <p className="col-none">No saved views yet. A view keeps the filters, the sort and the columns together.</p>
+        <p className="col-none">{t("screens:viewsMenu.empty")}</p>
       ) : (
         <ul className="view-list">
           {views.map((v, idx) => (
             <li key={v.id} className={v.id === activeId ? "view-row on" : "view-row"}>
               {confirm === v.id ? (
                 <>
-                  <span className="view-ask">Delete “{v.name}”?</span>
+                  <span className="view-ask">{t("screens:viewsMenu.deleteAsk", { name: v.name })}</span>
                   <button type="button" className="btn bad" onClick={() => { onDelete(v.id); setConfirm(null); }}>
-                    Delete
+                    {t("common:common.delete")}
                   </button>
                   <button type="button" className="btn quiet" autoFocus onClick={() => setConfirm(null)}>
-                    Keep
+                    {t("screens:viewsMenu.keep")}
                   </button>
                 </>
               ) : (
                 <>
-                  <button type="button" className="view-name" autoFocus={idx === 0} title="Apply this view" onClick={() => onApply(v)}>
+                  <button type="button" className="view-name" autoFocus={idx === 0} title={t("screens:viewsMenu.applyTitle")} onClick={() => onApply(v)}>
                     <span className="view-check">{v.id === activeId && <CheckIcon />}</span>
                     {v.name}
                     <span className="col-group">
-                      {v.def.filters.length} {v.def.filters.length === 1 ? "filter" : "filters"}
-                      {(v.def.columns ?? []).length > 0 && `, ${(v.def.columns ?? []).length} columns`}
+                      {t("screens:viewsMenu.filterCount", { count: v.def.filters.length })}
+                      {(v.def.columns ?? []).length > 0 && t("screens:viewsMenu.columnCount", { count: (v.def.columns ?? []).length })}
                     </span>
                   </button>
-                  <button type="button" className="view-x" aria-label={`Delete the view ${v.name}`} title="Delete this view" onClick={() => setConfirm(v.id)}>
+                  <button type="button" className="view-x" aria-label={t("screens:viewsMenu.deleteAria", { name: v.name })} title={t("screens:viewsMenu.deleteTitle")} onClick={() => setConfirm(v.id)}>
                     <TrashIcon />
                   </button>
                 </>
@@ -72,7 +74,7 @@ export function ViewsMenu({ views, activeId, error, onApply, onSave, onDelete }:
           ))}
         </ul>
       )}
-      <h4 className="col-section">Save the table as it is</h4>
+      <h4 className="col-section">{t("screens:viewsMenu.saveHeading")}</h4>
       <form
         className="view-save"
         onSubmit={(e) => {
@@ -83,14 +85,14 @@ export function ViewsMenu({ views, activeId, error, onApply, onSave, onDelete }:
         <input
           className="col-search"
           autoFocus={views.length === 0}
-          placeholder="Name this view…"
-          aria-label="Name of the view"
+          placeholder={t("screens:viewsMenu.namePlaceholder")}
+          aria-label={t("screens:viewsMenu.nameAria")}
           maxLength={60}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
-        <button className="btn" type="submit" disabled={!trimmed || saving} title={replaces ? "A view with this name exists: replace it" : "Save the filters, sort and columns"}>
-          {replaces ? "Replace" : "Save"}
+        <button className="btn" type="submit" disabled={!trimmed || saving} title={replaces ? t("screens:viewsMenu.replaceTitle") : t("screens:viewsMenu.saveTitle")}>
+          {replaces ? t("screens:viewsMenu.replace") : t("common:common.save")}
         </button>
       </form>
       {error && <p className="field-error" role="alert">{error}</p>}
@@ -100,13 +102,14 @@ export function ViewsMenu({ views, activeId, error, onApply, onSave, onDelete }:
 
 /** The Views button of a list table and its menu (`views` from `useSavedViews`). */
 export function ViewsButton({ views }: { views: ReturnType<typeof useSavedViews> }) {
+  const { t } = useTranslation("screens");
   return (
     <span className="anchor">
       <button type="button" className="btn quiet" onClick={() => views.setOpen((o) => !o)} aria-expanded={views.open}>
-        <ViewsIcon /> Views
+        <ViewsIcon /> {t("viewsMenu.title")}
       </button>
       {views.open && (
-        <Popover align="right" label="Views" onClose={() => views.setOpen(false)}>
+        <Popover align="right" label={t("viewsMenu.title")} onClose={() => views.setOpen(false)}>
           <ViewsMenu
             views={views.views}
             activeId={views.activeId}

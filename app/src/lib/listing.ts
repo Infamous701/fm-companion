@@ -3,6 +3,7 @@
 // and Not listed, and any combination of them is "listing is one of ...". Pure, so it is unit-tested.
 
 import type { Filter } from "../bindings";
+import { t } from "../i18n";
 
 export type Toggle = "transfer" | "loan" | "none";
 
@@ -13,6 +14,10 @@ export const TOGGLE_LABEL: Record<Toggle, string> = {
   loan: "Loan",
   none: "Not listed",
 };
+
+export function toggleLabel(toggle: Toggle): string {
+  return t(`fm:listing.${toggle}`, { defaultValue: TOGGLE_LABEL[toggle] });
+}
 
 /** The values of `listing` each toggle stands for. A player listed for both counts under either. */
 const VALUES: Record<Toggle, string[]> = {
@@ -53,14 +58,14 @@ export function filterToToggles(f: Filter | undefined): Set<Toggle> {
 /** The chip text: "Listed for: Transfer, Loan". */
 export function describeListing(values: string[]): string {
   const has = (v: string) => values.includes(v);
-  if (has("transfer") && has("loan") && has("none")) return "Listed for: anything";
+  if (has("transfer") && has("loan") && has("none")) return t("fm:listing.anything");
   const parts: string[] = [];
-  if (has("transfer")) parts.push("Transfer");
-  if (has("loan")) parts.push("Loan");
-  if (has("none")) parts.push("Not listed");
+  if (has("transfer")) parts.push(toggleLabel("transfer"));
+  if (has("loan")) parts.push(toggleLabel("loan"));
+  if (has("none")) parts.push(toggleLabel("none"));
   // only "both" is left: listed for transfer and loan at once
-  if (parts.length === 0 && has("both")) return "Listed for: Transfer and Loan";
-  return `Listed for: ${parts.join(", ")}`;
+  if (parts.length === 0 && has("both")) return t("fm:listing.transferAndLoan");
+  return t("fm:listing.prefix", { parts: parts.join(", ") });
 }
 
 /**

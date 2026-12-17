@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "../i18n";
 import { PINNED } from "../lib/columns";
 import type { MenuField } from "../lib/columnMenu";
 import { ColumnPicker } from "./ColumnPicker";
@@ -29,12 +30,13 @@ export function HeaderMenu({
   onReset: () => void;
   onClose: () => void;
 }) {
+  const { t } = useTranslation("screens");
   const [picking, setPicking] = useState(false);
   return (
     <ContextMenu
       x={at.x}
       y={at.y}
-      label={picking ? "Add column" : "Column"}
+      label={picking ? t("headerMenu.addColumnLabel") : t("headerMenu.columnLabel")}
       role={picking ? "dialog" : "menu"}
       onEscape={
         picking
@@ -52,7 +54,7 @@ export function HeaderMenu({
             <span className="ctx-lead">
               <AddItemIcon />
             </span>
-            Add column…
+            {t("headerMenu.addColumn")}
           </button>
           {!at.filler && at.key !== PINNED && (
             <button
@@ -67,7 +69,7 @@ export function HeaderMenu({
               <span className="ctx-lead">
                 <HideItemIcon />
               </span>
-              Hide column
+              {t("headerMenu.hideColumn")}
             </button>
           )}
           <div className="ctx-sep" role="separator" />
@@ -75,7 +77,7 @@ export function HeaderMenu({
             type="button"
             className="ctx-item"
             role="menuitem"
-            title="The default columns, in the default order and widths"
+            title={t("headerMenu.resetTitle")}
             onClick={() => {
               onReset();
               onClose();
@@ -84,7 +86,7 @@ export function HeaderMenu({
             <span className="ctx-lead">
               <ResetItemIcon />
             </span>
-            Reset columns
+            {t("headerMenu.resetColumns")}
           </button>
         </>
       ) : (

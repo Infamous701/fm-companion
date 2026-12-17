@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "../i18n";
 import { formatNumber } from "../lib/format";
 import { clampPage, pageWindow } from "../lib/paging";
 import { PageFirstIcon, PageLastIcon, PageNextIcon, PagePrevIcon } from "./Icons";
@@ -17,6 +18,7 @@ export function Pager({ page, pages, total, size, busy, onPage }: {
   busy: boolean;
   onPage: (page: number) => void;
 }) {
+  const { t } = useTranslation("screens");
   const [jump, setJump] = useState("");
   if (total === 0 && busy) return null;
   const first = total === 0 ? 0 : page * size + 1;
@@ -31,14 +33,14 @@ export function Pager({ page, pages, total, size, busy, onPage }: {
   return (
     <div className="pager">
       <span className="muted pager-status">
-        {formatNumber(first)}–{formatNumber(last)} of {formatNumber(total)}
+        {t("pager.range", { first: formatNumber(first), last: formatNumber(last), total: formatNumber(total) })}
       </span>
       <span className="spacer" />
-      <nav className="pager-pages" aria-label="Pages">
-        <button className="btn quiet icon" onClick={() => onPage(0)} disabled={busy || page === 0} aria-label="First page" title="First page (Ctrl+Home)">
+      <nav className="pager-pages" aria-label={t("pager.pagesAria")}>
+        <button className="btn quiet icon" onClick={() => onPage(0)} disabled={busy || page === 0} aria-label={t("pager.firstPage")} title={t("pager.firstPageTitle")}>
           <PageFirstIcon />
         </button>
-        <button className="btn quiet icon" onClick={() => onPage(page - 1)} disabled={busy || page === 0} aria-label="Previous page" title="Previous page ([)">
+        <button className="btn quiet icon" onClick={() => onPage(page - 1)} disabled={busy || page === 0} aria-label={t("pager.prevPage")} title={t("pager.prevPageTitle")}>
           <PagePrevIcon />
         </button>
         {pageWindow(page, pages).map((p, i) =>
@@ -58,20 +60,20 @@ export function Pager({ page, pages, total, size, busy, onPage }: {
             </button>
           ),
         )}
-        <button className="btn quiet icon" onClick={() => onPage(page + 1)} disabled={busy || page + 1 >= pages} aria-label="Next page" title="Next page (])">
+        <button className="btn quiet icon" onClick={() => onPage(page + 1)} disabled={busy || page + 1 >= pages} aria-label={t("pager.nextPage")} title={t("pager.nextPageTitle")}>
           <PageNextIcon />
         </button>
-        <button className="btn quiet icon" onClick={() => onPage(pages - 1)} disabled={busy || page + 1 >= pages} aria-label="Last page" title="Last page (Ctrl+End)">
+        <button className="btn quiet icon" onClick={() => onPage(pages - 1)} disabled={busy || page + 1 >= pages} aria-label={t("pager.lastPage")} title={t("pager.lastPageTitle")}>
           <PageLastIcon />
         </button>
       </nav>
       <span className="spacer" />
       <label className="pager-field">
-        <span className="muted">Go to</span>
+        <span className="muted">{t("pager.goTo")}</span>
         <input
           className="pager-jump"
           inputMode="numeric"
-          aria-label="Go to page"
+          aria-label={t("pager.goToAria")}
           placeholder={`1–${formatNumber(pages)}`}
           disabled={busy || pages <= 1}
           value={jump}

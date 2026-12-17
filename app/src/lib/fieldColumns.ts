@@ -2,10 +2,12 @@
 // heading, cell and starting width are. Pure; unit-tested.
 
 import type { FieldDef, Value } from "../bindings";
+import { t } from "../i18n";
 import { formatDate, formatNumber } from "./format";
 import { formatHeight, HEIGHT_FIELD } from "./height";
 import { isMatchRatingField, isTopRating, matchRating, matchRatingBand, ratingBand, type Band } from "./ratings";
-import { formatScore } from "./roles";
+import { formatScore, roleName } from "./roles";
+import { jobName } from "./jobs";
 import { OUT_FIELD, outText } from "./injury";
 import { shortHeading } from "./shortNames";
 import { titleCase } from "./titleCase";
@@ -23,6 +25,11 @@ export const FIELD_HINTS: Record<string, string> = {
   pa_gap: "Raw remaining potential headroom (PA − CA), ignoring age, personality, and club facilities",
 };
 
+export function fieldHint(key: string): string | undefined {
+  const fallback = FIELD_HINTS[key];
+  return fallback ? t(`fm:fieldHints.${key}`, { defaultValue: fallback }) : undefined;
+}
+
 /** Whether a field key is a role score (`role.*`, `role_pa.*`, or `role_forecast.*`). */
 export const isRoleField = (key: string): boolean => /^(role|role_pa|role_forecast)\./.test(key);
 
@@ -35,7 +42,21 @@ export const isRated = (key: string): boolean =>
 
 /** The column heading: the field's name in Title Case ("Off The Ball", "Gk", "ST", "Ball-Playing Centre-Back"). */
 export function headingOf(def: FieldDef): string {
-  return def.key.startsWith("pos.") || isRoleField(def.key) || /^(job|job_pa)\./.test(def.key) ? def.label : titleCase(def.label);
+  if (def.key.startsWith("pos.")) return def.label;
+  if (def.key.startsWith("attr.")) {
+    const attrKey = def.key.slice(5);
+    return titleCase(t(`fm:attributes.${attrKey}`, { defaultValue: def.label }));
+  }
+  if (def.key.startsWith(TRAIT_COLUMN_PREFIX)) {
+    return traitLabel(def.key.slice(TRAIT_COLUMN_PREFIX.length));
+  }
+  if (isRoleField(def.key)) {
+    return roleName(def.label);
+  }
+  if (/^(job|job_pa)\./.test(def.key)) {
+    return jobName(def.label);
+  }
+  return t(`fm:fields.${def.key}`, { defaultValue: titleCase(def.label) });
 }
 
 /** A width that fits the heading and the usual values, before the user changes it. */
@@ -84,7 +105,7 @@ const plain = (text: string): Shown => ({ text, band: null, top: false, flag: nu
 export function showValue(def: FieldDef, value: Value | undefined): Shown {
   if (value === undefined || value === null) return plain("");
   if (typeof value === "boolean" && def.key.startsWith(TRAIT_COLUMN_PREFIX)) return value ? { ...plain("✓"), flag: "yes" } : plain("");
-  if (typeof value === "boolean") return { ...plain(value ? "Yes" : "No"), flag: value ? "yes" : "no" };
+  if (typeof value === "boolean") return { ...plain(value ? t("common.yes") : t("common.no")), flag: value ? "yes" : "no" };
   if (typeof value === "number" && def.key === OUT_FIELD) return plain(outText(value));
   if (typeof value === "number" && def.key === HEIGHT_FIELD) return plain(formatHeight(value));
   if (typeof value === "number" && isMatchRatingField(def.key)) return { ...plain(matchRating(value)), band: matchRatingBand(value) };

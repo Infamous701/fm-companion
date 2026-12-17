@@ -2,7 +2,8 @@ import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } fro
 import type { AtPa, InjuryView, NationalJob, NationalPlace, PeakForecast, PersonView, PlayerProfile } from "../bindings";
 import { api } from "../lib/api";
 import { CA_TITLE, atPaState, forecastTitle, loadAttrView, paTitle, projectionMap, saveAttrView, type AttrView } from "../lib/atPa";
-import { marksFor, pickedRole, topRoles } from "../lib/roles";
+import { marksFor, pickedRole, roleName, topRoles } from "../lib/roles";
+import { useTranslation } from "../i18n";
 import { GK_TECHNICAL_KEYS, PLAYER_GROUPS, attributeLabel, type Group } from "../lib/groups";
 import { attributeSections } from "../lib/sheet";
 import { useApp } from "../lib/context";
@@ -77,9 +78,10 @@ export function AbilityTiles({
 /** The injuries a player has now, one line each: what, when, when he is back and fully fit, the treatment, and the
  *  Injured / Returning tag. Nothing when he is fit. */
 function InjuriesFact({ injuries }: { injuries: InjuryView[] }) {
+  const { t } = useTranslation("screens");
   if (injuries.length === 0) return null;
   return (
-    <Fact label={injuries.length > 1 ? "Injuries" : "Injury"}>
+    <Fact label={injuries.length > 1 ? t("profile.injuries") : t("profile.injury")}>
       {injuries.map((i, k) => (
         <div key={k} className="injury-line" title={injuryDetail(i)}>
           {injuryLine(i)}
@@ -117,12 +119,13 @@ export function ProfileHeader({
   /** The person group, last: gender, reputation, preferred job. */
   person?: ReactNode;
 }) {
+  const { t } = useTranslation("screens");
   const c = p.contract;
   const nav = useNav();
   const isFull = useContext(DrawerFull);
   const clubFacts = c ? (
     <>
-      <Fact label="Club">
+      <Fact label={t("profile.club")}>
         {nav.openClub && c.club_uid != null && c.club ? (
           <button
             className="link-button"
@@ -147,8 +150,8 @@ export function ProfileHeader({
         ) : null}
       </Fact>
       {c.loan_from && (
-        <Fact label="On loan">
-          <span className="muted">from </span>
+        <Fact label={t("profile.onLoan")}>
+          <span className="muted">{t("profile.from")} </span>
           {nav.openClub && c.loan_from_uid != null ? (
             <button
               className="link-button"
@@ -163,30 +166,30 @@ export function ProfileHeader({
           )}
           {c.loan_until && (
             <>
-              <span className="muted"> · until </span>
+              <span className="muted"> · {t("profile.until")} </span>
               {formatDate(c.loan_until)}
             </>
           )}
         </Fact>
       )}
       {value}
-      {showContractJob(p.kind, c.job_type) && <Fact label="Job">{contractJobName(c.job_type) ?? `Job type ${c.job_type}`}</Fact>}
-      <Fact label="Contract">
+      {showContractJob(p.kind, c.job_type) && <Fact label={t("profile.job")}>{contractJobName(c.job_type) ?? `Job type ${c.job_type}`}</Fact>}
+      <Fact label={t("profile.contract")}>
         {c.wage != null ? <Money pounds={c.wage} wage original={false} /> : "wage unknown"}
-        <span className="muted"> · until </span>
+        <span className="muted"> · {t("profile.until")} </span>
         {formatDate(c.expires)}
       </Fact>
       {(() => {
         const statuses = [
-          c.transfer_listed && { label: "Transfer listed", tone: "warn" },
-          c.listed_for_loan && { label: "Listed for loan", tone: "info" },
-          c.listed_by_request && { label: "Listed at own request", tone: "warn" },
-          c.not_for_sale && !value && { label: "Not for sale", tone: "warn" },
-          c.release_clause_set && { label: "Release clause", tone: "neutral" },
+          c.transfer_listed && { label: t("profile.transferListed"), tone: "warn" },
+          c.listed_for_loan && { label: t("profile.listedForLoan"), tone: "info" },
+          c.listed_by_request && { label: t("profile.listedByRequest"), tone: "warn" },
+          c.not_for_sale && !value && { label: t("profile.notForSale"), tone: "warn" },
+          c.release_clause_set && { label: t("profile.releaseClause"), tone: "neutral" },
         ].filter((x): x is { label: string; tone: string } => Boolean(x));
         return (
           statuses.length > 0 && (
-            <Fact label="Status">
+            <Fact label={t("profile.status")}>
               <span className="status-badges">
                 {statuses.map((s) => (
                   <span key={s.label} className={`badge ${s.tone}`}>
@@ -296,14 +299,17 @@ export function ProfileHeader({
 
 /** The hidden personality values as one more attribute column (no unverified badges: they are not shown in the game). */
 export function PersonalityGroup({ p }: { p: PersonView }) {
+  const { t } = useTranslation(["screens", "fm"]);
   if (p.personality.length === 0) return null;
   return (
     <div className="attr-group">
-      <h3>Personality</h3>
+      <h3>{t("screens:profile.personality")}</h3>
       <ul>
         {p.personality.map((v) => (
           <li key={v.name}>
-            <span className="attr-name">{v.name[0]?.toUpperCase() + v.name.slice(1)}</span>
+            <span className="attr-name">
+              {t(`fm:personality.${v.name.toLowerCase()}`, { defaultValue: v.name[0]?.toUpperCase() + v.name.slice(1) })}
+            </span>
             <span className={`attr-val ${ratingBand(v.value)}${isTopRating(v.value) ? " top" : ""}`}>{v.value}</span>
           </li>
         ))}
@@ -318,14 +324,15 @@ export function PersonalityGroup({ p }: { p: PersonView }) {
  * the game's label) are dashed and say so on hover.
  */
 export function TraitsGroup({ traits }: { traits: string[] }) {
+  const { t } = useTranslation(["screens", "common"]);
   const { unverified } = useApp();
   return (
     <div className="attr-group traits-group">
       <h3>
-        Traits {unverified.traits && traits.length > 0 && <UnverifiedBadge title="Read from the game's memory and matched to names by who holds each trait; not yet compared with the game's own screen" />}
+        {t("screens:profile.traits")} {unverified.traits && traits.length > 0 && <UnverifiedBadge title="Read from the game's memory and matched to names by who holds each trait; not yet compared with the game's own screen" />}
       </h3>
       {traits.length === 0 ? (
-        <p className="muted small">None</p>
+        <p className="muted small">{t("common:common.none")}</p>
       ) : (
         <ul className="trait-pills">
           {inTraitOrder(traits).map((t) =>
@@ -413,6 +420,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
   const { unverified, dataVersion } = useApp();
   const isFull = useContext(DrawerFull);
   // ProgressView (./ProgressView) is hidden for now pending further research (see docs/backlog.md).
+  const { t } = useTranslation("screens");
   const [tab, setTab] = useState<"overview" | "stats" | "league">("overview");
   // the element beside the tabs where the Versus tab puts its switches (state, so the tab re-renders once it exists)
   const [tabTools, setTabTools] = useState<HTMLDivElement | null>(null);
@@ -533,7 +541,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
           <AbilityTiles ca={pr.ca} pa={pr.pa} />
         }
         value={
-            <Fact label="Value">
+            <Fact label={t("profile.value")}>
               {pr.person.contract?.not_for_sale ? (
                 // the game gives no value: the same figure as every list, with "estimate" after it
                 <PlayerValue value={pr.value} estimate={pr.value_estimate} ca={pr.ca} notForSale note />
@@ -556,7 +564,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
         person={
           <>
             <InjuriesFact injuries={pr.injuries} />
-            <Fact label="Reputation">
+            <Fact label={t("profile.reputation")}>
               <ReputationBars home={pr.home_reputation} current={pr.current_reputation} world={pr.world_reputation} />
             </Fact>
             {pr.forecast && <PeakForecastFact forecast={pr.forecast} pa={pr.pa} />}
@@ -574,7 +582,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
           className={tab === "overview" ? "prof-tab on" : "prof-tab"}
           onClick={() => setTab("overview")}
         >
-          Overview
+          {t("profile.overview")}
         </button>
         <button
           type="button"
@@ -584,7 +592,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
           className={tab === "stats" ? "prof-tab on" : "prof-tab"}
           onClick={() => setTab("stats")}
         >
-          Stats
+          {t("profile.stats")}
         </button>
         <button
           type="button"
@@ -594,7 +602,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
           className={tab === "league" ? "prof-tab on" : "prof-tab"}
           onClick={() => setTab("league")}
         >
-          Versus
+          {t("profile.versus")}
         </button>
       </div>
       {/* the Versus tab puts its switches here, beside the tabs */}
@@ -642,16 +650,16 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
 
       <section className="card" data-card-refresh={projRefresh}>
         <div className="card-title">
-          <h2>Attributes</h2>
+          <h2>{t("profile.attributes")}</h2>
           <span className="title-right">
             {selectedRole && (
               <span className="mark-legend small">
-                <span className="muted">{selectedRole.name} ({selected?.position}):</span> <i className="mark-key">key</i>{" "}
-                <i className="mark-preferable">preferable</i>
+                <span className="muted">{roleName(selectedRole.name)} ({selected?.position}):</span> <i className="mark-key">{t("profile.keyAttr")}</i>{" "}
+                <i className="mark-preferable">{t("profile.preferableAttr")}</i>
                 {selectedRole.unnecessary.length > 0 && (
                   <>
                     {" "}
-                    <i className="mark-unnecessary" title="Not shown in the game; they count against the role">counts against</i>
+                    <i className="mark-unnecessary" title="Not shown in the game; they count against the role">{t("profile.countsAgainst")}</i>
                   </>
                 )}
               </span>
@@ -667,7 +675,7 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
                   title={`Balanced growth for their position (${baseProj?.position ?? focusTarget.position}).`}
                   onClick={() => setRoleFocus(false)}
                 >
-                  Typical
+                  {t("profile.typical")}
                 </button>
                 <button
                   type="button"
@@ -744,13 +752,14 @@ export function PlayerProfileView({ profile: pr }: { profile: PlayerProfile }) {
 
 /** Realistic career peak CA forecast for young players with room to grow. */
 function PeakForecastFact({ forecast: f, pa }: { forecast: PeakForecast; pa: number }) {
+  const { t } = useTranslation("screens");
   const clubNote =
     f.at_my_club != null && f.my_club_name
       ? ` At ${f.my_club_name}, ~${f.at_my_club} assumes good development (75th percentile with regular minutes and mentoring at your facilities).`
       : "";
   const tip = `10-season FM27 growth forecast: median career peak around age ${f.peak_age} (${f.low}–${f.high} is the 10th–90th percentile range) and ${f.chance_pa}% chance to reach within 5 of PA ${pa}, based on age, headroom, personality and club facilities.${clubNote} Not a guarantee.`;
   return (
-    <Fact label="Peak forecast">
+    <Fact label={t("profile.peakForecast")}>
       <span title={tip}>
         <span className={`rated ${abilityBand(f.expected)}`}>~{f.expected}</span>{" "}
         <span className="muted">
@@ -767,10 +776,11 @@ function PeakForecastFact({ forecast: f, pa }: { forecast: PeakForecast; pa: num
  * His caps and goals follow on the same line.
  */
 function NationalTeamsFact({ places, p: person }: { places: NationalPlace[]; p: PersonView }) {
+  const { t } = useTranslation("screens");
   const nav = useNav();
   if (places.length === 0) return null;
   return (
-    <Fact label={places.length === 1 ? "National team" : "National teams"}>
+    <Fact label={places.length === 1 ? t("profile.nationalTeam") : t("profile.nationalTeams")}>
       {places.map((p, i) => (
         <span key={`${p.nation_uid}-${p.team_type}-${p.is_women}`}>
           {i > 0 && ", "}
@@ -799,26 +809,27 @@ function NationalTeamsFact({ places, p: person }: { places: NationalPlace[]; p: 
 
 /** The national team jobs a person holds ("England U21, Head Coach"); each opens that nation's teams. */
 export function NationalJobsFact({ jobs }: { jobs: NationalJob[] }) {
+  const { t } = useTranslation("screens");
   const nav = useNav();
   // a line for the team and a line for the job, per team (two jobs at one team share the team line)
   return (
     <>
-      {jobsByTeam(jobs).map((t) => (
-        <Fragment key={`${t.nation_uid}-${t.team_type}-${t.is_women}`}>
-          <Fact label="National team">
+      {jobsByTeam(jobs).map((item) => (
+        <Fragment key={`${item.nation_uid}-${item.team_type}-${item.is_women}`}>
+          <Fact label={t("profile.nationalTeam")}>
             {nav.openNation ? (
-              <button className="link-button" title={`Open ${t.nation}'s national teams`} onClick={() => nav.openNation?.(t.nation_uid)}>
-                <Badge kind="nation" uid={t.nation_uid} name={t.nation} className="pic-inline" />
-                {nationalTeamName(t.nation, t)}
+              <button className="link-button" title={`Open ${item.nation}'s national teams`} onClick={() => nav.openNation?.(item.nation_uid)}>
+                <Badge kind="nation" uid={item.nation_uid} name={item.nation} className="pic-inline" />
+                {nationalTeamName(item.nation, item)}
               </button>
             ) : (
               <>
-                <Badge kind="nation" uid={t.nation_uid} name={t.nation} className="pic-inline" />
-                {nationalTeamName(t.nation, t)}
+                <Badge kind="nation" uid={item.nation_uid} name={item.nation} className="pic-inline" />
+                {nationalTeamName(item.nation, item)}
               </>
             )}
           </Fact>
-          <Fact label="Job">{t.jobs.map((j) => staffJobLabel(j)).join(", ")}</Fact>
+          <Fact label={t("profile.job")}>{item.jobs.map((j) => staffJobLabel(j)).join(", ")}</Fact>
         </Fragment>
       ))}
     </>

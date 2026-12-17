@@ -4,15 +4,16 @@ import { api } from "../lib/api";
 import { bugReportUrl, copiedText } from "../lib/bugReport";
 import { copyText } from "../lib/clipboard";
 import { useApp } from "../lib/context";
+import { LANGUAGE_OPTIONS, useTranslation } from "../i18n";
 import { GENDERS, GENDER_CODES } from "../lib/gender";
-import { CURRENCY_OPTIONS, WAGE_PERIODS, WAGE_PERIOD_CODES, currencyHint } from "../lib/money";
+import { currencyOptions, WAGE_PERIOD_CODES, currencyHint, wagePeriodName } from "../lib/money";
 import {
   SETTINGS_PAGES,
-  SETTINGS_PAGE_NAMES,
   gameLine,
   loadSettingsPage,
   pageForKey,
   saveSettingsPage,
+  settingsPageName,
   versionLine,
   type SettingsPage,
 } from "../lib/settingsPages";
@@ -79,12 +80,23 @@ function Switch({ on, label, onChange }: { on: boolean; label: string; onChange:
 
 /** General: whose records are shown, money, and the window. */
 function GeneralPage() {
-  const { money, setMoney, gender, setGender, confirmClose, setConfirmClose } = useApp();
+  const { t } = useTranslation();
+  const { language, setLanguage, money, setMoney, gender, setGender, confirmClose, setConfirmClose } = useApp();
   return (
     <>
-      <Group title="Lists and profiles">
-        <Row title="Gender" hint="Whose records lists and search show.">
-          <span className="seg set-seg" role="radiogroup" aria-label="Gender" onKeyDown={radioGroupKeyDown}>
+      <Group title={t("settings.general.listsAndProfiles")}>
+        <Row title={t("settings.general.language")} hint={t("settings.general.languageHint")}>
+          <Dropdown
+            label={t("settings.general.language")}
+            showLabel={false}
+            width="15rem"
+            value={language}
+            options={LANGUAGE_OPTIONS}
+            onChange={setLanguage}
+          />
+        </Row>
+        <Row title={t("settings.general.gender")} hint={t("settings.general.genderHint")}>
+          <span className="seg set-seg" role="radiogroup" aria-label={t("settings.general.gender")} onKeyDown={radioGroupKeyDown}>
             {GENDER_CODES.map((g) => (
               <button
                 key={g}
@@ -103,27 +115,27 @@ function GeneralPage() {
                     <FemaleIcon />
                   </span>
                 )}
-                {GENDERS[g]}
+                {t(`gender.${g}`, { defaultValue: GENDERS[g] })}
               </button>
             ))}
           </span>
         </Row>
         <Row
-          title="Currency"
+          title={t("settings.general.currency")}
           hint={currencyHint(money.currency)}
-          detail="Values, wages and balances are converted from the game's pounds at the game's own exchange rates."
+          detail={t("settings.general.currencyDetail")}
         >
           <Dropdown
-            label="Currency"
+            label={t("settings.general.currency")}
             showLabel={false}
             width="15rem"
             value={money.currency}
-            options={CURRENCY_OPTIONS}
+            options={currencyOptions()}
             onChange={(c) => setMoney({ ...money, currency: c })}
           />
         </Row>
-        <Row title="Wages" hint="Per week, per month or per year.">
-          <span className="seg set-seg" role="radiogroup" aria-label="Wages" onKeyDown={radioGroupKeyDown}>
+        <Row title={t("settings.general.wages")} hint={t("settings.general.wagesHint")}>
+          <span className="seg set-seg" role="radiogroup" aria-label={t("settings.general.wages")} onKeyDown={radioGroupKeyDown}>
             {WAGE_PERIOD_CODES.map((p) => (
               <button
                 key={p}
@@ -134,19 +146,19 @@ function GeneralPage() {
                 className={money.period === p ? "on" : undefined}
                 onClick={() => setMoney({ ...money, period: p })}
               >
-                {WAGE_PERIODS[p].name}
+                {wagePeriodName(p)}
               </button>
             ))}
           </span>
         </Row>
       </Group>
-      <Group title="Window">
+      <Group title={t("settings.general.window")}>
         <Row
-          title="Ask before closing"
-          hint="So a stray click does not shut the app."
-          detail={'Ask "Close FM Companion?" when the window\'s X or Alt+F4 would close the app.'}
+          title={t("settings.general.confirmClose")}
+          hint={t("settings.general.confirmCloseHint")}
+          detail={t("settings.general.confirmCloseDetail")}
         >
-          <Switch on={confirmClose} label="Ask before closing" onChange={setConfirmClose} />
+          <Switch on={confirmClose} label={t("settings.general.confirmClose")} onChange={setConfirmClose} />
         </Row>
       </Group>
     </>
@@ -155,26 +167,27 @@ function GeneralPage() {
 
 /** Appearance: the colour theme; the pictures beside names in the lists, and the graphics folder they come from. */
 function AppearancePage({ theme, onTheme }: { theme: ThemePrefs; onTheme: (t: ThemePrefs) => void }) {
+  const { t } = useTranslation();
   const { listBadges, setListBadges, listPhotos, setListPhotos } = useApp();
   return (
     <>
-      <Group title="Theme">
+      <Group title={t("settings.appearance.theme")}>
         <ThemePicker theme={theme} onChange={onTheme} />
       </Group>
-      <Group title="Pictures">
+      <Group title={t("settings.appearance.pictures")}>
         <Row
-          title="Player & staff photos"
-          hint="Show player and staff photos across profiles, lists, squads and search."
-          detail="Show player and staff photos from your facepacks across the app. When off, initials are shown instead."
+          title={t("settings.appearance.photos")}
+          hint={t("settings.appearance.photosHint")}
+          detail={t("settings.appearance.photosDetail")}
         >
-          <Switch on={listPhotos} label="Player & staff photos" onChange={setListPhotos} />
+          <Switch on={listPhotos} label={t("settings.appearance.photos")} onChange={setListPhotos} />
         </Row>
         <Row
-          title="Badges, logos & flags"
-          hint="Show club badges, competition logos and nation flags across the app."
-          detail="Show club badges, competition logos and nation flags from your logo packs across profiles, lists, squads and search."
+          title={t("settings.appearance.badges")}
+          hint={t("settings.appearance.badgesHint")}
+          detail={t("settings.appearance.badgesDetail")}
         >
-          <Switch on={listBadges} label="Badges, logos & flags" onChange={setListBadges} />
+          <Switch on={listBadges} label={t("settings.appearance.badges")} onChange={setListBadges} />
         </Row>
         <PhotosCard />
       </Group>
@@ -187,27 +200,28 @@ function AppearancePage({ theme, onTheme }: { theme: ThemePrefs; onTheme: (t: Th
  * is shared with the banner over the screens (`lib/appUpdates.ts`).
  */
 function UpdatesGroup() {
+  const { t } = useTranslation();
   const { state } = useUpdateState(updates);
   const [auto, setAuto] = useState(loadAutoCheck);
   const busy = state.kind === "checking" || state.kind === "installing";
   const offer = state.kind === "available" || (state.kind === "error" && state.info !== undefined);
   return (
-    <Group title="Updates">
-      <Row title="Check for updates" hint={statusText(state)}>
+    <Group title={t("settings.updates.title")}>
+      <Row title={t("settings.updates.checkTitle")} hint={statusText(state)}>
         {offer ? (
           <button type="button" className="btn" onClick={() => void updates.install()}>
-            Update now
+            {t("settings.updates.updateNow")}
           </button>
         ) : (
           <button type="button" className="btn" disabled={busy} onClick={() => void updates.check()}>
-            {state.kind === "checking" ? "Checking…" : "Check now"}
+            {state.kind === "checking" ? t("settings.updates.checking") : t("settings.updates.checkNow")}
           </button>
         )}
       </Row>
-      <Row title="Check when the app starts" hint="A quiet look at the website; nothing about you is sent.">
+      <Row title={t("settings.updates.autoTitle")} hint={t("settings.updates.autoHint")}>
         <Switch
           on={auto}
-          label="Check for updates when the app starts"
+          label={t("settings.updates.autoAria")}
           onChange={(on) => {
             setAuto(on);
             saveAutoCheck(on);
@@ -224,6 +238,7 @@ function UpdatesGroup() {
  * and the game's versions, the credits and the licence (MIT), with the open-source licences folded away.
  */
 function HelpPage({ diag }: { diag: Diagnostics | null }) {
+  const { t } = useTranslation();
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
   const [supportErr, setSupportErr] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -246,8 +261,12 @@ function HelpPage({ diag }: { diag: Diagnostics | null }) {
   };
   return (
     <>
-      <Group title="Report a problem">
-        <Row title="Report a bug" hint="Opens the bug form on GitHub and copies the diagnostics." detail="The form opens with the versions filled in; paste the diagnostics into it.">
+      <Group title={t("settings.help.reportProblem")}>
+        <Row
+          title={t("settings.help.reportBug")}
+          hint={t("settings.help.reportBugHint")}
+          detail={t("settings.help.reportBugDetail")}
+        >
           <button
             type="button"
             className="btn"
@@ -260,20 +279,25 @@ function HelpPage({ diag }: { diag: Diagnostics | null }) {
               })
             }
           >
-            Report a bug
+            {t("settings.help.reportBug")}
           </button>
         </Row>
         <Row
-          title="Diagnostics"
-          hint="Versions, the latest scan and recent log lines."
-          detail="The app's and the game's versions, the latest scan and the last lines of the app's log, without your user name, your folders or your save's name."
+          title={t("settings.help.diagnostics")}
+          hint={t("settings.help.diagnosticsHint")}
+          detail={t("settings.help.diagnosticsDetail")}
         >
           <span className="set-buttons">
             <button type="button" className="btn" disabled={busy} onClick={() => run(async () => copiedText(false, (await copy()).copied))}>
-              Copy
+              {t("common.copy")}
             </button>
-            <button type="button" className="btn" disabled={busy} onClick={() => run(async () => (await api.openLogFolder(), "The log folder is open."))}>
-              Open log folder
+            <button
+              type="button"
+              className="btn"
+              disabled={busy}
+              onClick={() => run(async () => (await api.openLogFolder(), t("settings.help.logFolderOpened")))}
+            >
+              {t("settings.help.openLogFolder")}
             </button>
           </span>
         </Row>
@@ -286,8 +310,8 @@ function HelpPage({ diag }: { diag: Diagnostics | null }) {
               }
             }}
           >
-            <summary>What is copied</summary>
-            <pre className="set-diag-text">{preview ?? "Reading…"}</pre>
+            <summary>{t("settings.help.whatIsCopied")}</summary>
+            <pre className="set-diag-text">{preview ?? t("common.reading")}</pre>
           </details>
         </div>
       </Group>
@@ -295,15 +319,15 @@ function HelpPage({ diag }: { diag: Diagnostics | null }) {
         {note?.text}
       </p>
       <UpdatesGroup />
-      <Group title="About">
-        <Fact title="FM Companion">{diag ? `Version ${diag.app_version}` : "…"}</Fact>
-        <Fact title="Game">{diag ? gameLine(diag.game_version, diag.layout_exact) : "…"}</Fact>
-        <Fact title="Credits">Game offsets from FMSuperScout (MIT) and tdg6661; role attributes after edgardavids8 on sortitoutsi.net.</Fact>
-        <Fact title="Licence">Free and open source under the MIT licence. Not affiliated with Sports Interactive or SEGA.</Fact>
+      <Group title={t("settings.help.about")}>
+        <Fact title={t("app.name")}>{diag ? t("settings.help.version", { version: diag.app_version }) : "…"}</Fact>
+        <Fact title={t("settings.help.game")}>{diag ? gameLine(diag.game_version, diag.layout_exact) : "…"}</Fact>
+        <Fact title={t("settings.help.credits")}>{t("settings.help.creditsText")}</Fact>
+        <Fact title={t("settings.help.licence")}>{t("settings.help.licenceText")}</Fact>
         <Row
-          title="Support FM Companion"
-          hint="Free and open source. Buy me a coffee on Ko-fi if it's helped your save."
-          detail="Opens ko-fi.com/manosankardev in your browser. Every feature stays free and open source."
+          title={t("settings.help.supportTitle")}
+          hint={t("settings.help.supportHint")}
+          detail={t("settings.help.supportDetail")}
         >
           <button
             type="button"
@@ -318,7 +342,7 @@ function HelpPage({ diag }: { diag: Diagnostics | null }) {
             }}
           >
             <SupportIcon />
-            Support on Ko-fi
+            {t("settings.help.supportButton")}
           </button>
         </Row>
         <div className="set-row set-row-stack">
@@ -330,8 +354,8 @@ function HelpPage({ diag }: { diag: Diagnostics | null }) {
               }
             }}
           >
-            <summary>Open-source licences</summary>
-            <pre className="set-diag-text set-notices">{notices ?? "Reading…"}</pre>
+            <summary>{t("settings.help.openSourceLicences")}</summary>
+            <pre className="set-diag-text set-notices">{notices ?? t("common.reading")}</pre>
           </details>
         </div>
       </Group>
@@ -349,6 +373,7 @@ function HelpPage({ diag }: { diag: Diagnostics | null }) {
  * immediately; Escape closes.
  */
 export function SettingsDialog({ theme, onTheme, onClose }: { theme: ThemePrefs; onTheme: (t: ThemePrefs) => void; onClose: () => void }) {
+  const { t } = useTranslation();
   const [page, setPage] = useState<SettingsPage>(loadSettingsPage);
   const [diag, setDiag] = useState<Diagnostics | null>(null);
   const tabs = useRef<Partial<Record<SettingsPage, HTMLButtonElement | null>>>({});
@@ -369,31 +394,31 @@ export function SettingsDialog({ theme, onTheme, onClose }: { theme: ThemePrefs;
   };
 
   return (
-    <Modal onClose={onClose} ariaLabel="Settings" className="settings-modal">
+    <Modal onClose={onClose} ariaLabel={t("settings.title")} className="settings-modal">
       {(close) => (
         <>
           <div className="modal-bar">
-            <h2>Settings</h2>
+            <h2>{t("settings.title")}</h2>
             <span className="spacer" />
             <div className="set-bar-actions">
               <button
                 type="button"
                 className="btn quiet set-bar-support"
                 onClick={() => void api.openSupport().catch(() => {})}
-                title="Support FM Companion on Ko-fi (ko-fi.com/manosankardev)"
+                title={t("settings.help.supportTitleAttr")}
               >
                 <SupportIcon />
-                Support on Ko-fi
+                {t("settings.help.supportButton")}
               </button>
               <span className="set-bar-sep" aria-hidden="true" />
-              <button className="btn quiet icon" onClick={close} aria-label="Close the settings" title="Esc to close">
+              <button className="btn quiet icon" onClick={close} aria-label={t("settings.closeAria")} title={t("settings.closeTitle")}>
                 <CloseIcon />
               </button>
             </div>
           </div>
           <div className="set-layout">
             <nav className="set-nav">
-              <div role="tablist" aria-orientation="vertical" aria-label="Settings pages" className="set-tabs">
+              <div role="tablist" aria-orientation="vertical" aria-label={t("settings.pagesAria")} className="set-tabs">
                 {SETTINGS_PAGES.map((p) => {
                   const Icon = PAGE_ICONS[p];
                   return (
@@ -419,7 +444,7 @@ export function SettingsDialog({ theme, onTheme, onClose }: { theme: ThemePrefs;
                       }}
                     >
                       <Icon />
-                      {SETTINGS_PAGE_NAMES[p]}
+                      {settingsPageName(p)}
                     </button>
                   );
                 })}

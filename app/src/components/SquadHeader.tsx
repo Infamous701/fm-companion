@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from "react";
 import type { ClubRow, LeagueBenchmark, SquadView, StaffSquadView } from "../bindings";
+import { useTranslation } from "../i18n";
 import { Badge } from "./Badge";
 import { CompareTrayBar } from "./CompareTray";
 import { LEVEL_KIND, levelWord, reputationLevelWord } from "../lib/clubLevels";
@@ -49,6 +50,7 @@ export function SquadHeader({
   staffCaps: Record<string, number>;
   onOpenPerson: (kind: "player" | "staff", uid: number) => void;
 }) {
+  const { t } = useTranslation("screens");
   const { money } = useApp();
   const level = reputationLevelWord(club?.reputation_level);
   // the tactic shown is an older one: the latest read of the save failed (visible, not only in a tooltip)
@@ -161,19 +163,19 @@ export function SquadHeader({
         </div>
         <div className="squad-head-bottom">
           <div className="squad-tabs" role="tablist" aria-label="Squad view">
-            {TABS.map((t) => (
+            {TABS.map((item) => (
               <button
-                key={t.value}
-                id={`squad-tab-${t.value}`}
+                key={item.value}
+                id={`squad-tab-${item.value}`}
                 type="button"
                 role="tab"
-                aria-selected={tab === t.value}
-                aria-controls={`squad-panel-${t.value}`}
-                tabIndex={tab === t.value ? 0 : -1}
-                onClick={() => onTab(t.value)}
-                onKeyDown={(e) => onTabKey(e, t.value)}
+                aria-selected={tab === item.value}
+                aria-controls={`squad-panel-${item.value}`}
+                tabIndex={tab === item.value ? 0 : -1}
+                onClick={() => onTab(item.value)}
+                onKeyDown={(e) => onTabKey(e, item.value)}
               >
-                {t.label}
+                {t(`squad.${item.value}`, { defaultValue: item.label })}
               </button>
             ))}
           </div>
@@ -181,7 +183,7 @@ export function SquadHeader({
             <CompareTrayBar />
           </span>
           <div className="squad-judge">
-            <span>Judge by</span>
+            <span>{t("squad.judgeBy")}</span>
             <div
               className="squad-switch"
               role="group"
@@ -194,9 +196,10 @@ export function SquadHeader({
             >
               {SQUAD_VIEWS.filter((o) => tab !== "staff" || o.value !== "forecast").map((o) => {
                 const pressed = tab === "staff" && mode === "forecast" ? o.value === "now" : mode === o.value;
+                const modeKey = o.value === "now" ? "ca" : o.value;
                 return (
                   <button key={o.value} type="button" aria-pressed={pressed} onClick={() => onMode(o.value)}>
-                    {o.label}
+                    {t(`squad.${modeKey}`, { defaultValue: o.label })}
                   </button>
                 );
               })}
