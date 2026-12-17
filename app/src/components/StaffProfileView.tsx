@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ProjectedValue, StaffProfile } from "../bindings";
+import { useTranslation } from "../i18n";
 import { CA_TITLE, MIN_HEADROOM, gainText, loadAttrView, projectedTitle, saveAttrView, type AttrView } from "../lib/atPa";
 import { STAFF_GROUPS, attributeLabel } from "../lib/groups";
 import { loadJson, saveJson } from "../lib/persist";
@@ -17,6 +18,7 @@ import { StaffJobsCard } from "./StaffJobsCard";
 import { useRefreshPulse } from "../lib/useRefreshPulse";
 
 export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
+  const { t } = useTranslation(["screens", "common"]);
   const { unverified } = useApp();
   const values = new Map(sp.attributes.map((a) => [a.name, a.value]));
   const [view, setView] = useState<AttrView>(loadAttrView);
@@ -94,10 +96,10 @@ export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
         }
         person={
           <>
-            <Fact label="Reputation">
+            <Fact label={t("screens:profile.reputation")}>
               <ReputationBars home={sp.home_reputation} current={sp.current_reputation} world={sp.world_reputation} />
             </Fact>
-            <Fact label="Preferred job">{jobLabel ?? "none"}</Fact>
+            <Fact label={t("screens:staffProfile.preferredJob")}>{jobLabel ?? t("common:common.none").toLowerCase()}</Fact>
           </>
         }
       />
@@ -116,12 +118,12 @@ export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
 
       <section className="card" data-card-refresh={attrRefresh}>
         <div className="card-title">
-          <h2>Attributes</h2>
+          <h2>{t("screens:profile.attributes")}</h2>
           <span className="title-right">
             {selected && (
               <span className="mark-legend small">
-                <span className="muted">{selected.name}:</span> <i className="mark-key">key</i>{" "}
-                <i className="mark-preferable">preferable</i>
+                <span className="muted">{selected.name}:</span> <i className="mark-key">{t("screens:profile.keyAttr")}</i>{" "}
+                <i className="mark-preferable">{t("screens:profile.preferableAttr")}</i>
               </span>
             )}
             {top.length === 0 ? (
@@ -153,9 +155,9 @@ export function StaffProfileView({ profile: sp }: { profile: StaffProfile }) {
               <span className="staff-hidden-chev">
                 <ChevronIcon />
               </span>
-              <span className="staff-hidden-title">Hidden</span>
+              <span className="staff-hidden-title">{t("screens:staffProfile.hidden")}</span>
               <span className="staff-hidden-count">{hiddenKeys.length}</span>
-              <span className="staff-hidden-action">{hiddenOpen ? "Hide" : "Show"}</span>
+              <span className="staff-hidden-action">{hiddenOpen ? t("screens:staffProfile.hide") : t("screens:staffProfile.show")}</span>
             </button>
             {hiddenOpen && (
               <div className="staff-hidden-cols hidden-group" data-refresh={attrRefresh}>

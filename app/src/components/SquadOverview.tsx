@@ -11,6 +11,7 @@ import { useApp } from "../lib/context";
 import { formatMonthYear } from "../lib/format";
 import { outFor } from "../lib/injury";
 import { formatMoney, formatWage, WAGE_PERIODS } from "../lib/money";
+import { useTranslation } from "../i18n";
 import { useNav } from "../lib/nav";
 import {
   type BestXiLoad,
@@ -91,6 +92,7 @@ export function SquadOverview({
   onOpen: (uid: number) => void;
   onAnalysis: () => void;
 }) {
+  const { t } = useTranslation("screens");
   const { openPlayers } = useNav();
   const picked = pickedUids(view);
   // the Injuries card marks who is in the app's best XI, whatever the formation card shows
@@ -130,7 +132,7 @@ export function SquadOverview({
       />
       <section className="card ov-card ov-inj" aria-label="Injuries">
         <div className="ov-head">
-          <h3>Injuries</h3>
+          <h3>{t("squadViews.overviewInjuries")}</h3>
           <span className="ov-sub">every team</span>
           {data && openPlayers && (
             <button
@@ -377,13 +379,14 @@ function FinancesCard({
   picked: Set<number>;
   onOpen: (uid: number) => void;
 }) {
+  const { t } = useTranslation("screens");
   const { money } = useApp();
   const { openPlayers } = useNav();
   const finRefresh = useRefreshPulse([mode, money.currency, money.period], ready);
   const suffix = WAGE_PERIODS[money.period].suffix;
   const head = (
     <div className="ov-head ov-fin-head">
-      <h3>Finances &amp; Contracts</h3>
+      <h3>{t("squadViews.overviewFinances")}</h3>
       <span className="ov-sub">first team · wages per {money.period}</span>
     </div>
   );
@@ -421,7 +424,7 @@ function FinancesCard({
                   className="ov-tile"
                   title="What is left of the transfer budget (the game's Available Budget), and what has been spent on transfers this season"
                 >
-                  <span className="ov-label">Transfer budget</span>
+                  <span className="ov-label">{t("squadViews.transferBudget")}</span>
                   <strong className="ov-big">
                     {transfer.left != null ? formatMoney(transfer.left, money) : "—"}
                     {transfer.left != null && transfer.spent != null && <small> left</small>}
@@ -454,7 +457,7 @@ function FinancesCard({
                   )}
                 </div>
                 <div className="ov-tile">
-                  <span className="ov-label">Wage budget</span>
+                  <span className="ov-label">{t("squadViews.wageBudget")}</span>
                   {o.wage_budget != null ? (
                     <strong className="ov-big">
                       {formatWage(o.wage_budget, money)} <small>{suffix}</small>

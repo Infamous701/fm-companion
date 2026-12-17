@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import type { StaffJobRating } from "../bindings";
+import { useTranslation } from "../i18n";
+import { jobName } from "../lib/jobs";
 import { barPercent, formatScore, scoreBand, scoreChange } from "../lib/roles";
 import { radioGroupKeyDown } from "../lib/tabs";
 import {
@@ -88,6 +90,7 @@ export function StaffJobsCard({
   onSelect: (id: string | null) => void;
   refresh?: RefreshPhase;
 }) {
+  const { t } = useTranslation("screens");
   if (top.length === 0) return null;
   const hasPrefs = prefs.size > 0;
   const hasPreferred = [...prefs.values()].some((r) => r >= WILLING_MIN);
@@ -95,7 +98,7 @@ export function StaffJobsCard({
   return (
     <section className="card staff-jobs-card" data-card-refresh={refresh}>
       <div className="card-title roles-title">
-        <h2>Top jobs</h2>
+        <h2>{t("profile.topJobs")}</h2>
         <InfoTip
           text={
             hasPrefs
@@ -114,7 +117,7 @@ export function StaffJobsCard({
               title="All 15 jobs ranked by attribute fit"
               onClick={() => onModeChange("all")}
             >
-              Best Role
+              {t("profile.bestRole")}
             </button>
             <button
               type="button"
@@ -126,7 +129,7 @@ export function StaffJobsCard({
               title={hasPreferred ? `Preferred jobs (FM willing ${WILLING_MIN}+)` : `No jobs with FM willing ${WILLING_MIN}+`}
               onClick={() => onModeChange("willing")}
             >
-              Preferred
+              {t("profile.preferred")}
             </button>
           </span>
         )}
@@ -149,10 +152,10 @@ export function StaffJobsCard({
                 title={`${j.name} (${j.department})${will !== undefined ? ` · FM willing ${will}/20` : ""}: ${j.key.length} key and ${j.preferable.length} preferable attributes. ${on ? "Click to clear highlight." : "Click to highlight them."}`}
               >
                 <span className="role-name staff-job-name">
-                  <span className="staff-job-title">{j.name}</span>
+                  <span className="staff-job-title">{jobName(j.name)}</span>
                   {j.is_preferred && (
                     <span className="badge info staff-job-pref" title="Their preferred job in FM">
-                      Preferred
+                      {t("profile.preferred")}
                     </span>
                   )}
                 </span>

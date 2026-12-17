@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { SeasonLine } from "../bindings";
+import { useTranslation } from "../i18n";
 import { appsText } from "../lib/overview";
 import { loadJson, saveJson } from "../lib/persist";
 import { matchRating, matchRatingBand } from "../lib/ratings";
@@ -32,6 +33,7 @@ const xgText = (v: number | undefined): string => (v == null ? "–" : (v / 100)
  * remembered.
  */
 export function SeasonStatsView({ lines, bestPosition }: { lines: SeasonLine[]; bestPosition: string | null }) {
+  const { t } = useTranslation("screens");
   // seasons by how many ago (0 this season, 1 last), each line by its own league's season
   const seasons = agesIn(lines);
   const [picked, setPicked] = useState<number | null>(null);
@@ -46,7 +48,7 @@ export function SeasonStatsView({ lines, bestPosition }: { lines: SeasonLine[]; 
     return (
       <section className="card ss-card">
         <div className="card-title">
-          <h2>Season stats</h2>
+          <h2>{t("sections.Season stats")}</h2>
         </div>
         <p className="muted">No league or cup matches in the last or the current season.</p>
       </section>
@@ -63,7 +65,7 @@ export function SeasonStatsView({ lines, bestPosition }: { lines: SeasonLine[]; 
   return (
     <section className="card ss-card">
       <div className="card-title">
-        <h2>Season stats</h2>
+        <h2>{t("sections.Season stats")}</h2>
         <span className="title-right">
           {seasons.length > 1 && (
             <span className="seg" role="radiogroup" aria-label="Season" onKeyDown={radioGroupKeyDown}>
@@ -134,7 +136,7 @@ export function SeasonStatsView({ lines, bestPosition }: { lines: SeasonLine[]; 
                 title={per90Ok ? "Per 90 minutes played" : "Too few minutes for per 90 values"}
                 onClick={() => pickMode("per90")}
               >
-                Per 90
+                {t("squadViews.per90")}
               </button>
               <button
                 type="button"
@@ -145,7 +147,7 @@ export function SeasonStatsView({ lines, bestPosition }: { lines: SeasonLine[]; 
                 title="Totals for the season"
                 onClick={() => pickMode("total")}
               >
-                Total
+                {t("squadViews.total")}
               </button>
             </span>
           </div>

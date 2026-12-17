@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { ClubProfile, PlayerProfile, StaffProfile, TeamView } from "../bindings";
+import { useTranslation } from "../i18n";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { formatNumber } from "../lib/format";
@@ -46,6 +47,7 @@ const plural = (n: number, one: string, many: string) => `${formatNumber(n)} ${n
 /** A club's teams, players and staff in one card: team buttons pick the team (the first team at first), tabs pick
  *  players or staff. Clicking a person opens their profile in place, with a back arrow to the club. */
 export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
+  const { t } = useTranslation("screens");
   const { money } = useApp();
   const { openNation } = useNav();
   const [person, setPerson] = useState<Person | null>(null);
@@ -69,10 +71,10 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
   const { club } = cp;
 
   const labels = teamLabels(cp.teams.map((t) => t.team_type));
-  const rows: { key: TeamKey; team?: TeamView; label: string }[] = cp.teams.map((t, i) => ({ key: t.team_id, team: t, label: labels[i] }));
-  if (hasNoTeam) rows.push({ key: null, label: "No team" });
+  const rows: { key: TeamKey; team?: TeamView; label: string }[] = cp.teams.map((tm, i) => ({ key: tm.team_id, team: tm, label: labels[i] }));
+  if (hasNoTeam) rows.push({ key: null, label: t("clubProfile.noTeam") });
   const away = team === ON_LOAN;
-  if (cp.loaned_out.length > 0) rows.push({ key: ON_LOAN, label: `Out on loan (${cp.loaned_out.length})` });
+  if (cp.loaned_out.length > 0) rows.push({ key: ON_LOAN, label: t("clubProfile.outOnLoanCount", { count: cp.loaned_out.length }) });
   const selectedRow = rows.find((r) => r.key === team);
   const loanOf = new Map(cp.loans.map((l) => [l.uid, l]));
 
@@ -116,7 +118,7 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
               )}
               <span>
                 <Badge kind="competition" uid={club.division ? club.competition_uid : null} name={club.division} className="pic-inline" />
-                {club.division ?? "No division"}
+                {club.division ?? t("clubProfile.noDivision")}
               </span>
               {statusWord(club.professional_status) && <span>{statusWord(club.professional_status)}</span>}
             </p>
@@ -126,38 +128,38 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
         <div className="club-tiles">
           <div title="The first team's reputation, and the level the game shows for it">
             <span className="tile-value">{club.reputation == null ? "—" : <ReputationBar n={club.reputation} />}</span>
-            <small>{reputationLevelWord(club.reputation_level) || "Reputation"}</small>
+            <small>{reputationLevelWord(club.reputation_level) || t("profile.reputation")}</small>
           </div>
           <div title="Players in the first team">
             <span className="tile-value">{club.first_team_players}</span>
-            <small>First team</small>
+            <small>{t("clubProfile.firstTeam")}</small>
           </div>
           <div title="The first team's average current ability">
             <span className="tile-value">{club.first_team_avg_ca == null ? "—" : <Rating n={Math.round(club.first_team_avg_ca)} />}</span>
-            <small>Avg CA</small>
+            <small>{t("clubProfile.avgCa")}</small>
           </div>
           <div title="The first team's average potential ability">
             <span className="tile-value">{club.first_team_avg_pa == null ? "—" : <Rating n={Math.round(club.first_team_avg_pa)} />}</span>
-            <small>Avg PA</small>
+            <small>{t("clubProfile.avgPa")}</small>
           </div>
           <div title="The first team's average age, at the in-game date">
             <span className="tile-value">{club.first_team_avg_age == null ? "—" : club.first_team_avg_age.toFixed(1)}</span>
-            <small>Avg age</small>
+            <small>{t("clubProfile.avgAge")}</small>
           </div>
           <div>
             <span className="tile-value">{club.balance == null ? "—" : formatMoney(club.balance, money)}</span>
-            <small>Balance</small>
+            <small>{t("clubProfile.balance")}</small>
           </div>
         </div>
 
         <div className="club-group">
-          <h3>People</h3>
+          <h3>{t("clubProfile.people")}</h3>
           <dl className="club-facts">
             {(
               [
-                ["Head coach", "staff", club.head_coach_uid, club.head_coach],
-                ["Captain", "player", club.captain_uid, club.captain],
-                ["Vice captain", "player", club.vice_captain_uid, club.vice_captain],
+                [t("clubProfile.headCoach"), "staff", club.head_coach_uid, club.head_coach],
+                [t("clubProfile.captain"), "player", club.captain_uid, club.captain],
+                [t("clubProfile.viceCaptain"), "player", club.vice_captain_uid, club.vice_captain],
               ] as const
             ).map(([label, kind, uid, name]) => (
               <div key={label}>
@@ -178,14 +180,22 @@ export function ClubProfileView({ profile: cp }: { profile: ClubProfile }) {
 
         {FACILITY_FACTS.some(([k]) => club[k] != null) && (
           <div className="club-group">
-            <h3>Facilities</h3>
+            <h3>{t("clubProfile.facilities")}</h3>
             <dl className="club-facts">
-              {FACILITY_FACTS.map(([k, label]) => (
-                <div key={k}>
-                  <dt>{label}</dt>
-                  <dd title={club[k] == null ? undefined : club[k] === 0 ? "None" : `${club[k]} of 20`}>{levelWord(LEVEL_KIND[k], club[k]) || "—"}</dd>
-                </div>
-              ))}
+              {FACILITY_FACTS.map(([k, label]) => {
+                const keyMap = {
+                  training_facilities: "clubProfile.training",
+                  youth_facilities: "clubProfile.youthFacilities",
+                  academy_coaching: "clubProfile.academyCoaching",
+                  youth_recruitment: "clubProfile.youthRecruitment",
+                } as const;
+                return (
+                  <div key={k}>
+                    <dt>{t(keyMap[k], { defaultValue: label })}</dt>
+                    <dd title={club[k] == null ? undefined : club[k] === 0 ? "None" : `${club[k]} of 20`}>{levelWord(LEVEL_KIND[k], club[k]) || "—"}</dd>
+                  </div>
+                );
+              })}
             </dl>
           </div>
         )}
