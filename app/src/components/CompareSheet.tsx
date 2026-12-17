@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import type { PlayerProfile, StaffProfile } from "../bindings";
+import { useTranslation } from "../i18n";
 import { api } from "../lib/api";
 import type { AttrView } from "../lib/atPa";
 import {
@@ -60,6 +61,7 @@ export function CompareSheet({
   /** Someone was taken out with their cross (the compare tray follows). */
   onRemoved?: (uid: number) => void;
 }) {
+  const { t } = useTranslation("screens");
   const { money, dataVersion } = useApp();
   const slot = useContext(DrawerSlot);
   const [ids, setIds] = useState<number[]>(uids);
@@ -203,7 +205,7 @@ export function CompareSheet({
             onClick={toggleVsBaseline}
             title="Show +/− differences relative to the first column. Click the pin on any person to make them the baseline."
           >
-            vs. Baseline
+            {t("profile.vsBaseline")}
           </button>
           <div className="seg" role="radiogroup" aria-label="Attributes as of" onKeyDown={radioGroupKeyDown}>
             <button
@@ -215,7 +217,7 @@ export function CompareSheet({
               title="Current ability: attributes as they are now"
               onClick={() => pickAttrView("now")}
             >
-              CA
+              {t("squad.ca")}
             </button>
             {kind === "player" && (
               <button
@@ -227,7 +229,7 @@ export function CompareSheet({
                 title="3-year forecast: expected attributes and roles in 3 years (players with no forecast stay as they are now)"
                 onClick={() => pickAttrView("forecast")}
               >
-                Forecast
+                {t("squad.forecast")}
               </button>
             )}
             <button
@@ -243,7 +245,7 @@ export function CompareSheet({
               }
               onClick={() => pickAttrView("pa")}
             >
-              PA
+              {t("squad.pa")}
             </button>
           </div>
         </div>
@@ -260,7 +262,7 @@ export function CompareSheet({
                   title="Unpin baseline (turn off vs. Baseline)"
                   aria-label={`Unpin ${p.person.name} as baseline`}
                 >
-                  Baseline ×
+                  {t("compare.baseline")} ×
                 </button>
               )}
               <button className="btn quiet icon cmp-remove" onClick={() => remove(p.person.uid)} aria-label={`Take ${p.person.name} out of the comparison`} title="Take out of the comparison">
