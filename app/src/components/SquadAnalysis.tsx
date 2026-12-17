@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { BackLineFilter, FormationFit, PinnedPlayer, SquadAnalysisView, SquadProfile } from "../bindings";
+import { t } from "../i18n";
 import { ListBadge, ListPhoto } from "./Badge";
 import { CompareButton } from "./CompareButton";
 import { Dropdown } from "./Dropdown";
@@ -114,7 +115,7 @@ export function SquadAnalysis({
         >
           <div className="sa-formations-inner">
           <div className="sa-card-head">
-            <h3>Best Formations</h3>
+            <h3>{t("screens:squadViews.analysisFormations")}</h3>
             <div className="sa-controls">
               <div className="squad-toggles" role="group" aria-label="Filter by back line">
                 {(
@@ -639,7 +640,7 @@ function SquadProfileCard({
       data-updating={updating ? "true" : undefined}
     >
       <div className="sa-card-head">
-        <h3>Squad Profile</h3>
+        <h3>{t("screens:squadViews.analysisProfile")}</h3>
         <span className="muted">First Team ({profile.first_team_count})</span>
       </div>
 
@@ -724,7 +725,7 @@ function SquadProfileCard({
           </div>
           <div className="sa-sw-grid">
             <div className="sa-sw-col" data-kind="str">
-              <h4>Strongest</h4>
+              <h4>{t("screens:squadViews.analysisStrongest")}</h4>
               {profile.xi_strengths.map((a) => (
                 <div key={a.label} className="sa-sw-item">
                   <span>{a.label}</span>
@@ -738,7 +739,7 @@ function SquadProfileCard({
               ))}
             </div>
             <div className="sa-sw-col" data-kind="wk">
-              <h4>Weakest</h4>
+              <h4>{t("screens:squadViews.analysisWeakest")}</h4>
               {profile.xi_weaknesses.map((a) => (
                 <div key={a.label} className="sa-sw-item">
                   <span>{a.label}</span>

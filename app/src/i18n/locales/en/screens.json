@@ -352,11 +352,14 @@
     "overviewContracts": "Expiring contracts",
     "overviewYoungsters": "Best youngsters",
     "overviewTopPerformers": "Top performers",
-    "overviewFinances": "Finances",
+    "overviewFinances": "Finances & Contracts",
     "transferBudget": "Transfer budget",
     "wageBudget": "Wage budget",
     "wages": "Wages",
     "analysisFormations": "Best formations",
+    "analysisProfile": "Squad profile",
+    "analysisStrongest": "Strongest",
+    "analysisWeakest": "Weakest",
     "analysisBenchmarks": "Division benchmarks",
     "analysisConcerns": "Squad concerns",
     "devTitle": "Squad development",
@@ -370,6 +373,16 @@
     "per90": "Per 90",
     "total": "Total",
     "similarTitle": "Similar players",
-    "versusTitle": "League benchmarks"
+    "versusTitle": "League benchmarks",
+    "personalityHidden": "Personality & Hidden",
+    "backroomStaff": "Backroom staff",
+    "roleCoverage": "Role coverage",
+    "avgStaffCaPa": "Avg staff CA / PA",
+    "staffWage": "Staff wage",
+    "avgCaPa": "Avg CA / PA",
+    "leagueRank": "League rank",
+    "youthShort": "Youth",
+    "academyShort": "Academy",
+    "recruitmentShort": "Recruitment"
   }
 }

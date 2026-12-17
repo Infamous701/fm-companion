@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { NationalProfile, PlayerRow } from "../bindings";
+import { useTranslation } from "../i18n";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { formatNumber } from "../lib/format";
@@ -47,6 +48,7 @@ interface StaffMember {
  * their profile in place, with a back arrow to the nation; clicking a club does the same with the club.
  */
 export function NationalProfileView({ profile: np }: { profile: NationalProfile }) {
+  const { t } = useTranslation("screens");
   const { gender } = useApp();
   const staffedTeamIds = new Set(np.jobs.map((j) => j.national_team_id));
   const teams = visibleTeams(np.teams, gender, staffedTeamIds);
@@ -148,33 +150,33 @@ export function NationalProfileView({ profile: np }: { profile: NationalProfile 
         <div className="club-tiles" data-refresh={teamRefresh}>
           <div title="The team's reputation">
             <span className="tile-value">{team?.reputation == null ? "—" : <ReputationBar n={team.reputation} />}</span>
-            <small>Reputation</small>
+            <small>{t("profile.reputation")}</small>
           </div>
           <div title="Players in the squad">
             <span className="tile-value">{squad.length}</span>
-            <small>Squad</small>
+            <small>{t("sections.Squad")}</small>
           </div>
           <div title="The squad's average current ability">
             <span className="tile-value">{avgCa == null ? "—" : <Rating n={Math.round(avgCa)} />}</span>
-            <small>Avg CA</small>
+            <small>{t("clubProfile.avgCa")}</small>
           </div>
           <div title="The squad's average potential ability">
             <span className="tile-value">{avgPa == null ? "—" : <Rating n={Math.round(avgPa)} />}</span>
-            <small>Avg PA</small>
+            <small>{t("clubProfile.avgPa")}</small>
           </div>
           <div title="The squad's average age, at the in-game date">
             <span className="tile-value">{avgAge == null ? "—" : avgAge.toFixed(1)}</span>
-            <small>Avg age</small>
+            <small>{t("clubProfile.avgAge")}</small>
           </div>
         </div>
         <div className="club-group">
-          <h3>People</h3>
+          <h3>{t("clubProfile.people")}</h3>
           <dl className="club-facts">
             {(
               [
-                ["Head coach", headCoach ? { uid: headCoach.uid, name: headCoach.name, kind: headCoach.kind } : undefined],
-                ["Captain", captain ? { uid: captain.uid, name: captain.name, kind: "player" as const } : undefined],
-                ["Vice captain", vice ? { uid: vice.uid, name: vice.name, kind: "player" as const } : undefined],
+                [t("clubProfile.headCoach"), headCoach ? { uid: headCoach.uid, name: headCoach.name, kind: headCoach.kind } : undefined],
+                [t("clubProfile.captain"), captain ? { uid: captain.uid, name: captain.name, kind: "player" as const } : undefined],
+                [t("clubProfile.viceCaptain"), vice ? { uid: vice.uid, name: vice.name, kind: "player" as const } : undefined],
               ] as const
             ).map(([label, p]) => (
               <div key={label}>

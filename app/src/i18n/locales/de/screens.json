@@ -370,6 +370,19 @@
     "per90": "Pro 90",
     "total": "Gesamt",
     "similarTitle": "Ähnliche Spieler",
-    "versusTitle": "Ligavergleich"
+    "versusTitle": "Ligavergleich",
+    "analysisProfile": "Kaderprofil",
+    "analysisStrongest": "Stärken",
+    "analysisWeakest": "Schwächen",
+    "personalityHidden": "Persönlichkeit & Versteckt",
+    "backroomStaff": "Mitarbeiter",
+    "roleCoverage": "Rollenabdeckung",
+    "avgStaffCaPa": "Ø Staff CA / PA",
+    "staffWage": "Mitarbeitergehalt",
+    "avgCaPa": "Ø CA / PA",
+    "leagueRank": "Ligarang",
+    "youthShort": "Jugend",
+    "academyShort": "Akademie",
+    "recruitmentShort": "Rekrutierung"
   }
 }

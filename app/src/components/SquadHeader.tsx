@@ -64,17 +64,17 @@ export function SquadHeader({
 
   const people: Person[] = club
     ? [
-        { label: "Head coach", name: club.head_coach, uid: club.head_coach_uid, kind: "staff" },
-        { label: "Captain", name: club.captain, uid: club.captain_uid, kind: "player" },
-        { label: "Vice captain", name: club.vice_captain, uid: club.vice_captain_uid, kind: "player" },
+        { label: t("clubProfile.headCoach"), name: club.head_coach, uid: club.head_coach_uid, kind: "staff" },
+        { label: t("clubProfile.captain"), name: club.captain, uid: club.captain_uid, kind: "player" },
+        { label: t("clubProfile.viceCaptain"), name: club.vice_captain, uid: club.vice_captain_uid, kind: "player" },
       ].filter((p) => p.name) as Person[]
     : [];
   const facilities: [string, string][] = club
     ? ([
-        ["Training", levelWord(LEVEL_KIND.training_facilities, club.training_facilities)],
-        ["Youth", levelWord(LEVEL_KIND.youth_facilities, club.youth_facilities)],
-        ["Academy", levelWord(LEVEL_KIND.academy_coaching, club.academy_coaching)],
-        ["Recruitment", levelWord(LEVEL_KIND.youth_recruitment, club.youth_recruitment)],
+        [t("clubProfile.training"), levelWord(LEVEL_KIND.training_facilities, club.training_facilities)],
+        [t("squadViews.youthShort"), levelWord(LEVEL_KIND.youth_facilities, club.youth_facilities)],
+        [t("squadViews.academyShort"), levelWord(LEVEL_KIND.academy_coaching, club.academy_coaching)],
+        [t("squadViews.recruitmentShort"), levelWord(LEVEL_KIND.youth_recruitment, club.youth_recruitment)],
       ] as [string, string][]).filter(([, v]) => v !== "")
     : [];
 
@@ -147,17 +147,17 @@ export function SquadHeader({
           )}
           {tab === "staff" && staffView ? (
             <div className="squad-head-metrics">
-              <Metric label="Backroom staff" value={String(staffView.total_staff)} />
-              {staffCov && <Metric label="Role coverage" value={`${staffCov.covered} / ${staffCov.total}`} />}
-              <Metric label="Avg staff CA / PA" value={`${staffAvgCa ?? "—"} / ${staffAvgPa ?? "—"}`} />
-              <Metric label="Staff wage" value={formatWage(staffView.total_wage, money)} />
+              <Metric label={t("squadViews.backroomStaff")} value={String(staffView.total_staff)} />
+              {staffCov && <Metric label={t("squadViews.roleCoverage")} value={`${staffCov.covered} / ${staffCov.total}`} />}
+              <Metric label={t("squadViews.avgStaffCaPa")} value={`${staffAvgCa ?? "—"} / ${staffAvgPa ?? "—"}`} />
+              <Metric label={t("squadViews.staffWage")} value={formatWage(staffView.total_wage, money)} />
             </div>
           ) : club ? (
             <div className="squad-head-metrics">
-              <Metric label="First team" value={String(club.first_team_players)} />
-              <Metric label="Avg CA / PA" value={`${avgCa ?? "—"} / ${avgPa ?? "—"}`} />
-              <Metric label="Avg age" value={club.first_team_avg_age != null ? club.first_team_avg_age.toFixed(1) : "—"} />
-              {rank && <Metric label="League rank" value={rank} />}
+              <Metric label={t("clubProfile.firstTeam")} value={String(club.first_team_players)} />
+              <Metric label={t("squadViews.avgCaPa")} value={`${avgCa ?? "—"} / ${avgPa ?? "—"}`} />
+              <Metric label={t("clubProfile.avgAge")} value={club.first_team_avg_age != null ? club.first_team_avg_age.toFixed(1) : "—"} />
+              {rank && <Metric label={t("squadViews.leagueRank")} value={rank} />}
             </div>
           ) : null}
         </div>

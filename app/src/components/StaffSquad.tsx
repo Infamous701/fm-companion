@@ -6,6 +6,7 @@ import type {
   StaffOptionRow,
   StaffSquadView,
 } from "../bindings";
+import { t } from "../i18n";
 import { api } from "../lib/api";
 import { useApp } from "../lib/context";
 import { segmentKeyDown } from "../lib/tabs";
@@ -265,7 +266,7 @@ export function StaffSquad({
               data-card-refresh={dashRefresh}
             >
               <div className="staff-card-head">
-                <h3>{dept}</h3>
+                <h3>{t(`fm:jobGroups.${dept}`, { defaultValue: dept })}</h3>
                 <span className="staff-card-count">{info.staffCount} staff</span>
               </div>
               <div className="staff-role-list" role="listbox" aria-label={`${dept} roles`}>
@@ -303,7 +304,7 @@ export function StaffSquad({
           data-card-refresh={dashRefresh}
         >
           <div className="staff-card-head">
-            <h3>Staff Attention</h3>
+            <h3>{t("screens:squadViews.staffAttention")}</h3>
             <span className={`staff-badge ${attentionTotal > 0 ? "staff-badge-thin" : "staff-badge-covered"}`}>
               {attentionTotal > 0 ? attentionTotal : "All clear"}
             </span>
