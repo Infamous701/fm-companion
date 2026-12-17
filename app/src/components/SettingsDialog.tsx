@@ -19,7 +19,8 @@ import {
 } from "../lib/settingsPages";
 import { radioGroupKeyDown } from "../lib/tabs";
 import { updates } from "../lib/appUpdates";
-import { loadAutoCheck, saveAutoCheck, statusText, useUpdateState } from "../lib/updates";
+import { loadAutoCheck, parseReleaseNotes, saveAutoCheck, statusText, useUpdateState } from "../lib/updates";
+import { ReleaseNotesModal } from "./ReleaseNotesModal";
 import type { ThemePrefs } from "../lib/theme";
 import { AppearancePageIcon, CloseIcon, FemaleIcon, GeneralPageIcon, HelpPageIcon, MaleIcon, SupportIcon } from "./Icons";
 import { Dropdown } from "./Dropdown";
@@ -203,32 +204,51 @@ function UpdatesGroup() {
   const { t } = useTranslation();
   const { state } = useUpdateState(updates);
   const [auto, setAuto] = useState(loadAutoCheck);
+  const [notesOpen, setNotesOpen] = useState(false);
   const busy = state.kind === "checking" || state.kind === "installing";
-  const offer = state.kind === "available" || (state.kind === "error" && state.info !== undefined);
+  const offerInfo = state.kind === "available" ? state.info : state.kind === "error" ? state.info : undefined;
+  const notes = offerInfo ? parseReleaseNotes(offerInfo.notes) : [];
   return (
-    <Group title={t("settings.updates.title")}>
-      <Row title={t("settings.updates.checkTitle")} hint={statusText(state)}>
-        {offer ? (
-          <button type="button" className="btn" onClick={() => void updates.install()}>
-            {t("settings.updates.updateNow")}
-          </button>
-        ) : (
-          <button type="button" className="btn" disabled={busy} onClick={() => void updates.check()}>
-            {state.kind === "checking" ? t("settings.updates.checking") : t("settings.updates.checkNow")}
-          </button>
-        )}
-      </Row>
-      <Row title={t("settings.updates.autoTitle")} hint={t("settings.updates.autoHint")}>
-        <Switch
-          on={auto}
-          label={t("settings.updates.autoAria")}
-          onChange={(on) => {
-            setAuto(on);
-            saveAutoCheck(on);
-          }}
+    <>
+      <Group title={t("settings.updates.title")}>
+        <Row title={t("settings.updates.checkTitle")} hint={statusText(state)}>
+          {offerInfo ? (
+            <span className="set-buttons">
+              {notes.length > 0 && (
+                <button type="button" className="btn quiet" onClick={() => setNotesOpen(true)}>
+                  {t("banners.update.whatsNew")}
+                </button>
+              )}
+              <button type="button" className="btn" onClick={() => void updates.install()}>
+                {t("settings.updates.updateNow")}
+              </button>
+            </span>
+          ) : (
+            <button type="button" className="btn" disabled={busy} onClick={() => void updates.check()}>
+              {state.kind === "checking" ? t("settings.updates.checking") : t("settings.updates.checkNow")}
+            </button>
+          )}
+        </Row>
+        <Row title={t("settings.updates.autoTitle")} hint={t("settings.updates.autoHint")}>
+          <Switch
+            on={auto}
+            label={t("settings.updates.autoAria")}
+            onChange={(on) => {
+              setAuto(on);
+              saveAutoCheck(on);
+            }}
+          />
+        </Row>
+      </Group>
+      {notesOpen && offerInfo && notes.length > 0 && (
+        <ReleaseNotesModal
+          info={offerInfo}
+          notes={notes}
+          onClose={() => setNotesOpen(false)}
+          onUpdate={() => void updates.install()}
         />
-      </Row>
-    </Group>
+      )}
+    </>
   );
 }
 

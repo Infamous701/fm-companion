@@ -47,7 +47,20 @@
     "local": "Lokal"
   },
   "format": {
-    "monthsShort": ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"],
+    "monthsShort": [
+      "Jan",
+      "Feb",
+      "Mär",
+      "Apr",
+      "Mai",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Okt",
+      "Nov",
+      "Dez"
+    ],
     "date": "{{day}}. {{month}} {{year}}",
     "monthYear": "{{month}} {{year}}",
     "scanTime": "{{date}}, {{time}} UTC",
@@ -60,21 +73,60 @@
     "currencyHintGbp": "Die Standardwährung des Spiels.",
     "currencyHintRate": "£1 = {{prefix}}{{rate}} im Spiel.",
     "currencies": {
-      "EUR": { "name": "Euro", "plural": "Euro" },
-      "GBP": { "name": "Britisches Pfund", "plural": "Pfund" },
-      "USD": { "name": "US-Dollar", "plural": "US-Dollar" },
-      "AUD": { "name": "Australischer Dollar", "plural": "Australische Dollar" },
-      "BRL": { "name": "Brasilianischer Real", "plural": "Brasilianische Reais" },
-      "JPY": { "name": "Japanischer Yen", "plural": "Japanische Yen" },
-      "MXN": { "name": "Mexikanischer Peso", "plural": "Mexikanische Pesos" },
-      "SAR": { "name": "Saudi-Riyal", "plural": "Saudi-Riyal" },
-      "CHF": { "name": "Schweizer Franken", "plural": "Schweizer Franken" },
-      "TRY": { "name": "Türkische Lira", "plural": "Türkische Lira" }
+      "EUR": {
+        "name": "Euro",
+        "plural": "Euro"
+      },
+      "GBP": {
+        "name": "Britisches Pfund",
+        "plural": "Pfund"
+      },
+      "USD": {
+        "name": "US-Dollar",
+        "plural": "US-Dollar"
+      },
+      "AUD": {
+        "name": "Australischer Dollar",
+        "plural": "Australische Dollar"
+      },
+      "BRL": {
+        "name": "Brasilianischer Real",
+        "plural": "Brasilianische Reais"
+      },
+      "JPY": {
+        "name": "Japanischer Yen",
+        "plural": "Japanische Yen"
+      },
+      "MXN": {
+        "name": "Mexikanischer Peso",
+        "plural": "Mexikanische Pesos"
+      },
+      "SAR": {
+        "name": "Saudi-Riyal",
+        "plural": "Saudi-Riyal"
+      },
+      "CHF": {
+        "name": "Schweizer Franken",
+        "plural": "Schweizer Franken"
+      },
+      "TRY": {
+        "name": "Türkische Lira",
+        "plural": "Türkische Lira"
+      }
     },
     "wagePeriods": {
-      "week": { "name": "Pro Woche", "suffix": "/Wo." },
-      "month": { "name": "Pro Monat", "suffix": "/Mo." },
-      "year": { "name": "Pro Jahr", "suffix": "/Jr." }
+      "week": {
+        "name": "Pro Woche",
+        "suffix": "/Wo."
+      },
+      "month": {
+        "name": "Pro Monat",
+        "suffix": "/Mo."
+      },
+      "year": {
+        "name": "Pro Jahr",
+        "suffix": "/Jr."
+      }
     }
   },
   "nav": {
@@ -197,7 +249,10 @@
       "errorBody": "Versuche es erneut oder lade es von der Website herunter.",
       "availableHeading": "Version {{version}} ist verfügbar.",
       "availableBody": "Du nutzt {{current}}. Das Update dauert eine Minute und behält deine Daten.",
-      "updateNow": "Jetzt aktualisieren"
+      "updateNow": "Jetzt aktualisieren",
+      "whatsNew": "Neuigkeiten",
+      "modalTitle": "Neuigkeiten in {{version}}",
+      "fullChangelog": "Vollständiges Änderungsprotokoll"
     },
     "saveRename": {
       "heading": "Spielstand umbenannt?",

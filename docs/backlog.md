@@ -103,15 +103,11 @@ Ranked. Pick from the top.
   saves), what the Squad screen and startup scan do for a save that is not loaded, and deleting an old save's world.
 
 ### Start screen (deferred 2026-11-16; the app now skips it once data loads, so mainly first run)
-- **Quick-start buttons** (S) — My squad, Wonderkids, Free agents beside Get started, opening Players with that quick
-  filter (`lib/quick.ts`); hidden until the first scan; My squad greyed when the manager has no club.
 - **The manager's club badge** (S) — large and faint over the centre circle, from `pic://club/<id>`; the club's name
   faintly when no pack has it.
 - **Formation dots** (S) — the user's eleven in their shape; the tactic is now read from memory.
 
 ### Release and distribution → `docs/release-plan.md`
-- **In-app updates: first end-to-end try** (S) — built 2026-12-09 (`docs/release-plan.md` Phase 2); a real update
-  needs two signed releases on the site. Not built: release notes in the banner beyond the changelog link.
 - **New layouts after a game patch** (M then L) — first every layout embedded in the exe with the updater; then
   signed layout downloads from within the app. → `docs/release-plan.md`, "Getting a new layout to users"
 

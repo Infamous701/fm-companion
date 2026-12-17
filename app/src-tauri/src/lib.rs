@@ -286,6 +286,12 @@ fn open_support() -> Result<(), String> {
     open_with_system(diagnostics::SUPPORT_URL)
 }
 
+/// Opens the project's public changelog page in the browser.
+#[tauri::command]
+fn open_changelog() -> Result<(), String> {
+    open_with_system(diagnostics::CHANGELOG_URL)
+}
+
 /// Opens the folder that holds `app.log` in the file manager.
 #[tauri::command]
 fn open_log_folder(state: tauri::State<AppState>) -> Result<(), String> {
@@ -938,6 +944,7 @@ pub fn run() {
             diagnostics_report,
             open_issues,
             open_support,
+            open_changelog,
             open_log_folder,
             third_party_notices,
             game_running,

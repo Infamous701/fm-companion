@@ -47,7 +47,20 @@
     "local": "Local"
   },
   "format": {
-    "monthsShort": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+    "monthsShort": [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec"
+    ],
     "date": "{{day}} {{month}} {{year}}",
     "monthYear": "{{month}} {{year}}",
     "scanTime": "{{date}}, {{time}} UTC",
@@ -60,21 +73,60 @@
     "currencyHintGbp": "The game's own currency.",
     "currencyHintRate": "£1 = {{prefix}}{{rate}} in the game.",
     "currencies": {
-      "EUR": { "name": "Euro", "plural": "euros" },
-      "GBP": { "name": "Pound sterling", "plural": "pounds" },
-      "USD": { "name": "US dollar", "plural": "US dollars" },
-      "AUD": { "name": "Australian dollar", "plural": "Australian dollars" },
-      "BRL": { "name": "Brazilian real", "plural": "Brazilian reais" },
-      "JPY": { "name": "Japanese yen", "plural": "Japanese yen" },
-      "MXN": { "name": "Mexican peso", "plural": "Mexican pesos" },
-      "SAR": { "name": "Saudi riyal", "plural": "Saudi riyals" },
-      "CHF": { "name": "Swiss franc", "plural": "Swiss francs" },
-      "TRY": { "name": "Turkish lira", "plural": "Turkish lira" }
+      "EUR": {
+        "name": "Euro",
+        "plural": "euros"
+      },
+      "GBP": {
+        "name": "Pound sterling",
+        "plural": "pounds"
+      },
+      "USD": {
+        "name": "US dollar",
+        "plural": "US dollars"
+      },
+      "AUD": {
+        "name": "Australian dollar",
+        "plural": "Australian dollars"
+      },
+      "BRL": {
+        "name": "Brazilian real",
+        "plural": "Brazilian reais"
+      },
+      "JPY": {
+        "name": "Japanese yen",
+        "plural": "Japanese yen"
+      },
+      "MXN": {
+        "name": "Mexican peso",
+        "plural": "Mexican pesos"
+      },
+      "SAR": {
+        "name": "Saudi riyal",
+        "plural": "Saudi riyals"
+      },
+      "CHF": {
+        "name": "Swiss franc",
+        "plural": "Swiss francs"
+      },
+      "TRY": {
+        "name": "Turkish lira",
+        "plural": "Turkish lira"
+      }
     },
     "wagePeriods": {
-      "week": { "name": "Per week", "suffix": "/wk" },
-      "month": { "name": "Per month", "suffix": "/mo" },
-      "year": { "name": "Per year", "suffix": "/yr" }
+      "week": {
+        "name": "Per week",
+        "suffix": "/wk"
+      },
+      "month": {
+        "name": "Per month",
+        "suffix": "/mo"
+      },
+      "year": {
+        "name": "Per year",
+        "suffix": "/yr"
+      }
     }
   },
   "nav": {
@@ -197,7 +249,10 @@
       "errorBody": "Try again, or download it from the website.",
       "availableHeading": "Version {{version}} is available.",
       "availableBody": "You have {{current}}. Updating takes a minute and keeps your data.",
-      "updateNow": "Update now"
+      "updateNow": "Update now",
+      "whatsNew": "What's new",
+      "modalTitle": "What's new in {{version}}",
+      "fullChangelog": "Full changelog"
     },
     "saveRename": {
       "heading": "Renamed save?",

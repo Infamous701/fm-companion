@@ -47,7 +47,20 @@
     "local": "Local"
   },
   "format": {
-    "monthsShort": ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"],
+    "monthsShort": [
+      "Jan",
+      "Fev",
+      "Mar",
+      "Abr",
+      "Mai",
+      "Jun",
+      "Jul",
+      "Ago",
+      "Set",
+      "Out",
+      "Nov",
+      "Dez"
+    ],
     "date": "{{day}} {{month}} {{year}}",
     "monthYear": "{{month}} {{year}}",
     "scanTime": "{{date}}, {{time}} UTC",
@@ -60,21 +73,60 @@
     "currencyHintGbp": "A moeda nativa do jogo.",
     "currencyHintRate": "£1 = {{prefix}}{{rate}} no jogo.",
     "currencies": {
-      "EUR": { "name": "Euro", "plural": "euros" },
-      "GBP": { "name": "Libra esterlina", "plural": "libras" },
-      "USD": { "name": "Dólar americano", "plural": "dólares americanos" },
-      "AUD": { "name": "Dólar australiano", "plural": "dólares australianos" },
-      "BRL": { "name": "Real brasileiro", "plural": "reais brasileiros" },
-      "JPY": { "name": "Iene japonês", "plural": "ienes japoneses" },
-      "MXN": { "name": "Peso mexicano", "plural": "pesos mexicanos" },
-      "SAR": { "name": "Riyal saudita", "plural": "riyals sauditas" },
-      "CHF": { "name": "Franco suíço", "plural": "francos suíços" },
-      "TRY": { "name": "Lira turca", "plural": "liras turcas" }
+      "EUR": {
+        "name": "Euro",
+        "plural": "euros"
+      },
+      "GBP": {
+        "name": "Libra esterlina",
+        "plural": "libras"
+      },
+      "USD": {
+        "name": "Dólar americano",
+        "plural": "dólares americanos"
+      },
+      "AUD": {
+        "name": "Dólar australiano",
+        "plural": "dólares australianos"
+      },
+      "BRL": {
+        "name": "Real brasileiro",
+        "plural": "reais brasileiros"
+      },
+      "JPY": {
+        "name": "Iene japonês",
+        "plural": "ienes japoneses"
+      },
+      "MXN": {
+        "name": "Peso mexicano",
+        "plural": "pesos mexicanos"
+      },
+      "SAR": {
+        "name": "Riyal saudita",
+        "plural": "riyals sauditas"
+      },
+      "CHF": {
+        "name": "Franco suíço",
+        "plural": "francos suíços"
+      },
+      "TRY": {
+        "name": "Lira turca",
+        "plural": "liras turcas"
+      }
     },
     "wagePeriods": {
-      "week": { "name": "Por semana", "suffix": "/sem" },
-      "month": { "name": "Por mês", "suffix": "/mês" },
-      "year": { "name": "Por ano", "suffix": "/ano" }
+      "week": {
+        "name": "Por semana",
+        "suffix": "/sem"
+      },
+      "month": {
+        "name": "Por mês",
+        "suffix": "/mês"
+      },
+      "year": {
+        "name": "Por ano",
+        "suffix": "/ano"
+      }
     }
   },
   "nav": {
@@ -197,7 +249,10 @@
       "errorBody": "Tenta novamente ou transfere-a a partir do site.",
       "availableHeading": "A versão {{version}} está disponível.",
       "availableBody": "Tens a {{current}}. Atualizar demora um minuto e mantém os teus dados.",
-      "updateNow": "Atualizar agora"
+      "updateNow": "Atualizar agora",
+      "whatsNew": "Novidades",
+      "modalTitle": "Novidades da {{version}}",
+      "fullChangelog": "Histórico completo"
     },
     "saveRename": {
       "heading": "Save renomeado?",

@@ -173,6 +173,8 @@ export const api = {
   openIssues: (url: string) => call<void>("open_issues", { url }),
   /** Opens the project's Ko-fi support page in the browser. */
   openSupport: () => call<void>("open_support"),
+  /** Opens the project's public changelog page in the browser. */
+  openChangelog: () => call<void>("open_changelog"),
   /** The newer version the website offers, or null when this is the newest. */
   updateCheck: () => call<UpdateInfo | null>("update_check"),
   /** Downloads, checks and installs the newer version; the app then closes and the new one starts. False when nothing was newer. */

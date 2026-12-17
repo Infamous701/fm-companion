@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UpdateInfo } from "../bindings";
-import { bannerShows, createUpdateStore, loadAutoCheck, percent, saveAutoCheck, shouldCheckAtStart, statusText, type UpdateBackend } from "./updates";
+import { bannerShows, createUpdateStore, loadAutoCheck, parseReleaseNotes, percent, saveAutoCheck, shouldCheckAtStart, statusText, type UpdateBackend } from "./updates";
 
 const info: UpdateInfo = { version: "0.9.1", current_version: "0.9.0", notes: null };
 
@@ -97,5 +97,22 @@ describe("checking at start-up", () => {
     expect(shouldCheckAtStart(false, true)).toBe(true);
     expect(shouldCheckAtStart(true, true)).toBe(false);
     expect(shouldCheckAtStart(false, false)).toBe(false);
+  });
+});
+
+describe("release notes", () => {
+  it("extracts bullet and plain lines while ignoring empty and changelog-URL-only lines", () => {
+    expect(parseReleaseNotes(null)).toEqual([]);
+    expect(parseReleaseNotes("")).toEqual([]);
+    expect(parseReleaseNotes("What's new: https://fmcompanion.pages.dev/changelog/")).toEqual([]);
+    expect(
+      parseReleaseNotes(
+        "- Save rename detection and merge\n* Tactics Board & Whiteboard Gold themes\n• Squad Staff 4-card overview\nWhat's new: https://fmcompanion.pages.dev/changelog/\n",
+      ),
+    ).toEqual([
+      "Save rename detection and merge",
+      "Tactics Board & Whiteboard Gold themes",
+      "Squad Staff 4-card overview",
+    ]);
   });
 });
