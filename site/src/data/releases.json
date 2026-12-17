@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.9.0-beta.4",
+    "date": "2026-12-17",
+    "prerelease": true,
+    "fm": "FM27 27.0–27.2",
+    "notes": [
+      "Full app localization for English, Español, Português, Français, and Deutsch",
+      "In-app release notes popup in the update banner and Settings > Help & About",
+      "Updated Rust and frontend dependencies"
+    ]
+  },
+  {
     "version": "0.9.0-beta.3",
     "date": "2026-12-15",
     "prerelease": true,
