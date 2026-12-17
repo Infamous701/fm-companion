@@ -3,7 +3,7 @@
 What is open: wanted and not built, bugs, unchecked, parked, or decided against. Finished work is not kept here (see
 git history and `CLAUDE.md`). Detail lives in the linked docs; each entry here is a line or two.
 
-Last updated 2026-12-15 (preparing 0.9.0-beta.3; save rename merge shipped in #34, site refreshed in #36).
+Last updated 2026-12-17 (preparing 0.9.0-beta.4; 5-language localization shipped in #42–#44, release notes popup in #45).
 
 **Format:** **Title** (size) — what is needed. → where the detail is. Sizes are rough: **S** an hour or two, **M** a
 day or so, **L** several days.
