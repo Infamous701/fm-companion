@@ -308,8 +308,7 @@
       "read": "Lidas {{people}} pessoas e {{clubs}} clubes do jogo.",
       "gameNotRunning": "O Football Manager não está em execução.",
       "noSaveLoaded": "O Football Manager está em execução mas nenhum save está carregado. Assim que o teu save estiver aberto, carrega em Atualizar do jogo.",
-      "unreadableVersion": "Esta versão da aplicação ainda não consegue ler o Football Manager {{version}}. Os dados da última leitura foram mantidos; uma atualização da aplicação resolverá isto.",
-      "failed": "A leitura falhou e nada foi alterado: {{reason}}"
+      "unreadableVersion": "Esta versão da aplicação ainda não consegue ler o Football Manager {{version}}. Os dados da última leitura foram mantidos; uma atualização da aplicação resolverá isto."
     }
   },
   "clubChip": {

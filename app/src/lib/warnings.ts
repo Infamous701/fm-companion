@@ -92,8 +92,10 @@ export function translateScanMessage(last: Pick<ScanFinished, "kind" | "message"
       return m ? t("scan.finished.unreadableVersion", { version: m[1] }) : msg;
     }
     case "failed": {
-      const m = FAILED_RE.exec(msg);
-      return m ? t("scan.finished.failed", { reason: m[1] }) : msg;
+      // Only the reason: the banner's heading says the scan failed and `scan.bar.nothingChanged` that nothing changed,
+      // so the full sentence would say both twice. The reason is the scanner's own (English) text.
+      const reason = FAILED_RE.exec(msg)?.[1] ?? msg;
+      return reason.charAt(0).toUpperCase() + reason.slice(1);
     }
     default:
       return msg;

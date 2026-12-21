@@ -308,8 +308,7 @@
       "read": "{{people}} personnes et {{clubs}} clubs lus depuis le jeu.",
       "gameNotRunning": "Football Manager n'est pas en cours d'exécution.",
       "noSaveLoaded": "Football Manager est lancé, mais aucune partie n'est chargée. Une fois votre partie ouverte, cliquez sur Mettre à jour depuis le jeu.",
-      "unreadableVersion": "Cette version de l'application ne peut pas encore lire Football Manager {{version}}. Vos données de la dernière analyse sont conservées ; une mise à jour corrigera cela.",
-      "failed": "L'analyse a échoué et rien n'a été modifié : {{reason}}"
+      "unreadableVersion": "Cette version de l'application ne peut pas encore lire Football Manager {{version}}. Vos données de la dernière analyse sont conservées ; une mise à jour corrigera cela."
     }
   },
   "clubChip": {

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Diagnostics } from "../bindings";
 import { api } from "../lib/api";
-import { bugReportUrl, copiedText } from "../lib/bugReport";
+import { copiedText } from "../lib/bugReport";
+import { reportBug } from "./ReportBugButton";
 import { copyText } from "../lib/clipboard";
 import { useApp } from "../lib/context";
 import { LANGUAGE_OPTIONS, useTranslation } from "../i18n";
@@ -293,9 +294,9 @@ function HelpPage({ diag }: { diag: Diagnostics | null }) {
             disabled={busy}
             onClick={() =>
               run(async () => {
-                const { d, copied } = await copy();
-                await api.openIssues(bugReportUrl(d.app_version, d.game_version, d.layout_exact));
-                return copiedText(true, copied);
+                const { text, diagnostics } = await reportBug();
+                setPreview(diagnostics.text);
+                return text;
               })
             }
           >
