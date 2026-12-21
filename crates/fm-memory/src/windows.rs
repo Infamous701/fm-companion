@@ -99,6 +99,33 @@ pub fn find_pid(exe_name: &str) -> Result<u32> {
     }
 }
 
+/// Like [`find_pid`], but when several processes share the name (a mod loader such as BepInEx can
+/// leave a second `fm.exe`) picks the one that has `module` loaded. Still an error when none or
+/// more than one of them has it.
+pub fn find_pid_with_module(exe_name: &str, module: &str) -> Result<u32> {
+    let pids = match find_pid(exe_name) {
+        Err(MemError::MultipleProcesses { pids, .. }) => pids,
+        other => return other,
+    };
+    let with_module: Vec<u32> = pids
+        .iter()
+        .copied()
+        .filter(|&pid| {
+            WinProcess::open(pid)
+                .and_then(|p| p.modules())
+                .map(|mods| mods.iter().any(|m| m.name.eq_ignore_ascii_case(module)))
+                .unwrap_or(false)
+        })
+        .collect();
+    match with_module.len() {
+        1 => Ok(with_module[0]),
+        _ => Err(MemError::MultipleProcesses {
+            name: exe_name.to_string(),
+            pids: if with_module.is_empty() { pids } else { with_module },
+        }),
+    }
+}
+
 /// An open, read-only handle to another process.
 pub struct WinProcess {
     handle: HANDLE,
@@ -111,9 +138,9 @@ unsafe impl Send for WinProcess {}
 unsafe impl Sync for WinProcess {}
 
 impl WinProcess {
-    /// Finds `exe_name` and opens it.
-    pub fn attach(exe_name: &str) -> Result<WinProcess> {
-        WinProcess::open(find_pid(exe_name)?)
+    /// Finds `exe_name` and opens it; with several of that name, the one that has `module` loaded.
+    pub fn attach(exe_name: &str, module: &str) -> Result<WinProcess> {
+        WinProcess::open(find_pid_with_module(exe_name, module)?)
     }
 
     /// Opens a process with read and query rights only.

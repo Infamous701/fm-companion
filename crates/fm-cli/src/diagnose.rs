@@ -58,7 +58,7 @@ pub fn run(args: &Args) -> Result<()> {
 
     // 1. Attach (read and query rights only).
     let t = Instant::now();
-    let (mem, pid) = attach(&args.process)?;
+    let (mem, pid) = attach(&args.process, &args.module)?;
     println!("process      {} (pid {pid}), opened read-only  [{}]", args.process, secs(t.elapsed()));
 
     // 2. Module and its file version.
