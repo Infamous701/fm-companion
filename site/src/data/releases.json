@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.9.0-beta.5",
+    "date": "2026-12-23",
+    "prerelease": true,
+    "fm": "FM27 27.0–27.2",
+    "notes": [
+      "Works alongside BepInEx mods: scans no longer fail when more than one fm.exe is running",
+      "Report a bug button on the scan-failed message",
+      "Clearer wording when a scan fails"
+    ]
+  },
+  {
     "version": "0.9.0-beta.4",
     "date": "2026-12-17",
     "prerelease": true,
