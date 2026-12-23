@@ -59,7 +59,7 @@ describe("scan bar", () => {
     const off = describeScan({ ...idle, last: finished({ kind: "game_not_running", message: "FM is not running." }) })!;
     expect(off).toMatchObject({ tone: "info", short: "FM is not running", text: "FM is not running.", detail: "Showing the last scan.", canUpdate: true });
     const bad = describeScan({ ...idle, last: finished({ kind: "failed", message: "boom" }) })!;
-    expect(bad).toMatchObject({ tone: "problem", short: "Scan failed", text: "boom" });
+    expect(bad).toMatchObject({ tone: "problem", short: "Scan failed", text: "Boom", detail: "Nothing was changed." });
   });
 
   it("asks which manager is the user when the scan cannot tell whose save it is", () => {

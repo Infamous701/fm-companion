@@ -308,8 +308,7 @@
       "read": "{{people}} Personen und {{clubs}} Vereine aus dem Spiel gelesen.",
       "gameNotRunning": "Football Manager läuft nicht.",
       "noSaveLoaded": "Football Manager läuft, aber es ist noch kein Spielstand geladen. Sobald dein Spielstand offen ist, klicke auf Aus Spiel aktualisieren.",
-      "unreadableVersion": "Diese App-Version kann Football Manager {{version}} noch nicht lesen. Deine Daten vom letzten Scan bleiben erhalten; ein App-Update behebt dies.",
-      "failed": "Der Scan ist fehlgeschlagen und nichts wurde geändert: {{reason}}"
+      "unreadableVersion": "Diese App-Version kann Football Manager {{version}} noch nicht lesen. Deine Daten vom letzten Scan bleiben erhalten; ein App-Update behebt dies."
     }
   },
   "clubChip": {

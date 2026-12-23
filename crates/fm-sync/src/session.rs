@@ -8,14 +8,14 @@ use fm_layout::{LayoutSet, Selection};
 use fm_memory::{Module, ProcessMemory, Region};
 
 #[cfg(windows)]
-pub fn attach(process: &str) -> Result<(Box<dyn ProcessMemory>, u32)> {
-    let proc = fm_memory::WinProcess::attach(process)?;
+pub fn attach(process: &str, module: &str) -> Result<(Box<dyn ProcessMemory>, u32)> {
+    let proc = fm_memory::WinProcess::attach(process, module)?;
     let pid = proc.pid();
     Ok((Box::new(proc), pid))
 }
 
 #[cfg(not(windows))]
-pub fn attach(_process: &str) -> Result<(Box<dyn ProcessMemory>, u32)> {
+pub fn attach(_process: &str, _module: &str) -> Result<(Box<dyn ProcessMemory>, u32)> {
     anyhow::bail!("only Windows is supported for now (Mac is milestone 3)")
 }
 
@@ -77,7 +77,7 @@ impl Session {
             Some(d) => format!("loading layouts from {}", d.display()),
             None => "loading the built-in layouts".to_string(),
         })?;
-        let (mem, pid) = attach(process)?;
+        let (mem, pid) = attach(process, module)?;
         let module = find_module(mem.as_ref(), process, module)?;
         let version = module_file_version(&module.path)
             .with_context(|| format!("reading the file version of {}", module.path.display()))?;

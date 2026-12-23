@@ -11,6 +11,7 @@ import { CompareTraySheet } from "./components/CompareTray";
 import { CloseConfirm } from "./components/CloseConfirm";
 import { describeScan } from "./lib/scanBar";
 import { VersionBanner } from "./components/VersionBanner";
+import { ReportBugButton } from "./components/ReportBugButton";
 import { ManagerBanner } from "./components/ManagerBanner";
 import { SaveRenameBanner } from "./components/SaveRenameBanner";
 import { UpdateBanner } from "./components/UpdateBanner";
@@ -109,6 +110,9 @@ function Shell() {
   };
   const openNation = (uid: number) => setNationUid(uid);
   const problem = describeScan(scan);
+  // what Report a bug on the scan-failed banner did (the diagnostics copied, where to paste them); a new problem clears it
+  const [reportNote, setReportNote] = useState<string | null>(null);
+  useEffect(() => setReportNote(null), [problem?.text]);
 
   useEffect(() => {
     applyTheme(theme);
@@ -143,12 +147,22 @@ function Shell() {
 
       {problem?.tone === "problem" && (
         <div className="banner" role="alert">
-          <span>
-            <strong>{t("screens:shell.scanFailedHeading")}</strong> {problem.text}
+          <span className="banner-body">
+            <span>
+              <strong>{t("screens:shell.scanFailedHeading")}</strong> {problem.detail} {problem.text}
+            </span>
+            {reportNote && (
+              <span className="banner-detail" role="status">
+                {reportNote}
+              </span>
+            )}
           </span>
-          <button className="btn" onClick={rescan}>
-            {t("common:common.retry")}
-          </button>
+          <span className="banner-actions">
+            <ReportBugButton onNote={setReportNote} />
+            <button className="btn" onClick={rescan}>
+              {t("common:common.retry")}
+            </button>
+          </span>
         </div>
       )}
 

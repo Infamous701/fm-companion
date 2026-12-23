@@ -308,8 +308,7 @@
       "read": "Read {{people}} people and {{clubs}} clubs from the game.",
       "gameNotRunning": "Football Manager is not running.",
       "noSaveLoaded": "Football Manager is running but no save is loaded yet. Once your save is open, press Update from the game.",
-      "unreadableVersion": "This version of the app can't read Football Manager {{version}} yet. Your data from the last scan is kept; an app update will fix this.",
-      "failed": "The scan failed and nothing was changed: {{reason}}"
+      "unreadableVersion": "This version of the app can't read Football Manager {{version}} yet. Your data from the last scan is kept; an app update will fix this."
     }
   },
   "clubChip": {

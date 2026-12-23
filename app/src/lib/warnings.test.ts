@@ -33,4 +33,14 @@ describe("warnings", () => {
       }),
     ).toBe("Read 69847 people and 4200 clubs from the game.");
   });
+
+  it("keeps only the reason of a failed scan, capitalised, since the banner already says it failed and changed nothing", () => {
+    expect(
+      translateScanMessage({
+        kind: "failed",
+        message: "The scan failed and nothing was changed: more than one process named 'fm.exe' is running (pids [1, 2])",
+      }),
+    ).toBe("More than one process named 'fm.exe' is running (pids [1, 2])");
+    expect(translateScanMessage({ kind: "failed", message: "boom" })).toBe("Boom");
+  });
 });

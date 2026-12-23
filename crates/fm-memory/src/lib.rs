@@ -12,7 +12,7 @@ use std::path::PathBuf;
 
 pub use fake::FakeMemory;
 #[cfg(windows)]
-pub use windows::{file_version, find_pid, WinProcess};
+pub use windows::{file_version, find_pid, find_pid_with_module, WinProcess};
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum MemError {
